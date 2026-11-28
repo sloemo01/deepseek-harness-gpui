@@ -55,6 +55,7 @@ pub struct StepPosition {
 pub enum TurnEndReason {
     Completed,
     MaxTokens,
+    Blocked,
     Aborted { reason: CancelCause },
     Error { error: Failure },
 }
@@ -163,6 +164,7 @@ pub enum HeaderReason {
     Initial,
     Resume,
     Change,
+    Series,
 }
 
 /// An owned snapshot. Its messages come exclusively from the committed session projection.
@@ -438,6 +440,12 @@ pub enum StreamChunk {
 #[serde(transparent)]
 pub struct AttemptId(pub(crate) String);
 
+impl AttemptId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
@@ -571,6 +579,7 @@ pub enum TurnEvent {
     RequestHeader {
         header: RequestHeader,
         reason: HeaderReason,
+        starts_series: bool,
     },
     AssistantMessage(AssistantMessage),
     AssistantAttempt {
@@ -622,6 +631,110 @@ impl TurnEvent {
     }
 }
 
+#[derive(Debug, Clone)]
+pub enum PreStepDecision {
+    Reject,
+    Enter {
+        messages: Vec<Message>,
+        starts_request_series: bool,
+    },
+}
+
+#[derive(Clone)]
+pub struct PreStepHookInput {
+    pub position: StepPosition,
+    pub messages: Vec<Message>,
+    pub signal: Cancellation,
+    pub model_selection: ModelRoute,
+}
+
+#[derive(Clone)]
+pub struct RequestHookInput {
+    pub position: StepPosition,
+    pub signal: Cancellation,
+}
+
+#[derive(Clone)]
+pub struct RequestErrorHookInput {
+    pub position: StepPosition,
+    pub provider: String,
+    pub failure: Failure,
+    pub retry_policy: Option<Value>,
+    pub signal: Cancellation,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestErrorAction {
+    Retry,
+}
+
+#[derive(Clone)]
+pub struct TurnStoppingHookInput {
+    pub turn: u64,
+    pub signal: Cancellation,
+}
+
+/// Turn-scoped orchestration hooks. Implementations compose listener chains;
+/// these methods are the terminal decisions consumed by the driver.
+#[async_trait]
+pub trait TurnHooks: Send + Sync {
+    async fn pre_step(
+        &self,
+        input: PreStepHookInput,
+        fallback_messages: Vec<Message>,
+    ) -> Result<PreStepDecision, Failure> {
+        let _ = input;
+        Ok(PreStepDecision::Enter {
+            messages: fallback_messages,
+            starts_request_series: false,
+        })
+    }
+
+    async fn request(
+        &self,
+        input: RequestHookInput,
+        proposed: ModelRoute,
+    ) -> Result<ModelRoute, Failure> {
+        let _ = input;
+        Ok(proposed)
+    }
+
+    async fn request_error(
+        &self,
+        input: RequestErrorHookInput,
+    ) -> Result<Option<RequestErrorAction>, Failure> {
+        let _ = input;
+        Ok(None)
+    }
+
+    async fn turn_stopping(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
+        let _ = input;
+        Ok(())
+    }
+}
+
+pub struct NoopTurnHooks;
+
+#[async_trait]
+impl TurnHooks for NoopTurnHooks {}
+
+#[derive(Debug)]
+pub struct BatchToolOutcome {
+    pub call_id: ToolCallId,
+    pub outcome: ToolOutcome,
+}
+
+/// Ordered settlement for one batch. `events_committed` means the executor has
+/// already durably committed the matching `tool/call`/`tool/result` records.
+#[derive(Debug)]
+pub struct StepToolBatch {
+    pub outcomes: Vec<BatchToolOutcome>,
+    pub concluded: bool,
+    pub additional_contexts: Vec<Message>,
+    pub events_committed: bool,
+    pub scheduler_failure: Option<Failure>,
+}
+
 /// Commit/projection boundary supplied by the owning Session.
 #[async_trait]
 pub trait TurnSession: Send + Sync {
@@ -630,6 +743,41 @@ pub trait TurnSession: Send + Sync {
     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure>;
     async fn current_header(&self) -> Result<Option<RequestHeader>, Failure>;
     async fn model_messages(&self) -> Result<Vec<ModelMessage>, Failure>;
+
+    /// Session-owned additions offered to the pre-step waterfall fallback.
+    /// Implementations can use this seam to assemble prompt-scoped context.
+    async fn prepare_step_input(
+        &self,
+        _position: StepPosition,
+        claimed: Vec<Message>,
+    ) -> Result<Vec<Message>, Failure> {
+        Ok(claimed)
+    }
+
+    /// Admits system-prompt/runtime-context/input state for one model attempt.
+    /// The default preserves the original input-only behavior.
+    async fn admit_model_attempt(
+        &self,
+        position: StepPosition,
+        messages: &[Message],
+        first_attempt: bool,
+    ) -> Result<(), Failure> {
+        if first_attempt {
+            for message in messages {
+                self.commit(TurnEvent::Input {
+                    position,
+                    message: message.clone(),
+                })
+                .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Generation of the committed surface used to decide series headers.
+    fn surface_content_generation(&self) -> Result<u64, Failure> {
+        Ok(0)
+    }
 
     /// Remove the complete pending next-step input batch for the upcoming step.
     /// The oracle's durable inbox claim is atomic with its splice commits; the
@@ -667,6 +815,11 @@ pub trait PreparedModel: Send + Sync {
     /// Effective route and resolved controls for the request header.
     fn route(&self) -> &ModelRoute;
 
+    /// Resolved request-error retry policy supplied by the adapter, when any.
+    fn retry_policy(&self) -> Option<Value> {
+        None
+    }
+
     /// Opens one stream. Pending provider work lives in the stream and is released
     /// when it is dropped, including cancellation between chunks.
     fn stream(
@@ -699,6 +852,24 @@ pub trait StepTools: Send + Sync {
         call: &ToolRequest,
         signal: &Cancellation,
     ) -> Result<ToolOutcome, Failure>;
+
+    /// Whether this step executor owns canonical bounded batch settlement.
+    fn supports_parallel_batch(&self) -> bool {
+        false
+    }
+
+    /// Executes one model-ordered batch. Implementations that return
+    /// `events_committed` must commit every call/result in model order.
+    async fn execute_batch(
+        &self,
+        _calls: &[ToolRequest],
+        _signal: &Cancellation,
+    ) -> Result<StepToolBatch, Failure> {
+        Err(Failure::new(
+            "TOOL_BATCH_UNSUPPORTED",
+            "this step tool executor does not support canonical batch execution",
+        ))
+    }
 
     /// Releases this step's admission resources and waits for their cleanup.
     /// Failure reports cleanup errors after all owned work has settled.

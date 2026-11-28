@@ -11,7 +11,7 @@ use dsh_prelude::serde_json::{self, Value};
 
 use super::facade::{
     AgentHandle, AskUserQuestionAnswer, AskUserQuestionAnswerItem, AskUserQuestionItem,
-    AskUserQuestionOption, AskUserQuestionRequest, CancellationToken, ToolArgsError, ToolError,
+    AskUserQuestionOption, AskUserQuestionRequest, CancellationToken, HarnessError, ToolArgsError,
     ToolExecution,
 };
 use super::schema::MAX_TIMEOUT_SECONDS;
@@ -95,22 +95,19 @@ impl ToolAnswerResult {
 /// has already validated against the parameter schema. Structural failures
 /// surface as argument errors rather than panics because tool arguments are
 /// model-controlled JSON at a trust boundary.
-pub fn parse_questions(args: &Value) -> Result<Vec<ToolQuestion>, ToolError> {
+pub fn parse_questions(args: &Value) -> Result<Vec<ToolQuestion>, HarnessError> {
     let questions = args
         .get("questions")
         .and_then(Value::as_array)
         .ok_or_else(|| {
-            ToolError::Args(ToolArgsError(vec![
-                "questions must be an array".to_string(),
-            ]))
+            ToolArgsError::new(vec!["questions must be an array".to_string()]).into_harness_error()
         })?;
     questions
         .iter()
         .map(|question| {
             serde_json::from_value::<ToolQuestion>(question.clone()).map_err(|error| {
-                ToolError::Args(ToolArgsError(vec![format!(
-                    "invalid question item: {error}"
-                )]))
+                ToolArgsError::new(vec![format!("invalid question item: {error}")])
+                    .into_harness_error()
             })
         })
         .collect()
@@ -118,11 +115,12 @@ pub fn parse_questions(args: &Value) -> Result<Vec<ToolQuestion>, ToolError> {
 
 /// Validate a timeout value in seconds: `-1` or a positive integer up to
 /// `MAX_TIMEOUT_SECONDS` (`validateTimeout` in `timed.ts`).
-pub fn validate_timeout(timeout: i64) -> Result<i64, ToolError> {
+pub fn validate_timeout(timeout: i64) -> Result<i64, HarnessError> {
     if timeout != -1 && !(1..=MAX_TIMEOUT_SECONDS).contains(&timeout) {
-        return Err(ToolError::Args(ToolArgsError(vec![
+        return Err(ToolArgsError::new(vec![
             "timeout must be -1 or a positive integer up to 2147483 seconds".to_string(),
-        ])));
+        ])
+        .into_harness_error());
     }
     Ok(timeout)
 }
@@ -130,7 +128,7 @@ pub fn validate_timeout(timeout: i64) -> Result<i64, ToolError> {
 /// Read the optional `timeout` argument as an integer. The oracle's
 /// `Number.isInteger` check rejects non-integer JSON numbers; integral floats
 /// are accepted because JSON carries one numeric type.
-pub fn parse_timeout_arg(args: &Value) -> Result<Option<i64>, ToolError> {
+pub fn parse_timeout_arg(args: &Value) -> Result<Option<i64>, HarnessError> {
     let Some(value) = args.get(TIMED_TIMEOUT_KEY) else {
         return Ok(None);
     };
@@ -142,9 +140,10 @@ pub fn parse_timeout_arg(args: &Value) -> Result<Option<i64>, ToolError> {
     {
         float as i64
     } else {
-        return Err(ToolError::Args(ToolArgsError(vec![
+        return Err(ToolArgsError::new(vec![
             "timeout must be -1 or a positive integer up to 2147483 seconds".to_string(),
-        ])));
+        ])
+        .into_harness_error());
     };
     Ok(Some(timeout))
 }
@@ -155,15 +154,16 @@ pub fn parse_timeout_arg(args: &Value) -> Result<Option<i64>, ToolError> {
 const TIMED_TIMEOUT_KEY: &str = "timeout";
 
 /// Reject duplicate question ids within one call (`validateQuestionIds`).
-pub fn validate_question_ids(questions: &[ToolQuestion]) -> Result<(), ToolError> {
+pub fn validate_question_ids(questions: &[ToolQuestion]) -> Result<(), HarnessError> {
     let mut ids = std::collections::HashSet::new();
     for question in questions {
         if !ids.insert(question.id.as_str()) {
             let serialized =
                 serde_json::to_string(&question.id).unwrap_or_else(|_| question.id.clone());
-            return Err(ToolError::Args(ToolArgsError(vec![format!(
+            return Err(ToolArgsError::new(vec![format!(
                 "question id {serialized} must be unique within this call"
-            )])));
+            )])
+            .into_harness_error());
         }
     }
     Ok(())

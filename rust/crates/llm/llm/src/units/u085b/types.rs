@@ -3,6 +3,34 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// TypeScript `number` wire serialization: finite integral values inside the
+/// exact-integer range serialize without a fractional part, exactly as
+/// `JSON.stringify` emits them; fractional values keep their shortest
+/// round-trip form. Oracle `types.ts` declares these fields as `number`,
+/// which never prints a trailing `.0` for integral values.
+pub fn serialize_ts_number<S: serde::Serializer>(
+    value: &f64,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    const MAX_EXACT_INTEGER: f64 = 9_007_199_254_740_992.0;
+    if value.is_finite() && value.fract() == 0.0 && value.abs() <= MAX_EXACT_INTEGER {
+        serializer.serialize_i64(*value as i64)
+    } else {
+        serializer.serialize_f64(*value)
+    }
+}
+
+/// `Option<number>` variant of [`serialize_ts_number`].
+pub fn serialize_ts_number_opt<S: serde::Serializer>(
+    value: &Option<f64>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match value {
+        Some(number) => serialize_ts_number(number, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 /// Stable identity carried by one message across inbox, log, and model-request boundaries.
 pub type MessageId = String;
 /// Correlates a model-issued tool call with its result.
@@ -20,13 +48,22 @@ pub type ReasoningEffortId = String;
 pub struct LlmFailure {
     pub message: String,
     pub code: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub status: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub provider_retry_after_ms: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub request_id: Option<ProviderRequestId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub offload_images: Option<f64>,
 }
 
@@ -435,15 +472,29 @@ impl FinishReason {
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenUsage {
+    #[serde(serialize_with = "serialize_ts_number")]
     pub input_tokens: f64,
+    #[serde(serialize_with = "serialize_ts_number")]
     pub output_tokens: f64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub total_tokens: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub cache_read_tokens: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub cache_write_tokens: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub reasoning_tokens: Option<f64>,
 }
 
@@ -463,6 +514,7 @@ impl TokenUsage {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LlmImageRequestPrice {
+    #[serde(serialize_with = "serialize_ts_number")]
     pub visual_tokens: f64,
     pub text: String,
 }
@@ -561,9 +613,15 @@ pub struct LlmDiscoveredModel {
     pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub context_window: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub input_modalities: Option<Vec<ModelModality>>,
@@ -610,6 +668,7 @@ pub struct LlmModelInfo {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct LlmModelContext {
+    #[serde(serialize_with = "serialize_ts_number")]
     pub context_window: f64,
 }
 
@@ -618,13 +677,25 @@ pub struct LlmModelContext {
 #[serde(rename_all = "camelCase")]
 pub struct LlmImageRequestBudget {
     pub representation: ImageBudgetRepresentation,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_bytes: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_images: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub byte_quantum: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub count_quantum: Option<f64>,
 }
 
@@ -696,7 +767,10 @@ pub struct LlmResolvedModelInfo {
     pub badge: Option<LlmModelBadge>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<LlmModelContext>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub default_max_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<LlmModelReasoningInfo>,
@@ -720,16 +794,26 @@ pub struct ReplayEnvelope {
 pub enum StreamChunk {
     #[serde(rename = "block-start")]
     BlockStart {
+        #[serde(serialize_with = "serialize_ts_number")]
         index: f64,
         #[serde(rename = "blockType")]
         block_type: String,
     },
     #[serde(rename = "text-delta")]
-    TextDelta { index: f64, text: String },
+    TextDelta {
+        #[serde(serialize_with = "serialize_ts_number")]
+        index: f64,
+        text: String,
+    },
     #[serde(rename = "reasoning-delta")]
-    ReasoningDelta { index: f64, text: String },
+    ReasoningDelta {
+        #[serde(serialize_with = "serialize_ts_number")]
+        index: f64,
+        text: String,
+    },
     #[serde(rename = "tool-call-delta")]
     ToolCallDelta {
+        #[serde(serialize_with = "serialize_ts_number")]
         index: f64,
         id: ToolCallId,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -738,7 +822,11 @@ pub enum StreamChunk {
         arguments_delta: String,
     },
     #[serde(rename = "block-end")]
-    BlockEnd { index: f64, block: ContentBlock },
+    BlockEnd {
+        #[serde(serialize_with = "serialize_ts_number")]
+        index: f64,
+        block: ContentBlock,
+    },
     #[serde(rename = "usage")]
     Usage { usage: TokenUsage },
     #[serde(rename = "finish")]
@@ -794,9 +882,15 @@ pub struct ToolHistoryUpdate {
 pub struct LlmCallControls {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffortId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop: Option<Vec<String>>,
@@ -810,9 +904,15 @@ pub struct LlmCallConfig {
     pub model: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffortId>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop: Option<Vec<String>>,
@@ -843,9 +943,15 @@ pub struct GenerateOptions {
     pub tools: Option<Vec<ToolSchema>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_history: Option<ToolHistory>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "serialize_ts_number_opt"
+    )]
     pub max_tokens: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop: Option<Vec<String>>,
@@ -906,5 +1012,36 @@ mod tests {
         let block: ContentBlock = serde_json::from_value(wire.clone()).unwrap();
         assert_eq!(block.block_type(), "producer-defined");
         assert_eq!(serde_json::to_value(block).unwrap(), wire);
+    }
+}
+
+#[cfg(test)]
+mod ts_number_tests {
+    use serde_json::json;
+
+    use super::{StreamChunk, TokenUsage};
+
+    #[test]
+    fn integral_numbers_serialize_without_fractional_part_like_json_stringify() {
+        let usage = TokenUsage {
+            input_tokens: 120.0,
+            output_tokens: 35.0,
+            total_tokens: Some(155.0),
+            cache_read_tokens: None,
+            cache_write_tokens: None,
+            reasoning_tokens: Some(0.5),
+        };
+        assert_eq!(
+            serde_json::to_value(&usage).expect("serialize usage"),
+            json!({"inputTokens": 120, "outputTokens": 35, "totalTokens": 155, "reasoningTokens": 0.5})
+        );
+        let chunk = StreamChunk::TextDelta {
+            index: 2.0,
+            text: "x".into(),
+        };
+        assert_eq!(
+            serde_json::to_value(&chunk).expect("serialize chunk"),
+            json!({"type": "text-delta", "index": 2, "text": "x"})
+        );
     }
 }

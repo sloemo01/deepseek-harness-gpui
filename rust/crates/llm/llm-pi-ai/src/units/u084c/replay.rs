@@ -84,6 +84,7 @@ impl HarnessAssistantMessage {
             return None;
         };
         let MessageSource::Model {
+            extra: _,
             provider,
             model,
             replay_state,
@@ -297,16 +298,19 @@ pub fn foreign_assistant(
     let mut content = Vec::new();
     for block in &message.content {
         match block {
-            ContentBlock::Text { text } => content.push(PiAssistantContent::Text {
+            ContentBlock::Text { extra: _, text } => content.push(PiAssistantContent::Text {
                 text: text.clone(),
                 text_signature: None,
             }),
-            ContentBlock::Reasoning { text } => content.push(PiAssistantContent::Thinking {
-                thinking: text.clone(),
-                thinking_signature: None,
-                redacted: None,
-            }),
+            ContentBlock::Reasoning { extra: _, text } => {
+                content.push(PiAssistantContent::Thinking {
+                    thinking: text.clone(),
+                    thinking_signature: None,
+                    redacted: None,
+                })
+            }
             ContentBlock::ToolCall {
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -355,14 +359,14 @@ pub fn replayed_assistant(
     for (index, block) in message.content.iter().enumerate() {
         let replay = &state.blocks[index];
         match (block, replay) {
-            (ContentBlock::Text { text }, PiAiReplayBlock::Text { text_signature }) => {
+            (ContentBlock::Text { extra: _, text }, PiAiReplayBlock::Text { text_signature }) => {
                 content.push(PiAssistantContent::Text {
                     text: text.clone(),
                     text_signature: text_signature.clone(),
                 });
             }
             (
-                ContentBlock::Reasoning { text },
+                ContentBlock::Reasoning { extra: _, text },
                 PiAiReplayBlock::Reasoning {
                     thinking_signature,
                     redacted,
@@ -374,6 +378,7 @@ pub fn replayed_assistant(
             }),
             (
                 ContentBlock::ToolCall {
+                    extra: _,
                     id,
                     name,
                     arguments,

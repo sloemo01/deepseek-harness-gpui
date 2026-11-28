@@ -13,18 +13,33 @@ use std::sync::{Arc, Mutex, Weak};
 use dsh_core::events::MessageRole;
 use dsh_core::{SessionSeq, events::Message as LoopMessage};
 use dsh_core_agent::{Agent, CancelCause, InboxTarget, UserMessage};
+use dsh_core_agent_loop::units::u029a::{
+    ContextSnapshotSection as RuntimeSnapshotSection, RuntimeContextProjection,
+};
 use dsh_core_agent_loop::{
     AgentLoop, AssistantFrame, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
-    PreparedModel, RequestHeader, RequestRetryPolicy, StepPosition, StepTools, StreamChunk,
+    PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput,
+    RequestHeader, RequestHookInput, RequestRetryPolicy, StepPosition, StepTools, StreamChunk,
     ToolDefinition, ToolError, ToolOutcome, ToolRequest, ToolResolver, ToolResult, TurnEndReason,
-    TurnError, TurnEvent, TurnInput, TurnSession,
+    TurnError, TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
-use dsh_core_tools::units::u022b::{ResolvedToolSet, ToolExecutionInput, ToolSignal};
+use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
+use dsh_core_system_prompt::units::u042a::{
+    PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission, SystemMessageDraft,
+    SystemPrompt, SystemPromptSectionState, assemble_system_admission, fold_section_admissions,
+    interpolate_prompt_text, render_context_sections,
+};
+use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{
+    ResolvedToolSet, TOOL_ABORTED, TOOL_ABORTED_BEFORE_DISPATCH, ToolBatchError, ToolBatchInput,
+    ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
+    ToolSignal,
+};
 use dsh_llm_llm::chat_completions::{
-    ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason, ProviderError,
-    ProviderErrorKind, RetryPolicy,
+    ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
+    ProviderError, ProviderErrorKind, RetryPolicy,
 };
+use dsh_llm_llm::units::u085a::{LlmFailure, ResolvedRetryPolicy, resolve_retry_policy_json};
 use dsh_prelude::async_trait;
 use dsh_prelude::futures::channel::mpsc;
 use dsh_prelude::futures::{SinkExt, StreamExt, stream};
@@ -120,7 +135,11 @@ fn position(position: StepPosition) -> (u64, u64) {
     (position.turn, position.step)
 }
 
-fn header_payload(header: &RequestHeader, reason: dsh_core_agent_loop::HeaderReason) -> Value {
+fn header_payload(
+    header: &RequestHeader,
+    reason: dsh_core_agent_loop::HeaderReason,
+    starts_series: bool,
+) -> Value {
     let mut config = Map::new();
     config.insert("provider".into(), header.config.provider.clone().into());
     config.insert("model".into(), header.config.model.clone().into());
@@ -138,14 +157,19 @@ fn header_payload(header: &RequestHeader, reason: dsh_core_agent_loop::HeaderRea
             dsh_prelude::serde_json::to_value(&header.tools).unwrap_or(Value::Null),
         );
     }
-    json!({
+    let mut payload = json!({
         "header": Value::Object(header_value),
         "reason": match reason {
             dsh_core_agent_loop::HeaderReason::Initial => "initial",
             dsh_core_agent_loop::HeaderReason::Resume => "resume",
             dsh_core_agent_loop::HeaderReason::Change => "change",
+            dsh_core_agent_loop::HeaderReason::Series => "series",
         },
-    })
+    });
+    if starts_series {
+        payload["startsSeries"] = Value::Bool(true);
+    }
+    payload
 }
 
 fn tool_output_parts(output: &Value) -> (Vec<Value>, Option<Value>) {
@@ -297,9 +321,13 @@ fn event_payload(
                 }
             }
         }
-        TurnEvent::RequestHeader { header, reason } => (
+        TurnEvent::RequestHeader {
+            header,
+            reason,
+            starts_series,
+        } => (
             "request/header".into(),
-            header_payload(header, *reason),
+            header_payload(header, *reason, *starts_series),
             None,
             None,
         ),
@@ -467,15 +495,841 @@ impl AssistantFrameHub {
     }
 }
 
+fn retry_policy_key(policy: &ResolvedRetryPolicy) -> String {
+    match policy {
+        ResolvedRetryPolicy::Normal {
+            max_retries,
+            retryable_codes,
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => {
+            let mut codes = retryable_codes.clone();
+            codes.sort();
+            json!([
+                "normal",
+                max_retries,
+                codes,
+                initial_delay_ms,
+                max_delay_ms,
+                jitter_ratio,
+            ])
+            .to_string()
+        }
+        ResolvedRetryPolicy::Always {
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => json!(["always", initial_delay_ms, max_delay_ms, jitter_ratio,]).to_string(),
+    }
+}
+
+fn retry_state_key(provider: &str, policy_key: &str) -> String {
+    json!([provider, policy_key]).to_string()
+}
+
+fn retry_local_delay(policy: &ResolvedRetryPolicy, retry: u32) -> u64 {
+    let backoff = policy.backoff();
+    let exponent = retry.saturating_sub(1).min(1024);
+    let exponential = (backoff.initial_delay_ms as u128)
+        .saturating_mul(1u128 << exponent.min(63))
+        .min(backoff.max_delay_ms as u128) as f64;
+    let jitter = 1.0 - backoff.jitter_ratio + 2.0 * backoff.jitter_ratio * rand::random::<f64>();
+    (exponential * jitter).min(backoff.max_delay_ms).round() as u64
+}
+
+fn failure_as_llm(failure: &Failure) -> LlmFailure {
+    LlmFailure {
+        message: failure.message.clone(),
+        code: failure.code.clone(),
+        status: failure.provider.status.map(f64::from),
+        provider_retry_after_ms: failure.provider.provider_retry_after_ms.map(|v| v as f64),
+        request_id: failure
+            .provider
+            .request_id
+            .clone()
+            .map(dsh_llm_llm::units::u085a::ProviderRequestId::from),
+        offload_images: failure.provider.offload_images.map(|v| v as f64),
+    }
+}
+
+struct RetryScan {
+    retry: u32,
+    retry_id: Option<String>,
+}
+
+fn scan_retry_state(agent: &Agent, provider: &str, policy_key: &str) -> RetryScan {
+    let key = retry_state_key(provider, policy_key);
+    let mut scan = RetryScan {
+        retry: 0,
+        retry_id: None,
+    };
+    for event in agent.events() {
+        if event.kind == "step/start" || event.kind == "turn/end" {
+            scan.retry = 0;
+            scan.retry_id = None;
+            continue;
+        }
+        if event.kind != "llm/retry" {
+            continue;
+        }
+        let data = &event.data;
+        let event_key = retry_state_key(
+            data.get("provider").and_then(Value::as_str).unwrap_or(""),
+            data.get("policyKey").and_then(Value::as_str).unwrap_or(""),
+        );
+        if event_key != key {
+            continue;
+        }
+        scan.retry = scan
+            .retry
+            .max(data.get("retry").and_then(Value::as_u64).unwrap_or(0) as u32);
+        if scan.retry_id.is_none()
+            && let Some(id) = data.get("retryId").and_then(Value::as_str)
+        {
+            scan.retry_id = Some(id.to_owned());
+        }
+    }
+    scan
+}
+
+/// Production request-error recovery equivalent to the oracle llm-retry listener.
+struct DurableRequestRetryListener {
+    agent: Arc<Agent>,
+}
+
+#[async_trait]
+impl RequestErrorListener for DurableRequestRetryListener {
+    async fn call(
+        &self,
+        input: RequestErrorHookInput,
+        next: RequestErrorNext,
+    ) -> Result<Option<RequestErrorAction>, Failure> {
+        let mut next = Some(next);
+        let Some(policy_value) = input.retry_policy.clone() else {
+            return next.expect("request-error continuation").run().await;
+        };
+        let policy = resolve_retry_policy_json(Some(&policy_value), "retryPolicy")
+            .map_err(|error| failure("INVALID_RETRY_POLICY", error.to_string()))?;
+        if input.signal.cause().is_some() {
+            return Ok(None);
+        }
+        if matches!(policy, ResolvedRetryPolicy::Always { .. }) {
+            let downstream = next.take().expect("request-error continuation").run().await;
+            if let Ok(Some(action)) = downstream {
+                return Ok(Some(action));
+            }
+        } else if let ResolvedRetryPolicy::Normal {
+            retryable_codes, ..
+        } = &policy
+        {
+            if !retryable_codes.contains(&input.failure.code) {
+                return next.expect("request-error continuation").run().await;
+            }
+        }
+
+        let policy_key = retry_policy_key(&policy);
+        let previous = scan_retry_state(&self.agent, &input.provider, &policy_key);
+        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy
+            && f64::from(previous.retry) >= *max_retries
+        {
+            return next.expect("request-error continuation").run().await;
+        }
+        let retry = previous.retry + 1;
+        let retry_id = previous
+            .retry_id
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        let llm_failure = failure_as_llm(&input.failure);
+        let provider_delay = llm_failure
+            .provider_retry_after_ms
+            .filter(|delay| delay.is_finite() && *delay > 0.0);
+        let max_delay_ms = policy.backoff().max_delay_ms;
+        let delay_ms = if let Some(provider_delay) = provider_delay {
+            if provider_delay > max_delay_ms {
+                if matches!(policy, ResolvedRetryPolicy::Normal { .. }) {
+                    return next.expect("request-error continuation").run().await;
+                }
+                retry_local_delay(&policy, retry)
+            } else {
+                provider_delay.ceil() as u64
+            }
+        } else {
+            retry_local_delay(&policy, retry)
+        };
+        let failure_json = dsh_prelude::serde_json::to_value(&llm_failure)
+            .map_err(|error| failure("RETRY_EVENT_SERIALIZATION_FAILED", error.to_string()))?;
+        let mut event = Map::new();
+        event.insert("retryId".into(), retry_id.clone().into());
+        event.insert("turn".into(), input.position.turn.into());
+        event.insert("step".into(), input.position.step.into());
+        event.insert("provider".into(), input.provider.clone().into());
+        event.insert(
+            "mode".into(),
+            match &policy {
+                ResolvedRetryPolicy::Normal { .. } => "normal",
+                ResolvedRetryPolicy::Always { .. } => "always",
+            }
+            .into(),
+        );
+        event.insert("policyKey".into(), policy_key.into());
+        event.insert("retry".into(), retry.into());
+        if let ResolvedRetryPolicy::Normal { max_retries, .. } = &policy {
+            event.insert("maxRetries".into(), (*max_retries).into());
+        }
+        event.insert("delayMs".into(), delay_ms.into());
+        event.insert("failure".into(), failure_json);
+        self.agent
+            .append_event("llm/retry", Value::Object(event))
+            .map_err(session_failure)?;
+        let waited = tokio::select! {
+            biased;
+            _ = input.signal.cancelled() => false,
+            _ = tokio::time::sleep(std::time::Duration::from_millis(delay_ms)) => true,
+        };
+        if !waited {
+            return Ok(None);
+        }
+        self.agent
+            .append_event(
+                "llm/retry-started",
+                json!({
+                    "retryId": retry_id,
+                    "turn": input.position.turn,
+                    "step": input.position.step,
+                    "retry": retry,
+                }),
+            )
+            .map_err(session_failure)?;
+        Ok(Some(RequestErrorAction::Retry))
+    }
+}
+
+#[async_trait]
+pub trait PreStepListener: Send + Sync {
+    async fn call(
+        &self,
+        input: PreStepHookInput,
+        next: PreStepNext,
+    ) -> Result<PreStepDecision, Failure>;
+}
+
+pub struct PreStepNext {
+    listeners: Vec<Arc<dyn PreStepListener>>,
+    index: usize,
+    input: PreStepHookInput,
+    fallback: Vec<LoopMessage>,
+}
+
+impl PreStepNext {
+    pub async fn run(self) -> Result<PreStepDecision, Failure> {
+        if let Some(listener) = self.listeners.get(self.index).cloned() {
+            let next = Self {
+                listeners: self.listeners,
+                index: self.index + 1,
+                input: self.input.clone(),
+                fallback: self.fallback,
+            };
+            return listener.call(self.input, next).await;
+        }
+        Ok(PreStepDecision::Enter {
+            messages: self.fallback,
+            starts_request_series: false,
+        })
+    }
+}
+
+#[async_trait]
+pub trait RequestListener: Send + Sync {
+    async fn call(&self, input: RequestHookInput, next: RequestNext)
+    -> Result<ModelRoute, Failure>;
+}
+
+pub struct RequestNext {
+    listeners: Vec<Arc<dyn RequestListener>>,
+    index: usize,
+    input: RequestHookInput,
+    proposed: ModelRoute,
+}
+
+impl RequestNext {
+    pub async fn run(self) -> Result<ModelRoute, Failure> {
+        if let Some(listener) = self.listeners.get(self.index).cloned() {
+            let next = Self {
+                listeners: self.listeners,
+                index: self.index + 1,
+                input: self.input.clone(),
+                proposed: self.proposed,
+            };
+            return listener.call(self.input, next).await;
+        }
+        Ok(self.proposed)
+    }
+}
+
+#[async_trait]
+pub trait RequestErrorListener: Send + Sync {
+    async fn call(
+        &self,
+        input: RequestErrorHookInput,
+        next: RequestErrorNext,
+    ) -> Result<Option<RequestErrorAction>, Failure>;
+}
+
+pub struct RequestErrorNext {
+    listeners: Vec<Arc<dyn RequestErrorListener>>,
+    index: usize,
+    input: RequestErrorHookInput,
+}
+
+impl RequestErrorNext {
+    pub async fn run(self) -> Result<Option<RequestErrorAction>, Failure> {
+        if let Some(listener) = self.listeners.get(self.index).cloned() {
+            let next = Self {
+                listeners: self.listeners,
+                index: self.index + 1,
+                input: self.input.clone(),
+            };
+            return listener.call(self.input, next).await;
+        }
+        Ok(None)
+    }
+}
+
+#[async_trait]
+pub trait TurnStoppingListener: Send + Sync {
+    async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure>;
+}
+
+#[derive(Default)]
+struct HookState {
+    next_id: u64,
+    pre_step: Vec<(u64, Option<ScopeKey>, Arc<dyn PreStepListener>)>,
+    request: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestListener>)>,
+    request_error: Vec<(u64, Option<ScopeKey>, Arc<dyn RequestErrorListener>)>,
+    turn_stopping: Vec<(u64, Option<ScopeKey>, Arc<dyn TurnStoppingListener>)>,
+}
+
+/// Agent-scoped orchestration dispatcher. Registration handles are RAII-owned;
+/// dropping one removes exactly that listener and prevents unbounded growth.
+pub struct AgentHookDispatcher {
+    dispatch_scope: Option<ScopeKey>,
+    graph: ScopeGraph,
+    state: Arc<Mutex<HookState>>,
+}
+
+pub enum HookKind {
+    PreStep,
+    Request,
+    RequestError,
+    TurnStopping,
+}
+
+pub struct HookRegistration {
+    state: Arc<Mutex<HookState>>,
+    kind: HookKind,
+    id: u64,
+    active: AtomicBool,
+}
+
+impl HookRegistration {
+    pub fn dispose(&self) -> bool {
+        if self.active.swap(false, Ordering::SeqCst) {
+            let mut state = self.state.lock().expect("hook registry poisoned");
+            match self.kind {
+                HookKind::PreStep => state.pre_step.retain(|(id, _, _)| *id != self.id),
+                HookKind::Request => state.request.retain(|(id, _, _)| *id != self.id),
+                HookKind::RequestError => state.request_error.retain(|(id, _, _)| *id != self.id),
+                HookKind::TurnStopping => state.turn_stopping.retain(|(id, _, _)| *id != self.id),
+            }
+            true
+        } else {
+            false
+        }
+    }
+}
+
+impl Drop for HookRegistration {
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
+impl AgentHookDispatcher {
+    pub fn new(dispatch_scope: Option<ScopeKey>, graph: ScopeGraph) -> Self {
+        Self {
+            dispatch_scope,
+            graph,
+            state: Arc::new(Mutex::new(HookState::default())),
+        }
+    }
+
+    pub fn register_pre_step(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn PreStepListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.pre_step.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::PreStep,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
+    pub fn register_request(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn RequestListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.request.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::Request,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
+    pub fn register_request_error(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn RequestErrorListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.request_error.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::RequestError,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
+    pub fn register_turn_stopping(
+        &self,
+        scope: Option<ScopeKey>,
+        listener: Arc<dyn TurnStoppingListener>,
+    ) -> HookRegistration {
+        let mut state = self.state.lock().expect("hook registry poisoned");
+        state.next_id += 1;
+        let id = state.next_id;
+        state.turn_stopping.push((id, scope, listener));
+        drop(state);
+        HookRegistration {
+            state: self.state.clone(),
+            kind: HookKind::TurnStopping,
+            id,
+            active: AtomicBool::new(true),
+        }
+    }
+
+    fn admitted<T: ?Sized>(&self, entries: &[(u64, Option<ScopeKey>, Arc<T>)]) -> Vec<Arc<T>> {
+        entries
+            .iter()
+            .filter(|(_, scope, _)| self.graph.admits(self.dispatch_scope, *scope))
+            .map(|(_, _, listener)| listener.clone())
+            .collect()
+    }
+}
+
+#[async_trait]
+impl TurnHooks for AgentHookDispatcher {
+    async fn pre_step(
+        &self,
+        input: PreStepHookInput,
+        fallback_messages: Vec<LoopMessage>,
+    ) -> Result<PreStepDecision, Failure> {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.pre_step)
+        };
+        PreStepNext {
+            listeners,
+            index: 0,
+            input: input.clone(),
+            fallback: fallback_messages,
+        }
+        .run()
+        .await
+    }
+
+    async fn request(
+        &self,
+        input: RequestHookInput,
+        proposed: ModelRoute,
+    ) -> Result<ModelRoute, Failure> {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.request)
+        };
+        RequestNext {
+            listeners,
+            index: 0,
+            input,
+            proposed,
+        }
+        .run()
+        .await
+    }
+
+    async fn request_error(
+        &self,
+        input: RequestErrorHookInput,
+    ) -> Result<Option<RequestErrorAction>, Failure> {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.request_error)
+        };
+        RequestErrorNext {
+            listeners,
+            index: 0,
+            input,
+        }
+        .run()
+        .await
+    }
+
+    async fn turn_stopping(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
+        let listeners = {
+            let state = self.state.lock().expect("hook registry poisoned");
+            self.admitted(&state.turn_stopping)
+        };
+        for listener in listeners {
+            listener.call(input.clone()).await?;
+        }
+        Ok(())
+    }
+}
+
 /// Production commit/projection boundary over the exact live Agent session log.
 pub struct LiveAgentTurnSession {
     agent: Arc<Agent>,
     frames: Arc<AssistantFrameHub>,
+    system_prompt: Arc<SystemPrompt>,
+    prompt_capture: Mutex<Option<PromptCapture>>,
+}
+
+struct PromptCapture {
+    sections: Vec<RenderedSection>,
 }
 
 impl LiveAgentTurnSession {
     pub fn new(agent: Arc<Agent>, frames: Arc<AssistantFrameHub>) -> Self {
-        Self { agent, frames }
+        Self::with_system_prompt(agent, frames, Arc::new(SystemPrompt::new()))
+    }
+
+    pub fn with_system_prompt(
+        agent: Arc<Agent>,
+        frames: Arc<AssistantFrameHub>,
+        system_prompt: Arc<SystemPrompt>,
+    ) -> Self {
+        Self {
+            agent,
+            frames,
+            system_prompt,
+            prompt_capture: Mutex::new(None),
+        }
+    }
+}
+
+fn rendered_sections(assembly: &PromptAssembly) -> Result<Vec<RenderedSection>, Failure> {
+    assembly
+        .sections
+        .iter()
+        .map(|section| {
+            let text = if section.interpolate == Some(false) {
+                section.text.clone()
+            } else {
+                interpolate_prompt_text(
+                    &section.text,
+                    &section.name,
+                    &assembly.variables,
+                    "section",
+                )
+                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error))?
+            };
+            if section.retire == Some(true) {
+                Ok(RenderedSection::Retired {
+                    name: section.name.clone(),
+                    order: section.order,
+                    notice: text.trim().to_owned(),
+                    complete: section.complete == Some(true),
+                })
+            } else {
+                Ok(RenderedSection::Active {
+                    name: section.name.clone(),
+                    order: section.order,
+                    text: text.trim().to_owned(),
+                    replacement: section
+                        .replacement
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|notice| !notice.is_empty())
+                        .map(str::to_owned),
+                    complete: section.complete == Some(true),
+                })
+            }
+        })
+        .collect()
+}
+
+fn runtime_sections(assembly: &PromptAssembly) -> Result<Vec<RuntimeSnapshotSection>, Failure> {
+    render_context_sections(assembly)
+        .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error))
+        .map(|sections| {
+            sections
+                .into_iter()
+                .map(|section| RuntimeSnapshotSection {
+                    name: section.name,
+                    text: section.text,
+                })
+                .collect()
+        })
+}
+
+fn runtime_context_message(
+    projected: &dsh_core_agent_loop::units::u029a::ProjectedReminder,
+) -> LoopMessage {
+    LoopMessage {
+        role: MessageRole::User,
+        content: json!([{ "type": "text", "text": projected.text }]),
+        id: Some(Uuid::new_v4().to_string()),
+        source: Some(json!({
+            "kind": "runtime-context",
+            "form": "snapshot",
+            "sections": projected.sections,
+        })),
+        name: None,
+    }
+}
+
+fn restore_runtime_projection(agent: &Agent) -> Result<RuntimeContextProjection, Failure> {
+    let visible = agent
+        .session()
+        .surface_nodes()
+        .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))?
+        .into_iter()
+        .map(|seq| seq.get())
+        .collect::<std::collections::HashSet<_>>();
+    let events = agent.events();
+    let owned = events.iter().rev().filter_map(|event| {
+        if event.kind != "user/message" {
+            return None;
+        }
+        let source = event
+            .data
+            .get("message")
+            .and_then(|message| message.get("source"))?;
+        if source.get("kind").and_then(Value::as_str) != Some("runtime-context") {
+            return None;
+        }
+        let sections = source
+            .get("sections")
+            .cloned()
+            .map(dsh_prelude::serde_json::from_value::<Vec<RuntimeSnapshotSection>>)
+            .transpose()
+            .ok()
+            .flatten();
+        Some((event.seq.get(), sections))
+    });
+    Ok(RuntimeContextProjection::restore(owned, |seq| {
+        visible.contains(&seq)
+    }))
+}
+
+fn projected_runtime_context(
+    agent: &Agent,
+    assembly: &PromptAssembly,
+) -> Result<Option<dsh_core_agent_loop::units::u029a::ProjectedReminder>, Failure> {
+    let sections = runtime_sections(assembly)?;
+    Ok(restore_runtime_projection(agent)?.project(&sections))
+}
+
+fn parse_system_draft(message: &Value) -> Option<SystemMessageDraft> {
+    let source = message.get("source")?;
+    if source.get("kind").and_then(Value::as_str) != Some("system-prompt") {
+        return None;
+    }
+    let content = message
+        .get("content")
+        .and_then(Value::as_array)
+        .map(|blocks| {
+            blocks
+                .iter()
+                .filter_map(|block| {
+                    if block.get("type").and_then(Value::as_str) == Some("text") {
+                        block.get("text").and_then(Value::as_str).map(str::to_owned)
+                    } else {
+                        block.as_str().map(str::to_owned)
+                    }
+                })
+                .collect::<Vec<_>>()
+        })?;
+    let sections = source
+        .get("sections")
+        .cloned()
+        .map(dsh_prelude::serde_json::from_value::<Vec<SystemPromptSectionState>>)
+        .transpose()
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    Some(SystemMessageDraft {
+        content,
+        sections,
+        complete: source.get("complete").and_then(Value::as_bool) == Some(true),
+        reset: source.get("reset").and_then(Value::as_bool) == Some(true),
+    })
+}
+
+fn section_admissions(agent: &Agent) -> SectionAdmissions {
+    let mut state = SectionAdmissions::default();
+    for event in agent.events() {
+        let draft = if event.kind == "system/message" {
+            event.data.get("message").and_then(parse_system_draft)
+        } else {
+            None
+        };
+        state = fold_section_admissions(&state, &event.kind, draft.as_ref());
+    }
+    state
+}
+
+fn system_draft_message(draft: &SystemMessageDraft) -> Value {
+    let mut source = Map::new();
+    source.insert("kind".into(), "system-prompt".into());
+    if draft.complete {
+        source.insert("complete".into(), true.into());
+    }
+    if draft.reset {
+        source.insert("reset".into(), true.into());
+    }
+    source.insert(
+        "sections".into(),
+        dsh_prelude::serde_json::to_value(&draft.sections).unwrap_or(Value::Null),
+    );
+    json!({
+        "id": Uuid::new_v4().to_string(),
+        "role": "system",
+        "content": draft.content.iter().map(|text| json!({ "type": "text", "text": text })).collect::<Vec<_>>(),
+        "source": Value::Object(source),
+    })
+}
+
+impl LiveAgentTurnSession {
+    fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
+        self.system_prompt
+            .assemble(Some(self.agent.scope_key()))
+            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))
+    }
+
+    fn commit_system_draft(
+        &self,
+        position: StepPosition,
+        draft: &SystemMessageDraft,
+        surface_op: Value,
+        source_event_seqs: Option<Value>,
+    ) -> Result<(), Failure> {
+        let (turn, step) = (position.turn, position.step);
+        self.agent
+            .append_surface_event(
+                "system/message",
+                json!({
+                    "turn": turn,
+                    "step": step,
+                    "message": system_draft_message(draft),
+                }),
+                surface_op,
+                source_event_seqs,
+            )
+            .map_err(session_failure)?;
+        Ok(())
+    }
+
+    fn admit_system_updates(
+        &self,
+        position: StepPosition,
+        sections: &[RenderedSection],
+        retry: bool,
+    ) -> Result<(), Failure> {
+        let state = section_admissions(&self.agent);
+        if retry && !state.needs_rebuild {
+            return Ok(());
+        }
+        let admission = assemble_system_admission(&state, sections)
+            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
+        match admission {
+            SystemAdmission::Append(drafts) => {
+                let surface_empty = self
+                    .agent
+                    .session()
+                    .surface_nodes()
+                    .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))?
+                    .is_empty();
+                let mut drafts = drafts;
+                if drafts.is_empty() && surface_empty {
+                    drafts.push(SystemMessageDraft {
+                        content: Vec::new(),
+                        sections: Vec::new(),
+                        complete: false,
+                        reset: false,
+                    });
+                }
+                for draft in drafts {
+                    self.commit_system_draft(position, &draft, json!("append"), None)?;
+                }
+            }
+            SystemAdmission::Rebuild(draft) => {
+                let systems = self
+                    .agent
+                    .session()
+                    .system_surface_nodes()
+                    .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))?;
+                let mut iter = systems.iter();
+                let head = iter.next().copied();
+                for node in iter {
+                    if node.is_empty {
+                        continue;
+                    }
+                    let seq = node.seq.get();
+                    let empty = SystemMessageDraft {
+                        content: Vec::new(),
+                        sections: Vec::new(),
+                        complete: false,
+                        reset: false,
+                    };
+                    self.commit_system_draft(
+                        position,
+                        &empty,
+                        json!({ "op": "replace", "startSeq": seq, "endSeq": seq }),
+                        Some(json!([seq])),
+                    )?;
+                }
+                if let Some(head) = head {
+                    let seq = head.seq.get();
+                    self.commit_system_draft(
+                        position,
+                        &draft,
+                        json!({ "op": "replace", "startSeq": seq, "endSeq": seq }),
+                        Some(json!([seq])),
+                    )?;
+                } else {
+                    self.commit_system_draft(position, &draft, json!("append"), None)?;
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -540,6 +1394,89 @@ impl TurnSession for LiveAgentTurnSession {
             }));
         }
         Ok(None)
+    }
+
+    async fn prepare_step_input(
+        &self,
+        _position: StepPosition,
+        claimed: Vec<LoopMessage>,
+    ) -> Result<Vec<LoopMessage>, Failure> {
+        let assembly = self.assemble_prompt()?;
+        let sections = rendered_sections(&assembly)?;
+        *self
+            .prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned") = Some(PromptCapture { sections });
+        let mut messages = claimed;
+        if let Some(projected) = projected_runtime_context(&self.agent, &assembly)? {
+            messages.push(runtime_context_message(&projected));
+        }
+        Ok(messages)
+    }
+
+    async fn admit_model_attempt(
+        &self,
+        position: StepPosition,
+        messages: &[LoopMessage],
+        first_attempt: bool,
+    ) -> Result<(), Failure> {
+        let captured = self
+            .prompt_capture
+            .lock()
+            .expect("prompt capture lock poisoned")
+            .as_ref()
+            .map(|capture| capture.sections.clone());
+        let sections = match captured {
+            Some(sections) => sections,
+            None => rendered_sections(&self.assemble_prompt()?)?,
+        };
+        self.admit_system_updates(position, &sections, !first_attempt)?;
+
+        let fresh = self.assemble_prompt()?;
+        let mut admitted_runtime = false;
+        if first_attempt {
+            for message in messages {
+                let is_runtime = message
+                    .source
+                    .as_ref()
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    == Some("runtime-context");
+                if is_runtime {
+                    admitted_runtime = true;
+                    if let Some(projected) = projected_runtime_context(&self.agent, &fresh)? {
+                        self.commit(TurnEvent::Input {
+                            position,
+                            message: runtime_context_message(&projected),
+                        })
+                        .await?;
+                    }
+                } else {
+                    self.commit(TurnEvent::Input {
+                        position,
+                        message: message.clone(),
+                    })
+                    .await?;
+                }
+            }
+        }
+        if (!first_attempt || !admitted_runtime)
+            && let Some(projected) = projected_runtime_context(&self.agent, &fresh)?
+        {
+            self.commit(TurnEvent::Input {
+                position,
+                message: runtime_context_message(&projected),
+            })
+            .await?;
+        }
+        Ok(())
+    }
+
+    fn surface_content_generation(&self) -> Result<u64, Failure> {
+        self.agent
+            .session()
+            .surface_content_generation()
+            .map_err(|error| failure("INVALID_SESSION_HISTORY", error.to_string()))
     }
 
     async fn claim_step_input(&self, position: StepPosition) -> Result<Vec<LoopMessage>, Failure> {
@@ -615,11 +1552,20 @@ impl TurnSession for LiveAgentTurnSession {
     }
 }
 
+/// Process-local API-key resolution for one model preparation. Implementors
+/// are the composition root's credential service; resolving per preparation
+/// preserves credential updates without caching secrets in the adapter.
+#[async_trait]
+pub trait ModelApiKeyResolver: Send + Sync {
+    async fn resolve_api_key(&self, reference: &str) -> Result<Option<String>, String>;
+}
+
 /// Production model adapter over the validated OpenAI Chat Completions streaming client.
 pub struct OpenAiCompletionsModelAdapter {
     provider: String,
     base_url: String,
     api_key_env: String,
+    api_key_resolver: Option<Arc<dyn ModelApiKeyResolver>>,
     retry: RetryPolicy,
     read_timeout: std::time::Duration,
 }
@@ -634,12 +1580,20 @@ impl OpenAiCompletionsModelAdapter {
             provider: provider.into(),
             base_url: base_url.into(),
             api_key_env: api_key_env.into(),
+            api_key_resolver: None,
             retry: RetryPolicy {
                 max_retries: 0,
                 ..RetryPolicy::default()
             },
             read_timeout: std::time::Duration::from_secs(300),
         }
+    }
+
+    /// Resolve this adapter's key reference through the composing host's
+    /// credential service before falling back to the process environment.
+    pub fn with_api_key_resolver(mut self, resolver: Arc<dyn ModelApiKeyResolver>) -> Self {
+        self.api_key_resolver = Some(resolver);
+        self
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -693,10 +1647,18 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
                 ),
             ));
         }
+        let resolved_key = match &self.api_key_resolver {
+            Some(resolver) => resolver
+                .resolve_api_key(&self.api_key_env)
+                .await
+                .map_err(|error| failure("CREDENTIALS", error))?,
+            None => None,
+        };
         let client = ChatCompletions::new(ChatConfig {
             base_url: self.base_url.clone(),
             model: route.model.clone(),
             api_key_env: self.api_key_env.clone(),
+            api_key: resolved_key.map(ChatApiKey::new),
             retry: self.retry,
             read_timeout: self.read_timeout,
         })
@@ -704,6 +1666,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
         Ok(Box::new(OpenAiPreparedModel {
             route: route.clone(),
             client: Arc::new(client),
+            retry: self.retry,
         }))
     }
 
@@ -715,6 +1678,7 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
 struct OpenAiPreparedModel {
     route: ModelRoute,
     client: Arc<ChatCompletions>,
+    retry: RetryPolicy,
 }
 
 fn block_text(block: &Value) -> Option<String> {
@@ -810,6 +1774,18 @@ fn provider_failure_chunk(kind: ProviderErrorKind) -> dsh_core_agent_loop::Finis
 impl PreparedModel for OpenAiPreparedModel {
     fn route(&self) -> &ModelRoute {
         &self.route
+    }
+
+    fn retry_policy(&self) -> Option<Value> {
+        Some(json!({
+            "mode": "normal",
+            "maxRetries": self.retry.max_retries,
+            "backoff": {
+                "initialDelayMs": self.retry.initial_delay.as_millis() as u64,
+                "maxDelayMs": self.retry.max_delay.as_millis() as u64,
+                "jitterRatio": self.retry.jitter_ratio,
+            },
+        }))
     }
 
     fn stream(
@@ -930,7 +1906,18 @@ impl PreparedModel for OpenAiPreparedModel {
                         },
                         replay_state: None,
                     })],
-                    Err(error) => vec![Err(provider_failure(&error))],
+                    Err(error) => vec![Ok(StreamChunk::Finish {
+                        reason: if error.kind == ProviderErrorKind::Cancelled {
+                            dsh_core_agent_loop::FinishReason::Aborted {
+                                failure: provider_failure(&error),
+                            }
+                        } else {
+                            dsh_core_agent_loop::FinishReason::Error {
+                                failure: provider_failure(&error),
+                            }
+                        },
+                        replay_state: None,
+                    })],
                 };
                 for chunk in chunks {
                     if sender.send(chunk).await.is_err() {
@@ -982,7 +1969,7 @@ impl CanonicalToolResolver {
 impl ToolResolver for CanonicalToolResolver {
     async fn resolve(
         &self,
-        _position: StepPosition,
+        position: StepPosition,
         _route: &ModelRoute,
         signal: &dsh_core_agent_loop::Cancellation,
     ) -> Result<Box<dyn StepTools>, Failure> {
@@ -1009,6 +1996,7 @@ impl ToolResolver for CanonicalToolResolver {
             registry: self.registry.clone(),
             tool_set,
             definitions,
+            position,
         }))
     }
 }
@@ -1018,6 +2006,102 @@ struct CanonicalStepTools {
     registry: Arc<ToolRegistry>,
     tool_set: ResolvedToolSet,
     definitions: Vec<ToolDefinition>,
+    position: StepPosition,
+}
+
+fn tool_output_value(result: &ToolExecutionResult) -> Result<Value, Failure> {
+    let mut output = Map::new();
+    output.insert(
+        "content".into(),
+        dsh_prelude::serde_json::to_value(&result.content)
+            .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?,
+    );
+    if let Some(meta) = &result.meta {
+        output.insert("meta".into(), meta.clone());
+    }
+    Ok(Value::Object(output))
+}
+
+fn outcome_from_execution_result(
+    result: ToolExecutionResult,
+    cancelled: bool,
+) -> Result<ToolOutcome, Failure> {
+    if result.is_error {
+        let info = result
+            .error
+            .as_ref()
+            .and_then(|failure| failure.info.as_ref());
+        if cancelled
+            && matches!(
+                info.map(|info| info.code.as_str()),
+                Some(TOOL_ABORTED | TOOL_ABORTED_BEFORE_DISPATCH)
+            )
+        {
+            return Ok(ToolOutcome::Interrupted);
+        }
+        let content = result
+            .content
+            .iter()
+            .map(dsh_prelude::serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?;
+        let tool_failure = result
+            .error
+            .clone()
+            .ok_or_else(|| failure("TOOL_RESULT_INVALID", "tool failure had no failure detail"))?;
+        let mut error = if let Some(info) = info {
+            ToolError::with_info(
+                tool_failure.message,
+                info.name.clone(),
+                info.code.clone(),
+                info.reason.clone(),
+                content,
+            )
+        } else {
+            ToolError::new(tool_failure.message, content)
+        };
+        error.meta = result.meta.clone();
+        return Ok(ToolOutcome::Failed(error));
+    }
+    Ok(ToolOutcome::Success {
+        output: tool_output_value(&result)?,
+        concludes_turn: result.concludes_turn == Some(true),
+    })
+}
+
+fn inject_additional_contexts(agent: &Agent, contexts: Vec<impl dsh_prelude::serde::Serialize>) {
+    for context in contexts {
+        if let Ok(value) = dsh_prelude::serde_json::to_value(&context)
+            && let Ok(message) = UserMessage::from_value(value)
+        {
+            let _ = agent.inject(message);
+        }
+    }
+}
+
+fn finish_tool_batch(
+    agent: &Agent,
+    mut batch: ToolBatchResult,
+    scheduler_failure: Option<Failure>,
+) -> Result<dsh_core_agent_loop::StepToolBatch, Failure> {
+    inject_additional_contexts(agent, std::mem::take(&mut batch.additional_contexts));
+    let outcomes = batch
+        .results
+        .into_iter()
+        .map(|result| {
+            Ok(dsh_core_agent_loop::BatchToolOutcome {
+                call_id: result.call_id.into(),
+                outcome: outcome_from_execution_result(result.result, false)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Failure>>()?;
+    Ok(dsh_core_agent_loop::StepToolBatch {
+        outcomes,
+        concluded: batch.concluded,
+        additional_contexts: Vec::new(),
+        events_committed: true,
+        scheduler_failure,
+    })
 }
 
 #[async_trait]
@@ -1049,55 +2133,62 @@ impl StepTools for CanonicalStepTools {
             parent: None,
             signal: tool_signal,
         };
-        let result = self.registry.execute_input(input).await;
-        for context in result.additional_contexts {
-            if let Ok(value) = dsh_prelude::serde_json::to_value(&context)
-                && let Ok(message) = UserMessage::from_value(value)
-            {
-                let _ = self.agent.inject(message);
-            }
-        }
-        if result.is_error {
-            let info = result
-                .error
-                .as_ref()
-                .and_then(|failure| failure.info.as_ref());
-            let content = result
-                .content
-                .iter()
-                .map(dsh_prelude::serde_json::to_value)
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?;
-            let tool_failure = result.error.clone().ok_or_else(|| {
-                failure("TOOL_RESULT_INVALID", "tool failure had no failure detail")
-            })?;
-            let mut error = if let Some(info) = info {
-                ToolError::with_info(
-                    tool_failure.message,
-                    info.name.clone(),
-                    info.code.clone(),
-                    info.reason.clone(),
-                    content,
+        let mut result = self.registry.execute_input(input).await;
+        inject_additional_contexts(&self.agent, std::mem::take(&mut result.additional_contexts));
+        outcome_from_execution_result(result, signal.cause().is_some())
+    }
+
+    fn supports_parallel_batch(&self) -> bool {
+        true
+    }
+
+    async fn execute_batch(
+        &self,
+        calls: &[ToolRequest],
+        signal: &dsh_core_agent_loop::Cancellation,
+    ) -> Result<dsh_core_agent_loop::StepToolBatch, Failure> {
+        let blocks = calls
+            .iter()
+            .map(|call| {
+                ToolCallBlock::new(
+                    call.id.as_str().to_owned(),
+                    call.name.clone(),
+                    call.arguments.clone(),
                 )
-            } else {
-                ToolError::new(tool_failure.message, content)
-            };
-            error.meta = result.meta;
-            return Ok(ToolOutcome::Failed(error));
-        }
-        let mut output = Map::new();
-        output.insert(
-            "content".into(),
-            dsh_prelude::serde_json::to_value(&result.content)
-                .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?,
-        );
-        if let Some(meta) = result.meta {
-            output.insert("meta".into(), meta);
-        }
-        Ok(ToolOutcome::Success {
-            output: Value::Object(output),
-            concludes_turn: result.concludes_turn == Some(true),
-        })
+            })
+            .collect::<Vec<_>>();
+        let input = ToolBatchInput {
+            calls: blocks,
+            signal: ToolSignal::linked_with(signal.clone()),
+            max_parallel_tool_calls: None,
+            agent: Some(self.agent.clone()),
+            tool_set: Some(self.tool_set.clone()),
+            log: Some(ToolBatchLog {
+                turn: self.position.turn,
+                step: self.position.step,
+            }),
+        };
+        let result = self.registry.execute_batch(input).await;
+        let (batch, scheduler_failure) = match result {
+            Ok(batch) => (batch, None),
+            Err(ToolBatchError::InvalidMaxParallelToolCalls) => {
+                return Err(failure(
+                    "INVALID_MAX_PARALLEL_TOOL_CALLS",
+                    "maxParallelToolCalls must be a positive integer",
+                ));
+            }
+            Err(ToolBatchError::Unavailable(error)) => {
+                let code = error
+                    .code
+                    .unwrap_or_else(|| "TOOL_EXECUTOR_UNAVAILABLE".to_owned());
+                return Err(failure(code, error.message));
+            }
+            Err(ToolBatchError::Execution(error)) => (
+                error.partial,
+                Some(failure("TOOL_BATCH_EXECUTION", error.cause.to_string())),
+            ),
+        };
+        finish_tool_batch(&self.agent, batch, scheduler_failure)
     }
 
     async fn dispose(self: Box<Self>) -> Result<(), Failure> {
@@ -1111,19 +2202,44 @@ impl StepTools for CanonicalStepTools {
 pub struct TurnCompositionServices {
     pub model: Arc<dyn ModelAdapter>,
     pub tool_registry: Arc<ToolRegistry>,
+    pub system_prompt: Arc<SystemPrompt>,
+    default_executor: Option<Arc<ToolExecutorRegistration>>,
 }
 
 impl TurnCompositionServices {
     pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+        let default_executor =
+            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+                .ok()
+                .map(Arc::new);
         Self {
             model,
             tool_registry,
+            system_prompt: Arc::new(SystemPrompt::new()),
+            default_executor,
         }
+    }
+
+    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+        self.system_prompt = system_prompt;
+        self
     }
 
     pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
         Self::new(
             Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+            tool_registry,
+        )
+    }
+
+    /// NVIDIA NIM composition whose key resolution is owned by the host's
+    /// credential service, with process-environment fallback inside the client.
+    pub fn nvidia_nim_with_api_key_resolver(
+        tool_registry: Arc<ToolRegistry>,
+        resolver: Arc<dyn ModelApiKeyResolver>,
+    ) -> Self {
+        Self::new(
+            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
             tool_registry,
         )
     }
@@ -1136,6 +2252,9 @@ pub struct AgentTurnComposer {
     agent: Arc<Agent>,
     driver: Arc<AgentLoop>,
     session: Arc<LiveAgentTurnSession>,
+    hooks: Arc<AgentHookDispatcher>,
+    _retry_registration: HookRegistration,
+    _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
 }
@@ -1143,23 +2262,41 @@ pub struct AgentTurnComposer {
 impl AgentTurnComposer {
     pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
         let frames = Arc::new(AssistantFrameHub::default());
-        let session = Arc::new(LiveAgentTurnSession::new(agent.clone(), frames));
+        let session = Arc::new(LiveAgentTurnSession::with_system_prompt(
+            agent.clone(),
+            frames,
+            services.system_prompt.clone(),
+        ));
         let tools = Arc::new(CanonicalToolResolver::new(
             agent.clone(),
             services.tool_registry,
         ));
+        let hooks = Arc::new(AgentHookDispatcher::new(
+            Some(agent.scope_key()),
+            services.system_prompt.scope_graph(),
+        ));
+        let retry_registration = hooks.register_request_error(
+            Some(agent.scope_key()),
+            Arc::new(DurableRequestRetryListener {
+                agent: agent.clone(),
+            }),
+        );
         let last_turn = agent.turn_boundary().last_turn;
-        let driver = Arc::new(AgentLoop::new(
+        let driver = Arc::new(AgentLoop::new_with_hooks(
             agent.id(),
             last_turn,
             session.clone(),
             services.model,
             tools,
+            hooks.clone(),
         ));
         let composer = Arc::new(Self {
             agent,
             driver,
             session,
+            hooks,
+            _retry_registration: retry_registration,
+            _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),
         });
@@ -1174,6 +2311,10 @@ impl AgentTurnComposer {
 
     pub fn frames(&self) -> Arc<AssistantFrameHub> {
         self.session.frames.clone()
+    }
+
+    pub fn hooks(&self) -> Arc<AgentHookDispatcher> {
+        self.hooks.clone()
     }
 
     pub fn last_error(&self) -> Option<String> {
@@ -1251,7 +2392,9 @@ impl AgentTurnComposer {
             let committed_turn = self.agent.turn_boundary().last_turn;
             self.agent.end_driver_turn(committed_turn);
             match result {
-                Ok(TurnEndReason::Completed | TurnEndReason::MaxTokens) => {}
+                Ok(
+                    TurnEndReason::Completed | TurnEndReason::MaxTokens | TurnEndReason::Blocked,
+                ) => {}
                 Ok(TurnEndReason::Aborted {
                     reason: CancelCause::User | CancelCause::Parent,
                 }) => {}

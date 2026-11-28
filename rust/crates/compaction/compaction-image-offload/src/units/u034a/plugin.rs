@@ -51,7 +51,7 @@ pub fn recover_request_error<S: ImageOffloadSession + ?Sized>(
     if failure.code != IMAGE_OFFLOAD_REQUIRED_CODE || failure.offload_images.is_none() || aborted {
         return RequestErrorRecovery::Delegate;
     }
-    let count = failure.offload_images.unwrap_or(0);
+    let count = failure.offload_images.unwrap_or(0.0) as u64;
     if !offload_oldest_images(session, surface_nodes, count) {
         return RequestErrorRecovery::Delegate;
     }
@@ -92,7 +92,7 @@ pub fn recover_summary_error<S: ImageOffloadSession + ?Sized>(
     if aborted {
         return SummaryRecovery::Aborted;
     }
-    let count = error.failure.offload_images.unwrap_or(0);
+    let count = error.failure.offload_images.unwrap_or(0.0) as u64;
     if !offload_oldest_images(session, source_event_seqs, count) {
         return SummaryRecovery::Delegate;
     }

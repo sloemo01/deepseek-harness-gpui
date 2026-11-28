@@ -4,6 +4,7 @@ use dsh_llm_llm::units::u085a::{
     LlmModelBadge, LlmModelContext, LlmModelInfo, LlmModelReasoningInfo, LlmReasoningEffortInfo,
     LlmResolvedModelInfo, ModelModality,
 };
+use dsh_llm_llm::units::u085b::types::SystemPromptUpdate;
 
 use super::types::{DeepSeekCatalogModel, DeepSeekConnectionOptions};
 
@@ -92,12 +93,12 @@ pub fn model_info(
         context: Some(LlmModelContext {
             context_window: configured
                 .and_then(|entry| entry.context_window)
-                .unwrap_or(connection.default_context_window),
+                .unwrap_or(connection.default_context_window) as f64,
         }),
         default_max_tokens: Some(
             configured
                 .and_then(|entry| entry.max_tokens)
-                .unwrap_or(connection.max_tokens),
+                .unwrap_or(connection.max_tokens) as f64,
         ),
         reasoning: Some(LlmModelReasoningInfo {
             efforts: if thinking_disabled {
@@ -107,7 +108,12 @@ pub fn model_info(
             },
             default_effort: Some(default_effort.into()),
         }),
-        system_prompt_update: configured.and_then(|entry| entry.system_prompt_update.clone()),
+        system_prompt_update: configured.and_then(|entry| {
+            entry
+                .system_prompt_update
+                .as_ref()
+                .map(|_| SystemPromptUpdate::InHistory)
+        }),
         tool_update: configured.and_then(|entry| entry.tool_update),
     }
 }
@@ -116,7 +122,7 @@ pub fn model_info(
 mod tests {
     use super::*;
     use crate::units::u087b::types::{DeepSeekFilePolicy, RequestDefaults};
-    use dsh_llm_llm::units::u085a::{ResolvedRetryPolicy, RetryMode};
+    use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
 
     fn connection(models: Vec<DeepSeekCatalogModel>) -> DeepSeekConnectionOptions {
         DeepSeekConnectionOptions {
@@ -142,13 +148,12 @@ mod tests {
                 upload_max_retries: 2,
                 upload_retry_delay_ms: 1_000,
             },
-            retry_policy: ResolvedRetryPolicy {
-                max_retries: 5,
-                initial_delay_ms: 500,
-                max_delay_ms: 10_000,
+            retry_policy: ResolvedRetryPolicy::Normal {
+                max_retries: 5.0,
+                initial_delay_ms: 500.0,
+                max_delay_ms: 10_000.0,
                 jitter_ratio: 0.1,
                 retryable_codes: vec![],
-                mode: RetryMode::Normal,
             },
         }
     }

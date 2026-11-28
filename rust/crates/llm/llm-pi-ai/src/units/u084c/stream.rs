@@ -23,11 +23,11 @@ pub const QUOTA_EXCEEDED_CODE: &str = "QUOTA";
 /// reports zero rather than absence.
 pub fn map_usage(usage: &PiUsage) -> TokenUsage {
     TokenUsage {
-        input_tokens: usage.input,
-        output_tokens: usage.output,
-        total_tokens: Some(usage.total_tokens),
-        cache_read_tokens: (usage.cache_read > 0).then_some(usage.cache_read),
-        cache_write_tokens: (usage.cache_write > 0).then_some(usage.cache_write),
+        input_tokens: usage.input as f64,
+        output_tokens: usage.output as f64,
+        total_tokens: Some(usage.total_tokens as f64),
+        cache_read_tokens: (usage.cache_read > 0).then_some(usage.cache_read as f64),
+        cache_write_tokens: (usage.cache_write > 0).then_some(usage.cache_write as f64),
         reasoning_tokens: None,
     }
 }
@@ -296,7 +296,7 @@ impl PiStreamTranslator {
         let index = event
             .get("contentIndex")
             .and_then(Value::as_u64)
-            .unwrap_or_default() as usize;
+            .unwrap_or_default() as f64;
         let mut chunks = Vec::new();
         let mut terminal = false;
         match kind {
@@ -316,6 +316,7 @@ impl PiStreamTranslator {
             "text_end" => chunks.push(StreamChunk::BlockEnd {
                 index,
                 block: ContentBlock::Text {
+                    extra: Default::default(),
                     text: event
                         .get("content")
                         .and_then(Value::as_str)
@@ -338,6 +339,7 @@ impl PiStreamTranslator {
             "thinking_end" => chunks.push(StreamChunk::BlockEnd {
                 index,
                 block: ContentBlock::Reasoning {
+                    extra: Default::default(),
                     text: event
                         .get("content")
                         .and_then(Value::as_str)
@@ -350,7 +352,7 @@ impl PiStreamTranslator {
                     .get("partial")
                     .and_then(|partial| partial.get("content"))
                     .and_then(Value::as_array)
-                    .and_then(|content| content.get(index));
+                    .and_then(|content| content.get(index as usize));
                 let is_tool = partial
                     .and_then(|part| part.get("type"))
                     .and_then(Value::as_str)
@@ -373,14 +375,18 @@ impl PiStreamTranslator {
                 } else {
                     String::new()
                 };
-                self.tool_ids.insert(index, (id, name));
+                self.tool_ids.insert(index as usize, (id, name));
                 chunks.push(StreamChunk::BlockStart {
                     index,
                     block_type: "tool-call".into(),
                 });
             }
             "toolcall_delta" => {
-                let (id, name) = self.tool_ids.get(&index).cloned().unwrap_or_default();
+                let (id, name) = self
+                    .tool_ids
+                    .get(&(index as usize))
+                    .cloned()
+                    .unwrap_or_default();
                 chunks.push(StreamChunk::ToolCallDelta {
                     index,
                     id,
@@ -404,6 +410,7 @@ impl PiStreamTranslator {
                     chunks.push(StreamChunk::BlockEnd {
                         index,
                         block: ContentBlock::ToolCall {
+                            extra: Default::default(),
                             id: tool
                                 .get("id")
                                 .and_then(Value::as_str)

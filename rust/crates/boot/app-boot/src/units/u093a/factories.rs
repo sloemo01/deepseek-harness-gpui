@@ -5,11 +5,17 @@
 //! unbounded background work; row count and plugin-owned bounds therefore govern
 //! their memory use.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
+use dsh_account_deepseek_auth::units::u004a::facades::BoxedResultFuture;
+use dsh_account_deepseek_auth::units::u004a::{
+    CredentialRef, CredentialRefResolver, DeepSeekAuth, LaunchEnvironment,
+};
 use dsh_client_modules::units::u137b::{ClientModuleRegistry, release_for_version};
 use dsh_cordis::{Context, Plugin};
 use dsh_core_agent::LiveAgentRegistry;
+use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
 use dsh_core_agent_loop::units::u029a::{
     ConfiguredAgentIdentity, DEFAULT_MAX_PARALLEL_TOOL_CALLS, assert_agent_max_tokens,
     validate_configured_agents,
@@ -28,6 +34,10 @@ use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
 use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin};
 use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
+use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
+use dsh_llm_llm_deepseek_account::units::u090a::DeepSeekAccountPlugin;
+use dsh_llm_llm_deepseek_api_key::units::u090a::DeepSeekApiKeyPlugin;
+use dsh_llm_llm_pi_ai::units::u084b::plugin::PiAiPlugin;
 use dsh_prelude::{
     anyhow::{Result, anyhow},
     async_trait,
@@ -44,9 +54,198 @@ use dsh_session_session_telemetry_otel::units::u036a::{
 use dsh_session_session_turn_outline::units::u032b::TurnOutlinePlugin;
 use dsh_spill_spill::units::u029b::{self as spill, SpillStore};
 use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore};
+use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
 
 struct LlmFactory;
+
+struct AgentDefaultModelFactory;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AgentDefaultModelRowConfig {
+    provider: String,
+    model: String,
+    reasoning_effort: Option<String>,
+}
+
+impl NativeFactory for AgentDefaultModelFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: AgentDefaultModelRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(AgentDefaultModelPlugin {
+            service: AgentDefaultModelConfig::new(
+                config.provider,
+                config.model,
+                config.reasoning_effort,
+                None,
+            )
+            .map_err(|error| anyhow!(error.to_string()))?,
+        }))
+    }
+}
+
+struct AgentDefaultModelPlugin {
+    service: AgentDefaultModelConfig,
+}
+
+#[async_trait]
+impl Plugin for AgentDefaultModelPlugin {
+    fn name(&self) -> &'static str {
+        "agent-default-model"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        ctx.provide("agentDefaultModel", Arc::new(self.service.clone()))?;
+        Ok(())
+    }
+}
+
+struct PiAiFactory([String; 1]);
+struct DeepSeekAuthFactory;
+struct DeepSeekApiKeyFactory([String; 2]);
+struct DeepSeekAccountFactory([String; 2]);
+
+impl NativeFactory for PiAiFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: dsh_llm_llm_pi_ai::units::u084b::config::Config =
+            serde_json::from_value(config)?;
+        Ok(Arc::new(
+            PiAiPlugin::new(config).map_err(dsh_prelude::anyhow::Error::msg)?,
+        ))
+    }
+}
+
+struct EnvironmentCredentialResolver;
+
+impl CredentialRefResolver for EnvironmentCredentialResolver {
+    fn resolve<'a>(&'a self, reference: &'a CredentialRef) -> BoxedResultFuture<Option<String>> {
+        let value = std::env::var(reference.as_str())
+            .ok()
+            .filter(|value| !value.is_empty());
+        Box::pin(async move { Ok(value) })
+    }
+
+    fn configured<'a>(&'a self, reference: &'a CredentialRef) -> BoxedResultFuture<bool> {
+        let configured = std::env::var(reference.as_str())
+            .ok()
+            .is_some_and(|value| !value.is_empty());
+        Box::pin(async move { Ok(configured) })
+    }
+}
+
+struct ProcessLaunchEnvironment;
+
+impl LaunchEnvironment for ProcessLaunchEnvironment {
+    fn get(&self, name: &str) -> Option<String> {
+        std::env::var(name).ok()
+    }
+}
+
+struct DeepSeekAuthPlugin;
+
+#[async_trait]
+impl Plugin for DeepSeekAuthPlugin {
+    fn name(&self) -> &'static str {
+        "deepseek-auth"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        ctx.provide(
+            "deepseekAuth",
+            Arc::new(DeepSeekAuth::new(
+                Arc::new(EnvironmentCredentialResolver),
+                Arc::new(ProcessLaunchEnvironment),
+                None,
+            )),
+        )?;
+        Ok(())
+    }
+}
+
+impl NativeFactory for DeepSeekAuthFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(DeepSeekAuthPlugin))
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct DeepSeekApiKeyRowConfig {
+    #[serde(flatten)]
+    options: DeepSeekOptions,
+    #[serde(rename = "modelsTimeoutMs")]
+    models_timeout_ms: Option<f64>,
+    #[serde(rename = "modelsMaxAgeMs")]
+    models_max_age_ms: Option<f64>,
+    #[serde(rename = "apiKeyEnv")]
+    api_key_env: Option<String>,
+}
+
+impl NativeFactory for DeepSeekApiKeyFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: DeepSeekApiKeyRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(
+            DeepSeekApiKeyPlugin::new(
+                config.options,
+                config.models_timeout_ms,
+                config.models_max_age_ms,
+                config.api_key_env,
+                Some(process_launch_environment_snapshot()),
+            )
+            .map_err(dsh_prelude::anyhow::Error::msg)?,
+        ))
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct DeepSeekAccountRowConfig {
+    #[serde(flatten)]
+    options: DeepSeekOptions,
+    #[serde(rename = "modelOverrides", default)]
+    model_overrides:
+        HashMap<String, dsh_llm_llm_deepseek::units::u087b::listed_catalog::ModelOverride>,
+    #[serde(rename = "modelsTimeoutMs")]
+    models_timeout_ms: Option<f64>,
+    #[serde(rename = "modelsMaxAgeMs")]
+    models_max_age_ms: Option<f64>,
+}
+
+impl NativeFactory for DeepSeekAccountFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: DeepSeekAccountRowConfig = serde_json::from_value(config)?;
+        Ok(Arc::new(
+            DeepSeekAccountPlugin::new(
+                config.options,
+                config.model_overrides,
+                config.models_timeout_ms,
+                config.models_max_age_ms,
+                Some(process_launch_environment_snapshot()),
+                None,
+            )
+            .map_err(dsh_prelude::anyhow::Error::msg)?,
+        ))
+    }
+}
+
 struct WebServerFactory;
 
 impl NativeFactory for WebServerFactory {
@@ -147,6 +346,14 @@ impl NativeFactory for WebRuntimeFactory {
         let mut config: WebRuntimeConfig = serde_json::from_value(config)?;
         if config.public_url.as_ref().is_some_and(|url| url.is_empty()) {
             config.public_url = None;
+        }
+        // Oracle: the web-app Config schema transform validates and normalizes
+        // the advertised root at load — an unusable root fails the row, and a
+        // valid one is canonicalized to end in `/`.
+        if let Some(public_url) = config.public_url.clone() {
+            let parsed = dsh_bundle_web_app::units::u099c::parse_config_public_url(&public_url)
+                .map_err(|error| anyhow!("{error}"))?;
+            config.public_url = Some(parsed.href);
         }
         Ok(Arc::new(WebRuntimePlugin { config }))
     }
@@ -341,6 +548,10 @@ impl Plugin for SessionStorePlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
+        if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+        {
+            self.store.set_event_plane(plane);
+        }
         ctx.provide("sessions", Arc::new(self.store.clone()))?;
         Ok(())
     }
@@ -666,19 +877,36 @@ impl Plugin for AgentLoopPlugin {
         });
         ctx.provide("agentLoop", service.clone())?;
         for configured in &self.config.agents {
-            if configured
+            if let Some(resume_session_id) = configured
                 .resume_session_id
                 .as_deref()
-                .is_some_and(|id| !id.is_empty())
+                .filter(|id| !id.is_empty())
             {
                 if !ctx.has("sessionPersistence") {
                     return Err(dsh_prelude::anyhow::anyhow!(
                         "cannot resume: session persistence is not configured (load a dsh-session-persistence backend)"
                     ));
                 }
-                return Err(dsh_prelude::anyhow::anyhow!(
-                    "configured agent resume is not implemented by the native agent-loop yet"
-                ));
+                let runtime = ctx
+                    .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                        "sessionPersistenceRuntime",
+                    )
+                    .ok_or_else(|| {
+                        dsh_prelude::anyhow::anyhow!(
+                            "cannot resume: session persistence runtime is not configured"
+                        )
+                    })?;
+                let options = dsh_core_agent::units::u031b::AgentOptions {
+                    provider: configured.provider.clone(),
+                    model: configured.model.clone(),
+                    reasoning_effort: configured.reasoning_effort.clone(),
+                    max_tokens: configured.max_tokens,
+                };
+                runtime
+                    .resume_agent(&resume_session_id.into(), options)
+                    .await
+                    .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
+                continue;
             }
             let session_id = configured.session_id.clone().unwrap_or_else(|| {
                 format!(
@@ -785,6 +1013,29 @@ pub fn register_core_factories(registry: &mut Registry) {
         ])),
     );
     registry.register_default("@deepseek-ai/dsh-llm", Arc::new(LlmFactory));
+    registry.register_default(
+        "@deepseek-ai/dsh-agent-default-model",
+        Arc::new(AgentDefaultModelFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-llm-pi-ai",
+        Arc::new(PiAiFactory(["llm".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-deepseek-auth",
+        Arc::new(DeepSeekAuthFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-llm-deepseek-api-key",
+        Arc::new(DeepSeekApiKeyFactory(["llm".into(), "deepseekAuth".into()])),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-llm-deepseek-account",
+        Arc::new(DeepSeekAccountFactory([
+            "llm".into(),
+            "deepseekAuth".into(),
+        ])),
+    );
     registry.register_default("@deepseek-ai/dsh-user-approval", Arc::new(ApprovalFactory));
     registry.register_default(
         "@deepseek-ai/dsh-session-checkpoint-policy",
@@ -979,6 +1230,131 @@ mod core_chain_tests {
         assert!(agent_loop.fiber_live);
         assert!(!agent_loop.disabled);
         assert!(!agent_loop.is_tree);
+        boot.runtime.shutdown().await;
+    }
+    #[dsh_prelude::tokio::test]
+    async fn persistence_runtime_shares_profile_session_and_agent_stores() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        super::super::persistence::register_persistence_backends(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let boot = activate(
+            vec![
+                serde_json::json!({"id":"session-persistence","name":"@deepseek-ai/dsh-session-persistence-jsonl","config":{"root":root.path().to_string_lossy()}}),
+                serde_json::json!({"id":"agent-loop","name":"@deepseek-ai/dsh-agent-loop","config":{"agents":[]}}),
+                serde_json::json!({"id":"tools","name":"@deepseek-ai/dsh-tools"}),
+                serde_json::json!({"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","config":{"personaPrefix":""}}),
+                serde_json::json!({"id":"agent","name":"@deepseek-ai/dsh-agent"}),
+                serde_json::json!({"id":"session-projection","name":"@deepseek-ai/dsh-session-projection"}),
+                serde_json::json!({"id":"session","name":"@deepseek-ai/dsh-session"}),
+                serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["agent-loop".into()],
+        )
+        .await
+        .expect("persistence and agent loop boot");
+        let runtime = boot
+            .runtime
+            .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                "sessionPersistenceRuntime",
+            )
+            .expect("runtime service");
+        let sessions = boot
+            .runtime
+            .get::<SessionStore>("sessions")
+            .expect("canonical sessions");
+        let header = SessionHeader::new("profile-shared".into(), 100);
+        let session = runtime
+            .create_session(header)
+            .await
+            .expect("create durable");
+        let canonical = sessions
+            .get(&session.id())
+            .expect("runtime-created Session entered canonical store");
+        assert_eq!(canonical.id(), session.id());
+        runtime
+            .flush_session(&session)
+            .await
+            .expect("flush durable");
+        assert!(root.path().read_dir().unwrap().count() > 0);
+        boot.runtime.shutdown().await;
+    }
+    #[dsh_prelude::tokio::test]
+    async fn llm_provider_factories_activate_and_expose_production_catalogs() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        let boot = activate(
+            vec![
+                serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                serde_json::json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+                serde_json::json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
+                serde_json::json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+                serde_json::json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[
+                "llm".into(),
+                "deepseek-auth".into(),
+                "llm-deepseek".into(),
+                "llm-deepseek-account".into(),
+                "llm-pi-ai".into(),
+            ],
+        )
+        .await
+        .expect("llm provider chain boots");
+
+        for row in [
+            "llm",
+            "deepseek-auth",
+            "llm-deepseek",
+            "llm-deepseek-account",
+            "llm-pi-ai",
+        ] {
+            assert!(boot.active.contains(&row.to_owned()), "{row} inactive");
+        }
+        let llm = boot
+            .runtime
+            .get::<LlmRuntime>("llm")
+            .expect("llm service mounted");
+        let providers: Vec<String> = llm
+            .list_providers()
+            .into_iter()
+            .map(|provider| provider.id)
+            .collect();
+        assert!(providers.contains(&"deepseek-official".to_owned()));
+        assert!(providers.contains(&"deepseek-account".to_owned()));
+        assert!(providers.contains(&"nvidia".to_owned()));
+
+        let nvidia_models = llm
+            .list_models("nvidia")
+            .await
+            .expect("configured NIM route lists declared models");
+        assert!(
+            nvidia_models
+                .iter()
+                .any(|model| model.id == "nvidia/nemotron-3.5-bolt-e4b")
+        );
+        let deepseek_models = llm
+            .list_models("deepseek-official")
+            .await
+            .expect("deepseek official route lists its production catalog");
+        assert!(
+            deepseek_models
+                .iter()
+                .any(|model| model.id == "deepseek-flash"),
+            "deepseek official catalog lacks deepseek-flash: {deepseek_models:?}"
+        );
+        let configurable = llm.list_configurable_providers();
+        assert!(
+            configurable
+                .iter()
+                .any(|provider| provider.provider == "nvidia")
+        );
         boot.runtime.shutdown().await;
     }
 }

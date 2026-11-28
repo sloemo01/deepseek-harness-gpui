@@ -682,6 +682,224 @@ mod fixture_tool_turn {
         assert_eq!(calls.load(Ordering::SeqCst), 0);
     }
 
+    struct ParallelFixtureModel {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for ParallelFixtureModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ParallelFixturePrepared {
+                route: route.clone(),
+                calls: self.calls.clone(),
+            }))
+        }
+    }
+
+    struct ParallelFixturePrepared {
+        route: ModelRoute,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl PreparedModel for ParallelFixturePrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let usage = StreamChunk::Usage {
+                usage: TokenUsage {
+                    input_tokens: 1,
+                    output_tokens: 1,
+                    total_tokens: Some(2),
+                    cache_read_tokens: None,
+                    cache_write_tokens: None,
+                    reasoning_tokens: None,
+                },
+            };
+            let chunks = if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                vec![
+                    Ok(StreamChunk::ToolCallDelta {
+                        index: 0,
+                        id: ToolCallId::from("parallel-one"),
+                        name: Some("parallel_one".into()),
+                        arguments_delta: "{}".into(),
+                    }),
+                    Ok(StreamChunk::BlockEnd {
+                        index: 0,
+                        block: dsh_core_agent_loop::ContentBlock::ToolCall(
+                            dsh_core_agent_loop::ToolRequest {
+                                id: ToolCallId::from("parallel-one"),
+                                name: "parallel_one".into(),
+                                arguments: "{}".into(),
+                            },
+                        ),
+                    }),
+                    Ok(StreamChunk::ToolCallDelta {
+                        index: 1,
+                        id: ToolCallId::from("parallel-two"),
+                        name: Some("parallel_two".into()),
+                        arguments_delta: "{}".into(),
+                    }),
+                    Ok(StreamChunk::BlockEnd {
+                        index: 1,
+                        block: dsh_core_agent_loop::ContentBlock::ToolCall(
+                            dsh_core_agent_loop::ToolRequest {
+                                id: ToolCallId::from("parallel-two"),
+                                name: "parallel_two".into(),
+                                arguments: "{}".into(),
+                            },
+                        ),
+                    }),
+                    Ok(usage),
+                    Ok(StreamChunk::Finish {
+                        reason: FinishReason::ToolCalls,
+                        replay_state: None,
+                    }),
+                ]
+            } else {
+                vec![
+                    Ok(StreamChunk::TextDelta {
+                        index: 0,
+                        text: "parallel settled".into(),
+                    }),
+                    Ok(usage),
+                    Ok(StreamChunk::Finish {
+                        reason: FinishReason::Stop,
+                        replay_state: None,
+                    }),
+                ]
+            };
+            Ok(Box::pin(stream::iter(chunks)))
+        }
+    }
+
+    fn parallel_tool(
+        name: &'static str,
+        active: Arc<AtomicUsize>,
+        max_active: Arc<AtomicUsize>,
+    ) -> ToolDefinition {
+        let mut parameters = Map::new();
+        parameters.insert("type".into(), json!("object"));
+        parameters.insert("properties".into(), json!({}));
+        ToolDefinition {
+            name: name.into(),
+            description: "parallel fixture".into(),
+            parameters,
+            defer_loading: None,
+            timeout_ms: None,
+            output: ToolOutputDefinition {
+                schema: json!({ "type": "object" }),
+                render: Arc::new(|_arguments, value| {
+                    Ok(vec![ContentBlock::text_block(
+                        value.get("text").and_then(Value::as_str).unwrap_or(""),
+                    )])
+                }),
+                presentation_meta: None,
+            },
+            execute: Arc::new(move |_arguments, _context| {
+                let active = active.clone();
+                let max_active = max_active.clone();
+                async move {
+                    let current = active.fetch_add(1, Ordering::SeqCst) + 1;
+                    max_active.fetch_max(current, Ordering::SeqCst);
+                    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+                    active.fetch_sub(1, Ordering::SeqCst);
+                    Ok(json!({ "text": "parallel output" }))
+                }
+                .boxed()
+            }),
+            project_content: None,
+            finalize_content: None,
+            is_concurrency_safe: Some(Arc::new(|_| true)),
+            present_call: None,
+            present_result: None,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn canonical_batch_runs_safe_tools_in_parallel_and_settles_in_model_order() {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("composer-fixture-parallel-batch"),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        let registry = LiveAgentRegistry::new();
+        let agent = registry
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap();
+        let active = Arc::new(AtomicUsize::new(0));
+        let max_active = Arc::new(AtomicUsize::new(0));
+        let tools = Arc::new(ToolRegistry::new());
+        let _one = tools
+            .register(Arc::new(parallel_tool(
+                "parallel_one",
+                active.clone(),
+                max_active.clone(),
+            )))
+            .unwrap();
+        let _two = tools
+            .register(Arc::new(parallel_tool(
+                "parallel_two",
+                active.clone(),
+                max_active.clone(),
+            )))
+            .unwrap();
+        let services = TurnCompositionServices::new(
+            Arc::new(ParallelFixtureModel {
+                calls: Arc::new(AtomicUsize::new(0)),
+            }),
+            tools,
+        );
+        let composer = AgentTurnComposer::install(agent.clone(), services);
+        agent
+            .followup(UserMessage::new_text("run both tools", "test"))
+            .unwrap();
+        for _ in 0..100 {
+            if agent.events().iter().any(|event| event.kind == "turn/end") {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(max_active.load(Ordering::SeqCst), 2);
+        let events = agent.events();
+        let results = events
+            .iter()
+            .filter(|event| event.kind == "tool/result")
+            .map(|event| {
+                event.data["message"]["toolCallId"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(results, vec!["parallel-one", "parallel-two"]);
+        assert_eq!(composer.last_error(), None);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn tool_failure_preserves_pipeline_content_and_error_identity_then_continues() {
         let agent = fixture_agent("composer-tool-failure");

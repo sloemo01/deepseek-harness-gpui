@@ -6,6 +6,7 @@
 
 pub mod batch;
 pub mod contracts;
+pub mod executor;
 pub mod pipeline;
 pub mod presentation;
 pub mod schema;
@@ -14,6 +15,7 @@ pub use batch::{
     ToolBatchError, ToolBatchExecutionError, ToolBatchInput, ToolBatchLog, ToolBatchResult,
     ToolCallResult, execute_tool_batch,
 };
+
 pub use contracts::{
     APPROVAL_CANCELLED, APPROVAL_ERROR_NAME, APPROVAL_REJECTED, APPROVAL_UNAVAILABLE,
     ApprovalOutcome, BoxFuture, ContentBlock, ExecuteFn, FinalizeContentFn, HarnessError,
@@ -24,6 +26,10 @@ pub use contracts::{
     ToolExecutionInput, ToolExecutionMode, ToolExecutionResult, ToolExecutionToken, ToolFailure,
     ToolGuardDenial, ToolOutputDefinition, ToolResult, ToolRunContext, ToolSchema, ToolSignal,
     UserMessage, tool_args_error, tool_not_found_error, tool_output_error,
+};
+pub use executor::{
+    TOOL_EXECUTOR_UNAVAILABLE, ToolExecutor, ToolExecutorUnavailableError, ToolModelInput,
+    ToolPromptSection, ToolPromptSectionText,
 };
 pub use pipeline::{
     ApprovalRequest, ApprovalService, ExecuteListener, ExecuteOutput, Next, PostExecuteInput,

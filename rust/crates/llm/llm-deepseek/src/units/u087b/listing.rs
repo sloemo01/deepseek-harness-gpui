@@ -458,7 +458,7 @@ fn http_error(url: &str, status: reqwest::StatusCode) -> LlmError {
         format!("{url} answered HTTP {status}"),
         format!("HTTP_{}", status.as_u16()),
     )
-    .status(status.as_u16())
+    .status(f64::from(status.as_u16()))
 }
 
 /// Request and decode one model listing. Redirects fail so credentials never leave

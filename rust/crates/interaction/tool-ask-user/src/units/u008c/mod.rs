@@ -25,7 +25,7 @@ pub mod timed;
 use std::sync::Arc;
 
 use dsh_prelude::serde::Deserialize;
-use facade::{ToolError, ToolRegistry, UserQuestions};
+use facade::{HarnessError, ToolRegistry, UserQuestions};
 use schema::MAX_TIMEOUT_SECONDS;
 
 /// Which tool definition this plugin row selects (`mode` in the oracle's
@@ -139,7 +139,7 @@ pub enum ApplyError {
     /// The row configuration failed validation.
     Config(ConfigError),
     /// The timed tool rejected the configured default timeout.
-    Timeout(ToolError),
+    Timeout(HarnessError),
 }
 
 impl std::fmt::Display for ApplyError {

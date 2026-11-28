@@ -3,18 +3,26 @@
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use dsh_llm_llm::units::u085a::{LlmFailure, ResolvedRetryPolicy, RetryMode};
+use dsh_llm_llm::units::u085a::LlmFailure;
+use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
 
 /// Exact local jittered exponential retry delay.
 pub fn local_delay(config: &ResolvedRetryPolicy, retry: u32, random: impl FnOnce() -> f64) -> u64 {
+    let backoff = config.backoff();
     let exponent = retry.saturating_sub(1).min(1024);
-    let exponential = (config.initial_delay_ms as u128)
-        .saturating_mul(1u128 << exponent.min(63))
-        .min(config.max_delay_ms as u128) as f64;
-    let jitter = 1.0 - config.jitter_ratio + 2.0 * config.jitter_ratio * random();
-    (exponential * jitter)
-        .min(config.max_delay_ms as f64)
-        .round() as u64
+    let exponential = ((backoff.initial_delay_ms as u128).saturating_mul(1u128 << exponent.min(63))
+        as f64)
+        .min(backoff.max_delay_ms);
+    let jitter = 1.0 - backoff.jitter_ratio + 2.0 * backoff.jitter_ratio * random();
+    (exponential * jitter).min(backoff.max_delay_ms).round() as u64
+}
+
+fn key_number(value: f64) -> serde_json::Value {
+    if value.is_finite() && value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_992.0 {
+        serde_json::Value::from(value as i64)
+    } else {
+        serde_json::Value::from(value)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -39,21 +47,31 @@ pub struct LlmRetryStartedEventData {
 
 /// Exact state keys used to fold repeated retry events.
 pub fn retry_policy_key(policy: &ResolvedRetryPolicy) -> String {
-    match policy.mode {
-        RetryMode::Normal => serde_json::json!({
+    match policy {
+        ResolvedRetryPolicy::Normal {
+            max_retries,
+            retryable_codes,
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => serde_json::json!({
             "mode":"normal",
-            "maxRetries":policy.max_retries,
-            "initialDelayMs":policy.initial_delay_ms,
-            "maxDelayMs":policy.max_delay_ms,
-            "jitterRatio":policy.jitter_ratio,
-            "retryableCodes":policy.retryable_codes,
+            "maxRetries":key_number(*max_retries),
+            "initialDelayMs":key_number(*initial_delay_ms),
+            "maxDelayMs":key_number(*max_delay_ms),
+            "jitterRatio":jitter_ratio,
+            "retryableCodes":retryable_codes,
         })
         .to_string(),
-        RetryMode::Always => serde_json::json!({
+        ResolvedRetryPolicy::Always {
+            initial_delay_ms,
+            max_delay_ms,
+            jitter_ratio,
+        } => serde_json::json!({
             "mode":"always",
-            "initialDelayMs":policy.initial_delay_ms,
-            "maxDelayMs":policy.max_delay_ms,
-            "jitterRatio":policy.jitter_ratio,
+            "initialDelayMs":key_number(*initial_delay_ms),
+            "maxDelayMs":key_number(*max_delay_ms),
+            "jitterRatio":jitter_ratio,
         })
         .to_string(),
     }
@@ -82,29 +100,29 @@ pub fn retry_decision(
     let provider_delay = failure
         .provider_retry_after_ms
         .filter(|delay| delay.is_finite() && *delay > 0.0);
-    if policy.mode == RetryMode::Normal {
-        if retry > policy.max_retries {
+    let max_delay_ms = policy.backoff().max_delay_ms;
+    if let ResolvedRetryPolicy::Normal {
+        max_retries,
+        retryable_codes,
+        ..
+    } = policy
+    {
+        if f64::from(retry) > *max_retries {
             return RetryDecision::NoRetry;
         }
-        if !policy
-            .retryable_codes
-            .iter()
-            .any(|code| code == &failure.code)
-        {
+        if !retryable_codes.iter().any(|code| code == &failure.code) {
             return RetryDecision::NoRetry;
         }
-        if provider_delay.is_some_and(|delay| delay > policy.max_delay_ms as f64) {
+        if provider_delay.is_some_and(|delay| delay > max_delay_ms) {
             return RetryDecision::NoRetry;
         }
     }
-    let delay_ms = if policy.mode == RetryMode::Always && provider_delay.is_some() {
-        provider_delay
-            .unwrap()
-            .ceil()
-            .min(policy.max_delay_ms as f64) as u64
-    } else {
-        local_delay(policy, retry, random)
-    };
+    let delay_ms =
+        if matches!(policy, ResolvedRetryPolicy::Always { .. }) && provider_delay.is_some() {
+            provider_delay.unwrap().ceil().min(max_delay_ms) as u64
+        } else {
+            local_delay(policy, retry, random)
+        };
     RetryDecision::Retry {
         delay_ms,
         provider_delay_ms: provider_delay,

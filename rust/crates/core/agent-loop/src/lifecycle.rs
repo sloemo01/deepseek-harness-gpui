@@ -1,5 +1,6 @@
 use crate::{
-    CancelCause, ModelAdapter, ToolResolver, TurnEndReason, TurnError, TurnInput, TurnSession,
+    CancelCause, ModelAdapter, NoopTurnHooks, ToolResolver, TurnEndReason, TurnError, TurnHooks,
+    TurnInput, TurnSession,
 };
 use dsh_core::{SessionId, ids::MAX_SAFE_INTEGER};
 use dsh_core_agent::{CancelSource, Cancellation};
@@ -11,6 +12,7 @@ pub(crate) struct Services {
     pub session: Arc<dyn TurnSession>,
     pub model: Arc<dyn ModelAdapter>,
     pub tools: Arc<dyn ToolResolver>,
+    pub hooks: Arc<dyn TurnHooks>,
 }
 
 #[derive(Clone, Copy)]
@@ -19,6 +21,7 @@ pub(crate) struct Progress {
     pub attempts: u64,
     pub revision: u64,
     pub header_logged: bool,
+    pub request_surface_generation: u64,
 }
 
 struct Active {
@@ -48,12 +51,33 @@ impl AgentLoop {
         model: Arc<dyn ModelAdapter>,
         tools: Arc<dyn ToolResolver>,
     ) -> Self {
+        Self::new_with_hooks(
+            session_id,
+            last_turn,
+            session,
+            model,
+            tools,
+            Arc::new(NoopTurnHooks),
+        )
+    }
+
+    /// Attaches the listener-composed orchestration plane for this session.
+    pub fn new_with_hooks(
+        session_id: SessionId,
+        last_turn: u64,
+        session: Arc<dyn TurnSession>,
+        model: Arc<dyn ModelAdapter>,
+        tools: Arc<dyn ToolResolver>,
+        hooks: Arc<dyn TurnHooks>,
+    ) -> Self {
+        let request_surface_generation = session.surface_content_generation().unwrap_or(0);
         Self {
             services: Arc::new(Services {
                 session_id,
                 session,
                 model,
                 tools,
+                hooks,
             }),
             state: Arc::new(Mutex::new(State {
                 active: None,
@@ -62,6 +86,7 @@ impl AgentLoop {
                     attempts: 0,
                     revision: 0,
                     header_logged: false,
+                    request_surface_generation,
                 },
                 closed: false,
             })),

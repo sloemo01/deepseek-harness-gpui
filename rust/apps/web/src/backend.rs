@@ -19,15 +19,23 @@ use dsh_api_gateway::units::u001::error::RemoteFailure;
 use dsh_api_gateway::units::u001::gateway::{
     GatewayInvocation, RegisteredRemoteMethod, RemoteMethodHandler, TypertGatewayDispatcher,
 };
+use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
-    InvocationReceiver, RemoteMethodMode, TypertCodec,
+    InvocationReceiver, RemoteMethodMode, TypertCodec, UplinkDescriptor,
 };
-use dsh_api_session_controller::units::u002::agent::{AgentCompositionRequest, AgentHostFacade};
+use dsh_api_session_controller::units::u002::catalog::{
+    LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
+    build_model_catalog,
+};
 use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
-use dsh_api_session_controller::units::u002::composer::TurnCompositionServices;
+use dsh_api_session_controller::units::u002::composer::{
+    ModelApiKeyResolver, TurnCompositionServices,
+};
 use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
+use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
+use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
@@ -38,7 +46,16 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
     SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
 };
-use dsh_api_session_controller::units::u010b::assistant_streams::SessionAssistantStreamsListener;
+use dsh_api_session_controller::units::u003::wire::{
+    SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
+};
+use dsh_api_terminal_controller::units::u004b::controller::{
+    TerminalController, TerminalControllerConfig, TerminalControllerError,
+};
+use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+use dsh_api_terminal_controller::units::u004b::types::{
+    TerminalCreateRequest, TerminalInput, TerminalRetentionFrame,
+};
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
     WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
@@ -51,7 +68,9 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
+use dsh_core_session::units::u023a::SessionEventInput;
 use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
 };
@@ -62,9 +81,10 @@ use dsh_host_directory_picker_browse::units::u005c::{
 use dsh_host_directory_picker_native::units::u008c::{
     DirectoryPickerNativeCapability, NativeDirectoryPicker,
 };
+use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_session_session_persistence::{
-    SessionAccess, SessionHandle, SessionPersistence, SessionPersistenceCreateOptions,
-    SessionPersistenceRuntime,
+    SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
 use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
@@ -81,8 +101,11 @@ use futures::stream::{BoxStream, StreamExt};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
 use tokio_util::sync::CancellationToken as TokioCancellationToken;
+
+use crate::account_backend::AccountBackend;
+use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -102,6 +125,30 @@ fn bad_request(message: impl Into<String>) -> RemoteFailure {
 
 fn internal(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/internal", message)
+}
+
+/// Convert one `u003` command-plane wire failure into the gateway failure
+/// shape. Both are field-for-field ports of the same oracle RemoteError
+/// contract; a non-object details value normalizes to the empty object exactly
+/// as the gateway's own input normalization does.
+fn serving_failure(
+    error: dsh_api_session_controller::units::u003::wire::RemoteFailure,
+) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+/// Oracle `principalOf`: the caller principal only when it is not the owner.
+fn principal_of(
+    invocation: &dsh_api_gateway::units::u001::gateway::GatewayInvocation,
+) -> Option<String> {
+    match invocation.peer.principal.kind {
+        dsh_api_gateway::units::u001::types::PrincipalKind::Owner => None,
+        _ => invocation.peer.principal.id.clone(),
+    }
 }
 
 fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
@@ -162,6 +209,30 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+fn minted_session_id() -> CoreSessionId {
+    CoreSessionId::from(format!("session-{}", uuid::Uuid::new_v4()))
+}
+
+fn recorded_agent_preset(header: &CoreSessionHeader, events: &[EventEnvelope]) -> Option<String> {
+    let mut selected = header.agent_preset.clone();
+    for event in events {
+        if event.kind == "agent-preset/selected"
+            && let Some(preset) = event.data.get("agentPreset").and_then(Value::as_str)
+        {
+            selected = Some(preset.to_owned());
+        }
+    }
+    selected
+}
+
+enum SessionCreateResolution {
+    Create(CoreSessionId),
+    Reuse {
+        id: CoreSessionId,
+        current_agent_preset: Option<String>,
+    },
+}
+
 fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
     WorkspaceSessionHeader {
         version: header.version,
@@ -192,74 +263,6 @@ fn wire_header(header: &CoreSessionHeader) -> SessionWireHeader {
             .map(|_| dsh_api_session_controller::units::u003::wire::SessionOrigin::Subagent),
         delegation_depth: header.delegation_depth.map(|depth| depth as u32),
         agent_preset: header.agent_preset.clone(),
-    }
-}
-
-#[derive(Clone)]
-enum BackendSessionStreamEvent {
-    Durable(SessionWireEvent),
-    Assistant(u64, SessionAssistantStreamFrame),
-}
-
-fn wire_attempt_id(attempt_id: &AttemptId) -> LlmAttemptId {
-    // AttemptId is transparent over its canonical string identity but keeps the
-    // inner field private to the loop crate.
-    let value = serde_json::to_value(attempt_id).unwrap_or(Value::Null);
-    LlmAttemptId::from(value.as_str().unwrap_or_default())
-}
-
-fn wire_assistant_frame(frame: AssistantFrame) -> SessionAssistantStreamFrame {
-    match frame {
-        AssistantFrame::Start {
-            attempt_id,
-            revision,
-            position,
-        } => SessionAssistantStreamFrame::Start {
-            attempt_id: wire_attempt_id(&attempt_id),
-            revision,
-            started_after_seq: -1,
-            turn: position.turn as u32,
-            step: position.step as u32,
-        },
-        AssistantFrame::Chunk {
-            attempt_id,
-            revision,
-            index,
-            time,
-            chunk,
-        } => SessionAssistantStreamFrame::Chunk {
-            attempt_id: wire_attempt_id(&attempt_id),
-            revision,
-            index: index as u64,
-            time,
-            chunk: serde_json::to_value(chunk).unwrap_or(Value::Null),
-        },
-        AssistantFrame::End {
-            attempt_id,
-            revision,
-            index,
-            outcome,
-        } => SessionAssistantStreamFrame::End {
-            attempt_id: wire_attempt_id(&attempt_id),
-            revision,
-            index: index as u64,
-            outcome: match outcome {
-                AssistantSettlement::Committed { event_type, seq } => {
-                    AssistantStreamOutcome::Committed {
-                        event_type: match event_type {
-                            AssistantEventType::Message => {
-                                dsh_api_session_controller::units::u003::wire::AssistantCommitEventType::Message
-                            }
-                            AssistantEventType::Attempt => {
-                                dsh_api_session_controller::units::u003::wire::AssistantCommitEventType::Attempt
-                            }
-                        },
-                        seq: seq.get() as i64,
-                    }
-                }
-                AssistantSettlement::Abandoned => AssistantStreamOutcome::Abandoned,
-            },
-        },
     }
 }
 
@@ -511,6 +514,35 @@ fn descriptor(
     }
 }
 
+fn descriptor_with_uplink(
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    stream_mode: bool,
+    uplink: bool,
+) -> InvocationDescriptor {
+    let mut descriptor = descriptor(namespace, method, parameters, stream_mode);
+    descriptor.uplink = uplink.then_some(UplinkDescriptor {
+        codec: TypertCodec::SrcJson,
+    });
+    descriptor
+}
+
+fn register_stream_with_uplink(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    uplink: bool,
+    function: StreamHandlerFn,
+) {
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor: descriptor_with_uplink(namespace, method, parameters, true, uplink),
+        resources: Vec::new(),
+        handler: Arc::new(StreamHandler { function }),
+    });
+}
+
 fn register_unary(
     dispatcher: &mut TypertGatewayDispatcher,
     namespace: &str,
@@ -570,6 +602,425 @@ fn decode<T: DeserializeOwned>(
 fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
     serde_json::to_value(value)
         .map_err(|error| internal(format!("result serialization failed: {error}")))
+}
+
+#[derive(Clone)]
+pub(crate) struct SettingsBackend {
+    file: Arc<PathBuf>,
+    pub(crate) state: Arc<SyncMutex<Value>>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+}
+
+fn settings_defaults() -> Value {
+    json!({
+        "ui-settings-general": {"welcomeNoticeVersion": null},
+        "ui-settings-models": {"credentialOnboarding": null},
+        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
+        "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
+        "ui-conversation": {"busyEnter": "queue"},
+        "ui-settings": {"enabled": false},
+        "locale": {"preference": null},
+        "ui-theme": {"preference": "system"},
+        "permission": {"defaultPreset": null},
+        "action-cards": {"enabled": true},
+        "session-log-deepseek": {"enabled": false},
+        "llm": {"providers": {}},
+    })
+}
+
+fn merge_json(target: &mut Value, patch: Value) {
+    match (target, patch) {
+        (Value::Object(target), Value::Object(patch)) => {
+            for (key, value) in patch {
+                merge_json(target.entry(key).or_insert(Value::Null), value);
+            }
+        }
+        (target, patch) => *target = patch,
+    }
+}
+
+impl SettingsBackend {
+    async fn open(state_root: &Path) -> Result<Self, String> {
+        let file = state_root.join("settings.json");
+        let mut rows = match tokio::fs::read_to_string(&file).await {
+            Ok(text) => serde_json::from_str::<Value>(&text)
+                .map_err(|error| format!("invalid settings store: {error}"))?,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => json!({}),
+            Err(error) => return Err(error.to_string()),
+        };
+        if !rows.is_object() {
+            return Err("invalid settings store: root must be an object".into());
+        }
+        for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+            rows.as_object_mut()
+                .expect("settings object")
+                .entry(ns.clone())
+                .or_insert_with(|| json!({"value": value, "revision": 0}));
+        }
+        let backend = Self {
+            file: Arc::new(file),
+            state: Arc::new(SyncMutex::new(rows)),
+            events: Arc::new(SyncMutex::new(None)),
+        };
+        backend.persist().await.map_err(|error| error.message)?;
+        Ok(backend)
+    }
+
+    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
+        json!({
+            "ns": ns,
+            "autoGenerate": false,
+            "schema": {"type": "object"},
+            "value": value,
+            "base": value,
+            "user": value,
+            "revision": revision,
+            "applies": "live",
+            "secrets": []
+        })
+    }
+
+    fn describe(&self) -> Result<Value, RemoteFailure> {
+        let rows = self.state.lock().expect("settings state poisoned");
+        let mut namespaces = rows
+            .as_object()
+            .map(|rows| {
+                rows.iter()
+                    .map(|(ns, row)| {
+                        Self::namespace_row(
+                            ns,
+                            row.get("value").unwrap_or(&Value::Null),
+                            row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        namespaces.sort_by(|left, right| {
+            left.get("ns")
+                .and_then(Value::as_str)
+                .cmp(&right.get("ns").and_then(Value::as_str))
+        });
+        Ok(json!({"writable": true, "hasDocument": true, "namespaces": namespaces}))
+    }
+
+    async fn persist(&self) -> Result<(), RemoteFailure> {
+        let text =
+            serde_json::to_string_pretty(&*self.state.lock().expect("settings state poisoned"))
+                .map_err(|error| internal(error.to_string()))?;
+        let tmp = self.file.with_extension("json.tmp");
+        tokio::fs::write(&tmp, text)
+            .await
+            .map_err(|error| internal(error.to_string()))?;
+        tokio::fs::rename(&tmp, &*self.file)
+            .await
+            .map_err(|error| internal(error.to_string()))
+    }
+
+    fn set_event_broker(&self, broker: RemoteEventBroker) {
+        *self.events.lock().expect("settings events poisoned") = Some(broker);
+    }
+
+    async fn write(
+        &self,
+        ns: String,
+        expected: Option<u64>,
+        change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
+    ) -> Result<Value, RemoteFailure> {
+        let namespace = ns.clone();
+        {
+            let mut rows = self.state.lock().expect("settings state poisoned");
+            let row = rows
+                .as_object_mut()
+                .ok_or_else(|| internal("invalid settings store"))?
+                .entry(ns.clone())
+                .or_insert_with(|| json!({"value": {}, "revision": 0}));
+            let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
+            if let Some(expected) = expected {
+                if expected != revision {
+                    return Err(RemoteFailure::with_details(
+                        "settings/conflict",
+                        format!(
+                            "settings revision conflict: expected {expected}, actual {revision}"
+                        ),
+                        json!({"ns": ns, "expected": expected, "actual": revision})
+                            .as_object()
+                            .expect("details object")
+                            .clone(),
+                    ));
+                }
+            }
+            let value = row
+                .get_mut("value")
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            change(value).map_err(|error| {
+                RemoteFailure::with_details(
+                    if error.code == "settings/conflict" {
+                        "settings/conflict"
+                    } else {
+                        "settings/rejected"
+                    },
+                    error.message,
+                    error.details,
+                )
+            })?;
+            row["revision"] = json!(revision + 1);
+        }
+        self.persist().await?;
+        let (value, revision) = {
+            let rows = self.state.lock().expect("settings state poisoned");
+            let row = rows
+                .get(&namespace)
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            (
+                row.get("value").cloned().unwrap_or_else(|| json!({})),
+                row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+            )
+        };
+        if let Some(broker) = self
+            .events
+            .lock()
+            .expect("settings events poisoned")
+            .as_ref()
+        {
+            broker.publish_notification(
+                "settings/document-updated",
+                vec![json!(namespace), json!(revision)],
+            );
+        }
+        Ok(Self::namespace_row(&namespace, &value, revision))
+    }
+
+    pub(crate) async fn update(
+        &self,
+        ns: String,
+        patch: Value,
+        expected: Option<u64>,
+    ) -> Result<Value, RemoteFailure> {
+        self.write(ns, expected, move |value| {
+            if !patch.is_object() {
+                return Err(bad_request("settings patch must be an object"));
+            }
+            merge_json(value, patch);
+            Ok(())
+        })
+        .await
+    }
+
+    async fn replace(
+        &self,
+        ns: String,
+        replacement: Value,
+        expected: Option<u64>,
+    ) -> Result<Value, RemoteFailure> {
+        self.write(ns, expected, move |value| {
+            if !replacement.is_object() {
+                return Err(bad_request("settings section must be an object"));
+            }
+            *value = replacement;
+            Ok(())
+        })
+        .await
+    }
+
+    async fn mutate(
+        &self,
+        ns: String,
+        ops: Value,
+        expected: Option<u64>,
+    ) -> Result<Value, RemoteFailure> {
+        self.write(ns, expected, move |value| {
+            let Some(ops) = ops.as_array() else {
+                return Err(bad_request("settings ops must be an array"));
+            };
+            for op in ops {
+                let path = op
+                    .get("path")
+                    .and_then(Value::as_array)
+                    .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+                    .ok_or_else(|| bad_request("invalid settings path"))?;
+                if path.is_empty() || path.len() > 32 {
+                    return Err(bad_request("invalid settings path"));
+                }
+                let mut node = &mut *value;
+                for key in &path[..path.len() - 1] {
+                    if !node.is_object() {
+                        *node = json!({});
+                    }
+                    node = node
+                        .as_object_mut()
+                        .and_then(|object| object.get_mut(*key))
+                        .ok_or_else(|| bad_request("invalid settings path"))?;
+                }
+                let object = node
+                    .as_object_mut()
+                    .ok_or_else(|| bad_request("invalid settings target"))?;
+                let last = *path.last().expect("nonempty path");
+                match op.get("op").and_then(Value::as_str) {
+                    Some("set") => {
+                        object.insert(
+                            last.to_owned(),
+                            op.get("value").cloned().unwrap_or(Value::Null),
+                        );
+                    }
+                    Some("unset") => {
+                        object.remove(last);
+                    }
+                    _ => return Err(bad_request("invalid settings operation")),
+                }
+            }
+            Ok(())
+        })
+        .await
+    }
+}
+
+struct CredentialsBackend {
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+pub(crate) struct BackendModelApiKeyResolver {
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+impl BackendModelApiKeyResolver {
+    pub(crate) fn new(
+        provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    ) -> Self {
+        Self { provider }
+    }
+}
+
+#[async_trait]
+impl ModelApiKeyResolver for BackendModelApiKeyResolver {
+    async fn resolve_api_key(&self, reference: &str) -> Result<Option<String>, String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .resolve(&reference)
+            .await
+            .map_err(|error| error.to_string())
+            .map(|resolved| resolved.map(|resolved| resolved.value))
+    }
+}
+
+impl CredentialsBackend {
+    async fn open(state_root: &Path) -> Result<Self, String> {
+        let path = state_root.join(".credentials.yaml");
+        let provider =
+            dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider::open(
+                dsh_credentials_credentials_local::units::u005b::Config {
+                    path: Some(path.to_string_lossy().into_owned()),
+                    dsh_home: None,
+                    watch: Some(false),
+                    debounce_ms: None,
+                },
+            )
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(Self {
+            provider: Arc::new(provider),
+        })
+    }
+
+    fn reference(
+        reference: &str,
+    ) -> Result<dsh_credentials_credentials::units::u007a::CredentialRef, RemoteFailure> {
+        dsh_credentials_credentials::units::u007a::CredentialRef::new(reference)
+            .map_err(|error| bad_request(error.to_string()))
+    }
+
+    async fn describe(&self, refs: Vec<String>) -> Result<Value, RemoteFailure> {
+        if refs.len() > 64 {
+            return Err(bad_request(
+                "credentials describe accepts at most 64 references",
+            ));
+        }
+        let mut result = serde_json::Map::new();
+        for reference in refs {
+            let parsed = Self::reference(&reference)?;
+            let info = self
+                .provider
+                .describe(&parsed)
+                .await
+                .map_err(|error| internal(error.to_string()))?;
+            result.insert(reference, encode(info)?);
+        }
+        Ok(Value::Object(result))
+    }
+
+    async fn set(&self, reference: String, value: String) -> Result<(), RemoteFailure> {
+        let parsed = Self::reference(&reference)?;
+        self.provider.set(&parsed, &value).await.map_err(|error| {
+            RemoteFailure::with_details(
+                "credential/rejected",
+                error.to_string(),
+                json!({"ref": reference})
+                    .as_object()
+                    .expect("details object")
+                    .clone(),
+            )
+        })
+    }
+
+    async fn unset(&self, reference: String) -> Result<(), RemoteFailure> {
+        let parsed = Self::reference(&reference)?;
+        self.provider.unset(&parsed).await.map_err(|error| {
+            RemoteFailure::with_details(
+                "credential/rejected",
+                error.to_string(),
+                json!({"ref": reference})
+                    .as_object()
+                    .expect("details object")
+                    .clone(),
+            )
+        })
+    }
+}
+
+struct ScopedTerminalCancellation {
+    token: TerminalCancelToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedTerminalCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.abort("terminal invocation scope ended");
+    }
+}
+
+fn terminal_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedTerminalCancellation {
+    let token = TerminalCancelToken::new();
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.abort(gateway.reason().unwrap_or_else(|| "cancelled".into()));
+    });
+    ScopedTerminalCancellation {
+        token,
+        forward_task,
+    }
+}
+
+fn terminal_failure(error: TerminalControllerError) -> RemoteFailure {
+    match error {
+        TerminalControllerError::Remote(remote) => {
+            let details = remote.details.as_object().cloned().unwrap_or_default();
+            RemoteFailure::with_details(remote.code, remote.message, details)
+        }
+        TerminalControllerError::Validation(message) => bad_request(message),
+        TerminalControllerError::Cancelled(message) => failure("gateway/cancelled", message),
+        TerminalControllerError::Execution(message) => internal(message),
+    }
+}
+
+fn follower_failure(
+    error: dsh_api_terminal_controller::units::u004b::stream::TerminalFollowerError,
+) -> RemoteFailure {
+    failure("gateway/internal", error.0)
 }
 
 /// Cold-session projection facade: the registry's lazy catch-up folds the
@@ -687,10 +1138,12 @@ fn bridged_browse_cancellation(
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
+    runtime: SessionPersistenceRuntime,
     catalog: Arc<MemorySessionCatalog>,
-    handles: Mutex<HashMap<String, Arc<dyn SessionHandle>>>,
+    session_cwds: TerminalSessionCwdMap,
+    terminals: Arc<TerminalController<LocalTerminalRuntime>>,
     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
-    session_events: broadcast::Sender<(String, BackendSessionStreamEvent)>,
+    session_events: broadcast::Sender<(String, SessionWireEvent)>,
     control_events: broadcast::Sender<SessionControlFrame>,
     workspace_mutations: Mutex<()>,
     directory_picker: ComposedDirectoryPicker,
@@ -700,12 +1153,15 @@ pub struct BrowserBackend {
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     next_projection_token: AtomicU64,
-    live_stream_session_objects: SyncMutex<HashMap<String, u64>>,
-    assistant_streams: Arc<SessionAssistantStreamsListener>,
-    assistant_stream_order: Arc<SyncMutex<()>>,
-    assistant_stream_publications: Arc<AtomicU64>,
+    session_create_lock: AsyncMutex<()>,
+    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
+    session_event_objects: SyncMutex<HashMap<String, u64>>,
+    account: AccountBackend,
+    settings: SettingsBackend,
+    credentials: CredentialsBackend,
+    home: String,
     cwd: String,
 }
 
@@ -765,6 +1221,17 @@ fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
     }
 }
 
+impl Drop for BrowserBackend {
+    fn drop(&mut self) {
+        let runtime = self.runtime.clone();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = runtime.close_all().await;
+            });
+        }
+    }
+}
+
 impl BrowserBackend {
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
         Self::open_with_options(state_root, BrowserBackendOptions::default()).await
@@ -793,6 +1260,17 @@ impl BrowserBackend {
             .into_iter()
             .map(|snapshot| workspace_header(&snapshot.header))
             .collect::<Vec<_>>();
+        let session_cwds: TerminalSessionCwdMap = Arc::new(SyncMutex::new(HashMap::new()));
+        {
+            let mut cwds = session_cwds
+                .lock()
+                .expect("terminal session cwd map poisoned");
+            for header in &stored {
+                if let Some(cwd) = &header.cwd {
+                    cwds.insert(header.id.as_str().to_owned(), cwd.clone());
+                }
+            }
+        }
         let catalog = Arc::new(MemorySessionCatalog::new(stored));
         let snapshot = FileWorkspacePersistence::load_snapshot(&workspace_root)
             .map_err(|error| error.to_string())?;
@@ -808,10 +1286,14 @@ impl BrowserBackend {
         let (workspace_events, _) = broadcast::channel(256);
         let (session_events, _) = broadcast::channel(1024);
         let (control_events, _) = broadcast::channel(256);
+        let account = AccountBackend::open(state_root).await?;
         let projections = SessionProjectionRuntime::new();
         projections
             .register_ready_units()
             .map_err(|error| format!("projection unit registration failed: {error}"))?;
+        projections
+            .register_projection(Arc::new(crate::command_plane::ContinuationProjectionUnit))
+            .map_err(|error| format!("continuation projection registration failed: {error}"))?;
         let projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>> =
             Arc::new(SyncMutex::new(HashMap::new()));
         {
@@ -840,9 +1322,21 @@ impl BrowserBackend {
                     });
                 }));
         }
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .display()
+            .to_string();
         let cwd = std::env::current_dir()
             .map(|path| path.display().to_string())
             .unwrap_or_else(|_| "/".to_owned());
+        let settings = SettingsBackend::open(state_root).await?;
+        let credentials = CredentialsBackend::open(state_root).await?;
+        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+        let terminals = TerminalController::new(
+            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+            TerminalControllerConfig::default(),
+        );
         let directory_picker = match options.directory_picker {
             DirectoryPickerBackendKind::Native => {
                 ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
@@ -858,20 +1352,44 @@ impl BrowserBackend {
                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
         };
-        let persistence_runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
-        let agent_host = LiveAgentHost::with_persistence_runtime(
-            persistence_runtime,
-            Arc::new(StaticDefaultModel(default_model.clone())),
-            None,
-        )
-        .with_turn_composition(TurnCompositionServices::nvidia_nim_smoke(Arc::new(
-            ToolRegistry::new(),
-        )));
-        Ok(Arc::new(Self {
+        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+            credentials.provider.clone(),
+        ));
+        let attachments = crate::command_plane::open_attachment_store(state_root);
+        let (services, shared) = crate::command_plane::command_plane_services(
+            workspace.clone(),
+            projections.clone(),
+            settings.clone(),
+            api_key_resolver.clone(),
+            attachments,
+            runtime.clone(),
+            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+                Arc::new(ToolRegistry::new()),
+                api_key_resolver,
+            ),
+            crate::command_plane::ComposedModelRoute {
+                provider: default_model.provider.clone(),
+                model: default_model.model.clone(),
+            },
+            cwd.clone(),
+        );
+        runtime.install_projection_runtime(projections.clone());
+        let composition =
+            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+                services,
+            );
+        // The fork-query and upload facades late-bind exactly this one host;
+        // composition is fully assembled before any command can execute.
+        let _ = shared.host.set(composition.host.clone());
+        let agent_host = composition.host.clone();
+        let command_port = composition.command_port.clone();
+        let backend = Arc::new(Self {
             workspace,
             persistence,
+            runtime,
             catalog,
-            handles: Mutex::new(HashMap::new()),
+            session_cwds,
+            terminals,
             workspace_events,
             session_events,
             control_events,
@@ -883,14 +1401,37 @@ impl BrowserBackend {
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             next_projection_token: AtomicU64::new(1),
-            live_stream_session_objects: SyncMutex::new(HashMap::new()),
-            assistant_streams: Arc::new(SessionAssistantStreamsListener::new()),
-            assistant_stream_order: Arc::new(SyncMutex::new(())),
-            assistant_stream_publications: Arc::new(AtomicU64::new(0)),
+            session_create_lock: AsyncMutex::new(()),
+            command_serving: SyncMutex::new(None),
             agent_host,
             default_model,
+            session_event_objects: SyncMutex::new(HashMap::new()),
+            account,
+            settings,
+            credentials,
+            home,
             cwd,
-        }))
+        });
+        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+        Ok(backend)
+    }
+
+    /// Install the production Session command-plane serving adapter. When a
+    /// full command plane is present it owns the oracle command semantics;
+    /// otherwise this backend still executes prompt and cancel through the
+    /// directly composed live agent host while fork, attachment, and queued
+    /// update operations fail loudly rather than fabricating those writes.
+    pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+        *self.command_serving.lock().expect("poisoned") = Some(serving);
+    }
+
+    /// Forward committed settings revisions through the Host's Remote event owner.
+    pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+        self.settings.set_event_broker(broker);
+    }
+
+    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+        self.command_serving.lock().expect("poisoned").clone()
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -909,74 +1450,6 @@ impl BrowserBackend {
             .expect("poisoned")
             .insert(token, session_id.to_owned());
         token
-    }
-
-    /// Forward committed events from the exact live Session object into the
-    /// browser follow fanout. Persistence-backed agent writes do not pass
-    /// through `append_events`, so without this edge the stream only learned
-    /// about rare host-side mutations and missed every running turn.
-    fn install_live_session_event_forwarding(&self, session_id: &str) {
-        let id = CoreSessionId::from(session_id);
-        let Some(agent) = self.agent_host.live_registry().get(&id) else {
-            return;
-        };
-        let session = agent.session();
-        let object_id = session.object_id();
-        {
-            let mut objects = self.live_stream_session_objects.lock().expect("poisoned");
-            if objects.get(session_id) == Some(&object_id) {
-                return;
-            }
-            objects.insert(session_id.to_owned(), object_id);
-        }
-        let sender = self.session_events.clone();
-        let session_id_owned = session_id.to_owned();
-        session.observe(Arc::new(move |event| {
-            let _ = sender.send((
-                session_id_owned.clone(),
-                BackendSessionStreamEvent::Durable(wire_event(event)),
-            ));
-        }));
-        if let Some(composer) = self.agent_host.facade_for(agent.clone()).turn_composer() {
-            let sender = self.session_events.clone();
-            let streams = self.assistant_streams.clone();
-            let session_id_owned = session_id.to_owned();
-            let agent_for_seq = agent.clone();
-            let order = self.assistant_stream_order.clone();
-            let publications = self.assistant_stream_publications.clone();
-            composer.frames().observe(move |frame| {
-                let mut wire = wire_assistant_frame(frame);
-                let session_seq = agent_for_seq
-                    .events()
-                    .last()
-                    .map_or(0, |event| event.seq.get() + 1)
-                    as i64;
-                let durable_cursor = if session_seq == 0 {
-                    -1
-                } else {
-                    session_seq - 1
-                };
-                if let SessionAssistantStreamFrame::Start {
-                    started_after_seq, ..
-                } = &mut wire
-                {
-                    *started_after_seq = durable_cursor;
-                }
-                let publication = {
-                    let _guard = order.lock().expect("poisoned");
-                    streams.accept_agent_frame(
-                        &WireSessionId::from(session_id_owned.as_str()),
-                        &wire,
-                        session_seq,
-                    );
-                    publications.fetch_add(1, Ordering::SeqCst) + 1
-                };
-                let _ = sender.send((
-                    session_id_owned.clone(),
-                    BackendSessionStreamEvent::Assistant(publication, wire),
-                ));
-            });
-        }
     }
 
     /// One cold projection facade over a session's already-read events.
@@ -1074,6 +1547,28 @@ impl BrowserBackend {
         });
     }
 
+    /// Forward committed events of the exact materialized Session object into
+    /// the Host follow stream. The object id guard survives cold close/resume:
+    /// a replacement object receives one fresh observer while the live object
+    /// never duplicates its forwarding.
+    fn forward_live_session_events(&self, session_id: &str) {
+        let id = CoreSessionId::from(session_id);
+        let Some(session) = self.runtime.materialized_session(&id) else {
+            return;
+        };
+        let object_id = session.object_id();
+        let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+        if forwarded.get(session_id) == Some(&object_id) {
+            return;
+        }
+        let sender = self.session_events.clone();
+        let key = session_id.to_owned();
+        let _observer = session.observe(Arc::new(move |event| {
+            let _ = sender.send((key.clone(), wire_event(event)));
+        }));
+        forwarded.insert(session_id.to_owned(), object_id);
+    }
+
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
         // The startup stored list comes from durable persistence. Newly created
         // handles are live for the rest of this host process, and the next boot
@@ -1081,53 +1576,20 @@ impl BrowserBackend {
         self.catalog.add_live(workspace_header(header));
     }
 
-    async fn open_write_handle(
-        &self,
-        session_id: &str,
-    ) -> Result<Arc<dyn SessionHandle>, RemoteFailure> {
-        if let Some(handle) = self.handles.lock().await.get(session_id).cloned() {
-            return Ok(handle);
-        }
-        let id = CoreSessionId::from(session_id);
-        let handle = self
-            .persistence
-            .open(&id, SessionAccess::Write)
-            .await
-            .map_err(|error| failure("session/unavailable", error.to_string()))?;
-        let handle: Arc<dyn SessionHandle> = Arc::from(handle);
-        self.handles
-            .lock()
-            .await
-            .insert(session_id.to_owned(), handle.clone());
-        Ok(handle)
-    }
-
     async fn read_session(
         &self,
         session_id: &str,
     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
         let id = CoreSessionId::from(session_id);
-        let handle = self
-            .persistence
-            .open(&id, SessionAccess::Read)
+        if let Some(session) = self.runtime.materialized_session(&id) {
+            return Ok((session.header(), session.events()));
+        }
+        let inspection = self
+            .runtime
+            .inspect_session(&id)
             .await
             .map_err(|error| failure("session/not-found", error.to_string()))?;
-        let header = handle.header().clone();
-        let mut events = Vec::new();
-        let mut offset = 0u64;
-        loop {
-            let page = handle
-                .read(offset, Some(512))
-                .await
-                .map_err(|error| failure("session/read-failed", error.to_string()))?;
-            let count = page.events.len();
-            events.extend(page.events);
-            if count < 512 {
-                break;
-            }
-            offset += count as u64;
-        }
-        Ok((header, events))
+        Ok((inspection.meta, inspection.events))
     }
 
     async fn append_events(
@@ -1138,13 +1600,32 @@ impl BrowserBackend {
         if events.is_empty() {
             return Ok(());
         }
-        let handle = self.open_write_handle(session_id).await?;
-        handle
-            .append(&events)
-            .await
+        let id = CoreSessionId::from(session_id);
+        let session = match self.runtime.materialized_session(&id) {
+            Some(session) => session,
+            None => self
+                .runtime
+                .resume_session(&id)
+                .await
+                .map_err(|error| failure("session/unavailable", error.to_string()))?,
+        };
+        self.forward_live_session_events(session_id);
+        let inputs = events
+            .iter()
+            .map(|event| SessionEventInput {
+                kind: event.kind.clone(),
+                data: event.data.clone(),
+                surface_op: event.surface_op.clone(),
+                source_event_seqs: event.source_event_seqs.clone(),
+                ignorable: event.ignorable,
+                time: Some(event.time),
+            })
+            .collect::<Vec<_>>();
+        let committed = session
+            .append_many(&inputs)
             .map_err(|error| failure("session/write-failed", error.to_string()))?;
-        handle
-            .flush()
+        self.runtime
+            .flush_session(&session)
             .await
             .map_err(|error| failure("session/write-failed", error.to_string()))?;
         // Drive the projection registry synchronously at the commit point so
@@ -1156,17 +1637,16 @@ impl BrowserBackend {
         // the session's own size.
         if let Ok((header, full)) = self.read_session(session_id).await {
             let facade = self.projection_facade(session_id, &header, Arc::new(full));
-            for item in &events {
+            for item in &committed {
                 self.projections
                     .registry()
                     .drive(&facade, &projection_event(item));
             }
         }
         for item in &events {
-            let _ = self.session_events.send((
-                session_id.to_owned(),
-                BackendSessionStreamEvent::Durable(wire_event(item)),
-            ));
+            let _ = self
+                .session_events
+                .send((session_id.to_owned(), wire_event(item)));
         }
         Ok(())
     }
@@ -1209,29 +1689,21 @@ impl BrowserBackend {
         }))
     }
 
-    /// Host-wide live control stream: one baseline of every live (open-handle)
+    /// Host-wide live control stream: one baseline of every live agent-attached
     /// session's projections followed by per-event projection frames. The
-    /// browser backend's live set is the open write-handle set — the analogue
-    /// of the oracle's attached-session list, since no agent runtime activates
-    /// sessions here yet.
+    /// browser backend's live set is the persistence runtime's materialized
+    /// Session set, matching the oracle's attached-session list.
     async fn session_control_stream(
         &self,
     ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
         let mut receiver = self.control_events.subscribe();
         let mut blocks = std::collections::BTreeMap::new();
-        for session_id in self
-            .handles
-            .lock()
-            .await
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>()
-        {
-            if let Ok((header, events)) = self.read_session(&session_id).await {
-                let facade = self.projection_facade(&session_id, &header, Arc::new(events));
-                let baseline = self.projection_baseline(&facade);
-                blocks.insert(session_id.into(), baseline);
-            }
+        for session in self.runtime.sessions().list() {
+            let session_id = session.id().as_str().to_owned();
+            let facade =
+                self.projection_facade(&session_id, &session.header(), Arc::new(session.events()));
+            let baseline = self.projection_baseline(&facade);
+            blocks.insert(session_id.into(), baseline);
         }
         Ok(stream! {
             yield Ok(Some(serde_json::to_value(SessionControlFrame::Baseline {
@@ -1247,6 +1719,160 @@ impl BrowserBackend {
                     Err(broadcast::error::RecvError::Closed) => break,
                 }
             }
+        }
+        .boxed())
+    }
+
+    async fn terminal_environment(
+        &self,
+        session: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .environment(&session, &cancellation.token)
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_shells(
+        &self,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .shells(&cancellation.token)
+            .await
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_list(&self, session: String) -> Result<Value, RemoteFailure> {
+        encode(self.terminals.list(&session))
+    }
+
+    async fn terminal_create(
+        &self,
+        session: String,
+        request: TerminalCreateRequest,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .create(&session, request, &cancellation.token)
+            .await
+            .map_err(terminal_failure)
+            .and_then(encode)
+    }
+
+    async fn terminal_rename(
+        &self,
+        session: String,
+        id: String,
+        title: String,
+    ) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .rename(&session, &id, &title)
+            .map_err(terminal_failure)?;
+        encode(Value::Null)
+    }
+
+    async fn terminal_close(&self, session: String, id: String) -> Result<Value, RemoteFailure> {
+        self.terminals
+            .close(&session, &id)
+            .await
+            .map_err(terminal_failure)?;
+        encode(Value::Null)
+    }
+
+    fn terminal_watch_stream(
+        &self,
+        session: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> BoxStream<'static, Result<Option<Value>, RemoteFailure>> {
+        let mut receiver = self.terminals.watch(&session, cancellation.token.clone());
+        stream! {
+            let _cancellation = cancellation;
+            while let Some(terminals) = receiver.recv().await {
+                yield encode(terminals).map(Some);
+            }
+        }
+        .boxed()
+    }
+
+    fn terminal_retain_stream(
+        &self,
+        session: String,
+        id: String,
+        cancellation: ScopedTerminalCancellation,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let hold = self
+            .terminals
+            .retain(&session, &id, cancellation.token.clone())
+            .map_err(terminal_failure)?;
+        Ok(stream! {
+            let _cancellation = cancellation;
+            let _hold = hold;
+            yield encode(TerminalRetentionFrame::Retained).map(Some);
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        }
+        .boxed())
+    }
+
+    async fn terminal_attach_stream(
+        &self,
+        session: String,
+        id: String,
+        invocation: Arc<GatewayInvocation>,
+    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+        let mut uplink = invocation.take_uplink()?;
+        let (input_sender, input_receiver) = tokio::sync::mpsc::channel::<TerminalInput>(16);
+        tokio::spawn(async move {
+            loop {
+                match uplink.next().await {
+                    Ok(Some(Some(value))) => {
+                        let Ok(command) = serde_json::from_value::<TerminalInput>(value) else {
+                            break;
+                        };
+                        if input_sender.send(command).await.is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Some(None)) => {}
+                    Ok(None) | Err(_) => break,
+                }
+            }
+        });
+        let cancellation = terminal_cancellation(&invocation.signal);
+        let input_window = invocation.uplink_window.map(|window| {
+            dsh_api_terminal_controller::units::u004b::types::RemoteUplinkWindow {
+                max_bytes: window.max_bytes,
+                frame_overhead_bytes: window.frame_overhead_bytes,
+            }
+        });
+        let attachment = self
+            .terminals
+            .attach(
+                &session,
+                &id,
+                input_receiver,
+                cancellation.token.clone(),
+                input_window,
+            )
+            .await
+            .map_err(terminal_failure)?;
+        Ok(stream! {
+            let _cancellation = cancellation;
+            loop {
+                match attachment.next().await {
+                    Ok(Some(frame)) => yield encode(frame).map(Some),
+                    Ok(None) => break,
+                    Err(error) => {
+                        yield Err(follower_failure(error));
+                        break;
+                    }
+                }
+            }
+            attachment.detach().await;
         }
         .boxed())
     }
@@ -1727,17 +2353,16 @@ impl BrowserBackend {
                 if let Some(last) = events.last() {
                     updated_at = last.time;
                 }
-                blank = !events.iter().any(|event| event.kind == "user/message");
+                blank = !events.iter().any(|event| event.kind == "turn/start");
                 let facade =
                     self.projection_facade(snapshot.header.id.as_str(), &header, Arc::new(events));
                 projections = self.projection_hints(&facade);
             }
             items.push(SessionSummary {
                 agent_available: self
-                    .handles
-                    .lock()
-                    .await
-                    .contains_key(snapshot.header.id.as_str()),
+                    .runtime
+                    .materialized_session(&snapshot.header.id)
+                    .is_some(),
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
@@ -1822,6 +2447,100 @@ impl BrowserBackend {
         encode(SessionSearchValue { items, has_more })
     }
 
+    async fn resolve_session_create(
+        &self,
+        requested: Option<&str>,
+        cwd: &str,
+        reusable: impl Fn(&str) -> bool,
+    ) -> Result<SessionCreateResolution, RemoteFailure> {
+        let Some(named) = requested else {
+            return Ok(SessionCreateResolution::Create(minted_session_id()));
+        };
+        let id = CoreSessionId::from(named);
+        let (header, events, materialized) =
+            if let Some(session) = self.runtime.materialized_session(&id) {
+                (session.header(), session.events(), true)
+            } else {
+                match self.runtime.inspect_session(&id).await {
+                    Ok(inspection) => (inspection.meta, inspection.events, false),
+                    Err(SessionPersistenceRuntimeError::NotFound(_)) => {
+                        return Ok(SessionCreateResolution::Create(id));
+                    }
+                    Err(error) => {
+                        return Err(failure("session/create-failed", error.to_string()));
+                    }
+                }
+            };
+        if header.origin.is_some() {
+            let mut details = serde_json::Map::new();
+            details.insert(
+                "reason".into(),
+                json!("use subagent delivery for this child session"),
+            );
+            return Err(RemoteFailure::with_details(
+                "session/agent-busy",
+                format!("session \"{named}\" is owned by subagent routing"),
+                details,
+            ));
+        }
+        if header.cwd.as_deref() != Some(cwd) {
+            let message = match &header.cwd {
+                Some(existing) => {
+                    format!("session \"{named}\" belongs to \"{existing}\", not \"{cwd}\"")
+                }
+                None => format!(
+                    "session \"{named}\" records no cwd and cannot be adopted for \"{cwd}\""
+                ),
+            };
+            let mut details = serde_json::Map::new();
+            details.insert("sessionId".into(), json!(named));
+            details.insert("requestedCwd".into(), json!(cwd));
+            if let Some(existing) = &header.cwd {
+                details.insert("existingCwd".into(), json!(existing));
+            }
+            return Err(RemoteFailure::with_details(
+                "session/conflict",
+                message,
+                details,
+            ));
+        }
+        if !reusable(named) || events.iter().any(|event| event.kind == "turn/start") {
+            return Ok(SessionCreateResolution::Create(minted_session_id()));
+        }
+        if !materialized {
+            match self.runtime.resume_session(&id).await {
+                Ok(session) => {
+                    if session
+                        .events()
+                        .iter()
+                        .any(|event| event.kind == "turn/start")
+                    {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    }
+                }
+                Err(SessionPersistenceRuntimeError::AlreadyOwned(_)) => {
+                    let Some(session) = self.runtime.materialized_session(&id) else {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    };
+                    if session
+                        .events()
+                        .iter()
+                        .any(|event| event.kind == "turn/start")
+                    {
+                        return Ok(SessionCreateResolution::Create(minted_session_id()));
+                    }
+                }
+                Err(error) => {
+                    return Err(failure("session/create-failed", error.to_string()));
+                }
+            }
+        }
+        Ok(SessionCreateResolution::Reuse {
+            id,
+            current_agent_preset: recorded_agent_preset(&header, &events),
+        })
+    }
+
     async fn session_create(&self, request: SessionCreateRequest) -> Result<Value, RemoteFailure> {
         if request.workspace_id.is_some() && request.cwd.is_some() {
             return Err(bad_request(
@@ -1867,105 +2586,101 @@ impl BrowserBackend {
                 "failed to ensure project directory \"{cwd}\": path is not a directory"
             )));
         }
-
-        let mut reusable_agent_preset = None;
-        let mut id = request
-            .session_id
-            .as_ref()
-            .map(|id| CoreSessionId::from(id.as_str()))
-            .unwrap_or_default();
-        let mut reused_blank = false;
-        if let Some(requested_id) = &request.session_id {
-            match self.read_session(requested_id.as_str()).await {
-                Ok((existing_header, events)) => {
-                    if existing_header.origin.is_some() {
-                        return Err(failure_with_details(
-                            "session/agent-busy",
-                            format!("session \"{requested_id}\" is owned by subagent routing"),
-                            json!({"reason": "use subagent delivery for this child session"}),
-                        ));
-                    }
-                    if existing_header.cwd.as_deref() != Some(cwd.as_str()) {
-                        let message = match existing_header.cwd.as_deref() {
-                            Some(existing) => format!(
-                                "session \"{requested_id}\" belongs to \"{existing}\", not \"{cwd}\""
-                            ),
-                            None => format!(
-                                "session \"{requested_id}\" records no cwd and cannot be adopted for \"{cwd}\""
-                            ),
-                        };
-                        return Err(failure_with_details(
-                            "session/conflict",
-                            message,
-                            json!({
-                                "sessionId": requested_id.as_str(),
-                                "requestedCwd": cwd,
-                                "existingCwd": existing_header.cwd,
-                            }),
-                        ));
-                    }
-                    let workspace_reusable = !self
-                        .workspace
-                        .archived_session_ids()
+        let _create_guard = self.session_create_lock.lock().await;
+        let reusable = |session_id: &str| {
+            !self
+                .workspace
+                .archived_session_ids()
+                .iter()
+                .any(|id| id.as_str() == session_id)
+                && workspace.as_ref().is_none_or(|workspace| {
+                    workspace
+                        .session_ids()
                         .iter()
-                        .any(|id| id.as_str() == requested_id.as_str())
-                        && workspace.as_ref().is_none_or(|workspace| {
-                            workspace
-                                .session_ids()
-                                .iter()
-                                .any(|id| id.as_str() == requested_id.as_str())
-                        });
-                    let blank = !events.iter().any(|event| event.kind == "turn/start");
-                    if workspace_reusable && blank {
-                        reused_blank = true;
-                        reusable_agent_preset = existing_header.agent_preset.clone();
-                    } else {
-                        // The oracle never treats a non-reusable named Session as a
-                        // persistence collision: New Session mints a fresh identity
-                        // and leaves the named Session unchanged.
-                        id = CoreSessionId::default();
-                    }
-                }
-                Err(error) if error.code == "session/not-found" => {}
-                Err(error) => return Err(error),
+                        .any(|id| id.as_str() == session_id)
+                })
+        };
+        let resolution = self
+            .resolve_session_create(
+                request.session_id.as_ref().map(|id| id.as_str()),
+                &cwd,
+                reusable,
+            )
+            .await?;
+        let (id, reused, current_agent_preset) = match resolution {
+            SessionCreateResolution::Create(id) => (id, false, None),
+            SessionCreateResolution::Reuse {
+                id,
+                current_agent_preset,
+            } => (id, true, current_agent_preset),
+        };
+        let mut response_agent_preset = request.agent_preset.clone();
+        if reused {
+            if response_agent_preset.is_none() {
+                response_agent_preset = current_agent_preset.clone();
+            }
+            if let Some(target) = request.agent_preset.as_deref()
+                && current_agent_preset.as_deref() != Some(target)
+            {
+                let (_, events) = self.read_session(id.as_str()).await?;
+                let item = event(
+                    "agent-preset/selected",
+                    events.len() as u64,
+                    json!({"agentPreset": target}),
+                )?;
+                self.append_events(id.as_str(), vec![item]).await?;
+                response_agent_preset = Some(target.to_owned());
             }
         }
-
-        if !reused_blank {
+        if !reused {
             let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
             header.cwd = Some(cwd);
             header.agent_preset = request.agent_preset.clone();
+            if let Some(cwd) = &header.cwd {
+                self.session_cwds
+                    .lock()
+                    .expect("terminal session cwd map poisoned")
+                    .insert(id.as_str().to_owned(), cwd.clone());
+            }
             header
                 .validate(Some(&id))
                 .map_err(|error| bad_request(error.to_string()))?;
-            let handle = self
-                .persistence
-                .create(header.clone(), SessionPersistenceCreateOptions::default())
+            let session = self
+                .runtime
+                .create_session(header.clone())
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
-            handle
-                .flush()
+            self.runtime
+                .flush_session(&session)
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
-            // Close the constructor write handle before returning. Agent activation
-            // resumes the durable session through SessionPersistenceRuntime and must
-            // be the sole writer while a turn is live.
-            handle
-                .close()
-                .await
-                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.forward_live_session_events(id.as_str());
             self.remember_stored_header(&header);
         }
+
         if let Some(workspace) = &workspace {
             workspace
                 .attach_session(WorkspaceSessionId::from(id.as_str()))
                 .await
-                .map_err(workspace_failure)?;
+                .map_err(|error| {
+                    let mut details = serde_json::Map::new();
+                    details.insert("sessionId".into(), json!(id.as_str()));
+                    details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+                    RemoteFailure::with_details(
+                        "session/workspace-attach-failed",
+                        format!(
+                            "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+                            id.as_str(),
+                            workspace.id.as_str()
+                        ),
+                        details,
+                    )
+                })?;
             self.emit_workspace_upsert(workspace);
         }
         encode(SessionCreateValue {
             session_id: id.as_str().into(),
-            agent_preset: reusable_agent_preset.or(request.agent_preset),
+            agent_preset: response_agent_preset,
         })
     }
 
@@ -1988,7 +2703,33 @@ impl BrowserBackend {
         })
     }
 
-    async fn session_prompt(&self, request: SessionPromptRequest) -> Result<Value, RemoteFailure> {
+    async fn session_prompt(
+        &self,
+        request: SessionPromptRequest,
+        invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+    ) -> Result<Value, RemoteFailure> {
+        if let Some(serving) = self.command_serving() {
+            // The command plane carries no cancellation token of its own, so
+            // the carrier signal propagates as the admission-time cancellation
+            // bit exactly where the oracle performs its `throwIfAborted` gate.
+            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+            let principal = match invocation {
+                Some(invocation) => {
+                    if invocation.signal.is_cancelled() {
+                        signal.cancel();
+                    }
+                    principal_of(invocation)
+                }
+                None => None,
+            };
+            let session_id = request.session_id.as_str().to_owned();
+            let value = serving
+                .prompt(request, &signal, principal)
+                .await
+                .map_err(serving_failure)?;
+            self.forward_live_session_events(&session_id);
+            return encode(value);
+        }
         let text = request
             .content
             .iter()
@@ -2007,32 +2748,12 @@ impl BrowserBackend {
             ));
         }
         self.read_session(request.session_id.as_str()).await?;
-        let composition = AgentCompositionRequest {
-            session_id: request.session_id.as_str().to_owned(),
-            cwd: None,
-            seed_events: None,
-            parent_source: None,
-            inherited_event_count: None,
-            agent_preset: None,
-            model: self.default_model.clone(),
-            is_seeded: false,
-        };
-        if AgentHostFacade::live_agent(&self.agent_host, request.session_id.as_str()).is_none() {
-            AgentHostFacade::resume_agent(&self.agent_host, composition)
-                .await
-                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
-        }
-        self.install_live_session_event_forwarding(request.session_id.as_str());
-        let agent = CommandAgentResolver::live_agent(&self.agent_host, request.session_id.as_str())
-            .ok_or_else(|| {
-                failure(
-                    "session/agent-unavailable",
-                    format!(
-                        "session \"{}\" is not live after activation",
-                        request.session_id.as_str()
-                    ),
-                )
-            })?;
+        let agent = self
+            .agent_host
+            .resolve_agent(request.session_id.as_str())
+            .await
+            .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+        self.forward_live_session_events(request.session_id.as_str());
         let content = request
             .content
             .iter()
@@ -2066,6 +2787,16 @@ impl BrowserBackend {
     }
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
+        if let Some(serving) = self.command_serving() {
+            let value = serving
+                .cancel(
+                    dsh_api_session_controller::units::u003::wire::SessionCancelRequest {
+                        session_id: session_id.into(),
+                    },
+                )
+                .map_err(serving_failure)?;
+            return encode(value);
+        }
         self.read_session(&session_id).await?;
         let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) else {
             return Err(failure(
@@ -2076,7 +2807,54 @@ impl BrowserBackend {
         agent.cancel_user_keep_inbox().map_err(|reason| {
             failure("session/agent-busy", format!("prompt rejected: {reason}"))
         })?;
+
         encode(json!({"accepted": true}))
+    }
+
+    /// `session/fork` through the serving adapter. Without an installed command
+    /// plane the endpoint fails loudly rather than fabricating a forked log.
+    async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent-loop/model adapter is composed for browser fork execution yet",
+            ));
+        };
+        let value = serving.fork(request).await.map_err(serving_failure)?;
+        encode(value)
+    }
+
+    /// `session/attachment` through the serving adapter.
+    async fn session_attachment(
+        &self,
+        request: SessionAttachmentRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production attachment store is composed for browser attachment reads yet",
+            ));
+        };
+        let value = serving.attachment(request).await.map_err(serving_failure)?;
+        encode(value)
+    }
+
+    /// `session/updateQueue` through the serving adapter.
+    async fn session_update_queue(
+        &self,
+        request: SessionUpdateQueueRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser queue mutation yet",
+            ));
+        };
+        let value = serving
+            .update_queue(request)
+            .await
+            .map_err(serving_failure)?;
+        encode(value)
     }
 
     async fn session_follow_stream(
@@ -2092,30 +2870,28 @@ impl BrowserBackend {
                 ));
             }
         };
-        // Subscribe before snapshot assembly, then suppress replayed seqs in
-        // the stream. This closes the read/subscribe race without depending on
-        // the client to tolerate duplicate durable events.
+        // Oracle opening order (`WebController.follow`): the committed-event
+        // subscription and the assistant-stream binding both exist before the
+        // opening read, so nothing committed or streamed in between is lost.
         let mut receiver = self.session_events.subscribe();
-        let core_id = CoreSessionId::from(session_id.as_str());
-        if request.activate == Some(true) && self.agent_host.live_registry().get(&core_id).is_none()
-        {
-            AgentHostFacade::resume_agent(
-                &self.agent_host,
-                AgentCompositionRequest {
-                    session_id: session_id.as_str().to_owned(),
-                    cwd: None,
-                    seed_events: None,
-                    parent_source: None,
-                    inherited_event_count: None,
-                    agent_preset: None,
-                    model: self.default_model.clone(),
-                    is_seeded: false,
-                },
-            )
-            .await
-            .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+        if request.activate == Some(true) {
+            self.agent_host
+                .resolve_agent(session_id.as_str())
+                .await
+                .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
         }
-        self.install_live_session_event_forwarding(session_id.as_str());
+        self.forward_live_session_events(session_id.as_str());
+        let assistant_binding = if request.assistant_stream == Some(true) {
+            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+            self.agent_host
+                .assistant_streams()
+                .bind(session_id.clone(), signal.clone())
+                .ok()
+                .map(|listener| (listener, signal))
+        } else {
+            None
+        };
+        let core_id = CoreSessionId::from(session_id.as_str());
         let (header, events) = if let Some(agent) = self.agent_host.live_registry().get(&core_id) {
             (agent.header(), agent.events())
         } else {
@@ -2136,19 +2912,12 @@ impl BrowserBackend {
                 },
             )
             .collect::<Vec<_>>();
-        let (assistant_stream, assistant_baseline_publication) =
-            if request.assistant_stream == Some(true) {
-                let _guard = self.assistant_stream_order.lock().expect("poisoned");
-                (
-                    Some(
-                        self.assistant_streams
-                            .snapshot_for(&WireSessionId::from(session_id.as_str())),
-                    ),
-                    self.assistant_stream_publications.load(Ordering::SeqCst),
-                )
-            } else {
-                (None, 0)
-            };
+        let mut assistant_stream = None;
+        if let Some((listener, _)) = &assistant_binding {
+            let (baseline, ordinal) = listener.snapshot();
+            assistant_stream = Some(baseline);
+            listener.set_ordinal_cut(ordinal);
+        }
         let snapshot = SessionFollowFrame::Snapshot {
             header: wire_header(&header),
             cursor,
@@ -2158,31 +2927,124 @@ impl BrowserBackend {
             assistant_stream,
         };
         let session_key = session_id.as_str().to_owned();
-        let mut stream_cursor = cursor;
-        let mut assistant_cursor = assistant_baseline_publication;
-        let include_assistant = request.assistant_stream == Some(true);
         Ok(stream! {
             yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
+            // Dropping the stream cancels the binding signal, completing the
+            // hub's cancellation watcher instead of leaking it per connection.
+            let _assistant = assistant_binding.map(|(listener, signal)| {
+                struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
+                impl Drop for CancelOnDrop {
+                    fn drop(&mut self) {
+                        self.0.cancel();
+                    }
+                }
+                (listener, CancelOnDrop(signal))
+            });
+            let listener = _assistant.as_ref().map(|(listener, _)| listener);
+            let mut assistant_open = listener.is_some();
+            enum Follow {
+                Event(String, dsh_api_session_controller::units::u003::wire::SessionWireEvent),
+                Assistant(dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry),
+                Lagged,
+                AssistantClosed,
+                Closed,
+            }
+            // Events drained past a settlement point wait here; being older
+            // than anything that can still arrive, they always flush first.
+            let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
             loop {
-                match receiver.recv().await {
-                    Ok((id, BackendSessionStreamEvent::Durable(event))) if id == session_key => {
-                        if event.seq > stream_cursor {
-                            stream_cursor = event.seq;
-                            yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+                while let Some(pending) = pending_events.pop_front() {
+                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
+                }
+                let selected = tokio::select! {
+                    received = receiver.recv() => {
+                        match received {
+                            Ok((id, event)) => Follow::Event(id, event),
+                            Err(broadcast::error::RecvError::Lagged(_)) => Follow::Lagged,
+                            Err(broadcast::error::RecvError::Closed) => Follow::Closed,
                         }
                     }
-                    Ok((id, BackendSessionStreamEvent::Assistant(publication, frame))) if id == session_key => {
-                        if include_assistant && publication > assistant_cursor {
-                            assistant_cursor = publication;
-                            yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame }).unwrap_or(Value::Null)));
+                    frame = async {
+                        match listener {
+                            Some(listener) if assistant_open => listener.next().await,
+                            _ => std::future::pending().await,
+                        }
+                    } => {
+                        match frame {
+                            Some(entry) => Follow::Assistant(entry),
+                            None => Follow::AssistantClosed,
                         }
                     }
-                    Ok(_) => {}
-                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                };
+                match selected {
+                    Follow::Event(id, event) => {
+                        if id != session_key || event.seq <= cursor {
+                            continue;
+                        }
+                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+                    }
+                    Follow::Assistant(entry) => {
+                        // A terminal frame is published only after its durable
+                        // settlement commit returns, and both sends are
+                        // synchronous in the one producer task, so the committed
+                        // event is already buffered in the broadcast channel
+                        // whenever the end frame exists. Draining up to that
+                        // settlement seq first preserves the oracle's
+                        // single-queue commit-before-end invariant across the
+                        // two transport channels; anything newer stays pending.
+                        let settlement_seq = match &entry.frame {
+                            dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
+                                outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
+                                ..
+                            } => Some(*seq),
+                            _ => None,
+                        };
+                        if let Some(settlement_seq) = settlement_seq {
+                            let mut lagged = false;
+                            let mut settled = false;
+                            while !settled {
+                                match receiver.try_recv() {
+                                    Ok((id, event)) => {
+                                        if id == session_key && event.seq <= cursor {
+                                            settled = event.seq == settlement_seq;
+                                            continue;
+                                        }
+                                        if id != session_key {
+                                            continue;
+                                        }
+                                        settled = event.seq == settlement_seq;
+                                        pending_events.push_back(event);
+                                    }
+                                    Err(broadcast::error::TryRecvError::Empty) => break,
+                                    Err(broadcast::error::TryRecvError::Lagged(_)) => {
+                                        lagged = true;
+                                        break;
+                                    }
+                                    Err(broadcast::error::TryRecvError::Closed) => break,
+                                }
+                            }
+                            if lagged {
+                                yield Err(failure("gateway/internal", "session follow stream lagged"));
+                                break;
+                            }
+                            while let Some(front) = pending_events.front() {
+                                if front.seq > settlement_seq {
+                                    break;
+                                }
+                                let event = pending_events.pop_front().expect("front exists");
+                                yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+                            }
+                        }
+                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
+                    }
+                    Follow::AssistantClosed => {
+                        assistant_open = false;
+                    }
+                    Follow::Lagged => {
                         yield Err(failure("gateway/internal", "session follow stream lagged"));
                         break;
                     }
-                    Err(broadcast::error::RecvError::Closed) => break,
+                    Follow::Closed => break,
                 }
             }
         }.boxed())
@@ -2197,6 +3059,95 @@ pub fn state_root() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
     home.join(".dsh").join("web-backend")
+}
+
+struct RuntimeLlmRegistryFacade {
+    runtime: Arc<LlmRuntime>,
+}
+
+#[async_trait]
+impl LlmRegistryFacade for RuntimeLlmRegistryFacade {
+    fn list_providers(
+        &self,
+    ) -> Vec<dsh_api_session_controller::units::u002::catalog::LlmProviderInfo> {
+        self.runtime
+            .list_providers()
+            .into_iter()
+            .map(
+                |provider| dsh_api_session_controller::units::u002::catalog::LlmProviderInfo {
+                    id: provider.id,
+                    name: provider.name,
+                },
+            )
+            .collect()
+    }
+
+    async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelListEntry>, String> {
+        self.runtime
+            .list_models(provider)
+            .await
+            .map_err(|error| error.failure.message)?
+            .into_iter()
+            .map(|model| {
+                Ok(LlmModelListEntry {
+                    id: model.id,
+                    name: model.name,
+                    description: model.description,
+                    badge: model
+                        .badge
+                        .map(|badge| serde_json::to_value(badge).map_err(|error| error.to_string()))
+                        .transpose()?,
+                })
+            })
+            .collect()
+    }
+
+    async fn resolve_model_info(
+        &self,
+        provider: &str,
+        model: &str,
+    ) -> Result<LlmResolvedModel, String> {
+        let resolved = self
+            .runtime
+            .resolve_model_info(provider, model, None)
+            .await
+            .map_err(|error| error.failure.message)?;
+        let reasoning = resolved
+            .reasoning
+            .map(|reasoning| {
+                let efforts = reasoning
+                    .efforts
+                    .into_iter()
+                    .map(|effort| {
+                        serde_json::to_value(effort)
+                            .ok()
+                            .and_then(|value| {
+                                serde_json::from_value::<ModelReasoningEffort>(value).ok()
+                            })
+                            .ok_or_else(|| {
+                                "model reasoning metadata is not serializable".to_owned()
+                            })
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok::<LlmResolvedReasoning, String>(LlmResolvedReasoning {
+                    efforts,
+                    default_effort: reasoning
+                        .default_effort
+                        .and_then(|effort| serde_json::to_value(effort).ok())
+                        .and_then(|value| value.as_str().map(str::to_owned)),
+                })
+            })
+            .transpose()?;
+        Ok(LlmResolvedModel {
+            reasoning,
+            input_modalities: resolved.input_modalities.map(|modalities| {
+                modalities
+                    .into_iter()
+                    .map(|modality| modality.as_str().to_owned())
+                    .collect()
+            }),
+        })
+    }
 }
 
 pub async fn compose_dispatcher() -> Result<(TypertGatewayDispatcher, Arc<BrowserBackend>), String>
@@ -2229,6 +3180,14 @@ pub async fn compose_dispatcher_for_host(
 }
 
 pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGatewayDispatcher {
+    compose_dispatcher_with_backend_and_llm(backend, None, None)
+}
+
+pub fn compose_dispatcher_with_backend_and_llm(
+    backend: Arc<BrowserBackend>,
+    llm: Option<Arc<LlmRuntime>>,
+    default_model: Option<dsh_core_agent_default_model::units::u041a::ModelSelection>,
+) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
 
     register_unary_cancellable(&mut dispatcher, "workspace", "initializeDefault", vec![], {
@@ -2462,11 +3421,11 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
     });
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
                 let request = decode(&args, 0, "session/prompt request")?;
-                backend.session_prompt(request).await
+                backend.session_prompt(request, Some(&invocation)).await
             })
         })
     });
@@ -2480,6 +3439,43 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             })
         })
     });
+    register_unary(&mut dispatcher, "session", "fork", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/fork request")?;
+                backend.session_fork(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "attachment", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/attachment request")?;
+                backend.session_attachment(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "updateQueue",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/updateQueue request")?;
+                    backend.session_update_queue(request).await
+                })
+            })
+        },
+    );
+
     register_unary(&mut dispatcher, "session", "cancel", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -2527,6 +3523,502 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         })
     });
 
+    register_unary(&mut dispatcher, "settings", "describe", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.settings.describe() })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "update",
+        vec!["ns", "patch", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .settings
+                        .update(
+                            decode(&args, 0, "settings namespace")?,
+                            args.get(1).cloned().unwrap_or_else(|| json!({})),
+                            args.get(2).and_then(Value::as_u64),
+                        )
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "replace",
+        vec!["ns", "section", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .settings
+                        .replace(
+                            decode(&args, 0, "settings namespace")?,
+                            args.get(1).cloned().unwrap_or_else(|| json!({})),
+                            args.get(2).and_then(Value::as_u64),
+                        )
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "mutate",
+        vec!["ns", "ops", "expectedRevision"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .settings
+                        .mutate(
+                            decode(&args, 0, "settings namespace")?,
+                            args.get(1).cloned().unwrap_or_else(|| json!([])),
+                            args.get(2).and_then(Value::as_u64),
+                        )
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "settings",
+        "openSettingsDocument",
+        vec![],
+        {
+            let backend = backend.clone();
+            Arc::new(move |_args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let path = backend.settings.file.to_string_lossy().into_owned();
+                    #[cfg(target_os = "macos")]
+                    let command = "open";
+                    #[cfg(not(target_os = "macos"))]
+                    let command = "xdg-open";
+                    std::process::Command::new(command)
+                        .arg(&path)
+                        .spawn()
+                        .map_err(|error| failure("settings/rejected", error.to_string()))?;
+                    Ok(json!({"path": path, "opened": true}))
+                })
+            })
+        },
+    );
+
+    register_unary(&mut dispatcher, "credentials", "describe", vec!["refs"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .credentials
+                    .describe(decode(&args, 0, "credential references")?)
+                    .await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "credentials",
+        "set",
+        vec!["ref", "value"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .credentials
+                        .set(
+                            decode(&args, 0, "credential reference")?,
+                            decode(&args, 1, "credential value")?,
+                        )
+                        .await
+                        .map(|()| json!({}))
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .credentials
+                    .unset(decode(&args, 0, "credential reference")?)
+                    .await
+                    .map(|()| json!({}))
+            })
+        })
+    });
+
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "environment",
+        vec!["agentId"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/environment agentId")?;
+                    backend
+                        .terminal_environment(session, terminal_cancellation(&invocation.signal))
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "terminal", "shells", vec!["agentId"], {
+        let backend = backend.clone();
+        Arc::new(move |_args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                backend
+                    .terminal_shells(terminal_cancellation(&invocation.signal))
+                    .await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "terminal", "list", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session = decode(&args, 0, "terminal/list sessionId")?;
+                backend.terminal_list(session).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "create",
+        vec!["agentId", "request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/create agentId")?;
+                    let request = decode(&args, 1, "terminal/create request")?;
+                    backend
+                        .terminal_create(
+                            session,
+                            request,
+                            terminal_cancellation(&invocation.signal),
+                        )
+                        .await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "rename",
+        vec!["agentId", "id", "title"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/rename agentId")?;
+                    let id = decode(&args, 1, "terminal/rename id")?;
+                    let title = decode(&args, 2, "terminal/rename title")?;
+                    backend.terminal_rename(session, id, title).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "terminal",
+        "close",
+        vec!["agentId", "id"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/close agentId")?;
+                    let id = decode(&args, 1, "terminal/close id")?;
+                    backend.terminal_close(session, id).await
+                })
+            })
+        },
+    );
+    register_stream(&mut dispatcher, "terminal", "watch", vec!["sessionId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let session = decode(&args, 0, "terminal/watch sessionId")?;
+                Ok(backend
+                    .terminal_watch_stream(session, terminal_cancellation(&invocation.signal)))
+            })
+        })
+    });
+    register_stream(
+        &mut dispatcher,
+        "terminal",
+        "retain",
+        vec!["sessionId", "id"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/retain sessionId")?;
+                    let id = decode(&args, 1, "terminal/retain id")?;
+                    backend.terminal_retain_stream(
+                        session,
+                        id,
+                        terminal_cancellation(&invocation.signal),
+                    )
+                })
+            })
+        },
+    );
+    register_stream_with_uplink(
+        &mut dispatcher,
+        "terminal",
+        "attach",
+        vec!["agentId", "id"],
+        true,
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let session = decode(&args, 0, "terminal/attach agentId")?;
+                    let id = decode(&args, 1, "terminal/attach id")?;
+                    backend
+                        .terminal_attach_stream(session, id, invocation)
+                        .await
+                })
+            })
+        },
+    );
+
+    register_unary(&mut dispatcher, "llm", "listProviders", vec![], {
+        let llm = llm.clone();
+        Arc::new(move |_args, _invocation| {
+            let llm = llm.clone();
+            Box::pin(async move {
+                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                encode(llm.list_providers())
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "llm",
+        "listConfigurableProviders",
+        vec![],
+        {
+            let llm = llm.clone();
+            Arc::new(move |_args, _invocation| {
+                let llm = llm.clone();
+                Box::pin(async move {
+                    let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                    encode(llm.list_configurable_providers())
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "llm",
+        "discoverModels",
+        vec!["settingsNs", "request"],
+        {
+            let llm = llm.clone();
+            Arc::new(move |args, _invocation| {
+                let llm = llm.clone();
+                Box::pin(async move {
+                    let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                    let settings_ns = args
+                        .first()
+                        .and_then(Value::as_str)
+                        .filter(|value| !value.is_empty())
+                        .ok_or_else(|| {
+                            bad_request("llm/discoverModels requires a settings namespace")
+                        })?
+                        .to_owned();
+                    let request: LlmModelDiscoveryRequest = args
+                        .get(1)
+                        .cloned()
+                        .map(serde_json::from_value)
+                        .transpose()
+                        .map_err(|error| bad_request(error.to_string()))?
+                        .unwrap_or_default();
+                    let base_url = request.base_url.clone();
+                    llm.discover_models(&settings_ns, request, None)
+                        .await
+                        .map_err(|error| {
+                            RemoteFailure::with_details(
+                                "llm/model-discovery-rejected",
+                                error.failure.message,
+                                json!({"settingsNs": settings_ns, "baseURL": base_url})
+                                    .as_object()
+                                    .expect("details object")
+                                    .clone(),
+                            )
+                        })
+                        .and_then(|models| encode(models))
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
+        let llm = llm.clone();
+        let default_model = default_model.clone();
+        Arc::new(move |_args, _invocation| {
+            let llm = llm.clone();
+            let default_model = default_model.clone();
+            Box::pin(async move {
+                let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
+                let default_model = default_model
+                    .ok_or_else(|| internal("agent default model service is unavailable"))?;
+                let default = ModelSelection {
+                    provider: default_model.provider,
+                    model: default_model.model,
+                    reasoning_effort: default_model.reasoning_effort,
+                };
+                let facade = RuntimeLlmRegistryFacade { runtime: llm };
+                encode(build_model_catalog(&facade, &default).await)
+            })
+        })
+    });
+
+    register_unary(&mut dispatcher, "account", "getState", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.account.get_state().await.map_err(|e| internal(e)) })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "startSignIn",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    backend
+                        .account
+                        .start_sign_in(request)
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "cancelSignIn",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                    backend
+                        .account
+                        .cancel_sign_in(request)
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
+    register_unary(&mut dispatcher, "account", "signOut", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .sign_out(request)
+                    .await
+                    .map_err(|e| internal(e))
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "account", "getProfile", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .get_profile(request)
+                    .await
+                    .map_err(|e| failure("account/unauthorized", e))
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "account", "getBalance", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = args.first().cloned().unwrap_or_else(|| json!({}));
+                backend
+                    .account
+                    .get_balance(request)
+                    .await
+                    .map_err(|e| failure("account/unauthorized", e))
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "account",
+        "hasRunningAccountTasks",
+        vec![],
+        {
+            let backend = backend.clone();
+            Arc::new(move |_args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    backend
+                        .account
+                        .has_running_account_tasks()
+                        .await
+                        .map_err(|e| internal(e))
+                })
+            })
+        },
+    );
+
     dispatcher
 }
 
@@ -2536,6 +4028,9 @@ mod tests {
     use std::collections::HashSet;
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
+    use dsh_api_session_controller::units::u002::agent::{
+        AgentCompositionRequest, AgentHostFacade,
+    };
 
     fn test_root() -> PathBuf {
         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
@@ -2558,6 +4053,145 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    fn remote_request(
+        method: &str,
+        args: Value,
+    ) -> dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+        dsh_api_gateway::units::u001::types::InvokeRemoteRequest {
+            namespace: "terminal".into(),
+            method: method.into(),
+            args: args.as_object().expect("object args").clone(),
+            uplink_window: None,
+            peer: dsh_api_gateway::units::u001::types::PeerScope::owner(),
+            signal: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn terminal_dispatcher_supports_shells_create_attach_input_and_close() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let dispatcher = compose_dispatcher_with_backend(backend);
+
+        let shells = dispatcher
+            .invoke(remote_request("shells", json!({ "agentId": session_id })))
+            .await
+            .expect("terminal/shells dispatches");
+        let shells = shells.as_array().expect("shell list");
+        assert!(!shells.is_empty());
+        let first = shells[0].as_object().expect("shell object");
+        assert_eq!(first.len(), 3, "TerminalShell wire shape must stay exact");
+        assert!(first["path"].is_string());
+        assert!(first["args"].is_array());
+        assert!(first["name"].is_string());
+
+        let shell_path = first["path"].as_str().expect("shell path").to_owned();
+        let terminal_id = "terminal-test";
+        let created = dispatcher
+            .invoke(remote_request(
+                "create",
+                json!({
+                    "agentId": session_id,
+                    "request": {
+                        "id": terminal_id,
+                        "shellPath": shell_path,
+                        "cols": 80,
+                        "rows": 24
+                    }
+                }),
+            ))
+            .await
+            .expect("terminal/create dispatches");
+        assert_eq!(created["id"], terminal_id);
+
+        let listed = dispatcher
+            .invoke(remote_request("list", json!({ "sessionId": session_id })))
+            .await
+            .expect("terminal/list dispatches");
+        assert!(
+            listed
+                .as_array()
+                .expect("list")
+                .iter()
+                .any(|row| row["id"] == terminal_id)
+        );
+
+        let cancellation = dsh_api_gateway::units::u001::types::CancelToken::new();
+        let uplink = dsh_api_gateway::units::u001::uplink::UplinkInbox::new(
+            16 * 1024,
+            "terminal/attach",
+            cancellation,
+            |_| {},
+        );
+        let mut stream = dispatcher
+            .stream(
+                remote_request(
+                    "attach",
+                    json!({ "agentId": session_id, "id": terminal_id }),
+                ),
+                Some(uplink.clone()),
+            )
+            .await
+            .expect("terminal/attach opens");
+        let first = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+            .await
+            .expect("snapshot timeout")
+            .expect("snapshot frame")
+            .expect("snapshot result")
+            .expect("snapshot value");
+        assert_eq!(first["type"], "snapshot");
+
+        let input = json!({
+            "type": "write",
+            "sequence": 1,
+            "data": "printf 'terminal-%s' lifecycle-ok\\n\r"
+        });
+        uplink.push(Some(input.clone()), input.to_string().len());
+        let mut saw_output = false;
+        for _ in 0..30 {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("frame timeout")
+                .expect("frame")
+                .expect("frame result");
+            if let Some(frame) = frame {
+                if frame["type"] == "output"
+                    && frame["data"]
+                        .as_str()
+                        .is_some_and(|data| data.contains("terminal-lifecycle-ok"))
+                {
+                    saw_output = true;
+                    break;
+                }
+                if frame["type"] == "ack" && frame["sequence"] == 1 {
+                    continue;
+                }
+            }
+        }
+        assert!(saw_output, "terminal output did not echo lifecycle command");
+        drop(stream);
+
+        dispatcher
+            .invoke(remote_request(
+                "close",
+                json!({ "agentId": session_id, "id": terminal_id }),
+            ))
+            .await
+            .expect("terminal/close dispatches");
+        let listed = dispatcher
+            .invoke(remote_request("list", json!({ "sessionId": session_id })))
+            .await
+            .expect("terminal/list after close");
+        assert!(
+            !listed
+                .as_array()
+                .expect("list")
+                .iter()
+                .any(|row| row["id"] == terminal_id)
+        );
+
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[tokio::test]
@@ -3027,17 +4661,20 @@ mod tests {
             .expect("frame ok");
         assert_eq!(first.expect("snapshot value")["type"], json!("snapshot"));
         backend
-            .session_prompt(SessionPromptRequest {
-                request_id: "request-cold-follow".into(),
-                session_id: session_id.as_str().into(),
-                mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
-                content: vec![
-                    dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                        text: "hello".to_owned(),
-                    },
-                ],
-                client_time_zone: None,
-            })
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-cold-follow".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "hello".to_owned(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
             .await
             .expect("prompt accepted");
         let live = tokio::time::timeout(std::time::Duration::from_secs(1), async {
@@ -3058,6 +4695,36 @@ mod tests {
         .await
         .expect("prompt event arrives before any polling interval");
         assert_eq!(live["event"]["type"], json!("user/message"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_snapshot_with_assistant_stream_opt_in_carries_baseline() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("follow stream");
+        let first = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok");
+        let frame = first.expect("frame value");
+        assert_eq!(frame["type"], json!("snapshot"));
+        assert_eq!(
+            frame["assistantStream"],
+            json!({ "revision": 0 }),
+            "opted-in openings carry the oracle assistant stream baseline"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 
@@ -3131,6 +4798,527 @@ mod tests {
                     .contains_key("todos")
             );
         }
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[tokio::test]
+    async fn session_create_reuses_blank_after_restart_and_mints_after_turn_start() {
+        let root = test_root();
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let workspace = backend
+            .workspace_create(WorkspaceCreateRequest {
+                path: root.display().to_string(),
+            })
+            .await
+            .expect("create workspace");
+        let workspace_id = workspace["workspace"]["workspaceId"]
+            .as_str()
+            .expect("workspace id")
+            .to_owned();
+        let first = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: Some(workspace_id.as_str().into()),
+                cwd: None,
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create first session");
+        let first_id = first["sessionId"].as_str().expect("first id").to_owned();
+        assert!(first_id.starts_with("session-"));
+        backend
+            .runtime
+            .close_all()
+            .await
+            .expect("close first backend sessions");
+        drop(backend);
+
+        let backend = BrowserBackend::open(&root).await.expect("reopen backend");
+        let named_request = |session_id: &str| SessionCreateRequest {
+            workspace_id: Some(workspace_id.as_str().into()),
+            cwd: None,
+            session_id: Some(session_id.into()),
+            agent_preset: None,
+        };
+        let reused = backend
+            .session_create(named_request(&first_id))
+            .await
+            .expect("reuse cold blank session");
+        assert_eq!(reused["sessionId"], json!(first_id.as_str()));
+
+        let adopted = backend
+            .session_create(named_request("adopted-exact"))
+            .await
+            .expect("adopt an absent exact session id");
+        assert_eq!(adopted["sessionId"], json!("adopted-exact"));
+
+        let (_, events) = backend.read_session(&first_id).await.expect("read blank");
+        let started =
+            event("turn/start", events.len() as u64, json!({"turn": 1})).expect("turn/start event");
+        backend
+            .append_events(&first_id, vec![started])
+            .await
+            .expect("append turn start");
+        let minted = backend
+            .session_create(named_request(&first_id))
+            .await
+            .expect("started named session mints a fresh id");
+        let minted_id = minted["sessionId"].as_str().expect("minted id");
+        assert_ne!(minted_id, first_id);
+        assert!(minted_id.starts_with("session-"));
+        backend
+            .runtime
+            .close_all()
+            .await
+            .expect("close reopened backend sessions");
+        drop(backend);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    struct RecordingPort {
+        prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
+        forked: SyncMutex<Vec<String>>,
+        cancelled: SyncMutex<Vec<String>>,
+    }
+
+    impl RecordingPort {
+        fn new() -> Self {
+            Self {
+                prompts: SyncMutex::new(Vec::new()),
+                forked: SyncMutex::new(Vec::new()),
+                cancelled: SyncMutex::new(Vec::new()),
+            }
+        }
+    }
+
+    fn unavailable(name: &str) -> dsh_api_session_controller::units::u003::wire::RemoteFailure {
+        dsh_api_session_controller::units::u003::wire::RemoteFailure::new(
+            "test/unimplemented",
+            format!("{name} is not part of the recording fixture"),
+            Value::Null,
+        )
+    }
+
+    #[async_trait]
+    impl dsh_api_session_controller::units::u003::host::SessionCommandPort for RecordingPort {
+        async fn create(
+            &self,
+            _request: SessionCreateRequest,
+        ) -> Result<SessionCreateValue, dsh_api_session_controller::units::u003::wire::RemoteFailure>
+        {
+            Err(unavailable("create"))
+        }
+
+        async fn select_model(
+            &self,
+            _request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionSelectModelValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("select_model"))
+        }
+
+        async fn rename(
+            &self,
+            _request: SessionRenameRequest,
+        ) -> Result<SessionRenameValue, dsh_api_session_controller::units::u003::wire::RemoteFailure>
+        {
+            Err(unavailable("rename"))
+        }
+
+        async fn fork(
+            &self,
+            request: SessionForkRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionForkValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            self.forked
+                .lock()
+                .expect("poisoned")
+                .push(request.session_id.as_str().to_owned());
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionForkValue {
+                    session_id: request.session_id,
+                },
+            )
+        }
+
+        async fn prompt(
+            &self,
+            request: SessionPromptRequest,
+            source: dsh_api_session_controller::units::u003::host::PromptSource,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionPromptValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            let kind = match source.kind {
+                dsh_api_session_controller::units::u003::host::PromptSourceKind::Retry => "retry",
+                dsh_api_session_controller::units::u003::host::PromptSourceKind::User => "user",
+            };
+            self.prompts.lock().expect("poisoned").push((
+                request.session_id.as_str().to_owned(),
+                kind.to_owned(),
+                source.client_time_zone.clone(),
+            ));
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionPromptValue {
+                    accepted: true,
+                },
+            )
+        }
+
+        async fn attachment(
+            &self,
+            _request: SessionAttachmentRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionAttachmentValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("attachment"))
+        }
+
+        async fn update_queue(
+            &self,
+            _request: SessionUpdateQueueRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionUpdateQueueValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("update_queue"))
+        }
+
+        fn cancel(
+            &self,
+            request: dsh_api_session_controller::units::u003::wire::SessionCancelRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionCancelValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            self.cancelled
+                .lock()
+                .expect("poisoned")
+                .push(request.session_id.as_str().to_owned());
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionCancelValue {
+                    accepted: true,
+                },
+            )
+        }
+    }
+
+    async fn carrier_call(
+        dispatcher: TypertGatewayDispatcher,
+        endpoint: &str,
+        args: Value,
+    ) -> Result<Value, RemoteFailure> {
+        let gateway = dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+            dispatcher,
+            dsh_api_gateway::units::u001::host_events::RemoteEventBroker::new(None),
+        );
+        let result = gateway
+            .invoke_carrier(
+                endpoint,
+                &json!({ "args": args }),
+                dsh_api_gateway::units::u001::types::PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .await?;
+        match result {
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value { value, .. } => {
+                Ok(value)
+            }
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
+        }
+    }
+
+    /// The serving plane routes `session/prompt` through the installed command
+    /// port with the oracle's exact service-layer contract: user/retry source
+    /// kinds, client-minted receipt identity, canonical time zones, and loud
+    /// validation failures, all over the real unary carrier.
+    #[tokio::test]
+    async fn serving_plane_routes_prompt_through_command_port_with_oracle_contract() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let port = Arc::new(RecordingPort::new());
+        backend.install_command_serving(Arc::new(
+            dsh_api_session_controller::units::u003::host::SessionCommandServing::new(port.clone()),
+        ));
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+
+        let prompt = |content: Value, extra: Value| {
+            let mut object = serde_json::Map::new();
+            object.insert("requestId".into(), json!("receipt-1"));
+            object.insert("sessionId".into(), json!(session_id.as_str()));
+            object.insert("mode".into(), json!("queue"));
+            object.insert("content".into(), content);
+            if let Value::Object(extra) = extra {
+                object.extend(extra);
+            }
+            Value::Object(object)
+        };
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([{ "type": "text", "text": "hello" }]), json!({})) }),
+        )
+        .await
+        .expect("text prompt is admitted");
+        assert_eq!(value["accepted"], json!(true));
+        {
+            let recorded = port.prompts.lock().expect("poisoned");
+            assert_eq!(recorded.len(), 1);
+            assert_eq!(recorded[0].1, "user");
+        }
+
+        let retry = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([]), json!({})) }),
+        )
+        .await
+        .expect("empty content is a retry continuation");
+        assert_eq!(retry["accepted"], json!(true));
+        assert_eq!(port.prompts.lock().expect("poisoned")[1].1, "retry");
+
+        let whitespace = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([{ "type": "text", "text": "   " }]), json!({})) }),
+        )
+        .await
+        .expect_err("whitespace-only content is rejected");
+        assert_eq!(whitespace.code, "gateway/bad-request");
+
+        let bad_zone = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({
+                "request": prompt(
+                    json!([{ "type": "text", "text": "hello" }]),
+                    json!({ "clientTimeZone": "not a zone" }),
+                )
+            }),
+        )
+        .await
+        .expect_err("invalid time zone is rejected");
+        assert_eq!(bad_zone.code, "session/invalid-time-zone");
+
+        let zoned = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({
+                "request": prompt(
+                    json!([{ "type": "text", "text": "hello" }]),
+                    json!({ "clientTimeZone": "Europe/Berlin" }),
+                )
+            }),
+        )
+        .await
+        .expect("canonical zone is admitted");
+        assert_eq!(zoned["accepted"], json!(true));
+        assert_eq!(
+            port.prompts.lock().expect("poisoned")[2].2.as_deref(),
+            Some("Europe/Berlin")
+        );
+
+        let cancel = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/cancel",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect("cancel routes through the port");
+        assert_eq!(cancel["accepted"], json!(true));
+        assert_eq!(port.cancelled.lock().expect("poisoned").len(), 1);
+
+        let fork = carrier_call(
+            dispatcher,
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect("fork endpoint is mounted and routes through the port");
+        assert_eq!(fork["sessionId"], json!(session_id.as_str()));
+        assert_eq!(port.forked.lock().expect("poisoned").len(), 1);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// End-to-end production composition proof driven through the real unary
+    /// carrier: prompt admission executes a real (failing, offline) turn whose
+    /// durable boundary then forks a real child session; image admission
+    /// normalizes and stores real bytes that `session/attachment` reads back;
+    /// queue mutation executes against the real live-agent inbox.
+    #[tokio::test]
+    async fn production_command_plane_executes_fork_attachment_and_queue_through_real_carrier() {
+        use base64::Engine as _;
+        let (backend, session_id, root) = backend_with_session().await;
+
+        // 1. A text prompt is admitted through the real command plane.
+        let prompt = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": {
+                "requestId": "receipt-live-1",
+                "sessionId": session_id.as_str(),
+                "mode": "queue",
+                "content": [{ "type": "text", "text": "hello composition" }],
+            } }),
+        )
+        .await
+        .expect("text prompt is admitted");
+        assert_eq!(prompt["accepted"], json!(true));
+
+        // The offline deployment's turn settles quickly; wait for its durable end.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let mut boundary = None;
+        while std::time::Instant::now() < deadline {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            if let Some(event) = events.iter().find(|event| event.kind == "turn/end") {
+                boundary = Some(event.seq.get());
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        let boundary = boundary.expect("turn settles even without network");
+
+        // 2. Fork at the completed boundary executes a real seeded child.
+        let fork = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str(), "atSeq": boundary } }),
+        )
+        .await
+        .expect("fork executes through the production command plane");
+        let child_id = fork["sessionId"].as_str().expect("child id").to_owned();
+        assert_ne!(child_id, session_id);
+        let (child_header, child_events) = backend
+            .read_session(&child_id)
+            .await
+            .expect("forked child is durable");
+        assert!(child_header.is_seeded);
+        let kinds = child_events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        assert!(
+            kinds.contains(&"session/end-seed"),
+            "fork seed marker missing from {kinds:?}"
+        );
+        assert!(
+            kinds.contains(&"user/message"),
+            "inherited prompt missing from {kinds:?}"
+        );
+
+        // 3. Image admission stores real normalized bytes; the attachment
+        // endpoint reads them back through the canonical reference.
+        let png = {
+            let mut buffer = std::io::Cursor::new(Vec::new());
+            let image = image::RgbImage::from_pixel(4, 4, image::Rgb([10, 200, 30]));
+            image
+                .write_to(&mut buffer, image::ImageFormat::Png)
+                .expect("encode png");
+            base64::engine::general_purpose::STANDARD.encode(buffer.into_inner())
+        };
+        let image_prompt = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": {
+                "requestId": "receipt-live-2",
+                "sessionId": session_id.as_str(),
+                "mode": "queue",
+                "content": [{ "type": "image", "mediaType": "image/png", "data": png }],
+            } }),
+        )
+        .await
+        .expect("image prompt is admitted");
+        assert_eq!(image_prompt["accepted"], json!(true));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let mut reference = None;
+        while std::time::Instant::now() < deadline {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            reference = events
+                .iter()
+                .filter(|event| event.kind == "user/message")
+                .find_map(|event| {
+                    event
+                        .data
+                        .get("content")?
+                        .as_array()?
+                        .iter()
+                        .find_map(|part| {
+                            (part.get("type")?.as_str()? == "image")
+                                .then(|| part.get("attachment").cloned())
+                                .flatten()
+                        })
+                });
+            if reference.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        let reference = reference.expect("admitted image reference reaches the durable log");
+        assert!(
+            reference["attachmentId"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("sha256:")),
+            "reference carries content-addressed identity: {reference}"
+        );
+        let read = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/attachment",
+            json!({ "request": { "sessionId": session_id.as_str(), "attachment": reference } }),
+        )
+        .await
+        .expect("attachment read executes through the production store");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(read["data"].as_str().expect("base64 data"))
+            .expect("attachment data is base64");
+        assert_eq!(
+            bytes.len() as u64,
+            read["attachment"]["bytes"].as_u64().expect("byte length"),
+            "read bytes match the verified reference length"
+        );
+        image::load_from_memory(&bytes).expect("stored bytes are a decodable image");
+
+        // 4. Queue mutation executes against the real live inbox: nothing is
+        // pending after the turn settled, so the oracle's exact not-found
+        // vocabulary surfaces rather than a plane failure.
+        let missing = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/updateQueue",
+            json!({ "request": {
+                "sessionId": session_id.as_str(),
+                "itemId": "message-does-not-exist",
+                "action": { "kind": "remove" },
+            } }),
+        )
+        .await
+        .expect_err("no queue item is pending");
+        assert_eq!(missing.code, "session/queue-item-not-found");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The production composition always installs the command plane, so fork
+    /// executes for real: a session without a completed turn rejects with the
+    /// oracle's exact `session/fork-unavailable` rather than an availability
+    /// failure of the plane itself.
+    #[tokio::test]
+    async fn fork_without_completed_turn_fails_with_oracle_contract() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let fork = carrier_call(
+            compose_dispatcher_with_backend(backend),
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect_err("a turnless session has no fork boundary");
+        assert_eq!(fork.code, "session/fork-unavailable");
         let _ = std::fs::remove_dir_all(root);
     }
 

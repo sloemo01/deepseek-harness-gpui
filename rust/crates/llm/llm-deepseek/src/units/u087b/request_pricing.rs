@@ -72,7 +72,7 @@ fn text_only_price(
     attachment: &dsh_llm_llm::units::u085a::ImageAttachmentRef,
 ) -> LlmImageRequestPrice {
     LlmImageRequestPrice {
-        visual_tokens: 0,
+        visual_tokens: 0.0,
         text: text_only_image_text(attachment),
     }
 }
@@ -91,6 +91,7 @@ impl DeepSeekImageRequestPricing {
             .iter()
             .filter_map(|block| match block {
                 ContentBlock::Image {
+                    extra: _,
                     attachment,
                     offloaded,
                 } => {
@@ -103,7 +104,7 @@ impl DeepSeekImageRequestPricing {
                     }
                     if *offloaded == Some(true) {
                         return Some(LlmImageRequestPrice {
-                            visual_tokens: 0,
+                            visual_tokens: 0.0,
                             text: offloaded_image_text(
                                 attachment,
                                 access.as_ref().map(|a| a.readonly_path.as_str()),
@@ -116,7 +117,7 @@ impl DeepSeekImageRequestPricing {
                         attachment.height as u64,
                     );
                     Some(LlmImageRequestPrice {
-                        visual_tokens: deep_seek_image_tokens(target.width, target.height),
+                        visual_tokens: deep_seek_image_tokens(target.width, target.height) as f64,
                         text: request_image_handle_text(
                             attachment,
                             target.width as u32,

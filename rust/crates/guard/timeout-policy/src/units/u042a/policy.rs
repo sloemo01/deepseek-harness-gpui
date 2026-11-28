@@ -9,7 +9,7 @@ use std::{
 };
 
 use dsh_cordis::{BoxFuture, Context, Next, Plugin, Waterfall, WaterfallListener};
-use dsh_llm_llm::units::u085a::ContentBlock;
+use dsh_llm_llm::units::u085b::ContentBlock;
 use dsh_prelude::{anyhow, async_trait, futures::FutureExt};
 
 use super::{
@@ -36,6 +36,7 @@ pub fn tool_timeout_result(timeout_ms: f64) -> ToolExecutionResult {
     );
     ToolExecutionResult::failure(
         vec![ContentBlock::Text {
+            extra: Default::default(),
             text: format!("Error: {message}"),
         }],
         ToolFailure {
@@ -225,6 +226,7 @@ mod tests {
     fn success() -> ToolExecutionResult {
         ToolExecutionResult::success(
             vec![ContentBlock::Text {
+                extra: Default::default(),
                 text: "ok".to_owned(),
             }],
             json!([{ "type": "text", "text": "ok" }]),
@@ -314,6 +316,7 @@ mod tests {
         let exec = ToolDispatchExecution::new("slow", None, upstream.clone());
         let expected = ToolExecutionResult::failure(
             vec![ContentBlock::Text {
+                extra: Default::default(),
                 text: "Error: tool call aborted".to_owned(),
             }],
             ToolFailure {

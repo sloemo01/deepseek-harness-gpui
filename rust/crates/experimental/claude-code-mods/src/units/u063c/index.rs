@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use dsh_llm_llm::units::u085a::{
-    ContentBlock, Message, MessageSource, TokenUsage, extract_text_content,
+    ContentBlock, ExtractTextOptions, Message, MessageSource, TokenUsage, extract_text_content,
 };
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
@@ -110,7 +110,7 @@ pub fn assert_positive(field: &str, value: f64) -> Result<(), String> {
 pub fn prompt_messages(claimed: &[Message]) -> Vec<Message> {
     claimed
         .iter()
-        .filter(|message| matches!(message.source(), MessageSource::User))
+        .filter(|message| matches!(message.source(), MessageSource::User { .. }))
         .cloned()
         .collect()
 }
@@ -138,7 +138,10 @@ pub fn rewrite_prompt_text(prompt: &[Message], text: &str) -> Vec<Message> {
                     content.push(block.clone());
                 } else if !placed {
                     placed = true;
-                    content.push(ContentBlock::Text { text: text.into() });
+                    content.push(ContentBlock::Text {
+                        extra: Default::default(),
+                        text: text.into(),
+                    });
                 }
             }
             message.with_content(content)
@@ -151,7 +154,10 @@ pub fn rewrite_prompt_text(prompt: &[Message], text: &str) -> Vec<Message> {
         return rewritten;
     }
     let mut content = first.content().to_vec();
-    content.push(ContentBlock::Text { text: text.into() });
+    content.push(ContentBlock::Text {
+        extra: Default::default(),
+        text: text.into(),
+    });
     rewritten[0] = first.with_content(content);
     rewritten
 }
@@ -163,11 +169,10 @@ pub fn append_context(prompt: &[Message], context: &[String]) -> Vec<Message> {
     };
     let mut output = prompt.to_vec();
     let mut content = last.content().to_vec();
-    content.extend(
-        context
-            .iter()
-            .map(|line| ContentBlock::Text { text: line.clone() }),
-    );
+    content.extend(context.iter().map(|line| ContentBlock::Text {
+        extra: Default::default(),
+        text: line.clone(),
+    }));
     let len = output.len();
     output[len - 1] = last.with_content(content);
     output
@@ -223,7 +228,7 @@ pub fn fold_assistant_message(
     message: &Message,
     usage: Option<&TokenUsage>,
 ) {
-    turn_record.answer = extract_text_content(message.content(), "", false);
+    turn_record.answer = extract_text_content(message.content(), ExtractTextOptions::default());
     let Some(usage) = usage else { return };
     let MessageSource::Model { model, .. } = message.source() else {
         return;
@@ -235,10 +240,10 @@ pub fn fold_assistant_message(
         cache_creation_input_tokens: 0,
         model: model.clone(),
     });
-    folded.input_tokens += usage.input_tokens;
-    folded.output_tokens += usage.output_tokens;
-    folded.cache_read_input_tokens += usage.cache_read_tokens.unwrap_or(0);
-    folded.cache_creation_input_tokens += usage.cache_write_tokens.unwrap_or(0);
+    folded.input_tokens += usage.input_tokens as u64;
+    folded.output_tokens += usage.output_tokens as u64;
+    folded.cache_read_input_tokens += usage.cache_read_tokens.unwrap_or(0.0) as u64;
+    folded.cache_creation_input_tokens += usage.cache_write_tokens.unwrap_or(0.0) as u64;
     folded.model = model.clone();
 }
 
@@ -293,6 +298,7 @@ pub fn mod_answered(text: &str, code: &str, rendered: Option<&str>) -> ToolExecu
             }),
         },
         content: vec![ContentBlock::Text {
+            extra: Default::default(),
             text: rendered.unwrap_or(text).into(),
         }],
     }

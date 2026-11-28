@@ -2,19 +2,21 @@ mod config;
 #[cfg(unix)]
 mod desktop;
 mod desktop_remote;
-mod desktop_settings;
 mod runtime_boot;
 
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
-use dsh_bundle_web_app::units::u099c::{WEB_STARTUP_SERVICE, WebStartup};
+use dsh_bundle_web_app::units::u099c::{
+    WEB_STARTUP_SERVICE, WebAppConfig, WebServerFacts, WebStartup, validate_web_mount,
+};
+use dsh_client_connection_trust::assert_trusted_authority;
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_host::{
-    HostOptions, HostState, serve_until,
+    HostOptions, HostState, resolve_bind_address, serve_until,
     shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
 };
-use std::{io, net::IpAddr, path::PathBuf, process::ExitCode, sync::Arc};
+use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
 use tokio::sync::oneshot;
 
 #[tokio::main]
@@ -56,31 +58,67 @@ async fn settle_interrupted_boot(
     Ok(ExitCode::from(code))
 }
 
-fn web_host_options(startup: Option<WebStartup>) -> anyhow::Result<HostOptions> {
+/// Listener facts the mount validation and the socket owner share.
+#[derive(Debug)]
+struct WebListen {
+    options: HostOptions,
+    /// Plain-HTTP non-loopback exposure warning, printed once the launcher owns
+    /// the listener. Oracle: the web-app glue plugin's `console.warn`.
+    exposure_warning: Option<String>,
+}
+
+/// Resolve the invocation's deployment values into the listener the Rust Host
+/// serves. Oracle: the `webserver` row config load in
+/// packages/host/webserver/src/index.ts plus the web-app mount validation in
+/// packages/bundle/web-app/src/index.ts. Bind hosts stay concrete IPv4 or
+/// IPv6 literals — with an optional `%zone` interface selector — exactly as
+/// the oracle's `listen` accepts them; DNS names are rejected as non-literals.
+fn web_listen(startup: Option<WebStartup>) -> anyhow::Result<WebListen> {
     let mut options = HostOptions::default();
-    let Some(startup) = startup else {
-        return Ok(options);
+    let mut public_url: Option<String> = None;
+    // The configured bind text keeps its zone for validation and fence facts,
+    // as the oracle's `listen` receives the zoned literal.
+    let mut host_text = options.bind.ip().to_string();
+    if let Some(startup) = startup {
+        for entry in &startup.trusted_hosts {
+            assert_trusted_authority(entry).map_err(anyhow::Error::msg)?;
+        }
+        options.trusted_hosts = startup.trusted_hosts;
+        public_url = startup.public_url;
+        if let Some(tls) = startup.tls {
+            options.tls = Some(dsh_host::TlsConfig {
+                cert_file: tls.cert_file,
+                key_file: tls.key_file,
+            });
+        }
+        let mut port = options.bind.port();
+        if let Some(configured) = startup.port {
+            port = u16::try_from(configured).map_err(|_| {
+                anyhow::anyhow!("--port must be between 0 and 65535, got {configured}")
+            })?;
+        }
+        if let Some(host) = startup.host {
+            host_text = host;
+        }
+        options.bind = resolve_bind_address(&host_text, port).map_err(anyhow::Error::msg)?;
+    }
+    let tls = options.tls.is_some();
+    let facts = WebServerFacts {
+        host: host_text.clone(),
+        protocol: if tls { "https:" } else { "http:" }.to_owned(),
+        origin: String::new(),
     };
-    if let Some(tls) = &startup.tls {
-        options.tls = Some(dsh_host::TlsConfig {
-            cert_file: tls.cert_file.clone(),
-            key_file: tls.key_file.clone(),
-        });
-    }
-    options.trusted_hosts = startup.trusted_hosts.clone();
-    if let Some(host) = startup.host {
-        let ip = host.parse::<IpAddr>().map_err(|_| {
-            anyhow::anyhow!("web host names are not implemented by the Rust Host yet: {host:?}")
-        })?;
-        options.bind.set_ip(ip);
-    }
-    if let Some(port) = startup.port {
-        options.bind.set_port(
-            u16::try_from(port)
-                .map_err(|_| anyhow::anyhow!("--port must be between 0 and 65535, got {port}"))?,
-        );
-    }
-    Ok(options)
+    let app = WebAppConfig {
+        public_url,
+        ..WebAppConfig::default()
+    };
+    // A zoned non-loopback bind no URL can express requires --public-url;
+    // plain HTTP off loopback warns. packages/bundle/web-app/src/index.ts.
+    let exposure_warning = validate_web_mount(&app, &facts).map_err(anyhow::Error::msg)?;
+    Ok(WebListen {
+        options,
+        exposure_warning,
+    })
 }
 
 async fn serve_web(
@@ -123,10 +161,14 @@ async fn serve_web(
         .get::<JsServiceValue>(WEB_STARTUP_SERVICE)
         .map(|stored| serde_json::from_value::<WebStartup>(stored.0.clone()))
         .transpose()?;
-    let options = web_host_options(startup)?;
+    let listen = web_listen(startup)?;
+    if let Some(warning) = &listen.exposure_warning {
+        tracing::warn!("{warning}");
+    }
 
     let (stop, stopped) = oneshot::channel::<()>();
     let state = Arc::new(HostState::default());
+    let options = listen.options;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {
         let _ = stopped.await;
@@ -183,47 +225,116 @@ async fn serve_web(
 mod tests {
     use super::*;
 
-    #[test]
-    fn web_startup_tls_and_trusted_hosts_reach_host_options() {
-        let startup = WebStartup {
-            open_application: false,
-            host: Some("127.0.0.1".to_owned()),
-            port: Some(4443),
-            public_url: Some("https://harness.internal/".to_owned()),
-            trusted_hosts: vec!["harness.internal".to_owned()],
-            tls: Some(dsh_bundle_web_app::units::u099c::Tls {
-                cert_file: "server-chain.pem".to_owned(),
-                key_file: "server-key.pem".to_owned(),
-            }),
-        };
-        let options = web_host_options(Some(startup)).unwrap();
-        assert_eq!(
-            options.bind,
-            std::net::SocketAddr::from(([127, 0, 0, 1], 4443))
-        );
-        assert_eq!(options.trusted_hosts, ["harness.internal"]);
-        let tls = options.tls.unwrap();
-        assert_eq!(tls.cert_file, "server-chain.pem");
-        assert_eq!(tls.key_file, "server-key.pem");
+    fn startup(values: WebStartup) -> Option<WebStartup> {
+        Some(values)
     }
 
-    #[test]
-    fn web_startup_without_secure_options_keeps_plain_loopback_default() {
-        let startup = WebStartup {
-            open_application: true,
+    fn base_startup() -> WebStartup {
+        WebStartup {
+            open_application: false,
             host: None,
             port: None,
             public_url: None,
             trusted_hosts: Vec::new(),
             tls: None,
-        };
-        let options = web_host_options(Some(startup)).unwrap();
+        }
+    }
+
+    #[test]
+    fn default_invocation_binds_loopback_without_warnings() {
+        let listen = web_listen(None).unwrap();
+        assert_eq!(listen.options.bind, "127.0.0.1:3080".parse().unwrap());
+        assert!(listen.options.tls.is_none());
+        assert!(listen.exposure_warning.is_none());
+    }
+
+    #[test]
+    fn tls_invocation_configures_an_https_listener() {
+        let mut values = base_startup();
+        values.tls = Some(dsh_bundle_web_app::units::u099c::Tls {
+            cert_file: "server-chain.pem".into(),
+            key_file: "server-key.pem".into(),
+        });
+        let listen = web_listen(startup(values)).unwrap();
+        let tls = listen.options.tls.expect("tls material is wired");
+        assert_eq!(tls.cert_file, "server-chain.pem");
+        assert_eq!(tls.key_file, "server-key.pem");
+    }
+
+    #[test]
+    fn public_url_and_trusted_host_deployments_are_accepted() {
+        let mut values = base_startup();
+        values.host = Some("10.0.0.7".into());
+        values.public_url = Some("https://app.example/ui/".into());
+        values.trusted_hosts = vec!["app.example".into(), "local.example:8080".into()];
+        let listen = web_listen(startup(values)).unwrap();
+        assert_eq!(listen.options.bind, "10.0.0.7:3080".parse().unwrap());
         assert_eq!(
-            options.bind,
-            std::net::SocketAddr::from(([127, 0, 0, 1], 3080))
+            listen.options.trusted_hosts,
+            ["app.example", "local.example:8080"]
         );
-        assert!(options.tls.is_none());
-        assert!(options.trusted_hosts.is_empty());
+        // The oracle warns on plain-HTTP non-loopback binds even when an HTTPS
+        // public URL fronts them.
+        let warning = listen.exposure_warning.expect("plain HTTP warning");
+        assert!(warning.contains("plain HTTP"), "{warning}");
+    }
+
+    #[test]
+    fn tls_non_loopback_bind_suppresses_the_plain_http_warning() {
+        let mut values = base_startup();
+        values.host = Some("10.0.0.7".into());
+        values.tls = Some(dsh_bundle_web_app::units::u099c::Tls {
+            cert_file: "chain.pem".into(),
+            key_file: "key.pem".into(),
+        });
+        let listen = web_listen(startup(values)).unwrap();
+        assert!(listen.exposure_warning.is_none());
+    }
+
+    #[test]
+    fn hostname_bind_rejected_with_oracle_non_literal_error() {
+        let mut values = base_startup();
+        values.host = Some("app.example".into());
+        let error = web_listen(startup(values)).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("is not a concrete IPv4 or IPv6 address literal"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn zoned_non_loopback_bind_requires_a_public_url() {
+        let mut values = base_startup();
+        values.host = Some("fe80::1%1".into());
+        let error = web_listen(startup(values)).unwrap_err();
+        assert!(error.to_string().contains("--public-url"), "{error}");
+
+        let mut advertised = base_startup();
+        advertised.host = Some("fe80::1%1".into());
+        advertised.public_url = Some("https://app.example/".into());
+        assert!(web_listen(startup(advertised)).is_ok());
+    }
+
+    #[test]
+    fn non_canonical_trusted_authorities_fail_startup() {
+        let mut values = base_startup();
+        values.trusted_hosts = vec!["user@harness.internal".into()];
+        let error = web_listen(startup(values)).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("is not a bare host[:port] authority"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn out_of_range_ports_are_rejected() {
+        let mut values = base_startup();
+        values.port = Some(65536);
+        assert!(web_listen(startup(values)).is_err());
     }
 }
 

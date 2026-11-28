@@ -119,6 +119,7 @@ fn serialize_tool_calls(content: &[ContentBlock]) -> Vec<Value> {
         .iter()
         .filter_map(|block| match block {
             ContentBlock::ToolCall {
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -139,7 +140,7 @@ fn text_content(content: &[ContentBlock]) -> String {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Text { text } => Some(text.as_str()),
+            ContentBlock::Text { extra: _, text } => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -149,7 +150,7 @@ fn reasoning_content(content: &[ContentBlock]) -> String {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Reasoning { text } => Some(text.as_str()),
+            ContentBlock::Reasoning { extra: _, text } => Some(text.as_str()),
             _ => None,
         })
         .collect()
@@ -179,10 +180,11 @@ pub fn serialize_messages(
                 let mut parts = Vec::new();
                 for block in content {
                     match block {
-                        ContentBlock::Text { text } => {
+                        ContentBlock::Text { extra: _, text } => {
                             parts.push(json!({"type":"text","text":text}))
                         }
                         ContentBlock::Image {
+                            extra: _,
                             attachment,
                             offloaded,
                         } if *offloaded != Some(true) => {
@@ -294,13 +296,14 @@ pub fn serialize_messages_request_body(
         let mut out = Vec::new();
         for block in blocks {
             match block {
-                ContentBlock::Text { text } if !text.is_empty() => {
+                ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                     out.push(json!({"type":"text","text":text}))
                 }
                 ContentBlock::Text { .. }
                 | ContentBlock::Reasoning { .. }
                 | ContentBlock::ToolCall { .. } => {}
                 ContentBlock::Image {
+                    extra: _,
                     attachment,
                     offloaded,
                 } if *offloaded != Some(true) => {
@@ -376,10 +379,13 @@ pub fn serialize_messages_request_body(
             let mut blocks = Vec::new();
             for block in content {
                 match block {
-                    ContentBlock::Text { text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
+                    ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
                     ContentBlock::Text { .. } => {}
-                    ContentBlock::ToolAddition { tool_name } => blocks.push(json!({"type":"tool_addition","tool":{"type":"tool_reference","name":tool_name}})),
-                    ContentBlock::ToolRemoval { tool_name } => blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name}})),
+                    ContentBlock::ToolAddition {
+        extra: _,  tool_name } => blocks.push(json!({"type":"tool_addition","tool":{"type":"tool_reference","name":tool_name}})),
+                    ContentBlock::ToolRemoval {
+        extra: _,  tool_name } => blocks.push(json!({"type":"tool_removal","tool":{"type":"tool_reference","name":tool_name}})),
                     other => return Err(unsupported(format!("DeepSeek Messages cannot represent developer content {}", other.block_type()))),
                 }
             }
@@ -428,10 +434,13 @@ pub fn serialize_messages_request_body(
             "assistant" => {
                 for block in content {
                     match block {
-                        ContentBlock::Text { text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
+                        ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => blocks.push(json!({"type":"text","text":text})),
                         ContentBlock::Text { .. } => {}
-                        ContentBlock::Reasoning { text } => blocks.push(json!({"type":"thinking","thinking":text})),
-                        ContentBlock::ToolCall { id, name, arguments } => blocks.push(json!({"type":"tool_use","id":id,"name":name,"input":parse_tool_arguments_or_empty(arguments)})),
+                        ContentBlock::Reasoning {
+        extra: _,  text } => blocks.push(json!({"type":"thinking","thinking":text})),
+                        ContentBlock::ToolCall {
+        extra: _,  id, name, arguments } => blocks.push(json!({"type":"tool_use","id":id,"name":name,"input":parse_tool_arguments_or_empty(arguments)})),
                         other => return Err(unsupported(format!("DeepSeek Messages cannot represent assistant content {}", other.block_type()))),
                     }
                 }
@@ -575,9 +584,14 @@ pub fn serialize_messages_request_body(
     let mut body = Map::new();
     body.insert("model".into(), json!(options.model));
     body.insert("stream".into(), json!(true));
+    let max_tokens_wire = options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS as f64);
     body.insert(
         "max_tokens".into(),
-        json!(options.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS)),
+        if max_tokens_wire.is_finite() && max_tokens_wire.fract() == 0.0 {
+            json!(max_tokens_wire as i64)
+        } else {
+            json!(max_tokens_wire)
+        },
     );
     body.insert("messages".into(), json!(messages));
     body.insert(
@@ -634,21 +648,25 @@ pub fn translate_deepseek_event(value: &Value) -> Vec<StreamChunk> {
             .unwrap_or(0);
         out.push(StreamChunk::Usage {
             usage: TokenUsage {
-                input_tokens: input.saturating_sub(cached).saturating_sub(written),
-                output_tokens: output,
-                total_tokens: usage.get("total_tokens").and_then(Value::as_u64),
-                cache_read_tokens: (cached > 0).then_some(cached),
-                cache_write_tokens: (written > 0).then_some(written),
+                input_tokens: input.saturating_sub(cached).saturating_sub(written) as f64,
+                output_tokens: output as f64,
+                total_tokens: usage
+                    .get("total_tokens")
+                    .and_then(Value::as_u64)
+                    .map(|v| v as f64),
+                cache_read_tokens: (cached > 0).then_some(cached as f64),
+                cache_write_tokens: (written > 0).then_some(written as f64),
                 reasoning_tokens: usage
                     .get("completion_tokens_details")
                     .and_then(|details| details.get("reasoning_tokens"))
-                    .and_then(Value::as_u64),
+                    .and_then(Value::as_u64)
+                    .map(|v| v as f64),
             },
         });
     }
     if let Some(choices) = value.get("choices").and_then(Value::as_array) {
         for choice in choices {
-            let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as f64;
             if let Some(delta) = choice.get("delta") {
                 if let Some(text) = delta
                     .get("content")
@@ -712,7 +730,7 @@ pub fn translate_deepseek_event(value: &Value) -> Vec<StreamChunk> {
 
 #[derive(Clone, Debug)]
 struct WireBlockState {
-    canonical_index: usize,
+    canonical_index: f64,
     block: ContentBlock,
     json: String,
     signature: String,
@@ -766,10 +784,10 @@ fn update_usage(usage: &mut TokenUsage, raw: Option<&Value>) -> Result<(), LlmEr
                 return Err(malformed(format!("invalid {wire}")));
             };
             match assign {
-                0 => usage.input_tokens = number,
-                1 => usage.output_tokens = number,
-                2 => usage.cache_read_tokens = Some(number),
-                _ => usage.cache_write_tokens = Some(number),
+                0 => usage.input_tokens = number as f64,
+                1 => usage.output_tokens = number as f64,
+                2 => usage.cache_read_tokens = Some(number as f64),
+                _ => usage.cache_write_tokens = Some(number as f64),
             }
         }
     }
@@ -816,10 +834,11 @@ impl DeepSeekMessagesTranslator {
                     ));
                 }
                 let native = event.get("content_block").cloned().unwrap_or(Value::Null);
-                let canonical_index = self.blocks.len();
+                let canonical_index = self.blocks.len() as f64;
                 let (block, initial, signature) = match native.get("type").and_then(Value::as_str) {
                     Some("text") => (
                         ContentBlock::Text {
+                            extra: Default::default(),
                             text: wire_string(native.get("text"))?,
                         },
                         Some(("text", wire_string(native.get("text"))?)),
@@ -827,6 +846,7 @@ impl DeepSeekMessagesTranslator {
                     ),
                     Some("thinking") => (
                         ContentBlock::Reasoning {
+                            extra: Default::default(),
                             text: wire_string(native.get("thinking"))?,
                         },
                         Some(("reasoning", wire_string(native.get("thinking"))?)),
@@ -851,6 +871,7 @@ impl DeepSeekMessagesTranslator {
                             serde_json::to_string(&input_object).unwrap_or_else(|_| "{}".into());
                         (
                             ContentBlock::ToolCall {
+                                extra: Default::default(),
                                 id,
                                 name,
                                 arguments: input,
@@ -929,7 +950,11 @@ impl DeepSeekMessagesTranslator {
                 match delta.get("type").and_then(Value::as_str) {
                     Some("text_delta") => {
                         let text = wire_string(delta.get("text"))?;
-                        if let ContentBlock::Text { text: existing } = &mut state.block {
+                        if let ContentBlock::Text {
+                            extra: _,
+                            text: existing,
+                        } = &mut state.block
+                        {
                             existing.push_str(&text)
                         } else {
                             return Err(malformed("unsupported delta text_delta for non-text"));
@@ -941,7 +966,11 @@ impl DeepSeekMessagesTranslator {
                     }
                     Some("thinking_delta") => {
                         let text = wire_string(delta.get("thinking"))?;
-                        if let ContentBlock::Reasoning { text: existing } = &mut state.block {
+                        if let ContentBlock::Reasoning {
+                            extra: _,
+                            text: existing,
+                        } = &mut state.block
+                        {
                             existing.push_str(&text)
                         } else {
                             return Err(malformed(
@@ -1274,8 +1303,8 @@ impl LlmAdapter for DeepSeekAdapter {
             models.push(LlmDiscoveredModel {
                 id: id.into(),
                 name: official.map(|entry| entry.display_name.clone()),
-                context_window: Some(DEFAULT_MODEL_CONTEXT_WINDOW),
-                max_tokens: Some(DEFAULT_MAX_TOKENS),
+                context_window: Some(DEFAULT_MODEL_CONTEXT_WINDOW as f64),
+                max_tokens: Some(DEFAULT_MAX_TOKENS as f64),
                 input_modalities: Some(if official.is_some_and(|entry| entry.image) {
                     vec![ModelModality::Text, ModelModality::Image]
                 } else {
@@ -1312,11 +1341,11 @@ impl LlmAdapter for DeepSeekAdapter {
             }),
             badge: None,
             context: Some(LlmModelContext {
-                context_window: DEFAULT_MODEL_CONTEXT_WINDOW,
+                context_window: DEFAULT_MODEL_CONTEXT_WINDOW as f64,
             }),
-            default_max_tokens: Some(DEFAULT_MAX_TOKENS),
+            default_max_tokens: Some(DEFAULT_MAX_TOKENS as f64),
             reasoning: Some(reasoning_efforts(true, None)),
-            system_prompt_update: Some("in-history".into()),
+            system_prompt_update: Some(SystemPromptUpdate::InHistory),
             tool_update: Some(ToolUpdate::AdditionOnly),
         })
     }
@@ -1408,7 +1437,7 @@ impl LlmAdapter for DeepSeekAdapter {
                     format!("DeepSeek request failed with HTTP {status}: {text}"),
                     code,
                 )
-                .status(status.as_u16()),
+                .status(f64::from(status.as_u16())),
                 &on_request_error,
             )
             .await);
@@ -1496,10 +1525,10 @@ impl LlmAdapter for DeepSeekAdapter {
 pub fn deepseek_image_budget() -> LlmImageRequestBudget {
     LlmImageRequestBudget {
         representation: ImageBudgetRepresentation::Base64,
-        max_bytes: Some(DEFAULT_MAX_INLINE_REQUEST_IMAGE_BYTES),
+        max_bytes: Some(DEFAULT_MAX_INLINE_REQUEST_IMAGE_BYTES as f64),
         max_images: None,
-        byte_quantum: Some(DEFAULT_IMAGE_OFFLOAD_BYTE_QUANTUM),
-        count_quantum: Some(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM),
+        byte_quantum: Some(DEFAULT_IMAGE_OFFLOAD_BYTE_QUANTUM as f64),
+        count_quantum: Some(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM as f64),
     }
 }
 
@@ -1607,7 +1636,7 @@ fn legacy_generate_options(
             "canonical generate options cannot enter DeepSeek serialization: {error}"
         ))
     })?;
-    legacy.max_tokens = max_tokens;
+    legacy.max_tokens = max_tokens.map(|value| value as f64);
     legacy.signal = options.signal.clone();
     Ok(legacy)
 }

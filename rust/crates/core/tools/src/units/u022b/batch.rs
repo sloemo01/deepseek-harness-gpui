@@ -97,10 +97,13 @@ impl std::error::Error for ToolBatchExecutionError {
 
 /// Complete batch execution failure surface. An invalid explicit concurrency
 /// override rejects before any work, matching the oracle's RangeError path;
-/// internal failures carry the drained partial settlement.
+/// internal failures carry the drained partial settlement. An unavailable
+/// executor selection rejects before any work, matching the oracle's
+/// synchronous `selectExecutor` throw inside `tools.execute()`.
 pub enum ToolBatchError {
     InvalidMaxParallelToolCalls,
     Execution(ToolBatchExecutionError),
+    Unavailable(super::contracts::HarnessError),
 }
 
 impl fmt::Debug for ToolBatchError {
@@ -108,6 +111,7 @@ impl fmt::Debug for ToolBatchError {
         match self {
             Self::InvalidMaxParallelToolCalls => f.write_str("InvalidMaxParallelToolCalls"),
             Self::Execution(error) => error.fmt(f),
+            Self::Unavailable(error) => error.fmt(f),
         }
     }
 }
@@ -119,6 +123,7 @@ impl fmt::Display for ToolBatchError {
                 f.write_str("maxParallelToolCalls must be a positive integer")
             }
             Self::Execution(error) => error.fmt(f),
+            Self::Unavailable(error) => error.message.fmt(f),
         }
     }
 }

@@ -22,15 +22,23 @@ dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-core = { path = "../../crates/core" }
+dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
+dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
+dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
+dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
 async-stream = "0.3"
 axum = { workspace = true, features = ["ws"] }
 bytes = { workspace = true }
@@ -46,11 +54,16 @@ tracing-subscriber = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 url = "2.5.9"
-reqwest = { workspace = true }
 uuid = { workspace = true }
+rand = "0.8"
+base64 = "0.22"
+sha2 = "0.10"
+reqwest = { version = "0.12", features = ["json"] }
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 resvg = "0.45.1"
 usvg = "0.45.1"
+libc = "0.2"
+portable-pty = "0.9.0"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

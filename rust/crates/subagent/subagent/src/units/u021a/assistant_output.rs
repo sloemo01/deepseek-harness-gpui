@@ -59,7 +59,12 @@ impl AssistantOutputFold {
             return Some(message.clone());
         }
         let text = self.partial.concat();
-        (!text.is_empty()).then(|| vec![ContentBlock::Text { text }])
+        (!text.is_empty()).then(|| {
+            vec![ContentBlock::Text {
+                extra: Default::default(),
+                text,
+            }]
+        })
     }
 }
 

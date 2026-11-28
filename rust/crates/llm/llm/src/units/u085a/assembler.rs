@@ -5,6 +5,21 @@ use std::collections::HashMap;
 use super::message::{Message, create_assistant_message};
 use super::types::{ContentBlock, FinishReason, ReplayEnvelope, StreamChunk, TokenUsage};
 
+/// Exact `number`-valued chunk indexes key assembly state by bit pattern, so
+/// integral and fractional oracle indexes never collide.
+fn index_key(index: f64) -> u64 {
+    index.to_bits()
+}
+
+/// JavaScript `number` interpolation for the synthetic fallback tool-call id.
+fn format_index_number(value: f64) -> String {
+    if value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_991.0 {
+        format!("{value:.0}")
+    } else {
+        format!("{value}")
+    }
+}
+
 #[derive(Clone, Debug)]
 struct PartialBlock {
     block_type: String,
@@ -31,8 +46,8 @@ impl PartialBlock {
 /// Incrementally assembles raw stream chunks into complete content blocks.
 #[derive(Default, Debug)]
 pub struct BlockAssembler {
-    partials: HashMap<usize, PartialBlock>,
-    order: Vec<usize>,
+    partials: HashMap<u64, PartialBlock>,
+    order: Vec<u64>,
     usage: Option<TokenUsage>,
     finish: Option<FinishReason>,
     replay_state: Option<ReplayEnvelope>,
@@ -47,19 +62,20 @@ impl BlockAssembler {
     pub fn push(&mut self, chunk: &StreamChunk) {
         match chunk {
             StreamChunk::BlockStart { index, block_type } => {
-                if !self.partials.contains_key(index) {
-                    self.order.push(*index);
-                    self.partials.insert(*index, PartialBlock::new(block_type));
+                let key = index_key(*index);
+                if !self.partials.contains_key(&key) {
+                    self.order.push(key);
+                    self.partials.insert(key, PartialBlock::new(block_type));
                 }
             }
             StreamChunk::TextDelta { index, text } => {
-                let partial = self.ensure(*index, "text");
+                let partial = self.ensure(index_key(*index), "text");
                 if partial.block.is_none() {
                     partial.text.push_str(text)
                 }
             }
             StreamChunk::ReasoningDelta { index, text } => {
-                let partial = self.ensure(*index, "reasoning");
+                let partial = self.ensure(index_key(*index), "reasoning");
                 if partial.block.is_none() {
                     partial.text.push_str(text)
                 }
@@ -70,7 +86,7 @@ impl BlockAssembler {
                 name,
                 arguments_delta,
             } => {
-                let partial = self.ensure(*index, "tool-call");
+                let partial = self.ensure(index_key(*index), "tool-call");
                 if partial.block.is_none() {
                     partial.tool_call_id = Some(id.clone());
                     if let Some(name) = name {
@@ -80,7 +96,7 @@ impl BlockAssembler {
                 }
             }
             StreamChunk::BlockEnd { index, block } => {
-                let partial = self.ensure(*index, block.block_type());
+                let partial = self.ensure(index_key(*index), block.block_type());
                 if partial.block.is_none() {
                     partial.block = Some(block.clone())
                 }
@@ -96,7 +112,7 @@ impl BlockAssembler {
         }
     }
 
-    fn ensure(&mut self, index: usize, block_type: &str) -> &mut PartialBlock {
+    fn ensure(&mut self, index: u64, block_type: &str) -> &mut PartialBlock {
         if !self.partials.contains_key(&index) {
             self.order.push(index);
             self.partials.insert(index, PartialBlock::new(block_type));
@@ -104,24 +120,26 @@ impl BlockAssembler {
         self.partials.get_mut(&index).expect("inserted partial")
     }
 
-    fn assemble_partial(partial: &PartialBlock, index: usize) -> Result<ContentBlock, String> {
+    fn assemble_partial(partial: &PartialBlock, index: u64) -> Result<ContentBlock, String> {
         if let Some(block) = &partial.block {
             return Ok(block.clone());
         }
         match partial.block_type.as_str() {
             "text" => Ok(ContentBlock::Text {
                 text: partial.text.clone(),
+                extra: Default::default(),
             }),
             "reasoning" => Ok(ContentBlock::Reasoning {
                 text: partial.text.clone(),
+                extra: Default::default(),
             }),
             "tool-call" => Ok(ContentBlock::ToolCall {
-                id: partial
-                    .tool_call_id
-                    .clone()
-                    .unwrap_or_else(|| format!("call-{index}")),
+                id: partial.tool_call_id.clone().unwrap_or_else(|| {
+                    format!("call-{}", format_index_number(f64::from_bits(index)))
+                }),
                 name: partial.tool_call_name.clone().unwrap_or_default(),
                 arguments: partial.tool_call_arguments.clone(),
+                extra: Default::default(),
             }),
             other => Err(format!(
                 "cannot assemble incomplete block of type \"{other}\""

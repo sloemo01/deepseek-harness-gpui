@@ -65,10 +65,10 @@ impl TokenUsageBuckets {
 
     pub fn from_usage(usage: &TokenUsage) -> Self {
         Self {
-            uncached_input_tokens: usage.input_tokens,
-            output_tokens: usage.output_tokens,
-            cache_read_tokens: usage.cache_read_tokens.unwrap_or(0),
-            cache_write_tokens: usage.cache_write_tokens.unwrap_or(0),
+            uncached_input_tokens: usage.input_tokens as u64,
+            output_tokens: usage.output_tokens as u64,
+            cache_read_tokens: usage.cache_read_tokens.unwrap_or(0.0) as u64,
+            cache_write_tokens: usage.cache_write_tokens.unwrap_or(0.0) as u64,
         }
     }
 

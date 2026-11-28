@@ -67,6 +67,7 @@ pub fn create_agent_message(
 ) -> DurableUserMessage<AgentMessageSource> {
     let mut blocks = Vec::with_capacity(content.len() + 1);
     blocks.push(ContentBlock::Text {
+        extra: Default::default(),
         text: format!("Agent {sender_name} sent a message: "),
     });
     blocks.extend(content);
@@ -77,6 +78,7 @@ pub fn create_agent_message(
 pub fn with_result_delivery_guidance(prompt: Vec<ContentBlock>) -> Vec<ContentBlock> {
     let mut output = prompt;
     output.push(ContentBlock::Text {
+        extra: Default::default(),
         text: "Your final answer is delivered automatically if your parent is still online. Include the result and relevant evidence in that answer; the parent does not receive your full transcript, tool output, or reasoning. If your last action is a message to your parent, the completion notice omits your final answer; include the result and relevant evidence in that message.".to_owned(),
     });
     output
@@ -119,23 +121,30 @@ pub fn create_settlement_message(
     let closing_text: Vec<ContentBlock> = terminal
         .output
         .iter()
-        .filter(|block| matches!(block, ContentBlock::Text { text } if !text.is_empty()))
+        .filter(|block| {
+            matches!(block, ContentBlock::Text {
+        extra: _,  text } if !text.is_empty())
+        })
         .cloned()
         .collect();
     let mut content = vec![ContentBlock::Text {
+        extra: Default::default(),
         text: summary.clone(),
     }];
     if omit_closing_text {
         content.push(ContentBlock::Text {
+            extra: Default::default(),
             text: "It sent you a message just before finishing, so its closing message is omitted."
                 .to_owned(),
         });
     } else if closing_text.is_empty() {
         content.push(ContentBlock::Text {
+            extra: Default::default(),
             text: "It left no closing message.".to_owned(),
         });
     } else {
         content.push(ContentBlock::Text {
+            extra: Default::default(),
             text: "Its closing message:".to_owned(),
         });
         content.extend(closing_text);
@@ -144,11 +153,13 @@ pub fn create_settlement_message(
         let rendered =
             dsh_prelude::serde_json::to_string(structured).unwrap_or_else(|_| "null".to_owned());
         content.push(ContentBlock::Text {
+            extra: Default::default(),
             text: format!("Structured result: {rendered}"),
         });
     }
     if let Some(diagnostic) = &terminal.diagnostic {
         content.push(ContentBlock::Text {
+            extra: Default::default(),
             text: diagnostic.clone(),
         });
     }

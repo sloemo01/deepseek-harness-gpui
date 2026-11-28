@@ -1,0 +1,388 @@
+//! Cordis composition for the pi-ai provider plugin.
+
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures::{StreamExt, future::BoxFuture, stream::BoxStream};
+use indexmap::IndexMap;
+use serde_json::{Map, Value};
+
+use dsh_llm_llm::chat_completions::{ChatCompletions, ChatConfig, ChatEvent, RetryPolicy};
+use dsh_llm_llm::units::u085a::{FinishReason, LlmError, LlmFailure, StreamChunk, TokenUsage};
+use dsh_llm_llm::units::u085c::runtime::{LlmRuntime, ModelDiscoveryFn, ModelDiscoveryFuture};
+
+use crate::units::u084a::adapter::{
+    PiAiAdapter, PiAiAdapterOptions, PiAiRuntime, PiAiStreamOptions,
+};
+use crate::units::u084a::compose::{CanonicalPiAiAdapter, adapter_profiles_from_config};
+use crate::units::u084a::model::PiAiModel;
+use crate::units::u084c::pi::PiMessage;
+use crate::units::u084c::prefix_binding::PrefixBoundContext;
+
+use super::config::{Config, InstalledCatalog, PiAiCatalogSource, resolve_profiles};
+use super::discovery::{
+    ApiKeyResolver, LlmModelDiscoveryOperation, StoredModelDiscoveryProfile,
+    discover_models_with_catalog,
+};
+use super::index::{PiAiCatalogMembership, PiAiLifecycle};
+
+fn text_content(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter_map(|part| part.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join(""),
+        other => other.to_string(),
+    }
+}
+
+fn openai_messages(context: &PrefixBoundContext) -> Vec<Value> {
+    let mut messages = Vec::new();
+    if let Some(system) = context.context.system_prompt.as_ref() {
+        messages.push(serde_json::json!({"role":"system","content":system}));
+    }
+    for message in &context.context.messages {
+        match message {
+            PiMessage::System { content, .. } => {
+                messages.push(serde_json::json!({"role":"system","content":text_content(content)}))
+            }
+            PiMessage::User { content, .. } => {
+                messages.push(serde_json::json!({"role":"user","content":text_content(content)}))
+            }
+            PiMessage::Assistant(assistant) => {
+                let text = assistant
+                    .content
+                    .iter()
+                    .filter_map(|block| match block {
+                        crate::units::u084c::pi::PiAssistantContent::Text { text, .. } => {
+                            Some(text.clone())
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+                    .join("");
+                let calls: Vec<Value> = assistant
+                    .content
+                    .iter()
+                    .filter_map(|block| match block {
+                        crate::units::u084c::pi::PiAssistantContent::ToolCall {
+                            id,
+                            name,
+                            arguments,
+                            ..
+                        } => Some(serde_json::json!({
+                            "id": id,
+                            "type": "function",
+                            "function": {"name": name, "arguments": arguments.to_string()},
+                        })),
+                        _ => None,
+                    })
+                    .collect();
+                let mut row = Map::new();
+                row.insert("role".into(), "assistant".into());
+                row.insert("content".into(), text.into());
+                if !calls.is_empty() {
+                    row.insert("tool_calls".into(), calls.into());
+                }
+                messages.push(Value::Object(row));
+            }
+            PiMessage::ToolResult {
+                tool_call_id,
+                content,
+                ..
+            } => messages.push(serde_json::json!({
+                "role":"tool",
+                "tool_call_id":tool_call_id,
+                "content":content.iter().map(text_content).collect::<Vec<_>>().join(""),
+            })),
+        }
+    }
+    messages
+}
+
+fn finish_reason(reason: dsh_llm_llm::chat_completions::FinishReason) -> FinishReason {
+    match reason {
+        dsh_llm_llm::chat_completions::FinishReason::Stop => FinishReason::Stop,
+        dsh_llm_llm::chat_completions::FinishReason::ToolCalls => FinishReason::ToolCalls,
+        dsh_llm_llm::chat_completions::FinishReason::Length => FinishReason::MaxTokens,
+        other => FinishReason::Other(Value::String(format!("{other:?}"))),
+    }
+}
+
+/// OpenAI-compatible provider I/O behind the pi-ai adapter runtime seam.
+pub struct OpenAiCompletionsPiAiRuntime;
+
+#[async_trait]
+impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
+    async fn stream_simple(
+        &self,
+        model: PiAiModel,
+        context: PrefixBoundContext,
+        stream_options: PiAiStreamOptions,
+    ) -> Result<BoxStream<'static, StreamChunk>, LlmError> {
+        if model.api != "openai-completions" {
+            return Err(LlmError::new(
+                format!(
+                    "pi-ai protocol \"{}\" has no native provider transport in this build",
+                    model.api
+                ),
+                "UNSUPPORTED_PROTOCOL",
+            ));
+        }
+        let Some(base_url) = model.base_url.clone().filter(|value| !value.is_empty()) else {
+            return Err(LlmError::new(
+                format!("pi-ai model \"{}\" has no baseURL", model.id),
+                "INVALID_ADAPTER_STATE",
+            ));
+        };
+        let client = ChatCompletions::new(ChatConfig {
+            base_url,
+            model: model.id.clone(),
+            api_key_env: "PI_AI_REQUEST_API_KEY".into(),
+            api_key: stream_options
+                .api_key
+                .map(dsh_llm_llm::chat_completions::ChatApiKey::new),
+            retry: RetryPolicy::default(),
+            read_timeout: Duration::from_millis(
+                stream_options.timeout_ms.unwrap_or(120_000.0).max(1.0) as u64,
+            ),
+        })
+        .map_err(|error| LlmError::new(error.to_string(), "INVALID_ADAPTER_STATE"))?;
+        let mut body = Map::new();
+        body.insert("messages".into(), openai_messages(&context).into());
+        if let Some(tools) = context.context.tools.as_ref() {
+            body.insert(
+                "tools".into(),
+                tools
+                    .iter()
+                    .map(|tool| {
+                        serde_json::json!({
+                            "type":"function",
+                            "function": tool,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+                    .into(),
+            );
+        }
+        if let Some(max_tokens) = stream_options.max_tokens {
+            body.insert("max_tokens".into(), max_tokens.into());
+        }
+        if let Some(temperature) = stream_options.temperature {
+            body.insert("temperature".into(), temperature.into());
+        }
+        let cancel = tokio_util::sync::CancellationToken::new();
+        let events = async_stream::stream! {
+            let events = client.stream(body, cancel);
+            tokio::pin!(events);
+            while let Some(event) = events.next().await {
+                yield match event {
+                    Ok(ChatEvent::TextDelta(text)) => StreamChunk::TextDelta { index: 0.0, text },
+                    Ok(ChatEvent::ReasoningDelta(text)) => {
+                        StreamChunk::ReasoningDelta { index: 0.0, text }
+                    }
+                    Ok(ChatEvent::ToolCallDelta {
+                        index,
+                        id,
+                        name,
+                        arguments,
+                    }) => StreamChunk::ToolCallDelta {
+                        index: f64::from(index),
+                        id: id.unwrap_or_default(),
+                        name,
+                        arguments_delta: arguments.unwrap_or_default(),
+                    },
+                    Ok(ChatEvent::ToolCall(call)) => StreamChunk::ToolCallDelta {
+                        index: f64::from(call.index),
+                        id: call.id,
+                        name: Some(call.name),
+                        arguments_delta: call.arguments,
+                    },
+                    Ok(ChatEvent::Usage(usage)) => StreamChunk::Usage {
+                        usage: TokenUsage {
+                            input_tokens: usage.input_tokens as f64,
+                            output_tokens: usage.output_tokens as f64,
+                            total_tokens: usage.total_tokens.map(|value| value as f64),
+                            cache_read_tokens: None,
+                            cache_write_tokens: None,
+                            reasoning_tokens: None,
+                        },
+                    },
+                    Ok(ChatEvent::Finish(reason)) => StreamChunk::Finish {
+                        reason: finish_reason(reason),
+                        replay_state: None,
+                    },
+                    Err(error) => StreamChunk::Finish {
+                        reason: FinishReason::Error {
+                            failure: LlmFailure::new(error.to_string(), "TRANSPORT"),
+                        },
+                        replay_state: None,
+                    },
+                };
+            }
+        };
+        Ok(Box::pin(events))
+    }
+}
+
+/// Native pi-ai provider plugin. Configuration is the loader-composed row
+/// configuration; changing it remounts the plugin through the Loader exactly
+/// as the oracle does for non-volatile settings generations.
+pub struct PiAiPlugin {
+    config: RwLock<Config>,
+}
+
+impl PiAiPlugin {
+    pub fn new(config: Config) -> Result<Self, String> {
+        resolve_profiles(&config.providers, "strict")?;
+        Ok(Self {
+            config: RwLock::new(config),
+        })
+    }
+
+    fn resolved(
+        &self,
+    ) -> Result<IndexMap<String, super::config::ResolvedPiAiProviderProfile>, String> {
+        let config = self.config.read().expect("pi-ai config poisoned");
+        resolve_profiles(&config.providers, "deferred")
+    }
+}
+
+#[async_trait]
+impl dsh_cordis::Plugin for PiAiPlugin {
+    fn name(&self) -> &'static str {
+        "llm-pi-ai"
+    }
+
+    async fn apply(&self, ctx: &dsh_cordis::Context) -> anyhow::Result<()> {
+        let runtime: Arc<LlmRuntime> = ctx
+            .get(dsh_llm_llm::units::u085c::runtime::LLM_RUNTIME_SERVICE_KEY)
+            .ok_or_else(|| anyhow::anyhow!("llm-pi-ai: missing required service llm"))?;
+        let resolved = self.resolved().map_err(anyhow::Error::msg)?;
+        let adapter_profiles =
+            adapter_profiles_from_config(&resolved).map_err(anyhow::Error::msg)?;
+        let shared = Arc::new(RwLock::new(Arc::new(adapter_profiles)));
+        let profiles_snapshot = shared.clone();
+        let profiles = Box::new(move || {
+            profiles_snapshot
+                .read()
+                .expect("pi-ai profiles poisoned")
+                .clone()
+        });
+        let configured = Arc::new(
+            self.config
+                .read()
+                .expect("pi-ai config poisoned")
+                .providers
+                .clone(),
+        );
+        let configured_for_adapter = configured.clone();
+        let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
+            move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
+                let reference = configured_for_adapter
+                    .get(provider)
+                    .and_then(|profile| profile.api_key_env.clone());
+                Box::pin(async move {
+                    Ok(reference.and_then(|name| {
+                        std::env::var(name).ok().filter(|value| !value.is_empty())
+                    }))
+                })
+            },
+        );
+        let adapter = Arc::new(PiAiAdapter::new(PiAiAdapterOptions {
+            configurable_providers: Vec::new(),
+            profiles,
+            resolve_api_key,
+            runtime: Arc::new(OpenAiCompletionsPiAiRuntime),
+            prepare_headers: None,
+            resolve_attachments: None,
+            resolve_image_access: None,
+            on_replay_degrade: None,
+            on_thinking_omitted: None,
+        }));
+        let canonical = Arc::new(CanonicalPiAiAdapter::new(adapter));
+        let discovery_profiles = configured.clone();
+        let discovery = Arc::new(
+            move |request: dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest,
+                  signal: Option<tokio_util::sync::CancellationToken>| {
+                let profiles = discovery_profiles.clone();
+                Box::pin(async move {
+                    let provider = request.provider.clone();
+                    let stored = provider
+                        .as_deref()
+                        .and_then(|route| profiles.get(route))
+                        .cloned()
+                        .map(|profile| {
+                            let resolve_api_key = profile.api_key_env.clone().map(|name| {
+                                Arc::new(move || {
+                                    let name = name.clone();
+                                    Box::pin(async move {
+                                        std::env::var(name).ok().filter(|value| !value.is_empty())
+                                    })
+                                        as std::pin::Pin<
+                                            Box<
+                                                dyn std::future::Future<Output = Option<String>>
+                                                    + Send,
+                                            >,
+                                        >
+                                }) as ApiKeyResolver
+                            });
+                            StoredModelDiscoveryProfile {
+                                headers: profile.headers,
+                                resolve_api_key,
+                            }
+                        });
+                    let catalog_models = provider.as_deref().map(|route| {
+                        InstalledCatalog
+                            .models(route)
+                            .values()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                    });
+                    discover_models_with_catalog(
+                        LlmModelDiscoveryOperation {
+                            provider: request.provider,
+                            base_url: request.base_url,
+                            api: request.api,
+                            api_key: request.api_key,
+                            signal,
+                        },
+                        stored,
+                        catalog_models,
+                    )
+                    .await
+                }) as ModelDiscoveryFuture
+            },
+        ) as ModelDiscoveryFn;
+        let lifecycle = PiAiLifecycle::new(
+            runtime,
+            "llm-pi-ai",
+            canonical,
+            Some(discovery),
+            Box::new(|message| tracing::error!("{message}")),
+        )
+        .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        let provider_ids = crate::units::u084a::model::catalog_provider_ids();
+        let lookup = |route: &str| {
+            crate::units::u084a::model::catalog_provider(route)
+                .map(crate::units::u084c::provider::pi_provider_descriptor_from_catalog)
+        };
+        lifecycle
+            .refresh(
+                &resolved,
+                &PiAiCatalogMembership {
+                    provider_ids: &provider_ids,
+                    provider: &lookup,
+                },
+            )
+            .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        ctx.effect(move || async move {
+            drop(lifecycle);
+        })
+        .map_err(|error| anyhow::anyhow!(error.to_string()))?;
+        Ok(())
+    }
+}
