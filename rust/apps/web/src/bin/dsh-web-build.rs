@@ -339,6 +339,18 @@ fn copy_install_assets(root: &Path, dist: &Path) -> Result<(), String> {
             )
         })?;
     }
+    let whale_source = root.join("crates/ui-prelude/assets/ui-chat/running-whale@2x.png");
+    let whale_target = dist.join("assets/ui-chat/running-whale@2x.png");
+    if let Some(parent) = whale_target.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("cannot create {}: {error}", parent.display()))?;
+    }
+    fs::copy(&whale_source, &whale_target).map_err(|error| {
+        format!(
+            "cannot copy running whale asset from {}: {error}",
+            whale_source.display()
+        )
+    })?;
     Ok(())
 }
 
