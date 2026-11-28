@@ -1538,12 +1538,7 @@ async fn account_watch_generation_inner(
     events: tokio::sync::mpsc::Sender<NativeAccountStreamEvent>,
     stop: &mut watch::Receiver<bool>,
 ) -> Result<(), ()> {
-    let request = tokio_tungstenite::tungstenite::http::Request::builder()
-        .uri(mux_url(client.base_url()))
-        .header("cookie", client.cookie())
-        .header("origin", client.base_url())
-        .body(())
-        .map_err(|_| ())?;
+    let request = mux_request(client.base_url(), client.cookie()).map_err(|_| ())?;
     let (socket, _) = tokio_tungstenite::connect_async(request)
         .await
         .map_err(|_| ())?;
@@ -1675,12 +1670,12 @@ mod account_tests {
 /// generation does: `handle_connected` realigns sequence spaces before the
 /// opening baseline arrives, then frames apply in order. Dropping the control
 /// aborts the carrier.
-pub struct NativeSessionControlControl {
+pub struct NativeSessionControl {
     stop: watch::Sender<bool>,
     task: tokio::task::JoinHandle<()>,
 }
 
-impl NativeSessionControlControl {
+impl NativeSessionControl {
     pub fn start(client: HostUnaryClient, sessions: Arc<ClientSessions>) -> Self {
         let (stop, stop_rx) = watch::channel(false);
         let task = tokio::spawn(async move {
@@ -1699,7 +1694,7 @@ impl NativeSessionControlControl {
     }
 }
 
-impl Drop for NativeSessionControlControl {
+impl Drop for NativeSessionControl {
     fn drop(&mut self) {
         self.stop.send_replace(true);
         self.task.abort();
@@ -1728,6 +1723,7 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
         // the generation's opening baseline, mirroring the oracle's
         // connection-generation `handleConnected` ordering.
         sessions.handle_connected();
+        let mut baseline = false;
         while let Some(message) = reader.next().await {
             let message = message.map_err(transport_error)?;
             let Message::Text(text) = message else {
@@ -1742,6 +1738,22 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
                     let value = frame.get("value").cloned().unwrap_or(Value::Null);
                     let control_frame: SessionControlFrame = serde_json::from_value(value)
                         .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+                    match (&control_frame, baseline) {
+                        (SessionControlFrame::Baseline { .. }, true) => {
+                            return Err(failure(
+                                "gateway/result-invalid",
+                                "session/control emitted more than one baseline",
+                            ));
+                        }
+                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+                        (SessionControlFrame::Projection { .. }, false) => {
+                            return Err(failure(
+                                "gateway/result-invalid",
+                                "session/control emitted a projection before its baseline",
+                            ));
+                        }
+                        _ => {}
+                    }
                     sessions.handle_control_frame(control_frame);
                 }
                 Some("error") => {
@@ -1761,7 +1773,14 @@ async fn session_control_generation(client: HostUnaryClient, sessions: Arc<Clien
                 _ => {}
             }
         }
-        Ok(())
+        if baseline {
+            Ok(())
+        } else {
+            Err(failure(
+                "gateway/internal",
+                "session/control disconnected before its baseline",
+            ))
+        }
     }
     .await;
     if let Err(error) = result {
