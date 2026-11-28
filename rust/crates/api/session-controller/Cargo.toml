@@ -14,6 +14,7 @@ dsh-core-session = { path = "../../core/session" }
 dsh-core-scope = { path = "../../core/scope" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-core-tools = { path = "../../core/tools" }
+dsh-core-tool-executor-native = { path = "../../core/tool-executor-native" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-session-session-persistence = { path = "../../session/session-persistence" }
 dsh-llm-llm = { path = "../../llm/llm" }

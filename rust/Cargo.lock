@@ -1944,6 +1944,7 @@ dependencies = [
  "dsh-core-scope",
  "dsh-core-session",
  "dsh-core-system-prompt",
+ "dsh-core-tool-executor-native",
  "dsh-core-tools",
  "dsh-fs-fs",
  "dsh-llm-llm",
