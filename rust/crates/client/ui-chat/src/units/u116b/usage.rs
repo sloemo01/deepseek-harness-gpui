@@ -30,8 +30,9 @@ pub fn format_exact_count(value: u64, locale: Locale) -> String {
 pub struct TurnUsageDetailRow {
     pub label: String,
     pub value: String,
+    /// Output-only reasoning suffix, separately colored like the oracle's nested span.
+    pub reasoning_suffix: String,
     pub route: bool,
-    pub reasoning_suffix: bool,
 }
 
 /// Exact optional-fact projection used by the dialog. Optional buckets remain
@@ -54,7 +55,7 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
             label: t(locale, "message.turnUsage.model"),
             value: routes,
             route: true,
-            reasoning_suffix: false,
+            reasoning_suffix: String::new(),
         });
     }
     if let Some(cache_read) = usage.cache_read_tokens {
@@ -64,7 +65,7 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
                 label: t(locale, "message.turnUsage.cacheHit"),
                 value: format!("{percent}%"),
                 route: false,
-                reasoning_suffix: false,
+                reasoning_suffix: String::new(),
             });
         }
     }
@@ -72,14 +73,14 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
         label: t(locale, "message.turnUsage.input"),
         value: format_exact_count(usage.uncached_input_tokens, locale),
         route: false,
-        reasoning_suffix: false,
+        reasoning_suffix: String::new(),
     });
     if let Some(cache_read) = usage.cache_read_tokens {
         rows.push(TurnUsageDetailRow {
             label: t(locale, "message.turnUsage.cacheRead"),
             value: format_exact_count(cache_read, locale),
             route: false,
-            reasoning_suffix: false,
+            reasoning_suffix: String::new(),
         });
     }
     if let Some(cache_write) = usage.cache_write_tokens {
@@ -87,22 +88,22 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
             label: t(locale, "message.turnUsage.cacheWrite"),
             value: format_exact_count(cache_write, locale),
             route: false,
-            reasoning_suffix: false,
+            reasoning_suffix: String::new(),
         });
     }
-    let mut output = format_exact_count(usage.output_tokens, locale);
-    if let Some(reasoning) = usage.reasoning_tokens {
-        output.push_str(&t_with(
+    let output = format_exact_count(usage.output_tokens, locale);
+    let reasoning_suffix = usage.reasoning_tokens.map_or_else(String::new, |reasoning| {
+        t_with(
             locale,
             "message.turnUsage.reasoning",
             &[("tokens", format_exact_count(reasoning, locale))],
-        ));
-    }
+        )
+    });
     rows.push(TurnUsageDetailRow {
         label: t(locale, "message.turnUsage.output"),
         value: output,
         route: false,
-        reasoning_suffix: usage.reasoning_tokens.is_some(),
+        reasoning_suffix,
     });
     rows
 }
@@ -161,18 +162,27 @@ fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement 
                                     .text_color(palette.alias_label_tertiary)
                                     .child(row.label),
                             )
-                            .child(
-                                div()
+                            .child({
+                                let mut value = div()
                                     .flex_1()
                                     .min_w_0()
-                                    .text_color(if row.reasoning_suffix {
-                                        palette.alias_label_tertiary
-                                    } else {
-                                        palette.alias_label_secondary
-                                    })
-                                    .when(!row.route, |element| element.text_right())
-                                    .child(row.value),
-                            )
+                                    .flex()
+                                    .flex_row()
+                                    .items_baseline()
+                                    .when(!row.route, |element| element.justify_end())
+                                    .text_color(palette.alias_label_secondary)
+                                    .child(row.value);
+                                if !row.reasoning_suffix.is_empty() {
+                                    value = value.child(
+                                        div()
+                                            .flex_none()
+                                            .whitespace_nowrap()
+                                            .text_color(palette.alias_label_tertiary)
+                                            .child(row.reasoning_suffix),
+                                    );
+                                }
+                                value
+                            })
                             .into_any_element()
                     }),
             ),
@@ -268,10 +278,12 @@ mod tests {
         assert_eq!(rows[0].value, "deepseek/deepseek-chat");
         assert_eq!(rows[1].value, "49.4%");
         assert!(rows.iter().any(|row| row.value == "0 tok"));
-        assert!(
-            rows.iter()
-                .any(|row| row.value == "5,800 tok (42 tok reasoning)")
-        );
+        let output = rows
+            .iter()
+            .find(|row| row.label == "Output")
+            .expect("output row");
+        assert_eq!(output.value, "5,800 tok");
+        assert_eq!(output.reasoning_suffix, " (42 tok reasoning)");
     }
 
     #[test]
