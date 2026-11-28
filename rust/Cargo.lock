@@ -2157,6 +2157,7 @@ dependencies = [
  "dsh-client-web",
  "dsh-core",
  "dsh-core-session",
+ "dsh-core-tools",
  "dsh-credentials-credentials",
  "dsh-credentials-credentials-local",
  "dsh-host",

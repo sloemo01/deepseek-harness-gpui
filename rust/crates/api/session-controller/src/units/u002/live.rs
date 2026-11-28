@@ -1061,10 +1061,13 @@ impl AgentHostFacade for LiveAgentHost {
             return Err(writer_held(&request.session_id));
         }
         if let Some(persistence) = &self.persistence {
-            let session = persistence
-                .resume_session(&id)
-                .await
-                .map_err(|error| persistence_activation_error(&request.session_id, error))?;
+            let session = match persistence.materialized_session(&id) {
+                Some(session) => session,
+                None => persistence
+                    .resume_session(&id)
+                    .await
+                    .map_err(|error| persistence_activation_error(&request.session_id, error))?,
+            };
             let facade = self
                 .activate_session(
                     session,

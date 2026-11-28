@@ -630,7 +630,7 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn send_text(&mut self, text: String) {
+    fn send_text(&mut self, text: String, cx: &mut Context<Self>) {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
             return;
@@ -647,16 +647,31 @@ impl ChatRuntime {
             self.error = Some("Host session runtime is unavailable".into());
             return;
         };
-        runtime.spawn(async move {
-            let _ = session
+        let request_id = submission.request_id.clone();
+        let prompt = runtime.spawn(async move {
+            session
                 .prompt(
                     vec![api::PromptContentPart::Text { text }],
                     PromptMode::Queue,
                     None,
-                    Some(submission.request_id),
+                    Some(request_id),
                 )
-                .await;
+                .await
         });
+        cx.spawn(async move |entity, cx| {
+            let error = match prompt.await {
+                Ok(Ok(_)) => None,
+                Ok(Err(error)) => Some(format!("{}: {}", error.code, error.message)),
+                Err(error) => Some(format!("prompt task failed: {error}")),
+            };
+            if let Some(error) = error {
+                let _ = entity.update(cx, |runtime, cx| {
+                    runtime.error = Some(error);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 }
 
@@ -8308,7 +8323,7 @@ impl HarnessShell {
             return;
         }
         self.runtime
-            .update(cx, |runtime, _| runtime.send_text(body));
+            .update(cx, |runtime, cx| runtime.send_text(body, cx));
         cx.notify();
     }
 

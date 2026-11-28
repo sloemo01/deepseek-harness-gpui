@@ -18,6 +18,7 @@ dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-core = { path = "../../crates/core" }
 dsh-core-session = { path = "../../crates/core/session" }
+dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }

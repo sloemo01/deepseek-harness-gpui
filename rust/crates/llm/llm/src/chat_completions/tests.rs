@@ -254,6 +254,7 @@ fn nim_seam_preserves_version_prefix_and_does_not_resolve_key_on_construction() 
         base_url: "https://integrate.api.nvidia.com/v1/".into(),
         model: "provider/deployed-model-id".into(),
         api_key_env: "NVIDIA_NIM_API_KEY".into(),
+        api_key: None,
         retry: RetryPolicy::default(),
         read_timeout: Duration::from_secs(30),
     })
