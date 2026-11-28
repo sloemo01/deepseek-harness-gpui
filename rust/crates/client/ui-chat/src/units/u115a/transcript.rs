@@ -34,7 +34,9 @@ use super::process::{activity, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+use crate::units::u126a::contracts::SystemPromptData;
 use crate::units::u126a::running::render_running_status;
+use crate::units::u126a::system_prompt::render_system_prompt_row;
 
 /// Shell-owned interaction state for one rendered turn-tail footer row. The
 /// pure renderer stays platform-neutral while the shell supplies clipboard,
@@ -45,6 +47,14 @@ pub struct TurnTailInteraction {
     pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
     pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
     pub locale: Locale,
+}
+
+/// Shell-owned interaction state for one system-prompt disclosure. Identity is
+/// the transcript row occurrence; the shell owns persistence across the
+/// virtualized row's unmount/remount lifecycle.
+pub struct SystemPromptInteraction {
+    pub open: bool,
+    pub toggle: Rc<dyn Fn(&mut Window, &mut App)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +112,12 @@ pub enum Row {
         seq: u64,
         text: String,
     },
+    /// Complete raw system prompt behind the oracle disclosure row.
+    SystemPrompt {
+        seq: u64,
+        text: String,
+        update: bool,
+    },
     Error {
         seq: u64,
         text: String,
@@ -137,6 +153,7 @@ impl Row {
             | Self::Compaction { seq, .. }
             | Self::Command { seq, .. }
             | Self::Notice { seq, .. }
+            | Self::SystemPrompt { seq, .. }
             | Self::Error { seq, .. }
             | Self::TurnStatus { seq, .. }
             | Self::TurnTail { seq, .. } => *seq,
@@ -543,28 +560,16 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                     });
                 }
                 "system-prompt" => {
-                    let body = surface_content_text(row)
-                        .split_whitespace()
-                        .collect::<Vec<_>>()
-                        .join(" ");
                     let update = row
                         .data
                         .as_ref()
                         .and_then(|data| data.get("update"))
                         .and_then(serde_json::Value::as_bool)
                         .unwrap_or(false);
-                    let title = if update {
-                        t(lang, "message.systemPromptUpdate", &[])
-                    } else {
-                        t(lang, "message.systemPrompt", &[])
-                    };
-                    out(Row::Notice {
+                    out(Row::SystemPrompt {
                         seq,
-                        text: if body.is_empty() {
-                            title
-                        } else {
-                            format!("{title} {body}")
-                        },
+                        text: surface_content_text(row),
+                        update,
                     });
                 }
                 "compaction" => out(Row::Compaction {
@@ -768,7 +773,10 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
                 clip_budget(metadata, field_budget);
             }
         }
-        Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
+        Row::Reasoning { text, .. }
+        | Row::Notice { text, .. }
+        | Row::SystemPrompt { text, .. }
+        | Row::Error { text, .. } => {
             clip_budget(text, field_budget);
         }
         Row::Command {
@@ -901,7 +909,9 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
         Row::Assistant { text, .. } => text.len(),
         Row::Reasoning { text, language, .. } => text.len() + language.len(),
-        Row::Notice { text, .. } | Row::Error { text, .. } => text.len(),
+        Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
+            text.len()
+        }
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
         }
@@ -1098,12 +1108,13 @@ pub fn render_row_with_interactions(
     row: &Row,
     compaction: Option<&CompactionRowBinding>,
     turn_tail: Option<&TurnTailInteraction>,
+    system_prompt: Option<&SystemPromptInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     if let Row::Compaction { .. } = row {
         return render_compaction_row(row, compaction, cx);
     }
-    render_row(row, turn_tail, cx)
+    render_row_impl(row, turn_tail, system_prompt, cx)
 }
 
 /// Render one row with an optional shell compaction opener. [`render_row`]
@@ -1113,7 +1124,7 @@ pub fn render_row_with_compaction(
     binding: Option<&CompactionRowBinding>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_with_interactions(row, binding, None, cx)
+    render_row_with_interactions(row, binding, None, None, cx)
 }
 
 /// Project only the tail that fits the shell residency budget.
@@ -1200,6 +1211,15 @@ fn process_icon(activity_kind: ProcessActivity) -> &'static str {
 pub fn render_row(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    render_row_impl(row, interaction, None, cx)
+}
+
+fn render_row_impl(
+    row: &Row,
+    interaction: Option<&TurnTailInteraction>,
+    system_prompt: Option<&SystemPromptInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     let c = cx.theme().palette;
@@ -1376,6 +1396,21 @@ pub fn render_row(
             ..
         } => render_command_status_row(title, summary, state, body.as_deref(), cx),
         Row::Compaction { .. } => render_compaction_row(row, None, cx),
+        Row::SystemPrompt { text, update, .. } => {
+            let interaction = system_prompt.expect(
+                "rendering a system-prompt row requires shell disclosure interaction state",
+            );
+            render_system_prompt_row(
+                &SystemPromptData {
+                    text: text.clone(),
+                    update: Some(*update),
+                },
+                interaction.open,
+                Some(interaction.toggle.clone()),
+                render_locale(cx),
+                cx,
+            )
+        }
         Row::Notice { text, .. } => div()
             .py(px(2.0))
             .text_size(px(13.0))
@@ -2037,9 +2072,9 @@ mod tests {
         assert!(
             rows.iter().any(|row| matches!(
                 row,
-                Row::Notice { text, .. } if text == "System prompt typed system body"
+                Row::SystemPrompt { text, update: false, .. } if text == "typed system body"
             )),
-            "system prompt must use localized typed content: {rows:?}"
+            "system prompt must remain typed raw disclosure content: {rows:?}"
         );
         let visible = rows
             .iter()

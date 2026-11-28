@@ -88,9 +88,9 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     session_stats_projection, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, Row, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
-    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
-    scale_turn_tail_rows_for_browser,
+    CompactionRowBinding, Row, SystemPromptInteraction, TurnTailInteraction,
+    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
@@ -3041,6 +3041,7 @@ struct HarnessShell {
     transcript_limits: ResidencyLimits,
     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+    system_prompt_open_rows: RefCell<BTreeSet<String>>,
     sidebar_scroll: ScrollHandle,
     _central_effects: CentralWorkflowEffects,
     central_engine: CentralConversationEngine,
@@ -4267,6 +4268,7 @@ impl HarnessShell {
             transcript_limits: ResidencyLimits::default(),
             compaction_interactions: RefCell::new(BTreeMap::new()),
             compaction_cancellations: RefCell::new(BTreeMap::new()),
+            system_prompt_open_rows: RefCell::new(BTreeSet::new()),
             sidebar_scroll: ScrollHandle::new(),
             _central_effects: central_effects,
             central_engine,
@@ -10572,18 +10574,12 @@ impl HarnessShell {
                 )
                 .child(self.account_ui.read(cx).render_notices())
                 .child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .gap(px(4.0))
-                        .child(
-                            div().flex().flex_1().min_w_0().child(
-                                self.account_ui
-                                    .update(cx, |ui, cx| ui.render_menu(window, cx)),
-                            ),
-                        )
-                        .child(self.settings_trigger(true, cx)),
+                    div().flex().flex_none().items_center().gap(px(4.0)).child(
+                        div().flex().flex_1().min_w_0().child(
+                            self.account_ui
+                                .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                        ),
+                    ),
                 )
         } else {
             div()
@@ -10610,7 +10606,6 @@ impl HarnessShell {
                     self.account_ui
                         .update(cx, |ui, cx| ui.render_menu(window, cx)),
                 )
-                .child(self.settings_trigger(false, cx))
         };
         root.child(content)
     }
@@ -14523,6 +14518,10 @@ impl HarnessShell {
             let usage_open_turns = self.usage_open_turns.clone();
             let copied_turn = self.copied_turn.map(|(turn, _)| turn);
             let shell_entity = cx.entity();
+            let transcript_session_key = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
             let now_ms = chrono::Utc::now().timestamp_millis();
             let latest_tail_turn = transcript_rows
                 .iter()
@@ -14533,7 +14532,37 @@ impl HarnessShell {
                 .max();
             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
                 let turn_tail_interaction;
+                let system_prompt_interaction;
                 let row = if index < chat_row_count {
+                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+                        let key = format!("{transcript_session_key}:{seq}");
+                        let open = shell_entity
+                            .read(cx)
+                            .system_prompt_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+                                if !rows.insert(key.clone()) {
+                                    rows.remove(&key);
+                                }
+                                while rows.len() > 128 {
+                                    let Some(oldest) = rows.iter().next().cloned() else {
+                                        break;
+                                    };
+                                    rows.remove(&oldest);
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+                    } else {
+                        system_prompt_interaction = None;
+                    }
                     if let Row::TurnTail {
                         data,
                         has_later_chat_node,
@@ -14633,6 +14662,7 @@ impl HarnessShell {
                         &transcript_rows[index],
                         compaction_bindings[index].as_ref(),
                         turn_tail_interaction.as_ref(),
+                        system_prompt_interaction.as_ref(),
                         cx,
                     )
                 } else if index - chat_row_count < workflow_row_count {
