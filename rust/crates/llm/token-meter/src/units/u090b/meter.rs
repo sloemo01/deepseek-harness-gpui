@@ -641,7 +641,7 @@ mod tests {
                         }
                     );
                     LlmImageRequestPrice {
-                        visual_tokens: if offloaded { 0 } else { 100 },
+                        visual_tokens: if offloaded { 0.0 } else { 100.0 },
                         text: if offloaded {
                             "[offloaded]".into()
                         } else {

@@ -25,11 +25,13 @@ dsh-core = { path = "../../crates/core" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
+dsh-cordis = { path = "../../crates/cordis" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }

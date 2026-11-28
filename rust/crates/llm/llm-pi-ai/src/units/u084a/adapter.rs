@@ -38,7 +38,7 @@ pub fn anthropic_tool_update_placeholder() -> ToolSchema {
 }
 
 /// Profile stream knobs in pi-ai's common option vocabulary.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PiAiStreamOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -63,6 +63,13 @@ pub struct PiAiStreamOptions {
     pub session_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub headers: Option<BTreeMap<String, String>>,
+    /// Idle deadline between downstream bytes/events, in milliseconds. Zero or
+    /// absent disables the watchdog.
+    #[serde(default)]
+    pub stream_idle_timeout_ms: f64,
+    /// Caller cancellation for this exact request; process-local and never serialized.
+    #[serde(skip)]
+    pub signal: Option<tokio_util::sync::CancellationToken>,
     pub max_retries: u64,
 }
 
@@ -642,6 +649,8 @@ impl LlmAdapter for PiAiAdapter {
         stream_options.temperature = request.temperature;
         stream_options.max_tokens = request.max_tokens;
         stream_options.session_id = request.session_id.clone();
+        stream_options.stream_idle_timeout_ms = profile.stream_idle_timeout_ms;
+        stream_options.signal = request.signal.clone();
         let header_context = PiAiRequestHeaderContext {
             provider: request.provider.clone(),
             model: request.model.clone(),
@@ -875,6 +884,7 @@ mod tests {
                     role: "user".into(),
                     content: vec![ContentBlock::Text {
                         text: "hello".into(),
+                        extra: serde_json::Map::new(),
                     }],
                 },
             )],
@@ -929,6 +939,7 @@ mod tests {
                 content: vec![ContentBlock::Image {
                     attachment: image,
                     offloaded: None,
+                    extra: serde_json::Map::new(),
                 }],
             },
         )];

@@ -1033,12 +1033,8 @@ mod tests {
                     exec.defer_context(json!({ "kind": "fixture-context" }));
                     exec.conclude_turn();
                     Ok(vec![
-                        ContentBlock::Text {
-                            text: "hello".into(),
-                        },
-                        ContentBlock::Reasoning {
-                            text: "fixture".into(),
-                        },
+                        ContentBlock::text_block("hello"),
+                        ContentBlock::reasoning_block("fixture"),
                     ])
                 },
             ))
@@ -1079,12 +1075,8 @@ mod tests {
         assert_eq!(
             result.content,
             vec![
-                ContentBlock::Text {
-                    text: "hello".into()
-                },
-                ContentBlock::Reasoning {
-                    text: "fixture".into()
-                },
+                ContentBlock::text_block("hello"),
+                ContentBlock::reasoning_block("fixture"),
             ]
         );
         assert!(result.concludes_turn);
@@ -1107,9 +1099,9 @@ mod tests {
         assert_eq!(result.value, None);
         assert_eq!(
             result.content,
-            vec![ContentBlock::Text {
-                text: "Error: invalid arguments: \"command\" must be a string".into(),
-            }]
+            vec![ContentBlock::text_block(
+                "Error: invalid arguments: \"command\" must be a string",
+            )]
         );
         assert_eq!(
             result
@@ -1165,9 +1157,7 @@ mod tests {
         );
         assert_eq!(
             result.content,
-            vec![ContentBlock::Text {
-                text: "Error: unknown tool \"missing\"".into(),
-            }]
+            vec![ContentBlock::text_block("Error: unknown tool \"missing\"")]
         );
         block_on(runtime.shutdown());
     }

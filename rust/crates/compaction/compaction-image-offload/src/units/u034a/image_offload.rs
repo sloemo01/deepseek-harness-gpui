@@ -103,7 +103,7 @@ mod tests {
                 seq,
                 (
                     "user/message".into(),
-                    create_user_message(vec![image(); images], MessageSource::User),
+                    create_user_message(vec![image(); images], MessageSource::user()),
                 ),
             )
         }
@@ -156,6 +156,7 @@ mod tests {
                 original_dimensions: None,
             },
             offloaded: None,
+            extra: Default::default(),
         }
     }
 
@@ -176,14 +177,14 @@ mod tests {
                     2,
                     (
                         "assistant/message".into(),
-                        create_user_message(vec![image()], MessageSource::User),
+                        create_user_message(vec![image()], MessageSource::user()),
                     ),
                 ),
                 (
                     3,
                     (
                         "turn/start".into(),
-                        create_user_message(vec![], MessageSource::User),
+                        create_user_message(vec![], MessageSource::user()),
                     ),
                 ),
             ]),

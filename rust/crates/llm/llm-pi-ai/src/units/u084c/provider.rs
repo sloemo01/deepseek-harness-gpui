@@ -219,12 +219,19 @@ pub fn pi_provider_from_catalog(provider: &PiAiCatalogProvider) -> PiProvider {
 pub fn pi_provider_descriptor_from_catalog(provider: &PiAiCatalogProvider) -> PiProvider {
     let mut auth = Map::new();
     if let Some(name) = &provider.api_key_name {
-        auth.insert("apiKey".into(), json!({ "name": name }));
+        // Interactive API-key collection is part of pi-ai's catalog contract:
+        // every catalog apiKey descriptor carries `login`. The boolean marker
+        // is structural evidence for the ported flow-offer logic; the behavior
+        // itself lives in the Rust login executor.
+        auth.insert("apiKey".into(), json!({ "name": name, "login": true }));
     }
     if provider.has_oauth {
         auth.insert(
             "oauth".into(),
-            json!({ "name": provider.oauth_name.clone().unwrap_or_default() }),
+            json!({
+                "name": provider.oauth_name.clone().unwrap_or_default(),
+                "login": true,
+            }),
         );
     }
     PiProvider {

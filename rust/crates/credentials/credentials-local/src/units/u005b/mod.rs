@@ -579,10 +579,111 @@ struct FileLock {
     path: PathBuf,
 }
 
+/// The oracle's lock path is the filename with `.lock` *appended* —
+/// `.credentials.yaml.lock` — never an extension replacement, because the
+/// sibling sentinel is part of the cross-process write protocol every
+/// implementation of this store honors.
+fn lock_path(filename: &Path) -> PathBuf {
+    let mut path = filename.as_os_str().to_owned();
+    path.push(".lock");
+    PathBuf::from(path)
+}
+
+/// Retry cadence for a contended lock, mirrored from the oracle's
+/// `dsh-atomic-write`: robustness invariants of the write protocol rather
+/// than deployment tunables.
+const LOCK_RETRY_INITIAL_MS: u64 = 20;
+const LOCK_RETRY_MAX_MS: u64 = 200;
+
+/// Whether the process a lock record names has exited. The oracle's terms: a
+/// holder under another user still exists, a reused PID keeps its lock, and a
+/// record this process cannot parse is not proof of death.
+#[cfg(unix)]
+fn holder_exited(record: &str) -> bool {
+    let Ok(pid) = record.trim().parse::<i32>() else {
+        return false;
+    };
+    if pid == std::process::id() as i32 {
+        return false;
+    }
+    // kill(pid, 0): 0 or EPERM means the holder exists; ESRCH means it exited.
+    if unsafe { libc::kill(pid, 0) } == 0 {
+        return false;
+    }
+    std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+}
+
+/// Windows has no POSIX signal probe; the oracle's POSIX behavior governs the
+/// platforms this store ships on, and a conservative "holder lives" answer
+/// here means a stale lock is waited rather than stolen.
+#[cfg(not(unix))]
+fn holder_exited(_record: &str) -> bool {
+    false
+}
+
+async fn read_lock_record(path: &Path) -> Option<String> {
+    tokio::fs::read_to_string(path).await.ok()
+}
+
+/// Remove the lock when its recorded holder exited, under the oracle's claim
+/// protocol: contenders that read the same record serialize on a claim file
+/// named after it, re-read the lock under the claim, and remove it only when
+/// it still holds that record and that PID is still gone.
+async fn take_over_exited_lock(path: &Path) -> LocalResult<bool> {
+    let Some(record) = read_lock_record(path).await else {
+        return Ok(false);
+    };
+    if !holder_exited(&record) {
+        return Ok(false);
+    }
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(record.as_bytes());
+    let claim = format!(
+        "{}.takeover-{}",
+        path.display(),
+        digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()[..16]
+            .to_owned()
+    );
+    let claim = PathBuf::from(claim);
+    let claimed = match tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&claim)
+        .await
+    {
+        Ok(file) => {
+            drop(file);
+            true
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => false,
+        Err(error) => return Err(error.into()),
+    };
+    if !claimed {
+        return Ok(false);
+    }
+    let removed = async {
+        if read_lock_record(path).await.as_deref() != Some(record.as_str())
+            || !holder_exited(&record)
+        {
+            return false;
+        }
+        tokio::fs::remove_file(path).await.is_ok()
+    }
+    .await;
+    // A claim left behind names a record that is no longer the lock, so it
+    // blocks no later takeover.
+    let _ = tokio::fs::remove_file(&claim).await;
+    Ok(removed)
+}
+
 impl FileLock {
     async fn acquire(filename: &Path) -> LocalResult<Self> {
-        let path = filename.with_extension("lock");
+        let path = lock_path(filename);
         let start = Instant::now();
+        let mut delay = LOCK_RETRY_INITIAL_MS;
         loop {
             match tokio::fs::OpenOptions::new()
                 .write(true)
@@ -590,18 +691,29 @@ impl FileLock {
                 .open(&path)
                 .await
             {
-                Ok(file) => {
+                Ok(mut file) => {
+                    // The record lets a contender take the lock over when this
+                    // process dies holding it; a partial write is no worse
+                    // than the oracle's, which faces the same atomicity terms.
+                    use tokio::io::AsyncWriteExt;
+                    let _ = file
+                        .write_all(format!("{}\n", std::process::id()).as_bytes())
+                        .await;
                     drop(file);
                     return Ok(Self { path });
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                    if take_over_exited_lock(&path).await? {
+                        continue;
+                    }
                     if start.elapsed() >= Duration::from_millis(DOCUMENT_LOCK_WAIT_MS) {
                         return Err(CredentialsLocalError(format!(
                             "credentials-local: timed out waiting for the credentials document lock at {}",
                             path.display()
                         )));
                     }
-                    tokio::time::sleep(Duration::from_millis(25)).await;
+                    tokio::time::sleep(Duration::from_millis(delay)).await;
+                    delay = (delay * 2).min(LOCK_RETRY_MAX_MS);
                 }
                 Err(error) => return Err(error.into()),
             }
@@ -802,7 +914,7 @@ impl LocalCredentialProvider {
         closed_verb: &str,
         mutate: impl FnOnce(&mut CredentialsDocument) -> LocalResult<(T, Option<CredentialStoreEvent>)>,
     ) -> LocalResult<T> {
-        let mut state = self.state.lock().await;
+        let state = self.state.lock().await;
         if state.closed {
             return Err(error(format!(
                 "credentials-local is disposed: cannot {closed_verb}"
@@ -1068,15 +1180,9 @@ impl CredentialProvider for LocalCredentialProvider {
         Option<CredentialRecord>,
         dsh_credentials_credentials::units::u007a::CredentialStoreError,
     > {
-        let _ = mutate;
-        Err(
-            dsh_credentials_credentials::units::u007a::CredentialStoreError::new(
-                format!(
-                    "credentials-local: use modify_record_async for asynchronous credential mutation of \"{key}\""
-                ),
-                "INVALID_CREDENTIAL",
-            ),
-        )
+        let key = key.clone();
+        self.modify_record_exclusive(&key, move |current| mutate(current))
+            .await
     }
 
     async fn delete_record(
@@ -1112,20 +1218,64 @@ impl LocalCredentialProvider {
         Option<CredentialRecord>,
         dsh_credentials_credentials::units::u007a::CredentialStoreError,
     > {
-        // Serialize against all other operations by entering the same document
-        // mutation path in two phases. The caller's future runs before the
-        // final write but after reload; every other operation in this process
-        // is excluded by `write_lock`, and cross-process exclusion is the lock file.
-        let key_owned = key.clone();
-        let (current, write_lock) = {
+        self.modify_record_exclusive(key, mutate).await
+    }
+
+    /// Serialized read-decide-replace under the document's writer lock,
+    /// faithful to the oracle's `modifyRecord`: the file lock is acquired
+    /// first, the document is reconciled from disk, and only then does the
+    /// caller's decision run — while the lock is still held, because the
+    /// decision this half exists to serve (an owner refreshing an expired
+    /// token) includes a network round trip, and [`DOCUMENT_LOCK_WAIT_MS`] is
+    /// sized for exactly that holder. Deciding against the record as this
+    /// process last saw it would lose whichever of two concurrent rotations
+    /// wrote first.
+    async fn modify_record_exclusive<F, Fut>(
+        &self,
+        key: &CredentialKey,
+        mutate: F,
+    ) -> Result<
+        Option<CredentialRecord>,
+        dsh_credentials_credentials::units::u007a::CredentialStoreError,
+    >
+    where
+        F: FnOnce(Option<CredentialRecord>) -> Fut,
+        Fut: std::future::Future<Output = Option<CredentialRecord>>,
+    {
+        {
             let state = self.state.lock().await;
-            (
-                state.document.records.get(key.as_str()).cloned(),
-                self.state.clone(),
-            )
+            if state.closed {
+                return Err(store_error(error(format!(
+                    "credentials-local is disposed: cannot modify \"{key}\""
+                ))));
+            }
+        }
+        if let Some(parent) = self.spec.filename.parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| store_error(e.into()))?;
+        }
+        let _lock = FileLock::acquire(&self.spec.filename)
+            .await
+            .map_err(store_error)?;
+        // Read-modify-write: `mutate` must decide against the record as it
+        // stands now, not as this process last saw it — another process may
+        // have rotated it since.
+        self.reload().await.map_err(store_error)?;
+        let current = {
+            let state = self.state.lock().await;
+            if state.closed {
+                return Err(store_error(error(format!(
+                    "credentials-local was disposed before the queued \"{key}\" modify ran"
+                ))));
+            }
+            state.document.records.get(key.as_str()).cloned()
         };
         let next = mutate(current.clone()).await;
         let Some(next) = next else { return Ok(current) };
+        // Admitted before it is rendered: what the read path would refuse is
+        // refused here first, so a caller can never persist a document the
+        // next boot rejects, and a value refused here has not been stored.
         if let CredentialRecord::ApiKey { key: api_key, env } = &next {
             if api_key.as_deref() == Some("") {
                 return Err(
@@ -1152,16 +1302,28 @@ impl LocalCredentialProvider {
                 }
             }
         }
-        let next_clone = next.clone();
-        self.mutate_document("modify", move |document| {
-            document
-                .records
-                .insert(key_owned.to_string(), next_clone.clone());
-            Ok(((), Some(CredentialStoreEvent::RecordUpdated(key_owned))))
-        })
-        .await
-        .map_err(store_error)?;
-        drop(write_lock);
+        let mut state = self.state.lock().await;
+        if state.closed {
+            return Err(store_error(error(format!(
+                "credentials-local was disposed before the queued \"{key}\" modify ran"
+            ))));
+        }
+        let mut document = state.document.clone();
+        document
+            .records
+            .insert(key.as_str().to_owned(), next.clone());
+        let next_text = render_document(&document);
+        write_file_atomic(&self.spec.filename, &next_text)
+            .await
+            .map_err(store_error)?;
+        state.text = Some(next_text);
+        state.document = document;
+        drop(state);
+        // After the commit, on the same terms as a reference write: a broken
+        // observer must never make the durable write look failed.
+        let _ = self
+            .events
+            .send(CredentialStoreEvent::RecordUpdated(key.clone()));
         Ok(Some(next))
     }
 }
@@ -1196,7 +1358,24 @@ mod tests {
         assert_eq!(mask_credential("abc"), "•••");
         assert_eq!(
             mask_credential("sk-abcdefghijklmnopqrstuvwxyz"),
-            "sk-abcde•••••••••••••wxyz"
+            "sk-abcde•••••••••••••••••wxyz"
         );
+        // Oracle cases from credentials-local/tests/local.spec.ts.
+        assert_eq!(mask_credential("plain"), "•••••");
+        assert_eq!(mask_credential("abcdefghijklmnop"), "•".repeat(16));
+        assert_eq!(
+            mask_credential("abcdefghijklmnopq"),
+            format!("abcde{}nopq", "•".repeat(8))
+        );
+        assert_eq!(mask_credential("sk-abcdefghijklmnop"), "•".repeat(19));
+        assert_eq!(
+            mask_credential("sk-abcdefghijklmnopq"),
+            format!("sk-abcde{}nopq", "•".repeat(8))
+        );
+        assert_eq!(
+            mask_credential("sk-proj-abcdefghijklmnopq"),
+            format!("sk-proj-{}nopq", "•".repeat(13))
+        );
+        assert_eq!(mask_credential("abcdefghijklmnop-"), "•".repeat(17));
     }
 }

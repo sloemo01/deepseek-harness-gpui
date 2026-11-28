@@ -17,13 +17,17 @@ use dsh_boot_plugin_manager::units::u094b::manager::{
     PluginManagerNativeFactory, PluginManagerProfileContext, PluginManagerProfileContextProvider,
 };
 use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory;
-use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
+use dsh_cordis::js_bridge::{
+    EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
+};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
+    process::Command,
     sync::Arc,
+    time::Duration,
 };
 use tokio::sync::watch;
 
@@ -50,11 +54,21 @@ pub struct RuntimeBootOptions {
     pub profile_name: String,
 }
 
+/// Permission-preset facts committed by the composed profile before activation consumes it.
+#[derive(Debug, Clone)]
+pub struct PermissionPresetComposition {
+    pub config: serde_json::Value,
+    pub shell_sandbox_mode: Option<String>,
+    pub approval_default_policy: Option<String>,
+}
+
 pub struct RuntimeBoot {
     pub booted: Booted,
     pub warnings: Vec<String>,
     pub inventory: Vec<app_boot::CompositionInventoryRow>,
     pub boot_diff: Vec<app_boot::BootDiffRow>,
+    /// Composed `dsh-permission-presets` service facts when the profile declares it.
+    pub permission_presets: Option<PermissionPresetComposition>,
     ready: Arc<AppReady>,
     exit_requests: watch::Receiver<Option<u8>>,
 }
@@ -335,6 +349,167 @@ impl LegacyResolver for RuntimeLegacyResolver {
     }
 }
 
+const LEGACY_PAYLOAD_MATERIALIZER: &str = include_str!("assets/legacy-payload-materializer.mjs");
+
+struct LegacyPayloadLock(PathBuf);
+
+impl Drop for LegacyPayloadLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir(&self.0);
+    }
+}
+
+fn legacy_payload_lock(parent: &Path) -> Result<LegacyPayloadLock> {
+    let lock = parent.join(".materialize.lock");
+    for _ in 0..12_000 {
+        match std::fs::create_dir(&lock) {
+            Ok(()) => return Ok(LegacyPayloadLock(lock)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("create {}", lock.display()));
+            }
+        }
+    }
+    Err(anyhow!(
+        "timed out waiting for legacy payload materialization lock {}",
+        lock.display()
+    ))
+}
+
+/// Materialize the admitted legacy workspace payload selected by the composed
+/// inventory. Packaged installations already carry compiled packages; source
+/// checkouts do not, so the compatibility boundary builds the same ESM package
+/// shape once per immutable source fingerprint below the Harness home.
+fn materialize_legacy_payload(
+    install_directory: &Path,
+    home: &Path,
+    entries: &[String],
+) -> Result<Option<Vec<(String, PathBuf, Option<String>)>>> {
+    if entries.is_empty()
+        || !install_directory.join("packages").is_dir()
+        || !install_directory.join("vendor").is_dir()
+    {
+        return Ok(None);
+    }
+    let output_parent = home.join("legacy-plugin-payload");
+    std::fs::create_dir_all(&output_parent)
+        .with_context(|| format!("create {}", output_parent.display()))?;
+    let _lock = legacy_payload_lock(&output_parent)?;
+    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+        .with_context(|| format!("write {}", script_path.display()))?;
+    let config = serde_json::json!({
+        "sourceRoot": install_directory,
+        "outputParent": output_parent,
+        "entries": entries,
+    });
+    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+        .with_context(|| format!("write {}", config_path.display()))?;
+    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("node"));
+    let output = Command::new(&node)
+        .arg(&script_path)
+        .arg(&config_path)
+        .output()
+        .with_context(|| format!("spawn {}", node.display()))?;
+    if !output.status.success() {
+        return Err(anyhow!(
+            "legacy payload materialization failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+    let line = stdout
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+    let report: serde_json::Value = serde_json::from_str(line)
+        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+    if let Some(missing) = report
+        .get("missing")
+        .and_then(serde_json::Value::as_array)
+        .filter(|missing| !missing.is_empty())
+    {
+        return Err(anyhow!(
+            "legacy payload materialization could not resolve source modules: {}",
+            serde_json::to_string(missing)?
+        ));
+    }
+    let packages = report
+        .get("packages")
+        .and_then(serde_json::Value::as_array)
+        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+        .iter()
+        .filter_map(|package| {
+            let name = package.get("name")?.as_str()?.to_owned();
+            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+            let version = package
+                .get("version")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned);
+            Some((name, dir, version))
+        })
+        .collect::<Vec<_>>();
+    Ok(Some(packages))
+}
+
+fn collect_admitted_legacy_names(values: &[serde_json::Value], output: &mut BTreeSet<String>) {
+    fn walk(value: &serde_json::Value, output: &mut BTreeSet<String>) {
+        match value {
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    walk(item, output);
+                }
+            }
+            serde_json::Value::Object(object) => {
+                if let Some(name) = object.get("name").and_then(serde_json::Value::as_str)
+                    && app_boot::legacy_admission(name).is_some()
+                {
+                    output.insert(name.to_owned());
+                }
+                for child in object.values() {
+                    walk(child, output);
+                }
+            }
+            _ => {}
+        }
+    }
+    for value in values {
+        walk(value, output);
+    }
+}
+
+fn overlay_materialized_payload(
+    resolution: &mut app_boot::RuntimeResolution,
+    install_anchor: &Path,
+    packages: &[(String, PathBuf, Option<String>)],
+) {
+    let mut entries = resolution
+        .entries
+        .drain(..)
+        .map(|entry| (entry.name.clone(), entry))
+        .collect::<BTreeMap<_, _>>();
+    for (name, package_dir, version) in packages {
+        entries.insert(
+            name.clone(),
+            app_boot::RuntimeResolutionEntry {
+                name: name.clone(),
+                package_dir: package_dir.clone(),
+                version: version.clone(),
+                declarer: install_anchor.to_path_buf(),
+                scope: app_boot::profile::RuntimeResolutionScope::Installation,
+            },
+        );
+    }
+    resolution.entries = entries.into_values().collect();
+}
+
 fn compose_directory_profile(
     dir: &Path,
     install_anchor: &Path,
@@ -460,6 +635,73 @@ fn compose(options: &RuntimeBootOptions) -> Result<Composition> {
     Ok(composition)
 }
 
+fn active_row<'a>(composition: &'a Composition, name: &str) -> Option<&'a serde_json::Value> {
+    composition.tree.entries.iter().rev().find(|row| {
+        row.get("name").and_then(serde_json::Value::as_str) == Some(name)
+            && row.get("disabled") != Some(&serde_json::Value::Bool(true))
+    })
+}
+
+async fn row_config_string(
+    composition: &Composition,
+    facade: &JsCompatFacade,
+    scope: &EvalScope,
+    name: &str,
+    key: &str,
+) -> Result<Option<String>> {
+    let Some(value) = active_row(composition, name)
+        .and_then(|row| row.get("config"))
+        .and_then(|config| config.get(key))
+    else {
+        return Ok(None);
+    };
+    match facade.interpolate_value(value, scope).await? {
+        serde_json::Value::String(value) => Ok(Some(value)),
+        serde_json::Value::Null => Ok(None),
+        value => Err(anyhow!(
+            "composed {name} config {key} must evaluate to a string, got {value}"
+        )),
+    }
+}
+
+fn permission_preset_config(composition: &Composition) -> Option<serde_json::Value> {
+    Some(
+        active_row(composition, "@deepseek-ai/dsh-permission-presets")?
+            .get("config")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({})),
+    )
+}
+
+async fn permission_preset_composition(
+    composition: &Composition,
+    facade: &JsCompatFacade,
+    scope: &EvalScope,
+) -> Result<Option<PermissionPresetComposition>> {
+    let Some(raw_config) = permission_preset_config(composition) else {
+        return Ok(None);
+    };
+    Ok(Some(PermissionPresetComposition {
+        config: facade.interpolate_value(&raw_config, scope).await?,
+        shell_sandbox_mode: row_config_string(
+            composition,
+            facade,
+            scope,
+            "@deepseek-ai/dsh-sandbox-policy",
+            "mode",
+        )
+        .await?,
+        approval_default_policy: row_config_string(
+            composition,
+            facade,
+            scope,
+            "@deepseek-ai/dsh-user-approval",
+            "policy",
+        )
+        .await?,
+    }))
+}
+
 fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment, Vec<String>)> {
     let mut warnings = Vec::new();
     let environment = environment(&options.cwd, &options.home, std::env::vars(), |warning| {
@@ -468,12 +710,89 @@ fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment
     Ok((environment, warnings))
 }
 
-fn bridge() -> Arc<NodeJsBridge> {
+/// Generate the Node ESM resolution hook for the immutable runtime package
+/// table. Node cannot intercept ancestor `node_modules` lookup from inside the
+/// worker itself, so the worker is launched with this loader; oracle runtime
+/// interception then applies to nested bare imports as well as entrypoints.
+fn write_resolution_loader(
+    home: &Path,
+    resolution: &app_boot::RuntimeResolution,
+) -> Result<PathBuf> {
+    let packages = resolution
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.name.clone(),
+                entry.package_dir.to_string_lossy().into_owned(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let packages_json = serde_json::to_string(&packages)?;
+    let source = format!(
+        r#"import {{ createRequire }} from 'node:module';
+import {{ pathToFileURL }} from 'node:url';
+import {{ join }} from 'node:path';
+
+const packages = new Map(Object.entries({packages_json}));
+const requires = new Map();
+
+function packageRoot(specifier) {{
+  if (specifier.startsWith('@')) {{
+    const parts = specifier.split('/');
+    return parts.length >= 2 ? parts.slice(0, 2).join('/') : specifier;
+  }}
+  return specifier.split('/')[0];
+}}
+
+function isBare(specifier) {{
+  return !specifier.startsWith('node:')
+    && !specifier.startsWith('file:')
+    && !specifier.startsWith('./')
+    && !specifier.startsWith('../')
+    && !specifier.startsWith('/')
+    && !specifier.startsWith('#')
+    && !/^[A-Za-z]:[\\/]/.test(specifier);
+}}
+
+export async function resolve(specifier, context, nextResolve) {{
+  if (!isBare(specifier)) return nextResolve(specifier, context);
+  const dir = packages.get(packageRoot(specifier));
+  if (dir) {{
+    try {{
+      let req = requires.get(dir);
+      if (!req) {{
+        req = createRequire(join(dir, 'package.json'));
+        requires.set(dir, req);
+      }}
+      const resolved = req.resolve(specifier);
+      return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
+    }} catch {{}}
+  }}
+  return nextResolve(specifier, context);
+}}
+"#
+    );
+    let path = home.join("legacy-runtime-resolution-loader.mjs");
+    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+    Ok(path)
+}
+
+fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
     let mut config = NodeJsBridgeConfig::default();
     if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
         config.node_bin = PathBuf::from(node);
     }
+    if let Some(loader) = loader {
+        config.node_args.push("--experimental-loader".into());
+        config.node_args.push(loader.to_string_lossy().into_owned());
+    }
     Arc::new(NodeJsBridge::new(config))
+}
+
+#[cfg(test)]
+fn bridge() -> Arc<NodeJsBridge> {
+    bridge_with_loader(None)
 }
 
 /// Compose and activate one profile. Startup failure is loud and the partially
@@ -485,32 +804,20 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     let composition = compose(&options)?;
     let (environment, mut warnings) = launch_environment(&options)?;
-    warnings.extend(composition.warnings.iter().cloned());
-
-    let install_anchor = install_anchor(&options.install_directory);
-    let resolution_profile = app_boot::profile::load_profile_directory(
-        "dsh",
-        &composition.directory,
-        &install_anchor,
-        true,
-    )
-    .map_err(|message| anyhow!(message))?;
-    let resolution = app_boot::profile::create_runtime_resolution(
-        &install_anchor,
-        Some(&resolution_profile),
-        &options.home,
-    )
-    .map_err(|message| anyhow!(message))?;
-    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
-        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
-            resolution: Some(resolution.clone()),
-        },
+    let scope = EvalScope {
+        env: environment.values(),
+        cwd: Some(options.cwd.clone()),
+        dsh_home: Some(options.home.clone()),
+        ..EvalScope::default()
+    }
+    .with_service(
+        "profileContext",
+        serde_json::json!({
+            "name": composition.name.clone(),
+            "dir": composition.directory.clone(),
+        }),
     );
-    let packages = resolution
-        .entries
-        .iter()
-        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
-        .collect();
+    warnings.extend(composition.warnings.iter().cloned());
 
     let mut registry = Registry::default();
     app_boot::register_builtin_factories(&mut registry);
@@ -523,6 +830,44 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         Arc::new(PluginManagerToolNativeFactory::default()),
     );
     let inventory = app_boot::inventory_composition(&composition, &registry);
+    let mut legacy_entry_names = BTreeSet::new();
+    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    let materialized =
+        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+
+    let install_anchor = install_anchor(&options.install_directory);
+    let resolution_profile = app_boot::profile::load_profile_directory(
+        "dsh",
+        &composition.directory,
+        &install_anchor,
+        true,
+    )
+    .map_err(|message| anyhow!(message))?;
+    let mut resolution = app_boot::profile::create_runtime_resolution(
+        &install_anchor,
+        Some(&resolution_profile),
+        &options.home,
+    )
+    .map_err(|message| anyhow!(message))?;
+    if let Some(materialized) = &materialized {
+        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+    }
+    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+            resolution: Some(resolution.clone()),
+        },
+    );
+    let packages = resolution
+        .entries
+        .iter()
+        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+        .collect();
+    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+    let bridge: Arc<dyn JsBridge> = bridge_with_loader(Some(&resolution_loader));
+    let facade = JsCompatFacade::new(bridge.clone());
+    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+
     let profile_directory = composition.directory.clone();
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
         install_directory: options.install_directory.clone(),
@@ -570,7 +915,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let booted = boot_with(
         composition,
         &registry,
-        bridge(),
+        bridge,
         &environment,
         &options.cwd,
         &options.home,
@@ -616,6 +961,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         warnings,
         inventory,
         boot_diff,
+        permission_presets,
         ready,
         exit_requests,
     })
@@ -695,6 +1041,31 @@ mod tests {
         );
     }
 
+    fn test_scope(cwd: &Path, home: &Path) -> EvalScope {
+        EvalScope {
+            env: std::env::vars().collect(),
+            cwd: Some(cwd.to_owned()),
+            dsh_home: Some(home.to_owned()),
+            ..EvalScope::default()
+        }
+    }
+
+    async fn test_permission_facts(
+        composition: &Composition,
+        cwd: &Path,
+        home: &Path,
+    ) -> PermissionPresetComposition {
+        let bridge: Arc<dyn JsBridge> = bridge();
+        permission_preset_composition(
+            composition,
+            &JsCompatFacade::new(bridge),
+            &test_scope(cwd, home),
+        )
+        .await
+        .expect("permission service facts evaluate")
+        .expect("embedded base profile composes permission service facts")
+    }
+
     #[test]
     fn package_entrypoint_uses_exact_runtime_exports() {
         let root =
@@ -751,8 +1122,8 @@ mod tests {
         assert!(valid_package_root("../escape").is_none());
     }
 
-    #[test]
-    fn explicit_profile_composition_uses_embedded_bundles() {
+    #[tokio::test]
+    async fn explicit_profile_composition_uses_embedded_bundles() {
         let root =
             std::env::temp_dir().join(format!("dsh-runtime-compose-test-{}", uuid::Uuid::new_v4()));
         let install = root.join("install");
@@ -761,6 +1132,42 @@ mod tests {
         dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
         let composition = compose_directory_profile(&project, &install, &home, &[], &project)
             .expect("embedded desktop profile composes");
+        let permission = permission_preset_config(&composition)
+            .expect("embedded base profile declares permission presets");
+        let permission_facts = test_permission_facts(&composition, &project, &home).await;
+        assert_eq!(
+            permission_facts.shell_sandbox_mode.as_deref(),
+            Some("workspace-write")
+        );
+        assert_eq!(
+            permission_facts.approval_default_policy.as_deref(),
+            Some("ask")
+        );
+        assert_eq!(
+            permission["presets"]["read-only"]["sandbox"],
+            serde_json::json!("read-only")
+        );
+        assert_eq!(
+            permission["presets"]["workspace-write"]["approval"],
+            serde_json::json!("ask")
+        );
+        assert_eq!(
+            permission["presets"]["danger-full-access"]["sandbox"],
+            serde_json::json!("danger-full-access")
+        );
+        assert!(composition.tree.entries.iter().any(|entry| {
+            entry["name"] == "@deepseek-ai/dsh-agent-preset-registry"
+                && entry["config"]["default"] == "standard"
+        }));
+        for preset in ["standard", "ptc", "minimal", "cordis"] {
+            assert!(
+                composition.tree.entries.iter().any(|entry| {
+                    entry["name"] == "@deepseek-ai/dsh-agent-preset"
+                        && entry["config"]["id"] == preset
+                }),
+                "embedded composition is missing the real {preset} agent preset declaration"
+            );
+        }
         for id in [
             "webserver",
             "web-runtime",
@@ -789,6 +1196,166 @@ mod tests {
                 .map(|skipped| skipped.package_name.as_str())
                 .collect::<Vec<_>>()
         );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    struct CaptureContext(std::sync::Mutex<Option<dsh_cordis::Context>>);
+
+    #[dsh_prelude::async_trait]
+    impl dsh_cordis::Plugin for CaptureContext {
+        fn name(&self) -> &'static str {
+            "test/capture-context"
+        }
+
+        async fn apply(&self, ctx: &dsh_cordis::Context) -> Result<()> {
+            *self.0.lock().unwrap() = Some(ctx.clone());
+            Ok(())
+        }
+    }
+
+    struct Mounted;
+
+    #[dsh_prelude::async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::MountedPreset for Mounted {
+        async fn diagnostic(&self) -> Option<String> {
+            None
+        }
+
+        fn bind(&self, _agent: &dsh_cordis::Context) -> Result<()> {
+            Ok(())
+        }
+
+        async fn dispose(&self) {}
+    }
+
+    struct Mounter;
+
+    #[dsh_prelude::async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for Mounter {
+        async fn mount(
+            &self,
+            _ctx: &dsh_cordis::Context,
+            _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+        ) -> Result<Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>>
+        {
+            Ok(Arc::new(Mounted))
+        }
+    }
+
+    struct Admit;
+
+    impl dsh_host::rpc::Admission for Admit {
+        fn admit(
+            &self,
+            _: &axum::http::HeaderMap,
+            _: &axum::http::Method,
+            _: &axum::http::Uri,
+        ) -> std::result::Result<dsh_core::PeerId, dsh_host::rpc::Rejection> {
+            Ok(dsh_core::PeerId::from("desktop-owner"))
+        }
+    }
+
+    #[tokio::test]
+    async fn composed_desktop_profile_serves_real_preset_catalog_rows() {
+        let root =
+            std::env::temp_dir().join(format!("dsh-runtime-presets-test-{}", uuid::Uuid::new_v4()));
+        let install = root.join("install");
+        let home = root.join("home");
+        let project = root.join("project");
+        dsh_host::desktop_runtime::ensure_project_profile(&project).unwrap();
+        let composition = compose_directory_profile(&project, &install, &home, &[], &project)
+            .expect("embedded desktop profile composes");
+
+        let mut cordis = dsh_cordis::Runtime::new();
+        let capture = CaptureContext(std::sync::Mutex::new(None));
+        cordis.mount(&capture).await.unwrap();
+        let host_context = capture.0.lock().unwrap().clone().unwrap();
+        let registry = Arc::new(
+            dsh_preset_agent_preset_registry::units::u103b::Registry::new(
+                Arc::new(Mounter),
+                "standard".into(),
+                None,
+            ),
+        );
+        for entry in composition
+            .tree
+            .entries
+            .iter()
+            .filter(|entry| entry["name"] == "@deepseek-ai/dsh-agent-preset")
+        {
+            let definition: dsh_preset_agent_preset_registry::units::u103b::Definition =
+                serde_json::from_value(entry["config"].clone()).expect("preset declaration parses");
+            registry
+                .register(&host_context, definition)
+                .await
+                .expect("preset declaration registers");
+        }
+
+        let mut router = dsh_host::rpc::RpcRouter::new(Arc::new(Admit));
+        let gateway = crate::desktop_remote::install_desktop_remote(
+            &mut router,
+            &root.join("backend"),
+            None,
+            None,
+            Some(registry),
+            Some(test_permission_facts(&composition, &project, &home).await),
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let state = Arc::new(dsh_host::HostState::new(router.with_gateway(gateway)));
+        for (endpoint, pointer, expected) in [
+            (
+                "agentPresets/list",
+                "presets",
+                vec!["standard", "ptc", "minimal", "cordis"],
+            ),
+            (
+                "permissionPresets/catalog",
+                "options",
+                vec!["read-only", "workspace-write", "danger-full-access"],
+            ),
+        ] {
+            let body = serde_json::json!({
+                "type":"client-request",
+                "rpcId":"preset-proof",
+                "method":endpoint,
+                "payload":{"args":{}}
+            });
+            let response = tower::Service::call(
+                &mut dsh_host::router(state.clone()),
+                axum::http::Request::builder()
+                    .method("POST")
+                    .uri(format!("/api/{endpoint}"))
+                    .header(axum::http::header::HOST, "127.0.0.1")
+                    .header(axum::http::header::CONTENT_TYPE, "application/json")
+                    .body(axum::body::Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), axum::http::StatusCode::OK);
+            let bytes = axum::body::to_bytes(response.into_body(), 64 * 1024)
+                .await
+                .unwrap();
+            let envelope: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(
+                envelope["result"]["ok"], true,
+                "{endpoint} failed: {envelope}"
+            );
+            let key = if pointer == "presets" { "id" } else { "value" };
+            let ids = envelope["result"]["value"][pointer]
+                .as_array()
+                .expect("catalog rows")
+                .iter()
+                .map(|row| row[key].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(ids, expected);
+        }
+        assert_eq!(
+            permission_preset_config(&composition).unwrap()["presets"]["read-only"]["sandbox"],
+            serde_json::json!("read-only")
+        );
+        cordis.shutdown().await;
         let _ = std::fs::remove_dir_all(root);
     }
 }
