@@ -2024,5 +2024,1513 @@
       "ru": "Папка без названия",
       "pt": "Pasta sem nome"
     }
+  },
+  "sidebarBrowser": {
+    "address.changed": {
+      "en": "URL changed",
+      "zh": "URL 已变化",
+      "ja": "URLが変更されました",
+      "es": "URL cambiada",
+      "fr": "URL modifiée",
+      "de": "URL geändert",
+      "ru": "URL-адрес изменен",
+      "pt": "URL alterado"
+    },
+    "address.placeholder": {
+      "en": "Enter an HTTP(S) address",
+      "zh": "输入 HTTP(S) 地址",
+      "ja": "HTTP(S)アドレスを入力",
+      "es": "Ingrese una dirección HTTP(S)",
+      "fr": "Saisissez une adresse HTTP(S)",
+      "de": "Geben Sie eine HTTP(S)-Adresse ein",
+      "ru": "Введите адрес HTTP(S)",
+      "pt": "Insira um endereço HTTP(S)"
+    },
+    "address.unknown": {
+      "en": "The page navigated; this carrier cannot read its new URL.",
+      "zh": "页面已跳转；当前载体无法读取新的 URL。",
+      "ja": "ページが遷移しました。このキャリアは新しいURLを読み取れません。",
+      "es": "La página navegó; este operador no puede leer su nueva URL.",
+      "fr": "La page parcourue ; cet opérateur ne peut pas lire sa nouvelle URL.",
+      "de": "Die Seite wurde navigiert; Dieser Netzbetreiber kann seine neue URL nicht lesen.",
+      "ru": "Страница перемещалась; этот оператор связи не может прочитать свой новый URL-адрес.",
+      "pt": "A página navegada; esta operadora não consegue ler seu novo URL."
+    },
+    "back": {
+      "en": "Back",
+      "zh": "后退",
+      "ja": "戻る",
+      "es": "Atrás",
+      "fr": "Retour",
+      "de": "Zurück",
+      "ru": "Назад",
+      "pt": "Voltar"
+    },
+    "error.application-origin": {
+      "en": "The embedded browser cannot open the DSH application itself.",
+      "zh": "不能在嵌入浏览器中打开 DSH 应用自身。",
+      "ja": "埋め込みブラウザはDSHアプリ自体を開けません。",
+      "es": "El navegador integrado no puede abrir la aplicación DSH.",
+      "fr": "Le navigateur intégré ne peut pas ouvrir l'application DSH elle-même.",
+      "de": "Der eingebettete Browser kann die DSH-Anwendung selbst nicht öffnen.",
+      "ru": "Встроенный браузер не может открыть само приложение DSH.",
+      "pt": "O navegador incorporado não pode abrir o aplicativo DSH sozinho."
+    },
+    "error.credentials": {
+      "en": "Addresses cannot contain a username or password.",
+      "zh": "地址不能包含用户名或密码。",
+      "ja": "アドレスにユーザー名やパスワードを含めることはできません。",
+      "es": "Las direcciones no pueden contener un nombre de usuario o contraseña.",
+      "fr": "Les adresses ne peuvent pas contenir de nom d'utilisateur ou de mot de passe.",
+      "de": "Adressen dürfen weder einen Benutzernamen noch ein Passwort enthalten.",
+      "ru": "Адреса не могут содержать имя пользователя или пароль.",
+      "pt": "Os endereços não podem conter um nome de usuário ou senha."
+    },
+    "error.empty": {
+      "en": "Enter an address.",
+      "zh": "请输入地址。",
+      "ja": "アドレスを入力してください。",
+      "es": "Introduzca una dirección.",
+      "fr": "Entrez une adresse.",
+      "de": "Geben Sie eine Adresse ein.",
+      "ru": "Введите адрес.",
+      "pt": "Insira um endereço."
+    },
+    "error.invalid": {
+      "en": "That address is invalid or too long.",
+      "zh": "这个地址无效或过长。",
+      "ja": "アドレスが無効か、長すぎます。",
+      "es": "Esa dirección no es válida o es demasiado larga.",
+      "fr": "Cette adresse n'est pas valide ou est trop longue.",
+      "de": "Diese Adresse ist ungültig oder zu lang.",
+      "ru": "Этот адрес недействителен или слишком длинный.",
+      "pt": "Esse endereço é inválido ou muito longo."
+    },
+    "error.protocol": {
+      "en": "Only HTTP and HTTPS addresses are supported; use Document Preview for local files.",
+      "zh": "只支持 HTTP 和 HTTPS 地址；本地文件请使用文档预览。",
+      "ja": "サポートされるのはHTTPとHTTPSのアドレスのみです。ローカルファイルにはドキュメントプレビューを使用してください。",
+      "es": "Sólo se admiten las direcciones HTTP y HTTPS; utilice la vista previa del documento para archivos locales.",
+      "fr": "Seules les adresses HTTP et HTTPS sont prises en charge ; utilisez l'aperçu du document pour les fichiers locaux.",
+      "de": "Es werden nur die Adressen HTTP und HTTPS unterstützt. Verwenden Sie die Dokumentvorschau für lokale Dateien.",
+      "ru": "Поддерживаются только адреса HTTP и HTTPS; используйте предварительный просмотр документа для локальных файлов.",
+      "pt": "Somente endereços HTTP e HTTPS são suportados; use a visualização do documento para arquivos locais."
+    },
+    "external": {
+      "en": "Open in system browser",
+      "zh": "在系统浏览器中打开",
+      "ja": "システムブラウザで開く",
+      "es": "Abrir en el navegador del sistema",
+      "fr": "Ouvrir dans le navigateur système",
+      "de": "Im Systembrowser öffnen",
+      "ru": "Открыть в системном браузере",
+      "pt": "Abrir no navegador do sistema"
+    },
+    "forward": {
+      "en": "Forward",
+      "zh": "前进",
+      "ja": "進む",
+      "es": "Adelante",
+      "fr": "En avant",
+      "de": "Vorwärts",
+      "ru": "Вперед",
+      "pt": "Avançar"
+    },
+    "go": {
+      "en": "Go",
+      "zh": "前往",
+      "ja": "移動",
+      "es": "ir",
+      "fr": "Allez",
+      "de": "Geh",
+      "ru": "Иди",
+      "pt": "Vá"
+    },
+    "guide.description": {
+      "en": "Browse web pages",
+      "zh": "浏览网页",
+      "ja": "Webページを閲覧",
+      "es": "Navegar por páginas web",
+      "fr": "Parcourir les pages Web",
+      "de": "Durchsuchen Sie Webseiten",
+      "ru": "Просмотр веб-страниц",
+      "pt": "Navegar em páginas da web"
+    },
+    "guide.title": {
+      "en": "Browser",
+      "zh": "浏览器",
+      "ja": "ブラウザ",
+      "es": "Navegador",
+      "fr": "Navigateur",
+      "de": "Browser",
+      "ru": "Браузер",
+      "pt": "Navegador"
+    },
+    "load.failed": {
+      "en": "The page could not load; reload or open it in the system browser.",
+      "zh": "页面加载失败；请刷新重试或在系统浏览器中打开。",
+      "ja": "ページを読み込めませんでした。再読み込みするか、システムブラウザで開いてください。",
+      "es": "La página no se pudo cargar; recargarlo o abrirlo en el navegador del sistema.",
+      "fr": "La page n'a pas pu se charger ; rechargez-le ou ouvrez-le dans le navigateur système.",
+      "de": "Die Seite konnte nicht geladen werden; neu laden oder im Systembrowser öffnen.",
+      "ru": "Страница не может загрузиться; перезагрузите или откройте его в системном браузере.",
+      "pt": "A página não pôde carregar; recarregue ou abra-o no navegador do sistema."
+    },
+    "load.failed.detail": {
+      "en": "Page load failed ({code}): {description}",
+      "zh": "页面加载失败 ({code}): {description}",
+      "ja": "ページの読み込みに失敗しました（{code}）: {description}",
+      "es": "Error al cargar la página ({code}): {description}",
+      "fr": "Échec du chargement de la page ({code}) : {description}",
+      "de": "Laden der Seite fehlgeschlagen ({code}): {description}",
+      "ru": "Ошибка загрузки страницы ({code}): {description}",
+      "pt": "Falha no carregamento da página ({code}): {description}"
+    },
+    "loading": {
+      "en": "Opening…",
+      "zh": "正在打开…",
+      "ja": "開いています…",
+      "es": "Abriendo…",
+      "fr": "Ouverture…",
+      "de": "Eröffnung…",
+      "ru": "Открытие…",
+      "pt": "Abrindo…"
+    },
+    "reload": {
+      "en": "Reload",
+      "zh": "刷新",
+      "ja": "再読み込み",
+      "es": "recargar",
+      "fr": "Recharger",
+      "de": "Neu laden",
+      "ru": "Перезагрузить",
+      "pt": "Recarregar"
+    },
+    "restore.action": {
+      "en": "Restore page",
+      "zh": "恢复页面",
+      "ja": "ページを復元",
+      "es": "Restaurar página",
+      "fr": "Page de restauration",
+      "de": "Seite wiederherstellen",
+      "ru": "Восстановить страницу",
+      "pt": "Restaurar página"
+    },
+    "restore.previous": {
+      "en": "Previously opened",
+      "zh": "上次打开",
+      "ja": "前回開いたページ",
+      "es": "Abierto previamente",
+      "fr": "Déjà ouvert",
+      "de": "Zuvor geöffnet",
+      "ru": "Ранее открыто",
+      "pt": "Aberto anteriormente"
+    },
+    "sandbox.disable": {
+      "en": "Disable sandbox restrictions",
+      "zh": "关闭沙箱限制",
+      "ja": "サンドボックス制限を無効化",
+      "es": "Deshabilitar restricciones de zona de pruebas",
+      "fr": "Désactiver les restrictions du bac à sable",
+      "de": "Sandbox-Einschränkungen deaktivieren",
+      "ru": "Отключить ограничения песочницы",
+      "pt": "Desativar restrições de sandbox"
+    },
+    "sandbox.enable": {
+      "en": "Restore sandbox restrictions",
+      "zh": "恢复沙箱限制",
+      "ja": "サンドボックス制限を復元",
+      "es": "Restaurar restricciones de zona de pruebas",
+      "fr": "Restaurer les restrictions du bac à sable",
+      "de": "Sandbox-Einschränkungen wiederherstellen",
+      "ru": "Восстановить ограничения песочницы",
+      "pt": "Restaurar restrições de sandbox"
+    },
+    "sandbox.warning": {
+      "en": "Sandbox restrictions are disabled; the page can navigate the top-level app and use downloads, modal dialogs, and input locks.",
+      "zh": "沙箱限制已关闭；页面可以导航顶层应用，并使用下载、模态对话框与输入锁定。",
+      "ja": "サンドボックス制限が無効です。ページはトップレベルのアプリを遷移し、ダウンロード、モーダルダイアログ、入力ロックを使用できます。",
+      "es": "Las restricciones de la zona de pruebas están deshabilitadas; la página puede navegar por la aplicación de nivel superior y usar descargas, cuadros de diálogo modales y bloqueos de entrada.",
+      "fr": "Les restrictions du bac à sable sont désactivées ; la page peut naviguer dans l'application de niveau supérieur et utiliser les téléchargements, les boîtes de dialogue modales et les verrous de saisie.",
+      "de": "Sandbox-Einschränkungen sind deaktiviert; Die Seite kann durch die App der obersten Ebene navigieren und Downloads, modale Dialoge und Eingabesperren verwenden.",
+      "ru": "Ограничения песочницы отключены; страница может перемещаться по приложению верхнего уровня и использовать загрузки, модальные диалоговые окна и блокировки ввода.",
+      "pt": "As restrições do sandbox estão desativadas; a página pode navegar no aplicativo de nível superior e usar downloads, caixas de diálogo modais e bloqueios de entrada."
+    },
+    "shortcut.noSession": {
+      "en": "Open a session first",
+      "zh": "请先打开一个会话",
+      "ja": "先にセッションを開いてください",
+      "es": "Primero abra una sesión",
+      "fr": "Ouvrir d'abord une session",
+      "de": "Öffnen Sie zunächst eine Sitzung",
+      "ru": "Сначала откройте сеанс",
+      "pt": "Abra uma sessão primeiro"
+    },
+    "start": {
+      "en": "Enter an HTTP(S) address to start browsing",
+      "zh": "输入 HTTP(S) 地址开始浏览",
+      "ja": "HTTP(S)アドレスを入力して閲覧を開始",
+      "es": "Ingrese una dirección HTTP(S) para comenzar a navegar",
+      "fr": "Entrez une adresse HTTP(S) pour commencer la navigation",
+      "de": "Geben Sie eine HTTP(S)-Adresse ein, um mit dem Surfen zu beginnen",
+      "ru": "Введите адрес HTTP(S), чтобы начать просмотр.",
+      "pt": "Insira um endereço HTTP(S) para começar a navegar"
+    },
+    "type.label": {
+      "en": "Browser",
+      "zh": "浏览器",
+      "ja": "ブラウザ",
+      "es": "Navegador",
+      "fr": "Navigateur",
+      "de": "Browser",
+      "ru": "Браузер",
+      "pt": "Navegador"
+    }
+  },
+  "sidebarFiles": {
+    "autoRefresh": {
+      "en": "Auto refresh",
+      "zh": "自动刷新",
+      "ja": "自動更新",
+      "es": "Actualización automática",
+      "fr": "Actualisation automatique",
+      "de": "Automatische Aktualisierung",
+      "ru": "Автоматическое обновление",
+      "pt": "Atualização automática"
+    },
+    "autoRefresh.disable": {
+      "en": "Disable auto refresh",
+      "zh": "关闭自动刷新",
+      "ja": "自動更新を無効にする",
+      "es": "Deshabilitar la actualización automática",
+      "fr": "Désactiver l'actualisation automatique",
+      "de": "Deaktivieren Sie die automatische Aktualisierung",
+      "ru": "Отключить автоматическое обновление",
+      "pt": "Desativar atualização automática"
+    },
+    "autoRefresh.enable": {
+      "en": "Enable auto refresh",
+      "zh": "开启自动刷新",
+      "ja": "自動更新を有効にする",
+      "es": "Habilitar actualización automática",
+      "fr": "Activer l'actualisation automatique",
+      "de": "Aktivieren Sie die automatische Aktualisierung",
+      "ru": "Включить автоматическое обновление",
+      "pt": "Ativar atualização automática"
+    },
+    "empty": {
+      "en": "Empty directory",
+      "zh": "空目录",
+      "ja": "空のディレクトリ",
+      "es": "Directorio vacío",
+      "fr": "Répertoire vide",
+      "de": "Leeres Verzeichnis",
+      "ru": "Пустой каталог",
+      "pt": "Diretório vazio"
+    },
+    "emptyHidden": {
+      "en": "Hidden entries are not shown",
+      "zh": "隐藏项未显示",
+      "ja": "隠し項目は表示されていません",
+      "es": "Las entradas ocultas no se muestran",
+      "fr": "Les entrées masquées ne sont pas affichées",
+      "de": "Versteckte Einträge werden nicht angezeigt",
+      "ru": "Скрытые записи не показаны",
+      "pt": "Entradas ocultas não são mostradas"
+    },
+    "entry.noViewer": {
+      "en": "No viewer can open this file.",
+      "zh": "没有可以打开此文件的查看器。",
+      "ja": "このファイルを開けるビューアーがありません。",
+      "es": "Ningún visor puede abrir este archivo.",
+      "fr": "Aucune visionneuse ne peut ouvrir ce fichier.",
+      "de": "Kein Viewer kann diese Datei öffnen.",
+      "ru": "Нет средства просмотра, которое может открыть этот файл.",
+      "pt": "Nenhum visualizador pode abrir este arquivo."
+    },
+    "entry.other": {
+      "en": "Not a file or a directory, so it cannot be opened.",
+      "zh": "这不是文件或目录，没法打开。",
+      "ja": "ファイルでもディレクトリでもないため、開けません。",
+      "es": "No es un archivo ni un directorio, por lo que no se puede abrir.",
+      "fr": "Il ne s'agit pas d'un fichier ou d'un répertoire, il ne peut donc pas être ouvert.",
+      "de": "Keine Datei oder kein Verzeichnis, daher kann sie nicht geöffnet werden.",
+      "ru": "Это не файл и не каталог, поэтому его нельзя открыть.",
+      "pt": "Não é um arquivo ou diretório, portanto não pode ser aberto."
+    },
+    "error.notDirectory": {
+      "en": "That is not a directory.",
+      "zh": "这不是一个目录。",
+      "ja": "それはディレクトリではありません。",
+      "es": "Eso no es un directorio.",
+      "fr": "Ce n'est pas un répertoire.",
+      "de": "Das ist kein Verzeichnis.",
+      "ru": "Это не каталог.",
+      "pt": "Isso não é um diretório."
+    },
+    "error.notFound": {
+      "en": "That directory is gone. It may have been moved or deleted.",
+      "zh": "这个目录不在了。可能已被移动或删除。",
+      "ja": "そのディレクトリは存在しません。移動または削除された可能性があります。",
+      "es": "Ese directorio desapareció. Es posible que se haya movido o eliminado.",
+      "fr": "Ce répertoire a disparu. Il a peut-être été déplacé ou supprimé.",
+      "de": "Dieses Verzeichnis ist weg. Möglicherweise wurde es verschoben oder gelöscht.",
+      "ru": "Этот каталог исчез. Возможно, оно было перемещено или удалено.",
+      "pt": "Esse diretório desapareceu. Pode ter sido movido ou excluído."
+    },
+    "error.outsideWorkspace": {
+      "en": "That directory is outside the workspace, so the sidebar will not read it.",
+      "zh": "这个目录在工作区之外，侧栏不会读取它。",
+      "ja": "そのディレクトリはワークスペース外のため、サイドバーでは読み取りません。",
+      "es": "Ese directorio está fuera del espacio de trabajo, por lo que la barra lateral no lo leerá.",
+      "fr": "Ce répertoire se trouve en dehors de l’espace de travail, donc la barre latérale ne le lira pas.",
+      "de": "Dieses Verzeichnis liegt außerhalb des Arbeitsbereichs und wird daher von der Seitenleiste nicht gelesen.",
+      "ru": "Этот каталог находится за пределами рабочей области, поэтому боковая панель его не читает.",
+      "pt": "Esse diretório está fora da área de trabalho, portanto a barra lateral não o lerá."
+    },
+    "error.unavailable": {
+      "en": "Read failed: {message}",
+      "zh": "读取失败：{message}",
+      "ja": "読み取りに失敗しました: {message}",
+      "es": "Error de lectura: {message}",
+      "fr": "Échec de lecture : {message}",
+      "de": "Lesen fehlgeschlagen: {message}",
+      "ru": "Не удалось прочитать: {message}.",
+      "pt": "Falha na leitura: {message}"
+    },
+    "guide.description": {
+      "en": "Browse files in this session's workspace",
+      "zh": "浏览会话工作区的文件",
+      "ja": "このセッションのワークスペース内のファイルを参照",
+      "es": "Explorar archivos en el espacio de trabajo de esta sesión",
+      "fr": "Parcourir les fichiers dans l'espace de travail de cette session",
+      "de": "Durchsuchen Sie die Dateien im Arbeitsbereich dieser Sitzung",
+      "ru": "Просмотр файлов в рабочей области этого сеанса",
+      "pt": "Procure arquivos no espaço de trabalho desta sessão"
+    },
+    "guide.title": {
+      "en": "Workspace files",
+      "zh": "工作区文件",
+      "ja": "ワークスペースのファイル",
+      "es": "Archivos de espacio de trabajo",
+      "fr": "Fichiers de l'espace de travail",
+      "de": "Arbeitsbereichsdateien",
+      "ru": "Файлы рабочей области",
+      "pt": "Arquivos do espaço de trabalho"
+    },
+    "loading": {
+      "en": "Reading…",
+      "zh": "正在读取…",
+      "ja": "読み取り中…",
+      "es": "Leyendo…",
+      "fr": "Lecture…",
+      "de": "Lesen…",
+      "ru": "Чтение…",
+      "pt": "Lendo…"
+    },
+    "navigator.hide": {
+      "en": "Hide file tree",
+      "zh": "隐藏文件树",
+      "ja": "ファイルツリーを非表示",
+      "es": "Ocultar árbol de archivos",
+      "fr": "Masquer l'arborescence des fichiers",
+      "de": "Dateibaum ausblenden",
+      "ru": "Скрыть дерево файлов",
+      "pt": "Ocultar árvore de arquivos"
+    },
+    "navigator.resize": {
+      "en": "Resize file tree",
+      "zh": "调整文件树宽度",
+      "ja": "ファイルツリーの幅を調整",
+      "es": "Cambiar el ancho del árbol de archivos",
+      "fr": "Redimensionner l'arborescence des fichiers",
+      "de": "Breite des Dateibaums ändern",
+      "ru": "Изменить ширину дерева файлов",
+      "pt": "Redimensionar árvore de arquivos"
+    },
+    "navigator.show": {
+      "en": "Show file tree",
+      "zh": "显示文件树",
+      "ja": "ファイルツリーを表示",
+      "es": "Mostrar árbol de archivos",
+      "fr": "Afficher l'arborescence des fichiers",
+      "de": "Dateibaum anzeigen",
+      "ru": "Показать дерево файлов",
+      "pt": "Mostrar árvore de arquivos"
+    },
+    "noWorkspace": {
+      "en": "This session has no workspace directory.",
+      "zh": "这个会话没有工作区目录。",
+      "ja": "このセッションにはワークスペースディレクトリがありません。",
+      "es": "Esta sesión no tiene ningún directorio de espacio de trabajo.",
+      "fr": "Cette session n'a pas de répertoire d'espace de travail.",
+      "de": "Diese Sitzung hat kein Arbeitsbereichsverzeichnis.",
+      "ru": "В этом сеансе нет каталога рабочей области.",
+      "pt": "Esta sessão não possui diretório de espaço de trabalho."
+    },
+    "reload": {
+      "en": "Reload",
+      "zh": "重新读取",
+      "ja": "再読み込み",
+      "es": "Recargar",
+      "fr": "Recharger",
+      "de": "Neu laden",
+      "ru": "Перезагрузить",
+      "pt": "Recarregar"
+    },
+    "search.clear": {
+      "en": "Clear search",
+      "zh": "清空搜索",
+      "ja": "検索をクリア",
+      "es": "Borrar búsqueda",
+      "fr": "Effacer la recherche",
+      "de": "Suche löschen",
+      "ru": "Очистить поиск",
+      "pt": "Limpar pesquisa"
+    },
+    "search.empty": {
+      "en": "No matches",
+      "zh": "没有匹配项",
+      "ja": "一致する項目はありません",
+      "es": "Sin coincidencias",
+      "fr": "Aucune correspondance",
+      "de": "Keine Treffer",
+      "ru": "Совпадений нет",
+      "pt": "Nenhuma correspondência"
+    },
+    "search.emptyHint.all": {
+      "en": "Hidden entries, excluded files and directories, and those ignored by ignore files such as .gitignore, are not shown.",
+      "zh": "隐藏项、排除的文件和目录，以及被忽略文件（如 .gitignore）忽略的文件和目录不会显示。",
+      "ja": "隠し項目、除外したファイルとディレクトリ、および .gitignore などの無視ファイルで無視された項目は表示されません。",
+      "es": "No se muestran las entradas ocultas, los archivos y directorios excluidos ni los ignorados por archivos de exclusión como .gitignore.",
+      "fr": "Les entrées masquées, les fichiers et répertoires exclus et ceux ignorés par des fichiers d’exclusion comme .gitignore ne sont pas affichés.",
+      "de": "Versteckte Einträge, ausgeschlossene sowie von Ignore-Dateien wie .gitignore ignorierte Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Скрытые записи, исключённые файлы и каталоги, а также игнорируемые файлами исключений (например, .gitignore), не показываются.",
+      "pt": "Entradas ocultas, arquivos e diretórios excluídos e os ignorados por arquivos de exclusão como .gitignore não são mostrados."
+    },
+    "search.emptyHint.both": {
+      "en": "Hidden entries and excluded files and directories are not shown.",
+      "zh": "隐藏项以及排除的文件和目录不会显示。",
+      "ja": "隠し項目と、除外したファイルとディレクトリは表示されません。",
+      "es": "No se muestran las entradas ocultas ni los archivos y directorios excluidos.",
+      "fr": "Les entrées masquées et les fichiers et répertoires exclus ne sont pas affichés.",
+      "de": "Versteckte Einträge sowie ausgeschlossene Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Скрытые записи, а также исключённые файлы и каталоги не показываются.",
+      "pt": "Entradas ocultas e arquivos e diretórios excluídos não são mostrados."
+    },
+    "search.emptyHint.excluded": {
+      "en": "Excluded files and directories are not shown.",
+      "zh": "排除的文件和目录不会显示。",
+      "ja": "除外したファイルとディレクトリは表示されません。",
+      "es": "No se muestran los archivos ni los directorios excluidos.",
+      "fr": "Les fichiers et répertoires exclus ne sont pas affichés.",
+      "de": "Ausgeschlossene Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Исключённые файлы и каталоги не показываются.",
+      "pt": "Arquivos e diretórios excluídos não são mostrados."
+    },
+    "search.emptyHint.excludedIgnored": {
+      "en": "Excluded files and directories, and those ignored by ignore files such as .gitignore, are not shown.",
+      "zh": "排除的文件和目录，以及被忽略文件（如 .gitignore）忽略的文件和目录不会显示。",
+      "ja": "除外したファイルとディレクトリ、および .gitignore などの無視ファイルで無視された項目は表示されません。",
+      "es": "No se muestran los archivos ni los directorios excluidos o ignorados por archivos de exclusión como .gitignore.",
+      "fr": "Les fichiers et répertoires exclus ou ignorés par des fichiers d’exclusion comme .gitignore ne sont pas affichés.",
+      "de": "Ausgeschlossene sowie von Ignore-Dateien wie .gitignore ignorierte Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Исключённые файлы и каталоги, а также игнорируемые файлами исключений (например, .gitignore), не показываются.",
+      "pt": "Arquivos e diretórios excluídos ou ignorados por arquivos de exclusão como .gitignore não são mostrados."
+    },
+    "search.emptyHint.hidden": {
+      "en": "Hidden entries are not shown.",
+      "zh": "隐藏项不会显示。",
+      "ja": "隠し項目は表示されません。",
+      "es": "No se muestran las entradas ocultas.",
+      "fr": "Les entrées masquées ne sont pas affichées.",
+      "de": "Versteckte Einträge werden nicht angezeigt.",
+      "ru": "Скрытые записи не показываются.",
+      "pt": "Entradas ocultas não são mostradas."
+    },
+    "search.emptyHint.hiddenIgnored": {
+      "en": "Hidden entries, and files and directories ignored by ignore files such as .gitignore, are not shown.",
+      "zh": "隐藏项，以及被忽略文件（如 .gitignore）忽略的文件和目录不会显示。",
+      "ja": "隠し項目と、.gitignore などの無視ファイルで無視されたファイルとディレクトリは表示されません。",
+      "es": "No se muestran las entradas ocultas ni los archivos y directorios que ignoran los archivos de exclusión como .gitignore.",
+      "fr": "Les entrées masquées et les fichiers et répertoires ignorés par des fichiers d’exclusion comme .gitignore ne sont pas affichés.",
+      "de": "Versteckte Einträge sowie von Ignore-Dateien wie .gitignore ignorierte Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Скрытые записи, а также файлы и каталоги, игнорируемые файлами исключений (например, .gitignore), не показываются.",
+      "pt": "Entradas ocultas e arquivos e diretórios ignorados por arquivos de exclusão como .gitignore não são mostrados."
+    },
+    "search.emptyHint.ignored": {
+      "en": "Files and directories ignored by ignore files such as .gitignore are not shown.",
+      "zh": "被忽略文件（如 .gitignore）忽略的文件和目录不会显示。",
+      "ja": ".gitignore などの無視ファイルで無視されたファイルとディレクトリは表示されません。",
+      "es": "No se muestran los archivos ni los directorios que ignoran los archivos de exclusión como .gitignore.",
+      "fr": "Les fichiers et répertoires ignorés par des fichiers d’exclusion comme .gitignore ne sont pas affichés.",
+      "de": "Von Ignore-Dateien wie .gitignore ignorierte Dateien und Verzeichnisse werden nicht angezeigt.",
+      "ru": "Файлы и каталоги, игнорируемые файлами исключений (например, .gitignore), не показываются.",
+      "pt": "Arquivos e diretórios ignorados por arquivos de exclusão como .gitignore não são mostrados."
+    },
+    "search.emptyHint.label": {
+      "en": "Why there are no matches",
+      "zh": "为什么没有匹配项",
+      "ja": "一致する項目がない理由",
+      "es": "Por qué no hay coincidencias",
+      "fr": "Pourquoi aucune correspondance",
+      "de": "Warum es keine Treffer gibt",
+      "ru": "Почему нет совпадений",
+      "pt": "Por que não há correspondências"
+    },
+    "search.failed": {
+      "en": "Search failed: {message}",
+      "zh": "搜索失败：{message}",
+      "ja": "検索に失敗しました: {message}",
+      "es": "Error de búsqueda: {message}",
+      "fr": "Échec de la recherche : {message}",
+      "de": "Suche fehlgeschlagen: {message}",
+      "ru": "Не удалось выполнить поиск: {message}",
+      "pt": "Falha na pesquisa: {message}"
+    },
+    "search.incomplete": {
+      "en": "The search passed its file limit, or some directories could not be read, so results may be incomplete.",
+      "zh": "文件数超过搜索上限，或部分目录未能读取，因此结果可能不完整。",
+      "ja": "ファイル数が検索上限を超えたか、一部のディレクトリを読み取れなかったため、結果が不完全な可能性があります。",
+      "es": "La búsqueda superó su límite de archivos o no se pudieron leer algunos directorios, por lo que los resultados pueden estar incompletos.",
+      "fr": "La recherche a dépassé sa limite de fichiers, ou certains répertoires n’ont pas pu être lus, les résultats peuvent donc être incomplets.",
+      "de": "Die Suche hat ihr Dateilimit überschritten oder einige Verzeichnisse konnten nicht gelesen werden, daher sind die Ergebnisse möglicherweise unvollständig.",
+      "ru": "Поиск превысил лимит файлов или часть каталогов не удалось прочитать, поэтому результаты могут быть неполными.",
+      "pt": "A pesquisa ultrapassou seu limite de arquivos ou alguns diretórios não puderam ser lidos, então os resultados podem estar incompletos."
+    },
+    "search.placeholder": {
+      "en": "Search files",
+      "zh": "搜索文件",
+      "ja": "ファイルを検索",
+      "es": "Buscar archivos",
+      "fr": "Rechercher des fichiers",
+      "de": "Dateien suchen",
+      "ru": "Поиск файлов",
+      "pt": "Pesquisar arquivos"
+    },
+    "search.results": {
+      "en": "Results: {count}",
+      "zh": "{count} 个结果",
+      "ja": "結果: {count} 件",
+      "es": "Resultados: {count}",
+      "fr": "Résultats : {count}",
+      "de": "Ergebnisse: {count}",
+      "ru": "Результаты: {count}",
+      "pt": "Resultados: {count}"
+    },
+    "search.retry": {
+      "en": "Retry",
+      "zh": "重试",
+      "ja": "再試行",
+      "es": "Reintentar",
+      "fr": "Réessayer",
+      "de": "Erneut versuchen",
+      "ru": "Повторить",
+      "pt": "Tentar novamente"
+    },
+    "search.settings": {
+      "en": "Search settings",
+      "zh": "搜索设置",
+      "ja": "検索設定",
+      "es": "Configuración de búsqueda",
+      "fr": "Paramètres de recherche",
+      "de": "Sucheinstellungen",
+      "ru": "Настройки поиска",
+      "pt": "Configurações de pesquisa"
+    },
+    "search.showHidden": {
+      "en": "Show hidden entries",
+      "zh": "显示隐藏项",
+      "ja": "隠し項目を表示",
+      "es": "Mostrar entradas ocultas",
+      "fr": "Afficher les entrées masquées",
+      "de": "Versteckte Einträge anzeigen",
+      "ru": "Показывать скрытые записи",
+      "pt": "Mostrar entradas ocultas"
+    },
+    "search.truncated": {
+      "en": "Showing only the first {count} results. Narrow the search to see the rest.",
+      "zh": "只显示前 {count} 个结果，请缩小搜索范围。",
+      "ja": "最初の {count} 件のみ表示しています。検索範囲を絞り込んでください。",
+      "es": "Solo se muestran los primeros {count} resultados. Acote la búsqueda para ver el resto.",
+      "fr": "Seuls les {count} premiers résultats sont affichés. Affinez la recherche pour voir les autres.",
+      "de": "Nur die ersten {count} Ergebnisse werden angezeigt. Grenzen Sie die Suche ein, um weitere zu sehen.",
+      "ru": "Показаны только первые {count} результатов. Уточните запрос, чтобы увидеть остальные.",
+      "pt": "Mostrando apenas os primeiros {count} resultados. Refine a pesquisa para ver o restante."
+    },
+    "settings.add": {
+      "en": "Add file or directory",
+      "zh": "添加文件或目录",
+      "ja": "ファイルまたはディレクトリを追加",
+      "es": "Añadir archivo o directorio",
+      "fr": "Ajouter un fichier ou un répertoire",
+      "de": "Datei oder Verzeichnis hinzufügen",
+      "ru": "Добавить файл или каталог",
+      "pt": "Adicionar arquivo ou diretório"
+    },
+    "settings.close": {
+      "en": "Close",
+      "zh": "关闭",
+      "ja": "閉じる",
+      "es": "Cerrar",
+      "fr": "Fermer",
+      "de": "Schließen",
+      "ru": "Закрыть",
+      "pt": "Fechar"
+    },
+    "settings.description": {
+      "en": "Only affects search results, not the file tree.",
+      "zh": "只影响搜索结果，不影响文件树。",
+      "ja": "検索結果にのみ適用され、ファイルツリーには影響しません。",
+      "es": "Solo afecta a los resultados de búsqueda, no al árbol de archivos.",
+      "fr": "Concerne uniquement les résultats de recherche, pas l’arborescence des fichiers.",
+      "de": "Wirkt sich nur auf Suchergebnisse aus, nicht auf den Dateibaum.",
+      "ru": "Влияет только на результаты поиска, не на дерево файлов.",
+      "pt": "Afeta apenas os resultados da pesquisa, não a árvore de arquivos."
+    },
+    "settings.invalid.absolute": {
+      "en": "Use a path relative to the workspace.",
+      "zh": "请使用相对于工作区的路径。",
+      "ja": "ワークスペースからの相対パスを使用してください。",
+      "es": "Use una ruta relativa al espacio de trabajo.",
+      "fr": "Utilisez un chemin relatif à l’espace de travail.",
+      "de": "Verwenden Sie einen Pfad relativ zum Arbeitsbereich.",
+      "ru": "Укажите путь относительно рабочей области.",
+      "pt": "Use um caminho relativo ao espaço de trabalho."
+    },
+    "settings.invalid.empty": {
+      "en": "Enter a name or relative path.",
+      "zh": "请输入名称或相对路径。",
+      "ja": "名前または相対パスを入力してください。",
+      "es": "Introduzca un nombre o una ruta relativa.",
+      "fr": "Saisissez un nom ou un chemin relatif.",
+      "de": "Geben Sie einen Namen oder relativen Pfad ein.",
+      "ru": "Введите имя или относительный путь.",
+      "pt": "Digite um nome ou um caminho relativo."
+    },
+    "settings.invalid.glob": {
+      "en": "The path cannot contain wildcards * ? [ ] { } !.",
+      "zh": "路径不能包含通配符 * ? [ ] { } !。",
+      "ja": "パスにワイルドカード * ? [ ] { } ! は使用できません。",
+      "es": "La ruta no puede contener comodines * ? [ ] { } !.",
+      "fr": "Le chemin ne peut pas contenir les caractères génériques * ? [ ] { } !.",
+      "de": "Der Pfad darf keine Platzhalter * ? [ ] { } ! enthalten.",
+      "ru": "Путь не может содержать подстановочные знаки * ? [ ] { } !.",
+      "pt": "O caminho não pode conter curingas * ? [ ] { } !."
+    },
+    "settings.invalid.nul": {
+      "en": "The path cannot contain a NUL character.",
+      "zh": "路径不能包含 NUL 字符。",
+      "ja": "パスに NUL 文字は使用できません。",
+      "es": "La ruta no puede contener el carácter NUL.",
+      "fr": "Le chemin ne peut pas contenir de caractère NUL.",
+      "de": "Der Pfad darf kein NUL-Zeichen enthalten.",
+      "ru": "Путь не может содержать символ NUL.",
+      "pt": "O caminho não pode conter o caractere NUL."
+    },
+    "settings.invalid.parent": {
+      "en": "The path cannot contain . or .. segments.",
+      "zh": "路径不能包含 . 或 .. 段。",
+      "ja": "パスに . や .. のセグメントは使用できません。",
+      "es": "La ruta no puede contener segmentos «.» ni «..».",
+      "fr": "Le chemin ne peut pas contenir de segments « . » ou « .. ».",
+      "de": "Der Pfad darf keine Segmente . oder .. enthalten.",
+      "ru": "Путь не может содержать сегменты «.» или «..».",
+      "pt": "O caminho não pode conter segmentos “.” ou “..”."
+    },
+    "settings.remove": {
+      "en": "Remove {path}",
+      "zh": "删除 {path}",
+      "ja": "{path} を削除",
+      "es": "Eliminar {path}",
+      "fr": "Supprimer {path}",
+      "de": "{path} entfernen",
+      "ru": "Удалить {path}",
+      "pt": "Remover {path}"
+    },
+    "settings.respectGitignore": {
+      "en": "Respect ignore files (.gitignore, etc.)",
+      "zh": "尊重忽略文件（.gitignore 等）",
+      "ja": "無視ファイル（.gitignore など）に従う",
+      "es": "Respetar archivos de exclusión (.gitignore, etc.)",
+      "fr": "Respecter les fichiers d’exclusion (.gitignore, etc.)",
+      "de": "Ignore-Dateien beachten (.gitignore usw.)",
+      "ru": "Учитывать файлы исключений (.gitignore и др.)",
+      "pt": "Respeitar arquivos de exclusão (.gitignore etc.)"
+    },
+    "settings.restore": {
+      "en": "Restore default list",
+      "zh": "还原默认列表",
+      "ja": "既定のリストに戻す",
+      "es": "Restaurar la lista predeterminada",
+      "fr": "Restaurer la liste par défaut",
+      "de": "Standardliste wiederherstellen",
+      "ru": "Восстановить список по умолчанию",
+      "pt": "Restaurar a lista padrão"
+    },
+    "settings.title": {
+      "en": "Excluded files and directories",
+      "zh": "排除的文件和目录",
+      "ja": "除外するファイルとディレクトリ",
+      "es": "Archivos y directorios excluidos",
+      "fr": "Fichiers et répertoires exclus",
+      "de": "Ausgeschlossene Dateien und Verzeichnisse",
+      "ru": "Исключённые файлы и каталоги",
+      "pt": "Arquivos e diretórios excluídos"
+    },
+    "settings.toggle": {
+      "en": "Exclude {path}",
+      "zh": "排除 {path}",
+      "ja": "{path} を除外",
+      "es": "Excluir {path}",
+      "fr": "Exclure {path}",
+      "de": "{path} ausschließen",
+      "ru": "Исключить {path}",
+      "pt": "Excluir {path}"
+    },
+    "shortcut.noSession": {
+      "en": "Select a session first",
+      "zh": "请先选择会话",
+      "ja": "先にセッションを選択してください",
+      "es": "Seleccione una sesión primero",
+      "fr": "Sélectionnez d'abord une session",
+      "de": "Wählen Sie zunächst eine Sitzung aus",
+      "ru": "Сначала выберите сеанс",
+      "pt": "Selecione uma sessão primeiro"
+    },
+    "truncated": {
+      "en": "Too many entries, showing only some of them.",
+      "zh": "条目太多，只显示了一部分。",
+      "ja": "エントリが多すぎるため、一部のみ表示しています。",
+      "es": "Demasiadas entradas y solo se muestran algunas de ellas.",
+      "fr": "Trop d'entrées, n'en affichant que certaines.",
+      "de": "Zu viele Einträge, es werden nur einige davon angezeigt.",
+      "ru": "Слишком много записей, показаны только некоторые из них.",
+      "pt": "Muitas entradas, mostrando apenas algumas delas."
+    },
+    "type.label": {
+      "en": "Files",
+      "zh": "文件",
+      "ja": "ファイル",
+      "es": "Archivos",
+      "fr": "Fichiers",
+      "de": "Dateien",
+      "ru": "Файлы",
+      "pt": "Arquivos"
+    }
+  },
+  "sidebarRight": {
+    "chrome.collapse": {
+      "en": "Collapse sidebar",
+      "zh": "收起侧边栏",
+      "ja": "サイドバーを折りたたむ",
+      "es": "Contraer barra lateral",
+      "fr": "Réduire la barre latérale",
+      "de": "Seitenleiste einklappen",
+      "ru": "Свернуть боковую панель",
+      "pt": "Recolher barra lateral"
+    },
+    "chrome.collapseAria": {
+      "en": "Collapse right sidebar",
+      "zh": "收起右侧边栏",
+      "ja": "右サイドバーを折りたたむ",
+      "es": "Contraer barra lateral derecha",
+      "fr": "Réduire la barre latérale droite",
+      "de": "Rechte Seitenleiste einklappen",
+      "ru": "Свернуть правую боковую панель",
+      "pt": "Recolher barra lateral direita"
+    },
+    "chrome.exitFullscreen": {
+      "en": "Exit fullscreen",
+      "zh": "退出全屏",
+      "ja": "全画面を終了",
+      "es": "Salir de pantalla completa",
+      "fr": "Quitter le plein écran",
+      "de": "Beenden Sie den Vollbildmodus",
+      "ru": "Выйти из полноэкранного режима",
+      "pt": "Sair da tela cheia"
+    },
+    "chrome.expand": {
+      "en": "Open sidebar",
+      "zh": "打开侧边栏",
+      "ja": "サイドバーを開く",
+      "es": "Abrir barra lateral",
+      "fr": "Ouvrir la barre latérale",
+      "de": "Seitenleiste öffnen",
+      "ru": "Открыть боковую панель",
+      "pt": "Abrir barra lateral"
+    },
+    "chrome.expandAria": {
+      "en": "Open right sidebar",
+      "zh": "打开右侧边栏",
+      "ja": "右サイドバーを開く",
+      "es": "Abrir barra lateral derecha",
+      "fr": "Ouvrir la barre latérale droite",
+      "de": "Rechte Seitenleiste öffnen",
+      "ru": "Открыть правую боковую панель",
+      "pt": "Abrir barra lateral direita"
+    },
+    "chrome.toFullscreen": {
+      "en": "Fullscreen",
+      "zh": "全屏",
+      "ja": "全画面",
+      "es": "Pantalla completa",
+      "fr": "Plein écran",
+      "de": "Vollbild",
+      "ru": "Полноэкранный режим",
+      "pt": "Tela cheia"
+    },
+    "command.budget": {
+      "en": "Two panes is the limit",
+      "zh": "已达两格上限",
+      "ja": "ペインは2つまでです",
+      "es": "Dos paneles es el límite",
+      "fr": "Deux panneaux sont la limite",
+      "de": "Zwei Scheiben sind die Grenze",
+      "ru": "Две панели — это предел",
+      "pt": "Dois painéis é o limite"
+    },
+    "command.close": {
+      "en": "Close current page or window",
+      "zh": "关闭当前页面／窗口",
+      "ja": "現在のページまたはウィンドウを閉じる",
+      "es": "Cerrar la página o ventana actual",
+      "fr": "Fermer la page ou la fenêtre actuelle",
+      "de": "Aktuelle Seite oder Fenster schließen",
+      "ru": "Закрыть текущую страницу или окно",
+      "pt": "Fechar a página ou janela atual"
+    },
+    "command.collapsed": {
+      "en": "Expand the right sidebar first",
+      "zh": "请先展开右侧栏",
+      "ja": "先に右サイドバーを展開してください",
+      "es": "Expande primero la barra lateral derecha",
+      "fr": "Développez d'abord la barre latérale droite",
+      "de": "Erweitern Sie zunächst die rechte Seitenleiste",
+      "ru": "Сначала разверните правую боковую панель",
+      "pt": "Expanda a barra lateral direita primeiro"
+    },
+    "command.empty": {
+      "en": "Open a page first",
+      "zh": "请先打开页面",
+      "ja": "先にページを開いてください",
+      "es": "Abra una página primero",
+      "fr": "Ouvrir d'abord une page",
+      "de": "Öffnen Sie zunächst eine Seite",
+      "ru": "Сначала откройте страницу",
+      "pt": "Abra uma página primeiro"
+    },
+    "command.float": {
+      "en": "This action is unavailable in a floating panel",
+      "zh": "浮动面板不支持此操作",
+      "ja": "この操作はフローティングパネルでは使用できません",
+      "es": "Esta acción no está disponible en un panel flotante",
+      "fr": "Cette action n'est pas disponible dans un panneau flottant",
+      "de": "Diese Aktion ist in einem schwebenden Panel nicht verfügbar",
+      "ru": "Это действие недоступно на плавающей панели.",
+      "pt": "Esta ação não está disponível em um painel flutuante"
+    },
+    "command.fullscreen": {
+      "en": "Toggle panel fullscreen",
+      "zh": "面板全屏／退出全屏",
+      "ja": "パネルの全画面表示を切り替え",
+      "es": "Alternar panel de pantalla completa",
+      "fr": "Basculer le panneau en plein écran",
+      "de": "Panel-Vollbild umschalten",
+      "ru": "Переключить панель в полноэкранный режим",
+      "pt": "Alternar painel para tela cheia"
+    },
+    "command.noFocus": {
+      "en": "Focus a right sidebar pane first",
+      "zh": "请先聚焦右侧面板",
+      "ja": "先に右サイドバーのペインにフォーカスしてください",
+      "es": "Enfoque primero un panel de la barra lateral derecha",
+      "fr": "Concentrer d'abord un volet de la barre latérale droite",
+      "de": "Fokussieren Sie zuerst einen rechten Seitenleistenbereich",
+      "ru": "Сначала сфокусируйтесь на правой боковой панели",
+      "pt": "Foque primeiro um painel da barra lateral direita"
+    },
+    "command.noRefresh": {
+      "en": "This page cannot be refreshed",
+      "zh": "当前页面不支持刷新",
+      "ja": "このページは更新できません",
+      "es": "Esta página no se puede actualizar",
+      "fr": "Cette page ne peut pas être actualisée",
+      "de": "Diese Seite kann nicht aktualisiert werden",
+      "ru": "Эту страницу невозможно обновить",
+      "pt": "Esta página não pode ser atualizada"
+    },
+    "command.noSession": {
+      "en": "Select a session first",
+      "zh": "请先选择会话",
+      "ja": "先にセッションを選択してください",
+      "es": "Seleccione una sesión primero",
+      "fr": "Sélectionnez d'abord une session",
+      "de": "Wählen Sie zunächst eine Sitzung aus",
+      "ru": "Сначала выберите сеанс",
+      "pt": "Selecione uma sessão primeiro"
+    },
+    "command.refresh": {
+      "en": "Refresh current page",
+      "zh": "刷新当前页面",
+      "ja": "現在のページを更新",
+      "es": "Actualizar la página actual",
+      "fr": "Actualiser la page actuelle",
+      "de": "Aktuelle Seite aktualisieren",
+      "ru": "Обновить текущую страницу",
+      "pt": "Atualizar página atual"
+    },
+    "command.stale": {
+      "en": "The page changed; focus it again",
+      "zh": "页面已切换，请重新聚焦",
+      "ja": "ページが変更されました。再度フォーカスしてください",
+      "es": "La página cambió; enfocarlo de nuevo",
+      "fr": "La page a changé ; concentre-le à nouveau",
+      "de": "Die Seite hat sich geändert; Konzentrieren Sie es erneut",
+      "ru": "Страница изменилась; сосредоточься еще раз",
+      "pt": "A página mudou; concentre-se novamente"
+    },
+    "command.toggle": {
+      "en": "Toggle right sidebar",
+      "zh": "展开／收起右侧栏",
+      "ja": "右サイドバーを切り替え",
+      "es": "Alternar barra lateral derecha",
+      "fr": "Basculer la barre latérale droite",
+      "de": "Rechte Seitenleiste umschalten",
+      "ru": "Переключить правую боковую панель",
+      "pt": "Alternar barra lateral direita"
+    },
+    "command.width": {
+      "en": "Not enough width to split, widen the sidebar",
+      "zh": "栏宽不足，拖宽侧边栏后再分栏",
+      "ja": "分割するのに十分な幅がありません。サイドバーを広げてください",
+      "es": "No hay suficiente ancho para dividir, ampliar la barra lateral",
+      "fr": "Pas assez de largeur pour diviser, élargir la barre latérale",
+      "de": "Die Breite reicht nicht aus, um die Seitenleiste zu teilen. Verbreitern Sie die Seitenleiste",
+      "ru": "Недостаточно ширины для разделения, расширьте боковую панель",
+      "pt": "Largura insuficiente para dividir. Amplie a barra lateral"
+    },
+    "dock.addTab": {
+      "en": "New tab",
+      "zh": "新标签页",
+      "ja": "新しいタブ",
+      "es": "Nueva pestaña",
+      "fr": "Nouvel onglet",
+      "de": "Neuer Tab",
+      "ru": "Новая вкладка",
+      "pt": "Nova guia"
+    },
+    "dock.closeFloat": {
+      "en": "Close",
+      "zh": "关闭",
+      "ja": "閉じる",
+      "es": "Cerrar",
+      "fr": "Fermer",
+      "de": "Schließen",
+      "ru": "Закрыть",
+      "pt": "Fechar"
+    },
+    "dock.closeTab": {
+      "en": "Close",
+      "zh": "关闭",
+      "ja": "閉じる",
+      "es": "Cerrar",
+      "fr": "Fermer",
+      "de": "Schließen",
+      "ru": "Закрыть",
+      "pt": "Fechar"
+    },
+    "dock.dockFloat": {
+      "en": "Send back to the sidebar",
+      "zh": "收回到侧边栏",
+      "ja": "サイドバーに戻す",
+      "es": "Enviar de vuelta a la barra lateral",
+      "fr": "Renvoyer à la barre latérale",
+      "de": "Zurück zur Seitenleiste senden",
+      "ru": "Отправить обратно на боковую панель",
+      "pt": "Enviar de volta para a barra lateral"
+    },
+    "dock.drop.bottom": {
+      "en": "Add bottom split",
+      "zh": "下分栏",
+      "ja": "下に分割を追加",
+      "es": "Agregar división inferior",
+      "fr": "Ajouter une division inférieure",
+      "de": "Untere Teilung hinzufügen",
+      "ru": "Добавить нижний разрез",
+      "pt": "Adicionar divisão inferior"
+    },
+    "dock.drop.center": {
+      "en": "Move here",
+      "zh": "移到这里",
+      "ja": "ここに移動",
+      "es": "Muévete aquí",
+      "fr": "Déplacez-vous ici",
+      "de": "Bewegen Sie sich hierher",
+      "ru": "Переместитесь сюда",
+      "pt": "Mova-se aqui"
+    },
+    "dock.drop.left": {
+      "en": "Add left split",
+      "zh": "左分栏",
+      "ja": "左に分割を追加",
+      "es": "Agregar división izquierda",
+      "fr": "Ajouter une division à gauche",
+      "de": "Linke Teilung hinzufügen",
+      "ru": "Добавить левый сплит",
+      "pt": "Adicionar divisão à esquerda"
+    },
+    "dock.drop.right": {
+      "en": "Add right split",
+      "zh": "右分栏",
+      "ja": "右に分割を追加",
+      "es": "Agregar división a la derecha",
+      "fr": "Ajouter une division à droite",
+      "de": "Rechte Teilung hinzufügen",
+      "ru": "Добавить правое разделение",
+      "pt": "Adicionar divisão à direita"
+    },
+    "dock.drop.top": {
+      "en": "Add top split",
+      "zh": "上分栏",
+      "ja": "上に分割を追加",
+      "es": "Agregar división superior",
+      "fr": "Ajouter une division supérieure",
+      "de": "Oberen Split hinzufügen",
+      "ru": "Добавить верхнее разделение",
+      "pt": "Adicionar divisão superior"
+    },
+    "dock.emptyPane": {
+      "en": "Empty pane",
+      "zh": "空面板",
+      "ja": "空のペイン",
+      "es": "Panel vacío",
+      "fr": "Volet vide",
+      "de": "Leerer Bereich",
+      "ru": "Пустая панель",
+      "pt": "Painel vazio"
+    },
+    "dock.splitPane": {
+      "en": "Split",
+      "zh": "分栏",
+      "ja": "分割",
+      "es": "dividir",
+      "fr": "Diviser",
+      "de": "Geteilt",
+      "ru": "Сплит",
+      "pt": "Dividir"
+    },
+    "dock.splitPaneDisabled": {
+      "en": "Two panes is the limit",
+      "zh": "已达两格上限",
+      "ja": "ペインは2つまでです",
+      "es": "Dos paneles es el límite",
+      "fr": "Deux panneaux sont la limite",
+      "de": "Zwei Scheiben sind die Grenze",
+      "ru": "Две панели — это предел",
+      "pt": "Dois painéis é o limite"
+    },
+    "dock.splitPaneNarrow": {
+      "en": "Not enough width to split, widen the sidebar",
+      "zh": "栏宽不足，拖宽侧边栏后再分栏",
+      "ja": "分割するのに十分な幅がありません。サイドバーを広げてください",
+      "es": "No hay suficiente ancho para dividir, ampliar la barra lateral",
+      "fr": "Pas assez de largeur pour diviser, élargir la barre latérale",
+      "de": "Die Breite reicht nicht aus, um die Seitenleiste zu teilen. Verbreitern Sie die Seitenleiste",
+      "ru": "Недостаточно ширины для разделения, расширьте боковую панель",
+      "pt": "Largura insuficiente para dividir. Amplie a barra lateral"
+    },
+    "menu.close": {
+      "en": "Close",
+      "zh": "关闭",
+      "ja": "閉じる",
+      "es": "Cerrar",
+      "fr": "Fermer",
+      "de": "Schließen",
+      "ru": "Закрыть",
+      "pt": "Fechar"
+    },
+    "menu.closeOthers": {
+      "en": "Close Other Tabs",
+      "zh": "关闭其他标签页",
+      "ja": "他のタブを閉じる",
+      "es": "Cerrar otras pestañas",
+      "fr": "Fermer les autres onglets",
+      "de": "Andere Tabs schließen",
+      "ru": "Закрыть другие вкладки",
+      "pt": "Fechar outras abas"
+    },
+    "menu.closeRight": {
+      "en": "Close Tabs to the Right",
+      "zh": "关闭右侧标签页",
+      "ja": "右側のタブを閉じる",
+      "es": "Cerrar pestañas a la derecha",
+      "fr": "Fermer les onglets à droite",
+      "de": "Tabs rechts schließen",
+      "ru": "Закрыть вкладки справа",
+      "pt": "Fechar abas à direita"
+    },
+    "tab.guide.more": {
+      "en": "More tools",
+      "zh": "更多工具",
+      "ja": "その他のツール",
+      "es": "Más herramientas",
+      "fr": "Plus d'outils",
+      "de": "Weitere Werkzeuge",
+      "ru": "Дополнительные инструменты",
+      "pt": "Mais ferramentas"
+    },
+    "tab.guide.title": {
+      "en": "Start",
+      "zh": "开始",
+      "ja": "開始",
+      "es": "Empezar",
+      "fr": "Commencer",
+      "de": "Starten",
+      "ru": "Старт",
+      "pt": "Começar"
+    },
+    "tab.unavailable": {
+      "en": "Nothing here can view this kind of content yet.",
+      "zh": "这类内容还没有可用的查看方式。",
+      "ja": "この種類のコンテンツを表示できるものはまだありません。",
+      "es": "Nada aquí puede ver este tipo de contenido todavía.",
+      "fr": "Rien ici ne peut encore afficher ce type de contenu.",
+      "de": "Diese Art von Inhalten kann hier noch nicht angezeigt werden.",
+      "ru": "Ничто здесь пока не может просматривать такой контент.",
+      "pt": "Nada aqui pode visualizar esse tipo de conteúdo ainda."
+    }
+  },
+  "sidebarTerminal": {
+    "attachmentEnded": {
+      "en": "The terminal connection ended. Reconnect to continue.",
+      "zh": "终端连接已结束，请重新连接。",
+      "ja": "ターミナル接続が終了しました。続行するには再接続してください。",
+      "es": "La conexión del terminal terminó. Vuelva a conectarse para continuar.",
+      "fr": "La connexion du terminal est terminée. Reconnectez-vous pour continuer.",
+      "de": "Die Terminalverbindung wurde beendet. Stellen Sie die Verbindung wieder her, um fortzufahren.",
+      "ru": "Терминальное соединение завершилось. Подключитесь повторно, чтобы продолжить.",
+      "pt": "A conexão do terminal terminou. Reconecte para continuar."
+    },
+    "badge.agent": {
+      "en": "Agent",
+      "zh": "Agent",
+      "ja": "エージェント",
+      "es": "Agente",
+      "fr": "Agent",
+      "de": "Agent",
+      "ru": "Агент",
+      "pt": "Agente"
+    },
+    "badge.agentHint": {
+      "en": "Opened by the agent. Typing here takes over; the agent can then only read it.",
+      "zh": "由 Agent 打开。你一输入就由你接管，Agent 之后只能读取。",
+      "ja": "エージェントが開きました。ここで入力すると操作を引き継ぎ、以後エージェントは読み取りのみ可能になります。",
+      "es": "Abierto por el agente. Al escribir aquí toma el control; después el agente solo podrá leerlo.",
+      "fr": "Ouvert par l’agent. Saisir du texte ici vous en donne le contrôle ; l’agent ne peut ensuite que le lire.",
+      "de": "Vom Agenten geöffnet. Wenn Sie hier tippen, übernehmen Sie die Kontrolle; der Agent kann es danach nur noch lesen.",
+      "ru": "Открыт агентом. Если вы начнёте вводить здесь, управление перейдёт к вам; после этого агент сможет только читать его.",
+      "pt": "Aberto pelo agente. Digitar aqui assume o controle; depois o agente só poderá lê-lo."
+    },
+    "badge.readOnlyHint": {
+      "en": "Commands run in the agent's read-only sandbox, including commands you type here.",
+      "zh": "命令在 Agent 的只读沙箱里运行，包括你在这里输入的命令。",
+      "ja": "コマンドはエージェントの読み取り専用サンドボックスで実行されます（ここで入力したコマンドも含みます）。",
+      "es": "Los comandos se ejecutan en el sandbox de solo lectura del agente, incluidos los que escriba aquí.",
+      "fr": "Les commandes s’exécutent dans le sandbox en lecture seule de l’agent, y compris celles que vous saisissez ici.",
+      "de": "Befehle laufen in der schreibgeschützten Sandbox des Agenten, auch Befehle, die Sie hier eingeben.",
+      "ru": "Команды выполняются в песочнице агента только для чтения, включая команды, которые вы вводите здесь.",
+      "pt": "Os comandos são executados no sandbox somente leitura do agente, incluindo os que você digitar aqui."
+    },
+    "badge.sandbox": {
+      "en": "Sandbox",
+      "zh": "沙箱",
+      "ja": "サンドボックス",
+      "es": "Sandbox",
+      "fr": "Sandbox",
+      "de": "Sandbox",
+      "ru": "Песочница",
+      "pt": "Sandbox"
+    },
+    "badge.workspaceWriteHint": {
+      "en": "Commands run in the agent's workspace sandbox, including commands you type here.",
+      "zh": "命令在 Agent 的工作区沙箱里运行，包括你在这里输入的命令。",
+      "ja": "コマンドはエージェントのワークスペースサンドボックスで実行されます（ここで入力したコマンドも含みます）。",
+      "es": "Los comandos se ejecutan en el sandbox del espacio de trabajo del agente, incluidos los que escriba aquí.",
+      "fr": "Les commandes s’exécutent dans le sandbox de l’espace de travail de l’agent, y compris celles que vous saisissez ici.",
+      "de": "Befehle laufen in der Arbeitsbereich-Sandbox des Agenten, auch Befehle, die Sie hier eingeben.",
+      "ru": "Команды выполняются в песочнице рабочей области агента, включая команды, которые вы вводите здесь.",
+      "pt": "Os comandos são executados no sandbox do espaço de trabalho do agente, incluindo os que você digitar aqui."
+    },
+    "cleanupFailed": {
+      "en": "Terminal “{title}” could not be ended: {message}",
+      "zh": "终端「{title}」未能结束：{message}",
+      "ja": "ターミナル「{title}」を終了できませんでした: {message}",
+      "es": "No se pudo finalizar el terminal “{title}”: {message}",
+      "fr": "Le terminal « {title} » n'a pas pu être terminé : {message}",
+      "de": "Terminal „{title}“ konnte nicht beendet werden: {message}",
+      "ru": "Терминал «{title}» не удалось завершить: {message}",
+      "pt": "O terminal “{title}” não pôde ser finalizado: {message}"
+    },
+    "closed": {
+      "en": "Terminal closed.",
+      "zh": "终端已关闭。",
+      "ja": "ターミナルが閉じられました。",
+      "es": "Terminal cerrada.",
+      "fr": "Borne fermée.",
+      "de": "Terminal geschlossen.",
+      "ru": "Терминал закрыт.",
+      "pt": "Terminal fechado."
+    },
+    "connecting": {
+      "en": "Connecting…",
+      "zh": "正在连接…",
+      "ja": "接続中…",
+      "es": "Conectando…",
+      "fr": "Connexion…",
+      "de": "Verbinden…",
+      "ru": "Подключение…",
+      "pt": "Conectando…"
+    },
+    "control": {
+      "en": "Take control",
+      "zh": "接管输入",
+      "ja": "制御を取得",
+      "es": "toma el control",
+      "fr": "Prenez le contrôle",
+      "de": "Übernehmen Sie die Kontrolle",
+      "ru": "Возьмите под свой контроль",
+      "pt": "Assuma o controle"
+    },
+    "creating": {
+      "en": "Starting…",
+      "zh": "正在启动…",
+      "ja": "起動中…",
+      "es": "Empezando…",
+      "fr": "Commencer…",
+      "de": "Beginnend mit …",
+      "ru": "Начало…",
+      "pt": "Começando…"
+    },
+    "description": {
+      "en": "Run commands in the Session workspace",
+      "zh": "在会话工作区运行命令",
+      "ja": "セッションのワークスペースでコマンドを実行",
+      "es": "Ejecutar comandos en el espacio de trabajo de sesión",
+      "fr": "Exécuter des commandes dans l’espace de travail de la session",
+      "de": "Führen Sie Befehle im Sitzungsarbeitsbereich aus",
+      "ru": "Запуск команд в рабочей области сеанса",
+      "pt": "Execute comandos no espaço de trabalho Sessão"
+    },
+    "disconnected": {
+      "en": "Disconnected.",
+      "zh": "连接已断开。",
+      "ja": "切断されました。",
+      "es": "Desconectado.",
+      "fr": "Déconnecté.",
+      "de": "Nicht verbunden.",
+      "ru": "Отключено.",
+      "pt": "Desconectado."
+    },
+    "exited": {
+      "en": "Process exited ({code})",
+      "zh": "进程已退出（{code}）",
+      "ja": "プロセスが終了しました（{code}）",
+      "es": "Proceso cerrado ({code})",
+      "fr": "Processus terminé ({code})",
+      "de": "Prozess beendet ({code})",
+      "ru": "Процесс завершен ({code})",
+      "pt": "Processo encerrado ({code})"
+    },
+    "failed": {
+      "en": "Terminal error: {message}",
+      "zh": "终端错误：{message}",
+      "ja": "ターミナルエラー: {message}",
+      "es": "Error de terminal: {message}",
+      "fr": "Erreur de terminal : {message}",
+      "de": "Terminalfehler: {message}",
+      "ru": "Ошибка терминала: {message}",
+      "pt": "Erro de terminal: {message}"
+    },
+    "inputFull": {
+      "en": "The input buffer is full. Reconnect and try again.",
+      "zh": "输入缓冲区已满，请重新连接后重试。",
+      "ja": "入力バッファがいっぱいです。再接続して再試行してください。",
+      "es": "El búfer de entrada está lleno. Vuelve a conectarte y vuelve a intentarlo.",
+      "fr": "Le tampon d'entrée est plein. Reconnectez-vous et réessayez.",
+      "de": "Der Eingabepuffer ist voll. Stellen Sie die Verbindung wieder her und versuchen Sie es erneut.",
+      "ru": "Входной буфер заполнен. Подключитесь и повторите попытку.",
+      "pt": "O buffer de entrada está cheio. Reconecte e tente novamente."
+    },
+    "invalidOutput": {
+      "en": "The terminal screen could not be received. Reconnect to recover it.",
+      "zh": "终端画面传输异常，请重新连接。",
+      "ja": "ターミナル画面を受信できませんでした。再接続して復元してください。",
+      "es": "No se pudo recibir la pantalla del terminal. Vuelva a conectarse para recuperarlo.",
+      "fr": "L'écran du terminal n'a pas pu être reçu. Reconnectez-vous pour le récupérer.",
+      "de": "Der Terminalbildschirm konnte nicht empfangen werden. Stellen Sie die Verbindung wieder her, um es wiederherzustellen.",
+      "ru": "Не удалось получить экран терминала. Повторно подключитесь, чтобы восстановить его.",
+      "pt": "A tela do terminal não pôde ser recebida. Reconecte para recuperá-lo."
+    },
+    "loading": {
+      "en": "Reading terminal environment…",
+      "zh": "正在读取终端环境…",
+      "ja": "ターミナル環境を読み込み中…",
+      "es": "Entorno de terminal de lectura...",
+      "fr": "Environnement du terminal de lecture…",
+      "de": "Terminalumgebung lesen…",
+      "ru": "Чтение среды терминала…",
+      "pt": "Lendo o ambiente do terminal…"
+    },
+    "missingTerminal": {
+      "en": "This terminal no longer exists. Open a new terminal.",
+      "zh": "此终端已不存在，请新建终端。",
+      "ja": "このターミナルはすでに存在しません。新しいターミナルを開いてください。",
+      "es": "Esta terminal ya no existe. Abra una nueva terminal.",
+      "fr": "Ce terminal n'existe plus. Ouvrez un nouveau terminal.",
+      "de": "Dieses Terminal existiert nicht mehr. Öffnen Sie ein neues Terminal.",
+      "ru": "Этого терминала больше не существует. Откройте новый терминал.",
+      "pt": "Este terminal não existe mais. Abra um novo terminal."
+    },
+    "new": {
+      "en": "New terminal",
+      "zh": "新建终端",
+      "ja": "新しいターミナル",
+      "es": "Nueva terminal",
+      "fr": "Nouvelle borne",
+      "de": "Neues Terminal",
+      "ru": "Новый терминал",
+      "pt": "Novo terminal"
+    },
+    "readonly": {
+      "en": "This view is read-only.",
+      "zh": "此页面当前只读。",
+      "ja": "このビューは読み取り専用です。",
+      "es": "Esta vista es de sólo lectura.",
+      "fr": "Cette vue est en lecture seule.",
+      "de": "Diese Ansicht ist schreibgeschützt.",
+      "ru": "Это представление доступно только для чтения.",
+      "pt": "Esta visualização é somente leitura."
+    },
+    "reconnect": {
+      "en": "Reconnect",
+      "zh": "重新连接",
+      "ja": "再接続",
+      "es": "Reconectar",
+      "fr": "Reconnecter",
+      "de": "Wieder verbinden",
+      "ru": "Восстановить соединение",
+      "pt": "Reconectar"
+    },
+    "recoveryFailed": {
+      "en": "Terminal recovery failed: {message}",
+      "zh": "恢复终端失败：{message}",
+      "ja": "ターミナルの復元に失敗しました: {message}",
+      "es": "Falló la recuperación del terminal: {message}",
+      "fr": "Échec de la récupération du terminal : {message}",
+      "de": "Terminalwiederherstellung fehlgeschlagen: {message}",
+      "ru": "Восстановление терминала не удалось: {message}",
+      "pt": "Falha na recuperação do terminal: {message}"
+    },
+    "rename": {
+      "en": "Terminal name",
+      "zh": "终端名称",
+      "ja": "ターミナル名",
+      "es": "Nombre del terminal",
+      "fr": "Nom du terminal",
+      "de": "Terminalname",
+      "ru": "Имя терминала",
+      "pt": "Nome do terminal"
+    },
+    "retry": {
+      "en": "Retry",
+      "zh": "重试",
+      "ja": "再試行",
+      "es": "Reintentar",
+      "fr": "Réessayer",
+      "de": "Erneut versuchen",
+      "ru": "Повторить",
+      "pt": "Tentar novamente"
+    },
+    "retryRecovery": {
+      "en": "Retry terminal recovery",
+      "zh": "重试恢复终端",
+      "ja": "ターミナルの復元を再試行",
+      "es": "Reintentar la recuperación del terminal",
+      "fr": "Réessayez la récupération du terminal",
+      "de": "Versuchen Sie die Terminalwiederherstellung erneut",
+      "ru": "Повторить попытку восстановления терминала",
+      "pt": "Tentar novamente a recuperação do terminal"
+    },
+    "shell": {
+      "en": "Choose shell",
+      "zh": "选择 Shell",
+      "ja": "シェルを選択",
+      "es": "Elige concha",
+      "fr": "Choisissez la coque",
+      "de": "Wählen Sie Shell",
+      "ru": "Выбрать оболочку",
+      "pt": "Escolha a concha"
+    },
+    "shellEmpty": {
+      "en": "No shells available",
+      "zh": "没有可用的 Shell",
+      "ja": "利用可能なシェルがありません",
+      "es": "No hay conchas disponibles",
+      "fr": "Aucune coquille disponible",
+      "de": "Keine Muscheln verfügbar",
+      "ru": "Нет доступных ракушек",
+      "pt": "Não há conchas disponíveis"
+    },
+    "shellLoading": {
+      "en": "Loading shells…",
+      "zh": "正在读取 Shell…",
+      "ja": "シェルを読み込み中…",
+      "es": "Cargando proyectiles…",
+      "fr": "Chargement des obus…",
+      "de": "Granaten werden geladen…",
+      "ru": "Загрузка снарядов…",
+      "pt": "Carregando conchas…"
+    },
+    "shortcut.noSession": {
+      "en": "Select a session first",
+      "zh": "请先选择会话",
+      "ja": "先にセッションを選択してください",
+      "es": "Seleccione una sesión primero",
+      "fr": "Sélectionnez d'abord une session",
+      "de": "Wählen Sie zunächst eine Sitzung aus",
+      "ru": "Сначала выберите сеанс",
+      "pt": "Selecione uma sessão primeiro"
+    },
+    "terminalLimit": {
+      "en": "The terminal limit has been reached. Close unused terminals and try again. Exited terminals also count toward the limit.",
+      "zh": "终端数量已达上限，请关闭不用的终端后重试。已退出的终端也计入数量。",
+      "ja": "ターミナルの上限に達しました。未使用のターミナルを閉じて再試行してください。終了したターミナルも上限に含まれます。",
+      "es": "Se ha alcanzado el límite terminal. Cierre los terminales no utilizados y vuelva a intentarlo. Las terminales salidas también cuentan para el límite.",
+      "fr": "La limite terminale a été atteinte. Fermez les terminaux inutilisés et réessayez. Les terminaux sortis comptent également dans la limite.",
+      "de": "Das Endlimit wurde erreicht. Schließen Sie nicht verwendete Terminals und versuchen Sie es erneut. Auch verlassene Terminals werden auf das Limit angerechnet.",
+      "ru": "Достигнут лимит терминала. Закройте неиспользуемые терминалы и повторите попытку. Вышедшие терминалы также учитываются в лимите.",
+      "pt": "O limite terminal foi atingido. Feche os terminais não utilizados e tente novamente. Os terminais encerrados também contam para o limite."
+    },
+    "title": {
+      "en": "Terminal",
+      "zh": "终端",
+      "ja": "ターミナル",
+      "es": "terminales",
+      "fr": "Borne",
+      "de": "Terminal",
+      "ru": "Терминал",
+      "pt": "Terminais"
+    },
+    "unavailable": {
+      "en": "Unavailable",
+      "zh": "不可用",
+      "ja": "利用不可",
+      "es": "No disponible",
+      "fr": "Indisponible",
+      "de": "Nicht verfügbar",
+      "ru": "Недоступно",
+      "pt": "Indisponível"
+    }
   }
 }
