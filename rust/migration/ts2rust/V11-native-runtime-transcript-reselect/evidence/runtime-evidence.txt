@@ -1,0 +1,10 @@
+Fresh binaries built from lane head:
+- dsh-gpui: 2026-11-28 10:44:06
+- dsh host: 2026-11-28 10:50:49
+
+Runtime sequence:
+1. freshboot.png: fresh native shell with the existing completed Untitled row and a blank New Session row.
+2. fresh-after-notice.png: blank New Session correctly shows the Into the Unknown hero composer.
+3. fresh-reselected.png: after selecting Untitled, the replayed user prompt and Failed turn row are visible. The composer uses the session placeholder "Message or run a task, / commands, @ files or sessions", not hero copy. The sidebar count collapses from 2 sessions to 1 session because the unselected blank session is hidden by oracle workspace visibility rules.
+
+Important control: an earlier run paired the fresh dsh-gpui binary with the stale shared-target dsh host binary from 08:30 and reselection produced an empty active transcript. Rebuilding the host binary at 10:50 made the same reselection path restore rows. This confirms that runtime verification must pair fresh GPUI and Host binaries.

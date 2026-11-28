@@ -554,9 +554,20 @@ mod tests {
 
     struct Handlers {
         outcome: ArbitrateOutcome,
+        can_submit: bool,
         submitted: Option<bool>,
         recalled: Vec<RecallDirection>,
         paste: Option<String>,
+    }
+
+    fn handlers(outcome: ArbitrateOutcome) -> Handlers {
+        Handlers {
+            outcome,
+            can_submit: true,
+            submitted: None,
+            recalled: vec![],
+            paste: None,
+        }
     }
 
     impl ComposerKeymapHandlers for Handlers {
@@ -572,7 +583,7 @@ mod tests {
             true
         }
         fn can_submit(&mut self) -> bool {
-            true
+            self.can_submit
         }
         fn submit(&mut self, accelerated: bool) {
             self.submitted = Some(accelerated);
@@ -591,12 +602,7 @@ mod tests {
     #[test]
     fn ime_enter_neither_submits_nor_breaks_lines() {
         let mut keymap = ComposerKeymap::new();
-        let mut handlers = Handlers {
-            outcome: ArbitrateOutcome::Pass,
-            submitted: None,
-            recalled: vec![],
-            paste: None,
-        };
+        let mut handlers = handlers(ArbitrateOutcome::Pass);
         let event = ComposerKeyboardEvent {
             key: "Enter".into(),
             is_composing: true,
@@ -614,12 +620,7 @@ mod tests {
     #[test]
     fn held_enter_does_not_machine_gun_sends() {
         let mut keymap = ComposerKeymap::new();
-        let mut handlers = Handlers {
-            outcome: ArbitrateOutcome::Pass,
-            submitted: None,
-            recalled: vec![],
-            paste: None,
-        };
+        let mut handlers = handlers(ArbitrateOutcome::Pass);
         let event = ComposerKeyboardEvent {
             key: "Enter".into(),
             repeat: true,
@@ -631,6 +632,123 @@ mod tests {
                 prevent_default: true
             }
         );
+        assert_eq!(handlers.submitted, None);
+    }
+
+    #[test]
+    fn composition_end_keycode229_and_shift_follow_oracle_ime_matrix() {
+        let mut keymap = ComposerKeymap::new();
+        keymap.note_composition_start();
+        keymap.note_composition_end(100);
+        let mut handlers = handlers(ArbitrateOutcome::Pass);
+        let closing = ComposerKeyboardEvent {
+            key: "Enter".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            keymap.handle_enter(&closing, 105, &mut handlers),
+            KeymapDisposition::Consumed {
+                prevent_default: false
+            }
+        );
+        assert_eq!(handlers.submitted, None);
+        let legacy = ComposerKeyboardEvent {
+            key: "Enter".into(),
+            key_code: 229,
+            ..Default::default()
+        };
+        keymap.handle_enter(&legacy, 120, &mut handlers);
+        assert_eq!(handlers.submitted, None);
+        keymap.handle_enter(&closing, 120, &mut handlers);
+        assert_eq!(handlers.submitted, Some(false));
+
+        let shifted = ComposerKeyboardEvent {
+            key: "Enter".into(),
+            shift: true,
+            is_composing: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            keymap.handle_enter(&shifted, 120, &mut handlers),
+            KeymapDisposition::Pass
+        );
+    }
+
+    #[test]
+    fn enter_menu_arbitration_precedes_submission_and_modifiers_select_acceleration() {
+        let mut keymap = ComposerKeymap::new();
+        for outcome in [
+            ArbitrateOutcome::Consumed,
+            ArbitrateOutcome::PickHighlighted,
+        ] {
+            let mut handlers = handlers(outcome);
+            keymap.handle_enter(&ComposerKeyboardEvent::key("Enter"), 0, &mut handlers);
+            assert_eq!(handlers.submitted, None);
+        }
+
+        let mut handlers = handlers(ArbitrateOutcome::Pass);
+        for (ctrl, meta, accelerated) in [
+            (true, false, true),
+            (false, true, true),
+            (false, false, false),
+        ] {
+            handlers.submitted = None;
+            let event = ComposerKeyboardEvent {
+                key: "Enter".into(),
+                ctrl,
+                meta,
+                ..Default::default()
+            };
+            assert_eq!(
+                keymap.handle_enter(&event, 0, &mut handlers),
+                KeymapDisposition::Consumed {
+                    prevent_default: true
+                }
+            );
+            assert_eq!(handlers.submitted, Some(accelerated));
+        }
+
+        handlers.can_submit = false;
+        handlers.submitted = None;
+        keymap.handle_enter(&ComposerKeyboardEvent::key("Enter"), 0, &mut handlers);
+        assert_eq!(handlers.submitted, None);
+    }
+
+    #[test]
+    fn conflicting_enter_modifiers_are_application_shortcut_pass_throughs() {
+        let mut keymap = ComposerKeymap::new();
+        let mut handlers = handlers(ArbitrateOutcome::Pass);
+        for event in [
+            ComposerKeyboardEvent {
+                key: "Enter".into(),
+                alt: true,
+                ..Default::default()
+            },
+            ComposerKeyboardEvent {
+                key: "Enter".into(),
+                alt_graph: true,
+                ..Default::default()
+            },
+            ComposerKeyboardEvent {
+                key: "Enter".into(),
+                ctrl: true,
+                meta: true,
+                ..Default::default()
+            },
+            ComposerKeyboardEvent {
+                key: "Enter".into(),
+                shift: true,
+                ctrl: true,
+                ..Default::default()
+            },
+        ] {
+            assert_eq!(
+                keymap.handle_enter(&event, 0, &mut handlers),
+                KeymapDisposition::Consumed {
+                    prevent_default: false
+                }
+            );
+        }
         assert_eq!(handlers.submitted, None);
     }
 }
