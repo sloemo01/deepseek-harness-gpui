@@ -377,6 +377,16 @@ impl Drop for SessionRuntimeOwner {
     }
 }
 
+/// A `recentViews` reference releases itself when the shell evicts or replaces it.
+/// Keeping this as a wrapper makes every removal path release exactly once.
+struct RetainedRecentSession(SessionReference);
+
+impl Drop for RetainedRecentSession {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
 /// Composer projections retained in typed scalar form. Copying only these
 /// fixed-size wire views keeps projection residency independent of the rest of
 /// the Session projection store (inbox, catalogs, and other variable-size keys).
@@ -411,6 +421,41 @@ struct WorkspaceSessionHint {
     session_id: api::SessionId,
     workspace_id: String,
     path: String,
+}
+
+/// Composer placeholder posture. `Hero` is only the new/blank-session home
+/// posture; any evidence that the active conversation already exists uses the
+/// ordinary session prompt even if transcript replay is still catching up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum ComposerPlaceholderMode {
+    #[default]
+    Hero,
+    Session,
+}
+
+fn composer_placeholder_mode(
+    session_present: bool,
+    live_session_blank: Option<bool>,
+    live_open_state: Option<api::OpenState>,
+    selected_session_blank: Option<bool>,
+    transcript_has_rows: bool,
+) -> ComposerPlaceholderMode {
+    if transcript_has_rows
+        || live_session_blank == Some(false)
+        || selected_session_blank == Some(false)
+    {
+        return ComposerPlaceholderMode::Session;
+    }
+    if !session_present
+        || selected_session_blank == Some(true)
+        || (live_session_blank == Some(true) && live_open_state == Some(api::OpenState::Open))
+    {
+        ComposerPlaceholderMode::Hero
+    } else {
+        // An existing Session whose blankness is still unknown is settling,
+        // not a hero. The oracle keeps hero copy out of that loading state.
+        ComposerPlaceholderMode::Session
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -572,6 +617,14 @@ struct ChatRuntime {
     session_control: Option<remote::NativeSessionControl>,
     workspace_subscription: Option<workspace_api::WorkspaceSubscription>,
     active_session_id: Option<api::SessionId>,
+    /// Catalog/creation evidence for whether the selected Session is blank.
+    /// Live Session state takes precedence once installed; this bridges the
+    /// selection before its binding finishes opening.
+    active_session_blank: Option<bool>,
+    /// The latest nonblank Session left by the main view. Retaining it before
+    /// the old main reference drops closes the zero-reference reopen race;
+    /// keeping only the latest left Session bounds native resident history.
+    recent_session_view: Option<(api::SessionId, RetainedRecentSession)>,
     running_turn_start_ms: Option<i64>,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
@@ -740,6 +793,36 @@ async fn submit_composer_prompt(
         .await
 }
 
+fn retain_recent_session_view(
+    sessions: &Arc<ClientSessions>,
+    workspaces: Option<&Arc<ClientWorkspaceModel>>,
+    session_id: &api::SessionId,
+) -> Option<RetainedRecentSession> {
+    let listed_nonblank = sessions
+        .list_snapshot()
+        .by_id
+        .get(session_id)
+        .is_some_and(|summary| !summary.blank);
+    let archived = workspaces.is_some_and(|workspaces| {
+        workspaces
+            .snapshot()
+            .archived_session_ids
+            .iter()
+            .any(|archived| archived == session_id.as_str())
+    });
+    if !listed_nonblank || archived {
+        return None;
+    }
+    let target = sessions
+        .subagent_address(session_id)
+        .map(SessionTarget::Subagent)
+        .unwrap_or_else(|| SessionTarget::Session(session_id.clone()));
+    sessions
+        .retain(target, "recentViews", vec![], None, None)
+        .ok()
+        .map(RetainedRecentSession)
+}
+
 fn install_session_runtime(
     runtime_entity: Entity<ChatRuntime>,
     sessions: std::sync::Arc<ClientSessions>,
@@ -766,12 +849,31 @@ fn install_session_runtime(
     let generation = entity.update(cx, |runtime, cx| {
         let generation = runtime.session_generation.wrapping_add(1);
         runtime.session_generation = generation;
+        let previous_session = runtime.active_session_id.clone();
+        if previous_session.as_ref() != Some(&session_id) {
+            // One bounded native recent view: evict the prior holder (or drop
+            // the current target's helper reference because mainView owns it now).
+            runtime.recent_session_view = None;
+            runtime.recent_session_view = previous_session.and_then(|previous| {
+                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+                    .map(|reference| (previous, reference))
+            });
+        }
         if let Some(previous) = runtime.session_runtime.take() {
             drop(previous);
         }
         runtime.session_runtime =
             Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
         runtime.active_session_id = Some(session_id.clone());
+        runtime.active_session_blank = if workspace_hint.is_some() {
+            Some(true)
+        } else {
+            sessions
+                .list_snapshot()
+                .by_id
+                .get(&session_id)
+                .map(|summary| summary.blank)
+        };
         runtime.session = None;
         runtime.sessions = Some(sessions.clone());
         runtime.terminals = Some(terminals.clone());
@@ -988,6 +1090,11 @@ fn ui_session_list(
                 })
                 .unwrap_or_default();
             let mut retained_by = summary.retained_by.clone();
+            // The shell has one main selection even while controller retention
+            // publication is converging through a selection handoff. Rebuild
+            // that invariant deterministically: HashMap iteration must never
+            // choose a stale main row and hide the current blank Session.
+            retained_by.remove("mainView");
             if current_session == Some(id) {
                 retained_by.insert("mainView".into(), 1);
             }
@@ -2812,6 +2919,7 @@ struct HarnessShell {
     right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
+    composer_placeholder_mode: ComposerPlaceholderMode,
     composer_submitting: bool,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
@@ -4025,6 +4133,7 @@ impl HarnessShell {
             right_strip_scrolls: HashMap::new(),
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            composer_placeholder_mode: ComposerPlaceholderMode::Hero,
             composer_submitting: false,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
@@ -7834,6 +7943,7 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         if clear_previous_draft {
+            self.composer_placeholder_mode = ComposerPlaceholderMode::Hero;
             self.composer.update(cx, |input, cx| {
                 input.set_draft(Draft::new(""), cx);
                 input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.hero"), cx);
@@ -9024,6 +9134,7 @@ impl HarnessShell {
             let _ = this.update(cx, |this, cx| {
                 this.composer_submitting = false;
                 if admitted && this.composer.read(cx).draft().text() == draft_text {
+                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
                     composer.update(cx, |input, cx| {
                         input.set_draft(Draft::new(""), cx);
                         input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
@@ -13830,6 +13941,9 @@ impl HarnessShell {
             compaction_session,
             session_connected,
             session_present,
+            live_session_blank,
+            live_open_state,
+            selected_session_blank,
         ) = {
             let runtime_state = self.runtime.read(cx);
             (
@@ -13846,11 +13960,37 @@ impl HarnessShell {
                 runtime_state.active_session_id.clone(),
                 runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
                 runtime_state.active_session_id.is_some(),
+                runtime_state
+                    .session
+                    .as_ref()
+                    .map(|session| session.snapshot().blank),
+                runtime_state
+                    .session
+                    .as_ref()
+                    .map(|session| session.snapshot().open_state),
+                runtime_state.active_session_blank,
             )
         };
         let workflow_nodes = self.central_engine.view_nodes("chat");
         let blank =
             snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
+        let desired_placeholder_mode = composer_placeholder_mode(
+            session_present,
+            live_session_blank,
+            live_open_state,
+            selected_session_blank,
+            !snapshot.rows.is_empty(),
+        );
+        if self.composer_placeholder_mode != desired_placeholder_mode {
+            self.composer_placeholder_mode = desired_placeholder_mode;
+            let key = match desired_placeholder_mode {
+                ComposerPlaceholderMode::Hero => "placeholder.hero",
+                ComposerPlaceholderMode::Session => "placeholder.default",
+            };
+            self.composer.update(cx, |input, cx| {
+                input.set_placeholder(cx.t(ns::CONVERSATION, key), cx)
+            });
+        }
         let agent_preset_session = self.sync_agent_preset_current_session(cx);
         let seat_state = Self::agent_preset_seat_view_state(
             &self.agent_preset_seat_controller.store().snapshot(),
@@ -15883,6 +16023,62 @@ mod tests {
         );
     }
 
+    #[test]
+    fn session_list_projection_keeps_current_blank_visible_with_completed_same_title_row() {
+        let completed_id = api::SessionId::new("session-completed");
+        let blank_id = api::SessionId::new("session-blank");
+        let mut completed = session_summary("session-completed", Some("/workspace-a"));
+        completed.retained_by.insert("mainView".to_owned(), 1);
+        let mut blank = session_summary("session-blank", Some("/workspace-a"));
+        blank.blank = true;
+        // Recency alone would put the completed row first; the current blank
+        // placeholder still pins ahead of it exactly as the oracle tree does.
+        completed.updated_at = 200;
+        blank.updated_at = 100;
+        let list = session_list(vec![completed, blank]);
+
+        let projected = ui_session_list(&list, Some(&blank_id));
+
+        assert_eq!(
+            projected.main_session_id(),
+            Some(&"session-blank".to_owned())
+        );
+        assert!(
+            !projected
+                .by_id
+                .get(completed_id.as_str())
+                .expect("completed row")
+                .main_view_retained()
+        );
+        let workspaces = vec![ui_workspace_model::WorkspaceView {
+            workspace_id: "workspace-a".to_owned(),
+            path: "/workspace-a".to_owned(),
+            title: "default-workspace".to_owned(),
+            created_at: "2026-01-01T00:00:00Z".to_owned(),
+            session_ids: vec!["session-completed".to_owned(), "session-blank".to_owned()],
+        }];
+        let groups = dsh_client_ui_workspace::units::u163a::tree::derive_groups(
+            &projected,
+            &workspaces,
+            &dsh_client_ui_workspace::units::u163a::tree::SessionRowState::default(),
+            &ui_workspace_model::SessionStatuses::new(),
+            &dsh_client_ui_workspace::units::u163a::tree::TreeView {
+                expanded_groups: vec!["workspace-a".to_owned()],
+                ungrouped_order: None,
+            },
+        );
+        assert_eq!(groups[0].session_count, 2);
+        let rows = groups[0]
+            .sessions
+            .iter()
+            .map(|row| (row.id.as_str(), row.blank))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            rows,
+            vec![("session-blank", true), ("session-completed", false)]
+        );
+    }
+
     fn unsupported_remote<T>() -> api::RemoteResult<T> {
         Err(api::RemoteFailure::internal("unsupported test remote"))
     }
@@ -16085,6 +16281,117 @@ mod tests {
             }]
         );
         assert!(session.snapshot().prompt_attempted);
+    }
+
+    #[tokio::test]
+    async fn recent_view_retention_survives_main_reference_release() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        let sessions = ClientSessions::new(api::SessionRemotes {
+            session: namespace,
+            subagents: Arc::new(UnusedSubagents),
+            commands: Arc::new(UnusedCommands),
+            event_streams: Arc::new(UnusedEventStreams),
+        });
+        let session_id = api::SessionId::new("session-a");
+        sessions.handle_session_added(api::SessionSummary {
+            agent_available: true,
+            format_status: None,
+            session_id: session_id.clone(),
+            updated_at: 1,
+            running: false,
+            blank: false,
+            parent_session_id: None,
+            origin: None,
+            cwd: Some("/workspace-a".to_owned()),
+            projections: None,
+        });
+        let main = sessions
+            .retain(
+                SessionTarget::Session(session_id.clone()),
+                "mainView",
+                vec!["conversation".to_owned()],
+                Some(true),
+                None,
+            )
+            .expect("main reference is retained");
+        let recent = retain_recent_session_view(&sessions, None, &session_id)
+            .expect("nonblank Session receives a recent-view reference");
+
+        main.release();
+
+        let retained = sessions.retain_info(&session_id);
+        assert_eq!(retained.reference_count, 1);
+        assert_eq!(retained.connection_count, 1);
+        assert_eq!(retained.retained_by.get("recentViews"), Some(&1));
+        assert!(retained.retained_facets.is_empty());
+        drop(recent);
+    }
+}
+
+#[cfg(test)]
+mod composer_placeholder_tests {
+    use super::*;
+
+    #[test]
+    fn completed_session_reselection_uses_session_placeholder_before_replay() {
+        assert_eq!(
+            composer_placeholder_mode(true, None, None, Some(false), false),
+            ComposerPlaceholderMode::Session
+        );
+    }
+
+    #[test]
+    fn loading_session_with_unknown_blankness_does_not_use_hero_copy() {
+        assert_eq!(
+            composer_placeholder_mode(true, Some(true), Some(api::OpenState::Loading), None, false,),
+            ComposerPlaceholderMode::Session
+        );
+    }
+
+    #[test]
+    fn restored_rows_keep_session_placeholder_even_if_blank_state_is_stale() {
+        assert_eq!(
+            composer_placeholder_mode(
+                true,
+                Some(true),
+                Some(api::OpenState::Open),
+                Some(true),
+                true,
+            ),
+            ComposerPlaceholderMode::Session
+        );
+    }
+
+    #[test]
+    fn genuinely_blank_new_session_keeps_hero_placeholder() {
+        assert_eq!(
+            composer_placeholder_mode(
+                true,
+                Some(true),
+                Some(api::OpenState::Open),
+                Some(true),
+                false,
+            ),
+            ComposerPlaceholderMode::Hero
+        );
+        assert_eq!(
+            composer_placeholder_mode(false, None, None, None, false),
+            ComposerPlaceholderMode::Hero
+        );
+    }
+
+    #[test]
+    fn live_nonblank_session_wins_during_reselection() {
+        assert_eq!(
+            composer_placeholder_mode(
+                true,
+                Some(false),
+                Some(api::OpenState::Open),
+                Some(true),
+                false,
+            ),
+            ComposerPlaceholderMode::Session
+        );
     }
 }
 
