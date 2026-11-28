@@ -736,8 +736,10 @@ impl<T: BrowserUnaryRemote> BrowserSettingsRemote<T> {
 pub enum SettingsSectionId {
     General,
     Models,
+    Plugins,
     Account,
     AgentPresets,
+    RemoteConnection,
 }
 
 impl SettingsSectionId {
@@ -745,8 +747,10 @@ impl SettingsSectionId {
         match self {
             Self::General => "general",
             Self::Models => "models",
+            Self::Plugins => "plugins",
             Self::Account => "account",
             Self::AgentPresets => "agent-presets",
+            Self::RemoteConnection => "remote-connection",
         }
     }
 
@@ -754,8 +758,10 @@ impl SettingsSectionId {
         match self {
             Self::General => "General",
             Self::Models => "Models",
+            Self::Plugins => "Plugins",
             Self::Account => "Account",
             Self::AgentPresets => "Agent presets",
+            Self::RemoteConnection => "Remote connection",
         }
     }
 }
@@ -2107,6 +2113,10 @@ impl<T: BrowserUnaryRemote> BrowserSettingsController<T> {
 
     pub fn set_open(&self, open: bool) {
         self.publish(|snapshot| snapshot.open = open);
+    }
+
+    pub fn select_section(&self, section: SettingsSectionId) {
+        self.publish(|snapshot| snapshot.active_section = Some(section));
     }
 
     pub fn record_settings_error(&self, message: String) {
