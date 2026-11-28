@@ -25,6 +25,7 @@
     "defaultValue": {
       "maxParallelToolCalls": 10
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "maxParallelToolCalls": true
@@ -56,6 +57,9 @@
       }
     },
     "defaultValue": {
+      "fetchProvider": "http"
+    },
+    "writeBase": {
       "fetchProvider": "http"
     },
     "volatileAccess": {
@@ -137,6 +141,9 @@
       "apiVersion": "2023-06-01",
       "maxTokens": 4096,
       "maxUses": 5
+    },
+    "writeBase": {
+      "apiKeyEnv": "DEEPSEEK_API_KEY"
     },
     "volatileAccess": {
       "dict": {
@@ -287,6 +294,7 @@
       "searchBilling": "auto",
       "fetchBilling": "auto"
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "count": true,
@@ -339,6 +347,7 @@
       "maxDepth": 1,
       "maxActiveSubagents": 8
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "maxDepth": true,
@@ -546,6 +555,7 @@
     "defaultValue": {
       "servers": {}
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "servers": true
@@ -586,6 +596,10 @@
       }
     },
     "defaultValue": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash"
+    },
+    "writeBase": {
       "provider": "deepseek-official",
       "model": "deepseek-flash"
     },
@@ -678,6 +692,7 @@
         "generationReadyTimeoutMs": 15000
       }
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "recovery": true
@@ -711,6 +726,7 @@
     "defaultValue": {
       "stopSequenceMs": 500
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "stopSequenceMs": true
@@ -832,6 +848,7 @@
         "timeoutMs": 15000
       }
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "office": true,
@@ -865,6 +882,7 @@
     "defaultValue": {
       "recentViewLimit": 10
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "recentViewLimit": true
@@ -898,6 +916,7 @@
     "defaultValue": {
       "notificationPollIntervalMs": 600000
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "notificationPollIntervalMs": true
@@ -930,6 +949,7 @@
     "defaultValue": {
       "resolutionTimeoutMs": 1000
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "resolutionTimeoutMs": true
@@ -958,6 +978,9 @@
       }
     },
     "defaultValue": {
+      "enabled": true
+    },
+    "writeBase": {
       "enabled": true
     },
     "volatileAccess": {
@@ -1023,6 +1046,7 @@
       "enabled": false,
       "allowedModels": []
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "enabled": true,
@@ -1050,6 +1074,7 @@
       }
     },
     "defaultValue": {},
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "welcomeNoticeVersion": true
@@ -1080,6 +1105,7 @@
     "defaultValue": {
       "credentialOnboarding": true
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "credentialOnboarding": true
@@ -1306,6 +1332,7 @@
       "usage": "compact",
       "developerTools": false
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "version": true,
@@ -1495,6 +1522,7 @@
       "performanceUsage": "detailed",
       "linkOpening": "sidebar"
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "transcriptView": true,
@@ -1557,6 +1585,7 @@
       "busyEnter": "queue",
       "maxConcurrentFileUploads": 2
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "busyEnter": true,
@@ -1588,6 +1617,7 @@
     "defaultValue": {
       "enabled": true
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "enabled": true
@@ -1620,6 +1650,7 @@
       }
     },
     "defaultValue": {},
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "preference": true
@@ -1733,6 +1764,7 @@
       "codeFontFamily": "",
       "terminalFontFamily": ""
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "preference": true,
@@ -1765,6 +1797,7 @@
       }
     },
     "defaultValue": {},
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "defaultPreset": true
@@ -1795,6 +1828,7 @@
     "defaultValue": {
       "enabled": true
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "enabled": true
@@ -1825,6 +1859,7 @@
     "defaultValue": {
       "enabled": true
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "enabled": true
@@ -1851,6 +1886,7 @@
       }
     },
     "defaultValue": {},
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "selectedDefault": true
@@ -2483,6 +2519,7 @@
       "modelsMaxAgeMs": 600000,
       "apiKeyEnv": "DEEPSEEK_API_KEY"
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "baseURL": true,
@@ -3085,6 +3122,7 @@
       "modelsMaxAgeMs": 600000,
       "modelOverrides": {}
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "baseURL": true,
@@ -4266,6 +4304,7 @@
     "defaultValue": {
       "providers": {}
     },
+    "writeBase": {},
     "volatileAccess": {
       "dict": {
         "providers": true
