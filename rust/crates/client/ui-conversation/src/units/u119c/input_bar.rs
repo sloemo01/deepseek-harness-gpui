@@ -537,6 +537,7 @@ impl InputBar {
                     let text = editor.read(cx).draft().text().to_owned();
                     this.props.facts.draft = text.clone();
                     cx.emit(InputBarEvent::DraftChanged(text));
+                    cx.notify();
                 }
                 ComposerInputEvent::Submit { modified } => {
                     let decision = derive_input_bar(&this.props.facts);
@@ -756,6 +757,8 @@ impl Render for InputBar {
         );
 
         let mut input_surface = div()
+            .id("composer-input-surface")
+            .debug_selector(|| "composer-input-surface".into())
             .w_full()
             .min_h(px(if hero {
                 composer_metrics::INPUT_MIN_HERO

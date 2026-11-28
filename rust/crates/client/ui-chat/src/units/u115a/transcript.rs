@@ -14,11 +14,17 @@ use dsh_client_ui_conversation::units::u117a::records::{
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, Window};
 use dsh_ui_prelude::locale::Catalog;
-use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, icon, px};
+use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, metrics::radius, px};
 
 use crate::browser::{
     BrowserAssistantBlock, BrowserSurfaceRow, BrowserToolCall, BrowserTranscriptRow,
     BrowserTranscriptSnapshot,
+};
+use dsh_client_ui_core::locale::MessageCatalog;
+use dsh_client_ui_tool::units::u127a::{
+    RunningPhase, RunningToolCall, ToolArgs, ToolCallBlock as ExactToolCallBlock, ToolCallHead,
+    ToolContentBlock, ToolError as ExactToolError, ToolResultNode, ToolRowActions,
+    render_assembled_tool_row,
 };
 
 use super::compaction_preview::{CompactionInteractionState, render_compaction_item};
@@ -33,6 +39,7 @@ use super::model::{
 use super::process::{activity, process_title, running_title, summarize};
 use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
+use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::contracts::SystemPromptData;
 use crate::units::u126a::running::render_running_status;
@@ -55,6 +62,14 @@ pub struct TurnTailInteraction {
 pub struct SystemPromptInteraction {
     pub open: bool,
     pub toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+}
+
+/// Shell-owned expansion state for a process disclosure row (reasoning, skill,
+/// or generic tool call). Identity is owned by the transcript host so expansion
+/// survives virtualization; rows remain collapsed by default.
+pub struct ProcessRowInteraction {
+    pub open: bool,
+    pub toggle: RowCallback,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -89,6 +104,7 @@ pub enum Row {
         depth: usize,
         args_raw: String,
         result_text: String,
+        result_content: Vec<serde_json::Value>,
         is_error: bool,
         metadata: Option<String>,
     },
@@ -133,6 +149,9 @@ pub enum Row {
         seq: u64,
         label: String,
         duration: Vec<RunDurationPart>,
+        message_count: Option<u32>,
+        tool_call_count: Option<u32>,
+        subagent_count: Option<u32>,
     },
     /// Completed-turn footer projected by the turn-tail accounting bridge.
     TurnTail {
@@ -391,7 +410,7 @@ fn compact_json(value: &serde_json::Value) -> String {
 }
 
 fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: usize) {
-    let result_text = call
+    let flattened_result_text = call
         .result_content
         .iter()
         .map(|part| {
@@ -402,6 +421,14 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
         })
         .collect::<Vec<_>>()
         .join("\n");
+    let result_text = if flattened_result_text.is_empty() {
+        call.error
+            .as_ref()
+            .map(|error| format!("{}: {}", error.name, error.code))
+            .unwrap_or_default()
+    } else {
+        flattened_result_text
+    };
     let mut metadata = serde_json::Map::new();
     if let Some(seq) = call.result_seq {
         metadata.insert("resultSeq".into(), seq.into());
@@ -431,6 +458,7 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
         depth,
         args_raw: call.args_raw.clone(),
         result_text,
+        result_content: call.result_content.clone(),
         is_error: call.is_error,
         metadata,
     });
@@ -761,9 +789,23 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         Row::Assistant { text, .. } => {
             clip_budget(text, field_budget);
         }
+        Row::Reasoning { text, language, .. } => {
+            clip_budget(text, field_budget);
+            clip_budget(language, 32);
+        }
+        Row::Notice { text, .. } | Row::SystemPrompt { text, .. } | Row::Error { text, .. } => {
+            clip_budget(text, field_budget);
+        }
+        Row::Process { title, running, .. } => {
+            clip_budget(title, field_budget);
+            if let Some(running) = running {
+                clip_budget(running, field_budget);
+            }
+        }
         Row::Tool {
             args_raw,
             result_text,
+            result_content,
             metadata,
             ..
         } => {
@@ -772,12 +814,16 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
             if let Some(metadata) = metadata {
                 clip_budget(metadata, field_budget);
             }
-        }
-        Row::Reasoning { text, .. }
-        | Row::Notice { text, .. }
-        | Row::SystemPrompt { text, .. }
-        | Row::Error { text, .. } => {
-            clip_budget(text, field_budget);
+            let mut remaining = field_budget;
+            result_content.retain_mut(|part| {
+                let bytes = serde_json::to_string(part).map_or(0, |text| text.len());
+                if bytes <= remaining {
+                    remaining -= bytes;
+                    true
+                } else {
+                    false
+                }
+            });
         }
         Row::Command {
             title,
@@ -918,9 +964,18 @@ pub fn row_resident_bytes(row: &Row) -> usize {
         Row::Tool {
             args_raw,
             result_text,
+            result_content,
             metadata,
             ..
-        } => args_raw.len() + result_text.len() + metadata.as_ref().map_or(0, String::len),
+        } => {
+            args_raw.len()
+                + result_text.len()
+                + metadata.as_ref().map_or(0, String::len)
+                + result_content
+                    .iter()
+                    .map(|part| serde_json::to_string(part).map_or(0, |text| text.len()))
+                    .sum::<usize>()
+        }
         Row::Compaction {
             progress,
             fallback_summary,
@@ -1109,12 +1164,13 @@ pub fn render_row_with_interactions(
     compaction: Option<&CompactionRowBinding>,
     turn_tail: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
+    process: Option<&ProcessRowInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     if let Row::Compaction { .. } = row {
         return render_compaction_row(row, compaction, cx);
     }
-    render_row_impl(row, turn_tail, system_prompt, cx)
+    render_row_impl(row, turn_tail, system_prompt, process, cx)
 }
 
 /// Render one row with an optional shell compaction opener. [`render_row`]
@@ -1124,7 +1180,7 @@ pub fn render_row_with_compaction(
     binding: Option<&CompactionRowBinding>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_with_interactions(row, binding, None, None, cx)
+    render_row_with_interactions(row, binding, None, None, None, cx)
 }
 
 /// Project only the tail that fits the shell residency budget.
@@ -1206,6 +1262,407 @@ fn process_icon(activity_kind: ProcessActivity) -> &'static str {
     }
 }
 
+fn first_line(text: &str) -> &str {
+    text.split_once('\n').map_or(text, |(first, _)| first)
+}
+
+fn strip_markdown_strong(text: &str) -> String {
+    text.replace("**", "")
+}
+
+fn process_toggle_key(action: RowCallback) -> impl Fn(&gpui::KeyDownEvent, &mut Window, &mut App) {
+    move |event, window, cx| {
+        if event.is_held || !matches!(event.keystroke.key.as_str(), "enter" | "space") {
+            return;
+        }
+        cx.stop_propagation();
+        action(window, cx);
+    }
+}
+
+/// Shared DisclosureRow chrome used by Think and Skill rows. This mirrors the
+/// oracle's 24px tertiary row, 16px leading slot, 6px gap, 14px glyph, lazy body,
+/// whole-row click, and Enter/Space keyboard toggling.
+fn disclosure_process_row(
+    id: String,
+    glyph: &'static str,
+    title: String,
+    summary: String,
+    summary_error: bool,
+    open: bool,
+    expandable: bool,
+    toggle: RowCallback,
+    body: Option<gpui::AnyElement>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let p = cx.theme().palette;
+    let delta = cx.theme().typography.delta();
+    let row_height = 24.0 + delta;
+    let icon_size = 14.0 + delta;
+    let leading_size = 16.0 + delta;
+    let group = format!("process-row-{id}");
+    let ink = if summary_error {
+        p.alias_state_error_primary
+    } else {
+        p.alias_label_tertiary
+    };
+    let leading = if open {
+        icon("chevron-up-outline")
+            .size(icon_size)
+            .color(ink)
+            .into_any_element()
+    } else {
+        div()
+            .relative()
+            .size(px(leading_size))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .group_hover(group.clone(), |style| {
+                        style.opacity(if expandable { 0.0 } else { 1.0 })
+                    })
+                    .child(icon(glyph).size(icon_size).color(ink)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .opacity(0.0)
+                    .group_hover(group.clone(), |style| {
+                        style.opacity(if expandable { 1.0 } else { 0.0 })
+                    })
+                    .child(icon("chevron-down-outline").size(icon_size).color(ink)),
+            )
+            .into_any_element()
+    };
+    let mut header = div()
+        .id(gpui::SharedString::from(format!("process-row-{id}")))
+        .group(group.clone())
+        .flex()
+        .flex_row()
+        .items_center()
+        .h(px(row_height))
+        .min_w_0()
+        .overflow_hidden()
+        .text_size(px(cx.theme().typography.secondary_size()))
+        .line_height(px(row_height))
+        .text_color(p.alias_label_tertiary)
+        .child(div().flex_none().child(leading))
+        .child(div().flex_none().ml(px(6.0)).text_color(ink).child(title));
+    if !summary.is_empty() {
+        header = header
+            .child(
+                div()
+                    .flex_none()
+                    .mx(px(8.0))
+                    .size(px(2.0))
+                    .rounded_full()
+                    .bg(p.alias_label_tertiary),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_color(ink)
+                    .child(summary),
+            );
+    }
+    if expandable {
+        header = header
+            .cursor_pointer()
+            .focusable()
+            .tab_index(0)
+            .focus_ring(cx)
+            .hover(|style| style.text_color(p.alias_label_secondary))
+            .on_click({
+                let toggle = toggle.clone();
+                move |_, window, cx| toggle(window, cx)
+            })
+            .on_key_down(process_toggle_key(toggle));
+    }
+    let mut root = div().flex().flex_col().min_w_0().w_full().child(header);
+    if open {
+        if let Some(body) = body {
+            root = root.child(body);
+        }
+    }
+    root.into_any_element()
+}
+
+fn exact_error_from_metadata(metadata: Option<&str>) -> Option<ExactToolError> {
+    let value = serde_json::from_str::<serde_json::Value>(metadata?).ok()?;
+    let error = value.get("error")?.as_object()?;
+    let mut extra = std::collections::BTreeMap::new();
+    if let Some(reason) = error.get("reason").and_then(serde_json::Value::as_str) {
+        extra.insert("reason".into(), serde_json::Value::String(reason.into()));
+    }
+    Some(ExactToolError {
+        name: error.get("name")?.as_str()?.into(),
+        code: error.get("code")?.as_str()?.into(),
+        extra,
+    })
+}
+
+fn exact_meta_from_metadata(metadata: Option<&str>) -> Option<serde_json::Value> {
+    serde_json::from_str::<serde_json::Value>(metadata?)
+        .ok()?
+        .get("meta")
+        .cloned()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn exact_tool_block(
+    seq: u64,
+    call_id: &str,
+    name: &str,
+    phase: &str,
+    args_raw: &str,
+    result_content: &[serde_json::Value],
+    is_error: bool,
+    metadata: Option<&str>,
+) -> ExactToolCallBlock {
+    let durable_seq = (seq / 1024) as i64;
+    if phase == "result" {
+        ExactToolCallBlock::Result(ToolResultNode {
+            kind: "tool-result".into(),
+            seq: durable_seq,
+            time: durable_seq,
+            call_id: call_id.into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::from_text(args_raw),
+            call: Some(ToolCallHead {
+                name: name.into(),
+                args_raw: args_raw.into(),
+            }),
+            call_time: Some(durable_seq),
+            content: result_content
+                .iter()
+                .filter_map(ToolContentBlock::from_value)
+                .collect(),
+            is_error,
+            error: exact_error_from_metadata(metadata),
+            meta: exact_meta_from_metadata(metadata),
+            sub_calls: Vec::new(),
+        })
+    } else {
+        ExactToolCallBlock::Running(RunningToolCall {
+            phase: if phase == "preparing" {
+                RunningPhase::Preparing
+            } else {
+                RunningPhase::Start
+            },
+            call_id: call_id.into(),
+            parent_call_id: None,
+            name: name.into(),
+            args: ToolArgs::streaming(args_raw),
+            args_raw: Some(args_raw.into()),
+            sub_calls: Vec::new(),
+        })
+    }
+}
+
+fn translate_conversation<'a>(cx: &'a App) -> impl Fn(&str, &[(&str, String)]) -> String + 'a {
+    let locale = render_locale(cx);
+    move |key, args| {
+        let pairs = args
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect::<Vec<_>>();
+        MessageCatalog::new(locale).text_with("conversation", key, &pairs)
+    }
+}
+
+fn translate_skill(cx: &App, key: &str) -> String {
+    MessageCatalog::new(render_locale(cx)).text("skill", key)
+}
+
+fn reasoning_row(
+    seq: u64,
+    text: &str,
+    language: &str,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let open = interaction.is_some_and(|state| state.open);
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let model = reasoning_row_model(text, false, open, true);
+    let locale = Locale::from_tag(language).unwrap_or_default();
+    render_reasoning_row(
+        &format!("flat-{seq}"),
+        &model,
+        false,
+        None,
+        toggle,
+        locale,
+        cx,
+    )
+}
+
+fn skill_row(
+    seq: u64,
+    name: &str,
+    args_raw: &str,
+    result_text: &str,
+    is_error: bool,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    let delta = cx.theme().typography.delta();
+    let skill_name = serde_json::from_str::<serde_json::Value>(args_raw)
+        .ok()
+        .and_then(|args| {
+            args.get("name")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| {
+            if args_raw.is_empty() {
+                String::new()
+            } else {
+                first_line(args_raw).to_owned()
+            }
+        });
+    let output = if result_text.is_empty() {
+        None
+    } else {
+        Some(result_text.to_owned())
+    };
+    let error_summary =
+        is_error.then(|| output.as_deref().map(first_line).unwrap_or("").to_owned());
+    let summary = error_summary.clone().unwrap_or(skill_name);
+    let open = interaction.is_some_and(|state| state.open) && output.is_some();
+    let noop: RowCallback = Rc::new(|_, _| {});
+    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+    let body = open.then(|| {
+        let p = cx.theme().palette;
+        div()
+            .mt(px(4.0))
+            .mb(px(4.0))
+            .ml(px(4.0))
+            .max_h(px(260.0))
+            .overflow_hidden()
+            .rounded(px(radius::MD))
+            .border(px(0.5))
+            .border_color(p.alias_border_l2)
+            .bg(p.alias_markdown_code_block)
+            .child(
+                div()
+                    .px(px(12.0))
+                    .pt(px(8.0))
+                    .text_size(px(11.0))
+                    .line_height(px(16.0))
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(p.alias_label_tertiary)
+                    .child(translate_skill(cx, "row.instructions").to_uppercase()),
+            )
+            .child(
+                div()
+                    .px(px(12.0))
+                    .pt(px(4.0))
+                    .pb(px(12.0))
+                    .whitespace_normal()
+                    .text_color(p.alias_label_secondary)
+                    .font_family(cx.theme().typography.text_family.clone())
+                    .text_size(px(13.0))
+                    .line_height(px(20.0 + delta))
+                    .child(output.clone().unwrap_or_default()),
+            )
+            .into_any_element()
+    });
+    disclosure_process_row(
+        format!("skill-{seq}-{name}"),
+        "skill-outline",
+        translate_skill(cx, "row.title"),
+        summary,
+        is_error,
+        open,
+        output.is_some(),
+        toggle,
+        body,
+        cx,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn native_tool_row(
+    seq: u64,
+    call_id: &str,
+    name: &str,
+    phase: &str,
+    depth: usize,
+    args_raw: &str,
+    result_text: &str,
+    result_content: &[serde_json::Value],
+    is_error: bool,
+    metadata: Option<&str>,
+    interaction: Option<&ProcessRowInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
+    if name == "skill" {
+        return skill_row(
+            seq,
+            call_id,
+            args_raw,
+            result_text,
+            is_error,
+            interaction,
+            cx,
+        );
+    }
+    let block = exact_tool_block(
+        seq,
+        call_id,
+        name,
+        phase,
+        args_raw,
+        result_content,
+        is_error,
+        metadata,
+    );
+    let locale = render_locale(cx).code().to_owned();
+    let translate = translate_conversation(cx);
+    let actions = ToolRowActions {
+        toggle: interaction.and_then(|state| {
+            if state.open || phase == "result" || !args_raw.is_empty() {
+                Some(state.toggle.clone())
+            } else {
+                None
+            }
+        }),
+        open_file: None,
+        inspect: None,
+        open_url: None,
+        panel: None,
+    };
+    let row = render_assembled_tool_row(
+        &block,
+        name,
+        None,
+        None,
+        &locale,
+        interaction.is_some_and(|state| state.open),
+        &actions,
+        &translate,
+        cx,
+    );
+    div()
+        .pl(px((depth as f32) * 16.0))
+        .child(row)
+        .into_any_element()
+}
+
 /// Render one row with the oracle transcript geometry. Interactive turn tails
 /// require the shell-owned interaction state.
 pub fn render_row(
@@ -1213,13 +1670,14 @@ pub fn render_row(
     interaction: Option<&TurnTailInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
-    render_row_impl(row, interaction, None, cx)
+    render_row_impl(row, interaction, None, None, cx)
 }
 
 fn render_row_impl(
     row: &Row,
     interaction: Option<&TurnTailInteraction>,
     system_prompt: Option<&SystemPromptInteraction>,
+    process: Option<&ProcessRowInteraction>,
     cx: &App,
 ) -> gpui::AnyElement {
     let c = cx.theme().palette;
@@ -1307,36 +1765,12 @@ fn render_row_impl(
             .line_height(px(24.0))
             .child(markdown_document(text, None, cx))
             .into_any_element(),
-        Row::Reasoning { text, language, .. } => {
-            let preview = text
-                .lines()
-                .next()
-                .unwrap_or("")
-                .chars()
-                .take(160)
-                .collect::<String>();
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(6.0))
-                .h(px(24.0))
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(c.alias_label_secondary)
-                .child(icon("think-outline").size(14.0))
-                .child(t(language, "message.think", &[]))
-                .child(
-                    div()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
-                        .text_ellipsis()
-                        .text_color(c.alias_label_tertiary)
-                        .child(preview),
-                )
-                .into_any_element()
-        }
+        Row::Reasoning {
+            seq,
+            text,
+            language,
+            ..
+        } => reasoning_row(*seq, text, language, process, cx),
         Row::Process {
             title,
             running,
@@ -1366,28 +1800,31 @@ fn render_row_impl(
             )
             .into_any_element(),
         Row::Tool {
+            seq,
+            call_id,
             name,
             phase,
             depth,
+            args_raw,
+            result_text,
+            result_content,
             is_error,
+            metadata,
             ..
-        } => div()
-            .pl(px((*depth as f32) * 16.0 + 22.0))
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(6.0))
-            .h(px(24.0))
-            .text_size(px(13.0))
-            .line_height(px(20.0))
-            .text_color(if *is_error {
-                c.alias_state_error_primary
-            } else {
-                c.alias_label_secondary
-            })
-            .child(icon(process_icon(activity(name))).size(14.0))
-            .child(format!("{phase} · {name}"))
-            .into_any_element(),
+        } => native_tool_row(
+            *seq,
+            call_id,
+            name,
+            phase,
+            *depth,
+            args_raw,
+            result_text,
+            result_content,
+            *is_error,
+            metadata.as_deref(),
+            process,
+            cx,
+        ),
         Row::Command {
             title,
             summary,
@@ -1424,7 +1861,12 @@ fn render_row_impl(
             holding,
         } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
         Row::TurnStatus {
-            label, duration, ..
+            label,
+            duration,
+            message_count,
+            tool_call_count,
+            subagent_count,
+            ..
         } => {
             let delta = cx.theme().typography.delta();
             let mut duration_font =
@@ -1448,7 +1890,25 @@ fn render_row_impl(
                     fragment.into_any_element()
                 });
             }
-            div()
+            if let Some(state) = process {
+                let chevron = dsh_ui_prelude::gpui::svg()
+                    .path(dsh_ui_prelude::icons::icon_asset_path(
+                        "chevron-down-outline",
+                        dsh_ui_prelude::icons::IconWeight::Regular,
+                    ))
+                    .size(px(14.0))
+                    .text_color(c.alias_label_tertiary)
+                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+                        dsh_ui_prelude::gpui::radians(if state.open {
+                            std::f32::consts::PI
+                        } else {
+                            0.0
+                        }),
+                    ));
+                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+            }
+            let mut root = div()
+                .id("turn-process-row")
                 .w_full()
                 .h(px(33. + delta))
                 .pb(px(8.))
@@ -1457,8 +1917,29 @@ fn render_row_impl(
                 .text_size(px(cx.theme().typography.content_font_size))
                 .line_height(px(24. + delta))
                 .text_color(c.alias_label_tertiary)
-                .child(content)
-                .into_any_element()
+                .child(content);
+            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+                (*message_count, *tool_call_count, *subagent_count)
+            {
+                root = root.debug_selector(move || {
+                    format!(
+                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+                    )
+                    .into()
+                });
+            }
+            if let Some(state) = process {
+                let toggle = state.toggle.clone();
+                root = root
+                    .cursor_pointer()
+                    .focusable()
+                    .tab_index(0)
+                    .focus_ring(cx)
+                    .hover(|style| style.text_color(c.alias_label_secondary))
+                    .on_click(move |_, window, cx| toggle(window, cx))
+                    .on_key_down(process_toggle_key(state.toggle.clone()));
+            }
+            root.into_any_element()
         }
         Row::Error { text, .. } => div()
             .py(px(2.0))
@@ -2140,5 +2621,57 @@ mod tests {
             .collect();
         assert_eq!(byte_texts, ["row-31", "row-32"]);
         assert!(byte_bounded.iter().map(row_resident_bytes).sum::<usize>() <= tail_two_bytes);
+    }
+    #[test]
+    fn exact_generic_tool_model_preserves_wire_summary_and_error_line() {
+        let block = exact_tool_block(
+            5 * 1024,
+            "call-1",
+            "mcp__tinyfish__browse",
+            "result",
+            "{\"description\":\"Inspect GitHub\\nignored\",\"url\":\"https://example.com\"}",
+            &[json!({"type":"text","text":"Error: first failure\nsecond failure"})],
+            true,
+            None,
+        );
+        let model = dsh_client_ui_tool::units::u127a::tool_row_model(
+            "mcp__tinyfish__browse",
+            &block,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(model.title_key, "tool.title.generic");
+        assert_eq!(model.summary, "mcp__tinyfish__browse · Inspect GitHub");
+        assert_eq!(model.error_summary.as_deref(), Some("Error: first failure"));
+        assert_eq!(
+            model.output.as_deref(),
+            Some("Error: first failure\nsecond failure")
+        );
+    }
+
+    #[test]
+    fn reasoning_summary_is_first_line_without_strong_markers() {
+        assert_eq!(
+            strip_markdown_strong(first_line("**Plan** first\n**detail** second")),
+            "Plan first"
+        );
+    }
+
+    #[test]
+    fn tool_row_residency_counts_structured_result_content() {
+        let row = Row::Tool {
+            seq: 1,
+            call_id: "call".into(),
+            name: "tool".into(),
+            phase: "result".into(),
+            depth: 0,
+            args_raw: String::new(),
+            result_text: String::new(),
+            result_content: vec![json!({"type":"text","text":"abc"})],
+            is_error: false,
+            metadata: None,
+        };
+        assert!(row_resident_bytes(&row) >= std::mem::size_of::<Row>() + 27);
     }
 }
