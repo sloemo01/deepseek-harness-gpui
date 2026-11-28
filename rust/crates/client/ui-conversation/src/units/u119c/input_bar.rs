@@ -66,6 +66,7 @@ pub struct InputBarFacts {
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
+    pub reduced_motion: bool,
     pub context_used_percent: Option<f32>,
 }
 
@@ -166,8 +167,8 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
     } else {
         (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
     };
-    let interruptible =
-        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+    let interruptible = facts.running
+        && ((facts.subagent && facts.continuable_subagent) || (sending && !facts.subagent));
     let primary_submit_mode =
         resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
     let plain_message_draft =
@@ -415,6 +416,16 @@ const SENDING_CIRCLE_ORACLE: &str = r#"<circle cx="8" cy="8" r="6" fill="none" s
 const SENDING_ARC_ORACLE: &str = r#"<path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />"#;
 const SEND_ARROW_ORACLE_PATH: &str = "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z";
 const SENDING_SPIN_DURATION_MS: u64 = 800;
+const SENDING_SPIN_REDUCED_DURATION_MS: u64 = 2400;
+const STOP_RECT_X: f32 = 3.0;
+const STOP_RECT_Y: f32 = 3.0;
+const STOP_RECT_WIDTH: f32 = 10.0;
+const STOP_RECT_HEIGHT: f32 = 10.0;
+const STOP_RECT_RADIUS: f32 = 3.0;
+const SENDING_CENTER: f32 = 8.0;
+const SENDING_RADIUS: f32 = 6.0;
+const SENDING_STROKE_WIDTH: f32 = 2.0;
+const SENDING_TRACK_OPACITY: f32 = 0.35;
 
 /// Primary action glyphs in the oracle's exact precedence order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -423,6 +434,14 @@ enum InputActionGlyph {
     Sending,
     Retry,
     Send,
+}
+
+fn sending_spin_duration_ms(reduced_motion: bool) -> u64 {
+    if reduced_motion {
+        SENDING_SPIN_REDUCED_DURATION_MS
+    } else {
+        SENDING_SPIN_DURATION_MS
+    }
 }
 
 fn primary_glyph(decision: &InputBarDecision) -> InputActionGlyph {
@@ -589,19 +608,86 @@ fn oracle_radii(bounds: &Bounds<Pixels>, rx: f32, ry: f32) -> Point<Pixels> {
     )
 }
 
+/// Clockwise tangent/corner points of the oracle stop rectangle in viewBox
+/// coordinates. `width`/`height` are extents, so the rectangle ends at 13,
+/// not at the 16px viewBox edge.
+fn oracle_stop_outline() -> [(f32, f32); 8] {
+    let left = STOP_RECT_X;
+    let top = STOP_RECT_Y;
+    let right = left + STOP_RECT_WIDTH;
+    let bottom = top + STOP_RECT_HEIGHT;
+    let radius = STOP_RECT_RADIUS;
+    [
+        (left + radius, top),
+        (right - radius, top),
+        (right, top + radius),
+        (right, bottom - radius),
+        (right - radius, bottom),
+        (left + radius, bottom),
+        (left, bottom - radius),
+        (left, top + radius),
+    ]
+}
+
+/// Vector geometry derived from the oracle circle/arc stroke values. The
+/// annular arc is the stroke outline of `M8 2a6 6 0 0 1 6 6`: centerline
+/// radius 6, stroke width 2, with radius-1 round caps at both endpoints.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct OracleSendingGeometry {
+    radius: f32,
+    stroke_width: f32,
+    track_opacity: f32,
+    outer_radius: f32,
+    inner_radius: f32,
+    cap_radius: f32,
+    track_right: (f32, f32),
+    track_left: (f32, f32),
+    outer_top: (f32, f32),
+    outer_right: (f32, f32),
+    inner_right: (f32, f32),
+    inner_top: (f32, f32),
+}
+
+fn oracle_sending_geometry() -> OracleSendingGeometry {
+    let center = SENDING_CENTER;
+    let radius = SENDING_RADIUS;
+    let cap_radius = SENDING_STROKE_WIDTH / 2.0;
+    let outer_radius = radius + cap_radius;
+    let inner_radius = radius - cap_radius;
+    OracleSendingGeometry {
+        radius,
+        stroke_width: SENDING_STROKE_WIDTH,
+        track_opacity: SENDING_TRACK_OPACITY,
+        outer_radius,
+        inner_radius,
+        cap_radius,
+        track_right: (center + radius, center),
+        track_left: (center - radius, center),
+        outer_top: (center, center - outer_radius),
+        outer_right: (center + outer_radius, center),
+        inner_right: (center + inner_radius, center),
+        inner_top: (center, center - inner_radius),
+    }
+}
+
 fn paint_oracle_stop(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    let outline = oracle_stop_outline();
     let at = |x, y| oracle_point(&bounds, x, y);
-    let corner = oracle_radii(&bounds, 3.0, 3.0);
+    let vertex = |index: usize| {
+        let (x, y) = outline[index];
+        at(x, y)
+    };
+    let corner = oracle_radii(&bounds, STOP_RECT_RADIUS, STOP_RECT_RADIUS);
     let mut builder = PathBuilder::fill();
-    builder.move_to(at(6.0, 3.0));
-    builder.line_to(at(13.0, 3.0));
-    builder.arc_to(corner, px(0.0), false, true, at(16.0, 6.0));
-    builder.line_to(at(16.0, 13.0));
-    builder.arc_to(corner, px(0.0), false, true, at(13.0, 16.0));
-    builder.line_to(at(6.0, 16.0));
-    builder.arc_to(corner, px(0.0), false, true, at(3.0, 13.0));
-    builder.line_to(at(3.0, 6.0));
-    builder.arc_to(corner, px(0.0), false, true, at(6.0, 3.0));
+    builder.move_to(vertex(0));
+    builder.line_to(vertex(1));
+    builder.arc_to(corner, px(0.0), false, true, vertex(2));
+    builder.line_to(vertex(3));
+    builder.arc_to(corner, px(0.0), false, true, vertex(4));
+    builder.line_to(vertex(5));
+    builder.arc_to(corner, px(0.0), false, true, vertex(6));
+    builder.line_to(vertex(7));
+    builder.arc_to(corner, px(0.0), false, true, vertex(0));
     builder.close();
     if let Ok(path) = builder.build() {
         window.paint_path(path, color);
@@ -609,59 +695,71 @@ fn paint_oracle_stop(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window) {
 }
 
 fn paint_oracle_sending(bounds: Bounds<Pixels>, color: Hsla, rotation: f32, window: &mut Window) {
+    let geometry = oracle_sending_geometry();
     let at = |x, y| oracle_point(&bounds, x, y);
-    let spinning_at = |x, y| oracle_point_rotated(&bounds, x, y, rotation);
+    let spinning_at = |point: (f32, f32)| oracle_point_rotated(&bounds, point.0, point.1, rotation);
     let scale = (f32::from(bounds.size.width) + f32::from(bounds.size.height))
         / (INPUT_GLYPH_VIEW_BOX * 2.0);
     let track_color = Hsla {
-        a: color.a * 0.35,
+        a: color.a * geometry.track_opacity,
         ..color
     };
 
-    let mut track = PathBuilder::stroke(px(2.0 * scale));
-    let radius = oracle_radii(&bounds, 6.0, 6.0);
-    track.move_to(at(14.0, 8.0));
-    track.arc_to(radius, px(0.0), true, true, at(2.0, 8.0));
-    track.arc_to(radius, px(0.0), true, true, at(14.0, 8.0));
+    let mut track = PathBuilder::stroke(px(geometry.stroke_width * scale));
+    let radius = oracle_radii(&bounds, geometry.radius, geometry.radius);
+    track.move_to(at(geometry.track_right.0, geometry.track_right.1));
+    track.arc_to(
+        radius,
+        px(0.0),
+        true,
+        true,
+        at(geometry.track_left.0, geometry.track_left.1),
+    );
+    track.arc_to(
+        radius,
+        px(0.0),
+        true,
+        true,
+        at(geometry.track_right.0, geometry.track_right.1),
+    );
     track.close();
     if let Ok(path) = track.build() {
         window.paint_path(path, track_color);
     }
 
-    // Stroke `M8 2a6 6 0 0 1 6 6` as the exact annular quarter circle plus
-    // its two round-cap semicircles. GPUI exposes stroke caps only through
-    // Lyon's concrete enum, so painting the cap geometry as fill keeps this
-    // unit independent of a new transitive dependency while preserving the
-    // oracle outline exactly at the native 16px scale.
+    // GPUI exposes stroke caps only through Lyon's concrete enum, so painting
+    // the cap geometry as fill keeps this unit independent of a new transitive
+    // dependency while preserving the oracle outline exactly at the native
+    // 16px scale.
     let mut arc = PathBuilder::fill();
-    arc.move_to(spinning_at(8.0, 1.0));
+    arc.move_to(spinning_at(geometry.outer_top));
     arc.arc_to(
-        oracle_radii(&bounds, 7.0, 7.0),
+        oracle_radii(&bounds, geometry.outer_radius, geometry.outer_radius),
         px(0.0),
         false,
         true,
-        spinning_at(15.0, 8.0),
+        spinning_at(geometry.outer_right),
     );
     arc.arc_to(
-        oracle_radii(&bounds, 1.0, 1.0),
+        oracle_radii(&bounds, geometry.cap_radius, geometry.cap_radius),
         px(0.0),
         false,
         true,
-        spinning_at(13.0, 8.0),
+        spinning_at(geometry.inner_right),
     );
     arc.arc_to(
-        oracle_radii(&bounds, 5.0, 5.0),
+        oracle_radii(&bounds, geometry.inner_radius, geometry.inner_radius),
         px(0.0),
         false,
         false,
-        spinning_at(8.0, 3.0),
+        spinning_at(geometry.inner_top),
     );
     arc.arc_to(
-        oracle_radii(&bounds, 1.0, 1.0),
+        oracle_radii(&bounds, geometry.cap_radius, geometry.cap_radius),
         px(0.0),
         false,
         true,
-        spinning_at(8.0, 1.0),
+        spinning_at(geometry.outer_top),
     );
     arc.close();
     if let Ok(path) = arc.build() {
@@ -1117,7 +1215,10 @@ impl Render for InputBar {
                 InputActionGlyph::Sending => Self::sending_glyph(palette.alias_label_on_color)
                     .with_animation(
                         "composer-send-spin",
-                        Animation::new(Duration::from_millis(SENDING_SPIN_DURATION_MS)).repeat(),
+                        Animation::new(Duration::from_millis(sending_spin_duration_ms(
+                            facts.reduced_motion,
+                        )))
+                        .repeat(),
                         |element, progress| element.with_rotation(progress * std::f32::consts::TAU),
                     )
                     .into_any_element(),
@@ -1223,6 +1324,47 @@ mod tests {
         assert!(SEND_ARROW_ORACLE_PATH.starts_with("M8.3125 0.980183C8.66767 1.0531"));
         assert!(SEND_ARROW_ORACLE_PATH.ends_with("8.3125 0.980183Z"));
         assert_eq!(SENDING_SPIN_DURATION_MS, 800);
+        assert_eq!(SENDING_SPIN_REDUCED_DURATION_MS, 2400);
+        assert_eq!(sending_spin_duration_ms(false), 800);
+        assert_eq!(sending_spin_duration_ms(true), 2400);
+    }
+
+    #[test]
+    fn stop_outline_uses_rect_extents_not_viewbox_edge() {
+        assert_eq!(
+            oracle_stop_outline(),
+            [
+                (6.0, 3.0),
+                (10.0, 3.0),
+                (13.0, 6.0),
+                (13.0, 10.0),
+                (10.0, 13.0),
+                (6.0, 13.0),
+                (3.0, 10.0),
+                (3.0, 6.0),
+            ]
+        );
+        assert_eq!(STOP_RECT_X + STOP_RECT_WIDTH, 13.0);
+        assert_eq!(STOP_RECT_Y + STOP_RECT_HEIGHT, 13.0);
+        assert_eq!(STOP_RECT_RADIUS, 3.0);
+    }
+
+    #[test]
+    fn sending_geometry_is_derived_from_exact_circle_and_stroke_values() {
+        let geometry = oracle_sending_geometry();
+        assert_eq!(SENDING_CENTER, 8.0);
+        assert_eq!(geometry.radius, 6.0);
+        assert_eq!(geometry.stroke_width, 2.0);
+        assert_eq!(geometry.track_opacity, 0.35);
+        assert_eq!(geometry.outer_radius, 7.0);
+        assert_eq!(geometry.inner_radius, 5.0);
+        assert_eq!(geometry.cap_radius, 1.0);
+        assert_eq!(geometry.track_right, (14.0, 8.0));
+        assert_eq!(geometry.track_left, (2.0, 8.0));
+        assert_eq!(geometry.outer_top, (8.0, 1.0));
+        assert_eq!(geometry.outer_right, (15.0, 8.0));
+        assert_eq!(geometry.inner_right, (13.0, 8.0));
+        assert_eq!(geometry.inner_top, (8.0, 3.0));
     }
 
     #[test]
@@ -1280,6 +1422,42 @@ mod tests {
             primary_glyph(&derive_input_bar(&retry)),
             InputActionGlyph::Retry
         );
+    }
+
+    #[test]
+    fn stop_visibility_state_derivation_matches_oracle_branches() {
+        let mut ordinary = facts();
+        ordinary.running = true;
+        let decision = derive_input_bar(&ordinary);
+        assert!(decision.primary_stops);
+        assert!(!decision.interruptible);
+
+        ordinary.draft = "steer this".into();
+        let decision = derive_input_bar(&ordinary);
+        assert!(!decision.primary_stops);
+        assert!(!decision.interruptible);
+
+        ordinary.blocked = true;
+        assert!(derive_input_bar(&ordinary).primary_stops);
+        ordinary.blocked = false;
+
+        ordinary.phase = InputPhase::Sending;
+        let decision = derive_input_bar(&ordinary);
+        assert!(!decision.primary_stops);
+        assert!(decision.interruptible);
+
+        let mut child = facts();
+        child.running = true;
+        child.subagent = true;
+        child.continuable_subagent = true;
+        let decision = derive_input_bar(&child);
+        assert!(!decision.primary_stops);
+        assert!(decision.interruptible);
+
+        let mut ordinary_with_stray_continuable_fact = facts();
+        ordinary_with_stray_continuable_fact.running = true;
+        ordinary_with_stray_continuable_fact.continuable_subagent = true;
+        assert!(!derive_input_bar(&ordinary_with_stray_continuable_fact).interruptible);
     }
 
     #[test]
