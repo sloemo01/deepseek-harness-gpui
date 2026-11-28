@@ -1615,8 +1615,7 @@ impl WorkspaceBrowser {
             row = row.on_mouse_down(
                 MouseButton::Right,
                 cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
-                    let x = (f32::from(event.position.x) - 8.0).max(0.0);
-                    this.workspace_menu = Some((menu_id.clone(), gpui::point(px(x), px(16.0))));
+                    this.workspace_menu = Some((menu_id.clone(), event.position));
                     this.clear_workspace_hover();
                     cx.stop_propagation();
                     cx.notify();
@@ -1725,14 +1724,14 @@ impl WorkspaceBrowser {
                         .tooltip(Self::tooltip_text(aria))
                         .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
                             cx.stop_propagation();
-                            let x = match event {
-                                gpui::ClickEvent::Mouse(mouse) => {
-                                    (f32::from(mouse.down.position.x) - 20.0).max(0.0)
-                                }
-                                gpui::ClickEvent::Keyboard(_) => 220.0,
+                            let anchor = match event {
+                                gpui::ClickEvent::Mouse(mouse) => gpui::point(
+                                    px((f32::from(mouse.down.position.x) - 12.0).max(0.0)),
+                                    px(f32::from(mouse.down.position.y) + 12.0),
+                                ),
+                                gpui::ClickEvent::Keyboard(_) => gpui::point(px(220.0), px(32.0)),
                             };
-                            this.workspace_menu =
-                                Some((menu_workspace.clone(), gpui::point(px(x), px(16.0))));
+                            this.workspace_menu = Some((menu_workspace.clone(), anchor));
                             this.clear_workspace_hover();
                             cx.notify();
                         }))
@@ -1963,7 +1962,7 @@ impl WorkspaceBrowser {
             .py(px(12.0))
             .flex()
             .flex_col()
-            .gap(px(2.0))
+            .gap(px(8.0))
             .rounded(px(12.0))
             .bg(p.alias_hovercard_bg)
             .text_color(p.alias_hovercard_label_primary)
@@ -1986,7 +1985,7 @@ impl WorkspaceBrowser {
                 .child(
                     div()
                         .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .line_height(px(16.0))
                         .text_color(p.alias_hovercard_label_secondary)
                         .child(path),
                 );
@@ -1994,7 +1993,7 @@ impl WorkspaceBrowser {
                 content = content.child(
                     div()
                         .text_size(px(12.0))
-                        .line_height(px(18.0))
+                        .line_height(px(16.0))
                         .text_color(p.alias_hovercard_label_secondary)
                         .child(created_label(self.copy, created_at)),
                 );
@@ -2012,7 +2011,8 @@ impl WorkspaceBrowser {
         }
         gpui::deferred(
             gpui::anchored()
-                .position(gpui::point(px(260.0), px(0.0)))
+                .offset(gpui::point(px(8.0), px(0.0)))
+                .snap_to_window_with_margin(px(8.0))
                 .child(content),
         )
         .with_priority(2)
