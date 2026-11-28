@@ -106,6 +106,16 @@ pub async fn install_desktop_remote(
         "session/prompt",
         "session/cancel",
         "session/projections",
+        "settings/update",
+        "settings/replace",
+        "settings/mutate",
+        "account/getState",
+        "account/startSignIn",
+        "account/cancelSignIn",
+        "account/signOut",
+        "account/getProfile",
+        "account/getBalance",
+        "account/hasRunningAccountTasks",
     ];
     for endpoint in ENDPOINTS {
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
