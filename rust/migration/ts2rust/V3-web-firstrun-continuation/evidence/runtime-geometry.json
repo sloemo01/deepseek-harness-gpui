@@ -1,0 +1,58 @@
+{
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "firstRun": {
+    ".hs-workspace": {
+      "x": 473.296875,
+      "y": 406,
+      "width": 85.5625,
+      "height": 28,
+      "font": "13px/20px",
+      "text": "devin"
+    },
+    ".ib-card": {
+      "x": 469.296875,
+      "y": 442,
+      "width": 774.390625,
+      "height": 116,
+      "font": "14px/24px",
+      "text": "Describe what you want to build, / commands, @ files or sessionsWorkspace WriteSelect model"
+    },
+    ".ps-trigger": {
+      "x": 521.296875,
+      "y": 520,
+      "width": 159.25,
+      "height": 28,
+      "font": "13px/20px",
+      "text": "Workspace Write"
+    },
+    ".ms-trigger": {
+      "x": 1070.703125,
+      "y": 520,
+      "width": 108.984375,
+      "height": 28,
+      "font": "13px/20px",
+      "text": "Select model"
+    },
+    ".ap-seat": {
+      "x": 560.859375,
+      "y": 406,
+      "width": 148.78125,
+      "height": 28,
+      "font": "13px/20px",
+      "text": "Standard mode"
+    }
+  },
+  "directoryDialog": null,
+  "sidebarRows": [
+    {
+      "x": 8,
+      "y": 302,
+      "width": 263,
+      "height": 32,
+      "text": "New Session",
+      "dot": false
+    }
+  ]
+}
