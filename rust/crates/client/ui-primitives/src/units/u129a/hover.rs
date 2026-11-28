@@ -29,6 +29,7 @@ use super::geometry::{
     compact_position, inline_position, preview_position,
 };
 use super::styles::shadow_lv3;
+use crate::units::u131b::PrimitiveHostFacts;
 
 /// Fixed compact-card width from `HoverCard.module.css`.
 pub const COMPACT_CARD_WIDTH: f32 = 244.0;
@@ -588,7 +589,7 @@ pub struct HoverCardView {
     copy_generation: u64,
     focus_handle: Option<FocusHandle>,
     card_size: Rc<Cell<Option<(f32, f32)>>>,
-    reduced_motion: bool,
+    host: PrimitiveHostFacts,
 }
 
 impl HoverCardView {
@@ -609,14 +610,22 @@ impl HoverCardView {
             copy_generation: 0,
             focus_handle: None,
             card_size: Rc::new(Cell::new(None)),
-            reduced_motion: false,
+            host: PrimitiveHostFacts::default(),
         }
     }
 
     /// Supply the platform reduced-motion preference. The preview stylesheet
     /// removes its opacity transition while retaining the same close lifecycle.
     pub fn reduced_motion(mut self, reduced_motion: bool) -> Self {
-        self.reduced_motion = reduced_motion;
+        self.host.reduced_motion = reduced_motion;
+        self
+    }
+
+    /// Supply all host-resolved interaction facts in one propagation seam.
+    /// `any_hover` reproduces the browser media guard for mouse-driven dwell;
+    /// reduced motion controls the preview fade without changing lifetime state.
+    pub fn host_facts(mut self, host: PrimitiveHostFacts) -> Self {
+        self.host = host;
         self
     }
 
@@ -756,9 +765,10 @@ impl HoverCardView {
     fn hover_enter(&mut self, cx: &mut Context<Self>) {
         self.cancel_close();
         let warm = self.group.as_ref().is_some_and(HoverCardGroup::is_warm);
+        let any_hover = self.host.any_hover;
         match self
             .model
-            .pointer_enter(HoverPointerType::Mouse, true, warm)
+            .pointer_enter(HoverPointerType::Mouse, any_hover, warm)
         {
             HoverOpenDecision::Suppressed => {}
             HoverOpenDecision::AlreadyOpen => cx.notify(),
@@ -872,9 +882,9 @@ impl Render for HoverCardView {
             }));
 
         if open {
+            let closing_inert = model.variant == HoverCardVariant::Preview && model.closing();
             let mut card = div()
                 .id(("hover-card-popover", owner))
-                .occlude()
                 .rounded(px(radius::LG))
                 .bg(match model.variant {
                     HoverCardVariant::Compact => p.alias_hovercard_bg,
@@ -927,48 +937,55 @@ impl Render for HoverCardView {
             // Portal content is a logical child for hit-testing, but its clicks and
             // text selection must never activate or dismiss the anchor. Copyable
             // cards use the same click for copying and still stop anchor propagation.
-            card = card.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
-            if copyable {
-                let focus = focus_handle
-                    .clone()
-                    .expect("copy focus handle")
-                    .tab_stop(true);
-                card = card
-                    .track_focus(&focus)
-                    .focus_ring(cx)
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.copy(cx);
-                    }))
-                    .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+            // A closing preview is pointer-transparent in the oracle; omitting the
+            // native occluder and activation handlers preserves that ownership at
+            // the card boundary. GPUI cannot retroactively disable handlers already
+            // present inside caller-supplied child content.
+            if !closing_inert {
+                card = card.occlude();
+                card = card.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+                if copyable {
+                    let focus = focus_handle
+                        .clone()
+                        .expect("copy focus handle")
+                        .tab_stop(true);
+                    card = card
+                        .track_focus(&focus)
+                        .focus_ring(cx)
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.copy(cx);
-                        }
-                    }));
-            } else {
-                card = card.on_click(|_, _, cx| cx.stop_propagation());
+                        }))
+                        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                            if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                                cx.stop_propagation();
+                                this.copy(cx);
+                            }
+                        }));
+                } else {
+                    card = card.on_click(|_, _, cx| cx.stop_propagation());
+                }
             }
-            let card_element = if model.variant == HoverCardVariant::Preview && !self.reduced_motion
-            {
-                let closing = model.closing();
-                let base_id: ElementId = ("hover-preview", owner).into();
-                let animation_id: ElementId =
-                    (base_id, if closing { "close" } else { "open" }).into();
-                card.with_animation(
-                    animation_id,
-                    Animation::new(Duration::from_millis(PREVIEW_FADE_MS)),
-                    move |card, delta| card.opacity(if closing { 1.0 - delta } else { delta }),
-                )
-                .into_any_element()
-            } else if model.variant == HoverCardVariant::Preview && model.closing() {
-                // `transition: none` under reduced motion means the retained
-                // closing copy is already at opacity zero.
-                card.opacity(0.0).into_any_element()
-            } else {
-                card.into_any_element()
-            };
+            let card_element =
+                if model.variant == HoverCardVariant::Preview && !self.host.reduced_motion {
+                    let closing = model.closing();
+                    let base_id: ElementId = ("hover-preview", owner).into();
+                    let animation_id: ElementId =
+                        (base_id, if closing { "close" } else { "open" }).into();
+                    card.with_animation(
+                        animation_id,
+                        Animation::new(Duration::from_millis(PREVIEW_FADE_MS)),
+                        move |card, delta| card.opacity(if closing { 1.0 - delta } else { delta }),
+                    )
+                    .into_any_element()
+                } else if model.variant == HoverCardVariant::Preview && model.closing() {
+                    // `transition: none` under reduced motion means the retained
+                    // closing copy is already at opacity zero.
+                    card.opacity(0.0).into_any_element()
+                } else {
+                    card.into_any_element()
+                };
             let card_element =
                 MeasuredElement::new(card_element, self.card_size.clone()).into_any_element();
             root = root.child(

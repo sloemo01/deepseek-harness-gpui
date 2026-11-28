@@ -1,15 +1,15 @@
 //! Native GPUI presentation adapters for the shared primitive controls.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use dsh_ui_prelude::{
     ActiveTheme, FishLogo, FocusRing, div,
     gpui::{
-        AnyElement, App, ClickEvent, Div, ElementId, KeyDownEvent, Stateful, Window, img,
-        prelude::*,
+        Animation, AnimationExt, AnyElement, App, ClickEvent, Div, ElementId, KeyDownEvent,
+        Stateful, Window, img, prelude::*,
     },
     icon,
-    metrics::radius,
+    metrics::{motion, radius},
     px,
 };
 
@@ -19,6 +19,7 @@ use super::behavior::{
     supports_highlighting,
 };
 use crate::units::u129a::{ButtonKind, ButtonSize, button, checkbox};
+use crate::units::u131b::PrimitiveHostFacts;
 
 pub type UiAction = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -725,6 +726,17 @@ pub enum MenuPhase {
     Replace,
 }
 
+impl MenuPhase {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Enter => "enter",
+            Self::Dismiss => "dismiss",
+            Self::Replace => "replace",
+        }
+    }
+}
+
 pub const MENU_TRANSITION_MS: MenuTransitionMs = MenuTransitionMs {
     enter: 40,
     dismiss: 80,
@@ -740,10 +752,109 @@ pub struct MenuTransitionMs {
     pub prepare: u64,
 }
 
+impl MenuTransitionMs {
+    pub const fn duration(self, phase: MenuPhase) -> u64 {
+        match phase {
+            MenuPhase::Open => 0,
+            MenuPhase::Enter => self.enter,
+            MenuPhase::Dismiss => self.dismiss,
+            MenuPhase::Replace => self.replace,
+        }
+    }
+}
+
+/// Resolved opacity motion for `MenuSurface.module.css`. CSS has no transform
+/// on these phases; the transform residual is therefore exactly zero. Reduced
+/// motion compresses the animation to its final opacity rather than inventing
+/// a GPUI zero-duration animation (GPUI divides elapsed time by duration).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MenuSurfaceMotion {
+    pub duration_ms: u64,
+    pub from_opacity: f32,
+    pub to_opacity: f32,
+    pub translate_x: f32,
+    pub translate_y: f32,
+    pub animated: bool,
+}
+
+pub fn menu_surface_motion(phase: MenuPhase, reduced_motion: bool) -> MenuSurfaceMotion {
+    let (from_opacity, to_opacity) = match phase {
+        MenuPhase::Open => (1.0, 1.0),
+        MenuPhase::Enter => (0.0, 1.0),
+        MenuPhase::Dismiss | MenuPhase::Replace => (1.0, 0.0),
+    };
+    MenuSurfaceMotion {
+        duration_ms: if reduced_motion {
+            0
+        } else {
+            MENU_TRANSITION_MS.duration(phase)
+        },
+        from_opacity,
+        to_opacity,
+        translate_x: 0.0,
+        translate_y: 0.0,
+        animated: !reduced_motion && phase != MenuPhase::Open,
+    }
+}
+
+/// Apply the shared surface phase to one already styled card. The browser
+/// animates direct children and the backing separately so the translucent
+/// material can continue blurring the page; GPUI has no independent composited
+/// material/backing pair, so this native adapter animates the card as one
+/// element while preserving the oracle's duration, direction, easing, and
+/// zero transform.
+pub fn menu_surface_motion_element(
+    surface: Div,
+    id: impl Into<ElementId>,
+    phase: MenuPhase,
+    reduced_motion: bool,
+) -> AnyElement {
+    let surface_motion = menu_surface_motion(phase, reduced_motion);
+    if !surface_motion.animated {
+        return surface
+            .opacity(surface_motion.to_opacity)
+            .into_any_element();
+    }
+    let base_id: ElementId = id.into();
+    let animation_id: ElementId = (base_id, phase.as_str()).into();
+    let entering = phase == MenuPhase::Enter;
+    let easing = if entering {
+        // CSS `ease-out`: cubic-bezier(0, 0, 0.58, 1).
+        (0.0, 0.0, 0.58, 1.0)
+    } else {
+        // CSS `ease-in`: cubic-bezier(0.42, 0, 1, 1).
+        (0.42, 0.0, 1.0, 1.0)
+    };
+    surface
+        .with_animation(
+            animation_id,
+            Animation::new(Duration::from_millis(surface_motion.duration_ms))
+                .with_easing(move |t| motion::cubic_bezier(easing, t)),
+            move |surface, delta| surface.opacity(if entering { delta } else { 1.0 - delta }),
+        )
+        .into_any_element()
+}
+
 /// Shared translucent menu material. Native GPUI windows composite translucently,
 /// so the macOS opaque backing portal from Chromium has no browser counterpart.
-pub fn menu_surface(children: Vec<AnyElement>, compact: bool, phase: MenuPhase, cx: &App) -> Div {
-    let mut surface = div()
+pub fn menu_surface(
+    children: Vec<AnyElement>,
+    compact: bool,
+    phase: MenuPhase,
+    cx: &App,
+) -> AnyElement {
+    menu_surface_with_host(children, compact, phase, PrimitiveHostFacts::default(), cx)
+}
+
+/// Host-fact-aware form of [`menu_surface`].
+pub fn menu_surface_with_host(
+    children: Vec<AnyElement>,
+    compact: bool,
+    phase: MenuPhase,
+    host: PrimitiveHostFacts,
+    cx: &App,
+) -> AnyElement {
+    let surface = div()
         .flex()
         .flex_col()
         .p(px(4.0))
@@ -755,10 +866,7 @@ pub fn menu_surface(children: Vec<AnyElement>, compact: bool, phase: MenuPhase, 
         )
         .text_color(cx.theme().palette.alias_label_primary)
         .children(children);
-    if matches!(phase, MenuPhase::Dismiss | MenuPhase::Replace) {
-        surface = surface.opacity(0.0);
-    }
-    surface
+    menu_surface_motion_element(surface, "menu-surface", phase, host.reduced_motion)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -768,7 +876,7 @@ pub enum ModalTone {
     Warning,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ModalProps {
     pub title: String,
     pub tone: ModalTone,
@@ -776,8 +884,28 @@ pub struct ModalProps {
     pub close_label: Option<String>,
     pub headless: bool,
     pub width: Option<f32>,
+    /// Oracle default true. GPUI does not expose a backdrop-filter compositing
+    /// primitive; the value remains part of the contract so browser-backed and
+    /// future native hosts do not silently lose the distinction.
     pub backdrop_blur: bool,
     pub shortcut_modal: Option<String>,
+    pub host_facts: PrimitiveHostFacts,
+}
+
+impl Default for ModalProps {
+    fn default() -> Self {
+        Self {
+            title: String::new(),
+            tone: ModalTone::Normal,
+            description: None,
+            close_label: None,
+            headless: false,
+            width: None,
+            backdrop_blur: true,
+            shortcut_modal: None,
+            host_facts: PrimitiveHostFacts::default(),
+        }
+    }
 }
 
 /// Centered modal card over a mask. The caller places it in the window overlay
@@ -793,12 +921,12 @@ pub fn modal(
     let p = cx.theme().palette;
     let close = on_close.clone();
     let key_close = on_close.clone();
+    let host = props.host_facts;
     let mut dialog = div()
         .flex()
         .flex_col()
         .w(px(props.width.unwrap_or(380.0)))
         .max_w_full()
-        .max_h_full()
         .overflow_hidden()
         .gap(px(20.0))
         .pb(px(24.0))
@@ -910,6 +1038,32 @@ pub fn modal(
             );
         }
     }
+    let mask = div()
+        .id("modal-mask")
+        .absolute()
+        .inset_0()
+        .top(px(host.modal_chrome_top()))
+        .bg(p.alias_bg_mask_1)
+        .on_click(click_action(on_close));
+    let fade = || Animation::new(motion::STANDARD).with_easing(motion::ease_in_out);
+    let mask = if host.reduced_motion {
+        mask.into_any_element()
+    } else {
+        mask.with_animation("modal-mask-enter", fade(), |mask, delta| {
+            mask.opacity(delta)
+        })
+        .into_any_element()
+    };
+    let dialog = if host.reduced_motion {
+        dialog.into_any_element()
+    } else {
+        dialog
+            .with_animation("modal-dialog-enter", fade(), |dialog, delta| {
+                dialog.opacity(delta)
+            })
+            .into_any_element()
+    };
+    let vertical_padding = host.modal_overlay_top();
     div()
         .id("modal-root")
         .on_key_down(close_on_escape(key_close))
@@ -918,15 +1072,9 @@ pub fn modal(
         .flex()
         .items_center()
         .justify_center()
-        .p(px(24.0))
-        .child(
-            div()
-                .id("modal-mask")
-                .absolute()
-                .inset_0()
-                .bg(p.alias_bg_mask_1)
-                .on_click(click_action(on_close)),
-        )
+        .px(px(24.0))
+        .py(px(vertical_padding))
+        .child(mask)
         .child(dialog)
 }
 
@@ -1074,5 +1222,34 @@ mod tests {
         assert_eq!(MENU_TRANSITION_MS.dismiss, 80);
         assert_eq!(MENU_TRANSITION_MS.replace, 10);
         assert_eq!(MENU_TRANSITION_MS.prepare, 20);
+    }
+
+    #[test]
+    fn menu_surface_motion_matches_opacity_only_keyframes() {
+        let enter = menu_surface_motion(MenuPhase::Enter, false);
+        assert_eq!(enter.duration_ms, 40);
+        assert_eq!((enter.from_opacity, enter.to_opacity), (0.0, 1.0));
+        assert!(enter.animated);
+        let dismiss = menu_surface_motion(MenuPhase::Dismiss, false);
+        assert_eq!(dismiss.duration_ms, 80);
+        assert_eq!((dismiss.from_opacity, dismiss.to_opacity), (1.0, 0.0));
+        let replace = menu_surface_motion(MenuPhase::Replace, false);
+        assert_eq!(replace.duration_ms, 10);
+        for phase in [MenuPhase::Enter, MenuPhase::Dismiss, MenuPhase::Replace] {
+            let motion = menu_surface_motion(phase, false);
+            assert_eq!((motion.translate_x, motion.translate_y), (0.0, 0.0));
+            let reduced = menu_surface_motion(phase, true);
+            assert_eq!(reduced.duration_ms, 0);
+            assert!(!reduced.animated);
+        }
+    }
+
+    #[test]
+    fn modal_defaults_match_oracle_backdrop_and_host_facts() {
+        let props = ModalProps::default();
+        assert!(props.backdrop_blur);
+        assert!(!props.host_facts.reduced_motion);
+        assert_eq!(props.host_facts.frame_overlay_top, None);
+        assert_eq!(props.host_facts.frame_chrome_top, None);
     }
 }

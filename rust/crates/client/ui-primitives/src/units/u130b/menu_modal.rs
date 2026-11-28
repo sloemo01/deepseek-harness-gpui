@@ -123,6 +123,71 @@ pub enum ModalTabTarget {
     Focusable(usize),
 }
 
+/// Focus location supplied by the host for the exact modal Tab contract.
+/// DOM containment and menu-popup membership cannot be derived inside GPUI's
+/// retained element tree, so the integration resolves them once per key event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalFocusPosition {
+    Dialog,
+    Focusable(usize),
+    NonFocusable,
+    Outside,
+    MenuPopup,
+}
+
+/// Initial focus selection from `useModalLayer`: an explicit
+/// `data-modal-autofocus` control wins, then the first focusable control, then
+/// the dialog itself. Focus already inside the dialog is never moved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModalInitialTarget {
+    AlreadyInside,
+    Autofocus,
+    FirstFocusable,
+    Dialog,
+}
+
+pub fn modal_initial_target(
+    active_inside: bool,
+    has_autofocus: bool,
+    has_focusable: bool,
+) -> ModalInitialTarget {
+    if active_inside {
+        ModalInitialTarget::AlreadyInside
+    } else if has_autofocus {
+        ModalInitialTarget::Autofocus
+    } else if has_focusable {
+        ModalInitialTarget::FirstFocusable
+    } else {
+        ModalInitialTarget::Dialog
+    }
+}
+
+/// Targets computed when the top modal unregisters. The immediate target is
+/// the oracle cleanup focus; the deferred target is revalidated after the close
+/// render because focus may still be inside the retained dialog.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ModalFocusRestoration {
+    pub immediate_target: Option<u64>,
+    pub deferred_target: Option<u64>,
+}
+
+/// Revalidate the deferred restoration exactly as the post-close layout effect:
+/// retained-dialog focus returns only to a connected target that is not inert,
+/// hidden, or behind another modal.
+pub fn deferred_restore_target(
+    target: Option<u64>,
+    focus_inside_dialog: bool,
+    target_connected: bool,
+    target_inert_or_hidden: bool,
+    target_behind_modal: bool,
+) -> Option<u64> {
+    if focus_inside_dialog && target_connected && !target_inert_or_hidden && !target_behind_modal {
+        target
+    } else {
+        None
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayerEntry {
     pub id: u64,
@@ -152,21 +217,37 @@ impl ModalLayerModel {
         id
     }
 
+    /// Compatibility form for hosts that know the captured pre-modal control is
+    /// still connected. Prefer [`Self::unregister_exact`], whose connectivity
+    /// fact decides the oracle's fallback to the next underlying modal.
     pub fn unregister(&mut self, id: u64) -> Option<u64> {
+        self.unregister_exact(id, true).immediate_target
+    }
+
+    /// Unregister using the exact `useModalLayer` cleanup selection. Only a
+    /// top layer restores focus; a disconnected invoker falls back to the
+    /// topmost underlying registered modal element, never to a control merely
+    /// remembered inside the closing dialog.
+    pub fn unregister_exact(&mut self, id: u64, previous_connected: bool) -> ModalFocusRestoration {
         let was_top = self.stack.last().is_some_and(|entry| entry.id == id);
-        let restore = was_top
-            .then(|| {
-                self.focused_before
-                    .remove(&id)
-                    .or_else(|| self.focused_inside.remove(&id))
-            })
-            .flatten();
-        if !was_top {
-            self.focused_before.remove(&id);
-            self.focused_inside.remove(&id);
-        }
+        let previous = self.focused_before.remove(&id);
+        self.focused_inside.remove(&id);
+        let underlying_modal = self
+            .stack
+            .iter()
+            .rev()
+            .find(|entry| entry.id != id && entry.kind == LayerKind::Modal)
+            .map(|entry| entry.id);
         self.stack.retain(|entry| entry.id != id);
-        restore
+        let target = if was_top {
+            previous.filter(|_| previous_connected).or(underlying_modal)
+        } else {
+            None
+        };
+        ModalFocusRestoration {
+            immediate_target: target,
+            deferred_target: target,
+        }
     }
 
     pub fn remember_previous_focus(&mut self, modal: u64, focus: u64) {
@@ -241,13 +322,39 @@ impl ModalLayerModel {
         if count == 0 {
             return ModalTabTarget::Dialog;
         }
-        match current {
-            None if shift => ModalTabTarget::Focusable(count - 1),
-            None => ModalTabTarget::Focusable(0),
-            Some(0) if shift => ModalTabTarget::Focusable(count - 1),
-            Some(index) if !shift && index + 1 == count => ModalTabTarget::Focusable(0),
-            _ => ModalTabTarget::None,
+        let position = current.map_or(ModalFocusPosition::Dialog, ModalFocusPosition::Focusable);
+        Self::trap_tab_position(position, count, shift)
+    }
+
+    /// Exact position-aware Tab trap. A portaled menu owns traversal while it
+    /// contains focus; otherwise the browser handler traps only from the dialog,
+    /// outside the dialog, or at the first/last focusable edge.
+    pub fn trap_tab_position(
+        position: ModalFocusPosition,
+        count: usize,
+        shift: bool,
+    ) -> ModalTabTarget {
+        if position == ModalFocusPosition::MenuPopup {
+            return ModalTabTarget::None;
         }
+        if count == 0 {
+            return match position {
+                ModalFocusPosition::Dialog | ModalFocusPosition::Outside => ModalTabTarget::Dialog,
+                _ => ModalTabTarget::None,
+            };
+        }
+        let first = 0;
+        let last = count - 1;
+        let at_edge = match position {
+            ModalFocusPosition::Dialog | ModalFocusPosition::Outside => true,
+            ModalFocusPosition::Focusable(index) if shift => index == first,
+            ModalFocusPosition::Focusable(index) => index == last,
+            ModalFocusPosition::NonFocusable | ModalFocusPosition::MenuPopup => false,
+        };
+        if !at_edge {
+            return ModalTabTarget::None;
+        }
+        ModalTabTarget::Focusable(if shift { last } else { first })
     }
 }
 
@@ -316,5 +423,72 @@ mod tests {
         model.remember_previous_focus(second, 20);
         assert_eq!(model.unregister(first), None);
         assert_eq!(model.unregister(second), Some(20));
+    }
+
+    #[test]
+    fn focus_position_trap_matches_menu_dialog_edge_and_midlist_ownership() {
+        assert_eq!(
+            ModalLayerModel::trap_tab_position(ModalFocusPosition::MenuPopup, 3, false),
+            ModalTabTarget::None
+        );
+        assert_eq!(
+            ModalLayerModel::trap_tab_position(ModalFocusPosition::Focusable(1), 3, false),
+            ModalTabTarget::None
+        );
+        assert_eq!(
+            ModalLayerModel::trap_tab_position(ModalFocusPosition::Focusable(2), 3, false),
+            ModalTabTarget::Focusable(0)
+        );
+        assert_eq!(
+            ModalLayerModel::trap_tab_position(ModalFocusPosition::Outside, 3, true),
+            ModalTabTarget::Focusable(2)
+        );
+        assert_eq!(
+            ModalLayerModel::trap_tab_position(ModalFocusPosition::NonFocusable, 0, false),
+            ModalTabTarget::None
+        );
+    }
+
+    #[test]
+    fn restoration_falls_back_to_underlying_modal_and_revalidates_deferred_target() {
+        let mut model = ModalLayerModel::default();
+        let first = model.register(LayerKind::Modal);
+        let second = model.register(LayerKind::Modal);
+        model.remember_previous_focus(second, 20);
+        let restoration = model.unregister_exact(second, false);
+        assert_eq!(restoration.immediate_target, Some(first));
+        assert_eq!(restoration.deferred_target, Some(first));
+        assert_eq!(
+            deferred_restore_target(restoration.deferred_target, true, true, false, false),
+            Some(first)
+        );
+        assert_eq!(
+            deferred_restore_target(restoration.deferred_target, true, true, true, false),
+            None
+        );
+        assert_eq!(
+            deferred_restore_target(restoration.deferred_target, false, true, false, false),
+            None
+        );
+    }
+
+    #[test]
+    fn initial_focus_prefers_autofocus_then_first_control_then_dialog() {
+        assert_eq!(
+            modal_initial_target(true, true, true),
+            ModalInitialTarget::AlreadyInside
+        );
+        assert_eq!(
+            modal_initial_target(false, true, true),
+            ModalInitialTarget::Autofocus
+        );
+        assert_eq!(
+            modal_initial_target(false, false, true),
+            ModalInitialTarget::FirstFocusable
+        );
+        assert_eq!(
+            modal_initial_target(false, false, false),
+            ModalInitialTarget::Dialog
+        );
     }
 }

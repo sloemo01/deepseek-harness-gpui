@@ -191,7 +191,7 @@ pub fn menu_surface(theme: &dsh_ui_prelude::Theme, compact: bool) -> Div {
         .p(px(4.))
         .rounded(px(if compact { radius::MD } else { radius::LG }))
         .bg(theme.palette.menu_surface_fill)
-        .shadow(theme.elevation_soft(theme.palette.alias_border_l3))
+        .shadow(theme.elevation_prominent(theme.palette.alias_border_l1))
         .text_color(theme.palette.alias_label_primary)
 }
 
