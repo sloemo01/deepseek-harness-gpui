@@ -82,9 +82,11 @@ fn expand_tilde(input: &str, home: Option<&str>) -> String {
     if input == "~" {
         return home.unwrap_or(input).to_owned();
     }
-    if let Some(rest) = input.strip_prefix("~/") {
-        if let Some(home) = home {
-            return format!("{home}/{rest}");
+    for prefix in ["~/", "~\\"] {
+        if let Some(rest) = input.strip_prefix(prefix) {
+            if let Some(home) = home {
+                return format!("{home}/{rest}");
+            }
         }
     }
     input.to_owned()
