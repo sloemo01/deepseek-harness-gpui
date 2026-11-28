@@ -23,6 +23,8 @@ dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-core-session = { path = "../../core/session" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-tools = { path = "../../core/tools" }
+dsh-jobs-jobs-local = { path = "../../jobs/jobs-local" }
+dsh-jobs-tool-jobs = { path = "../../jobs/tool-jobs" }
 dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
 dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }
 dsh-shell-shell = { path = "../../shell/shell" }
