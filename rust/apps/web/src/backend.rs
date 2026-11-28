@@ -18,6 +18,7 @@ use dsh_api_gateway::units::u001::error::RemoteFailure;
 use dsh_api_gateway::units::u001::gateway::{
     GatewayInvocation, RegisteredRemoteMethod, RemoteMethodHandler, TypertGatewayDispatcher,
 };
+use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec,
@@ -440,12 +441,14 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
 struct SettingsBackend {
     file: Arc<PathBuf>,
     state: Arc<SyncMutex<Value>>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
 }
 
 fn settings_defaults() -> Value {
     json!({
         "ui-settings-account": {"version":1,"step":"welcome","purpose":null,"process":null,"completion":null,"usage":{"transcriptView":"compact","performanceUsage":"compact"},"developerTools":false},
-        "ui-chat": {"transcriptView":null,"performanceUsage":"compact"},
+        "ui-chat": {"transcriptView":null,"collapseTiming":"completion","foldedReplies":"all","performanceUsage":"detailed","linkOpening":"sidebar"},
+        "ui-conversation": {"busyEnter":"queue"},
         "ui-settings": {"enabled":false},
         "locale": {"preference":null},
         "ui-theme": {"preference":"system"},
@@ -470,6 +473,7 @@ impl SettingsBackend {
         Ok(Self {
             file: Arc::new(file),
             state: Arc::new(SyncMutex::new(rows)),
+            events: Arc::new(SyncMutex::new(None)),
         })
     }
     fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
@@ -505,12 +509,17 @@ impl SettingsBackend {
             .await
             .map_err(|e| internal(e.to_string()))
     }
+    fn set_event_broker(&self, broker: RemoteEventBroker) {
+        *self.events.lock().expect("settings events poisoned") = Some(broker);
+    }
+
     async fn write(
         &self,
         ns: String,
         expected: Option<u64>,
         change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
+        let namespace = ns.clone();
         {
             let mut rows = self.state.lock().expect("settings state poisoned");
             let row = rows
@@ -536,7 +545,28 @@ impl SettingsBackend {
             row["revision"] = json!(revision + 1);
         }
         self.persist().await?;
-        self.describe()
+        let (value, revision) = {
+            let rows = self.state.lock().expect("settings state poisoned");
+            let row = rows
+                .get(&namespace)
+                .ok_or_else(|| internal("invalid settings namespace"))?;
+            (
+                row.get("value").cloned().unwrap_or_else(|| json!({})),
+                row.get("revision").and_then(Value::as_u64).unwrap_or(0),
+            )
+        };
+        if let Some(broker) = self
+            .events
+            .lock()
+            .expect("settings events poisoned")
+            .as_ref()
+        {
+            broker.publish_notification(
+                "settings/document-updated",
+                vec![json!(namespace), json!(revision)],
+            );
+        }
+        Ok(Self::namespace_row(&namespace, &value, revision))
     }
     async fn mutate(
         &self,
@@ -761,6 +791,11 @@ impl BrowserBackend {
     /// pretending agent execution exists.
     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
         *self.command_serving.lock().expect("poisoned") = Some(serving);
+    }
+
+    /// Forward committed settings revisions through the Host's Remote event owner.
+    pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+        self.settings.set_event_broker(broker);
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
