@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-pub const USAGE: &str = "Usage: dsh [--profile] <name> [--patch <file>] [app-args...]\n       dsh desktop-host [<runtime-dir> <project-dir>]";
+pub const USAGE: &str = "Usage: dsh [--profile] <name> [--patch <file>] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>\n       dsh desktop-host [<runtime-dir> <project-dir>]";
 
 #[derive(Debug)]
 pub enum Command {
@@ -16,6 +16,10 @@ pub enum Command {
         runtime_dir: Option<PathBuf>,
         project_dir: Option<PathBuf>,
     },
+    Plugin {
+        profile: String,
+        args: Vec<String>,
+    },
 }
 
 /// Parse only launcher-owned flags. The first token the launcher does not own
@@ -23,6 +27,35 @@ pub enum Command {
 /// Oracle: `apps/cli/src/args.ts`.
 pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> {
     let args: Vec<String> = args.into_iter().collect();
+    if args.first().map(String::as_str) == Some("plugin") {
+        let mut profile = None;
+        let mut index = 1;
+        while index < args.len() {
+            match args[index].as_str() {
+                "--profile" => {
+                    index += 1;
+                    let name = args
+                        .get(index)
+                        .ok_or_else(|| anyhow::anyhow!("dsh plugin --profile needs a name"))?;
+                    anyhow::ensure!(!name.is_empty(), "dsh plugin --profile needs a name");
+                    profile = Some(name.clone());
+                }
+                _ => break,
+            }
+            index += 1;
+        }
+        let profile = profile
+            .ok_or_else(|| anyhow::anyhow!("Usage: dsh plugin --profile <name> <pnpm-args...>"))?;
+        anyhow::ensure!(
+            index < args.len(),
+            "Usage: dsh plugin --profile <name> <pnpm-args...>"
+        );
+        return Ok(Command::Plugin {
+            profile,
+            args: args[index..].to_vec(),
+        });
+    }
+
     if args.first().map(String::as_str) == Some("desktop-host") {
         let positional = &args[1..];
         anyhow::ensure!(
@@ -73,7 +106,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> 
         "profile \"desktop\" is managed exclusively by the native desktop application"
     );
     anyhow::ensure!(
-        profile == "web",
+        matches!(profile.as_str(), "web" | "headless"),
         "profile {profile:?} is not supported by the Rust Host yet"
     );
     Ok(Command::Serve {
@@ -127,13 +160,7 @@ mod tests {
 
     #[test]
     fn invalid_invocations_do_not_produce_boot_options() {
-        for input in [
-            &["--profile"][..],
-            &["--patch"],
-            &["--profile", "headless"],
-            &["desktop"],
-            &[],
-        ] {
+        for input in [&["--profile"][..], &["--patch"], &["desktop"], &[]] {
             assert!(args(input).is_err(), "{input:?}");
         }
         assert!(matches!(args(&["--help"]).unwrap(), Command::Help));

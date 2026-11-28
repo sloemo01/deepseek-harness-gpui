@@ -131,7 +131,7 @@ mod fixture_tool_turn {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use dsh_api_session_controller::units::u002::composer::{
-        AgentTurnComposer, TurnCompositionServices,
+        AgentTurnComposer, RequestErrorListener, RequestErrorNext, TurnCompositionServices,
     };
     use dsh_core::events::SESSION_FORMAT_VERSION;
     use dsh_core::ids::{SessionId, ToolCallId};
@@ -140,7 +140,7 @@ mod fixture_tool_turn {
     use dsh_core_agent::{Agent, CancelCause, LiveAgentRegistry, UserMessage};
     use dsh_core_agent_loop::{
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
-        PreparedModel, StreamChunk, TokenUsage,
+        PreparedModel, RequestErrorAction, RequestErrorHookInput, StreamChunk, TokenUsage,
     };
     use dsh_core_session::units::u023a::LiveSession;
     use dsh_core_tools::units::u022a::ToolRegistry;
@@ -294,6 +294,7 @@ mod fixture_tool_turn {
 
     struct RetryFixtureModel {
         calls: Arc<AtomicUsize>,
+        always_policy: bool,
     }
 
     #[async_trait]
@@ -306,22 +307,35 @@ mod fixture_tool_turn {
             Ok(Box::new(RetryFixturePrepared {
                 route: route.clone(),
                 calls: self.calls.clone(),
+                always_policy: self.always_policy,
             }))
-        }
-
-        fn retry_policy(&self, provider: &str) -> Option<dsh_core_agent_loop::RequestRetryPolicy> {
-            (provider == "fixture").then(dsh_core_agent_loop::RequestRetryPolicy::default_normal)
         }
     }
 
     struct RetryFixturePrepared {
         route: ModelRoute,
         calls: Arc<AtomicUsize>,
+        always_policy: bool,
     }
 
     impl PreparedModel for RetryFixturePrepared {
         fn route(&self) -> &ModelRoute {
             &self.route
+        }
+
+        fn retry_policy(&self) -> Option<Value> {
+            Some(if self.always_policy {
+                json!({
+                    "mode": "always",
+                    "backoff": {
+                        "initialDelayMs": 1,
+                        "maxDelayMs": 1,
+                        "jitterRatio": 0,
+                    },
+                })
+            } else {
+                json!({ "mode": "normal" })
+            })
         }
 
         fn stream(
@@ -393,6 +407,7 @@ mod fixture_tool_turn {
         let services = TurnCompositionServices::new(
             Arc::new(RetryFixtureModel {
                 calls: calls.clone(),
+                always_policy: false,
             }),
             Arc::new(ToolRegistry::new()),
         );
@@ -452,6 +467,87 @@ mod fixture_tool_turn {
         assert!((450.0..=550.0).contains(&delay_ms), "delayMs: {delay_ms}");
         assert_eq!(events[started_index].data["retryId"], retry.data["retryId"]);
         assert_eq!(calls.load(Ordering::SeqCst), 2, "events: {kinds:?}");
+        assert_eq!(composer.last_error(), None);
+    }
+
+    struct ProbeRecovery {
+        calls: Arc<AtomicUsize>,
+    }
+
+    #[async_trait]
+    impl RequestErrorListener for ProbeRecovery {
+        async fn call(
+            &self,
+            _input: RequestErrorHookInput,
+            _next: RequestErrorNext,
+        ) -> Result<Option<RequestErrorAction>, Failure> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(Some(RequestErrorAction::Retry))
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn always_policy_reaches_composed_downstream_recovery_before_fallback() {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("composer-retry-composition-fixture"),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        let registry = LiveAgentRegistry::new();
+        let agent = registry
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let services = TurnCompositionServices::new(
+            Arc::new(RetryFixtureModel {
+                calls: calls.clone(),
+                always_policy: true,
+            }),
+            Arc::new(ToolRegistry::new()),
+        );
+        let composer = AgentTurnComposer::install(agent.clone(), services);
+        let probe_calls = Arc::new(AtomicUsize::new(0));
+        let _probe_registration = composer.hooks().register_request_error(
+            Some(agent.scope_key()),
+            Arc::new(ProbeRecovery {
+                calls: probe_calls.clone(),
+            }),
+        );
+        agent
+            .followup(UserMessage::new_text("retry", "test"))
+            .unwrap();
+        for _ in 0..100 {
+            if agent.events().iter().any(|event| event.kind == "turn/end") {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let kinds = agent
+            .events()
+            .iter()
+            .map(|event| event.kind.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(probe_calls.load(Ordering::SeqCst), 1, "events: {kinds:?}");
+        assert_eq!(calls.load(Ordering::SeqCst), 2, "events: {kinds:?}");
+        assert!(
+            !kinds.iter().any(|kind| kind == "llm/retry"),
+            "events: {kinds:?}"
+        );
         assert_eq!(composer.last_error(), None);
     }
 

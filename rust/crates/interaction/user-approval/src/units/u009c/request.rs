@@ -3,10 +3,43 @@
 use std::sync::Arc;
 
 use dsh_core::ids::ToolCallId;
+use dsh_core_tools::units::u022b::ToolSignal;
+use dsh_prelude::futures::future::BoxFuture;
 use tokio_util::sync::CancellationToken;
 
 use super::facades::ApprovalAgent;
 use super::types::DisplayReason;
+
+/// Cancellation surface of one pending approval question, equivalent to the
+/// oracle's borrowed `AbortSignal`.
+pub trait ApprovalSignal: Send + Sync {
+    /// Whether cancellation is already observable.
+    fn aborted(&self) -> bool;
+
+    /// Complete when cancellation becomes observable. Implementations must
+    /// return immediately for an already-cancelled signal.
+    fn wait<'a>(&'a self) -> BoxFuture<'a, ()>;
+}
+
+impl ApprovalSignal for CancellationToken {
+    fn aborted(&self) -> bool {
+        self.is_cancelled()
+    }
+
+    fn wait<'a>(&'a self) -> BoxFuture<'a, ()> {
+        Box::pin(self.cancelled())
+    }
+}
+
+impl ApprovalSignal for ToolSignal {
+    fn aborted(&self) -> bool {
+        ToolSignal::aborted(self)
+    }
+
+    fn wait<'a>(&'a self) -> BoxFuture<'a, ()> {
+        Box::pin(ToolSignal::wait(self))
+    }
+}
 
 /// Readonly same-process permission question. `call_id` links to an already
 /// presented tool call, so arguments are not duplicated here.
@@ -21,7 +54,7 @@ pub struct ApprovalRequest {
     call_id: Option<ToolCallId>,
     reason: Option<String>,
     display_reason: Option<DisplayReason>,
-    signal: Option<CancellationToken>,
+    signal: Option<Arc<dyn ApprovalSignal>>,
 }
 
 impl ApprovalRequest {
@@ -51,7 +84,13 @@ impl ApprovalRequest {
         self
     }
 
-    pub fn with_signal(mut self, signal: CancellationToken) -> Self {
+    pub fn with_signal(mut self, signal: impl ApprovalSignal + 'static) -> Self {
+        self.signal = Some(Arc::new(signal));
+        self
+    }
+
+    /// Attach one already shared signal without wrapping it in a second allocation.
+    pub fn with_shared_signal(mut self, signal: Arc<dyn ApprovalSignal>) -> Self {
         self.signal = Some(signal);
         self
     }
@@ -82,7 +121,7 @@ impl ApprovalRequest {
     }
 
     /// Cancellation lifetime of the pending request.
-    pub fn signal(&self) -> Option<&CancellationToken> {
+    pub fn signal(&self) -> Option<&Arc<dyn ApprovalSignal>> {
         self.signal.as_ref()
     }
 }

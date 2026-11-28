@@ -10,7 +10,16 @@ pub const HEADLESS_STARTUP_SERVICE: &str = "headlessStartup";
 pub const APPROVAL_POLICIES: [&str; 2] = ["ask", "never"];
 
 /// Parsed immutable values published as `headlessStartup`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    dsh_prelude::serde::Serialize,
+    dsh_prelude::serde::Deserialize,
+)]
+#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
 pub struct HeadlessStartupValues {
     /// Task text, absent when stdin supplies it.
     pub task: Option<String>,
@@ -285,7 +294,12 @@ impl dsh_cordis::Plugin for HeadlessStartupPlugin {
             write_process_streams,
         )?;
         if let Some(values) = accepted {
-            ctx.provide(HEADLESS_STARTUP_SERVICE, std::sync::Arc::new(values))?;
+            ctx.provide(
+                HEADLESS_STARTUP_SERVICE,
+                std::sync::Arc::new(dsh_cordis::js_bridge::JsServiceValue(
+                    dsh_prelude::serde_json::to_value(&values)?,
+                )),
+            )?;
         }
         Ok(())
     }

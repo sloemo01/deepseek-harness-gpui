@@ -14,12 +14,14 @@ use dsh_core_agent::Agent;
 use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
 
 use super::u022b::{
-    HarnessError, RUN_CODE_NAME, ResolvedToolSet, ScheduledToolDispatch, ScheduledToolPreparation,
-    ToolBatchError, ToolBatchInput, ToolBatchResult, ToolDefinition, ToolExecutionInput,
-    ToolExecutionPipeline, ToolExecutionResult, ToolExecutionSource, ToolExecutor,
-    ToolExecutorUnavailableError, ToolResultObserver, ToolSchema,
+    ApprovalService as PipelineApprovalService, HarnessError, RUN_CODE_NAME, ResolvedToolSet,
+    ScheduledToolDispatch, ScheduledToolPreparation, ToolBatchError, ToolBatchInput,
+    ToolBatchResult, ToolDefinition, ToolExecutionInput, ToolExecutionPipeline,
+    ToolExecutionResult, ToolExecutionSource, ToolExecutor, ToolExecutorUnavailableError,
+    ToolResultObserver, ToolSchema,
 };
 
+pub mod js_mirror;
 pub mod json_schema;
 
 pub use json_schema::{
@@ -254,9 +256,11 @@ impl std::fmt::Debug for ToolExecutorRegistration {
 /// a global registration of the same name only for that exact scope; admission
 /// snapshots remain owned by the scope they were resolved for and become
 /// inert after [`ResolvedToolSet::dispose`].
+#[derive(Clone)]
 pub struct ToolRegistry {
     state: Arc<RwLock<RegistryState>>,
     result_observers: Arc<std::sync::Mutex<Vec<Arc<dyn ToolResultObserver>>>>,
+    approval: Arc<std::sync::Mutex<Option<Arc<dyn PipelineApprovalService>>>>,
     scope_graph: ScopeGraph,
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
@@ -279,6 +283,7 @@ impl ToolRegistry {
         Self {
             state: Arc::new(RwLock::new(RegistryState::default())),
             result_observers: Arc::new(std::sync::Mutex::new(Vec::new())),
+            approval: Arc::new(std::sync::Mutex::new(None)),
             scope_graph,
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
@@ -298,6 +303,16 @@ impl ToolRegistry {
             .lock()
             .expect("tool registry observers poisoned")
             .push(observer);
+    }
+
+    /// Install the deployment approval service consulted when a pre-execute
+    /// listener returns `ask`. Pipelines constructed after installation clone
+    /// the service handle; accepted invocations retain it through settlement.
+    pub fn set_approval(&self, approval: Option<Arc<dyn PipelineApprovalService>>) {
+        *self
+            .approval
+            .lock()
+            .expect("tool registry approval poisoned") = approval;
     }
 
     /// Register one canonical definition globally.
@@ -386,6 +401,12 @@ impl ToolRegistry {
             }),
         );
         pipeline.use_result_observers(self.result_observers.clone());
+        pipeline.set_approval(
+            self.approval
+                .lock()
+                .expect("tool registry approval poisoned")
+                .clone(),
+        );
         pipeline
     }
 

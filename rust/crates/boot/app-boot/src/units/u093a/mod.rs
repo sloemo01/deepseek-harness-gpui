@@ -15,6 +15,7 @@ mod host_factories;
 pub mod inventory;
 mod persistence;
 mod presets;
+mod sandbox_factories;
 #[path = "boot.rs"]
 pub mod startup;
 
@@ -42,7 +43,7 @@ pub mod profile;
 pub mod profile_plugins;
 
 pub use compatibility::{
-    PROFILE_COMPATIBILITY_FILENAME, PluginCompatibility, ProfileCompatibility,
+    PROFILE_COMPATIBILITY_FILENAME, PluginCompatibility, ProfileCompatibility, dsh_runtime_version,
     evaluate_plugin_compatibility, is_exact_plugin_version, plugin_compatibility_warning,
     read_profile_compatibility, read_profile_version_exemptions, set_profile_version_exemption,
     validate_plugin_version_exemption,
@@ -160,6 +161,7 @@ pub async fn boot_with(
     register_host_factories(&mut registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(&mut registry);
     dsh_bundle_headless::units::u103a::startup::register_headless_startup(&mut registry);
+    dsh_bundle_headless::units::u103a::register_headless_runner(&mut registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(&mut registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(&mut registry);
     let event_plane = EventPlaneProvider::new(Arc::new(EventPlane::new()));
@@ -181,7 +183,17 @@ pub async fn boot_with(
 mod boot_tests {
     use super::*;
     use dsh_cordis::js_bridge::DisabledJsBridge;
+    use dsh_core::ids::SessionId;
+    use dsh_core::session_header::SessionHeader;
+    use dsh_core_agent::Agent;
+    use dsh_core_agent::units::u031b::AgentOptions;
+    use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
+    use dsh_core_tools::units::u022a::ToolRegistry;
     use dsh_host_product_telemetry_otel::units::u006b as product;
+    use dsh_interaction_user_approval::units::u009c::{
+        ApprovalOutcome, ApprovalService as UserApprovalService, immediate_answerer,
+    };
+    use dsh_prelude::serde_json::Value;
     use dsh_telemetry_otel::units::u040c as otel;
     use dsh_vendor_include::units::u102a::compose;
 
@@ -239,6 +251,447 @@ mod boot_tests {
                 .runtime
                 .get::<product::ProductTelemetry>("productTelemetry")
                 .is_some()
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    async fn boot_shell_chain_inner(workspace: &Path, mode: &str, approval: bool) -> Booted {
+        let mut rows = vec![
+            json!({"id":"session-projection", "name":"@deepseek-ai/dsh-session-projection"}),
+            json!({"id":"system-prompt", "name":"@deepseek-ai/dsh-system-prompt"}),
+            json!({"id":"tools", "name":"@deepseek-ai/dsh-tools"}),
+            json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+            json!({"id":"sandbox", "name":"@deepseek-ai/dsh-sandbox-local"}),
+            json!({
+                "id":"sandbox-policy",
+                "name":"@deepseek-ai/dsh-sandbox-policy",
+                "config":{
+                    "mode":mode,
+                    "workspaceRoot":workspace.to_string_lossy(),
+                }
+            }),
+            json!({"id":"shell-env", "name":"@deepseek-ai/dsh-shell-env"}),
+            json!({
+                "id":"bash-sandbox",
+                "name":"@deepseek-ai/dsh-bash-sandbox",
+                "config":{"timeoutMs":10000}
+            }),
+            json!({"id":"tool-bash", "name":"@deepseek-ai/dsh-tool-bash"}),
+        ];
+        if approval {
+            rows.push(json!({
+                "id":"user-approval",
+                "name":"@deepseek-ai/dsh-user-approval",
+                "config":{"policy":"ask"}
+            }));
+        }
+        let tree = compose(rows, Vec::new(), |_, message| {
+            panic!("unexpected composition warning: {message}")
+        })
+        .unwrap();
+        let profile = Composition {
+            name: "shell-chain-test".into(),
+            directory: workspace.to_owned(),
+            tree,
+            layers: Vec::new(),
+            warnings: Vec::new(),
+            skipped_bundles: Vec::new(),
+        };
+        let environment = environment(
+            workspace,
+            workspace,
+            std::iter::empty::<(String, String)>(),
+            |_| {},
+        )
+        .unwrap();
+        boot_with(
+            profile,
+            &Registry::default(),
+            Arc::new(DisabledJsBridge::default()),
+            &environment,
+            workspace,
+            workspace,
+            &[],
+            &[],
+        )
+        .await
+        .unwrap()
+    }
+
+    async fn boot_shell_chain(workspace: &Path, mode: &str) -> Booted {
+        boot_shell_chain_inner(workspace, mode, false).await
+    }
+
+    fn live_agent(workspace: &Path, id: &str) -> Arc<Agent> {
+        let mut header = SessionHeader::new(SessionId::from(id), 0);
+        header.cwd = Some(workspace.to_string_lossy().into_owned());
+        let session = LiveSession::new(header, Vec::new()).expect("live session");
+        Agent::compose(session, AgentOptions::default()).expect("live agent")
+    }
+
+    fn shell_quote(path: &Path) -> String {
+        format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"))
+    }
+
+    async fn execute_bash(
+        tools: &ToolRegistry,
+        command: String,
+        call_id: &str,
+    ) -> dsh_core_tools::units::u022b::ToolExecutionResult {
+        tools
+            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                call_id,
+                "bash",
+                json!({
+                    "description":"Exercise sandbox file policy",
+                    "command":command,
+                    "timeoutMs":5000,
+                }),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+            .await
+    }
+
+    #[tokio::test]
+    async fn composed_bash_allows_workspace_write_inside_workspace() {
+        let temp = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain(temp.path(), "workspace-write").await;
+        assert!(booted.active.iter().any(|id| id == "tool-bash"));
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let target = temp.path().join("allowed.txt");
+        let result = execute_bash(
+            &tools,
+            format!("printf allowed > {}", shell_quote(&target)),
+            "allow-write",
+        )
+        .await;
+        assert!(
+            !result.is_error,
+            "tool execution failed: {:?}",
+            result.error
+        );
+        let value = result.value.expect("bash value");
+        assert_eq!(value.get("exitCode").and_then(Value::as_i64), Some(0));
+        assert_eq!(std::fs::read_to_string(target).unwrap(), "allowed");
+        booted.runtime.shutdown().await;
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn composed_bash_denies_workspace_write_outside_workspace() {
+        let workspace = tempfile::tempdir().unwrap();
+        // workspace-write intentionally permits the platform temp tree; use a
+        // transient directory beside the test crate to prove the workspace boundary.
+        let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let booted = boot_shell_chain(workspace.path(), "workspace-write").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let target = outside.path().join("denied.txt");
+        let result = execute_bash(
+            &tools,
+            format!("printf denied > {}", shell_quote(&target)),
+            "deny-write",
+        )
+        .await;
+        assert!(
+            !result.is_error,
+            "sandbox denial should be returned as a foreground tool result: {:?}",
+            result.error
+        );
+        let value = result.value.expect("bash value");
+        assert_eq!(
+            value
+                .get("sandbox")
+                .and_then(|sandbox| sandbox.get("mode"))
+                .and_then(Value::as_str),
+            Some("workspace-write")
+        );
+        assert_eq!(
+            value
+                .get("sandbox")
+                .and_then(|sandbox| sandbox.get("denied"))
+                .and_then(Value::as_bool),
+            Some(true),
+            "expected denial metadata in {value}"
+        );
+        assert!(!target.exists(), "sandboxed write escaped the workspace");
+        let rendered = result
+            .content
+            .iter()
+            .filter_map(|block| match block {
+                dsh_core_tools::units::u022b::ContentBlock::Text { text, .. } => {
+                    Some(text.as_str())
+                }
+                _ => None,
+            })
+            .collect::<String>();
+        assert!(
+            rendered.contains("[sandbox: file access denied under workspace-write mode]"),
+            "rendered output missing denial marker: {rendered}"
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn composed_bash_denies_read_only_write_inside_workspace() {
+        let workspace = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain(workspace.path(), "read-only").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let target = workspace.path().join("denied.txt");
+        let result = execute_bash(
+            &tools,
+            format!("printf denied > {}", shell_quote(&target)),
+            "deny-read-only-write",
+        )
+        .await;
+        let value = result.value.expect("bash value");
+        assert_eq!(
+            value
+                .get("sandbox")
+                .and_then(|sandbox| sandbox.get("denied"))
+                .and_then(Value::as_bool),
+            Some(true),
+            "expected read-only denial metadata in {value}"
+        );
+        assert!(!target.exists(), "read-only sandbox permitted a write");
+        booted.runtime.shutdown().await;
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn sandbox_mode_projection_overrides_deployment_default() {
+        let workspace = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain(workspace.path(), "workspace-write").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let agent = live_agent(workspace.path(), "sandbox-mode-projection");
+        agent
+            .session()
+            .append(SessionEventInput {
+                kind: "sandbox/mode".into(),
+                data: json!({"mode":"read-only"}),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .expect("sandbox mode event");
+        let target = workspace.path().join("projection-denied.txt");
+        let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "projection-override",
+            "bash",
+            json!({
+                "description":"Exercise session sandbox override",
+                "command":format!("printf denied > {}", shell_quote(&target)),
+                "timeoutMs":5000,
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent);
+        let result = tools.execute_input(input).await;
+        let value = result.value.expect("bash value");
+        assert_eq!(
+            value
+                .get("sandbox")
+                .and_then(|sandbox| sandbox.get("mode"))
+                .and_then(Value::as_str),
+            Some("read-only")
+        );
+        assert_eq!(
+            value
+                .get("sandbox")
+                .and_then(|sandbox| sandbox.get("denied"))
+                .and_then(Value::as_bool),
+            Some(true),
+            "expected projection override denial in {value}"
+        );
+        assert!(
+            !target.exists(),
+            "read-only session override permitted a write"
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn escalation_without_approval_service_fails_closed_before_execution() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let booted = boot_shell_chain(workspace.path(), "workspace-write").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let target = outside.path().join("not-escalated.txt");
+        let result = tools
+            .execute_input(dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                "missing-approval-escalation",
+                "bash",
+                json!({
+                    "description":"Try escalation without approval service",
+                    "command":format!("printf escaped > {}", shell_quote(&target)),
+                    "timeoutMs":5000,
+                    "sandbox_permissions":"danger-full-access",
+                    "justification":"The test needs to verify fail-closed escalation."
+                }),
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            ))
+            .await;
+        assert!(
+            result.is_error,
+            "unapproved escalation executed: {result:?}"
+        );
+        assert!(
+            result
+                .error
+                .as_ref()
+                .is_some_and(|error| error.message.contains("no approval service is composed")),
+            "unexpected escalation error: {:?}",
+            result.error
+        );
+        assert!(
+            !target.exists(),
+            "unapproved escalation escaped the sandbox"
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn approved_escalation_applies_only_to_that_call() {
+        let workspace = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let booted = boot_shell_chain_inner(workspace.path(), "workspace-write", true).await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let approval = booted
+            .runtime
+            .get::<UserApprovalService>("approval")
+            .expect("approval service");
+        let _answerer = approval.answerers().register(
+            None,
+            false,
+            immediate_answerer(ApprovalOutcome::AllowedOnce),
+        );
+        let agent = live_agent(workspace.path(), "approved-escalation");
+        agent
+            .session()
+            .append(SessionEventInput {
+                kind: "turn/start".into(),
+                data: json!({"turn":1}),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: None,
+            })
+            .expect("turn start");
+        let target = outside.path().join("escalated.txt");
+        let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "approved-escalation-call",
+            "bash",
+            json!({
+                "description":"Write outside workspace with approval",
+                "command":format!("printf approved > {}", shell_quote(&target)),
+                "timeoutMs":5000,
+                "sandbox_permissions":"danger-full-access",
+                "justification":"The test needs this exact file outside the workspace."
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(agent.clone());
+        let result = tools.execute_input(input).await;
+        assert!(
+            !result.is_error,
+            "approved escalation failed: {:?}",
+            result.error
+        );
+        assert_eq!(
+            result
+                .value
+                .as_ref()
+                .and_then(|value| value.get("exitCode"))
+                .and_then(Value::as_i64),
+            Some(0)
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "approved");
+        let kinds = agent
+            .session()
+            .events()
+            .into_iter()
+            .map(|event| event.kind)
+            .collect::<Vec<_>>();
+        assert!(kinds.iter().any(|kind| kind == "approval/asked"));
+        assert!(kinds.iter().any(|kind| kind == "approval/decided"));
+
+        let second_target = outside.path().join("not-escalated-second.txt");
+        let mut second = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+            "standing-policy-after-approval",
+            "bash",
+            json!({
+                "description":"Verify standing policy after approval",
+                "command":format!("printf denied > {}", shell_quote(&second_target)),
+                "timeoutMs":5000,
+            }),
+            dsh_core_tools::units::u022b::ToolSignal::new(),
+        );
+        second.agent = Some(agent);
+        let second = tools.execute_input(second).await;
+        assert!(
+            !second.is_error,
+            "standing write failed: {:?}",
+            second.error
+        );
+        assert!(
+            !second_target.exists(),
+            "one-shot approval leaked into a later call"
+        );
+        booted.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY and network access"]
+    async fn live_nvidia_shell_chain_smoke() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required for this live smoke"
+        );
+        let workspace = tempfile::tempdir().unwrap();
+        let booted = boot_shell_chain(workspace.path(), "workspace-write").await;
+        let tools = booted
+            .runtime
+            .get::<ToolRegistry>("tools")
+            .expect("tools service");
+        let result = execute_bash(
+            &tools,
+            "printf live > live.txt && test -f live.txt".into(),
+            "live-nvidia-shell-chain",
+        )
+        .await;
+        assert!(
+            !result.is_error,
+            "tool execution failed: {:?}",
+            result.error
+        );
+        assert_eq!(
+            result
+                .value
+                .as_ref()
+                .and_then(|value| value.get("exitCode"))
+                .and_then(Value::as_i64),
+            Some(0)
         );
         booted.runtime.shutdown().await;
     }

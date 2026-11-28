@@ -52,17 +52,140 @@ fn identity_field(manifest: &Map<String, Value>, field: &str) -> Result<String, 
     }
 }
 
+/// Runtime version compatibility uses npm's `includePrerelease: true` mode.
+/// The semver crate implements Cargo-only requirement syntax, while plugin
+/// manifests carry npm ranges (`||`, whitespace comparator sets, wildcards).
 fn satisfies(runtime_version: &str, range: &str) -> bool {
-    if range.trim().is_empty() {
-        return false;
-    }
     let Ok(version) = Version::parse(runtime_version) else {
         return false;
     };
-    let Ok(requirement) = VersionReq::parse(range) else {
+    range
+        .split("||")
+        .any(|alternative| satisfies_set(&version, alternative))
+}
+
+fn parse_npm_version(text: &str) -> Option<(Version, usize, bool)> {
+    let text = text.trim().trim_start_matches('v');
+    let (core_pre, _) = text.split_once('+').unwrap_or((text, ""));
+    let (core, pre) = core_pre.split_once('-').unwrap_or((core_pre, ""));
+    let parts: Vec<&str> = core.split('.').collect();
+    if parts.is_empty() || parts.len() > 3 {
+        return None;
+    }
+    let mut numbers = [0_u64; 3];
+    let mut specified = parts.len();
+    let mut wildcard = false;
+    for (index, part) in parts.iter().enumerate() {
+        if matches!(*part, "*" | "x" | "X") || part.is_empty() {
+            specified = index;
+            wildcard = true;
+            break;
+        }
+        numbers[index] = part.parse().ok()?;
+    }
+    if pre.is_empty() {
+        Some((
+            Version::new(numbers[0], numbers[1], numbers[2]),
+            specified,
+            wildcard,
+        ))
+    } else {
+        let mut version = Version::new(numbers[0], numbers[1], numbers[2]);
+        version.pre = semver::Prerelease::new(pre).ok()?;
+        Some((version, specified, wildcard))
+    }
+}
+
+fn compare(version: &Version, comparator: &Version) -> std::cmp::Ordering {
+    version.cmp(comparator)
+}
+
+fn upper_for_caret(base: &Version) -> Version {
+    if base.major > 0 {
+        Version::new(base.major + 1, 0, 0)
+    } else if base.minor > 0 {
+        Version::new(0, base.minor + 1, 0)
+    } else {
+        Version::new(0, 0, base.patch + 1)
+    }
+}
+
+fn upper_for_partial(base: &Version, specified: usize) -> Version {
+    match specified {
+        0 => Version::new(u64::MAX, u64::MAX, u64::MAX),
+        1 => Version::new(base.major + 1, 0, 0),
+        2 => Version::new(base.major, base.minor + 1, 0),
+        _ => Version::new(base.major, base.minor, base.patch + 1),
+    }
+}
+
+fn comparator_matches(version: &Version, text: &str) -> bool {
+    let text = text.trim();
+    if text.is_empty() || matches!(text, "*" | "x" | "X") {
+        return true;
+    }
+    let (operator, rest) = if let Some(rest) = text.strip_prefix(">=") {
+        (">=", rest)
+    } else if let Some(rest) = text.strip_prefix("<=") {
+        ("<=", rest)
+    } else if let Some(rest) = text.strip_prefix('>') {
+        (">", rest)
+    } else if let Some(rest) = text.strip_prefix('<') {
+        ("<", rest)
+    } else if let Some(rest) = text.strip_prefix('=') {
+        ("=", rest)
+    } else if let Some(rest) = text.strip_prefix('^') {
+        ("^", rest)
+    } else if let Some(rest) = text.strip_prefix('~') {
+        ("~", rest)
+    } else {
+        ("", text)
+    };
+    let Some((base, specified, wildcard)) = parse_npm_version(rest) else {
         return false;
     };
-    requirement.matches(&version)
+    match operator {
+        ">=" => compare(version, &base) != std::cmp::Ordering::Less,
+        "<=" => compare(version, &base) != std::cmp::Ordering::Greater,
+        ">" => compare(version, &base) == std::cmp::Ordering::Greater,
+        "<" => compare(version, &base) == std::cmp::Ordering::Less,
+        "^" => {
+            compare(version, &base) != std::cmp::Ordering::Less
+                && compare(version, &upper_for_caret(&base)) == std::cmp::Ordering::Less
+        }
+        "~" => {
+            compare(version, &base) != std::cmp::Ordering::Less
+                && compare(version, &Version::new(base.major, base.minor + 1, 0))
+                    == std::cmp::Ordering::Less
+        }
+        "=" => compare(version, &base) == std::cmp::Ordering::Equal,
+        _ => {
+            if wildcard || specified < 3 {
+                compare(version, &base) != std::cmp::Ordering::Less
+                    && compare(version, &upper_for_partial(&base, specified))
+                        == std::cmp::Ordering::Less
+            } else {
+                compare(version, &base) == std::cmp::Ordering::Equal
+            }
+        }
+    }
+}
+
+fn satisfies_set(version: &Version, set: &str) -> bool {
+    let comparators: Vec<&str> = set.split_whitespace().collect();
+    !comparators.is_empty()
+        && comparators
+            .iter()
+            .all(|text| comparator_matches(version, text))
+}
+
+/// Runtime version published by the TypeScript oracle package. Release
+/// embedders can override the value explicitly without weakening the default.
+pub fn dsh_runtime_version() -> String {
+    std::env::var("DSH_RUNTIME_VERSION")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "0.2.3-alpha.2".to_owned())
 }
 
 fn unmet_requirements(

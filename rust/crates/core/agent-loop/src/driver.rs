@@ -1,13 +1,11 @@
 use crate::{
     BatchToolOutcome, Cancellation, ContentBlock, Failure, FinishReason, HeaderReason,
-    LlmRetryEvent, LlmRetryStartedEvent, ModelRequest, ModelRoute, PreStepDecision,
-    PreStepHookInput, PreparedModel, RequestErrorAction, RequestErrorHookInput, RequestHeader,
-    RequestHookInput, StepPosition, StepTools, StreamChunk, TOOL_ABORTED_BEFORE_DISPATCH,
-    ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason, TurnError, TurnEvent,
-    TurnInput, TurnSession, TurnStoppingHookInput, WorkStage,
+    ModelRequest, ModelRoute, PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction,
+    RequestErrorHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
+    TOOL_ABORTED_BEFORE_DISPATCH, ToolError, ToolOutcome, ToolRequest, ToolResult, TurnEndReason,
+    TurnError, TurnEvent, TurnInput, TurnSession, TurnStoppingHookInput, WorkStage,
     assistant_stream::Attempt,
     lifecycle::{Progress, Services},
-    retry_policy_key,
 };
 use dsh_core::{SessionSeq, events::Message, events::MessageRole, ids::MAX_SAFE_INTEGER};
 use dsh_prelude::{futures::StreamExt, tokio};
@@ -402,182 +400,115 @@ impl Driver<'_> {
         let session = self.services.session.as_ref();
         let position = request.position;
         let route = request.header.config.clone();
-        let mut request = request;
-        let mut prepared = Some(model);
-        let mut previous_retries = 0_u64;
-        let mut retry_id: Option<String> = None;
+        let mut stream = model
+            .stream(request.clone(), self.signal.clone())
+            .map_err(|failure| work(position, WorkStage::Model, failure))?;
+        if self.signal.cause().is_some() {
+            return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
+        }
+        let mut attempt =
+            Attempt::start(&self.services.session_id, position, session, self.progress);
+        let mut stream_failure = None;
         loop {
-            let model = match prepared.take() {
-                Some(model) => model,
-                None => self
-                    .services
-                    .model
-                    .prepare(&route, self.signal)
-                    .await
-                    .map_err(|failure| work(position, WorkStage::Model, failure))?,
+            let next = tokio::select! {
+                biased;
+                _ = self.signal.cancelled() => break,
+                next = stream.next() => next,
             };
-            let mut stream = model
-                .stream(request.clone(), self.signal.clone())
-                .map_err(|failure| work(position, WorkStage::Model, failure))?;
-            if self.signal.cause().is_some() {
-                return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
-            }
-            let mut attempt =
-                Attempt::start(&self.services.session_id, position, session, self.progress);
-            let mut stream_failure = None;
-            loop {
-                let next = tokio::select! {
-                    biased;
-                    _ = self.signal.cancelled() => break,
-                    next = stream.next() => next,
-                };
-                match next {
-                    Some(Ok(chunk)) => {
-                        if self.signal.cause().is_some() {
-                            break;
-                        }
-                        let finished = matches!(chunk, StreamChunk::Finish { .. });
-                        attempt.push(chunk, session, self.progress);
-                        if finished {
-                            break;
-                        }
-                    }
-                    Some(Err(failure)) => {
-                        stream_failure = Some(failure);
+            match next {
+                Some(Ok(chunk)) => {
+                    if self.signal.cause().is_some() {
                         break;
                     }
-                    None => break,
+                    let finished = matches!(chunk, StreamChunk::Finish { .. });
+                    attempt.push(chunk, session, self.progress);
+                    if finished {
+                        break;
+                    }
+                }
+                Some(Err(failure)) => {
+                    stream_failure = Some(failure);
+                    break;
+                }
+                None => break,
+            }
+        }
+        drop(stream);
+        let interrupted = self.signal.cause().is_some();
+        let max_tokens = attempt.finish() == FinishReason::MaxTokens;
+        let failure = stream_failure.clone().or_else(|| match attempt.finish() {
+            FinishReason::Aborted { ref failure } | FinishReason::Error { ref failure } => {
+                Some(failure.clone())
+            }
+            _ => None,
+        });
+        let provider_failure = failure.clone();
+        let mut content = if interrupted || failure.is_none() {
+            attempt.content(interrupted)
+        } else {
+            None
+        };
+        let mut calls = Vec::new();
+        let mut ids = HashSet::new();
+        if let Some(content) = &content {
+            for block in &content.blocks {
+                if let ContentBlock::ToolCall(call) = block {
+                    ids.insert(call.id.clone());
+                    calls.push(call.clone());
                 }
             }
-            drop(stream);
-            let interrupted = self.signal.cause().is_some();
-            let max_tokens = attempt.finish() == FinishReason::MaxTokens;
-            let failure = stream_failure.clone().or_else(|| match attempt.finish() {
-                FinishReason::Aborted { ref failure } | FinishReason::Error { ref failure } => {
-                    Some(failure.clone())
+        }
+        let duplicate_calls = ids.len() != calls.len();
+        let result = if duplicate_calls {
+            content = None;
+            Err(work(
+                position,
+                WorkStage::Model,
+                Failure::new(
+                    "DUPLICATE_TOOL_CALL_ID",
+                    "the model reused a tool call identity",
+                ),
+            ))
+        } else {
+            match failure {
+                Some(failure) => Err(work(position, WorkStage::Model, failure)),
+                None => Ok(()),
+            }
+        };
+        let settlement = attempt
+            .settle(session, self.progress, route.clone(), content)
+            .await;
+        if let Err(error) = combine(result, settlement) {
+            let direct_provider_failure = match (&error, &provider_failure) {
+                (
+                    TurnError::Work {
+                        position: error_position,
+                        stage: WorkStage::Model,
+                        failure: actual,
+                    },
+                    Some(expected),
+                ) if *error_position == position && actual == expected && !duplicate_calls => {
+                    Some(expected.clone())
                 }
                 _ => None,
-            });
-            let provider_failure = failure.clone();
-            let mut content = if interrupted || failure.is_none() {
-                attempt.content(interrupted)
-            } else {
-                None
             };
-            let mut calls = Vec::new();
-            let mut ids = HashSet::new();
-            if let Some(content) = &content {
-                for block in &content.blocks {
-                    if let ContentBlock::ToolCall(call) = block {
-                        ids.insert(call.id.clone());
-                        calls.push(call.clone());
-                    }
-                }
+            if let Some(failure) = direct_provider_failure
+                && self.signal.cause().is_none()
+            {
+                return Ok(ModelStepOutcome::RetryableFailure(failure));
             }
-            let duplicate_calls = ids.len() != calls.len();
-            let result = if duplicate_calls {
-                content = None;
-                Err(work(
-                    position,
-                    WorkStage::Model,
-                    Failure::new(
-                        "DUPLICATE_TOOL_CALL_ID",
-                        "the model reused a tool call identity",
-                    ),
-                ))
-            } else {
-                match failure {
-                    Some(failure) => Err(work(position, WorkStage::Model, failure)),
-                    None => Ok(()),
-                }
-            };
-            let settlement = attempt
-                .settle(session, self.progress, route.clone(), content)
-                .await;
-            if let Err(error) = combine(result, settlement) {
-                let direct_provider_failure = match (&error, &provider_failure) {
-                    (
-                        TurnError::Work {
-                            position: error_position,
-                            stage: WorkStage::Model,
-                            failure: actual,
-                        },
-                        Some(expected),
-                    ) if *error_position == position && actual == expected && !duplicate_calls => {
-                        Some(expected.clone())
-                    }
-                    _ => None,
-                };
-                if let Some(failure) = direct_provider_failure.clone()
-                    && self.signal.cause().is_none()
-                    && let Some(policy) = self.services.model.retry_policy(&route.provider)
-                    && retry_permitted(&policy, &failure, previous_retries)
-                    && let Some(delay_ms) = retry_delay(&policy, &failure, previous_retries + 1)
-                {
-                    previous_retries += 1;
-                    let id = retry_id
-                        .get_or_insert_with(|| dsh_prelude::uuid::Uuid::new_v4().to_string())
-                        .clone();
-                    let policy_key = retry_policy_key(&policy);
-                    commit(
-                        session,
-                        TurnEvent::LlmRetry(LlmRetryEvent {
-                            retry_id: id.clone(),
-                            turn: position.turn,
-                            step: position.step,
-                            provider: route.provider.clone(),
-                            mode: policy.mode().into(),
-                            policy_key,
-                            retry: previous_retries,
-                            max_retries: policy.max_retries(),
-                            delay_ms,
-                            failure: failure.clone(),
-                        }),
-                    )
-                    .await?;
-                    if !cancellable_delay(delay_ms, self.signal).await {
-                        return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
-                    }
-                    commit(
-                        session,
-                        TurnEvent::LlmRetryStarted(LlmRetryStartedEvent {
-                            retry_id: id,
-                            turn: position.turn,
-                            step: position.step,
-                            retry: previous_retries,
-                        }),
-                    )
-                    .await?;
-                    let messages = session
-                        .model_messages()
-                        .await
-                        .map_err(|failure| session_error("project model messages", failure))?;
-                    request = ModelRequest {
-                        session_id: request.session_id.clone(),
-                        position,
-                        header: request.header.clone(),
-                        messages,
-                    };
-                    continue;
-                }
-                if let Some(failure) = direct_provider_failure
-                    && stream_failure.is_none()
-                {
-                    return Ok(ModelStepOutcome::RetryableFailure(failure));
-                }
-                return Err(error);
-            }
-            if max_tokens {
-                return Ok(ModelStepOutcome::Step(StepOutcome::MaxTokens));
-            }
-            if calls.is_empty() {
-                return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
-            }
-            return self
-                .run_tools(position, tools, &calls)
-                .await
-                .map(ModelStepOutcome::Step);
+            return Err(error);
         }
+        if max_tokens {
+            return Ok(ModelStepOutcome::Step(StepOutcome::MaxTokens));
+        }
+        if calls.is_empty() {
+            return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
+        }
+        return self
+            .run_tools(position, tools, &calls)
+            .await
+            .map(ModelStepOutcome::Step);
     }
 
     async fn run_tools(
@@ -856,62 +787,6 @@ impl Driver<'_> {
     }
 }
 
-fn retry_permitted(
-    policy: &crate::RequestRetryPolicy,
-    failure: &Failure,
-    previous_retries: u64,
-) -> bool {
-    match policy {
-        crate::RequestRetryPolicy::Always { .. } => true,
-        crate::RequestRetryPolicy::Normal {
-            max_retries,
-            retryable_codes,
-            ..
-        } => {
-            previous_retries < *max_retries
-                && retryable_codes.iter().any(|code| code == &failure.code)
-        }
-    }
-}
-
-fn local_retry_delay(policy: &crate::RequestRetryPolicy, retry: u64) -> f64 {
-    let (initial, max, jitter_ratio) = policy.backoff();
-    let exponent = retry.saturating_sub(1).min(1024) as i32;
-    let exponential = (initial * 2_f64.powi(exponent)).min(max);
-    let jitter = 1.0 - jitter_ratio + 2.0 * jitter_ratio * rand::random::<f64>();
-    (exponential * jitter).min(max)
-}
-
-fn retry_delay(policy: &crate::RequestRetryPolicy, failure: &Failure, retry: u64) -> Option<f64> {
-    let (_, max_delay, _) = policy.backoff();
-    let provider_delay = failure
-        .provider
-        .provider_retry_after_ms
-        .map(|delay| delay as f64)
-        .filter(|delay| delay.is_finite() && *delay > 0.0);
-    match (policy, provider_delay) {
-        (_, Some(delay)) if delay <= max_delay => Some(delay),
-        (crate::RequestRetryPolicy::Normal { .. }, Some(_)) => None,
-        _ => Some(local_retry_delay(policy, retry)),
-    }
-}
-
-async fn cancellable_delay(delay_ms: f64, signal: &Cancellation) -> bool {
-    if signal.cause().is_some() {
-        return false;
-    }
-    let delay = if delay_ms <= 0.0 {
-        std::time::Duration::ZERO
-    } else {
-        std::time::Duration::from_secs_f64(delay_ms / 1000.0)
-    };
-    tokio::select! {
-        biased;
-        _ = signal.cancelled() => false,
-        _ = tokio::time::sleep(delay) => true,
-    }
-}
-
 fn text_content(text: &str) -> Vec<dsh_prelude::serde_json::Value> {
     vec![dsh_prelude::serde_json::json!({ "type": "text", "text": text })]
 }
@@ -995,64 +870,6 @@ fn combine<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RequestRetryPolicy;
-
-    fn normal_policy(max_retries: u64) -> RequestRetryPolicy {
-        RequestRetryPolicy::Normal {
-            max_retries,
-            retryable_codes: vec!["RATE_LIMIT".into(), "SERVER".into()],
-            initial_delay_ms: 500.0,
-            max_delay_ms: 10_000.0,
-            jitter_ratio: 0.0,
-        }
-    }
-
-    #[test]
-    fn policy_key_matches_oracle_normal_shape_and_sorted_codes() {
-        assert_eq!(
-            retry_policy_key(&normal_policy(2)),
-            r#"["normal",2,["RATE_LIMIT","SERVER"],500,10000,0]"#
-        );
-        assert_eq!(
-            retry_policy_key(&RequestRetryPolicy::Always {
-                initial_delay_ms: 500.0,
-                max_delay_ms: 10_000.0,
-                jitter_ratio: 0.1,
-            }),
-            r#"["always",500,10000,0.1]"#
-        );
-    }
-
-    #[test]
-    fn normal_policy_enforces_retryable_codes_and_bounded_budget() {
-        let policy = normal_policy(2);
-        let retryable = Failure::new("RATE_LIMIT", "retryable");
-        let permanent = Failure::new("AUTH", "permanent");
-        assert!(retry_permitted(&policy, &retryable, 0));
-        assert!(retry_permitted(&policy, &retryable, 1));
-        assert!(!retry_permitted(&policy, &retryable, 2));
-        assert!(!retry_permitted(&policy, &permanent, 0));
-    }
-
-    #[test]
-    fn retry_after_matrix_matches_oracle_normal_and_always_modes() {
-        let normal = normal_policy(2);
-        let always = RequestRetryPolicy::Always {
-            initial_delay_ms: 500.0,
-            max_delay_ms: 10_000.0,
-            jitter_ratio: 0.0,
-        };
-        let mut within = Failure::new("RATE_LIMIT", "retryable");
-        within.provider.provider_retry_after_ms = Some(250);
-        assert_eq!(retry_delay(&normal, &within, 1), Some(250.0));
-        assert_eq!(retry_delay(&always, &within, 1), Some(250.0));
-
-        let mut over_cap = Failure::new("RATE_LIMIT", "retryable");
-        over_cap.provider.provider_retry_after_ms = Some(20_000);
-        assert_eq!(retry_delay(&normal, &over_cap, 1), None);
-        assert_eq!(retry_delay(&always, &over_cap, 1), Some(500.0));
-    }
-
     #[test]
     fn retry_event_serializes_oracle_camel_case_shape() {
         let retry = crate::LlmRetryEvent {

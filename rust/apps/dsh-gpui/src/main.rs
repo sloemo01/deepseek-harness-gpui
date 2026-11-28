@@ -3242,6 +3242,30 @@ fn render_plugins_settings_section(
     shell.simple_settings_body("plugins", cx).into_any_element()
 }
 
+/// Oracle desktop-onboarding completion rules (`onboarding-state.ts`
+/// `finish`): an office completion collapses the process, a skip keeps the
+/// standard process, and a development completion keeps the selected process
+/// while switching usage detailed and enabling developer tools.
+fn derive_onboarding_completion(
+    outcome: &str,
+    purpose: Option<&str>,
+    current_process: Option<&str>,
+) -> (String, String, bool) {
+    let office = outcome == "completed" && purpose == Some("office");
+    let development = outcome == "completed" && !office;
+    let process = if office {
+        "compact".to_owned()
+    } else if outcome == "skipped" {
+        "standard".to_owned()
+    } else {
+        current_process
+            .map(str::to_owned)
+            .unwrap_or_else(|| "standard".to_owned())
+    };
+    let usage = if development { "detailed" } else { "compact" }.to_owned();
+    (process, usage, development)
+}
+
 fn render_agent_presets_settings_section(
     shell: &mut HarnessShell,
     window: &mut Window,
@@ -6179,6 +6203,15 @@ impl HarnessShell {
             }
             AccountCommand::Onboarding(change) => {
                 use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+                let onboarding_preferences = match &change {
+                    account_ui_model::OnboardingChange::Complete => {
+                        Some(self.onboarding_completion_preferences("completed"))
+                    }
+                    account_ui_model::OnboardingChange::Skip => {
+                        Some(self.onboarding_completion_preferences("skipped"))
+                    }
+                    _ => None,
+                };
                 let patch = match change {
                     account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
                         account_ui_model::Step::Welcome => "welcome",
@@ -6202,10 +6235,10 @@ impl HarnessShell {
                         }})
                     }
                     account_ui_model::OnboardingChange::Complete => {
-                        json!({"step":"done","completion":{"outcome":"completed","time":0}})
+                        self.onboarding_completion_patch("completed")
                     }
                     account_ui_model::OnboardingChange::Skip => {
-                        json!({"step":"done","completion":{"outcome":"skipped","time":0}})
+                        self.onboarding_completion_patch("skipped")
                     }
                     account_ui_model::OnboardingChange::Retry => json!({}),
                 };
@@ -6217,6 +6250,19 @@ impl HarnessShell {
                 let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
                 if let Some(revision) = revision {
                     args["expectedRevision"] = json!(revision);
+                }
+                // The oracle applies active chat/developer-tool preferences
+                // before the durable completion marker so a refused preference
+                // write can never leave a falsely completed installation.
+                if let Some((process, usage, developer_tools)) = onboarding_preferences {
+                    self.persist_settings_ops(
+                        "ui-chat",
+                        vec![
+                            json!({"op": "set", "path": ["transcriptView"], "value": process}),
+                            json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+                        ],
+                    );
+                    self.persist_setting("ui-settings", "enabled", json!(developer_tools));
                 }
                 self.host_bridge
                     .spawn_rpc_named("settings/update", args, self.host_events.clone());
@@ -6245,6 +6291,29 @@ impl HarnessShell {
             }
         }
         cx.notify();
+    }
+
+    fn onboarding_completion_preferences(&self, outcome: &str) -> (String, String, bool) {
+        let purpose = self
+            .setting("ui-settings-account", "purpose")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let current_process = self
+            .setting("ui-settings-account", "process")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        derive_onboarding_completion(outcome, purpose.as_deref(), current_process.as_deref())
+    }
+
+    fn onboarding_completion_patch(&self, outcome: &str) -> Value {
+        let (process, usage, developer_tools) = self.onboarding_completion_preferences(outcome);
+        json!({
+            "step": "done",
+            "completion": outcome,
+            "process": process,
+            "usage": usage,
+            "developerTools": developer_tools,
+        })
     }
 
     fn credential_onboarding_automatic(&self) -> bool {
@@ -13810,9 +13879,12 @@ impl HarnessShell {
                     switch_visual(enabled, cx)
                         .id("settings-developer-tools")
                         .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.developer_tools = !this.developer_tools;
-                            cx.notify();
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.handle_settings_gesture(
+                                settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+                                window,
+                                cx,
+                            );
                         }))
                         .into_any_element(),
                 ),
@@ -16605,6 +16677,25 @@ mod permission_settings_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn onboarding_completion_applies_oracle_preference_rules() {
+        // Oracle `finish`: office completions collapse to compact without
+        // developer tools, development completions keep the chosen process and
+        // enable detailed usage plus developer tools, skips stay standard.
+        assert_eq!(
+            derive_onboarding_completion("completed", Some("office"), Some("detailed")),
+            ("compact".to_owned(), "compact".to_owned(), false)
+        );
+        assert_eq!(
+            derive_onboarding_completion("completed", Some("development"), Some("detailed")),
+            ("detailed".to_owned(), "detailed".to_owned(), true)
+        );
+        assert_eq!(
+            derive_onboarding_completion("skipped", Some("office"), Some("detailed")),
+            ("standard".to_owned(), "compact".to_owned(), false)
+        );
+    }
 
     #[test]
     fn composer_submission_body_preserves_exact_nonempty_draft_text() {

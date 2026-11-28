@@ -461,10 +461,10 @@ mod tests {
             read_listing(&json!({"data":[{"id":"a","contextWindow":100,"maxOutputTokens":10}]}))
                 .unwrap();
         assert_eq!(data[0].id, "a");
-        assert_eq!(data[0].context_window, Some(100));
+        assert_eq!(data[0].context_window, Some(100.0));
         let mapped = read_listing(&json!({"models":{"alias":{"id":"canonical","name":"Alias","limit":{"context":50,"output":5}},"meta":1}})).unwrap();
         assert_eq!(mapped[0].id, "alias");
-        assert_eq!(mapped[0].max_tokens, Some(5));
+        assert_eq!(mapped[0].max_tokens, Some(5.0));
     }
 
     #[test]

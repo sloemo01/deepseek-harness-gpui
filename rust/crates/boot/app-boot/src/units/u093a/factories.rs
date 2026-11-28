@@ -32,7 +32,10 @@ use dsh_core_system_prompt::units::u042a::{
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
-use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin};
+use dsh_interaction_user_approval::units::u009c::{
+    ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
+    ToolPipelineApprovalService,
+};
 use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
 use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
 use dsh_llm_llm_deepseek_account::units::u090a::DeepSeekAccountPlugin;
@@ -56,6 +59,87 @@ use dsh_spill_spill::units::u029b::{self as spill, SpillStore};
 use dsh_spill_spill_local::units::u038b::{Config as SpillConfig, LocalSpillStore};
 use dsh_util_launch_environment::process_launch_environment_snapshot;
 use dsh_vendor_loader::units::u101b::{NativeFactory, Registry};
+
+struct CredentialsLocalFactory;
+
+impl NativeFactory for CredentialsLocalFactory {
+    fn required_services(&self) -> &[String] {
+        &[]
+    }
+
+    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+        let config: dsh_credentials_credentials_local::units::u005b::Config =
+            serde_json::from_value(config)?;
+        Ok(Arc::new(CredentialsLocalPlugin { config }))
+    }
+}
+
+struct CredentialsLocalPlugin {
+    config: dsh_credentials_credentials_local::units::u005b::Config,
+}
+
+#[async_trait]
+impl Plugin for CredentialsLocalPlugin {
+    fn name(&self) -> &'static str {
+        "credentials-local"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let provider = Arc::new(
+            dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider::open(
+                self.config.clone(),
+            )
+            .await
+            .map_err(|error| anyhow!(error.to_string()))?,
+        );
+        let erased: Arc<dyn dsh_credentials_credentials::units::u007a::CredentialProvider> =
+            provider.clone();
+        ctx.provide(
+            "credentials",
+            Arc::new(dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService(erased)),
+        )?;
+        ctx.effect(move || async move {
+            provider.close().await;
+        })?;
+        Ok(())
+    }
+}
+
+struct AuthorizationFactory([String; 1]);
+
+impl NativeFactory for AuthorizationFactory {
+    fn required_services(&self) -> &[String] {
+        &self.0
+    }
+
+    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+        Ok(Arc::new(AuthorizationPlugin))
+    }
+}
+
+struct AuthorizationPlugin;
+
+#[async_trait]
+impl Plugin for AuthorizationPlugin {
+    fn name(&self) -> &'static str {
+        "authorization"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        let credentials = ctx
+            .get::<dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService>("credentials")
+            .ok_or_else(|| anyhow!("authorization: missing required service credentials"))?;
+        ctx.provide(
+            "authorization",
+            Arc::new(
+                dsh_credentials_authorization::units::u005b::AuthorizationService::new(
+                    credentials.0.clone(),
+                ),
+            ),
+        )?;
+        Ok(())
+    }
+}
 
 struct LlmFactory;
 
@@ -104,7 +188,7 @@ impl Plugin for AgentDefaultModelPlugin {
     }
 }
 
-struct PiAiFactory([String; 1]);
+struct PiAiFactory([String; 2]);
 struct DeepSeekAuthFactory;
 struct DeepSeekApiKeyFactory([String; 2]);
 struct DeepSeekAccountFactory([String; 2]);
@@ -603,6 +687,7 @@ impl NativeFactory for AgentRegistryFactory {
 
 struct SessionProjectionPlugin {
     service: Arc<dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService>,
+    runtime: Arc<SessionProjectionRuntime>,
 }
 
 #[async_trait]
@@ -613,6 +698,7 @@ impl Plugin for SessionProjectionPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         ctx.provide("sessionProjections", self.service.clone())?;
+        ctx.provide("sessionProjectionRuntime", self.runtime.clone())?;
         Ok(())
     }
 }
@@ -630,7 +716,8 @@ impl NativeFactory for SessionProjectionFactory {
             .register_ready_units()
             .map_err(dsh_prelude::anyhow::Error::msg)?;
         Ok(Arc::new(SessionProjectionPlugin {
-            service: Arc::new(TurnOutlineRegistrationAdapter::new(runtime).into_service()),
+            service: Arc::new(TurnOutlineRegistrationAdapter::new(runtime.clone()).into_service()),
+            runtime,
         }))
     }
 }
@@ -760,13 +847,21 @@ impl Plugin for NativeToolExecutorPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.get::<ToolRegistry>("tools")
+        let registry = ctx
+            .get::<ToolRegistry>("tools")
             .ok_or_else(|| anyhow!("native-tool-executor requires the tools service"))?;
+        if let Some(approval) = ctx.get::<UserApprovalService>("approval") {
+            registry.set_approval(Some(Arc::new(ToolPipelineApprovalService::new(approval))));
+            let registry = registry.clone();
+            ctx.effect(move || async move {
+                registry.set_approval(None);
+            })?;
+        }
         Ok(())
     }
 }
 
-struct ToolExecutorNativeFactory([String; 1]);
+struct ToolExecutorNativeFactory([String; 2]);
 
 impl NativeFactory for ToolExecutorNativeFactory {
     fn required_services(&self) -> &[String] {
@@ -999,7 +1094,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-tool-executor-native",
-        Arc::new(ToolExecutorNativeFactory(["tools".into()])),
+        Arc::new(ToolExecutorNativeFactory([
+            "tools".into(),
+            "approval".into(),
+        ])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-agent-loop",
@@ -1012,6 +1110,14 @@ pub fn register_core_factories(registry: &mut Registry) {
             "sessionProjections".into(),
         ])),
     );
+    registry.register_default(
+        "@deepseek-ai/dsh-credentials-local",
+        Arc::new(CredentialsLocalFactory),
+    );
+    registry.register_default(
+        "@deepseek-ai/dsh-authorization",
+        Arc::new(AuthorizationFactory(["credentials".into()])),
+    );
     registry.register_default("@deepseek-ai/dsh-llm", Arc::new(LlmFactory));
     registry.register_default(
         "@deepseek-ai/dsh-agent-default-model",
@@ -1019,7 +1125,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-llm-pi-ai",
-        Arc::new(PiAiFactory(["llm".into()])),
+        Arc::new(PiAiFactory(["llm".into(), "authorization".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-deepseek-auth",
@@ -1075,6 +1181,7 @@ pub fn register_core_factories(registry: &mut Registry) {
         "@deepseek-ai/dsh-client-connection",
         Arc::new(ConnectionFactory),
     );
+    super::sandbox_factories::register_sandbox_factories(registry);
 }
 
 #[cfg(test)]
@@ -1286,8 +1393,12 @@ mod core_chain_tests {
     async fn llm_provider_factories_activate_and_expose_production_catalogs() {
         let mut registry = Registry::default();
         register_core_factories(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let credentials_path = root.path().join(".credentials.yaml");
         let boot = activate(
             vec![
+                serde_json::json!({"id":"authorization","name":"@deepseek-ai/dsh-authorization"}),
+                serde_json::json!({"id":"credentials","name":"@deepseek-ai/dsh-credentials-local","config":{"path":credentials_path.to_string_lossy()}}),
                 serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
                 serde_json::json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
                 serde_json::json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
@@ -1309,6 +1420,8 @@ mod core_chain_tests {
         .expect("llm provider chain boots");
 
         for row in [
+            "authorization",
+            "credentials",
             "llm",
             "deepseek-auth",
             "llm-deepseek",
@@ -1317,6 +1430,39 @@ mod core_chain_tests {
         ] {
             assert!(boot.active.contains(&row.to_owned()), "{row} inactive");
         }
+        let authorization = boot
+            .runtime
+            .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+                "authorization",
+            )
+            .expect("authorization service mounted");
+        let flows = authorization.list();
+        let codex = flows
+            .iter()
+            .find(|flow| flow.key.as_str() == "llm-pi-ai/openai-codex")
+            .expect("openai-codex sign-in flow registered");
+        assert_eq!(codex.methods.len(), 1);
+        assert_eq!(codex.methods[0].id, "oauth");
+        let anthropic = flows
+            .iter()
+            .find(|flow| flow.key.as_str() == "llm-pi-ai/anthropic")
+            .expect("anthropic sign-in flow registered");
+        assert_eq!(
+            anthropic
+                .methods
+                .iter()
+                .map(|method| method.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["oauth", "api-key"]
+        );
+        let openai = flows
+            .iter()
+            .find(|flow| flow.key.as_str() == "llm-pi-ai/openai")
+            .expect("openai sign-in flow registered");
+        assert!(
+            openai.methods.iter().all(|method| method.id != "oauth"),
+            "openai ChatGPT OAuth must remain unserved"
+        );
         let llm = boot
             .runtime
             .get::<LlmRuntime>("llm")

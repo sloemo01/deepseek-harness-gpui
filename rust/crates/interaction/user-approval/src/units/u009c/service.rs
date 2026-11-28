@@ -7,14 +7,21 @@ use std::fmt;
 use std::sync::Arc;
 
 use anyhow::anyhow;
-use dsh_cordis::{Context, ContextError, Plugin};
+use dsh_api_gateway::units::u001::types::CancelToken;
+use dsh_api_remotes::units::u010b::events::{
+    AgentHandle, ForwardedWaterfallRequest, WaterfallCall,
+};
+use dsh_cordis::{Context, ContextError, EVENT_PLANE_SERVICE_KEY, EventPlane, Plugin};
 use dsh_prelude::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::facades::{ApprovalAgent, ApprovalSession};
 use super::projection::approval_state_of;
-use super::registry::{ApprovalAnswerer, ApprovalAnswererRegistry, normalize_answerer_result};
+use super::registry::{
+    AnswererResponse, ApprovalAnswerer, ApprovalAnswererRegistry, answerer_fn,
+    normalize_answerer_result,
+};
 use super::request::ApprovalRequest;
 use super::types::{
     APPROVAL_POLICIES, ASK_SENTENCE, ApprovalAskedPayload, ApprovalDecidedPayload, ApprovalOutcome,
@@ -312,7 +319,7 @@ impl ApprovalService {
     /// Dispatch the answerer chain, contained and raced against cancellation.
     async fn decide(&self, request: &ApprovalRequest) -> ApprovalOutcome {
         if let Some(signal) = request.signal()
-            && signal.is_cancelled()
+            && signal.aborted()
         {
             return ApprovalOutcome::Cancelled;
         }
@@ -334,7 +341,7 @@ impl ApprovalService {
         };
 
         tokio::select! {
-            () = signal.cancelled() => ApprovalOutcome::Cancelled,
+            () = signal.wait() => ApprovalOutcome::Cancelled,
             joined = &mut answer => joined.map_or(ApprovalOutcome::Unavailable, normalize_answerer_result),
         }
     }
@@ -373,7 +380,94 @@ impl Plugin for ApprovalPlugin {
 
     async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
         ctx.provide("approval", self.service.clone())?;
+        if let Some(plane) = ctx.get::<EventPlane>(EVENT_PLANE_SERVICE_KEY) {
+            let service = self.service.clone();
+            service.on_answerer(
+                ctx,
+                None,
+                false,
+                answerer_fn(move |request, next| {
+                    let plane = plane.clone();
+                    async move { dispatch_remote_approval(&plane, request, next).await }
+                }),
+            )?;
+        }
         Ok(())
+    }
+}
+
+type RemoteApprovalOutput =
+    Result<Option<Value>, dsh_api_remotes::units::u010b::events::HostWaterfallError>;
+
+fn cancellation_forward(
+    request: &ApprovalRequest,
+    token: CancelToken,
+) -> Option<tokio::task::JoinHandle<()>> {
+    let signal = request.signal().cloned()?;
+    Some(tokio::spawn(async move {
+        signal.wait().await;
+        token.cancel("tool call aborted");
+    }))
+}
+
+/// Route one same-process question through the oracle Host event
+/// `approval/request`. Remote Clients answer through the API-remotes listener
+/// registered on this same typed event plane; a remote delegation resumes the
+/// remaining native answerer chain rather than manufacturing a decision here.
+async fn dispatch_remote_approval(
+    plane: &Arc<EventPlane>,
+    request: ApprovalRequest,
+    next: super::registry::ApprovalAnswererNext,
+) -> super::registry::AnswererResult {
+    let Some(agent_id) = request.agent().identity() else {
+        return next().await;
+    };
+    let context_released = CancelToken::new();
+    let remote_signal = CancelToken::new();
+    let agent = AgentHandle::new(agent_id, context_released.clone());
+    let mut fields = serde_json::Map::new();
+    fields.insert("toolName".into(), Value::from(request.tool_name()));
+    if let Some(call_id) = request.call_id() {
+        fields.insert("callId".into(), Value::from(call_id.as_str()));
+    }
+    if let Some(reason) = request.reason() {
+        fields.insert("reason".into(), Value::from(reason));
+    }
+    if let Some(display_reason) = request.display_reason() {
+        fields.insert(
+            "displayReason".into(),
+            serde_json::to_value(display_reason)?,
+        );
+    }
+    let call = WaterfallCall {
+        carrier_agent: Some(agent.clone()),
+        request: ForwardedWaterfallRequest {
+            fields,
+            agent: Some(agent),
+            signal: Some(remote_signal.clone()),
+        },
+    };
+    let forward = cancellation_forward(&request, remote_signal.clone());
+    let output: RemoteApprovalOutput = plane
+        .shared_waterfall::<WaterfallCall, RemoteApprovalOutput>("approval/request")
+        .dispatch(call, |_| Box::pin(async { Ok(None) }))
+        .await;
+    remote_signal.cancel("approval request settled");
+    context_released.cancel("approval request settled");
+    if let Some(task) = forward {
+        task.abort();
+    }
+    match output {
+        Ok(None) => next().await,
+        Ok(Some(Value::String(outcome))) => Ok(match outcome.as_str() {
+            "allowed-once" => AnswererResponse::Outcome(ApprovalOutcome::AllowedOnce),
+            "rejected" => AnswererResponse::Outcome(ApprovalOutcome::Rejected),
+            "cancelled" => AnswererResponse::Outcome(ApprovalOutcome::Cancelled),
+            "unavailable" => AnswererResponse::Outcome(ApprovalOutcome::Unavailable),
+            _ => AnswererResponse::Invalid,
+        }),
+        Ok(Some(_)) => Ok(AnswererResponse::Invalid),
+        Err(error) => Err(anyhow!(error)),
     }
 }
 

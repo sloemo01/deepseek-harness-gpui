@@ -535,6 +535,8 @@ mod tests {
                 cache_read: 0,
                 cache_write: 0,
                 total_tokens: 2,
+                cache_write_1h: None,
+                reasoning: None,
                 cost: PiCost::zero(),
             },
             stop_reason: stop.into(),
@@ -550,7 +552,7 @@ mod tests {
     #[test]
     fn usage_keeps_exact_totals_and_omits_zero_cache() {
         let usage = map_usage(&assistant("stop").usage);
-        assert_eq!(usage.total_tokens, Some(2));
+        assert_eq!(usage.total_tokens, Some(2.0));
         assert!(usage.cache_read_tokens.is_none());
     }
 

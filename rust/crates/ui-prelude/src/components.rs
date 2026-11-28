@@ -140,13 +140,16 @@ pub fn switch_visual(checked: bool, cx: &App) -> Div {
         )
 }
 
-/// Single-line text that ellipsizes instead of wrapping.
+/// Single-line text that clips instead of wrapping. GPUI measures
+/// flex-basis-zero columns at a near-zero definite width before the final
+/// pass and caches the shaped text without the truncation width in the key,
+/// so `text_ellipsis` would freeze the initial all-ellipsis measurement;
+/// overflow clipping still applies at the correct final width.
 pub fn truncated(text: impl IntoElement) -> Div {
     div()
         .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
-        .text_ellipsis()
         .child(text)
 }
 

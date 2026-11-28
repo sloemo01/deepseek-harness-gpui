@@ -145,11 +145,12 @@ mod tests {
                 original_dimensions: None,
             },
             offloaded: None,
+            extra: Default::default(),
         }
     }
 
     fn session_with_image() -> FakeSession {
-        let message = create_user_message(vec![image()], MessageSource::User);
+        let message = create_user_message(vec![image()], MessageSource::user());
         FakeSession {
             events: HashMap::from([(0, ("user/message".into(), message))]),
             appended: 0,
@@ -158,7 +159,7 @@ mod tests {
 
     fn failure(code: &str, offload_images: Option<u64>) -> LlmFailure {
         let mut failure = LlmFailure::new("request images exceed the route budget", code);
-        failure.offload_images = offload_images;
+        failure.offload_images = offload_images.map(|count| count as f64);
         failure
     }
 
