@@ -61,7 +61,9 @@ use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
-use crate::webclient::settings::BrowserSettingsSnapshot;
+use crate::webclient::settings::{
+    BrowserSettingsSnapshot, SettingsSectionId, credential_refs_for_snapshot,
+};
 use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
 
@@ -87,6 +89,14 @@ fn sliders_icon(size: u32) -> impl IntoView {
 }
 fn plugin_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="-.5 -.5 17 17" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.16143 6.59068L1.75205 8.00006L3.10619 9.35419L2.39908 10.0613L0.832948 8.49517C0.559581 8.2218 0.559582 7.77831 0.832948 7.50494L2.45432 5.88357L3.16143 6.59068ZM8.49511 15.1671C8.22176 15.4405 7.77826 15.4404 7.50489 15.1671L5.93461 13.5968L6.64172 12.8897L8 14.248L9.40938 12.8386L10.1165 13.5457L8.49511 15.1671ZM15.1671 7.50494C15.4403 7.7782 15.4401 8.22179 15.1671 8.49517L13.652 10.0102L12.9449 9.30309L14.248 8.00006L12.8897 6.64178L13.5968 5.93467L15.1671 7.50494ZM9.35414 3.10624L8 1.7521L6.69696 3.05514L5.98986 2.34803L7.50489 0.833003C7.77828 0.559981 8.22186 0.559752 8.49511 0.833003L10.0612 2.39913L9.35414 3.10624Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="1.76221" stroke="currentColor"></circle></svg> }
+}
+/// Exact oracle `personalization-outline` medium artwork used for the Settings Plugins nav row.
+fn personalization_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path d="M3.25 7.16357C3.20417 7.32247 3.17778 7.48993 3.17773 7.66357C3.17773 7.83698 3.20336 8.00486 3.24902 8.16357H1.85742V7.16357H3.25ZM14.1426 8.16357H6.71484C6.76052 8.00485 6.78613 7.837 6.78613 7.66357C6.78609 7.48991 6.75971 7.32249 6.71387 7.16357H14.1426V8.16357Z" fill="currentColor"></path><path d="M9.1377 11.9092C9.08596 12.0666 9.05668 12.2344 9.05664 12.4092C9.05664 12.5838 9.08606 12.7518 9.1377 12.9092H1.85742V11.9092H9.1377ZM14.1426 12.9092H12.1816C12.2332 12.7519 12.2617 12.5838 12.2617 12.4092C12.2617 12.2345 12.2333 12.0666 12.1816 11.9092H14.1426V12.9092Z" fill="currentColor"></path><path d="M9.1123 3.09106C9.06138 3.24865 9.03324 3.41653 9.0332 3.59106C9.0332 3.76549 9.06148 3.93355 9.1123 4.09106H1.85742V3.09106H9.1123ZM14.1426 4.09106H12.207C12.2578 3.93358 12.2861 3.76545 12.2861 3.59106C12.2861 3.41657 12.2579 3.24862 12.207 3.09106H14.1426V4.09106Z" fill="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="4.97065" cy="7.66401" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="12.4091" r="1.35151" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="10.6596" cy="3.59101" r="1.35151" stroke="currentColor"></circle></svg> }
+}
+/// Exact oracle `remote-connection-outline` medium artwork (fill-only phone glyph).
+fn remote_connection_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M10.3574 5.02295C10.3574 4.18592 10.3566 3.60598 10.3086 3.16162C10.2617 2.72854 10.1758 2.49535 10.0527 2.32568C9.95376 2.18922 9.83369 2.06924 9.69727 1.97022C9.5276 1.84716 9.29444 1.76026 8.86133 1.71338C8.41698 1.6653 7.83709 1.66455 7 1.66455C6.16301 1.66455 5.58302 1.66533 5.13867 1.71338C4.70548 1.76026 4.47242 1.84714 4.30274 1.97022C4.16621 2.06926 4.04631 2.18916 3.94727 2.32568C3.82419 2.49537 3.73731 2.72843 3.69043 3.16162C3.64238 3.60597 3.6416 4.18596 3.6416 5.02295V8.97705C3.6416 9.814 3.64239 10.394 3.69043 10.8384C3.73731 11.2716 3.82419 11.5046 3.94727 11.6743C4.04634 11.8109 4.16615 11.9317 4.30274 12.0308C4.47239 12.1537 4.70575 12.2398 5.13867 12.2866C5.58302 12.3347 6.163 12.3355 7 12.3355C7.83709 12.3355 8.41698 12.3347 8.86133 12.2866C9.29443 12.2397 9.5276 12.1538 9.69727 12.0308C9.83387 11.9317 9.95365 11.8109 10.0527 11.6743C10.1757 11.5047 10.2617 11.2714 10.3086 10.8384C10.3566 10.394 10.3574 9.81403 10.3574 8.97705V5.02295ZM11.5576 8.97705C11.5576 9.78758 11.5586 10.4443 11.502 10.9683C11.444 11.5033 11.3204 11.9713 11.0244 12.3794C10.851 12.6184 10.6404 12.8281 10.4014 13.0015C9.9932 13.2975 9.52537 13.4211 8.99024 13.479C8.46635 13.5357 7.81041 13.5347 7 13.5347C6.18948 13.5347 5.53273 13.5357 5.00879 13.479C4.47385 13.4211 4.0057 13.2974 3.59766 13.0015C3.35882 12.8282 3.14886 12.6182 2.97559 12.3794C2.67961 11.9713 2.55597 11.5032 2.49805 10.9683C2.44135 10.4443 2.44238 9.78758 2.44238 8.97705V5.02295C2.44238 4.21243 2.44135 3.55568 2.49805 3.03174C2.55598 2.4968 2.67962 2.02866 2.97559 1.62061C3.14887 1.38177 3.35883 1.17182 3.59766 0.998536C4.00571 0.70257 4.47385 0.578927 5.00879 0.520997C5.53273 0.464302 6.18948 0.465333 7 0.465333C7.81041 0.465333 8.46635 0.464308 8.99024 0.520997C9.52537 0.578905 9.9932 0.702489 10.4014 0.998536C10.6404 1.17191 10.851 1.38158 11.0244 1.62061C11.3204 2.02867 11.444 2.49678 11.502 3.03174C11.5586 3.55568 11.5576 4.21243 11.5576 5.02295V8.97705Z" fill="currentColor"></path><path d="M8.75829 10.2657V11.3653H5.24071V10.2657H8.75829Z" fill="currentColor"></path></svg> }
 }
 fn clock_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><circle vector-effect="non-scaling-stroke" cx="8" cy="8" r="6.5" stroke="currentColor"></circle><path vector-effect="non-scaling-stroke" d="M8 4V8.5L11 10" stroke="currentColor"></path></svg> }
@@ -1413,6 +1423,25 @@ async fn load_host_settings(state: ShellState) -> Result<(), String> {
     apply_host_settings_snapshot(state);
     settle_settings_connection(state, generation, started_ms, result.is_ok());
     result.map_err(|error| error.message)
+}
+
+fn select_settings_section(state: ShellState, section: SettingsSectionId) {
+    let controller = state.settings_controller.get_value();
+    controller.select_section(section);
+    publish_settings_snapshot(state);
+    if matches!(
+        section,
+        SettingsSectionId::Models | SettingsSectionId::AgentPresets
+    ) {
+        wasm_bindgen_futures::spawn_local(async move {
+            let controller = state.settings_controller.get_value();
+            let _ = controller.load_model_catalog().await;
+            let _ = controller.load_agent_presets().await;
+            let refs = credential_refs_for_snapshot(&controller.snapshot());
+            let _ = controller.load_credentials(&refs).await;
+            publish_settings_snapshot(state);
+        });
+    }
 }
 
 fn permission_label(value: &str, locale: &str) -> String {
@@ -4467,6 +4496,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
                 <button type="button" role="menuitem" on:click=move |_| {
                   state.active_menu.set(None);
                   state.settings_open.set(true);
+                  select_settings_section(state, SettingsSectionId::General);
                   focus_settings_dialog();
                 }><span class="acct-menuIcon">{settings_icon(14)}</span><span>{move || settings_copy(&locale.get(), "settings.account", "settings")}</span></button>
                 <button type="button" role="menuitem" on:click=move |_| {
@@ -6003,9 +6033,202 @@ fn SettingsConnectionIndicator(state: ShellState) -> impl IntoView {
     }
 }
 
+fn warning_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8 1.7 14.5 13.7H1.5L8 1.7Z" stroke="currentColor" stroke-linejoin="round"></path><path d="M8 6V9.6" stroke="currentColor" stroke-linecap="round"></path><circle cx="8" cy="11.7" r="0.65" fill="currentColor"></circle></svg> }
+}
+fn settings_section_key(section: SettingsSectionId) -> &'static str {
+    match section {
+        SettingsSectionId::General => "general.nav",
+        SettingsSectionId::Models => "nav",
+        SettingsSectionId::Plugins => "settingsEntry",
+        SettingsSectionId::Account => "menu",
+        SettingsSectionId::AgentPresets => "nav",
+        SettingsSectionId::RemoteConnection => "title",
+    }
+}
+
+fn settings_section_namespace(section: SettingsSectionId) -> &'static str {
+    match section {
+        SettingsSectionId::General => "settings",
+        SettingsSectionId::Models => "settings.models",
+        SettingsSectionId::Plugins => "pluginManager",
+        SettingsSectionId::Account => "settings.account",
+        SettingsSectionId::AgentPresets => "settings.agentPreset",
+        SettingsSectionId::RemoteConnection => "remoteConnection",
+    }
+}
+
+#[component]
+fn SettingsNavButton(
+    state: ShellState,
+    section: SettingsSectionId,
+    icon: AnyView,
+) -> impl IntoView {
+    let active = move || {
+        state.settings_snapshot.with(|snapshot| {
+            snapshot
+                .active_section
+                .unwrap_or(SettingsSectionId::General)
+        }) == section
+    };
+    let namespace = settings_section_namespace(section);
+    let key = settings_section_key(section);
+    view! {
+        <button type="button" class=move || if active() { "st-navCell st-active" } else { "st-navCell" } aria-current=move || active().then_some("true") on:click=move |_| select_settings_section(state, section)>
+            <span class="st-navIcon" aria-hidden="true">{icon}</span><span class="st-navLabel">{move || settings_copy(&state.locale.get(), namespace, key)}</span>
+        </button>
+    }
+}
+
+#[component]
+fn SettingsSectionHeading(title: String, intro: String) -> impl IntoView {
+    view! { <header class="st-sectionHeader"><h2 class="st-sectionTitle">{title}</h2><p class="st-sectionIntro">{intro}</p></header> }
+}
+
+#[component]
+fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
+    let customized_open = RwSignal::new(false);
+    let key_value = RwSignal::new(String::new());
+    let apply = move |_| {
+        let value = key_value.get_untracked();
+        if value.is_empty() {
+            return;
+        }
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = controller
+                .save_credential("DEEPSEEK_API_KEY", &value, &["DEEPSEEK_API_KEY".to_owned()])
+                .await
+            {
+                state.notice.set(Some(error.message));
+            }
+        });
+    };
+    view! {
+        <div class="st-section st-models" data-settings-section-view="models">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
+            <section class="st-modelCard" aria-label="DeepSeek API">
+                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><span class="st-modelProviderIcon">{fish(28, "st-modelFish")}</span><div><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></div></header>
+                <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
+                    <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=key_value on:input=move |event| key_value.set(event_target_value(&event))/>
+                    <p class="st-modelNotice">{move || settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY")}</p>
+                </div>
+                <details class="st-modelCustomized" open=move || customized_open.get() on:toggle=move |event| customized_open.set(event_target::<web_sys::HtmlDetailsElement>(&event).open())>
+                    <summary>{move || settings_copy(&state.locale.get(), "settings.models", "customized")}</summary>
+                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")}</span><input class="st-modelInput" placeholder="https://api.deepseek.com/v1" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "baseUrl")/></div>
+                    <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryPolicy")}</span><button type="button" class="st-selector st-modelSelect"><span class="st-selectorLabel">{move || settings_copy(&state.locale.get(), "settings.models", "retryModeAlways")}</span><span class="st-selectorChevron">{chevron_icon(14)}</span></button></div>
+                </details>
+                <footer class="st-modelActions"><button type="button" class="st-outlineButton" on:click=move |_| key_value.set(String::new())>{move || settings_copy(&state.locale.get(), "settings.models", "cancel")}</button><button type="button" class="st-primaryButton" on:click=apply>{move || settings_copy(&state.locale.get(), "settings.models", "apply")}</button></footer>
+            </section>
+            <button type="button" class="st-addProvider" on:click=move |_| state.notice.set(Some("Configurable provider discovery is not exposed by the Rust backend".to_owned()))>{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.models", "add")}</span></button>
+        </div>
+    }
+}
+
+#[component]
+fn AgentPresetCard(
+    state: ShellState,
+    row: crate::webclient::settings::AgentPresetRow,
+) -> impl IntoView {
+    let id = row.id.clone();
+    let localized_key = format!(
+        "preset{}Name",
+        id.chars()
+            .next()
+            .map(|c| c.to_uppercase().collect::<String>())
+            .unwrap_or_default()
+            + &id[1..]
+    );
+    let description_key = format!(
+        "preset{}Description",
+        id.chars()
+            .next()
+            .map(|c| c.to_uppercase().collect::<String>())
+            .unwrap_or_default()
+            + &id[1..]
+    );
+    let name = row.name.clone().unwrap_or_else(|| {
+        settings_copy(
+            &state.locale.get_untracked(),
+            "settings.agentPreset",
+            &localized_key,
+        )
+    });
+    let description = row.description.clone().unwrap_or_else(|| {
+        settings_copy(
+            &state.locale.get_untracked(),
+            "settings.agentPreset",
+            &description_key,
+        )
+    });
+    let default = row.is_default;
+    view! {
+        <article class="st-presetCard" data-preset=id.clone()>
+            <div class="st-presetBody"><header class="st-presetHeader"><h3 class="st-presetName">{name}</h3><span class="st-presetId">{id.clone()}</span>{default.then(|| view! { <span class="st-presetDefault">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "inUse")}</span> })}</header><p class="st-presetDescription">{description}</p></div>
+            <footer class="st-presetFooter"><button type="button" class="st-textButton" on:click=move |_| state.notice.set(Some("Preset configuration document endpoint is not yet rendered in the browser shell".to_owned()))>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "modeExplanation")}</button><button type="button" class="st-textButton">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "howToUse")}</button><button type="button" class="st-iconOnlyButton" aria-label=move || settings_copy(&state.locale.get(), "settings.agentPreset", "view")>{external_icon(14)}</button></footer>
+        </article>
+    }
+}
+
+#[component]
+fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-section st-presets" data-settings-section-view="agent-presets">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "nav") intro=settings_copy(&state.locale.get_untracked(), "settings.agentPreset", "sectionIntro")/>
+            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "builtInGroup")}</h3>
+            <div class="st-presetGrid">{move || {
+                let mut rows = state.settings_snapshot.with(|snapshot| snapshot.presets.clone().unwrap_or_default().presets);
+                rows.sort_by_key(|row| row.order.unwrap_or(0.0) as i64);
+                rows.into_iter().map(|row| view! { <AgentPresetCard state=state row=row/> }).collect_view()
+            }}</div>
+            <h3 class="st-presetGroupTitle">{move || settings_copy(&state.locale.get(), "settings.agentPreset", "customGroup")}</h3>
+            <button type="button" class="st-presetCreate">{plus_icon(16)}<span>{move || settings_copy(&state.locale.get(), "settings.agentPreset", "creatorDraft")}</span></button>
+        </div>
+    }
+}
+
+#[component]
+fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-section st-plugins" data-settings-section-view="plugins">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "pluginManager", "settingsEntry") intro=settings_copy(&state.locale.get_untracked(), "pluginManager", "intro")/>
+            <section class="st-pluginEntryCard"><div class="st-pluginEntryText"><h3>{move || settings_copy(&state.locale.get(), "pluginManager", "title")}</h3><p>"Plugin inventory endpoints are not exposed by this browser backend."</p></div><button type="button" class="st-outlineButton" disabled=true>{move || settings_copy(&state.locale.get(), "pluginManager", "moreAction")}</button></section>
+        </div>
+    }
+}
+
+#[component]
+fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
+    let copied = RwSignal::new(false);
+    let copy_link = move |_| {
+        if let Some(window) = web_sys::window() {
+            let link = window.location().href().unwrap_or_default();
+            let clipboard = window.navigator().clipboard();
+            let _ = clipboard.write_text(&link);
+            copied.set(true);
+        }
+    };
+    view! {
+        <div class="st-section st-remote" data-settings-section-view="remote-connection">
+            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "remoteConnection", "title") intro="".to_owned()/>
+            <div class="st-remoteCaution" role="note"><span class="st-cautionIcon">{warning_icon(18)}</span><p>{move || settings_copy(&state.locale.get(), "remoteConnection", "unreachable-host")}</p></div>
+            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "addressDescription")}</p><div class="st-remoteAddressRow"><code>{move || web_sys::window().and_then(|window| window.location().href().ok()).unwrap_or_default()}</code><button type="button" class="st-outlineButton" on:click=copy_link>{move || if copied.get() { settings_copy(&state.locale.get(), "remoteConnection", "linkCopied") } else { settings_copy(&state.locale.get(), "remoteConnection", "copyLink") }}</button></div></section>
+            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.description")}</p><div class="st-remoteEmpty" role="status">{state_dot("ongoing")}</div></section>
+        </div>
+    }
+}
+
 #[component]
 fn SettingsModal(state: ShellState) -> impl IntoView {
     let close = move |_| state.settings_open.set(false);
+    let open_document = move |_| {
+        let controller = state.settings_controller.get_value();
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = controller.open_settings_document().await {
+                state.notice.set(Some(error.message));
+            }
+        });
+    };
     view! {
         <Show when=move || state.settings_open.get()>
             <Portal>
@@ -6014,16 +6237,25 @@ fn SettingsModal(state: ShellState) -> impl IntoView {
                 <div class="st-panel" data-modal-root role="dialog" aria-modal="true" aria-labelledby="st-title" data-shortcut-modal="settings" tabindex="-1">
                     <div class="st-navTitle" id="st-title" tabindex="-1">{move || settings_copy(&state.locale.get(), "settings", "title")}</div>
                     <nav class="st-nav"><div class="st-navList">
-                        <button type="button" class="st-navCell st-active" aria-current="true"><span class="st-navIcon" aria-hidden="true">{settings_icon(16)}</span><span class="st-navLabel">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</span></button>
+                        <SettingsNavButton state=state section=SettingsSectionId::General icon=settings_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::Models icon=data_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::Plugins icon=personalization_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::AgentPresets icon=agent_preset_icon(16).into_any()/>
+                        <SettingsNavButton state=state section=SettingsSectionId::RemoteConnection icon=remote_connection_icon(16).into_any()/>
                     </div></nav>
-                    <div class="st-header"><div class="st-actions"></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
+                    <div class="st-header"><div class="st-actions"><button type="button" class="st-openDocument" on:click=open_document>{move || settings_copy(&state.locale.get(), "settings", "openDocument")}</button></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
                     <div class="st-options">
                         <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
                             <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
                         </Show>
-                        <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }>
-                            <GeneralSettingsSection state=state/>
-                        </Show>
+                        {move || match state.settings_snapshot.with(|snapshot| snapshot.active_section.unwrap_or(SettingsSectionId::General)) {
+                            SettingsSectionId::General => view! { <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }><GeneralSettingsSection state=state/></Show> }.into_any(),
+                            SettingsSectionId::Models => view! { <ModelsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Plugins => view! { <PluginsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::AgentPresets => view! { <AgentPresetsSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::RemoteConnection => view! { <RemoteConnectionSettingsSection state=state/> }.into_any(),
+                            SettingsSectionId::Account => view! { <p class="st-sectionIntro">"Account settings are unavailable while signed out."</p> }.into_any(),
+                        }}
                     </div>
                 </div>
             </div>
@@ -8569,29 +8801,84 @@ fn commit_browser_address(state: ShellState, tab_id: String) {
 #[component]
 fn RightbarGuide(state: ShellState) -> impl IntoView {
     let locale = state.locale;
+    let shell_rows = RwSignal::new(Vec::<(String, String)>::new());
+    let shell_selected = RwSignal::new(String::new());
+    let shell_state = RwSignal::new("idle");
+    let load_shells = move |_| {
+        open_menu(state, "guide-terminal-shell");
+        shell_state.set("loading");
+        wasm_bindgen_futures::spawn_local(async move {
+            let Some(session_id) = state.session_id.get_untracked() else {
+                shell_state.set("error");
+                return;
+            };
+            match unary_call("terminal/shells", json!({"agentId": session_id})).await {
+                Ok(value) => {
+                    let rows = value
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|row| {
+                            Some((
+                                row.get("path")?.as_str()?.to_owned(),
+                                row.get("name")?.as_str()?.to_owned(),
+                            ))
+                        })
+                        .collect::<Vec<_>>();
+                    shell_rows.set(rows);
+                    shell_state.set("ready");
+                }
+                Err(_) => shell_state.set("error"),
+            }
+        });
+    };
     view! {
       <div class="rs-guide" data-sidebar-right-guide>
         <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts="Alt+Meta+KeyP" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌥ ⌘ P"</span>
         </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)>
+        <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
+          <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
-          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
-        </button></div>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
-          <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
-          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
-        </button></div>
+          <span class="rs-guideEntryText"><span class="rs-terminalTitleRow"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-terminalMenuAnchor" data-menu-root data-menu-anchor-for="guide-terminal-shell"><button type="button" class="rs-terminalShellTrigger" aria-label=move || copy_value(&locale.get(), "sidebarTerminal:shell") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("guide-terminal-shell")).to_string() on:click=load_shells>{chevron_down_icon(14)}</button></span></span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
+          <span class="rs-guideShortcut" aria-hidden="true">"⌃ `"</span>
+        </div>
+        <Show when=move || state.active_menu.get() == Some("guide-terminal-shell")><Portal><div class="st-menu rs-shellMenu" data-menu="guide-terminal-shell" role="menu" on:keydown=menu_keydown>
+          {move || {
+            if shell_state.get() == "loading" {
+              return view! { <button type="button" class="st-menuItem" disabled><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:shellLoading")}</span></button> }.into_any();
+            }
+            if shell_state.get() == "error" {
+              return view! { <button type="button" class="st-menuItem" on:click=load_shells><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:retry")}</span></button> }.into_any();
+            }
+            let rows = shell_rows.get();
+            if rows.is_empty() {
+              return view! { <button type="button" class="st-menuItem" disabled><span class="st-menuItemLabel">{copy_value(&locale.get(), "sidebarTerminal:shellEmpty")}</span></button> }.into_any();
+            }
+            rows.into_iter().map(|(path, name)| {
+              let selected_path = path.clone();
+              let click_path = path.clone();
+              let check_path = path.clone();
+              view! {
+              <button type="button" class="st-menuItem" role="menuitem" data-selected=move || (shell_selected.get() == selected_path).then_some("true") on:click=move |_| {
+                shell_selected.set(click_path.clone());
+                state.active_menu.set(None);
+                open_sidebar_kind(state, RightDockTabKind::Terminal);
+              }><span class="st-menuItemLabel">{name}</span>{move || (shell_selected.get() == check_path).then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}</button>
+              }
+            }).collect_view().into_any()
+          }}
+        </div></Portal></Show>
         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
         </button>
         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Files); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Terminal); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
-          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, RightDockTabKind::Browser); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
+          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin navigation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plugin_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "install")}</span></button>
+          <button type="button" role="menuitem" on:click=move |_| { state.rightbar_more_open.set(false); state.notice.set(Some("Plugin creation endpoint unavailable in the Rust web backend".to_owned())); }><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
         </div></Show>
         </div>
       </div>
