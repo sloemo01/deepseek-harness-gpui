@@ -8650,3 +8650,71 @@ body {
 .dsh-menuSeparatorBefore { margin-top: 4px; border-top: 1px solid var(--dsw-alias-border-l1); padding-top: 4px; }
 .dsh-menuDanger { color: var(--dsw-alias-state-danger, #c43d3d); }
 .dsh-menuDanger:hover { background: color-mix(in srgb, var(--dsw-alias-state-danger, #c43d3d) 10%, transparent); }
+
+/* Workspace HoverCard: ui-primitives HoverCard.compact geometry. */
+.hc-card {
+  position: fixed;
+  z-index: 100;
+  box-sizing: border-box;
+  width: 244px;
+  padding: 12px 16px;
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-hovercard-bg, var(--dsw-alias-bg-elevated, #fff));
+  box-shadow: var(--dsw-shadow-lv3, 0 10px 30px rgba(0,0,0,.18));
+  color: var(--dsw-alias-label-primary, #111);
+  font-size: 12px;
+  line-height: 18px;
+}
+.wr-hoverContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.wr-hoverTitle {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wr-hoverPath,
+.wr-hoverTime {
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary, #777);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ca-progress {
+  position: absolute;
+  right: 26px;
+  top: 6px;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: dsh-ca-spin .7s linear infinite;
+}
+.ca-retry {
+  position: absolute;
+  right: 24px;
+  top: 4px;
+  height: 20px;
+  border: none;
+  border-radius: 10px;
+  padding: 0 8px;
+  background: var(--dsw-alias-fill-secondary, rgba(0,0,0,.08));
+  color: var(--dsw-alias-label-primary, #111);
+  font-size: 11px;
+  cursor: pointer;
+}
+.ca-item[data-state="error"] {
+  border-color: var(--dsw-alias-error, #c33);
+}
+.ca-item[data-state="error"] .ca-fileText small {
+  color: var(--dsw-alias-error, #c33);
+}
+@keyframes dsh-ca-spin { to { transform: rotate(360deg); } }
