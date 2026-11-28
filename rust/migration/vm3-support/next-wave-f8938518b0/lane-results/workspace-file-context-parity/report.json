@@ -1,0 +1,144 @@
+{
+  "lane": "workspace-file-context-parity",
+  "status": "fixed-with-focused-validation",
+  "baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem6/workspace-file-context-parity",
+  "commit": "32855c7e03561c5d93cc5531580e07edb86f8b69",
+  "worktree": "/Users/devin/dsh6-lane-workspace-file-context-parity",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_checkout": "/Users/devin/dsh-main-f893",
+  "defects_confirmed": [
+    {
+      "id": "WFC-SESSION-ROOT",
+      "evidence": "Oracle FileNavigator uses selectSessionDirectory; Rust GPUI keyed file browser by workspace membership id/path before cwd, did not update open target/preview/navigator entities, and did not refresh after rebind.",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/directories.ts:26; /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/README.md:59",
+      "rust_before": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/main.rs:3160-3223"
+    },
+    {
+      "id": "WFC-EMPTY-PAGE",
+      "evidence": "Rust before probe: empty text=\"\" lines=1 eof=true; oracle focused vitest expects text=\"\", lines=0, eof=true.",
+      "artifacts": [
+        "rust-cut-probe-before.log",
+        "oracle-read-focused.log",
+        "oracle-read-focused.exit"
+      ],
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/tests/read.spec.ts"
+    },
+    {
+      "id": "WFC-NEWLINE-CAP",
+      "evidence": "Rust before probe accepted exactly-over-cap two-line page at max_bytes=63: newlineCap63=Ok((64,2,true)); oracle test expects workspace-file/too-large.",
+      "artifacts": [
+        "rust-cut-probe-before.log",
+        "oracle-read-focused.log"
+      ],
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/tests/read.spec.ts"
+    },
+    {
+      "id": "WFC-ROOT-TITLE",
+      "evidence": "Oracle workspaceTitleOf(\"/\") is empty; Rust baseline probe printed \"/\".",
+      "artifacts": [
+        "oracle-util-probe.log",
+        "rust-util-probe-before.log"
+      ],
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/util/workspace-path/src/index.ts:58"
+    },
+    {
+      "id": "WFC-ENCODED-PATH",
+      "evidence": "Rust workspace_path_of contained no-op .replace('%', \"%\") and never decodeURIComponent-equivalent decoded file URL segments.",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts:198",
+      "rust_before": "/Users/devin/dsh-main-f893/rust/crates/api/workspace-files/src/units/u008b/mod.rs:281-297"
+    },
+    {
+      "id": "WFC-HIDDEN-DEFAULT",
+      "evidence": "Oracle hides dot entries by default behind eye control; Rust row projection emitted all entries. Rust GPUI still lacks the eye control, so the fix applies the oracle default projection only.",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:19,379",
+      "rust_before": "/Users/devin/dsh-main-f893/rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:251-286"
+    }
+  ],
+  "fixes_made": [
+    {
+      "path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/apps/dsh-gpui/src/main.rs",
+      "lines": "19,3185-3239",
+      "change": "File browser rebind now selects the active session directory through select_session_directory, keys state by session id plus live directory, clears navigator/preview/open-target state, and refreshes the scan."
+    },
+    {
+      "path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+      "lines": "184-237",
+      "change": "cut_page_text now returns zero lines for an empty file and charges newline separators against max_bytes before accepting a page."
+    },
+    {
+      "path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+      "lines": "282-326",
+      "change": "workspace_path_of now percent-decodes each file URL path segment."
+    },
+    {
+      "path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/util/workspace-path/src/units/u076c/mod.rs",
+      "lines": "72-83",
+      "change": "workspace_title_of now implements the oracle separator-only root behavior independently of path_parts_of."
+    },
+    {
+      "path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+      "lines": "256-290",
+      "change": "tree row projection now omits dot entries by default, matching the oracle default hidden preference."
+    }
+  ],
+  "validation": [
+    {
+      "command": "cd /Users/devin/dsh6-lane-workspace-file-context-parity/rust && CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/tmp/dsh6-workspace-file-context-parity-target cargo test -p dsh-util-workspace-path -p dsh-api-workspace-files --lib",
+      "result": "PASS: 6/6 workspace-files tests and 5/5 workspace-path tests",
+      "artifacts": [
+        "cargo-test-focused.log",
+        "cargo-test-focused.exit"
+      ]
+    },
+    {
+      "command": "rustc --edition 2024 extracted fixed workspace-files/workspace-path probes",
+      "result": "PASS: empty lines=0; cap64 accepted; cap63 workspace-file/too-large; trailing empty line preserved; percent-decoded path; rootTitle=\"\"",
+      "artifacts": [
+        "rust-probe-after.log",
+        "rust-probe-after-build.log"
+      ]
+    },
+    {
+      "command": "oracle focused vitest read.spec.ts cases",
+      "result": "PASS, oracle expected behavior confirmed before implementation",
+      "artifacts": [
+        "oracle-read-focused.log",
+        "oracle-read-focused.exit"
+      ]
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS",
+      "artifacts": [
+        "git-diff-check.log",
+        "git-diff-check.exit"
+      ]
+    },
+    {
+      "command": "rustfmt --edition 2024 on all edited Rust files",
+      "result": "PASS, no output",
+      "artifacts": [
+        "rustfmt.log"
+      ]
+    }
+  ],
+  "visual_evidence": {
+    "status": "not-captured-launch-blocked-by-environment",
+    "artifact": "launch-blocking-evidence.log",
+    "oracle_path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+    "rust_path": "/Users/devin/dsh6-lane-workspace-file-context-parity/rust/apps/dsh-gpui/src/main.rs",
+    "viewport": "not applicable; no dsh-gpui binary could launch",
+    "mismatch_notes": "Static oracle comparison still shows broader hand-approximated UI gaps: mutation buttons/drop-import footer exist in Rust but not oracle; eye/settings/gitignore/ripgrep preference flow is incomplete. These broader gaps were not rewritten wholesale in this isolated lane."
+  },
+  "residual_defects_not_fixed": [
+    "Rust GPUI file panel still includes non-oracle mutation controls (New file, New folder, Rename, Delete) and drop-import footer; removing/rebuilding that UI is broader than the isolated fixes validated here.",
+    "Rust search still recursively walks host filesystem rather than packaged ripgrep and does not implement gitignore/show-hidden/exclusion preference UI or watch wire lifecycle parity.",
+    "dsh-gpui semantic compilation was not validated because a full GPUI dependency check exhausted shared VM disk; rustfmt parsed edited files and focused non-GPUI unit tests passed."
+  ],
+  "cleanup": {
+    "cargo_target_removed": true,
+    "probe_dir_removed": true
+  },
+  "git_status": "clean"
+}

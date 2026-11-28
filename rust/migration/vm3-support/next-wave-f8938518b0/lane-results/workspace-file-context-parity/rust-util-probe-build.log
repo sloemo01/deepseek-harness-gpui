@@ -1,0 +1,76 @@
+warning: function `abbreviate_home_path` is never used
+  --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:50:8
+   |
+50 | pub fn abbreviate_home_path(path: &str, home: Option<&str>) -> String {
+   |        ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `FileAddress` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:100:10
+    |
+100 | pub enum FileAddress {
+    |          ^^^^^^^^^^^
+
+warning: constant `FILE_ADDRESS_PREFIX` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:114:11
+    |
+114 | pub const FILE_ADDRESS_PREFIX: &str = "dsh-resource://file/";
+    |           ^^^^^^^^^^^^^^^^^^^
+
+warning: function `decode_uri_component` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:140:4
+    |
+140 | fn decode_uri_component(segment: &str) -> Option<String> {
+    |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `encode_segment` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:170:4
+    |
+170 | fn encode_segment(segment: &str) -> String {
+    |    ^^^^^^^^^^^^^^
+
+warning: function `encode_path` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:175:4
+    |
+175 | fn encode_path(path: &str) -> String {
+    |    ^^^^^^^^^^^
+
+warning: function `is_drive_segment` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:182:4
+    |
+182 | fn is_drive_segment(segment: Option<&String>) -> bool {
+    |    ^^^^^^^^^^^^^^^^
+
+warning: function `session_file_address` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:191:8
+    |
+191 | pub fn session_file_address(session_id: &str, path: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `absolute_file_address` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:204:8
+    |
+204 | pub fn absolute_file_address(path: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `parse_file_address` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:216:8
+    |
+216 | pub fn parse_file_address(address: &str) -> Option<FileAddress> {
+    |        ^^^^^^^^^^^^^^^^^^
+
+warning: function `file_address_for` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:271:8
+    |
+271 | pub fn file_address_for(session_id: &str, cwd: Option<&str>, path: &str) -> String {
+    |        ^^^^^^^^^^^^^^^^
+
+warning: function `relativize_to_cwd` is never used
+   --> /tmp/dsh6-workspace-file-context-probe/workspace_path_unit.inc:276:8
+    |
+276 | pub fn relativize_to_cwd(text: &str, cwd: Option<&str>) -> String {
+    |        ^^^^^^^^^^^^^^^^^
+
+warning: 12 warnings emitted
+

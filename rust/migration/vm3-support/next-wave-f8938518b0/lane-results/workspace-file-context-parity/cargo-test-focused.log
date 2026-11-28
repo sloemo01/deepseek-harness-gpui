@@ -1,0 +1,92 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling syn v3.0.10
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling pin-project-lite v0.2.18
+   Compiling serde_core v1.0.229
+   Compiling futures-core v0.3.34
+   Compiling scopeguard v1.2.0
+   Compiling rustversion v1.0.23
+   Compiling futures-sink v0.3.34
+   Compiling parking_lot_core v0.9.12
+   Compiling memchr v2.8.3
+   Compiling futures-channel v0.3.34
+   Compiling futures-macro v0.3.34
+   Compiling syn v2.0.119
+   Compiling smallvec v1.16.6
+   Compiling slab v0.4.12
+   Compiling autocfg v1.5.1
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling num-traits v0.2.19
+   Compiling encoding_rs v0.8.44
+   Compiling lock_api v0.4.14
+   Compiling errno v0.3.15
+   Compiling foldhash v0.1.5
+   Compiling zmij v1.0.23
+   Compiling serde v1.0.229
+   Compiling getrandom v0.4.3
+   Compiling hashbrown v0.15.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling parking_lot v0.12.5
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling serde_derive v1.0.229
+   Compiling tokio-macros v2.7.2
+   Compiling anyhow v1.0.105
+   Compiling simdutf8 v0.1.5
+   Compiling multiversion_no_op v1.0.0
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling once_cell v1.21.4
+   Compiling core-foundation-sys v0.8.7
+   Compiling bytes v1.12.2
+   Compiling tokio v1.54.1
+   Compiling iana-time-zone v0.1.65
+   Compiling tracing-core v0.1.36
+   Compiling hashlink v0.10.0
+   Compiling futures-executor v0.3.34
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.21
+   Compiling arraydeque v0.5.1
+   Compiling itoa v1.0.19
+   Compiling yaml-rust2 v0.10.4
+   Compiling tracing v0.1.44
+   Compiling futures v0.3.34
+   Compiling uuid v1.29.3
+   Compiling chrono v0.4.45
+   Compiling async-trait v0.1.92
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/prelude)
+   Compiling async-stream-impl v0.3.6
+   Compiling async-stream v0.3.6
+   Compiling tokio-util v0.7.20
+   Compiling serde_bytes v0.11.19
+   Compiling dsh-api-workspace-files v0.0.0 (/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/api/workspace-files)
+   Compiling dsh-util-workspace-path v0.0.0 (/Users/devin/dsh6-lane-workspace-file-context-parity/rust/crates/util/workspace-path)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 25.61s
+     Running unittests src/lib.rs (/tmp/dsh6-workspace-file-context-parity-target/debug/deps/dsh_api_workspace_files-6e6a9faae2d59a7b)
+
+running 6 tests
+test units::u008b::tests::empty_file_has_no_lines ... ok
+test units::u008b::tests::page_offsets_are_one_based ... ok
+test units::u008b::tests::newlines_between_page_lines_count_against_cap ... ok
+test units::u008b::tests::search_infers_directories_shallow_first ... ok
+test units::u008b::tests::workspace_path_decodes_file_url_segments ... ok
+test units::u008b::tests::trailing_empty_line_is_a_line ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh6-workspace-file-context-parity-target/debug/deps/dsh_util_workspace_path-e92af3f3a5bf1314)
+
+running 5 tests
+test units::u076c::tests::display_parts_match_separator_behavior ... ok
+test units::u076c::tests::resolves_and_abbreviates_paths ... ok
+test units::u076c::tests::media_urls_are_admission_controlled ... ok
+test units::u076c::tests::media_urls_resolve_like_new_url ... ok
+test units::u076c::tests::file_addresses_round_trip_segments ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

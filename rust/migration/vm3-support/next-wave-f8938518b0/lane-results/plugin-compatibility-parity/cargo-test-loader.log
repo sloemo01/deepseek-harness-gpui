@@ -1,0 +1,9 @@
+   Compiling dsh-vendor-loader v0.0.0 (/Users/devin/dsh6-lane-plugin-compatibility-parity/rust/crates/vendor/loader)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.63s
+     Running unittests src/lib.rs (/tmp/dsh6-plugin-compatibility-parity-target/debug/deps/dsh_vendor_loader-a84db80d25281c9e)
+
+running 1 test
+test units::u101b::activation::tests::object_form_inject_keys_are_required_even_with_null_intercept_config ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+

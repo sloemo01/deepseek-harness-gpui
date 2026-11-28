@@ -1,0 +1,11 @@
+*: parse-ok matches=false
+^0.1.0: parse-ok matches=false
+~0.1.0: parse-ok matches=false
+>=0.1.0,<0.2.0: parse-ok matches=false
+0.1.x: parse-ok matches=false
+^0.2.0: parse-ok matches=false
+0.1.7-alpha.1: parse-ok matches=true
+>=0.1.0 <0.2.0: parse-error expected comma after patch version number, found '<'
+0.1.0 - 0.1.9: parse-error expected comma after patch version number, found '-'
+^0.2.0 || ^0.1.0: parse-error expected comma after patch version number, found '|'
+0.1.7: parse-ok matches=false

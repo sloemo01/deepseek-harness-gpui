@@ -1,0 +1,76 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/final-product-parity-inventory",
+  "cargo_target_cleanup": "not applicable; no cargo target created",
+  "cargo_target_created": false,
+  "commands": [
+    {
+      "command": "python3 collect_final_inventory.py",
+      "exit": 0,
+      "log": "collect-inventory.log"
+    },
+    {
+      "command": "rustc webclient central probe",
+      "e0428_error_count": 1,
+      "exit": 1,
+      "log": "rustc-webclient-pre.log"
+    },
+    {
+      "command": "rustc webclient fixed-worktree probe",
+      "e0428_error_count": 0,
+      "exit": 1,
+      "log": "rustc-webclient-post.log"
+    },
+    {
+      "command": "rustc factories central probe",
+      "e0428_error_count": 1,
+      "exit": 1,
+      "log": "rustc-factories-central.log"
+    },
+    {
+      "command": "rustfmt webclient",
+      "exit": 0,
+      "log": "rustfmt-webclient.log"
+    },
+    {
+      "command": "git diff --check HEAD^ HEAD",
+      "exit": 0,
+      "log": "git-diff-check.log"
+    }
+  ],
+  "defect_count": 32,
+  "files": [
+    "collect-inventory.exit",
+    "collect-inventory.log",
+    "collect_final_inventory.py",
+    "commit.txt",
+    "composer-evidence.json",
+    "final-git-status.txt",
+    "fix-commit.patch",
+    "git-commit.exit",
+    "git-commit.log",
+    "git-diff-check.exit",
+    "git-diff-check.log",
+    "integration-status.json",
+    "inventory-summary.json",
+    "memory-evidence.json",
+    "residual-product-parity-inventory.json",
+    "rustc-factories-central.exit",
+    "rustc-factories-central.log",
+    "rustc-webclient-post.exit",
+    "rustc-webclient-post.log",
+    "rustc-webclient-pre.exit",
+    "rustc-webclient-pre.log",
+    "rustfmt-webclient.exit",
+    "rustfmt-webclient.log",
+    "screenshots/oracle-settings-general-1440x900.png",
+    "screenshots/oracle-settings-models-1440x900.png",
+    "screenshots/rust-hero-1440x900.png",
+    "screenshots/rust-transcript-attempt-1440x900.png",
+    "screenshots/rust-transcript-composer-filled-1440x900.png",
+    "structured-output.json",
+    "validation-report.json",
+    "visual-evidence.json"
+  ],
+  "inventory": "residual-product-parity-inventory.json",
+  "schema": "dsh.vm3.wave6.final-product-parity-validation-report.v1"
+}

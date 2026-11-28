@@ -1,0 +1,36 @@
+{
+  "schema": "dsh.vm3.wave6.composer-static-validation.v1",
+  "checks": {
+    "baseline_registers_echo": true,
+    "baseline_never_invokes_prompt_remote": true,
+    "baseline_clears_before_acceptance": true,
+    "fixed_invokes_session_prompt_with_request_id": true,
+    "fixed_preserves_exact_text": true,
+    "fixed_read_only_admission": true,
+    "fixed_clears_only_after_ok": true,
+    "fixed_steering_policy_helper": true,
+    "fixed_cancel_control": true,
+    "fixed_error_surface": true,
+    "oracle_policy_queue_unless_running_steering": true,
+    "oracle_modified_inverts_preference": true,
+    "oracle_readonly_until_accepted": true,
+    "backend_prompt_is_explicitly_unavailable": true,
+    "launch_requires_host_or_sibling_dsh": true
+  },
+  "lines": {
+    "baseline_send_text": 329,
+    "fixed_submit_composer": 3614,
+    "fixed_prompt_invocation": 3663,
+    "fixed_cancel_active_turn": 3684,
+    "fixed_composer_readonly": 70,
+    "oracle_resolve_submit_mode": 30,
+    "oracle_machine_comment": 7,
+    "backend_session_prompt": 1129,
+    "backend_no_agent_comment": 772,
+    "launch_host_discovery": 147
+  },
+  "all_client_fix_checks_pass": true,
+  "baseline_defects_reproduced": true,
+  "oracle_policy_matched": true,
+  "end_to_end_blockers_confirmed": true
+}

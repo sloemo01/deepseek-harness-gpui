@@ -1,0 +1,168 @@
+{
+  "lane": "packaging-launch-validation",
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem6/packaging-launch-validation",
+  "worktree": "/Users/devin/dsh6-lane-packaging-launch-validation",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_baseline_checkout": "/Users/devin/dsh-main-f893",
+  "defects_confirmed": [
+    {
+      "id": "installer-locale-whitespace-accepted",
+      "status": "fixed",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/installer-locales.mjs:27-29",
+      "rust": "/Users/devin/dsh6-lane-packaging-launch-validation/rust/apps/desktop/src/units/u014a/electron_builder_config.rs:39-46",
+      "oracle_rule": "installer dictionary values are invalid when text.trim() === \"\"",
+      "pre_fix_rust_rule": "only exactly empty strings were rejected, so a whitespace-only NSIS installer string passed validation",
+      "focused_reproduction": {
+        "fixture": "copied oracle apps/desktop/installer/locales/*.json, then set ja_JP strings.INSTALLER_INSTALL to three spaces",
+        "oracle_command": "node -e import installer-locales.mjs; readInstallerLocales(\"/tmp/dsh6-installer-fixture\")",
+        "oracle_output": "oracle-reject: ja_JP.json: INSTALLER_INSTALL must be nonempty text",
+        "rust_command": "CARGO_TARGET_DIR=/tmp/dsh6-packaging-launch-validation-target cargo run --quiet -- /tmp/dsh6-installer-fixture (harness includes the real u014a Rust module by path)",
+        "pre_fix_rust_output": "rust-accept",
+        "post_fix_rust_output": "rust-reject: ja_JP.json: INSTALLER_INSTALL must be nonempty text"
+      }
+    },
+    {
+      "id": "installer-placeholder-scan-overlapping",
+      "status": "fixed",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/installer-locales.mjs:54",
+      "rust": "/Users/devin/dsh6-lane-packaging-launch-validation/rust/apps/desktop/src/units/u014a/electron_builder_config.rs:60-97",
+      "oracle_rule": "JavaScript global regex consumes each percent/command match before scanning resumes",
+      "pre_fix_rust_rule": "a for-loop rescanned the second byte of percent escapes, producing overlapping placeholder tokens",
+      "fix_evidence": "unit test placeholder_scanning_is_non_overlapping_and_command_aware asserts \"%d%%\" -> \"%d,%%\" and command extraction matching oracle"
+    },
+    {
+      "id": "installer-string-order-lost",
+      "status": "fixed",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/installer-locales.mjs:70-71",
+      "rust": "/Users/devin/dsh6-lane-packaging-launch-validation/rust/apps/desktop/src/units/u012b/installer_locales.rs:13-18,205-218",
+      "oracle_rule": "Object.entries(locale.strings) renders NSIS LangString lines in JSON insertion order",
+      "pre_fix_rust_rule": "BTreeMap reordered installer keys alphabetically, producing a different generated installer artifact even for valid locale input",
+      "fix_evidence": "u012b now preserves serde_json Map insertion order; rendered shipped locales are byte-identical to oracle"
+    }
+  ],
+  "validation": [
+    {
+      "name": "web launch compile check",
+      "command": "cd /Users/devin/dsh6-lane-packaging-launch-validation/rust && CARGO_TARGET_DIR=/tmp/dsh6-packaging-launch-validation-target cargo check -p dsh-app-web --bin dsh-web --bin dsh-web-build",
+      "status": "passed",
+      "evidence": "Finished dev profile in 42.75s at f8938518b0 before later target cleanup; warnings only"
+    },
+    {
+      "name": "oracle whitespace rejection",
+      "command": "node -e import installer-locales.mjs; readInstallerLocales(\"/tmp/dsh6-installer-fixture\")",
+      "status": "passed",
+      "output": "oracle-reject: ja_JP.json: INSTALLER_INSTALL must be nonempty text"
+    },
+    {
+      "name": "rust whitespace rejection after fix",
+      "command": "cargo run --quiet -- /tmp/dsh6-installer-fixture (packaging-launch-validation harness, real u014a module)",
+      "status": "passed",
+      "output": "rust-reject: ja_JP.json: INSTALLER_INSTALL must be nonempty text"
+    },
+    {
+      "name": "focused Rust unit tests through harness",
+      "commands": [
+        "cargo test --quiet whitespace_only_installer_text_is_rejected",
+        "cargo test --quiet placeholder_scanning_is_non_overlapping_and_command_aware"
+      ],
+      "status": "passed",
+      "output": "each filter: 1 passed; 0 failed; 9 filtered out"
+    },
+    {
+      "name": "shipped installer strings oracle/Rust byte comparison",
+      "commands": [
+        "render oracle with /Users/devin/repos/deepseek-harness/apps/desktop/scripts/installer-locales.mjs",
+        "render Rust u014a through harness",
+        "render Rust u012b through harness-u012b",
+        "cmp oracle u014a",
+        "cmp oracle u012b"
+      ],
+      "status": "passed",
+      "output": "u014a cmp_status=0; u012b cmp_status=0; all three SHA-256 values are dbff8b55a75812b228a5a916ad6da297d1eba82609a12b5aee9561093f584052 (47016 bytes)"
+    },
+    {
+      "name": "rustfmt and diff hygiene",
+      "commands": [
+        "rustfmt --edition 2024 <two edited files>",
+        "git diff --check"
+      ],
+      "status": "passed",
+      "output": "rustfmt_ok; diff_check_ok"
+    }
+  ],
+  "static_launch_packaging_observations": {
+    "web": [
+      {
+        "fact": "CLI/env launch configuration",
+        "path": "rust/apps/web/src/bin/dsh-web.rs:70-75",
+        "note": "DSH_WEB_HOST, DSH_WEB_PORT, DSH_WEB_DIST are explicit inputs; wildcard IP rejection at parse and host layers"
+      },
+      {
+        "fact": "missing artifact diagnostic",
+        "path": "rust/apps/web/src/bin/dsh-web.rs:154-165",
+        "note": "unavailable dist or missing index.html fails before socket composition with cargo build instruction"
+      },
+      {
+        "fact": "backend readiness publication",
+        "path": "rust/apps/web/src/webhost/mod.rs:328-344 and rust/apps/web/src/bin/dsh-web.rs:204-216",
+        "note": "ready is published only after TcpListener bind/local_addr; printed URL is emitted after lifecycle readiness"
+      },
+      {
+        "fact": "current backend product boundary",
+        "path": "rust/apps/web/README.md:48-64",
+        "note": "workspace/session composition exists, but composer execution is intentionally absent and session/prompt fails loudly session/agent-unavailable"
+      }
+    ],
+    "desktop": [
+      {
+        "fact": "single-instance and backend lifecycle owner",
+        "path": "rust/apps/dsh-gpui/src/launch.rs:40-143",
+        "note": "claim precedes profile use; quit uses a 21s outer deadline over the host graceful/SIGTERM/SIGKILL ladder"
+      },
+      {
+        "fact": "backend executable environment",
+        "path": "rust/apps/dsh-gpui/src/launch.rs:145-181",
+        "note": "DSH_DESKTOP_HOST names the host executable, otherwise sibling dsh; DSH_PRIMARY_RUNTIME is forwarded"
+      },
+      {
+        "fact": "cross-platform packaging guards",
+        "path": "rust/apps/desktop/src/units/u016a/package_target.rs:160-178",
+        "note": "win-x64 requires Windows x64, mac targets require macOS, mac-arm64 requires arm64"
+      },
+      {
+        "fact": "packaging cache validation",
+        "path": "rust/apps/desktop/src/units/u016a/package_target.rs:347-365",
+        "note": "DSH_DESKTOP_PACKAGE_CACHE_DIR must be a nonempty absolute directory"
+      }
+    ]
+  },
+  "artifact_files": {
+    "installer-strings.oracle.nsh": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/packaging-launch-validation/installer-strings.oracle.nsh",
+      "sha256": "dbff8b55a75812b228a5a916ad6da297d1eba82609a12b5aee9561093f584052",
+      "bytes": 47016
+    },
+    "installer-strings.rust-u014a.nsh": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/packaging-launch-validation/installer-strings.rust-u014a.nsh",
+      "sha256": "dbff8b55a75812b228a5a916ad6da297d1eba82609a12b5aee9561093f584052",
+      "bytes": 47016
+    },
+    "installer-strings.rust-u012b.nsh": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/packaging-launch-validation/installer-strings.rust-u012b.nsh",
+      "sha256": "dbff8b55a75812b228a5a916ad6da297d1eba82609a12b5aee9561093f584052",
+      "bytes": 47016
+    }
+  },
+  "environment_limitations": [
+    "Shared VM disk reached zero free space during broad cargo test dependency compilation; the failure was environmental (gpui_media build.rs OS error 28), not a product test assertion. The lane CARGO_TARGET_DIR was deleted after validation.",
+    "No Windows host is available on this macOS shared VM, so NSIS installer execution, Authenticode signing, Windows Job Object behavior, and win-x64 packaging remain static-validation only.",
+    "No Apple signing/notarization credentials were used; signing and notarization behavior remains static-validation only.",
+    "The Rust web README declares composer execution still unwired; this is a broader backend-composition migration gap outside the isolated installer fixes."
+  ],
+  "cleanup": {
+    "cargo_target_dir": "/tmp/dsh6-packaging-launch-validation-target",
+    "removed": true
+  },
+  "commit": "b24aa4595614466871e4d6f4d32bf6c316ec6216"
+}

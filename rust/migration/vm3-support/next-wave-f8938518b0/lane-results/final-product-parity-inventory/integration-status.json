@@ -1,0 +1,473 @@
+{
+  "schema": "dsh.vm3.wave6.final-product-parity-inventory.v1",
+  "baseline": {
+    "canonical_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "central_checkout": "/Users/devin/dsh-main-f893",
+    "central_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "lane": {
+    "branch": "vm3rem6/final-product-parity-inventory",
+    "commit": "6978194f41c8be53181e6353f8de0d1c897056f3",
+    "pr_opened": false,
+    "pushed": false,
+    "worktree": "/Users/devin/dsh6-lane-final-product-parity-inventory"
+  },
+  "integration_status": {
+    "branch_tip_ancestry": [
+      {
+        "branch": "vm3rem/localization-key-asset-audit",
+        "tip": "0ff439e78f8672b4c0b2949d280d36c02cae1147",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/memory-transcript-boundedness",
+        "tip": "5f527a41c92f6f0f5ac028d2be99da074c8fd113",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/settings-shell-behavior",
+        "tip": "7330efab80aac997d8e2d28872d81fddc108e224",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/stats-usage-surface",
+        "tip": "37e906e1758f6b9c029358f1312f36016a55b849",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/terminal-controller-rendering",
+        "tip": "612ea0207c55ee5a16bc870611d5be53c4800101",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/tool-schema-execution-parity",
+        "tip": "f87117202d93a5127c835788ead03f741b57e04c",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem/workspace-actions-search",
+        "tip": "e7b1a8f214ba3c9c965fc604312bebee3c6501cc",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/memory-budget-validation",
+        "tip": "fdfb1e567d4703237e85c2130ea70b6d258cb8fb",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/models-settings-provider-catalog",
+        "tip": "0fc8654654e2a6d9b0f950fc36427b8d9f1635e9",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/onboarding-sequence-parity",
+        "tip": "c3d63f5a720101fdd35f288a0af0e1fb6c8678ef",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/preset-plugin-settings-parity",
+        "tip": "2407901fab78d8a937668bf5ebd7d81fe2e2052e",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/session-branching-fork-parity",
+        "tip": "1a8243451059c35b0bd7993a6e1eedcc588e5e73",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/shortcuts-editor-parity",
+        "tip": "5868dfbf9bedafbd40499b712b61f0733d61aa61",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/stats-projection-wiring",
+        "tip": "65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/ts2rust-asset-icon-font-loss",
+        "tip": "9f8be33038b7a1a4bf0e0ba6244fe3db7b9e3722",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/ts2rust-component-state-loss",
+        "tip": "367b846f35e9628f61e50925a1e145152edf6805",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/ts2rust-jsx-structure-loss",
+        "tip": "029ea5105a040e9fc9ba375dc0d0f02e1c8a1e87",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/ts2rust-locale-copy-loss",
+        "tip": "239fd84b204a4f2af242aa142cc3d643c8a2c355",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/ts2rust-style-token-loss",
+        "tip": "e1af7d1b88aaa088779e635a563430dee7ee6899",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem2/turn-elapsed-time-parity",
+        "tip": "29e0718e8b20707cec39021307dcee1db909a60a",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/account-auth-more-launcher",
+        "tip": "ff4db4fad66b027650c3c5d972785f03339c963a",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/composer-cancellation-queue-steer",
+        "tip": "128a120276faf3d4e1e8264b8c06ceae43bdeaee",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/general-settings-oracle-diff",
+        "tip": "4b4b27e69359d9590f80e46ffb596b3ee55afbd7",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/session-projection-cache-boundedness",
+        "tip": "ed8a633e36a0a9589d25e0bb42df43f61685db55",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/stats-table-experimental-ui",
+        "tip": "c36afcbae3fa79f4c4f679b6fd6cf723fd6502e6",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/visual-parity-evidence",
+        "tip": "f74f4d44d4e7c4e8dad8ed0743b06dea3f105369",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/voice-input-transcription-parity",
+        "tip": "b94365aaca83e5a0e3bb034a9a29d121e868ceec",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem3/web-client-memory-footprint",
+        "tip": "00bcea55bca00157075b9ed38bf62b23de633985",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/cross-platform-path-process",
+        "tip": "06d2ccbe336c8b913f03216dca221c95cdb6ad30",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/persistence-wire-migration-fixtures",
+        "tip": "d9f02ae394309bc4ec43b0e17f3c852d6c4c123f",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/ts2rust-conversation-conversion-reaudit",
+        "tip": "148d5707aaed3a332fc1ba5baf0317a785938b6f",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/ts2rust-session-conversion-reaudit",
+        "tip": "29573dae70407bedbe943b0ff5fd1162f86a83c1",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/ts2rust-settings-conversion-reaudit",
+        "tip": "af5b18e8a60b9ad12c4a1628e7fe79c6e5fbb284",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/web-settings-account",
+        "tip": "3d0aac85c805bf4c30051e337a3c10a7e23d5610",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/web-transcript-navigation",
+        "tip": "eab13d235a5aea2aa1539615ba3f5ef6e80b9043",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem4/wire-protocol-oracle-diff",
+        "tip": "ef07c39a76867bc0c343dd7f385e70bf6ab8a9bd",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/memory-proof-post-backend-composition",
+        "tip": "1777c65f4e1374daa69f2d4c9407fffb77823b11",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/p0-backend-composition-inventory",
+        "tip": "00da8bdb95844f3812995f51337d4b27f53f5261",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/p0-desktop-disconnect-runtime-evidence",
+        "tip": "e2926e0916ea8324af5b57a740050436f1825b6f",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/stats-memory-visual-acceptance",
+        "tip": "fc5860408473682e7494b49f9f85f20d8c0ca998",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/ui-elapsed-post-wave2-precheck",
+        "tip": "57abd0d41a365a15195b9a7b914cd90920c5dc08",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/visual-parity-post-wave1",
+        "tip": "f1e0bb8481eb4481be8e181d00081d1f98917a55",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/wave1-integration-regression",
+        "tip": "c597c48eb50a34c1a17ac8e64ce67bf16036d08d",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem5/web-backend-composition-validation",
+        "tip": "adb7b2c94232f0c1895b198adef712c34f5759d6",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/composer-execution-endtoend-validation",
+        "tip": "5e8b888e1758476bd13875f7d85bee6f93b962fd",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/final-product-parity-inventory",
+        "tip": "6978194f41c8be53181e6353f8de0d1c897056f3",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/llm-provider-stream-error-parity",
+        "tip": "587e6e5c7e852591a65baaf659eee31d957c3a5f",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/packaging-launch-validation",
+        "tip": "b24aa4595614466871e4d6f4d32bf6c316ec6216",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/plugin-compatibility-parity",
+        "tip": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+        "tip_is_ancestor_of_f8938518b0": true
+      },
+      {
+        "branch": "vm3rem6/projection-replay-sessionstats-tokenmeter",
+        "tip": "b7c8444a39a216386ee90d5f47253da67cf7ea32",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/web-files-terminal-openinapp",
+        "tip": "b2aec33770742b2c2f16a83baa76c4e7a2a82c16",
+        "tip_is_ancestor_of_f8938518b0": false
+      },
+      {
+        "branch": "vm3rem6/workspace-file-context-parity",
+        "tip": "32855c7e03561c5d93cc5531580e07edb86f8b69",
+        "tip_is_ancestor_of_f8938518b0": false
+      }
+    ],
+    "central_later_vm4_summary": [
+      "desktop host remote composition work",
+      "native core service composition work",
+      "transcript branching",
+      "tool pipeline scheduling/cancellation",
+      "persistence activation",
+      "session runtime/projection repair",
+      "composer stats pills/context meter"
+    ],
+    "central_merged_wave1_summary": [
+      "localization/asset cleanup",
+      "bounded transcript row projection",
+      "settings-shell behavior",
+      "terminal styled rendering/scrollback ownership",
+      "ask-user tool error contracts",
+      "workspace row actions/remote search",
+      "native stats/compaction surfaces"
+    ],
+    "interpretation": "Branch-tip non-ancestry does not by itself prove semantic absence because central vm4 merges independently implemented some equivalents; each residual above therefore includes a direct central probe. Conversely, branch-local passing tests are not central acceptance evidence."
+  },
+  "remote_endpoint_matrix": {
+    "artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/p0-backend-composition-inventory/gpui-remote-surface-matrix.json",
+    "missing_count": 33,
+    "missing_endpoints": [
+      "account/cancelSignIn",
+      "account/getBalance",
+      "account/getProfile",
+      "account/getState",
+      "account/hasRunningAccountTasks",
+      "account/signOut",
+      "account/startSignIn",
+      "llm/discoverModels",
+      "llm/listConfigurableProviders",
+      "llm/listProviders",
+      "pluginInventory/list",
+      "session/attachment",
+      "session/events",
+      "session/fork",
+      "session/modelCatalog",
+      "session/search",
+      "session/updateQueue",
+      "settings/conflict",
+      "settings/mutate",
+      "settings/openSettingsDocument",
+      "settings/update",
+      "terminal/attach",
+      "terminal/close",
+      "terminal/create",
+      "terminal/environment",
+      "terminal/list",
+      "terminal/rename",
+      "terminal/retain",
+      "terminal/shells",
+      "terminal/watch",
+      "workspace/delete",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore"
+    ],
+    "registered_desktop_unary": [
+      "session/cancel",
+      "session/create",
+      "session/list",
+      "session/projections",
+      "session/prompt",
+      "session/rename",
+      "settings/describe",
+      "workspace/archiveSession",
+      "workspace/create",
+      "workspace/initializeDefault",
+      "workspace/pinSession",
+      "workspace/rename",
+      "workspace/unarchiveSession",
+      "workspace/unpinSession"
+    ],
+    "same_baseline": true
+  },
+  "next_lane_sized_scopes": [
+    {
+      "defects": [
+        "BACKEND-LEGACY-STARTUP-ENTRY",
+        "BACKEND-PARALLEL-BROWSERBACKEND-NO-AGENT",
+        "BACKEND-WEBSERVER-CARRIER-BYPASSED",
+        "SESSION-COMPOSITION-ORPHAN"
+      ],
+      "exit": "real desktop-host reaches Ready and session/prompt executes one small model turn through production composition",
+      "priority": 0,
+      "scope": "Native startup executor burn-down + one authoritative backend composition"
+    },
+    {
+      "defects": [
+        "BACKEND-REMOTE-ENDPOINT-GAPS"
+      ],
+      "exit": "matrix missing count decreases with controller-backed implementations and no client-specific shims",
+      "priority": 0,
+      "scope": "Remote contract first slice: session/events/search/fork/control and settings mutation/conflict"
+    },
+    {
+      "defects": [
+        "COMPILE-U093A-DUPLICATE-TEST-MODULE",
+        "COMPILE-WEBCLIENT-DUPLICATE-TEST-MODULE",
+        "REMOTE-FOLLOW-RESTART-SELF-STOP"
+      ],
+      "exit": "focused crates compile tests and restart generations survive reconnect",
+      "priority": 0,
+      "scope": "Integrate test-compile repairs and generation-scoped follow restart"
+    },
+    {
+      "defects": [
+        "MEM-CONTROL-STREAM-DROP",
+        "MEM-LISTENER-BUFFER-DROP",
+        "MEM-PROJECTION-LISTENER-CYCLE",
+        "MEM-HOST-CHILD-ABANDONMENT",
+        "MEM-BACKEND-GPUI-DEPENDENCY",
+        "MEM-PROCESS-TREE-ACCEPTANCE-MISSING"
+      ],
+      "exit": "same-commit cold/idle/prompt/close process-tree RSS artifact below budget",
+      "priority": 1,
+      "scope": "Integrate memory drop/topology fixes then complete process-tree RSS proof"
+    },
+    {
+      "defects": [
+        "VIS-INITIAL-UTILITY-PANES-OPEN",
+        "VIS-ACCOUNT-NAV-UNCONDITIONAL",
+        "VIS-REMOTE-CONNECTION-NAV-MISSING"
+      ],
+      "exit": "1440x900 oracle/Rust captures match nav order/default/collapsed panes",
+      "priority": 1,
+      "scope": "First-paint and Settings navigation integration"
+    },
+    {
+      "defects": [
+        "VIS-MODELS-SECTION-ORPHAN-HAND-APPROX"
+      ],
+      "exit": "native u155c production mount renders provider rows/edit-remove/add editor with oracle states",
+      "priority": 1,
+      "scope": "Models settings production mounting and provider-card conversion"
+    },
+    {
+      "defects": [
+        "VIS-GENERAL-SETTINGS-ROWS-INCOMPLETE",
+        "VIS-SHORTCUTS-EDITOR-ORPHAN"
+      ],
+      "exit": "every oracle row/control/persistence behavior present; shortcut editor mounted",
+      "priority": 1,
+      "scope": "General settings row conversion batches"
+    },
+    {
+      "defects": [
+        "VIS-HERO-COMPOSITION-INCOMPLETE"
+      ],
+      "exit": "workspace/mode row, dock, input bar, access/model chips mechanically match oracle empty Hero",
+      "priority": 1,
+      "scope": "Hero/composer anatomy conversion"
+    },
+    {
+      "defects": [
+        "VIS-TURN-NAVIGATOR-ORPHAN",
+        "VIS-RUNNING-STATUS-SHIMMER-ASSET-LOSS",
+        "VIS-ASSISTANT-DUPLICATE-HAND-APPROX"
+      ],
+      "exit": "production transcript uses converted components with motion/reduced-motion evidence",
+      "priority": 2,
+      "scope": "Conversation conversion integration: turn navigator, running shimmer, assistant ownership"
+    },
+    {
+      "defects": [
+        "VIS-ONBOARDING-IMPLEMENTATIONS-ORPHAN",
+        "VIS-ACCOUNT-LAUNCHER-OVERLAY-ORPHAN",
+        "VIS-VOICE-INPUT-NO-PRODUCTION-ADAPTER"
+      ],
+      "exit": "reachable flows validated with real host states",
+      "priority": 2,
+      "scope": "Onboarding/account/voice production mounting"
+    },
+    {
+      "defects": [
+        "PKG-WELCOME-AND-HIDDEN-WINDOW-MISSING",
+        "PKG-WINDOWS-TRAY-MENUS-UPDATER-MISSING"
+      ],
+      "exit": "platform harness strict mode passes and packaged smoke evidence exists",
+      "priority": 2,
+      "scope": "Desktop platform parity batches"
+    },
+    {
+      "defects": [
+        "XPLAT-WINDOWS-PATH-NORMALIZATION",
+        "XPLAT-FILE-URL-PERCENT-DECODE"
+      ],
+      "exit": "host-independent path/URL oracle corpus passes on central",
+      "priority": 2,
+      "scope": "Cross-platform workspace path correctness"
+    }
+  ]
+}

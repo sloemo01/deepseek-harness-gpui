@@ -1,0 +1,6 @@
+empty text="" lines=0 eof=true
+cap64=Ok((64, 2, true))
+cap63=Err("workspace-file/too-large")
+trailing text="" lines=1 eof=true
+decoded="a dir/— file.txt"
+rootTitle="" nested="b"

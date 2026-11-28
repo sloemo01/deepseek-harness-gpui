@@ -1,0 +1,112 @@
+{
+  "schema": "dsh.vm3.wave6.composer-execution-endtoend-validation.v1",
+  "baseline": {
+    "central": "/Users/devin/dsh-main-f893",
+    "commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "oracle": "/Users/devin/repos/deepseek-harness"
+  },
+  "fix": {
+    "worktree": "/Users/devin/dsh6-lane-composer-execution-endtoend-validation",
+    "branch": "vm3rem6/composer-execution-endtoend-validation",
+    "commit": "5e8b888e1758476bd13875f7d85bee6f93b962fd",
+    "files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/ui-prelude/src/composer_view.rs"
+    ],
+    "patch": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/composer-execution-endtoend-validation/fix-commit.patch"
+  },
+  "runtime_evidence": {
+    "visual_launch_blocker": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/composer-execution-endtoend-validation/dsh-gpui-no-host-screen.png",
+      "sha256": "0659143a186fe772da7bc559c5e7751144d8e9e5680fedf3b202dce321fcbd1d",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source_lane_capture": "p0-desktop-disconnect-runtime-evidence/dsh-gpui-no-host-screen.png",
+      "observed": "native composer accepts typed text, then Enter surfaces exactly \"Host session is not connected\"; footer is Disconnected"
+    },
+    "cargo_attempt": {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh6-composer-execution-endtoend-validation-target cargo test -p dsh-api-session-controller --test composer_smoke --no-run",
+      "workdir": "/Users/devin/dsh-main-f893/rust",
+      "result": "terminated by lane after shared disk reached 156 MiB free and partial target reached 2.1 GiB before package compilation completed; target directory deleted",
+      "log": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/composer-execution-endtoend-validation/cargo-test-build-attempt.log",
+      "target_exists_after_cleanup": false
+    },
+    "backend_static_blocker": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+      "lines": "1129-1151",
+      "exact_error": "session/agent-unavailable: no production agent-loop/model adapter is composed for browser prompt execution yet"
+    },
+    "composition_static_blocker": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+      "lines": "769-773",
+      "exact_comment": "no agent runtime activates sessions here yet"
+    },
+    "host_discovery_static_blocker": {
+      "path": "/Users/devin/dsh-main-f893/rust/apps/dsh-gpui/src/launch.rs",
+      "lines": "145-153",
+      "fact": "without DSH_DESKTOP_HOST or sibling executable named dsh, shell runs without backend"
+    }
+  },
+  "matrix": {
+    "prompt_admission": {
+      "baseline": "defect: begin_submission echo created but Session::prompt never invoked; composer cleared before host acceptance",
+      "fixed": "prompt invoked with begin_submission request id; editor read-only during admission; clear only after ok; refusal leaves draft"
+    },
+    "real_model_turn": {
+      "baseline": "blocked: backend session_prompt always returns session/agent-unavailable",
+      "fixed": "not claimable in this lane because backend composition is outside isolated client fix scope"
+    },
+    "streaming_events": {
+      "baseline": "event polling/install path exists at main.rs install_session_runtime, but no turn can start through composer/backend",
+      "fixed": "client can now start request once backend composition exists"
+    },
+    "tool_calls": {
+      "baseline": "transcript/tool rendering exists but no composer-started turn can reach tools",
+      "fixed": "not runtime-claimable due backend blocker"
+    },
+    "cancellation": {
+      "baseline": "no composer cancellation control; session.cancel API existed unused",
+      "fixed": "running ordinary session with empty composer exposes stop-fill primary control invoking session.cancel"
+    },
+    "steering": {
+      "baseline": "modified submit ignored and PromptMode::Queue hardcoded",
+      "fixed": "oracle resolveSubmitMode logic implemented using running, steering availability, busyEnter and modified chord"
+    },
+    "usage": {
+      "baseline": "projection polling keys sessionStats/tokenUsage/contextPressure/contextBreakdown present; no active turn usage due prompt/backend defects",
+      "fixed": "unchanged projection path; not runtime-claimable due backend blocker"
+    },
+    "elapsed_status": {
+      "baseline": "separate pre-existing gap: no live running row/clock integration; not overlapped with elapsed lane",
+      "fixed": "none in this lane"
+    },
+    "disconnected_blockers": {
+      "baseline": "confirmed visually and statically",
+      "fixed": "error surfacing added for prompt/open/agent failures, but host/backend absence is not fixed"
+    }
+  },
+  "validation": {
+    "static_validation": {
+      "command": "python3 validate_static.py",
+      "exit": 0,
+      "artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/composer-execution-endtoend-validation/static-validation.json"
+    },
+    "rustfmt": {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src/composer_view.rs",
+      "exit": 0
+    },
+    "git_diff_check": {
+      "command": "git diff --check HEAD^ HEAD",
+      "exit": 0
+    },
+    "git_status_after_commit": ""
+  },
+  "not_run": [
+    {
+      "command": "cargo test -p dsh-api-session-controller --test composer_smoke -- --ignored --nocapture",
+      "reason": "shared VM disk pressure: dependency build alone reached 2.1 GiB while only 156 MiB remained; no broad/full build permitted"
+    }
+  ]
+}

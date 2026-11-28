@@ -1,0 +1,41 @@
+{
+  "by_category": {
+    "backend composition": 3,
+    "backend integration": 1,
+    "backend/client synchronization": 1,
+    "backend/composer execution": 1,
+    "backend/plugin compatibility": 1,
+    "compile/integration": 2,
+    "memory": 3,
+    "memory validation": 1,
+    "memory/build topology": 1,
+    "memory/process supervision": 1,
+    "platform/packaging": 2,
+    "visual": 1,
+    "visual/account": 1,
+    "visual/composer": 1,
+    "visual/composer/input": 1,
+    "visual/conversation": 3,
+    "visual/onboarding": 1,
+    "visual/settings": 4,
+    "visual/settings/shortcuts": 1,
+    "workspace/files": 2
+  },
+  "defect_count": 32,
+  "fixed_in_this_lane": [
+    "COMPILE-WEBCLIENT-DUPLICATE-TEST-MODULE"
+  ],
+  "launch_blocking": [
+    "COMPILE-U093A-DUPLICATE-TEST-MODULE",
+    "COMPILE-WEBCLIENT-DUPLICATE-TEST-MODULE",
+    "BACKEND-LEGACY-STARTUP-ENTRY",
+    "BACKEND-PARALLEL-BROWSERBACKEND-NO-AGENT",
+    "BACKEND-WEBSERVER-CARRIER-BYPASSED"
+  ],
+  "top_next_scopes": [
+    "Native startup executor burn-down + one authoritative backend composition",
+    "Remote contract first slice: session/events/search/fork/control and settings mutation/conflict",
+    "Integrate test-compile repairs and generation-scoped follow restart",
+    "Integrate memory drop/topology fixes then complete process-tree RSS proof"
+  ]
+}

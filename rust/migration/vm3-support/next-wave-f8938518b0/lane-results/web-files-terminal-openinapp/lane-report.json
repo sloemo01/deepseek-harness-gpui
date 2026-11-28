@@ -1,0 +1,118 @@
+{
+  "lane": "web-files-terminal-openinapp",
+  "baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem6/web-files-terminal-openinapp",
+  "commit": "b2aec33770742b2c2f16a83baa76c4e7a2a82c16",
+  "worktree": "/Users/devin/dsh6-lane-web-files-terminal-openinapp",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "rust_repo": "/Users/devin/dsh6-lane-web-files-terminal-openinapp",
+  "visual_evidence": {
+    "mode": "exact static launch-blocking/user-visible evidence; no browser screenshot because the fixed defects are host-launch resolution and locale-key resolution, and the shared VM disk constraint made a GPUI app build inappropriate",
+    "viewport": null,
+    "mismatch_notes": [
+      {
+        "surface": "file search placeholder/empty copy",
+        "oracle": "packages/client/ui-sidebar-files/src/client/locales.ts keys search.placeholder/search.empty",
+        "rust_before": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs used raw keys searchPlaceholder/searchEmpty",
+        "impact": "localized copy missed and users saw literal key text",
+        "fixed": "view.rs:108,148 now use dotted oracle keys"
+      },
+      {
+        "surface": "Linux file manager/open-in-app",
+        "oracle": "packages/host/open-in-app/src/catalog.ts filemanager uses desktopCli(xdg-open); desktop locators use XDG entries",
+        "rust_before": "rust/crates/host/open-in-app/src/units/u007b/mod.rs used shell-open and always returned None for Desktop locators",
+        "impact": "Linux catalog/launcher availability diverged and XDG desktop applications could never resolve",
+        "fixed": "catalog transcribed and Desktop resolution implemented"
+      },
+      {
+        "surface": "macOS Terminal opener",
+        "oracle": "fixed argv launch open -a Terminal",
+        "rust_before": "shell-open",
+        "impact": "wrong launch channel for the catalog row",
+        "fixed": "exact argv catalog transcription"
+      },
+      {
+        "surface": "Windows installed applications",
+        "oracle": "resolver.ts reads App Paths and Uninstall registry views once per pass",
+        "rust_before": "workspace_files.rs passed empty registry maps",
+        "impact": "most Windows editor/terminal entries could never resolve",
+        "fixed": "read_windows_registry_view implemented and wired"
+      }
+    ]
+  },
+  "fixes": [
+    {
+      "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+      "lines": "108,148",
+      "summary": "use oracle locale keys search.placeholder and search.empty"
+    },
+    {
+      "path": "rust/crates/host/open-in-app/src/units/u007b/mod.rs",
+      "lines": "195-858",
+      "summary": "replaced hand-written catalog with mechanical transcription of all 34 oracle entries"
+    },
+    {
+      "path": "rust/crates/host/open-in-app/src/units/u007b/mod.rs",
+      "lines": "904-963",
+      "summary": "implemented Windows registry App Paths/Uninstall discovery"
+    },
+    {
+      "path": "rust/crates/host/open-in-app/src/units/u007b/mod.rs",
+      "lines": "1160-1310",
+      "summary": "implemented XDG desktop-entry parsing/data directories/launcher extraction and Linux desktop availability"
+    },
+    {
+      "path": "rust/crates/host/open-in-app/src/units/u007b/mod.rs",
+      "lines": "1314-1511",
+      "summary": "resolver now returns oracle-shaped resolved launches with icons/fallbacks; implemented Xcode, GitHub Desktop, desktop, install-record, executable icon semantics"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+      "lines": "555-600",
+      "summary": "uses first verified locator rather than treating independent locators as fallbacks, honors SSH unavailability, and supplies registry facts"
+    }
+  ],
+  "validation": [
+    {
+      "command": "cd /Users/devin/dsh6-lane-web-files-terminal-openinapp/rust && CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/tmp/dsh6-web-files-terminal-openinapp-target cargo test -p dsh-host-open-in-app",
+      "result": "pass; 6 passed, 0 failed; doc-tests pass",
+      "cleanup": "/tmp/dsh6-web-files-terminal-openinapp-target deleted"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/crates/host/open-in-app/src/units/u007b/mod.rs rust/apps/dsh-gpui/src/workspace_files.rs rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass before commit"
+    },
+    {
+      "command": "rg searchPlaceholder|searchEmpty in ui-sidebar-files view",
+      "result": "no remaining raw-key uses; dotted keys present at lines 108 and 148"
+    },
+    {
+      "command": "structural catalog count script",
+      "result": "oracle_apps=34 rust_app_rows=34"
+    }
+  ],
+  "initial_validation_blocker": "first parallel cargo check failed with ld/write errno=28 because shared disk reached 0 bytes; target was deleted, serial retry succeeded, and target was deleted again",
+  "unfixed_confirmed_defects": [
+    {
+      "surface": "file associations",
+      "evidence": "oracle packages/client/ui-open-in-app/src/client/open-path.ts queries session.workspacePathApplications per file association; GPUI rust/apps/dsh-gpui/src/main.rs open_applications uses the directory editor catalog for every path and workspace_files.rs default uses shell-open",
+      "reason_not_fixed": "requires session-remote file-association capability and UI state design beyond isolated host-catalog repair"
+    },
+    {
+      "surface": "terminal rendering/input",
+      "evidence": "oracle packages/client/ui-sidebar-terminal/src/client/terminal.tsx uses xterm with typed-input gesture windows and focus-report filtering; Rust GPUI uses custom styled-screen rendering and integration shell choices are buttons rather than the oracle dropdown/model",
+      "reason_not_fixed": "broad terminal emulation/UI rewrite, not an isolated high-confidence fix"
+    },
+    {
+      "surface": "open-in-app icons in GPUI catalog",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs open_applications still constructs icon: None although resolver now exposes icon sources",
+      "reason_not_fixed": "icon extraction/data-url bridge not yet present in GPUI integration"
+    }
+  ],
+  "deep_link_verification": "static parity confirmed: rust/apps/dsh-gpui/src/launch.rs and crates/host/src/instance.rs accept exactly dsh://open and dsh://open/ for focus activation, matching the oracle",
+  "locale_verification": "open-in-app dictionaries matched oracle exactly before changes (artifact oracle-open-in-app-locales.json and locale-parity-before.json); sidebar-files usage keys corrected"
+}

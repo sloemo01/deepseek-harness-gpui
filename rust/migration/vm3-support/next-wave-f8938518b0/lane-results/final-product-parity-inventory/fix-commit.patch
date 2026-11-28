@@ -1,0 +1,26 @@
+commit 6978194f41c8be53181e6353f8de0d1c897056f3
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 03:37:45 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 03:37:45 2026 -0800
+
+    Fix duplicate web client test module
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/crates/client/web/src/webclient/app.rs | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rust/crates/client/web/src/webclient/app.rs b/rust/crates/client/web/src/webclient/app.rs
+index e9cf416e..071cad78 100644
+--- a/rust/crates/client/web/src/webclient/app.rs
++++ b/rust/crates/client/web/src/webclient/app.rs
+@@ -230,7 +230,7 @@ pub fn boot_accessibility(progress: &Progress, copy: &Copy) -> Vec<Accessibility
+ }
+ 
+ #[cfg(test)]
+-mod tests {
++mod accessibility_tests {
+     use super::*;
+     use crate::units::u143c::State;
+     use dsh_ui_prelude::Locale;

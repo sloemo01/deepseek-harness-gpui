@@ -1,0 +1,52 @@
+{
+  "generated_at": "2026-11-28T11:52:22Z",
+  "branch": "vm3rem6/plugin-compatibility-parity",
+  "worktree": "/Users/devin/dsh6-lane-plugin-compatibility-parity",
+  "baseline": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "changed_files": [
+    "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+    "rust/crates/vendor/loader/src/units/u101b/activation.rs"
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/boot/app-boot/src/units/u093a/compatibility.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/crates/vendor/loader/src/units/u101b/activation.rs",
+      "exit": 0,
+      "artifact": "rustfmt-check.txt"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "artifact": "git-diff-check.txt"
+    },
+    {
+      "command": "cargo metadata --no-deps --format-version 1",
+      "exit": 0,
+      "artifact": "cargo-metadata.json"
+    },
+    {
+      "command": "CARGO_BUILD_JOBS=1 CARGO_TARGET_DIR=/tmp/dsh6-plugin-compatibility-parity-target cargo test -p dsh-vendor-loader object_form_inject_keys --lib",
+      "exit": 0,
+      "artifact": "cargo-test-loader.log",
+      "result": "1 passed; object-form {data:null} injection waits for later provider"
+    },
+    {
+      "command": "CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_CHECK_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh6-plugin-compatibility-parity-target cargo check -p dsh-boot-app-boot --lib",
+      "exit": 0,
+      "artifact": "cargo-check-app-boot.log",
+      "result": "passed; only pre-existing warnings"
+    },
+    {
+      "command": "standalone exact-copy semver helper probe compared with oracle node-semver",
+      "exit": 0,
+      "artifact": "semver-node-oracle-diff.txt",
+      "result": "551/551 version-range outcomes identical (diff empty), including prerelease sentinel, wildcard/partial, caret/tilde, primitive partial, hyphen, union, malformed comma, and whitespace-operator cases"
+    }
+  ],
+  "cargo_target_cleanup": "/tmp/dsh6-plugin-compatibility-parity-target deleted; verified absent",
+  "temporary_probe_cleanup": "/tmp/dsh6-semver-compat-probe* and matrix temp files deleted",
+  "visual_evidence": "not applicable: backend activation/compatibility lane; no TS/React visual surface was modified",
+  "notes": [
+    "cargo check initially failed from shared-disk pressure with default incremental/debug settings; retry with CARGO_INCREMENTAL=0 and check debug=0 passed. The first environmental failure was superseded, not a code failure."
+  ]
+}

@@ -1,0 +1,38 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.229
+   Compiling zmij v1.0.23
+   Compiling thiserror v2.0.21
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling memchr v2.8.3
+   Compiling itoa v1.0.19
+   Compiling syn v3.0.10
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling dsh-backend-parity v0.1.0 (/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation)
+    Finished `test` profile [unoptimized] target(s) in 3.91s
+     Running unittests src/lib.rs (/tmp/dsh6-llm-provider-stream-error-parity-target/debug/deps/dsh_backend_parity-f32694684cb8bb8d)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fixtures.rs (/tmp/dsh6-llm-provider-stream-error-parity-target/debug/deps/fixtures-a64c7b4af8e5875a)
+
+running 5 tests
+test roundtrip_compares_restored_events_including_nested_stream_payloads ... ok
+test replay_distinguishes_pending_from_missing_mismatched_and_failed ... ok
+test recorded_retry_projection_matches_the_committed_jsonl ... ok
+test invalid_version_duplicate_id_and_nondense_trace_are_rejected ... ok
+test sources_exist_and_name_the_typescript_test_or_snapshot_scenario ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests dsh_backend_parity
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

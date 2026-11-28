@@ -1,0 +1,50 @@
+{
+  "zh": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "en": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "ja": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "es": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "fr": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "de": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "ru": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "pt": {
+    "rust_keys": 59,
+    "oracle_keys": 59,
+    "mismatch_count": 0,
+    "mismatches": []
+  }
+}

@@ -1,0 +1,9 @@
+COMMIT=23355deda226b92fec179f81d2a3a7c9f058cd85
+BRANCH=vm3rem6/plugin-compatibility-parity
+STATUS_START
+STATUS_END
+23355ded fix plugin compatibility activation parity
+ .../boot/app-boot/src/units/u093a/compatibility.rs | 536 ++++++++++++++++++++-
+ .../boot/app-boot/src/units/u093a/factories.rs     |  29 +-
+ .../vendor/loader/src/units/u101b/activation.rs    |  33 +-
+ 3 files changed, 581 insertions(+), 17 deletions(-)

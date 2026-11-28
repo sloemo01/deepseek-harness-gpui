@@ -1,0 +1,11 @@
+{
+  "matrix_rows": 551,
+  "versions": 19,
+  "ranges": 29,
+  "oracle": "node-semver from /Users/devin/repos/deepseek-harness/node_modules/semver with includePrerelease:true",
+  "rust": "exact copy of semver helper implementation from rust/crates/boot/app-boot/src/units/u093a/compatibility.rs compiled in temporary semver-only probe",
+  "diff_artifact": "semver-node-oracle-diff.txt",
+  "diff_status": 0,
+  "result": "all 551 version/range outcomes identical",
+  "coverage": "prerelease inclusion and ordering, x/partial ranges, caret/tilde, whitespace comparator intersections and whitespace after operators, hyphen ranges and partial endpoints, unions, exact versions, malformed ranges including comma-separated input"
+}

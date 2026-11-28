@@ -1,0 +1,12 @@
+[package]
+name = "packaging-launch-validation-harness-u012b"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+dsh-prelude = { path = "/Users/devin/dsh6-lane-packaging-launch-validation/rust/crates/prelude" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[workspace]

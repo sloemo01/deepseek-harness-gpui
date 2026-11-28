@@ -1,0 +1,50 @@
+{
+  "baseline": "f8938518b0",
+  "currentCentralWhenPushed": "115664fe",
+  "workflow": "wfr-67449a40e50e411f86245aa23191463a",
+  "complete": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "composer-execution-endtoend-validation",
+      "branch": "vm3rem6/composer-execution-endtoend-validation",
+      "head": "5e8b888e1758476bd13875f7d85bee6f93b962fd"
+    },
+    {
+      "lane": "final-product-parity-inventory",
+      "branch": "vm3rem6/final-product-parity-inventory",
+      "head": "6978194f41c8be53181e6353f8de0d1c897056f3"
+    },
+    {
+      "lane": "llm-provider-stream-error-parity",
+      "branch": "vm3rem6/llm-provider-stream-error-parity",
+      "head": "587e6e5c7e852591a65baaf659eee31d957c3a5f"
+    },
+    {
+      "lane": "packaging-launch-validation",
+      "branch": "vm3rem6/packaging-launch-validation",
+      "head": "b24aa4595614466871e4d6f4d32bf6c316ec6216"
+    },
+    {
+      "lane": "plugin-compatibility-parity",
+      "branch": "vm3rem6/plugin-compatibility-parity",
+      "head": "23355deda226b92fec179f81d2a3a7c9f058cd85"
+    },
+    {
+      "lane": "projection-replay-sessionstats-tokenmeter",
+      "branch": "vm3rem6/projection-replay-sessionstats-tokenmeter",
+      "head": "b7c8444a39a216386ee90d5f47253da67cf7ea32"
+    },
+    {
+      "lane": "web-files-terminal-openinapp",
+      "branch": "vm3rem6/web-files-terminal-openinapp",
+      "head": "b2aec33770742b2c2f16a83baa76c4e7a2a82c16"
+    },
+    {
+      "lane": "workspace-file-context-parity",
+      "branch": "vm3rem6/workspace-file-context-parity",
+      "head": "32855c7e03561c5d93cc5531580e07edb86f8b69"
+    }
+  ],
+  "residualInventory": "lane-results/final-product-parity-inventory/residual-product-parity-inventory.json"
+}

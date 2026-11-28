@@ -1,0 +1,19 @@
+rust/crates/vendor/loader/src/units/u101b/activation.rs:280:            Value::Object(names) => names.keys().cloned().collect(),
+rust/crates/vendor/loader/src/units/u101b/activation.rs:656:    async fn object_form_inject_keys_are_required_even_with_null_intercept_config() {
+rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:187:fn normalize_npm_comparator(token: &str) -> Option<String> {
+rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:220:fn parse_npm_range(range: &str) -> Option<Vec<VersionReq>> {
+rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:377:fn comparator_order_matches(comparator: &Comparator, version: &Version) -> bool {
+rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:509:fn satisfies(runtime_version: &str, range: &str) -> bool {
+rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:838:    fn npm_ranges_include_prereleases_as_the_oracle_does() {
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:171:struct ClientModulesFactory([String; 1]);
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:222:struct ApprovalFactory([String; 1]);
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:728:        Arc::new(AgentRegistryFactory(["sessionProjections".into()])),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:732:        Arc::new(SystemPromptFactory(["sessionProjections".into()])),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:746:            "sessionProjections".into(),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:752:        Arc::new(ApprovalFactory(["sessionProjections".into()])),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:765:        Arc::new(TurnOutlineFactory(["sessionProjections".into()])),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:786:        Arc::new(ClientModulesFactory(["loader".into()])),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:897:mod core_factory_tests {
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:904:    fn oracle_static_inject_declarations_are_carried_by_native_factories() {
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:906:            ApprovalFactory(["sessionProjections".into()]).required_services(),
+rust/crates/boot/app-boot/src/units/u093a/factories.rs:910:            ClientModulesFactory(["loader".into()]).required_services(),

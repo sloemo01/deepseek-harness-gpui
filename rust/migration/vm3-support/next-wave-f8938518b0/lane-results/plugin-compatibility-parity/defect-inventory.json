@@ -1,0 +1,126 @@
+{
+  "baseline_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_baseline": "/Users/devin/dsh-main-f893",
+  "comparison_method": "static oracle inspection plus focused semver probe; no full-repo build",
+  "confirmed_defects": [
+    {
+      "id": "npm-semver-prerelease-and-range-semantics",
+      "severity": "plugin compatibility false negatives/positives",
+      "oracle": "packages/boot/app-boot/src/plugin-compatibility.ts",
+      "oracle_evidence": [
+        {
+          "needle": "includePrerelease: true",
+          "line": 52,
+          "text": "return range.trim() !== '' && semver.satisfies(runtimeVersion, range, { includePrerelease: true })"
+        },
+        {
+          "needle": "workspace:^",
+          "line": 70,
+          "text": "const requirement = ['workspace:^', 'workspace:~', 'workspace:*'].includes(range) ? runtimeVersion : range"
+        },
+        {
+          "needle": "workspace:*",
+          "line": 70,
+          "text": "const requirement = ['workspace:^', 'workspace:~', 'workspace:*'].includes(range) ? runtimeVersion : range"
+        }
+      ],
+      "rust_baseline": "rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:55-67 used semver::VersionReq::parse+matches directly",
+      "evidence": "Cargo semver bare versions are caret ranges, whitespace intersections and npm hyphen ranges are not parsed equivalently, and prereleases are excluded unless the range itself names one; oracle tests expect includePrerelease for runtime 0.1.7-alpha.1.",
+      "fix": "npm range adapter plus prerelease-aware comparator expansion in compatibility.rs"
+    },
+    {
+      "id": "cordis-object-inject-null-keys-dropped",
+      "severity": "activation ordering/lifecycle dependency loss",
+      "oracle": "vendor/cordis/src/registry.ts",
+      "oracle_evidence": [
+        {
+          "needle": "result[name] = inject[name] ?? null",
+          "line": 80,
+          "text": "result[name] = inject[name] ?? null"
+        },
+        {
+          "needle": "for (const name of Object.keys(inject))",
+          "line": 79,
+          "text": "for (const name of Object.keys(inject)) {"
+        }
+      ],
+      "rust_baseline": "rust/crates/vendor/loader/src/units/u101b/activation.rs:276-281 kept only true or {required:true} object values",
+      "evidence": "Cordis Inject.resolve counts every object key because values are intercept config; null still declares the dependency.",
+      "fix": "collect all object keys in loader Row::parse; regression uses {\"data\":null}"
+    },
+    {
+      "id": "approval-factory-missing-sessionprojections-inject",
+      "severity": "activation order/service injection mismatch",
+      "oracle": "packages/interaction/user-approval/src/index.ts",
+      "oracle_evidence": [
+        {
+          "needle": "static inject = ['sessionProjections']",
+          "line": 169,
+          "text": "static inject = ['sessionProjections']"
+        }
+      ],
+      "rust_baseline": "rust/crates/boot/app-boot/src/units/u093a/factories.rs ApprovalFactory returned []",
+      "fix": "ApprovalFactory returns [sessionProjections]"
+    },
+    {
+      "id": "client-modules-factory-missing-loader-inject",
+      "severity": "activation order/service injection mismatch",
+      "oracle": "packages/client/modules/src/index.ts",
+      "oracle_evidence": [
+        {
+          "needle": "static inject = ['loader']",
+          "line": 649,
+          "text": "static inject = ['loader']"
+        }
+      ],
+      "rust_baseline": "rust/crates/boot/app-boot/src/units/u093a/factories.rs ClientModulesFactory returned []",
+      "fix": "ClientModulesFactory returns [loader]"
+    }
+  ],
+  "broader_residual_gaps_not_fixed_in_this_isolated_lane": [
+    {
+      "id": "client-modules-composition-incomplete",
+      "oracle": "packages/client/modules/src/index.ts constructor scans ctx.loader.entries(), composes browser module graph, and registers webserver/index-inject carrier",
+      "rust": "rust/crates/client/modules/src/units/u137b/host.rs starts RegistryState empty; static search found no production upsert_package_record caller",
+      "reason_not_fixed": "requires cross-crate client/browser boot graph design outside isolated compatibility activation fix"
+    },
+    {
+      "id": "web-runtime-surface-narrower-than-oracle",
+      "oracle": "packages/bundle/web-app/src/index.ts validates publicUrl/bind host, mounts FrontendStatic, registers DSH_WEB_URL shell env surface context, prints URLs and browser open behavior",
+      "rust": "rust/crates/bundle/web-app implementation provides a narrower webApp surface",
+      "reason_not_fixed": "broad product surface parity, not isolated factory declaration parity"
+    },
+    {
+      "id": "agent-loop-factory-surface-narrower-than-oracle",
+      "oracle": "packages/core/agent-loop/src/index.ts includes launcher identities, volatile maxParallelToolCalls, persistence resume, projections, system-prompt variables, configured startup tracking",
+      "rust": "rust/crates/core/agent-loop is narrower and retains explicit unimplemented resume paths",
+      "reason_not_fixed": "broad behavioral migration outside this lane"
+    }
+  ],
+  "node_bridge_residual": {
+    "explicit_legacy_admission_count": 216,
+    "runtime_boot_evidence": [
+      {
+        "needle": "NodeJsBridgeConfig::default",
+        "line": 453,
+        "text": "let mut config = NodeJsBridgeConfig::default();"
+      },
+      {
+        "needle": "Arc::new(NodeJsBridge::new(config))",
+        "line": 457,
+        "text": "Arc::new(NodeJsBridge::new(config))"
+      },
+      {
+        "needle": "set_legacy_resolver",
+        "line": 508,
+        "text": "registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {"
+      }
+    ],
+    "assessment": "Node bridge remains intentionally wired for legacy admissions; no evidence in this lane that it is used for built-in native product factories. residual admissions remain migration debt rather than a newly confirmed built-in factory defect."
+  },
+  "settings_surfaces": {
+    "static_evidence": "profile-local compatibility.json exact-version exemption implementation exists in compatibility.rs; pluginInventory/list and settings RPCs were statically found in Rust surfaces during inspection",
+    "assessment": "No focused settings defect was confirmed in this lane. Broad UI visual parity was out of scope for this non-visual backend compatibility lane."
+  }
+}

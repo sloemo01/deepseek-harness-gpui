@@ -1,0 +1,60 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/final-product-parity-inventory",
+  "blockers": [
+    "No broad cargo build/test was run: shared VM disk fell to about 1.2 GiB free after worktree creation; no cargo target was created.",
+    "TypeScript oracle checkout is read-only and not built, so oracle visual evidence uses existing exact reference screenshots plus source inspection rather than a fresh live oracle recapture.",
+    "Backend runtime remains launch/product blocked before prompt execution: required legacy tool-executor-native artifact is absent and BrowserBackend session/prompt returns session/agent-unavailable; complete memory/process-tree acceptance therefore cannot be measured.",
+    "Most wave-2..5 fix branch tips are not ancestors of f8938518b0; orchestrator integration/conflict review is required. Branch-tip ancestry alone is not semantic proof because central vm4 independently integrated some equivalents."
+  ],
+  "branch": "vm3rem6/final-product-parity-inventory",
+  "commit": "6978194f41c8be53181e6353f8de0d1c897056f3",
+  "defects_confirmed": [
+    "COMPILE-U093A-DUPLICATE-TEST-MODULE: Duplicate sibling test modules prevent test compilation [open; dsh-boot-app-boot/u093a]",
+    "COMPILE-WEBCLIENT-DUPLICATE-TEST-MODULE: Duplicate browser composition test modules prevent test compilation [open-on-central-fixed-in-this-lane; dsh-client-web/webclient/app.rs]",
+    "BACKEND-LEGACY-STARTUP-ENTRY: Required startup tool executor still resolves through missing TypeScript artifact [open; dsh-boot-app-boot / dsh-app-dsh/u093a/runtime boot]",
+    "BACKEND-PARALLEL-BROWSERBACKEND-NO-AGENT: Desktop remote bypasses booted runtime services and prompt cannot execute [open; dsh-app-web backend / dsh-app-dsh/backend composition]",
+    "BACKEND-REMOTE-ENDPOINT-GAPS: GPUI calls dozens of Remote endpoints absent from desktop host [open; dsh-app-dsh / dsh-app-gpui/desktop_remote/remote clients]",
+    "BACKEND-WEBSERVER-CARRIER-BYPASSED: Composed webServer is not the desktop HTTP route carrier [open; dsh-host-webserver / dsh-app-dsh/u007c/desktop host]",
+    "BACKEND-NODEJS-LEGACY-BRIDGE: Backend still carries a broad Node.js compatibility bridge and legacy admissions [open; dsh-app-dsh / dsh-boot-app-boot/runtime boot/u093a inventory]",
+    "REMOTE-FOLLOW-RESTART-SELF-STOP: Session follow restart immediately consumes its own stop signal [open; dsh-app-gpui/remote.rs]",
+    "SESSION-COMPOSITION-ORPHAN: NativeSessionComposition is an orphan composition type [open; dsh-api-session-controller/u002/composition.rs]",
+    "MEM-CONTROL-STREAM-DROP: Session control receiver drop leaves sender registration alive [open; dsh-api-session-controller/u002/control.rs]",
+    "MEM-LISTENER-BUFFER-DROP: ListenerBuffer lacks Drop bridge to oracle disposal [open; dsh-api-session-controller/u002/listeners.rs]",
+    "MEM-PROJECTION-LISTENER-CYCLE: Projection store subscription retains strong store and unsubscribe is not invoked [open; dsh-api-session-controller/u003/manager.rs]",
+    "MEM-HOST-CHILD-ABANDONMENT: HostProcess owner drop cannot kill child moved into monitor [open; dsh-host/supervisor.rs]",
+    "MEM-BACKEND-GPUI-DEPENDENCY: Backend memory harness and backend crates still depend on GPUI through timeline default features [open; dsh-session-projection / dsh-experimental-timeline/Cargo feature graph]",
+    "MEM-PROCESS-TREE-ACCEPTANCE-MISSING: No honest final process-tree RSS acceptance proof exists [open; product-wide/runtime acceptance]",
+    "VIS-INITIAL-UTILITY-PANES-OPEN: First paint opens utility/right/workspace panes unlike oracle collapsed dock [open; dsh-app-gpui / dsh-client-ui-sidebar-right/main.rs/u161a]",
+    "VIS-ACCOUNT-NAV-UNCONDITIONAL: Signed-out Settings navigation still registers Account first [open; dsh-client-web composition / dsh-app-gpui/u143c/settings shell]",
+    "VIS-REMOTE-CONNECTION-NAV-MISSING: Remote connection settings section is absent [open; dsh-client-web composition / dsh-client-remote-connection/u143c/u134a]",
+    "VIS-MODELS-SECTION-ORPHAN-HAND-APPROX: Native ModelsSettingsSection is orphaned; production uses local hand approximation [open; dsh-app-gpui / dsh-client-ui-settings-models/main.rs/u155c]",
+    "VIS-GENERAL-SETTINGS-ROWS-INCOMPLETE: General settings lacks most oracle rows and uses wrong controls [open; dsh-app-gpui / dsh-client-ui-settings-general/settings shell/u151]",
+    "VIS-HERO-COMPOSITION-INCOMPLETE: Hero lacks oracle workspace/mode row and composer access/model chips [open; dsh-app-gpui/hero/composer assembly]",
+    "VIS-ONBOARDING-IMPLEMENTATIONS-ORPHAN: Onboarding dialogs exist but no production render path mounts them [open; dsh-client-ui-settings-models / dsh-app-gpui/u155b/u155c]",
+    "VIS-TURN-NAVIGATOR-ORPHAN: Virtualized turn navigator is not mounted in production transcript [open; dsh-client-ui-chat / dsh-app-gpui/u115a]",
+    "VIS-RUNNING-STATUS-SHIMMER-ASSET-LOSS: Running status paints plain text/static asset rather than oracle shimmer/mask motion [open; dsh-client-ui-chat/u126a/running.rs]",
+    "VIS-ASSISTANT-DUPLICATE-HAND-APPROX: Parallel assistant render implementations diverge from one oracle conversion [open; dsh-client-ui-chat/u115a/u116b assistant.rs]",
+    "VIS-SHORTCUTS-EDITOR-ORPHAN: GPUI shortcuts editor file exists but shell never declares or uses it [open; dsh-app-gpui / dsh-client-ui-shortcuts/shortcuts.rs]",
+    "VIS-ACCOUNT-LAUNCHER-OVERLAY-ORPHAN: Account launcher/shell overlay implementation is not mounted [open; dsh-client-ui-settings-account / dsh-app-gpui/u152b]",
+    "VIS-VOICE-INPUT-NO-PRODUCTION-ADAPTER: Voice input capture implementations remain experimental orphans [open; dsh-experimental-client-ui-voice-input / dsh-app-gpui/u077a]",
+    "PKG-WELCOME-AND-HIDDEN-WINDOW-MISSING: Native shell lacks welcome window and hidden initial-window lifecycle [open; dsh-app-gpui / dsh-ui-prelude/window/welcome]",
+    "PKG-WINDOWS-TRAY-MENUS-UPDATER-MISSING: Windows tray/caption menus, native menus, cancellable quit confirmation, and updater remain absent [open; dsh-app-gpui/desktop shell]",
+    "XPLAT-WINDOWS-PATH-NORMALIZATION: Workspace path normalization misclassifies Windows absolute paths [open; dsh-app-gpui/workspace_files.rs]",
+    "XPLAT-FILE-URL-PERCENT-DECODE: Workspace file URL normalization contains a no-op percent replacement [open; dsh-api-workspace-files/u008b]"
+  ],
+  "fixes_made": [
+    "6978194f41c8be53181e6353f8de0d1c897056f3: rust/crates/client/web/src/webclient/app.rs renamed the accessibility-specific duplicate `mod tests` to `mod accessibility_tests`; direct rustc probe E0428 duplicate-module error count changed 1 -> 0 (standalone probe still exits 1 only for expected unlinked module/dependency resolution)."
+  ],
+  "status": "completed-with-one-isolated-fix-and-32-residual-defects",
+  "summary": "Fresh static/oracle inventory on central f8938518b0 records 32 residual product-parity defects across backend composition, memory, visual/conversation/settings/composer, platform packaging, and workspace path handling. Remote matrix still has 33 missing GPUI-called unary endpoints. Exact-f893 screenshots are copied into screenshots/; transcript attempt shows Host session is not connected. One isolated compile defect was fixed locally in the assigned branch.",
+  "validation": [
+    "python3 collect_final_inventory.py exit 0; generated residual-product-parity-inventory.json with 32 defects and 33 missing endpoints (collect-inventory.log)",
+    "rustc central webclient probe exit 1 with 1 E0428 duplicate-tests error before fix; expected unrelated E0432/E0433 remain because file is probed standalone (rustc-webclient-pre.log)",
+    "rustc fixed-worktree webclient probe exit 1 with 0 E0428 errors after fix; expected standalone resolution errors remain (rustc-webclient-post.log)",
+    "rustc central u093a factories probe exit 1 with 1 E0428 duplicate-tests error, confirming remaining compile defect (rustc-factories-central.log)",
+    "rustfmt --edition 2024 --check rust/crates/client/web/src/webclient/app.rs exit 0",
+    "git diff --check HEAD^ HEAD exit 0; lane worktree clean; no push/PR",
+    "JSON validation passed for residual-product-parity-inventory.json, visual-evidence.json, memory-evidence.json, composer-evidence.json, integration-status.json, validation-report.json, inventory-summary.json",
+    "visual evidence copied under screenshots/: rust/oracle paths, 1440x900 viewport, exact baseline/oracle commits, hashes, and mismatch notes in visual-evidence.json"
+  ]
+}

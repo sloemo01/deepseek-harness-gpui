@@ -1,0 +1,158 @@
+{
+  "lane": "projection-replay-sessionstats-tokenmeter",
+  "base_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem6/projection-replay-sessionstats-tokenmeter",
+  "commit": "b7c8444a39a216386ee90d5f47253da67cf7ea32",
+  "worktree": "/Users/devin/dsh6-lane-projection-replay-sessionstats-tokenmeter",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "central": "/Users/devin/dsh-main-f893",
+  "git_status_after_commit": "## vm3rem6/projection-replay-sessionstats-tokenmeter",
+  "defects_confirmed": [
+    {
+      "id": "PROJ-VALIDATION-LOSS",
+      "kind": "runtime/oracle-fidelity defect",
+      "evidence": {
+        "oracle_view_checkpoint_parse": "/Users/devin/repos/deepseek-harness/packages/session/session-projection/src/index.ts:676",
+        "oracle_view_schema_parse": "/Users/devin/repos/deepseek-harness/packages/session/session-projection/src/index.ts:680",
+        "oracle_restore_parse": "/Users/devin/repos/deepseek-harness/packages/session/session-projection/src/index.ts:738",
+        "oracle_restore_view_parse": "/Users/devin/repos/deepseek-harness/packages/session/session-projection/src/index.ts:750",
+        "rust_trait_hooks_already_present": "rust/crates/session/session-projection/src/units/u038a/mod.rs:102-110",
+        "rust_closure_adapter_pre_fix": "ClosureProjection did not override validate_state/validate_view, so every closure registration silently accepted malformed state/view even when token-meter owner validators existed."
+      },
+      "impact": "Malformed persisted rows for sessionStats, tokenMeasurement, tokenUsage, contextPressure, and contextBreakdown could be served or seed restore instead of following the oracle zod boundaries.",
+      "fix": "Added validation hooks to ProjectionDefinition, delegated them from ClosureProjection, wired owner validators in integration, and added malformed/valid checkpoint regression coverage.",
+      "fix_paths": [
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1232-1235",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1275-1287",
+        "rust/crates/session/session-projection/src/integration.rs:405-527",
+        "rust/crates/session/session-projection/src/integration.rs:958-1064"
+      ]
+    },
+    {
+      "id": "PROJ-CATCHUP-SUFFIX-AMPLIFICATION",
+      "kind": "replay performance defect with semantic-equivalent fix",
+      "evidence": {
+        "oracle_advance_cell": "/Users/devin/repos/deepseek-harness/packages/session/session-projection/src/index.ts:857-876 uses per-event eventAt against the native Session API",
+        "rust_pre_fix_advance_cell": "advance_cell called SessionView::event_at once per event",
+        "rust_compatibility_event_at": "ProjectionSessionView::event_at implemented event_at(seq) as events_since(seq).find(...), copying the remaining suffix for every event",
+        "impact": "an event suffix of length n required O(n^2) event copying/allocation in production catch-up even though the fold itself is linear"
+      },
+      "fix": "advance_cell now performs one bounded snapshot_events(start,end) read and validates contiguity/length while replaying exactly the same events in order.",
+      "fix_paths": [
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1150-1188",
+        "rust/crates/session/session-projection/src/units/u038a/tests.rs:240-260"
+      ]
+    },
+    {
+      "id": "PROJ-PUBLICATION-TEST-STALE",
+      "kind": "test/coverage defect",
+      "evidence": "projection_publication.rs expected only todos, turnOutline, sessionStats, timeline, tokenUsage, sessionListMetadata despite register_ready_units registering tokenMeasurement, contextPressure, and contextBreakdown too.",
+      "impact": "the registration/publication test could not catch missing pressure or breakdown publication and contradicted the shipped composition it claimed to verify.",
+      "fix": "updated expected registration order to all nine units, required all eight client-visible baseline keys, and asserted host-only tokenMeasurement is not published.",
+      "fix_paths": [
+        "rust/crates/api/session-controller/src/units/u002/projection_publication.rs:475-523"
+      ]
+    }
+  ],
+  "verification_matrix": [
+    {
+      "area": "fold fixtures: tokenUsage",
+      "result": "pass-by-static-oracle-comparison plus existing owner tests",
+      "evidence": [
+        "oracle retry closes same-turn/step replacement slot: packages/llm/token-meter/src/usage-projection.ts:108-123",
+        "Rust same retry shape: rust/crates/llm/token-meter/src/usage_projection.rs:312-354",
+        "strict owner validators: rust/crates/llm/token-meter/src/usage_projection.rs:357-386",
+        "oracle/Rust state version 2 preserved in integration.rs:480-494"
+      ]
+    },
+    {
+      "area": "fold fixtures: contextPressure and pressure semantics",
+      "result": "pass-by-static-oracle-comparison plus existing owner tests",
+      "evidence": [
+        "oracle pressure input includes cache read/write: packages/llm/token-meter/src/usage-projection.ts:78 and contextPressure projection in same file",
+        "Rust pressure validator/projection: rust/crates/llm/token-meter/src/pressure_projection.rs:174-253",
+        "projectedTokens clamps at zero in rust/crates/llm/token-meter/src/pressure_projection.rs:225-228",
+        "registration wires validator in integration.rs:497-511"
+      ]
+    },
+    {
+      "area": "fold fixtures: shadow-price surface replacement and contextBreakdown",
+      "result": "pass-by-static-oracle-comparison plus existing owner tests",
+      "evidence": [
+        "oracle compaction/prune shadow claim: packages/llm/token-meter/src/surface-projection.ts:69-92",
+        "Rust equivalent claim validation: rust/crates/llm/token-meter/src/surface_projection.rs:170-214",
+        "oracle breakdown claim/replacement: packages/llm/token-meter/src/breakdown-projection.ts:86-161",
+        "Rust breakdown validation: rust/crates/llm/token-meter/src/breakdown_projection.rs:393-423",
+        "registration wires validator in integration.rs:514-527"
+      ]
+    },
+    {
+      "area": "sessionStats wall-time fold",
+      "result": "pass-by-static-oracle-comparison plus existing owner tests",
+      "evidence": [
+        "oracle strict view/state schema and summary false: packages/session/session-stats/src/projection.ts",
+        "Rust serde deny_unknown_fields wire/state: rust/crates/session/session-stats/src/units/u028c/mod.rs:45-102",
+        "registration validation wired in integration.rs:405-454"
+      ],
+      "known_documented_deviation": "fractional provider outputTokens truncate to u64 in Rust; file comments state providers are integer-valued in practice. Not changed in this lane."
+    },
+    {
+      "area": "registration and publication",
+      "result": "fixed stale test; static composition now covers nine registrations and eight client-visible keys",
+      "evidence": [
+        "integration.rs:209-225 registers all nine in oracle order",
+        "projection_publication.rs:475-523 asserts exact order and client-visible baseline"
+      ]
+    },
+    {
+      "area": "checkpoint/view/restore/hydrate replay correctness",
+      "result": "validation defect fixed; batching fix preserves contiguous ordered replay and missing-seq errors",
+      "evidence": [
+        "u038a/mod.rs:706-747 view_checkpoint",
+        "u038a/mod.rs:752-839 restore",
+        "u038a/mod.rs:844-919 hydrate",
+        "u038a/mod.rs:1150-1188 advance_cell"
+      ]
+    },
+    {
+      "area": "cache boundedness",
+      "result": "verified existing central lifecycle; no additional defect confirmed",
+      "evidence": [
+        "AttachedSession Drop drops cells at integration.rs:139-143",
+        "runtime detach drops cells at integration.rs:279-285",
+        "persistence close_attachment invokes projections.detach at rust/crates/session/session-persistence/src/runtime.rs:700-728",
+        "u038a/tests.rs has drop_session_clears_watermark_cells coverage"
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 <four modified Rust files> && git diff --check",
+      "status": "pass",
+      "evidence": "exit 0 after final edits"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh6-projection-replay-sessionstats-tokenmeter-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-session-session-projection --tests",
+      "status": "pass",
+      "scope": "validated the validation-wiring and integration regression test code before the later u038a/tests.rs instrumentation-only addition",
+      "evidence": "Finished dev profile in 13.79s; only pre-existing dsh-experimental-timeline warnings"
+    },
+    {
+      "command": "cargo test -p dsh-session-session-projection --lib owner_validation_gates_checkpoint_views_and_restore -- --exact --nocapture",
+      "status": "not completed: shared VM disk exhaustion while compiling the broad transitive test dependency graph",
+      "evidence": "ld/archive/rustc errors: No space left on device; target directory was removed and is absent before handoff",
+      "code_failure": false
+    },
+    {
+      "command": "python3 static verification of oracle/Rust validation, batching, registration, publication, and cache-detach predicates",
+      "status": "pass",
+      "evidence": "ALL_PASS true; see static-validation.json"
+    }
+  ],
+  "cargo_target_cleanup": "/tmp/dsh6-projection-replay-sessionstats-tokenmeter-target absent at handoff",
+  "not_fixed_or_out_of_scope": [
+    "No object-identity WeakMap emulation change: current production path keys live facades and drops cells on detach; boundedness evidence was present.",
+    "Deep JSON equality instead of Object.is remains an explicitly documented evidence-backed deviation in u038a/mod.rs:14-17.",
+    "No visual artifacts: this is a backend/projection behavior lane, not a visual/UI-behavior lane."
+  ]
+}

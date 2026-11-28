@@ -1,0 +1,120 @@
+{
+  "lane": "llm-provider-stream-error-parity",
+  "base_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "branch": "vm3rem6/llm-provider-stream-error-parity",
+  "commit": "587e6e5c7e852591a65baaf659eee31d957c3a5f",
+  "central_checkout": "/Users/devin/dsh-main-f893",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "worktree": "/Users/devin/dsh6-lane-llm-provider-stream-error-parity",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/llm-provider-stream-error-parity",
+  "milestone_labels": {
+    "PPM-001": "not a literal identifier in either checkout; treated as lane milestone label",
+    "PPM-003": "not a literal identifier in either checkout; treated as lane milestone label"
+  },
+  "status": "fixed-isolated-retry-parity-defects; broader-live-deepseek-adapter-gap-is-confirmed-but-backend-owner-overlapped",
+  "confirmed_defects": [
+    {
+      "id": "retry-policy-key-shape",
+      "severity": "behavior-parity",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/index.ts:67",
+      "oracle_fact": "retryPolicyKey is an array key: normal=[mode,maxRetries,sortedRetryableCodes,initialDelayMs,maxDelayMs,jitterRatio], always=[mode,initialDelayMs,maxDelayMs,jitterRatio]",
+      "rust_before": "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs at base emitted camelCase objects and did not sort retryable codes",
+      "fixed_in": "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs:64"
+    },
+    {
+      "id": "retry-event-wire-shape",
+      "severity": "wire-parity",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/types.ts:16 and :43",
+      "oracle_fact": "llm/retry has retryId,turn,step,provider,mode,policyKey,retry,delayMs,failure and maxRetries only in normal mode; llm/retry-started has only retryId,turn,step,retry",
+      "recorded_oracle_fixture": "/Users/devin/dsh-main-f893/snapshots/session/empty-response-retry-current/session.v4.jsonl",
+      "rust_before": "base Rust events instead carried provider/model/retry/delay/failure/provider_delay_ms for retry and provider/model/retry for retry-started",
+      "fixed_in": "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs:111 and :146"
+    },
+    {
+      "id": "retry-delay-semantics",
+      "severity": "behavior-parity",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/index.ts:60 and :225-241",
+      "oracle_fact": "delays remain fractional JavaScript numbers; provider retry-after is exact when positive/finite and <= maxDelayMs in both modes, excessive provider retry-after is no retry in normal mode but local backoff in always mode",
+      "rust_before": "base Rust rounded delays to u64, ignored positive provider retry-after in normal mode, and clamped excessive provider retry-after in always mode",
+      "fixed_in": "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs:39, :166, :210"
+    },
+    {
+      "id": "retry-validation-coverage-gap",
+      "severity": "validation-tooling",
+      "oracle_fixture": "/Users/devin/dsh-main-f893/rust/migration/validation/fixtures/backend.v1.json case v4-empty-response-retry",
+      "before": "/Users/devin/dsh-main-f893/rust/migration/validation/tests/fixtures.rs only checked retryId/turn/step/retry equality between llm/retry and llm/retry-started and did not enforce provider/mode/policyKey/delay/failure shape",
+      "fixed_in": [
+        "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/tests/fixtures.rs:80-91",
+        "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/src/lib.rs:361-383",
+        "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/fixtures/backend.v1.json"
+      ]
+    },
+    {
+      "id": "live-deepseek-adapter-lifecycle-gap",
+      "severity": "launch-risk-backend-overlap",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+      "rust_evidence": "/Users/devin/dsh-main-f893/rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:1399-1450",
+      "fact": "live u087a uses simplified status mapping and polls cancellation only when byte-stream items arrive; exact watchdog/request/providerError pipeline exists closer in u087b but is not wired into u087a",
+      "disposition": "not fixed here because the user explicitly said not to duplicate vm4 backend implementation"
+    }
+  ],
+  "verified_close_or_no_defect_confirmed": [
+    {
+      "surface": "pi-ai stream/error/usage mapping",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+      "rust": "/Users/devin/dsh-main-f893/rust/crates/llm/llm-pi-ai/src/units/u084c/stream.rs",
+      "result": "usage cache-field omission when zero, leading status/error keyword precedence, overflow heuristic, malformed tool-call JSON, terminal stop mapping, and terminal usage ordering are mechanically close in inspected portions"
+    },
+    {
+      "surface": "token usage state machine",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/token-meter/src/turn-usage.ts",
+      "rust": "/Users/devin/dsh-main-f893/rust/crates/llm/token-meter/src/units/u090b/turn_usage.rs",
+      "result": "attempt/message sample replacement, retry-started boundaries, missing usage, contradictory exact totals, cache buckets, and route attribution are close; existing Rust tests cover these cases"
+    },
+    {
+      "surface": "provider registration core",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+      "rust": "/Users/devin/dsh-main-f893/rust/crates/llm/llm/src/units/u085c/runtime.rs",
+      "result": "empty adapter INVALID_ADAPTER, duplicate adapter rejection, all-or-nothing route preparation, disposed registration replacement rejection, and topology notification are close; Drop-based disposal is an implementation-mechanism difference rather than a confirmed externally perceptible defect"
+    }
+  ],
+  "fixes_made": [
+    "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs: rewritten as exact pure retry timing/event conversion using canonical u085b types",
+    "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/fixtures/backend.v1.json: retry oracle fixture now requires exact llm/retry and llm/retry-started payloads including canonical policyKey",
+    "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/src/lib.rs: recorded probe schema validates retry event payload fields",
+    "/Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/tests/fixtures.rs: replay extraction now exports full retry event payloads for comparison"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh6-llm-provider-stream-error-parity-target cargo test --manifest-path /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/Cargo.toml",
+      "result": "PASS: 5 passed, 0 failed",
+      "log": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/llm-provider-stream-error-parity/validation-cargo-test-final.log"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh6-llm-provider-stream-error-parity-target cargo test --manifest-path /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/Cargo.toml -p dsh-llm-llm-retry --lib",
+      "result": "PASS: 4 passed, 0 failed",
+      "log": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/llm-provider-stream-error-parity/llm-retry-cargo-test-final.log"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS before commit"
+    },
+    {
+      "command": "test ! -e /tmp/dsh6-llm-provider-stream-error-parity-target",
+      "result": "PASS after cleanup"
+    }
+  ],
+  "constraints": [
+    "central/oracle/canonical checkouts were not edited",
+    "no merge/cherry-pick/reuse of vm3rem or vm3rem2 branches",
+    "no push and no PR",
+    "cargo target directory was deleted before finish",
+    "no broad full-repo build"
+  ],
+  "blockers": [
+    "DeepSeek live adapter lifecycle/error/cancellation mismatch is real but overlaps vm4 backend implementation ownership; this lane deliberately did not implement it",
+    "PPM-001/PPM-003 are external milestone labels with no literal occurrence in either checkout, so verification is keyed to the user-specified surfaces rather than concrete local milestone docs",
+    "initial targeted DeepSeek cargo test was infeasible due shared VM disk pressure; see deepseek-cargo-test-baseline.log"
+  ]
+}

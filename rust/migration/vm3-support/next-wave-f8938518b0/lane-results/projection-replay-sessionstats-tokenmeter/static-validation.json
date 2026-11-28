@@ -1,0 +1,22 @@
+{
+  "batched_catchup": true,
+  "validation_hooks_delegated": true,
+  "token_measurement_definition_validation_wired": true,
+  "token_usage_definition_validation_wired": true,
+  "context_pressure_definition_validation_wired": true,
+  "context_breakdown_definition_validation_wired": true,
+  "session_stats_definition_validation_wired": true,
+  "publication_expects_tokenMeasurement": true,
+  "publication_expects_tokenUsage": true,
+  "publication_expects_contextPressure": true,
+  "publication_expects_contextBreakdown": true,
+  "publication_expects_sessionStats": true,
+  "host_measurement_not_client_baseline": true,
+  "oracle_view_checkpoint_skips_malformed_state": true,
+  "rust_view_checkpoint_skips_malformed_state": true,
+  "cache_detach_bounded": true,
+  "regression_test_batched_catchup": true,
+  "regression_test_owner_validation": true,
+  "all_pass": true,
+  "note": "Predicates were evaluated against the committed worktree and read-only oracle after the fix; see verification.json for detailed evidence."
+}

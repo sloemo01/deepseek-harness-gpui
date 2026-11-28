@@ -1,0 +1,696 @@
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/compatibility.rs b/rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
+index 5146c96f..ce2e8bd5 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/compatibility.rs
+@@ -1,7 +1,7 @@
+ //! Plugin/runtime compatibility evaluation and profile-local exemptions.
+ 
+ use regex::Regex;
+-use semver::{Version, VersionReq};
++use semver::{Comparator, Op, Version, VersionReq};
+ use serde_json::{Map, Value};
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::fs;
+@@ -52,6 +52,460 @@ fn identity_field(manifest: &Map<String, Value>, field: &str) -> Result<String,
+     }
+ }
+ 
++/// Numeric/partial endpoint of an npm hyphen range. A wildcard piece is the
++/// same as an omitted piece in the npm range grammar.
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum EndpointPiece {
++    Missing,
++    Number(u64),
++}
++
++#[derive(Clone, Copy)]
++struct HyphenEndpoint<'a> {
++    major: EndpointPiece,
++    minor: EndpointPiece,
++    patch: EndpointPiece,
++    prerelease: &'a str,
++}
++
++fn endpoint_piece(text: &str) -> Option<EndpointPiece> {
++    if matches!(text, "*" | "x" | "X") {
++        return Some(EndpointPiece::Missing);
++    }
++    if text.is_empty() || text.starts_with('0') && text.len() > 1 {
++        return None;
++    }
++    text.parse::<u64>().ok().map(EndpointPiece::Number)
++}
++
++fn parse_hyphen_endpoint(input: &str) -> Option<HyphenEndpoint<'_>> {
++    let input = input.strip_prefix('v').unwrap_or(input);
++    let without_build = input.split_once('+').map_or(input, |(head, _)| head);
++    let (core, prerelease) = without_build
++        .split_once('-')
++        .map_or((without_build, ""), |(head, pre)| (head, pre));
++    let pieces = core.split('.').collect::<Vec<_>>();
++    if pieces.len() > 3 {
++        return None;
++    }
++    let mut values = [EndpointPiece::Missing; 3];
++    for (index, piece) in pieces.iter().enumerate() {
++        values[index] = endpoint_piece(piece)?;
++    }
++    // Wildcards are trailing in npm partial versions: `1.x.3` is invalid.
++    if values[..2].iter().enumerate().any(|(index, piece)| {
++        *piece == EndpointPiece::Missing && values[index + 1] != EndpointPiece::Missing
++    }) {
++        return None;
++    }
++    if !prerelease.is_empty() && !matches!(values[2], EndpointPiece::Number(_)) {
++        return None;
++    }
++    Some(HyphenEndpoint {
++        major: values[0],
++        minor: values[1],
++        patch: values[2],
++        prerelease,
++    })
++}
++
++fn endpoint_version(major: u64, minor: u64, patch: u64, prerelease: &str) -> String {
++    if prerelease.is_empty() {
++        format!("{major}.{minor}.{patch}")
++    } else {
++        format!("{major}.{minor}.{patch}-{prerelease}")
++    }
++}
++
++/// Translate npm's inclusive hyphen form into the comparator intersection it
++/// denotes. Partial endpoints follow node-semver's precision rules: omitted
++/// lower pieces become zero, while omitted upper pieces make the next upper
++/// version exclusive.
++fn translate_hyphen_set(set: &str) -> Option<String> {
++    let tokens = set.split_whitespace().collect::<Vec<_>>();
++    if tokens.len() != 3 || tokens[1] != "-" {
++        return None;
++    }
++    let lower = parse_hyphen_endpoint(tokens[0])?;
++    let upper = parse_hyphen_endpoint(tokens[2])?;
++    let mut comparators = Vec::new();
++    if let EndpointPiece::Number(major) = lower.major {
++        let minor = match lower.minor {
++            EndpointPiece::Number(value) => value,
++            EndpointPiece::Missing => 0,
++        };
++        let patch = match lower.patch {
++            EndpointPiece::Number(value) => value,
++            EndpointPiece::Missing => 0,
++        };
++        let lower_prerelease = if lower.prerelease.is_empty() {
++            "0"
++        } else {
++            lower.prerelease
++        };
++        comparators.push(format!(
++            ">={}",
++            endpoint_version(major, minor, patch, lower_prerelease)
++        ));
++    }
++    match (upper.major, upper.minor, upper.patch) {
++        (EndpointPiece::Missing, _, _) => {}
++        (EndpointPiece::Number(major), EndpointPiece::Missing, _) => {
++            comparators.push(format!("<{}.0.0-0", major.checked_add(1)?));
++        }
++        (EndpointPiece::Number(major), EndpointPiece::Number(minor), EndpointPiece::Missing) => {
++            comparators.push(format!("<{major}.{}.0-0", minor.checked_add(1)?));
++        }
++        (
++            EndpointPiece::Number(major),
++            EndpointPiece::Number(minor),
++            EndpointPiece::Number(patch),
++        ) => {
++            if upper.prerelease.is_empty() {
++                comparators.push(format!("<{major}.{minor}.{}-0", patch.checked_add(1)?));
++            } else {
++                comparators.push(format!(
++                    "<={}",
++                    endpoint_version(major, minor, patch, upper.prerelease)
++                ));
++            }
++        }
++    }
++    if comparators.is_empty() {
++        Some("*".to_owned())
++    } else {
++        Some(comparators.join(","))
++    }
++}
++
++fn wildcard_only(partial: &str) -> bool {
++    partial
++        .split('.')
++        .all(|piece| matches!(piece, "*" | "x" | "X"))
++}
++
++fn normalize_npm_comparator(token: &str) -> Option<String> {
++    if token.contains(',') {
++        return None;
++    }
++    let operators = [">=", "<=", ">", "<", "^", "~", "="];
++    let (operator, partial) = operators
++        .iter()
++        .find_map(|operator| token.strip_prefix(operator).map(|rest| (*operator, rest)))
++        .unwrap_or(("", token));
++    if partial.is_empty() {
++        return None;
++    }
++    let partial = partial.strip_prefix('v').unwrap_or(partial);
++    if wildcard_only(partial) {
++        return if operator.is_empty() || operator == "=" {
++            Some("*".to_owned())
++        } else {
++            // node-semver gives operator-wildcard combinations special meanings.
++            // Until those meanings are ported, fail closed rather than widening
++            // a requirement beyond what the plugin declared.
++            None
++        };
++    }
++    let operator = if operator.is_empty() { "=" } else { operator };
++    Some(format!("{operator}{partial}"))
++}
++
++/// Parse the npm range grammar used by package manifests. The Rust `semver`
++/// crate implements Cargo requirements, whose bare versions are caret ranges
++/// and whose comparator intersections are comma-only; npm bare versions are
++/// exact/partial equality, whitespace means intersection, hyphen ranges are
++/// inclusive, and `||` is a union. This adapter normalizes only that surface
++/// grammar and leaves comparator evaluation to the maintained SemVer pieces.
++fn parse_npm_range(range: &str) -> Option<Vec<VersionReq>> {
++    let mut alternatives = Vec::new();
++    for alternative in range.split("||") {
++        let alternative = alternative.trim();
++        if alternative.is_empty() {
++            return None;
++        }
++        let normalized = if alternative.split_whitespace().nth(1) == Some("-") {
++            translate_hyphen_set(alternative)?
++        } else {
++            let mut comparators = Vec::new();
++            let tokens = alternative.split_whitespace().collect::<Vec<_>>();
++            let mut index = 0;
++            while index < tokens.len() {
++                let mut token = tokens[index].to_owned();
++                // node-semver permits whitespace between a comparator operator
++                // and its partial version (`>= 1.2.3`). Commas remain invalid
++                // input; the comma join below is only the Rust crate's sparse
++                // intersection syntax.
++                if matches!(token.as_str(), ">=" | "<=" | ">" | "<" | "^" | "~" | "=") {
++                    index += 1;
++                    if index == tokens.len() {
++                        return None;
++                    }
++                    token.push_str(tokens[index]);
++                }
++                comparators.push(normalize_npm_comparator(&token)?);
++                index += 1;
++            }
++            if comparators.is_empty() {
++                "*".to_owned()
++            } else {
++                comparators.join(",")
++            }
++        };
++        alternatives.push(VersionReq::parse(&normalized).ok()?);
++    }
++    Some(alternatives)
++}
++
++/// Comparator ordering without the Cargo/crate-prerelease admission gate.
++/// npm's `includePrerelease` option preserves ordinary precedence ordering but
++/// does not reject a prerelease merely because the range has no prerelease
++/// comparator. The `semver` crate keeps its range expansion logic private, so
++/// this mirrors the documented comparator operations over its public fields.
++#[derive(Clone, Debug, PartialEq, Eq)]
++enum VersionBound {
++    Unbounded,
++    Inclusive(Version),
++    Exclusive(Version),
++}
++
++impl VersionBound {
++    fn admits_lower(&self, version: &Version) -> bool {
++        match self {
++            Self::Unbounded => true,
++            Self::Inclusive(bound) => version.cmp_precedence(bound) != std::cmp::Ordering::Less,
++            Self::Exclusive(bound) => version.cmp_precedence(bound) == std::cmp::Ordering::Greater,
++        }
++    }
++
++    fn admits_upper(&self, version: &Version) -> bool {
++        match self {
++            Self::Unbounded => true,
++            Self::Inclusive(bound) => version.cmp_precedence(bound) != std::cmp::Ordering::Greater,
++            Self::Exclusive(bound) => version.cmp_precedence(bound) == std::cmp::Ordering::Less,
++        }
++    }
++}
++
++fn comparator_version(
++    major: u64,
++    minor: u64,
++    patch: u64,
++    prerelease: &semver::Prerelease,
++) -> Version {
++    Version {
++        major,
++        minor,
++        patch,
++        pre: prerelease.clone(),
++        build: semver::BuildMetadata::EMPTY,
++    }
++}
++
++fn zero_filled_comparator_version(comparator: &Comparator) -> Version {
++    let prerelease = if comparator.patch.is_some() {
++        comparator.pre.clone()
++    } else {
++        semver_zero_prerelease()
++    };
++    comparator_version(
++        comparator.major,
++        comparator.minor.unwrap_or(0),
++        comparator.patch.unwrap_or(0),
++        &prerelease,
++    )
++}
++
++fn incremented_version_with_prerelease(
++    major: u64,
++    minor: u64,
++    patch: u64,
++    piece: usize,
++    prerelease: &semver::Prerelease,
++) -> Option<Version> {
++    let (major, minor, patch) = match piece {
++        0 => (major.checked_add(1)?, 0, 0),
++        1 => (major, minor.checked_add(1)?, 0),
++        _ => (major, minor, patch.checked_add(1)?),
++    };
++    Some(comparator_version(major, minor, patch, prerelease))
++}
++
++fn semver_zero_prerelease() -> semver::Prerelease {
++    semver::Prerelease::new("0").expect("numeric zero is a valid prerelease")
++}
++
++fn incremented_range_version(major: u64, minor: u64, patch: u64, piece: usize) -> Option<Version> {
++    incremented_version_with_prerelease(major, minor, patch, piece, &semver_zero_prerelease())
++}
++
++fn partial_lower_bound(comparator: &Comparator) -> VersionBound {
++    VersionBound::Inclusive(comparator_version(
++        comparator.major,
++        comparator.minor.unwrap_or(0),
++        comparator.patch.unwrap_or(0),
++        &semver_zero_prerelease(),
++    ))
++}
++
++fn lower_bound_at_base(comparator: &Comparator, inclusive: bool) -> VersionBound {
++    let version = zero_filled_comparator_version(comparator);
++    if inclusive {
++        VersionBound::Inclusive(version)
++    } else {
++        VersionBound::Exclusive(version)
++    }
++}
++
++fn partial_upper_bound(comparator: &Comparator) -> Option<VersionBound> {
++    if comparator.minor.is_none() {
++        return incremented_range_version(comparator.major, 0, 0, 0).map(VersionBound::Exclusive);
++    }
++    if comparator.patch.is_none() {
++        return incremented_range_version(comparator.major, comparator.minor?, 0, 1)
++            .map(VersionBound::Exclusive);
++    }
++    incremented_range_version(comparator.major, comparator.minor?, comparator.patch?, 2)
++        .map(VersionBound::Exclusive)
++}
++
++/// Evaluate one npm comparator by expanding it to its ordinary SemVer lower
++/// and upper boundaries. Cargo's comparator operations fold wildcard admission
++/// and exact prerelease equality into one primitive, which is correct for
++/// Cargo but not for npm partial versions: npm `1.2.x` and `~1.2` are ranges,
++/// not equality with empty prerelease metadata.
++fn comparator_order_matches(comparator: &Comparator, version: &Version) -> bool {
++    if comparator.major == 0 && comparator.minor.is_none() && matches!(comparator.op, Op::Wildcard)
++    {
++        return true;
++    }
++    let (lower, upper) = match comparator.op {
++        Op::Exact | Op::Wildcard => {
++            if comparator.patch.is_some() {
++                // A full exact comparator is equality, including its prerelease
++                // identifiers and ignoring build metadata as SemVer requires.
++                return version.major == comparator.major
++                    && version.minor == comparator.minor.unwrap_or(0)
++                    && version.patch == comparator.patch.unwrap_or(0)
++                    && version.pre == comparator.pre;
++            }
++            (
++                partial_lower_bound(comparator),
++                match partial_upper_bound(comparator) {
++                    Some(bound) => bound,
++                    None => return false,
++                },
++            )
++        }
++        Op::Tilde => {
++            if comparator.minor.is_none() {
++                (
++                    partial_lower_bound(comparator),
++                    match incremented_range_version(comparator.major, 0, 0, 0) {
++                        Some(version) => VersionBound::Exclusive(version),
++                        None => return false,
++                    },
++                )
++            } else {
++                (
++                    if comparator.patch.is_some() {
++                        lower_bound_at_base(comparator, true)
++                    } else {
++                        partial_lower_bound(comparator)
++                    },
++                    match incremented_range_version(
++                        comparator.major,
++                        comparator.minor.unwrap_or(0),
++                        0,
++                        1,
++                    ) {
++                        Some(version) => VersionBound::Exclusive(version),
++                        None => return false,
++                    },
++                )
++            }
++        }
++        Op::Caret => {
++            let upper = if comparator.minor.is_none() {
++                incremented_range_version(comparator.major, 0, 0, 0)
++            } else if comparator.major > 0 {
++                incremented_range_version(comparator.major, 0, 0, 0)
++            } else {
++                let minor = comparator.minor.unwrap_or(0);
++                if minor > 0 {
++                    incremented_range_version(0, minor, 0, 1)
++                } else if comparator.patch.is_none() {
++                    incremented_range_version(0, 0, 0, 1)
++                } else {
++                    incremented_range_version(0, 0, comparator.patch.unwrap_or(0), 2)
++                }
++            };
++            (
++                if comparator.patch.is_some() {
++                    lower_bound_at_base(comparator, true)
++                } else {
++                    partial_lower_bound(comparator)
++                },
++                match upper {
++                    Some(version) => VersionBound::Exclusive(version),
++                    None => return false,
++                },
++            )
++        }
++        Op::Greater => {
++            let lower = if comparator.patch.is_some() {
++                lower_bound_at_base(comparator, false)
++            } else {
++                match partial_upper_bound(comparator) {
++                    Some(VersionBound::Exclusive(version)) => VersionBound::Inclusive(version),
++                    Some(VersionBound::Unbounded) => VersionBound::Unbounded,
++                    _ => return false,
++                }
++            };
++            (lower, VersionBound::Unbounded)
++        }
++        Op::GreaterEq => (
++            lower_bound_at_base(comparator, true),
++            VersionBound::Unbounded,
++        ),
++        Op::Less => (
++            VersionBound::Unbounded,
++            if comparator.patch.is_some() {
++                VersionBound::Exclusive(zero_filled_comparator_version(comparator))
++            } else {
++                VersionBound::Exclusive(zero_filled_comparator_version(comparator))
++            },
++        ),
++        Op::LessEq => {
++            if comparator.patch.is_some() {
++                (
++                    VersionBound::Unbounded,
++                    VersionBound::Inclusive(zero_filled_comparator_version(comparator)),
++                )
++            } else {
++                (
++                    VersionBound::Unbounded,
++                    match partial_upper_bound(comparator) {
++                        Some(bound) => bound,
++                        None => return false,
++                    },
++                )
++            }
++        }
++        // `Op` is non-exhaustive. A future operator has no npm meaning in this
++        // adapter, so fail closed rather than widening a compatibility grant.
++        _ => return false,
++    };
++    lower.admits_lower(version) && upper.admits_upper(version)
++}
++
++fn requirement_matches_include_prerelease(requirement: &VersionReq, version: &Version) -> bool {
++    requirement
++        .comparators
++        .iter()
++        .all(|comparator| comparator_order_matches(comparator, version))
++}
++
+ fn satisfies(runtime_version: &str, range: &str) -> bool {
+     if range.trim().is_empty() {
+         return false;
+@@ -59,10 +513,12 @@ fn satisfies(runtime_version: &str, range: &str) -> bool {
+     let Ok(version) = Version::parse(runtime_version) else {
+         return false;
+     };
+-    let Ok(requirement) = VersionReq::parse(range) else {
++    let Some(alternatives) = parse_npm_range(range) else {
+         return false;
+     };
+-    requirement.matches(&version)
++    alternatives
++        .iter()
++        .any(|requirement| requirement_matches_include_prerelease(requirement, &version))
+ }
+ 
+ fn unmet_requirements(
+@@ -377,4 +833,78 @@ mod tests {
+         assert!(validate_plugin_version_exemption("@scope/x@^1.2.3", "0.1.0").is_err());
+         assert!(validate_plugin_version_exemption("x", "0.1.0").is_err());
+     }
++
++    #[test]
++    fn npm_ranges_include_prereleases_as_the_oracle_does() {
++        for range in [
++            "*",
++            "^0.1.0",
++            "~0.1.0",
++            ">=0.1.0 <0.2.0",
++            "0.1.x",
++            "0.1.0 - 0.1.9",
++            "^0.2.0 || ^0.1.0",
++            "0.1.7-alpha.1",
++        ] {
++            assert!(satisfies("0.1.7-alpha.1", range), "{range}");
++        }
++        for range in [
++            "^0.2.0",
++            ">=0.1.7",
++            "broken",
++            "",
++            "workspace:>=0.2.0",
++            ">=0.1.0,<0.2.0",
++        ] {
++            assert!(!satisfies("0.1.7-alpha.1", range), "{range}");
++        }
++    }
++
++    #[test]
++    fn npm_bare_versions_are_exact_or_partial_not_caret() {
++        assert!(satisfies("0.1.7", "0.1.7"));
++        assert!(!satisfies("0.1.8", "0.1.7"));
++        assert!(satisfies("0.1.8", "0.1"));
++        assert!(!satisfies("0.2.0", "0.1"));
++        assert!(!satisfies("0.1.7-alpha.1", "0.1.7"));
++    }
++
++    #[test]
++    fn npm_prerelease_order_still_applies_inside_comparators() {
++        assert!(satisfies("0.1.7-alpha.1", "<0.1.7"));
++        assert!(!satisfies("0.1.7", "<0.1.7"));
++        assert!(!satisfies("0.1.0-alpha.1", "^0.1.0"));
++        assert!(satisfies("0.1.0-alpha.1", ">=0.1.0-alpha.0 <0.1.0"));
++        // node-semver's partial/xRange expansion uses the -0 prerelease
++        // sentinel at both endpoints. These cases lock that behavior rather
++        // than Cargo's bare-caret interpretation.
++        assert!(satisfies("0.1.0-alpha.1", "0.1.x"));
++        assert!(!satisfies("0.2.0-alpha.1", "^0.1.0"));
++        assert!(satisfies("2.0.0-alpha.1", ">1"));
++        assert!(!satisfies("2.0.0-alpha.1", "<2"));
++    }
++
++    #[test]
++    fn npm_hyphen_partial_endpoints_expand_by_precision() {
++        assert!(satisfies("1.2.0", "1.2 - 2.3.4"));
++        assert!(satisfies("2.3.4", "1.2.3 - 2.3.4"));
++        assert!(satisfies("2.3.9", "1.2.3 - 2.3"));
++        assert!(!satisfies("2.4.0", "1.2.3 - 2.3"));
++        assert!(satisfies("2.99.0", "1.2.3 - 2"));
++        assert!(!satisfies("3.0.0", "1.2.3 - 2"));
++    }
++
++    #[test]
++    fn compatibility_evaluation_accepts_alpha_runtime_for_supported_peer_range() {
++        let manifest = json!({
++            "name":"@example/plugin",
++            "version":"2.0.0",
++            "peerDependencies":{"@deepseek-ai/dsh":"^0.1.0"}
++        });
++        assert!(
++            evaluate_plugin_compatibility(&manifest, &BTreeMap::new(), "0.1.7-alpha.1")
++                .unwrap()
++                .is_none()
++        );
++    }
+ }
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/factories.rs b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+index 185fed76..c83a020b 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/factories.rs
+@@ -168,11 +168,11 @@ impl Plugin for ClientModulesPlugin {
+     }
+ }
+ 
+-struct ClientModulesFactory;
++struct ClientModulesFactory([String; 1]);
+ 
+ impl NativeFactory for ClientModulesFactory {
+     fn required_services(&self) -> &[String] {
+-        &[]
++        &self.0
+     }
+ 
+     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+@@ -219,11 +219,11 @@ impl NativeFactory for LlmFactory {
+     }
+ }
+ 
+-struct ApprovalFactory;
++struct ApprovalFactory([String; 1]);
+ 
+ impl NativeFactory for ApprovalFactory {
+     fn required_services(&self) -> &[String] {
+-        &[]
++        &self.0
+     }
+ 
+     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
+@@ -747,7 +747,10 @@ pub fn register_core_factories(registry: &mut Registry) {
+         ])),
+     );
+     registry.register_default("@deepseek-ai/dsh-llm", Arc::new(LlmFactory));
+-    registry.register_default("@deepseek-ai/dsh-user-approval", Arc::new(ApprovalFactory));
++    registry.register_default(
++        "@deepseek-ai/dsh-user-approval",
++        Arc::new(ApprovalFactory(["sessionProjections".into()])),
++    );
+     registry.register_default(
+         "@deepseek-ai/dsh-session-checkpoint-policy",
+         Arc::new(CheckpointPolicyFactory([
+@@ -780,7 +783,7 @@ pub fn register_core_factories(registry: &mut Registry) {
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-modules",
+-        Arc::new(ClientModulesFactory),
++        Arc::new(ClientModulesFactory(["loader".into()])),
+     );
+     registry.register_default(
+         "@deepseek-ai/dsh-client-connection",
+@@ -891,12 +894,24 @@ mod tests {
+ }
+ 
+ #[cfg(test)]
+-mod tests {
++mod core_factory_tests {
+     use super::*;
+     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
+     use dsh_vendor_loader::units::u101b::{LoaderService, activate};
+ 
++    #[test]
++    fn oracle_static_inject_declarations_are_carried_by_native_factories() {
++        assert_eq!(
++            ApprovalFactory(["sessionProjections".into()]).required_services(),
++            &["sessionProjections".to_owned()]
++        );
++        assert_eq!(
++            ClientModulesFactory(["loader".into()]).required_services(),
++            &["loader".to_owned()]
++        );
++    }
++
+     #[dsh_prelude::tokio::test]
+     async fn core_service_chain_activates_with_oracle_inject_order() {
+         let mut registry = Registry::default();
+diff --git a/rust/crates/vendor/loader/src/units/u101b/activation.rs b/rust/crates/vendor/loader/src/units/u101b/activation.rs
+index 818c8bfb..57a435b0 100644
+--- a/rust/crates/vendor/loader/src/units/u101b/activation.rs
++++ b/rust/crates/vendor/loader/src/units/u101b/activation.rs
+@@ -273,13 +273,11 @@ impl Row {
+                 .filter_map(Value::as_str)
+                 .map(str::to_owned)
+                 .collect(),
+-            Value::Object(names) => names
+-                .iter()
+-                .filter(|(_, declaration)| {
+-                    declaration.as_bool() == Some(true) || declaration["required"] == true
+-                })
+-                .map(|(name, _)| name.to_owned())
+-                .collect(),
++            // Cordis object-form inject maps service names to intercept
++            // config; even `null`/`undefined` JSON values declare the service.
++            // The activation scheduler only needs the dependency keys here;
++            // intercept behavior remains owned by the service runtime.
++            Value::Object(names) => names.keys().cloned().collect(),
+             _ => Vec::new(),
+         };
+         let children = if value["group"] == true {
+@@ -653,4 +651,25 @@ mod tests {
+         assert_eq!(boot.warnings[0].id, "optional");
+         boot.runtime.shutdown().await;
+     }
++
++    #[tokio::test]
++    async fn object_form_inject_keys_are_required_even_with_null_intercept_config() {
++        let mut registry = Registry::default();
++        registry.register("provide", Arc::new(Factory)).unwrap();
++        let rows = vec![
++            json!({"id":"use", "name":"group", "group":true, "config":[], "inject":{"data":null}}),
++            json!({"id":"provide", "name":"provide"}),
++        ];
++        let boot = activate(
++            rows,
++            &registry,
++            Arc::new(DisabledJsBridge::default()),
++            EvalScope::default(),
++            &["use".into()],
++        )
++        .await
++        .unwrap();
++        assert_eq!(boot.active, ["provide", "use"]);
++        boot.runtime.shutdown().await;
++    }
+ }

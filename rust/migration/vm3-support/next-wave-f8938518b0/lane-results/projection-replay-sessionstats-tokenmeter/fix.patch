@@ -1,0 +1,422 @@
+commit b7c8444a39a216386ee90d5f47253da67cf7ea32
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 03:42:21 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 03:42:21 2026 -0800
+
+    Fix projection validation and replay catch-up
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ .../src/units/u002/projection_publication.rs       |   9 ++
+ .../session/session-projection/src/integration.rs  | 134 ++++++++++++++++++++-
+ .../session-projection/src/units/u038a/mod.rs      |  65 +++++++---
+ .../session-projection/src/units/u038a/tests.rs    |  29 +++++
+ 4 files changed, 217 insertions(+), 20 deletions(-)
+
+diff --git a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+index c825b331..8153e9a7 100644
+--- a/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
++++ b/rust/crates/api/session-controller/src/units/u002/projection_publication.rs
+@@ -482,7 +482,10 @@ mod tests {
+                 "turnOutline",
+                 "sessionStats",
+                 "timeline",
++                "tokenMeasurement",
+                 "tokenUsage",
++                "contextPressure",
++                "contextBreakdown",
+                 "sessionListMetadata"
+             ]
+         );
+@@ -508,10 +511,16 @@ mod tests {
+             "sessionStats",
+             "timeline",
+             "tokenUsage",
++            "contextPressure",
++            "contextBreakdown",
+             "sessionListMetadata",
+         ] {
+             assert!(values.contains_key(key), "missing baseline key {key}");
+         }
++        assert!(
++            !values.contains_key("tokenMeasurement"),
++            "host-only measurement state must not publish to clients"
++        );
+ 
+         session
+             .append(input(
+diff --git a/rust/crates/session/session-projection/src/integration.rs b/rust/crates/session/session-projection/src/integration.rs
+index 248b01b0..8a782db6 100644
+--- a/rust/crates/session/session-projection/src/integration.rs
++++ b/rust/crates/session/session-projection/src/integration.rs
+@@ -43,7 +43,7 @@ use dsh_session_query_session_query::list_metadata_projection::{
+     apply_session_list_metadata, initial_session_list_metadata_state,
+ };
+ use dsh_session_session_stats::units::u028c::{
+-    SessionStatsProjectionDefinition, SessionStatsState,
++    SessionStatsProjection, SessionStatsProjectionDefinition, SessionStatsState,
+ };
+ use dsh_session_session_turn_outline::units::u032b as turn_outline;
+ use dsh_todo_tool_todo::units::u026c::projection as todos_projection;
+@@ -334,6 +334,8 @@ pub fn todos_definition() -> ProjectionDefinition {
+             view: Box::new(|state| state.clone()),
+             summary: todos_projection::SUMMARY_INCLUDED,
+         }),
++        validate_state: None,
++        validate_view: None,
+         state_version: u64::from(todos_projection::STATE_VERSION),
+     }
+ }
+@@ -391,6 +393,8 @@ pub fn turn_outline_definition() -> ProjectionDefinition {
+             }),
+             summary: turn_outline::TurnOutlineProjectionDefinition.summary(),
+         }),
++        validate_state: None,
++        validate_view: None,
+         state_version: turn_outline::STATE_VERSION,
+     }
+ }
+@@ -426,6 +430,12 @@ pub fn session_stats_definition() -> ProjectionDefinition {
+             }),
+             summary: SessionStatsProjectionDefinition::SUMMARY,
+         }),
++        validate_state: Some(Box::new(|state| {
++            serde_json::from_value::<SessionStatsState>(state.clone()).is_ok()
++        })),
++        validate_view: Some(Box::new(|view| {
++            serde_json::from_value::<SessionStatsProjection>(view.clone()).is_ok()
++        })),
+         state_version: u64::from(SessionStatsProjectionDefinition::STATE_VERSION),
+     }
+ }
+@@ -458,6 +468,10 @@ pub fn token_measurement_definition() -> ProjectionDefinition {
+             serde_json::to_value(next).unwrap_or_else(|_| state.clone())
+         }),
+         wire: None,
++        validate_state: Some(Box::new(|state| {
++            MeasurementProjectionDefinition::validate_state(state)
++        })),
++        validate_view: None,
+         state_version: u64::from(MeasurementProjectionDefinition::STATE_VERSION),
+     }
+ }
+@@ -473,6 +487,8 @@ pub fn token_usage_definition() -> ProjectionDefinition {
+             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
+             summary: true,
+         }),
++        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
++        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
+         state_version: u64::from(unit.version()),
+     }
+ }
+@@ -488,6 +504,8 @@ pub fn context_pressure_definition() -> ProjectionDefinition {
+             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
+             summary: false,
+         }),
++        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
++        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
+         state_version: u64::from(unit.version()),
+     }
+ }
+@@ -503,6 +521,8 @@ pub fn context_breakdown_definition() -> ProjectionDefinition {
+             view: Box::new(move |state| unit.wire_view(state).unwrap_or(Value::Null)),
+             summary: false,
+         }),
++        validate_state: Some(Box::new(move |state| unit.validate_state(state))),
++        validate_view: Some(Box::new(move |view| unit.validate_view(view))),
+         state_version: u64::from(unit.version()),
+     }
+ }
+@@ -528,6 +548,8 @@ pub fn session_list_metadata_definition() -> ProjectionDefinition {
+             view: Box::new(|state| state.clone()),
+             summary: true,
+         }),
++        validate_state: None,
++        validate_view: None,
+         state_version: u64::from(SESSION_LIST_METADATA_STATE_VERSION),
+     }
+ }
+@@ -620,6 +642,8 @@ pub fn timeline_definition() -> ProjectionDefinition {
+             }),
+             summary: TimelineProjection.wire_summary(),
+         }),
++        validate_state: None,
++        validate_view: None,
+         state_version: u64::from(TIMELINE_STATE_VERSION),
+     }
+ }
+@@ -930,6 +954,114 @@ mod tests {
+         assert_eq!(checkpoint["sessionListMetadata"].ver, 1);
+     }
+ 
++    #[test]
++    fn owner_validation_gates_checkpoint_views_and_restore() {
++        use crate::units::u038a::{ProjectionCheckpoint, ProjectionCheckpointRow};
++
++        let runtime = SessionProjectionRuntime::new();
++        runtime.register_ready_units().expect("register");
++        let row = |ver, seq, val| ProjectionCheckpointRow { ver, seq, val };
++        let zero_usage = json!({
++            "uncachedInputTokens": 0,
++            "outputTokens": 0,
++            "cacheReadTokens": 0,
++            "cacheWriteTokens": 0,
++        });
++        let valid_rows = [
++            (
++                "tokenUsage",
++                row(2, -1, json!({ "totals": zero_usage, "last": null })),
++            ),
++            ("contextPressure", row(6, -1, json!({ "surfaceTokens": 0 }))),
++            (
++                "contextBreakdown",
++                row(
++                    7,
++                    -1,
++                    json!({
++                        "systems": [],
++                        "surfaceTokens": 0,
++                        "breakdown": {
++                            "systemTokens": 0,
++                            "toolsTokens": 0,
++                            "messageTokens": 0,
++                        },
++                    }),
++                ),
++            ),
++            (
++                "sessionStats",
++                row(
++                    1,
++                    -1,
++                    serde_json::to_value(SessionStatsProjectionDefinition::init()).expect("json"),
++                ),
++            ),
++        ];
++
++        for (key, valid) in &valid_rows {
++            let mut checkpoint = ProjectionCheckpoint::new();
++            checkpoint.insert((*key).to_owned(), valid.clone());
++            let viewed = runtime
++                .registry()
++                .view_checkpoint(&checkpoint, None)
++                .expect("valid checkpoint row views");
++            assert!(
++                viewed.contains_key(*key),
++                "valid {key} checkpoint row must publish its wire view"
++            );
++        }
++
++        let malformed_rows = [
++            (
++                "tokenUsage",
++                row(2, -1, json!({ "totals": {}, "last": null })),
++            ),
++            (
++                "contextPressure",
++                row(6, -1, json!({ "surfaceTokens": -1 })),
++            ),
++            ("contextBreakdown", row(7, -1, json!({}))),
++            ("sessionStats", row(1, -1, json!({}))),
++        ];
++        for (key, malformed) in malformed_rows {
++            let mut checkpoint = ProjectionCheckpoint::new();
++            checkpoint.insert(key.to_owned(), malformed);
++            let viewed = runtime
++                .registry()
++                .view_checkpoint(&checkpoint, None)
++                .expect("malformed rows are skipped, not a publication error");
++            assert!(
++                !viewed.contains_key(key),
++                "malformed {key} checkpoint state must not publish"
++            );
++        }
++
++        let mut checkpoint = ProjectionCheckpoint::new();
++        checkpoint.insert(
++            "tokenMeasurement".to_owned(),
++            row(
++                2,
++                -1,
++                json!({
++                    "headerSeq": null,
++                    "stepStart": null,
++                    "anchor": null,
++                    "invalidSeq": null,
++                    "surface": [],
++                }),
++            ),
++        );
++        let error = runtime
++            .registry()
++            .restore(&checkpoint, &[], 0, &json!({}), 0)
++            .expect_err("malformed tokenMeasurement state must fail restore");
++        assert!(
++            error.contains("tokenMeasurement") && error.contains("stored state failed validation"),
++            "unexpected restore error: {error}"
++        );
++    }
++
+     #[test]
+     fn turn_start_clears_todos_and_stats_count_steps() {
+         let runtime = SessionProjectionRuntime::new();
+diff --git a/rust/crates/session/session-projection/src/units/u038a/mod.rs b/rust/crates/session/session-projection/src/units/u038a/mod.rs
+index fdb14ef9..e708626f 100644
+--- a/rust/crates/session/session-projection/src/units/u038a/mod.rs
++++ b/rust/crates/session/session-projection/src/units/u038a/mod.rs
+@@ -1156,26 +1156,33 @@ fn advance_cell(
+     if cell.observed_seq >= through_seq {
+         return Ok(());
+     }
+-    for seq in (cell.observed_seq + 1)..=through_seq {
+-        let event = session.event_at(seq as u64);
+-        match event {
+-            Some(event) if event.seq == seq as u64 => {
+-                let next = def.apply(&cell.state, &event);
+-                if next != cell.state {
+-                    cell.views[0] = cell.views[1].take();
+-                    cell.views[1] = None;
+-                }
+-                cell.state = next;
+-                cell.observed_seq = seq;
+-            }
+-            _ => {
+-                return Err(ProjectionError(format!(
+-                    "session projection {} cannot advance across missing seq {}",
+-                    quoted(def.id()),
+-                    seq,
+-                )));
+-            }
++    let start = (cell.observed_seq + 1) as u64;
++    let end = (through_seq + 1) as u64;
++    let events = session.snapshot_events(start, end);
++    let expected_len = (end - start) as usize;
++    for (index, event) in events.iter().enumerate() {
++        let seq = start + index as u64;
++        if event.seq != seq {
++            return Err(ProjectionError(format!(
++                "session projection {} cannot advance across missing seq {}",
++                quoted(def.id()),
++                seq,
++            )));
+         }
++        let next = def.apply(&cell.state, event);
++        if next != cell.state {
++            cell.views[0] = cell.views[1].take();
++            cell.views[1] = None;
++        }
++        cell.state = next;
++        cell.observed_seq = seq as SessionSeqCursor;
++    }
++    if events.len() != expected_len {
++        return Err(ProjectionError(format!(
++            "session projection {} cannot advance across missing seq {}",
++            quoted(def.id()),
++            start + events.len() as u64,
++        )));
+     }
+     Ok(())
+ }
+@@ -1220,6 +1227,12 @@ pub struct ProjectionDefinition {
+     pub apply: Box<dyn Fn(&Value, &ProjectionEvent) -> Value + Send + Sync>,
+     /// Client view; absent for host-only units.
+     pub wire: Option<ProjectionWire>,
++    /// Validates persisted state before it seeds a fold. `None` is the legacy
++    /// total closure adapter; owner crates with a schema must supply it.
++    pub validate_state: Option<Box<dyn Fn(&Value) -> bool + Send + Sync>>,
++    /// Validates the wire payload before it leaves the host. `None` is the
++    /// legacy total closure adapter; client-visible owner crates must supply it.
++    pub validate_view: Option<Box<dyn Fn(&Value) -> bool + Send + Sync>>,
+     /// Non-negative persisted-cache invalidation version.
+     pub state_version: u64,
+ }
+@@ -1259,6 +1272,20 @@ impl SessionProjection for ClosureProjection {
+         (self.definition.apply)(state, event)
+     }
+ 
++    fn validate_state(&self, state: &Value) -> bool {
++        self.definition
++            .validate_state
++            .as_ref()
++            .is_none_or(|validate| validate(state))
++    }
++
++    fn validate_view(&self, view: &Value) -> bool {
++        self.definition
++            .validate_view
++            .as_ref()
++            .is_none_or(|validate| validate(view))
++    }
++
+     fn has_wire_view(&self) -> bool {
+         self.definition.wire.is_some()
+     }
+diff --git a/rust/crates/session/session-projection/src/units/u038a/tests.rs b/rust/crates/session/session-projection/src/units/u038a/tests.rs
+index 8bd3fe9e..6d3492d5 100644
+--- a/rust/crates/session/session-projection/src/units/u038a/tests.rs
++++ b/rust/crates/session/session-projection/src/units/u038a/tests.rs
+@@ -13,6 +13,8 @@ struct MemorySession {
+     header: Value,
+     inherited_event_count: SessionLogOffset,
+     events: StdMutex<Vec<ProjectionEvent>>,
++    snapshot_calls: StdMutex<Vec<(u64, u64)>>,
++    event_at_calls: StdMutex<Vec<u64>>,
+ }
+ 
+ impl MemorySession {
+@@ -22,6 +24,8 @@ impl MemorySession {
+             header: json!({ "version": 7, "id": key, "createdAt": 0, "isSeeded": false }),
+             inherited_event_count: 0,
+             events: StdMutex::new(Vec::new()),
++            snapshot_calls: StdMutex::new(Vec::new()),
++            event_at_calls: StdMutex::new(Vec::new()),
+         }
+     }
+ 
+@@ -57,6 +61,7 @@ impl SessionView for MemorySession {
+         self.events.lock().unwrap().len() as u64
+     }
+     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
++        self.event_at_calls.lock().unwrap().push(seq);
+         self.events.lock().unwrap().get(seq as usize).cloned()
+     }
+     fn snapshot_events(
+@@ -64,6 +69,7 @@ impl SessionView for MemorySession {
+         start: SessionLogOffset,
+         end: SessionLogOffset,
+     ) -> Vec<ProjectionEvent> {
++        self.snapshot_calls.lock().unwrap().push((start, end));
+         let events = self.events.lock().unwrap();
+         events[start as usize..end.min(events.len() as u64) as usize].to_vec()
+     }
+@@ -230,6 +236,29 @@ fn builds_the_cell_lazily_from_the_full_log_for_a_unit_registered_after_events_f
+     assert_eq!(snapshot.values["test/marks"], json!({ "marks": ["early"] }));
+ }
+ 
++#[test]
++fn catch_up_uses_one_bounded_snapshot_read_instead_of_per_event_suffix_reads() {
++    let registry = registry();
++    let _handle = registry.register(Arc::new(CountUnit)).unwrap();
++    let session = MemorySession::new("s1");
++    registry.notify_session_created(&session);
++    session.push("turn/start", json!({}));
++    session.push("assistant/message", json!({}));
++    session.push("turn/end", json!({}));
++
++    let state = registry.state_of(&session, "test/count").unwrap().unwrap();
++    assert_eq!(state, json!(3));
++    assert_eq!(
++        session.snapshot_calls.lock().unwrap().as_slice(),
++        &[(0, 3)],
++        "one three-event suffix must be read as one bounded snapshot"
++    );
++    assert!(
++        session.event_at_calls.lock().unwrap().is_empty(),
++        "catch-up must not amplify each event into a fresh suffix read"
++    );
++}
++
+ #[test]
+ fn serves_init_derived_state_and_asofseq_minus_one_for_an_empty_log() {
+     let registry = registry();

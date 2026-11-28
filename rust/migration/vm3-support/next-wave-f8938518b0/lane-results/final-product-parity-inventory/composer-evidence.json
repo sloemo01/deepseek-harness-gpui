@@ -1,0 +1,48 @@
+{
+  "schema": "dsh.vm3.wave6.final-product-parity-inventory.v1",
+  "baseline": {
+    "canonical_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "central_checkout": "/Users/devin/dsh-main-f893",
+    "central_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "lane": {
+    "branch": "vm3rem6/final-product-parity-inventory",
+    "commit": "6978194f41c8be53181e6353f8de0d1c897056f3",
+    "pr_opened": false,
+    "pushed": false,
+    "worktree": "/Users/devin/dsh6-lane-final-product-parity-inventory"
+  },
+  "composer_evidence": {
+    "backend_error_code": "session/agent-unavailable",
+    "backend_source": [
+      {
+        "line": 1149,
+        "match": "session/agent-unavailable",
+        "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+        "text": "\"session/agent-unavailable\","
+      },
+      {
+        "line": 772,
+        "match": "no agent runtime activates",
+        "path": "/Users/devin/dsh-main-f893/rust/apps/web/src/backend.rs",
+        "text": "/// of the oracle's attached-session list, since no agent runtime activates"
+      }
+    ],
+    "branch_unit_validation_not_central": "vm3rem3/composer-cancellation-queue-steer validated cancellation/queue/steering/max-tokens semantics in isolated unit tests, but that branch tip is not an ancestor of central; central later received independent vm4 composer changes, so those old unit results are not a product acceptance substitute.",
+    "conclusion": "Composer UI accepts text, but end-to-end product prompt execution is blocked before any production agent-loop/model adapter. This is the primary composer parity blocker.",
+    "exact_visible_error": "Host session is not connected",
+    "send_attempt_proof": {
+      "note": "shows exact blocking text Host session is not connected",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/final-product-parity-inventory/screenshots/rust-transcript-attempt-1440x900.png",
+      "sha256": "58f545218e05ef421cd65971273182b84b599aed9a528ce0c0fcfe39c1d58839",
+      "surface": "rust composer send attempt"
+    },
+    "typed_input_proof": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/final-product-parity-inventory/screenshots/rust-transcript-composer-filled-1440x900.png",
+      "sha256": "18d4f2c15532ea4945cff4a7fced3737831459625c9607cb0c720f4f8a04e8f8",
+      "surface": "rust composer filled"
+    }
+  }
+}

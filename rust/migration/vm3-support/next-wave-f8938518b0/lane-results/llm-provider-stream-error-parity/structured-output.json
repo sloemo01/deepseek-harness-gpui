@@ -1,0 +1,33 @@
+{
+  "summary": "Verified oracle/current Rust LLM streaming, retry, cancellation, usage, lifecycle, and registration surfaces. Confirmed and fixed isolated retry conversion and validation-coverage defects in the required isolated branch/worktree. The rewrite now uses canonical u085b policy/failure types, exact array-shaped canonical policy keys with sorted retryable codes, exact discriminated llm/retry and llm/retry-started wire payloads, fractional delay semantics, exact accepted provider retry-after propagation, and oracle provider-delay fallback behavior. Backend parity validation now compares full retry payloads including canonical policyKey. Broader live DeepSeek adapter lifecycle/error/cancellation mismatch remains confirmed but was not implemented because it overlaps vm4 backend implementation ownership. No central/oracle/canonical checkout was edited; no push/PR; cargo target was deleted.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/llm-provider-stream-error-parity",
+  "status": "completed-isolated-fixes; broader-deepseek-adapter-gap-escalated",
+  "defects_confirmed": [
+    "retry-policy-key-shape: oracle /Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/index.ts:67 uses array keys with sorted retryable codes; base Rust emitted object keys unsorted",
+    "retry-event-wire-shape: oracle /Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/types.ts:16,43 requires retryId/turn/step/provider/mode/policyKey/retry/delayMs/failure and compact retry-started facts; base Rust carried provider/model/provider_delay_ms instead",
+    "retry-delay-semantics: oracle /Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/index.ts:60,225-241 preserves fractional delays, exact in-bound provider retry-after in both modes, and local backoff fallback for excessive provider retry-after only in always mode; base Rust rounded/clamped/ignored these cases",
+    "retry-validation-coverage-gap: base /Users/devin/dsh-main-f893/rust/migration/validation/tests/fixtures.rs checked only retryId/turn/step/retry equality and did not enforce provider/mode/policyKey/delay/failure payload parity",
+    "live-deepseek-adapter-lifecycle-gap: /Users/devin/dsh-main-f893/rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs:1399-1450 uses simplified status mapping and observes cancellation only when byte-stream items arrive, unlike the oracle adapter watchdog/request/providerError pipeline"
+  ],
+  "fixes_made": [
+    "rewrote /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/crates/llm/llm-retry/src/units/u089a/mod.rs as an oracle-exact pure retry timing/event conversion using canonical u085b types",
+    "updated /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/fixtures/backend.v1.json to require exact llm/retry and llm/retry-started payloads including canonical policyKey",
+    "extended /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/src/lib.rs recorded-probe schema validation for retry payload fields",
+    "extended /Users/devin/dsh6-lane-llm-provider-stream-error-parity/rust/migration/validation/tests/fixtures.rs to project full retry event payloads into parity comparison"
+  ],
+  "branch": "vm3rem6/llm-provider-stream-error-parity",
+  "commit": "587e6e5c7e852591a65baaf659eee31d957c3a5f",
+  "validation": [
+    "PASS cargo validation harness: 5 passed, 0 failed; log validation-cargo-test-final.log",
+    "PASS cargo test -p dsh-llm-llm-retry --lib: 4 passed, 0 failed; log llm-retry-cargo-test-final.log",
+    "PASS git diff --check before commit",
+    "PASS parity-report.json parses as JSON",
+    "PASS /tmp/dsh6-llm-provider-stream-error-parity-target deleted after validation",
+    "PASS isolated worktree clean after commit"
+  ],
+  "blockers": [
+    "live DeepSeek adapter lifecycle/error/cancellation mismatch is confirmed but intentionally not fixed in this lane because user instructions prohibit duplicating vm4 backend implementation",
+    "PPM-001/PPM-003 do not occur literally in either checkout; verification therefore used the explicitly assigned provider/stream/error/cancellation/usage/registration surfaces",
+    "initial targeted DeepSeek cargo test hit shared-VM disk exhaustion; preserved in deepseek-cargo-test-baseline.log"
+  ]
+}

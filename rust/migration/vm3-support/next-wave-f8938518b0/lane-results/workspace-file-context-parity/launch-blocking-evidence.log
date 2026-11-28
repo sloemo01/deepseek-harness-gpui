@@ -1,0 +1,14 @@
+artifact=workspace-file-context-parity visual launch evidence
+commit_worktree=/Users/devin/dsh6-lane-workspace-file-context-parity
+oracle_checkout=/Users/devin/repos/deepseek-harness
+rust_binary_candidates:
+ls: /tmp/dsh6-workspace-file-context-parity-target/debug/dsh-gpui: No such file or directory
+ls: /Users/devin/dsh-main-f893/rust/target/debug/dsh-gpui: No such file or directory
+ls: /Users/devin/dsh6-lane-workspace-file-context-parity/rust/target/debug/dsh-gpui: No such file or directory
+disk:
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   123Gi   102Gi   652Mi   100%    4.4M  6.7M   40%   /System/Volumes/Data
+/dev/disk4s5   123Gi   102Gi   652Mi   100%    4.4M  6.7M   40%   /System/Volumes/Data
+target_size:
+234M	/tmp/dsh6-workspace-file-context-parity-target
+blocking_note=No prebuilt dsh-gpui binary exists in the central baseline, lane worktree, or lane target; a cargo check/test including dsh-client-ui-sidebar-files previously exhausted shared disk while compiling GPUI transitive dependencies (av-scenechange archive: No space left on device). Screenshots/recordings therefore could not be launched honestly in this lane.
