@@ -21,6 +21,7 @@ dsh-core-agent-default-model = { path = "../../core/agent-default-model" }
 dsh-core-agent = { path = "../../core/agent" }
 dsh-core-agent-loop = { path = "../../core/agent-loop" }
 dsh-core-session = { path = "../../core/session" }
+dsh-core-scope = { path = "../../core/scope" }
 dsh-core-system-prompt = { path = "../../core/system-prompt" }
 dsh-core-tools = { path = "../../core/tools" }
 dsh-jobs-jobs-local = { path = "../../jobs/jobs-local" }
