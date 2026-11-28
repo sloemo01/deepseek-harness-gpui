@@ -58,7 +58,9 @@ use dsh_client_ui_open_in_app::units::u169a::{
         OpenTargetSpec, Report, toast::OpenInAppToast,
     },
 };
-use dsh_client_ui_permission_presets::units::u147b::copy as permission_copy;
+use dsh_client_ui_permission_presets::units::u147b::{
+    self as permission_presets, copy as permission_copy,
+};
 use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
 use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
 use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
@@ -800,6 +802,131 @@ pub(crate) async fn host_rpc_typed(
     }
 }
 
+fn parse_permission_catalog(value: &Value) -> Option<permission_presets::Catalog> {
+    let parse_rows = |key: &str| -> Option<Vec<permission_presets::Preset>> {
+        let rows = value.get(key)?.as_array()?;
+        if rows.len() > 64 {
+            return None;
+        }
+        let mut presets = Vec::with_capacity(rows.len());
+        for row in rows {
+            let preset_value = row.get("value")?.as_str()?;
+            let name = row
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(preset_value);
+            let description = row
+                .get("description")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            if preset_value.len() > 512
+                || name.len() > 4096
+                || description.as_ref().is_some_and(|text| text.len() > 8192)
+            {
+                return None;
+            }
+            presets.push(permission_presets::Preset {
+                value: preset_value.to_owned(),
+                name: name.to_owned(),
+                description,
+            });
+        }
+        Some(presets)
+    };
+    Some(permission_presets::Catalog {
+        session_options: parse_rows("options")?,
+        default_options: parse_rows("defaultOptions")?,
+        default_preset: value.get("defaultPreset")?.as_str()?.to_owned(),
+    })
+}
+
+fn json_capped_string(value: Option<&Value>, max: usize) -> Option<String> {
+    value
+        .and_then(Value::as_str)
+        .filter(|text| text.len() <= max)
+        .map(str::to_owned)
+}
+
+fn model_selection_from_projection(
+    value: Option<Value>,
+) -> Option<(String, String, Option<String>)> {
+    let next = value?.get("next")?.clone();
+    if next.is_null() {
+        return None;
+    }
+    Some((
+        json_capped_string(next.get("provider"), 512)?,
+        json_capped_string(next.get("model"), 512)?,
+        json_capped_string(next.get("reasoningEffort"), 256),
+    ))
+}
+
+fn model_catalog_selection(catalog: &Value) -> Option<(String, String, Option<String>)> {
+    let default = catalog.get("default")?;
+    Some((
+        json_capped_string(default.get("provider"), 512)?,
+        json_capped_string(default.get("model"), 512)?,
+        json_capped_string(default.get("reasoningEffort"), 256),
+    ))
+}
+
+fn model_display(catalog: Option<&Value>, selection: &(String, String, Option<String>)) -> String {
+    let mut name = selection.1.clone();
+    let mut effort = selection.2.clone();
+    if let Some(catalog) = catalog {
+        for group in catalog
+            .get("groups")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(64)
+        {
+            if group.get("id").and_then(Value::as_str) != Some(selection.0.as_str()) {
+                continue;
+            }
+            for model in group
+                .get("models")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .take(256)
+            {
+                if model.get("id").and_then(Value::as_str) != Some(selection.1.as_str()) {
+                    continue;
+                }
+                if let Some(display) = model.get("name").and_then(Value::as_str) {
+                    name = display.to_owned();
+                }
+                let reasoning = model.get("reasoning");
+                let effort_id = selection.2.clone().or_else(|| {
+                    reasoning
+                        .and_then(|value| value.get("defaultEffort"))
+                        .and_then(Value::as_str)
+                        .map(str::to_owned)
+                });
+                if let Some(effort_id) = effort_id {
+                    let effort_name = reasoning
+                        .and_then(|value| value.get("efforts"))
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .find(|effort| {
+                            effort.get("id").and_then(Value::as_str) == Some(effort_id.as_str())
+                        })
+                        .and_then(|effort| effort.get("name"))
+                        .and_then(Value::as_str)
+                        .unwrap_or(&effort_id);
+                    effort = Some(effort_name.to_owned());
+                }
+            }
+        }
+    }
+    match effort {
+        Some(effort) if !effort.is_empty() => format!("{name} {effort}"),
+        _ => name,
+    }
+}
+
 struct FileOperationState {
     kind: FileOperationKind,
     target: String,
@@ -834,6 +961,17 @@ struct HarnessShell {
     agent_preset_section_controller: AgentPresetSectionController,
     agent_preset_section: Entity<AgentPresetSectionView>,
     agent_preset_form: AgentPresetSnapshotStore<PresetFormSnapshot>,
+    agent_preset_menu_open: bool,
+    agent_preset_choice: Option<String>,
+    permission_picker: Entity<permission_presets::Picker>,
+    permission_catalog: Option<permission_presets::Catalog>,
+    permission_catalog_requested: bool,
+    model_menu_open: bool,
+    model_catalog: Option<Value>,
+    model_catalog_requested: bool,
+    model_choice: Option<(String, String, Option<String>)>,
+    model_select_pending: bool,
+    composer_catalogs_requested: bool,
     _agent_preset_section_observation:
         dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
     plugin_bundles: Option<Value>,
@@ -1006,6 +1144,20 @@ impl HarnessShell {
             });
         });
         let locale = cx.global::<Catalog>().locale();
+        let permission_picker = cx.new(|cx| {
+            permission_presets::Picker::new(
+                permission_presets::Surface::Session {
+                    current: "workspace-write".into(),
+                    locked: false,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+            this.submit_permission_mutation(mutation.clone(), cx);
+        });
 
         let agent_preset_remote = NativeAgentPresetsRemote::new(host_bridge.clone());
         let agent_preset_settings = NativeSettingsUpdateRemote::new(host_bridge.clone());
@@ -1207,6 +1359,17 @@ impl HarnessShell {
             agent_preset_section_controller,
             agent_preset_section,
             agent_preset_form,
+            agent_preset_menu_open: false,
+            agent_preset_choice: None,
+            permission_picker,
+            permission_catalog: None,
+            permission_catalog_requested: false,
+            model_menu_open: false,
+            model_catalog: None,
+            model_catalog_requested: false,
+            model_choice: None,
+            model_select_pending: false,
+            composer_catalogs_requested: false,
             _agent_preset_section_observation: agent_preset_section_observation,
             plugin_bundles: None,
             connection_indicator: Some(ConnectionIndicatorState::Connecting),
@@ -1296,6 +1459,7 @@ impl HarnessShell {
                 terminal_shutdown,
                 files_events,
                 document_events,
+                permission_events,
             ],
         };
         this.refresh_workspace(cx);
@@ -1362,6 +1526,132 @@ impl HarnessShell {
 
     fn wire_json_allowed(value: &Value) -> bool {
         Self::wire_json_within_budget(value, &mut 0, &mut 0)
+    }
+
+    fn ensure_composer_catalogs(&mut self, cx: &mut Context<Self>) {
+        if self.composer_catalogs_requested || self.runtime.read(cx).active_session_id.is_none() {
+            return;
+        }
+        self.composer_catalogs_requested = true;
+        if self.permission_catalog.is_none() && !self.permission_catalog_requested {
+            self.permission_catalog_requested = true;
+            self.host_bridge.spawn_rpc(
+                "permissionPresets/catalog",
+                Vec::new(),
+                self.host_events.clone(),
+            );
+        }
+        if self.model_catalog.is_none() && !self.model_catalog_requested {
+            self.model_catalog_requested = true;
+            self.host_bridge.spawn_rpc(
+                "session/modelCatalog",
+                Vec::new(),
+                self.host_events.clone(),
+            );
+        }
+        if self.agent_presets.is_none() {
+            self.host_bridge
+                .spawn_rpc("agentPresets/list", Vec::new(), self.host_events.clone());
+        }
+    }
+
+    fn current_permission(&self, cx: &App) -> Option<String> {
+        let runtime = self.runtime.read(cx);
+        let session = runtime.session.as_ref()?;
+        session
+            .projections
+            .get("permissions")
+            .and_then(|value| json_capped_string(value.get("currentValue"), 512))
+    }
+
+    fn current_model_selection(&self, cx: &App) -> Option<(String, String, Option<String>)> {
+        let runtime = self.runtime.read(cx);
+        let projected = runtime
+            .session
+            .as_ref()
+            .and_then(|session| session.projections.get("modelSelection"));
+        model_selection_from_projection(projected)
+            .or_else(|| self.model_choice.clone())
+            .or_else(|| {
+                self.model_catalog
+                    .as_ref()
+                    .and_then(model_catalog_selection)
+            })
+    }
+
+    fn sync_permission_picker(&mut self, cx: &mut Context<Self>) {
+        let Some(current) = self.current_permission(cx) else {
+            return;
+        };
+        let locale = cx.global::<Catalog>().locale();
+        let catalog = self.permission_catalog.clone();
+        self.permission_picker.update(cx, |picker, cx| {
+            picker.project(
+                catalog,
+                permission_presets::Surface::Session {
+                    current,
+                    locked: false,
+                    compact: false,
+                },
+                locale,
+                cx,
+            );
+        });
+    }
+
+    fn submit_permission_mutation(
+        &mut self,
+        mutation: permission_presets::Mutation,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        let picker = self.permission_picker.clone();
+        cx.spawn(async move |this, cx| {
+            let result = session
+                .command(format!("/permission {}", mutation.preset))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                picker.update(cx, |picker, cx| {
+                    picker.settle(&mutation, cx);
+                });
+                if let Err(error) = result {
+                    this.runtime.update(cx, |runtime, cx| {
+                        runtime.error = Some(format!(
+                            "permission switch failed: {}: {}",
+                            error.code, error.message
+                        ));
+                        cx.notify();
+                    });
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn select_model(&mut self, provider: String, model: String, cx: &mut Context<Self>) {
+        if self.model_select_pending {
+            return;
+        }
+        self.model_menu_open = false;
+        self.model_select_pending = true;
+        let effort = self
+            .current_model_selection(cx)
+            .and_then(|(_, _, effort)| effort);
+        self.model_choice = Some((provider.clone(), model.clone(), effort.clone()));
+        self.host_bridge.spawn_rpc(
+            "session/selectModel",
+            vec![json!({
+                "sessionId": self.runtime.read(cx).active_session_id.as_ref().map(|id| id.as_str()),
+                "provider": provider,
+                "model": model,
+                "reasoningEffort": effort,
+            })],
+            self.host_events.clone(),
+        );
+        cx.notify();
     }
 
     fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
@@ -1446,6 +1736,34 @@ impl HarnessShell {
                     }),
                     cx,
                 );
+            }
+            "permissionPresets/catalog" => {
+                self.permission_catalog_requested = false;
+                if let Ok(value) = event.result {
+                    if Self::wire_json_allowed(&value) {
+                        self.permission_catalog = parse_permission_catalog(&value);
+                        self.sync_permission_picker(cx);
+                    } else {
+                        self.permission_catalog = None;
+                    }
+                }
+            }
+            "session/modelCatalog" => {
+                self.model_catalog_requested = false;
+                if let Ok(value) = event.result
+                    && Self::wire_json_allowed(&value)
+                {
+                    self.model_catalog = Some(value);
+                }
+            }
+            "session/selectModel" => {
+                self.model_select_pending = false;
+                if let Err(error) = event.result {
+                    self.runtime.update(cx, |runtime, cx| {
+                        runtime.error = Some(format!("model switch failed: {error}"));
+                        cx.notify();
+                    });
+                }
             }
             "agentPresets/list" => {
                 if let Ok(value) = event.result {
@@ -5458,6 +5776,338 @@ impl HarnessShell {
             )
     }
 
+    fn agent_preset_control(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let p = cx.theme().palette;
+        let locale = cx.global::<Catalog>().locale();
+        let copy = AgentPresetCopy::new(locale);
+        let Some(roster) = self.agent_presets.as_ref() else {
+            return div().into_any_element();
+        };
+        let presets = roster
+            .get("presets")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if presets.is_empty() {
+            return div().into_any_element();
+        }
+        let selected_id = self
+            .agent_preset_choice
+            .clone()
+            .or_else(|| {
+                presets
+                    .iter()
+                    .find(|preset| {
+                        preset
+                            .get("isDefault")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false)
+                    })
+                    .and_then(|preset| json_capped_string(preset.get("id"), 512))
+            })
+            .or_else(|| json_capped_string(presets[0].get("id"), 512))
+            .unwrap_or_else(|| "standard".to_owned());
+        let selected = presets
+            .iter()
+            .find(|preset| preset.get("id").and_then(Value::as_str) == Some(selected_id.as_str()));
+        let display = selected
+            .map(|preset| {
+                dsh_client_ui_agent_preset::units::u154a::preset_display_text(
+                    preset.get("id").and_then(Value::as_str).unwrap_or_default(),
+                    preset.get("name").and_then(Value::as_str),
+                    preset.get("description").and_then(Value::as_str),
+                    &copy,
+                )
+            })
+            .unwrap_or_else(
+                || dsh_client_ui_agent_preset::units::u154a::PresetDisplayText {
+                    name: selected_id.clone(),
+                    description: None,
+                },
+            );
+        let open = self.agent_preset_menu_open;
+        let trigger = div()
+            .id("agent-preset-trigger")
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .min_w_0()
+            .max_w(px(240.0))
+            .min_h(px(28.0))
+            .px(px(8.0))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(p.alias_label_primary)
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.agent_preset_menu_open = !this.agent_preset_menu_open;
+                this.model_menu_open = false;
+                cx.notify();
+            }))
+            .child(
+                icon("agent-preset-outline")
+                    .size(16.0)
+                    .color(p.alias_label_primary),
+            )
+            .child(truncated(display.name.clone()))
+            .child(
+                icon("chevron-down-outline")
+                    .size(12.0)
+                    .color(p.alias_label_tertiary),
+            );
+        if !open {
+            return div()
+                .relative()
+                .flex_none()
+                .child(trigger)
+                .into_any_element();
+        }
+        let mut rows = Vec::new();
+        for preset in presets.iter().take(24) {
+            let Some(id) = json_capped_string(preset.get("id"), 512) else {
+                continue;
+            };
+            let text = dsh_client_ui_agent_preset::units::u154a::preset_display_text(
+                &id,
+                preset.get("name").and_then(Value::as_str),
+                preset.get("description").and_then(Value::as_str),
+                &copy,
+            );
+            let active = id == selected_id;
+            let description = text.description.clone();
+            let pick_id = id.clone();
+            rows.push(
+                div()
+                    .id(SharedString::from(format!("agent-preset-option-{id}")))
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .w_full()
+                    .px(px(10.0))
+                    .py(px(8.0))
+                    .rounded(px(radius::SM))
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.agent_preset_choice = Some(pick_id.clone());
+                        this.agent_preset_menu_open = false;
+                        if let Some(session_id) = this.runtime.read(cx).active_session_id.clone() {
+                            this.host_bridge.spawn_rpc(
+                                "agentPresets/select",
+                                vec![json!(session_id.as_str()), json!(pick_id)],
+                                this.host_events.clone(),
+                            );
+                        }
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .child(div().flex_1().child(truncated(text.name)))
+                            .when(active, |row| {
+                                row.child(
+                                    icon("check-outline")
+                                        .size(14.0)
+                                        .color(p.alias_brand_primary),
+                                )
+                            }),
+                    )
+                    .when_some(description, |row, description| {
+                        row.child(
+                            truncated(description)
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
+                                .text_color(p.alias_label_tertiary),
+                        )
+                    })
+                    .into_any_element(),
+            );
+        }
+        div()
+            .relative()
+            .flex_none()
+            .child(trigger)
+            .child(
+                div()
+                    .absolute()
+                    .top(px(32.0))
+                    .left(px(0.0))
+                    .w(px(280.0))
+                    .max_h(px(360.0))
+                    .overflow_hidden()
+                    .rounded(px(radius::MD))
+                    .border(px(1.0))
+                    .border_color(p.alias_border_l1)
+                    .bg(p.alias_bg_layer_1)
+                    .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+                    .p(px(4.0))
+                    .children(rows),
+            )
+            .into_any_element()
+    }
+
+    fn model_control(&self, column: f32, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let p = cx.theme().palette;
+        let Some(selection) = self.current_model_selection(cx) else {
+            return div().into_any_element();
+        };
+        let label = model_display(self.model_catalog.as_ref(), &selection);
+        let open = self.model_menu_open;
+        let narrow = column < 760.0;
+        let trigger = div()
+            .id("model-select-trigger")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(4.0))
+            .h(px(28.0))
+            .max_w(px(if narrow { 140.0 } else { 220.0 }))
+            .pl(px(8.0))
+            .pr(px(6.0))
+            .rounded(px(radius::SM))
+            .cursor_pointer()
+            .text_color(p.alias_label_secondary)
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .font_weight(FontWeight::MEDIUM)
+            .whitespace_nowrap()
+            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model_menu_open = !this.model_menu_open;
+                this.agent_preset_menu_open = false;
+                cx.notify();
+            }))
+            .child(truncated(label))
+            .child(
+                icon("chevron-down-outline")
+                    .size(12.0)
+                    .color(p.alias_label_tertiary),
+            );
+        if !open {
+            return div()
+                .relative()
+                .flex_none()
+                .child(trigger)
+                .into_any_element();
+        }
+        let Some(catalog) = self.model_catalog.clone() else {
+            return div()
+                .relative()
+                .flex_none()
+                .child(trigger)
+                .into_any_element();
+        };
+        let mut rows: Vec<gpui::AnyElement> = Vec::new();
+        let mut emitted_models = 0usize;
+        for group in catalog
+            .get("groups")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(16)
+        {
+            let provider = group.get("id").and_then(Value::as_str).unwrap_or_default();
+            if provider.is_empty() || provider.len() > 512 {
+                continue;
+            }
+            let provider_name = group
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or(provider)
+                .to_owned();
+            rows.push(
+                div()
+                    .px(px(10.0))
+                    .pt(px(8.0))
+                    .pb(px(3.0))
+                    .text_size(px(11.0))
+                    .line_height(px(16.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_tertiary)
+                    .child(provider_name)
+                    .into_any_element(),
+            );
+            for model in group
+                .get("models")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .take(24)
+            {
+                if emitted_models >= 128 {
+                    break;
+                }
+                let Some(model_id) = json_capped_string(model.get("id"), 512) else {
+                    continue;
+                };
+                emitted_models += 1;
+                let name = model
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or(&model_id)
+                    .to_owned();
+                let active = provider == selection.0 && model_id == selection.1;
+                let pick_provider = provider.to_owned();
+                let pick_model = model_id.clone();
+                rows.push(
+                    div()
+                        .id(SharedString::from(format!(
+                            "model-option-{}-{model_id}",
+                            provider.replace('/', "-")
+                        )))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .w_full()
+                        .px(px(10.0))
+                        .py(px(7.0))
+                        .rounded(px(radius::SM))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.select_model(pick_provider.clone(), pick_model.clone(), cx);
+                        }))
+                        .child(div().flex_1().child(truncated(name)))
+                        .when(active, |row| {
+                            row.child(
+                                icon("check-outline")
+                                    .size(14.0)
+                                    .color(p.alias_brand_primary),
+                            )
+                        })
+                        .into_any_element(),
+                );
+            }
+        }
+        div()
+            .relative()
+            .flex_none()
+            .child(trigger)
+            .child(
+                div()
+                    .absolute()
+                    .bottom(px(32.0))
+                    .right(px(0.0))
+                    .w(px(300.0))
+                    .max_h(px(420.0))
+                    .overflow_hidden()
+                    .rounded(px(radius::MD))
+                    .border(px(1.0))
+                    .border_color(p.alias_border_l1)
+                    .bg(p.alias_bg_layer_1)
+                    .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+                    .p(px(4.0))
+                    .children(rows),
+            )
+            .into_any_element()
+    }
+
     fn composer(
         &self,
         hero: bool,
@@ -5471,6 +6121,7 @@ impl HarnessShell {
         let family = theme.typography.text_family.clone();
         let shadow = theme.elevation_soft(p.alias_border_l2);
         let empty = self.composer.read(cx).draft().text().is_empty();
+        let session_present = self.runtime.read(cx).active_session_id.is_some();
         let input = div()
             .relative()
             .min_h(px(if hero {
@@ -5538,13 +6189,33 @@ impl HarnessShell {
                     .pt(px(cm::ROW_PADDING.0))
                     .px(px(cm::ROW_PADDING.1))
                     .pb(px(cm::ROW_PADDING.2))
-                    .child(round(
-                        "composer-add",
-                        "plus-outline",
-                        p.specific_selector,
-                        p.alias_label_primary,
-                    ))
-                    .child(send),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(cm::ROW_GAP))
+                            .min_w_0()
+                            .child(round(
+                                "composer-add",
+                                "plus-outline",
+                                p.specific_selector,
+                                p.alias_label_primary,
+                            ))
+                            .when(session_present, |tools| {
+                                tools.child(self.permission_picker.clone())
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(cm::ROW_GAP))
+                            .when(session_present, |trailing| {
+                                trailing.child(self.model_control(column, cx))
+                            })
+                            .child(send),
+                    ),
             );
         div()
             .flex()
@@ -5737,6 +6408,9 @@ impl HarnessShell {
                                 .pl(px(20.0))
                                 .pr(px(16.0))
                                 .child(workspace_chip)
+                                .when(session_present, |row| {
+                                    row.child(self.agent_preset_control(cx))
+                                })
                                 .when_some(self.workspace_picker.clone(), |row, picker| {
                                     row.child(
                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
@@ -5901,6 +6575,10 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
+        if session_present {
+            self.ensure_composer_catalogs(cx);
+            self.sync_permission_picker(cx);
+        }
         let right_sidebar_width = {
             let controller = &self.right_sidebar.read(cx).controller;
             if session_present && controller.is_expanded() {
