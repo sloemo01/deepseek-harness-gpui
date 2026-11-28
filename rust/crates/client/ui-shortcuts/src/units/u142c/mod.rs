@@ -11,6 +11,7 @@ mod search;
 mod view;
 
 pub use capture::{Capture, KeyIdentity, KeyResolver, gpui_key_identity};
+pub use copy::message as shortcut_copy;
 pub use feedback::{
     ConfigState, ConfigStatus, ReadError, Runtime, SaveResult, shortcut_failure,
     shortcut_read_failure,

@@ -254,6 +254,11 @@ impl FontSettingsGroup {
         cx.notify();
     }
 
+    pub fn sync(&mut self, cx: &mut Context<Self>) {
+        self.sync_inputs(cx);
+        cx.notify();
+    }
+
     fn sync_inputs(&mut self, cx: &mut Context<Self>) {
         let snapshot = self.runtime.snapshot();
         if snapshot.revision == self.synced_revision {
