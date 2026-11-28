@@ -69,7 +69,8 @@ use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement, AttemptId};
 use dsh_core_session::units::u023a::SessionEventInput;
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022a::{ToolRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, HarnessError, define_tool};
 use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_host_directory_picker_auto::units::u005b::{
     DirectoryPickerBackendKind, resolve_directory_picker_backend, sample_host_facts,
@@ -1135,6 +1136,230 @@ fn bridged_browse_cancellation(
     (local, bridge)
 }
 
+/// Oracle-faithful foreground `bash` tool surface used by the native browser
+/// command plane while the legacy JavaScript compatibility lane is migrated.
+/// It executes through the real shell and preserves the oracle's model-visible
+/// output markers for foreground completion and timeout.
+fn bash_result_text(value: &Value) -> String {
+    let stream = |key: &str| {
+        value
+            .get(key)
+            .and_then(|stream| stream.get("text"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let mut body = stream("stdout");
+    let stderr = stream("stderr");
+    if !stderr.is_empty() {
+        if !body.is_empty() && !body.ends_with('\n') {
+            body.push('\n');
+        }
+        body.push_str("[stderr]\n");
+        body.push_str(&stderr);
+    }
+    if body.is_empty() {
+        body.push_str("(no output)");
+    }
+    let mut markers = Vec::new();
+    if value.get("timedOut").and_then(Value::as_bool) == Some(true) {
+        markers.push(format!(
+            "[timed out after {}ms]",
+            value
+                .get("timeoutMs")
+                .and_then(Value::as_f64)
+                .unwrap_or_default()
+        ));
+    }
+    if let Some(signal) = value.get("signal").and_then(Value::as_str) {
+        markers.push(format!("[killed by signal: {signal}]"));
+    } else if value.get("exitCode").and_then(Value::as_i64) != Some(0) {
+        markers.push(format!(
+            "[exit code: {}]",
+            value
+                .get("exitCode")
+                .and_then(Value::as_i64)
+                .unwrap_or_default()
+        ));
+    }
+    if markers.is_empty() {
+        return body;
+    }
+    if !body.ends_with('\n') {
+        body.push('\n');
+    }
+    body + &markers.join("\n")
+}
+
+struct BashTempFiles {
+    script: PathBuf,
+    stdout: PathBuf,
+    stderr: PathBuf,
+}
+
+impl BashTempFiles {
+    fn create() -> Result<(Self, std::fs::File, std::fs::File), HarnessError> {
+        let id = uuid::Uuid::new_v4();
+        let root = std::env::temp_dir();
+        let files = Self {
+            script: root.join(format!("dsh-bash-{id}.sh")),
+            stdout: root.join(format!("dsh-bash-{id}.stdout")),
+            stderr: root.join(format!("dsh-bash-{id}.stderr")),
+        };
+        let stdout = std::fs::File::create(&files.stdout).map_err(|error| {
+            HarnessError::type_error(format!("bash output file failed: {error}"))
+        })?;
+        let stderr = std::fs::File::create(&files.stderr).map_err(|error| {
+            HarnessError::type_error(format!("bash error file failed: {error}"))
+        })?;
+        Ok((files, stdout, stderr))
+    }
+
+    fn read_capped(path: &std::path::Path) -> (String, bool) {
+        const CAP: usize = 64 * 1024;
+        let bytes = std::fs::read(path).unwrap_or_default();
+        let truncated = bytes.len() > CAP;
+        (
+            String::from_utf8_lossy(&bytes[..bytes.len().min(CAP)]).into_owned(),
+            truncated,
+        )
+    }
+
+    fn stdout(&self) -> (String, bool) {
+        Self::read_capped(&self.stdout)
+    }
+    fn stderr(&self) -> (String, bool) {
+        Self::read_capped(&self.stderr)
+    }
+}
+
+impl Drop for BashTempFiles {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.script);
+        let _ = std::fs::remove_file(&self.stdout);
+        let _ = std::fs::remove_file(&self.stderr);
+    }
+}
+
+fn register_native_bash_tool(registry: &ToolRegistry) -> Result<ToolRegistration, String> {
+    let definition = define_tool(DefineToolOptions {
+        name: "bash".into(),
+        description: "Run a bash command in the shell and return its output.".into(),
+        parameters: json!({
+            "description": {"type":"string","required":true,"description":"Clear, concise description of what this command does in active voice, 5-10 words."},
+            "command": {"type":"string","required":true,"description":"The bash command to execute."},
+            "timeoutMs": {"type":"number","description":"Timeout in milliseconds."}
+        }),
+        output_schema: json!({"type":"object","additionalProperties":true}),
+        render: Arc::new(|_args, value| {
+            Ok(vec![ContentBlock::Text {
+                text: bash_result_text(value),
+                extra: Default::default(),
+            }])
+        }),
+        presentation_meta: None,
+        defer_loading: None,
+        timeout_ms: Some(120_000.0),
+        is_concurrency_safe: Some(Arc::new(|_| true)),
+        execute: Arc::new(|args, exec| {
+            Box::pin(async move {
+                let command = args
+                    .get("command")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| HarnessError::type_error("bash command must be a string"))?
+                    .to_owned();
+                let timeout_ms = args
+                    .get("timeoutMs")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(120_000.0)
+                    .max(1.0);
+                if exec.signal().aborted() {
+                    return Err(HarnessError::abort(
+                        "tool call aborted before dispatch",
+                        "ABORTED_BEFORE_DISPATCH",
+                    ));
+                }
+                let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
+                let (files, stdout_file, stderr_file) = BashTempFiles::create()?;
+                std::fs::write(&files.script, &command).map_err(|error| {
+                    HarnessError::type_error(format!("bash script file failed: {error}"))
+                })?;
+                let mut process = tokio::process::Command::new("/bin/bash");
+                process
+                    .arg(&files.script)
+                    .current_dir(&cwd)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::from(stdout_file))
+                    .stderr(std::process::Stdio::from(stderr_file))
+                    .kill_on_drop(true);
+                let child = process.spawn().map_err(|error| {
+                    HarnessError::named(
+                        "ShellExecutionError",
+                        format!("failed to spawn bash: {error}"),
+                        "SPAWN_FAILED",
+                    )
+                })?;
+                let wait = child.wait_with_output();
+                let output = match tokio::time::timeout(
+                    Duration::from_millis(timeout_ms as u64),
+                    wait,
+                )
+                .await
+                {
+                    Ok(Ok(output)) => output,
+                    Ok(Err(error)) => {
+                        return Err(HarnessError::named(
+                            "ShellExecutionError",
+                            format!("bash execution failed: {error}"),
+                            "EXECUTION_FAILED",
+                        ));
+                    }
+                    Err(_) => {
+                        return Ok(json!({
+                            "kind":"foreground",
+                            "cwd":cwd,
+                            "exitCode":null,
+                            "signal":null,
+                            "timedOut":true,
+                            "aborted":false,
+                            "timeoutMs":timeout_ms,
+                            "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                            "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                        }));
+                    }
+                };
+                let code = output.status.code();
+                #[cfg(unix)]
+                let signal = {
+                    use std::os::unix::process::ExitStatusExt;
+                    output.status.signal().map(|signal| signal.to_string())
+                };
+                #[cfg(not(unix))]
+                let signal: Option<String> = None;
+                Ok(json!({
+                    "kind":"foreground",
+                    "cwd":cwd,
+                    "exitCode":code,
+                    "signal":signal,
+                    "timedOut":false,
+                    "aborted":false,
+                    "timeoutMs":timeout_ms,
+                    "stdout":{"text":files.stdout().0,"truncated":files.stdout().1},
+                    "stderr":{"text":files.stderr().0,"truncated":files.stderr().1}
+                }))
+            })
+        }),
+        project_content: None,
+        finalize_content: None,
+        present_call: None,
+        present_result: None,
+    })
+    .map_err(|error| format!("native bash tool definition failed: {error}"))?;
+    registry
+        .register(Arc::new(definition))
+        .map_err(|error| format!("native bash tool registration failed: {error}"))
+}
+
 pub struct BrowserBackend {
     workspace: WorkspaceRegistry,
     persistence: JsonlSessionPersistence,
@@ -1163,6 +1388,7 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+    _builtin_tool_registrations: Vec<ToolRegistration>,
 }
 
 fn truncate_code_points(text: &str, limit: usize) -> String {
@@ -1356,6 +1582,8 @@ impl BrowserBackend {
             credentials.provider.clone(),
         ));
         let attachments = crate::command_plane::open_attachment_store(state_root);
+        let tool_registry = Arc::new(ToolRegistry::new());
+        let bash_registration = register_native_bash_tool(&tool_registry)?;
         let (services, shared) = crate::command_plane::command_plane_services(
             workspace.clone(),
             projections.clone(),
@@ -1364,7 +1592,7 @@ impl BrowserBackend {
             attachments,
             runtime.clone(),
             TurnCompositionServices::nvidia_nim_with_api_key_resolver(
-                Arc::new(ToolRegistry::new()),
+                tool_registry,
                 api_key_resolver,
             ),
             crate::command_plane::ComposedModelRoute {
@@ -1411,6 +1639,7 @@ impl BrowserBackend {
             credentials,
             home,
             cwd,
+            _builtin_tool_registrations: vec![bash_registration],
         });
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         Ok(backend)
@@ -4055,6 +4284,63 @@ mod tests {
             .expect("session id")
             .to_owned();
         (backend, session_id, root)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a real NVIDIA_NIM_API_KEY and network access"]
+    async fn nvidia_nim_bash_tool_turn_writes_durable_tool_events() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required"
+        );
+        let (backend, session_id, root) = backend_with_session().await;
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-bash-tool".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "Use the bash tool exactly once to run the command `printf vm4-tool-ok`. After the tool result returns, reply with only the exact output.".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend
+                .read_session(&session_id)
+                .await
+                .expect("read session");
+            let kinds = events
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(
+                    kinds.contains(&"tool/call"),
+                    "missing tool/call in {kinds:?}"
+                );
+                assert!(
+                    kinds.contains(&"tool/result"),
+                    "missing tool/result in {kinds:?}"
+                );
+                let result = events
+                    .iter()
+                    .find(|event| event.kind == "tool/result")
+                    .expect("tool result");
+                let rendered = serde_json::to_string(&result.data).expect("result json");
+                assert!(
+                    rendered.contains("vm4-tool-ok"),
+                    "tool output missing marker: {rendered}"
+                );
+                println!(
+                    "durable-tool-events-ok session={session_id} root={} kinds={kinds:?}",
+                    root.display()
+                );
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}");
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
     }
 
     fn remote_request(
