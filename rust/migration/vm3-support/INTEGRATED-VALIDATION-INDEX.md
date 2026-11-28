@@ -11,6 +11,7 @@ Output branch: `devin/vm3-support-output`.
 | `next-wave-2de7d16d3d/next-wave-routing.json` | 150-lane routing inventory split 38/37/38/37 across vm4 backend, vm5 product/web, vm3 validation/memory/parity, and primary integration/composer, with defect statuses and branch-relationship evidence. |
 | `next-wave-2de7d16d3d/lane-results/` | Results from the first 8 shared-VM verify-and-fix lanes. |
 | `next-wave-2de7d16d3d/verify-fix-summary.md` | Aggregated verify/fix evidence, pushed lane branches, residual parity gaps, and integration overlap risks. |
+| `next-wave-7e08ea26f5/README.md` | Wave 2 verify/fix routing from central `7e08ea26f5`: elapsed-time parity, stats projection wiring, memory validation, and disjoint parity lanes. |
 
 ## Fresh integrated-head audit — `fe4a6a311b`
 

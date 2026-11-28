@@ -1,0 +1,113 @@
+{
+  "schema": "dsh-vm3-wave2-routing-v1",
+  "baseline": "7e08ea26f5",
+  "workflowRun": "wfr-0e512ff174044526b9fe45c0802e05a8",
+  "createdAt": "2026-11-28",
+  "constraints": {
+    "sharedVmOnly": true,
+    "noFusion": true,
+    "noPRs": true,
+    "productionBranches": "vm3rem2/<lane>",
+    "artifactBranch": "devin/vm3-support-output",
+    "doNotIntegrateFirstWaveBranches": true
+  },
+  "firstWaveIntegrationOwnedByPrimary": [
+    "vm3rem/localization-key-asset-audit",
+    "vm3rem/memory-transcript-boundedness",
+    "vm3rem/settings-shell-behavior",
+    "vm3rem/terminal-controller-rendering",
+    "vm3rem/tool-schema-execution-parity",
+    "vm3rem/workspace-actions-search",
+    "vm3rem/stats-usage-surface"
+  ],
+  "lanes": [
+    {
+      "lane": "turn-elapsed-time-parity",
+      "defectIds": [
+        "UI-ELAPSED-001"
+      ],
+      "kind": "implementation+validation",
+      "objective": "priority 1 exact running/completed/stopped/failed elapsed-time parity",
+      "branch": "vm3rem2/turn-elapsed-time-parity",
+      "artifactDir": "lane-results/turn-elapsed-time-parity/"
+    },
+    {
+      "lane": "stats-projection-wiring",
+      "defectIds": [
+        "SP-001",
+        "SP-002",
+        "PS-004",
+        "SP-003",
+        "SP-004"
+      ],
+      "kind": "implementation+validation",
+      "objective": "priority 2 StatsPills/ContextMeter projection wiring",
+      "branch": "vm3rem2/stats-projection-wiring",
+      "artifactDir": "lane-results/stats-projection-wiring/"
+    },
+    {
+      "lane": "memory-budget-validation",
+      "defectIds": [
+        "PS-001",
+        "WTB-002"
+      ],
+      "kind": "validation+targeted-fix",
+      "objective": "priority 3 sub-150MiB base/light-use memory validation",
+      "branch": "vm3rem2/memory-budget-validation",
+      "artifactDir": "lane-results/memory-budget-validation/"
+    },
+    {
+      "lane": "shortcuts-editor-parity",
+      "defectIds": [
+        "SMP-010"
+      ],
+      "kind": "validation+fix",
+      "objective": "shortcuts editor oracle parity",
+      "branch": "vm3rem2/shortcuts-editor-parity",
+      "artifactDir": "lane-results/shortcuts-editor-parity/"
+    },
+    {
+      "lane": "models-settings-provider-catalog",
+      "defectIds": [
+        "SMP-005",
+        "PPM-009"
+      ],
+      "kind": "validation+fix",
+      "objective": "models settings/provider/catalog parity",
+      "branch": "vm3rem2/models-settings-provider-catalog",
+      "artifactDir": "lane-results/models-settings-provider-catalog/"
+    },
+    {
+      "lane": "preset-plugin-settings-parity",
+      "defectIds": [
+        "SMP-006",
+        "PPM-010",
+        "PPM-012"
+      ],
+      "kind": "validation+fix",
+      "objective": "agent preset and built-in plugin settings parity",
+      "branch": "vm3rem2/preset-plugin-settings-parity",
+      "artifactDir": "lane-results/preset-plugin-settings-parity/"
+    },
+    {
+      "lane": "onboarding-sequence-parity",
+      "defectIds": [
+        "SMP-003"
+      ],
+      "kind": "validation+fix",
+      "objective": "onboarding sequence parity",
+      "branch": "vm3rem2/onboarding-sequence-parity",
+      "artifactDir": "lane-results/onboarding-sequence-parity/"
+    },
+    {
+      "lane": "session-branching-fork-parity",
+      "defectIds": [
+        "WTB-001"
+      ],
+      "kind": "validation+fix",
+      "objective": "session branching/fork parity",
+      "branch": "vm3rem2/session-branching-fork-parity",
+      "artifactDir": "lane-results/session-branching-fork-parity/"
+    }
+  ]
+}
