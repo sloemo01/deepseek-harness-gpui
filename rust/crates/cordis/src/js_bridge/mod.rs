@@ -446,6 +446,88 @@ pub struct JsToolInvokeOutcome {
     pub concludes_turn: bool,
 }
 
+/// One `webServer.register`/`registerFallback` call captured from a JS plugin.
+///
+/// The route handler or resource closure stays live inside the bridge backend
+/// under `callback_id`; every serialized facet is the exact oracle route
+/// projection the worker observed. `kind` is the oracle route match kind
+/// (`exact` or `prefix`) or `fallback` for the fallback seat. `auth` is the
+/// static oracle policy; an omitted policy is the oracle default (`required`)
+/// and a function selector cannot cross the bridge, so the worker resolves it
+/// to `required` at capture time and that conservative projection is recorded
+/// here as `required`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebRouteCapture {
+    pub callback_id: String,
+    pub kind: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub auth: Option<String>,
+    /// True when the oracle registration was resource-shaped (Fetch
+    /// `Request`/`Response`); false when it was a raw node handler route, which
+    /// the worker adapts through its synthetic request/response plane.
+    pub resource_style: bool,
+}
+
+/// One HTTP request projected into the bridge backend for a captured route.
+///
+/// Mirrors the oracle's Fetch `Request` reconstruction: the URL is the request
+/// target resolved against the placeholder origin, headers repeat in wire
+/// order, and the body crosses as base64 because the transport is JSON.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebRouteRequest {
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_base64: Option<String>,
+}
+
+/// One HTTP response produced by a captured route inside the bridge backend.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebRouteResponse {
+    pub status: u16,
+    #[serde(default)]
+    pub status_text: Option<String>,
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    #[serde(default)]
+    pub body_base64: Option<String>,
+}
+
+/// Native mirror sink for captured JS web route registrations.
+///
+/// Implemented by the canonical host-webserver owner (see
+/// `dsh-host-webserver::units::u007c::js_mirror`); the cordis crate deliberately
+/// depends on none of the webserver types, so the registry side implements
+/// this object-safe seam exactly like [`JsToolMirror`].
+pub trait JsWebRouteMirror: Send + Sync {
+    /// Mirror one captured registration into the native webserver route table.
+    /// The implementation retains the registration ownership for exactly the
+    /// native runtime lifetime and dispatches requests back through `bridge`.
+    fn mirror_route(
+        &self,
+        capture: &JsWebRouteCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+}
+
+/// Sized service wrapper publishing one [`JsWebRouteMirror`] on a native
+/// [`crate::Context`] (trait objects cannot be provided directly).
+pub struct JsWebRouteMirrorService(pub Arc<dyn JsWebRouteMirror>);
+
+/// Canonical Cordis service key under which a [`JsWebRouteMirror`]
+/// implementation is mounted by the owning native webserver composition. When
+/// present, [`JsBridgePlugin`] mirrors captured route registrations into it
+/// during activation, exactly where the oracle's `ctx.webServer.register`
+/// commits.
+pub const JS_WEB_ROUTE_MIRROR_SERVICE_KEY: &str = "cordis.jsWebRouteMirror";
+
 /// Result of activating one JS plugin inside the bridge backend.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JsActivation {
@@ -459,6 +541,8 @@ pub struct JsActivation {
     pub tool_captures: Vec<JsToolCapture>,
     #[serde(default)]
     pub prompt_section_captures: Vec<JsPromptSectionCapture>,
+    #[serde(default)]
+    pub web_route_captures: Vec<JsWebRouteCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -539,6 +623,26 @@ pub trait JsBridge: Send + Sync {
     ) -> Result<(), JsBridgeError> {
         let _ = (invocation_id, reason);
         Ok(())
+    }
+
+    /// Invoke one captured web route's handler or resource closure inside the
+    /// bridge backend. In the oracle the closure runs in-process against the
+    /// live socket exchange; here the serializable request facts cross into
+    /// the worker and the closure's response crosses back, so the worker's own
+    /// JavaScript performs exactly the oracle's routing behavior.
+    async fn invoke_web_route(
+        &self,
+        callback_id: &str,
+        request: JsWebRouteRequest,
+    ) -> Result<JsWebRouteResponse, JsBridgeError> {
+        let _ = (callback_id, request);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_web_route",
+            reason: format!(
+                "{} backend does not capture web route callbacks",
+                self.backend_name()
+            ),
+        })
     }
 
     /// Invoke one captured tool's `output.render` callback. Rendering is
@@ -888,6 +992,17 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_tool(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+        }
+        if !activation.web_route_captures.is_empty()
+            && let Some(mirror) =
+                ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+        {
+            for capture in &activation.web_route_captures {
+                mirror
+                    .0
+                    .mirror_route(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }

@@ -1,0 +1,425 @@
+//! Mirror of captured legacy-JS web route registrations into the canonical
+//! native [`WebServer`] route tables.
+//!
+//! In the TypeScript oracle, host plugins call `ctx.webServer.register`
+//! against the live service during `apply`. In the hybrid runtime those
+//! plugins execute inside the isolated Node compatibility worker, so the
+//! worker projects the registration surface, captures each oracle route
+//! projection verbatim, and keeps the handler/resource closures live
+//! in-process. This module is the native half of that seam: every capture
+//! becomes one canonical route whose resource body dispatches back into the
+//! worker through the bridge, preserving the oracle's routing behavior
+//! because the same JavaScript closures perform it.
+
+use std::sync::{Arc, Mutex};
+
+use base64::Engine as _;
+use dsh_cordis::js_bridge::{JsBridge, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest};
+
+use super::server::{
+    RegistrationGuard, WebAuthPolicy, WebAuthenticationRule, WebResourceRoute, WebResponse,
+    WebRouteKind, WebServer, resource,
+};
+
+/// Native mirror sink bound to one [`WebServer`].
+///
+/// Registrations are retained for exactly the server composition lifetime,
+/// matching the disposal ownership documented on the tool mirror: the native
+/// runtime's shutdown disposes every fiber before the server is dropped, and
+/// a disposed worker callback fails loud on invocation instead of serving
+/// stale behavior.
+pub struct WebServerRouteMirror {
+    server: Arc<WebServer>,
+    registrations: Mutex<Vec<RegistrationGuard>>,
+}
+
+impl WebServerRouteMirror {
+    pub fn new(server: Arc<WebServer>) -> Arc<Self> {
+        Arc::new(Self {
+            server,
+            registrations: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    pub fn mirrored_count(&self) -> usize {
+        self.registrations
+            .lock()
+            .expect("web route mirror poisoned")
+            .len()
+    }
+}
+
+fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, String> {
+    match capture.auth.as_deref() {
+        Some("anonymous") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous)),
+        Some("deny") => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Deny)),
+        // Oracle authPolicy: an omitted rule is 'required'.
+        Some("required") | None => Ok(WebAuthenticationRule::Fixed(WebAuthPolicy::Required)),
+        Some(other) => Err(format!(
+            "unsupported web route auth policy projection {other:?}"
+        )),
+    }
+}
+
+impl JsWebRouteMirror for WebServerRouteMirror {
+    fn mirror_route(
+        &self,
+        capture: &JsWebRouteCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String> {
+        let auth = auth_rule(capture)?;
+        let callback_id = capture.callback_id.clone();
+        let resource = resource(move |request, _peer| {
+            let bridge = bridge.clone();
+            let callback_id = callback_id.clone();
+            async move {
+                let body_base64 = if request.body.is_empty() {
+                    None
+                } else {
+                    Some(base64::engine::general_purpose::STANDARD.encode(&request.body))
+                };
+                let wire = JsWebRouteRequest {
+                    method: request.method,
+                    url: request.url,
+                    headers: request.headers,
+                    body_base64,
+                };
+                match bridge.invoke_web_route(&callback_id, wire).await {
+                    Ok(response) => {
+                        let body = response
+                            .body_base64
+                            .as_deref()
+                            .map(|encoded| {
+                                base64::engine::general_purpose::STANDARD
+                                    .decode(encoded)
+                                    .unwrap_or_default()
+                            })
+                            .unwrap_or_default();
+                        WebResponse {
+                            status: response.status,
+                            status_text: response.status_text,
+                            headers: response.headers,
+                            body,
+                        }
+                    }
+                    // Oracle: a route failure before headers are written is
+                    // the last-resort 400 answer, never a process exit.
+                    Err(_) => WebResponse::empty(400),
+                }
+            }
+        });
+        let guard = match capture.kind.as_str() {
+            "exact" | "prefix" => {
+                let kind = if capture.kind == "exact" {
+                    WebRouteKind::Exact
+                } else {
+                    WebRouteKind::Prefix
+                };
+                let route = WebResourceRoute {
+                    kind,
+                    path: capture.path.clone(),
+                    resource,
+                    auth,
+                };
+                if capture.resource_style {
+                    self.server.register(route)
+                } else {
+                    self.server.register_handler_resource(route)
+                }
+            }
+            "fallback" => {
+                if capture.resource_style {
+                    self.server.register_fallback(resource, auth)
+                } else {
+                    self.server.register_fallback_handler(resource, auth)
+                }
+            }
+            other => {
+                return Err(format!("unsupported web route kind projection {other:?}"));
+            }
+        }
+        .map_err(|error| error.to_string())?;
+        self.registrations
+            .lock()
+            .expect("web route mirror poisoned")
+            .push(guard);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u007c::server::{
+        WebAuthRequest, WebCompression, WebPeer, WebResourceRequest, WebServerConfig,
+    };
+    use dsh_cordis::js_bridge::{
+        JS_WEB_ROUTE_MIRROR_SERVICE_KEY, JsBridgePlugin, JsBridgeProvider, JsPluginSpec,
+        JsWebRouteMirrorService, NodeJsBridge,
+    };
+    use dsh_cordis::{Context, Plugin, Runtime};
+    use dsh_prelude::async_trait;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn temp_dir(label: &str) -> std::path::PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-web-route-mirror-{label}-{}-{nonce}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn config() -> WebServerConfig {
+        WebServerConfig {
+            host: "127.0.0.1".into(),
+            port: 0,
+            tls: None,
+            compression: WebCompression::None,
+            compression_level: 1,
+            compression_threshold_bytes: 1024,
+        }
+    }
+
+    struct MirrorProvider {
+        server: Arc<WebServer>,
+        mirror: Arc<WebServerRouteMirror>,
+    }
+
+    #[async_trait]
+    impl Plugin for MirrorProvider {
+        fn name(&self) -> &'static str {
+            "web-route-mirror-provider"
+        }
+
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            // The oracle composition provides the live webserver service
+            // itself; its presence is what the worker's capture-projection
+            // installation and the inject gate consume.
+            ctx.provide("webServer", self.server.clone())?;
+            let mirror: Arc<dyn JsWebRouteMirror> = self.mirror.clone();
+            ctx.provide(
+                JS_WEB_ROUTE_MIRROR_SERVICE_KEY,
+                Arc::new(JsWebRouteMirrorService(mirror)),
+            )?;
+            Ok(())
+        }
+    }
+
+    fn read(method: &str, url: &str, body: &[u8]) -> WebResourceRequest {
+        WebResourceRequest {
+            method: method.into(),
+            url: url.into(),
+            headers: vec![("host".into(), "127.0.0.1".into())],
+            body: body.to_vec(),
+            signal: None,
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn captured_js_web_routes_serve_through_native_tables() {
+        let dir = temp_dir("serve");
+        std::fs::write(
+            dir.join("hub.mjs"),
+            r#"
+export const name = 'hub-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.effect(() => {
+    const disposers = [];
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: '/hub/entries',
+      auth: 'anonymous',
+      resource: async (request) => {
+        return new Response(JSON.stringify({ method: request.method, url: request.url }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'prefix',
+      path: '/hub/static',
+      auth: 'anonymous',
+      resource: async (request) => new Response('prefix:' + new URL(request.url).pathname),
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: '/hub/submit',
+      auth: 'anonymous',
+      handler: async (request, response) => {
+        let body = '';
+        for await (const chunk of request) body += Buffer.from(chunk).toString('utf8');
+        response.writeHead(201, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ method: request.method, echo: body }));
+      },
+    }));
+    disposers.push(ctx.webServer.register({
+      kind: 'exact',
+      path: '/hub/private',
+      resource: async () => new Response('never-without-admission'),
+    }));
+    return () => {
+      for (const dispose of disposers) dispose();
+    };
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let spec = JsPluginSpec::new("hub-fixture", "./hub.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        assert_eq!(mirror.mirrored_count(), 4);
+
+        // Exact resource route: the oracle JS closure computes the response.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/entries", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "GET");
+        assert_eq!(body["url"], "http://x/hub/entries");
+
+        // Longest-prefix match reaches the prefix route's JS closure.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/static/a/b.png", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"prefix:/hub/static/a/b.png");
+
+        // Resource routes answer only GET/HEAD: the oracle method contract is
+        // enforced before the worker is ever invoked.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/entries", b"ignored"))
+            .await;
+        assert_eq!(response.status, 405);
+
+        // Raw handler routes see every method and own the response lifecycle;
+        // the request body streams into the oracle closure.
+        let response = server
+            .serve_http(read("POST", "http://x/hub/submit", b"payload-bytes"))
+            .await;
+        assert_eq!(response.status, 201);
+        let body: serde_json::Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(body["method"], "POST");
+        assert_eq!(body["echo"], "payload-bytes");
+
+        // An omitted auth rule is the oracle default 'required'; with no
+        // authorization listener composed, admission is unavailable.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/private", &[]))
+            .await;
+        assert_eq!(response.status, 503);
+        assert_eq!(response.body, b"authentication unavailable");
+
+        // No named route matches and no fallback seat is claimed: 404.
+        let response = server
+            .serve_http(read("GET", "http://x/nowhere", &[]))
+            .await;
+        assert_eq!(response.status, 404);
+
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn admitted_peer_reaches_required_routes_and_fallback_serves_unmatched() {
+        let dir = temp_dir("admission");
+        std::fs::write(
+            dir.join("hub-fallback.mjs"),
+            r#"
+export const name = 'hub-fallback-fixture';
+export const inject = ['webServer'];
+export function apply(ctx) {
+  ctx.webServer.registerFallback({
+    auth: 'anonymous',
+    resource: async (request) => new Response('fallback:' + new URL(request.url).pathname, { status: 200 }),
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/hub/members',
+    resource: async () => new Response('members-only'),
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        // Composition authentication owner: admits every request with a live
+        // peer, exactly the oracle authorization bail listener's shape.
+        let _auth_seat =
+            server.on_authorize(Arc::new(|_request: &WebAuthRequest, policy| match policy {
+                crate::units::u007c::server::WebAuthPolicy::Anonymous => {
+                    Some(crate::units::u007c::server::WebAdmission::allow(None))
+                }
+                _ => Some(crate::units::u007c::server::WebAdmission::allow(Some(
+                    WebPeer {
+                        id: "peer-fixture".into(),
+                        signal: tokio_util::sync::CancellationToken::new(),
+                    },
+                ))),
+            }));
+        let mirror = WebServerRouteMirror::new(server.clone());
+
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let spec = JsPluginSpec::new("hub-fallback-fixture", "./hub-fallback.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        assert_eq!(mirror.mirrored_count(), 2);
+
+        // Required policy admitted with a live peer reaches the JS closure.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/members", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"members-only");
+
+        // Unmatched paths reach the fallback seat's JS resource.
+        let response = server
+            .serve_http(read("GET", "http://x/anything/else", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"fallback:/anything/else");
+
+        runtime.shutdown().await;
+    }
+}

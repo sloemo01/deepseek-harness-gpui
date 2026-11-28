@@ -228,29 +228,44 @@ impl JsToolMirror for ToolRegistryMirror {
         let render_bridge = bridge.clone();
         let render_callback = callback_id.clone();
         let render = move |args: &Value, value: &Value| {
-            // The oracle render surface is synchronous and pure. The bridge
-            // transport is async, so rendering drives the worker RPC on a
-            // scratch current-thread runtime; the bridge primitives (process
-            // pipes, oneshot, mutexes) are runtime-agnostic, and render calls
-            // are bounded, short control-plane round trips.
-            let args = args.clone();
-            let value = value.clone();
-            let bridge = render_bridge.clone();
-            let callback_id = render_callback.clone();
-            let content = std::thread::spawn(move || {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|error| execute_error(format!("render runtime failed: {error}")))?;
-                runtime.block_on(async move {
+            // The oracle render surface is synchronous, while the bridge transport is
+            // async. Render can execute on a Tokio worker inside the tool batcher, so
+            // use block_in_place and the owning runtime when available: the worker's
+            // stdout reader must remain scheduled while this thread waits. The thread
+            // fallback only serves render calls made outside a runtime.
+            let invoke = {
+                let args = args.clone();
+                let value = value.clone();
+                let bridge = render_bridge.clone();
+                let callback_id = render_callback.clone();
+                async move {
                     bridge
                         .render_tool(&callback_id, args, value)
                         .await
                         .map_err(|error| execute_error(error.to_string()))
+                }
+            };
+            let content = match tokio::runtime::Handle::try_current() {
+                Ok(handle)
+                    if matches!(
+                        handle.runtime_flavor(),
+                        tokio::runtime::RuntimeFlavor::MultiThread
+                    ) =>
+                {
+                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+                }
+                _ => std::thread::spawn(move || {
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|error| {
+                            execute_error(format!("render runtime failed: {error}"))
+                        })?;
+                    runtime.block_on(invoke)
                 })
-            })
-            .join()
-            .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??;
+                .join()
+                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+            };
             serde_json::from_value(content)
                 .map_err(|error| execute_error(format!("malformed render content: {error}")))
         };
@@ -479,11 +494,22 @@ export function apply(ctx) {
       properties: { filePath: { type: 'string' }, content: { type: 'string' } },
       required: ['filePath', 'content'],
     },
+    output: {
+      schema: { type: 'object', additionalProperties: true },
+      render(args, value) {
+        return [{ type: 'text', text: `<path>${value.path}</path>\n<type>file</type>\n<content>\nCreated file\n</content>` }];
+      },
+    },
     async execute(args, exec) {
       const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
       const target = nodePath.resolve(ensured, args.filePath);
       await nodeFs.writeFile(target, args.content, 'utf8');
+      ctx.emit('fs/observed', { targetKey: target, displayPath: target }, { kind: 'present', version: 'v1' }, exec);
       return {
+        path: target,
+        operation: 'create',
+        before: null,
+        after: args.content,
         ensured,
         target,
         projected: ctx.workingDirectory.get(exec.agent.session),
@@ -569,6 +595,81 @@ export function apply(ctx) {
         assert_eq!(
             std::fs::read_to_string(work.join("out.txt")).expect("write path outcome"),
             "ok"
+        );
+        let content =
+            (definition.output.render)(&json!({ "filePath": "out.txt", "content": "ok" }), &value)
+                .expect("write-shaped render succeeds after host-backed execution");
+        assert_eq!(
+            content[0].text().expect("text render block"),
+            format!(
+                "<path>{}</path>\n<type>file</type>\n<content>\nCreated file\n</content>",
+                work.join("out.txt").display()
+            )
+        );
+
+        let pipeline_agent = live_agent(&work, "surface-pipeline-agent");
+        let admission = registry.resolve_for_agent(&pipeline_agent);
+        let pipeline = registry.execution_pipeline();
+        let mut input = crate::units::u022b::ToolExecutionInput::root(
+            "surface-pipeline-call",
+            "surface_write",
+            json!({ "filePath": "pipeline.txt", "content": "pipeline-ok" }),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        input.agent = Some(pipeline_agent);
+        input.tool_set = Some(admission);
+        let prepared = pipeline.prepare(input).await;
+        let crate::units::u022b::ScheduledToolPreparation::Dispatch { exec } = prepared else {
+            panic!("expected pipeline dispatch")
+        };
+        let outcome = pipeline.dispatch(exec.clone()).await;
+        let result = pipeline.complete(exec, outcome).await;
+        assert!(
+            !result.is_error,
+            "pipeline write render outcome: {:?}",
+            result.error
+        );
+        assert_eq!(
+            result.content[0]
+                .text()
+                .expect("pipeline text render block"),
+            format!(
+                "<path>{}</path>\n<type>file</type>\n<content>\nCreated file\n</content>",
+                work.join("pipeline.txt").display()
+            )
+        );
+        let batch_agent = live_agent(&work, "surface-batch-agent");
+        let mut batch_input = crate::units::u022b::ToolBatchInput::new(
+            vec![crate::units::u022b::ToolCallBlock {
+                id: "surface-batch-call".into(),
+                name: "surface_write".into(),
+                arguments: json!({ "filePath": "batch.txt", "content": "batch-ok" }).to_string(),
+            }],
+            crate::units::u022b::ToolSignal::new(),
+        );
+        batch_input.agent = Some(batch_agent.clone());
+        batch_input.tool_set = Some(registry.resolve_for_agent(&batch_agent));
+        let batch = crate::units::u022b::execute_tool_batch(
+            batch_input,
+            Arc::new(registry.execution_pipeline()),
+            || 1,
+        )
+        .await
+        .expect("batch execute");
+        let batch_result = &batch.results[0].result;
+        assert!(
+            !batch_result.is_error,
+            "batched write render outcome: {:?}",
+            batch_result.error
+        );
+        assert_eq!(
+            batch_result.content[0]
+                .text()
+                .expect("batch text render block"),
+            format!(
+                "<path>{}</path>\n<type>file</type>\n<content>\nCreated file\n</content>",
+                work.join("batch.txt").display()
+            )
         );
         runtime.shutdown().await;
         let _ = fs_cleanup(&dir);

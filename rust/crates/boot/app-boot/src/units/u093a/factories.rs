@@ -355,7 +355,17 @@ impl Plugin for WebServerPlugin {
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
         let server = WebServer::new(self.config.clone())?;
+        // The JS reverse-route plane is part of the webserver composition:
+        // captured legacy-JS route registrations mirror into this exact
+        // service instance's tables, exactly where the oracle's
+        // `ctx.webServer.register` commits inside the plugin's apply.
+        let mirror: Arc<dyn dsh_cordis::js_bridge::JsWebRouteMirror> =
+            dsh_host_webserver::units::u007c::js_mirror::WebServerRouteMirror::new(server.clone());
         ctx.provide("webServer", server)?;
+        ctx.provide(
+            dsh_cordis::js_bridge::JS_WEB_ROUTE_MIRROR_SERVICE_KEY,
+            Arc::new(dsh_cordis::js_bridge::JsWebRouteMirrorService(mirror)),
+        )?;
         Ok(())
     }
 }

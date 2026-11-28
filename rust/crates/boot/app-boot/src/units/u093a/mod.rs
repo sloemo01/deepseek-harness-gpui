@@ -13,6 +13,7 @@ mod environment;
 mod factories;
 mod host_factories;
 pub mod inventory;
+pub mod jobs_factories;
 mod persistence;
 mod presets;
 mod sandbox_factories;
@@ -94,6 +95,7 @@ pub fn register_builtin_factories(registry: &mut Registry) {
     register_preset_declarations(registry);
     register_persistence_backends(registry);
     register_core_factories(registry);
+    jobs_factories::register_jobs_factories(registry);
     register_host_factories(registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
@@ -158,6 +160,7 @@ pub async fn boot_with(
     register_presets(&mut registry, preset_mounter)?;
     register_persistence_backends(&mut registry);
     register_core_factories(&mut registry);
+    jobs_factories::register_jobs_factories(&mut registry);
     register_host_factories(&mut registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(&mut registry);
     dsh_bundle_headless::units::u103a::startup::register_headless_startup(&mut registry);

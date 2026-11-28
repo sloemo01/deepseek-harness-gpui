@@ -82,6 +82,10 @@ mod server {
     pub struct HostState {
         pub(crate) remote: rpc::RpcRouter,
         pub(crate) lifecycle: Lifecycle,
+        /// The composition's `webServer` service. When present, requests no
+        /// Host-native route matches dispatch through its route tables — the
+        /// oracle's single listener serving both Host and plugin routes.
+        pub(crate) webserver: Option<Arc<dsh_host_webserver::units::u007c::WebServer>>,
     }
 
     impl HostState {
@@ -89,7 +93,23 @@ mod server {
             Self {
                 remote,
                 lifecycle: Lifecycle::default(),
+                webserver: None,
             }
+        }
+
+        /// Bind the composition's `webServer` service so unmatched requests
+        /// dispatch through its registered plugin routes.
+        pub fn with_webserver(
+            mut self,
+            webserver: Arc<dsh_host_webserver::units::u007c::WebServer>,
+        ) -> Self {
+            self.webserver = Some(webserver);
+            self
+        }
+
+        /// The `webServer` service socket dispatch consults, when bound.
+        pub fn webserver(&self) -> Option<&Arc<dsh_host_webserver::units::u007c::WebServer>> {
+            self.webserver.as_ref()
         }
 
         pub fn lifecycle(&self) -> &Lifecycle {
@@ -114,11 +134,71 @@ mod server {
     }
 
     pub fn router(state: Arc<HostState>) -> Router {
-        Router::new()
+        let mut router = Router::new()
             .route("/health", get(health))
             .route("/api/remote.mux", get(rpc::handle_remote_mux))
-            .route("/api/{*endpoint}", axum::routing::any(rpc::handle))
-            .with_state(state)
+            .route("/api/{*endpoint}", axum::routing::any(rpc::handle));
+        if state.webserver.is_some() {
+            router = router.fallback(handle_webserver_route);
+        }
+        router.with_state(state)
+    }
+
+    /// Socket dispatch for host-webserver plugin routes. The oracle's listener
+    /// answers every request through the `webServer` service's tables; this
+    /// fallback is the same dispatch for every path the Host-native routes do
+    /// not claim. Oracle: the request listener in
+    /// `packages/host/webserver/src/index.ts`.
+    async fn handle_webserver_route(
+        State(state): State<Arc<HostState>>,
+        request: Request,
+    ) -> Response {
+        let Some(webserver) = state.webserver.clone() else {
+            return axum::http::StatusCode::NOT_FOUND.into_response();
+        };
+        let (parts, body) = request.into_parts();
+        let target = parts
+            .uri
+            .path_and_query()
+            .map(|value| value.as_str().to_owned())
+            .unwrap_or_else(|| parts.uri.path().to_owned());
+        // Oracle: the request target resolves against a placeholder origin;
+        // the client's authority stays only in the `host` header.
+        let url = format!("http://x{target}");
+        let mut headers = Vec::new();
+        for (name, value) in &parts.headers {
+            let Ok(value) = value.to_str() else {
+                continue;
+            };
+            headers.push((name.as_str().to_owned(), value.to_owned()));
+        }
+        let body = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
+            Ok(bytes) => bytes.to_vec(),
+            Err(_) => return axum::http::StatusCode::BAD_REQUEST.into_response(),
+        };
+        let response = webserver
+            .serve_http(dsh_host_webserver::units::u007c::WebResourceRequest {
+                method: parts.method.as_str().to_owned(),
+                url,
+                headers,
+                body,
+                signal: None,
+            })
+            .await;
+        let status = axum::http::StatusCode::from_u16(response.status)
+            .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        let mut builder = Response::builder().status(status);
+        for (name, value) in response.headers {
+            if let (Ok(name), Ok(value)) = (
+                axum::http::HeaderName::try_from(name.as_str()),
+                axum::http::HeaderValue::from_str(&value),
+            ) {
+                builder = builder.header(name, value);
+            }
+        }
+        builder
+            .body(axum::body::Body::from(response.body))
+            .unwrap_or_else(|_| axum::http::StatusCode::INTERNAL_SERVER_ERROR.into_response())
     }
 
     #[derive(Clone)]
@@ -339,6 +419,94 @@ mod server {
         use super::*;
         use crate::Phase;
         use tokio::sync::oneshot;
+
+        async fn raw_http(address: SocketAddr, request: &str) -> String {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response).await.unwrap();
+            String::from_utf8_lossy(&response).into_owned()
+        }
+
+        #[tokio::test]
+        async fn unmatched_requests_dispatch_through_webserver_route_tables() {
+            use dsh_host_webserver::units::u007c::{
+                WebAuthPolicy, WebAuthenticationRule, WebResourceRoute, WebResponse, WebRouteKind,
+                WebServer, WebServerConfig, resource,
+            };
+            let server = WebServer::new(WebServerConfig {
+                host: "127.0.0.1".into(),
+                port: 0,
+                tls: None,
+                compression: dsh_host_webserver::units::u007c::WebCompression::None,
+                compression_level: 1,
+                compression_threshold_bytes: 1024,
+            })
+            .unwrap();
+            let anonymous = WebAuthenticationRule::Fixed(WebAuthPolicy::Anonymous);
+            let _seat = server
+                .register(WebResourceRoute {
+                    kind: WebRouteKind::Exact,
+                    path: "/plugin/route".into(),
+                    resource: resource(|_, _| async {
+                        WebResponse::new(200, b"plugin-served".to_vec())
+                            .header("content-type", "text/plain")
+                    }),
+                    auth: anonymous,
+                })
+                .unwrap();
+            let state = Arc::new(HostState::default().with_webserver(server));
+            let (stop, shutdown) = oneshot::channel::<()>();
+            let host = tokio::spawn(serve_until(
+                HostOptions::desktop(),
+                state.clone(),
+                async move {
+                    let _ = shutdown.await;
+                },
+            ));
+            let address =
+                tokio::time::timeout(std::time::Duration::from_secs(5), state.lifecycle().ready())
+                    .await
+                    .unwrap()
+                    .unwrap();
+
+            // A registered plugin route serves through the Host listener.
+            let response = raw_http(
+                address,
+                "GET /plugin/route HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+            assert!(response.ends_with("plugin-served"), "{response}");
+
+            // The oracle method contract for resource routes is enforced.
+            let response = raw_http(
+                address,
+                "POST /plugin/route HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            assert!(response.starts_with("HTTP/1.1 405"), "{response}");
+
+            // Unmatched paths answer 404 while no fallback seat is claimed.
+            let response = raw_http(
+                address,
+                "GET /nowhere HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            assert!(response.starts_with("HTTP/1.1 404"), "{response}");
+
+            // Host-native routes still win over the plugin dispatch fallback.
+            let response = raw_http(
+                address,
+                "GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n",
+            )
+            .await;
+            assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+
+            stop.send(()).unwrap();
+            host.await.unwrap().unwrap();
+        }
 
         #[tokio::test]
         async fn readiness_is_published_after_bind_and_cleared_at_shutdown() {

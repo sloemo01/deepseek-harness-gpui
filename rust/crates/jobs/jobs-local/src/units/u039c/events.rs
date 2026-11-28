@@ -20,6 +20,13 @@ impl ScopeKey {
         Self(NEXT_SCOPE_KEY.fetch_add(1, Ordering::Relaxed))
     }
 
+    /// Adopt an externally allocated scope identity. This is the composition
+    /// boundary used when a host service already owns stable numeric scope
+    /// identity; allocation inside this unit still uses `new`.
+    pub fn from_raw(id: u64) -> Self {
+        Self(id)
+    }
+
     pub fn id(self) -> u64 {
         self.0
     }
