@@ -625,7 +625,6 @@ fn provider_failure(error: &ProviderError) -> Failure {
         ProviderErrorKind::Parse => "MALFORMED_RESPONSE".to_owned(),
         ProviderErrorKind::EmptyResponse => "EMPTY_RESPONSE".to_owned(),
         ProviderErrorKind::Cancelled => "ABORTED".to_owned(),
-        other => format!("PROVIDER_{other:?}").to_uppercase(),
     };
     let mut failure = failure(code, error.to_string());
     failure.provider.status = error.status;
@@ -754,10 +753,12 @@ fn tool_wire(tool: &ToolDefinition) -> Value {
 }
 
 fn provider_failure_chunk(kind: ProviderErrorKind) -> dsh_core_agent_loop::FinishReason {
-    let failure = failure(
-        format!("PROVIDER_{kind:?}").to_uppercase(),
-        kind.to_string(),
-    );
+    let code = match kind {
+        ProviderErrorKind::InvalidRequest => "INVALID_REQUEST",
+        ProviderErrorKind::Cancelled => "ABORTED",
+        _ => "SERVER",
+    };
+    let failure = failure(code, kind.to_string());
     if kind == ProviderErrorKind::Cancelled {
         dsh_core_agent_loop::FinishReason::Aborted { failure }
     } else {

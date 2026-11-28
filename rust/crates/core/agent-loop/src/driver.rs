@@ -608,3 +608,87 @@ fn combine<T>(
         (Ok(_), Err(error)) => Err(error),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RequestRetryPolicy;
+
+    fn normal_policy(max_retries: u64) -> RequestRetryPolicy {
+        RequestRetryPolicy::Normal {
+            max_retries,
+            retryable_codes: vec!["RATE_LIMIT".into(), "SERVER".into()],
+            initial_delay_ms: 500.0,
+            max_delay_ms: 10_000.0,
+            jitter_ratio: 0.0,
+        }
+    }
+
+    #[test]
+    fn policy_key_matches_oracle_normal_shape_and_sorted_codes() {
+        assert_eq!(
+            retry_policy_key(&normal_policy(2)),
+            r#"["normal",2,["RATE_LIMIT","SERVER"],500,10000,0]"#
+        );
+        assert_eq!(
+            retry_policy_key(&RequestRetryPolicy::Always {
+                initial_delay_ms: 500.0,
+                max_delay_ms: 10_000.0,
+                jitter_ratio: 0.1,
+            }),
+            r#"["always",500,10000,0.1]"#
+        );
+    }
+
+    #[test]
+    fn normal_policy_enforces_retryable_codes_and_bounded_budget() {
+        let policy = normal_policy(2);
+        let retryable = Failure::new("RATE_LIMIT", "retryable");
+        let permanent = Failure::new("AUTH", "permanent");
+        assert!(retry_permitted(&policy, &retryable, 0));
+        assert!(retry_permitted(&policy, &retryable, 1));
+        assert!(!retry_permitted(&policy, &retryable, 2));
+        assert!(!retry_permitted(&policy, &permanent, 0));
+    }
+
+    #[test]
+    fn retry_after_matrix_matches_oracle_normal_and_always_modes() {
+        let normal = normal_policy(2);
+        let always = RequestRetryPolicy::Always {
+            initial_delay_ms: 500.0,
+            max_delay_ms: 10_000.0,
+            jitter_ratio: 0.0,
+        };
+        let mut within = Failure::new("RATE_LIMIT", "retryable");
+        within.provider.provider_retry_after_ms = Some(250);
+        assert_eq!(retry_delay(&normal, &within, 1), Some(250.0));
+        assert_eq!(retry_delay(&always, &within, 1), Some(250.0));
+
+        let mut over_cap = Failure::new("RATE_LIMIT", "retryable");
+        over_cap.provider.provider_retry_after_ms = Some(20_000);
+        assert_eq!(retry_delay(&normal, &over_cap, 1), None);
+        assert_eq!(retry_delay(&always, &over_cap, 1), Some(500.0));
+    }
+
+    #[test]
+    fn retry_event_serializes_oracle_camel_case_shape() {
+        let retry = crate::LlmRetryEvent {
+            retry_id: "retry-id".into(),
+            turn: 1,
+            step: 2,
+            provider: "fixture".into(),
+            mode: "normal".into(),
+            policy_key: "policy".into(),
+            retry: 1,
+            max_retries: Some(2),
+            delay_ms: 1.5,
+            failure: Failure::new("RATE_LIMIT", "slow down"),
+        };
+        let value = dsh_prelude::serde_json::to_value(&retry).unwrap();
+        assert_eq!(value["retryId"], "retry-id");
+        assert_eq!(value["policyKey"], "policy");
+        assert_eq!(value["maxRetries"], 2);
+        assert_eq!(value["delayMs"], 1.5);
+        assert_eq!(value["failure"]["code"], "RATE_LIMIT");
+    }
+}

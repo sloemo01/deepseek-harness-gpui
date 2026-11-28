@@ -300,16 +300,26 @@ mod fixture_tool_turn {
 
         fn stream(
             self: Box<Self>,
-            _request: ModelRequest,
+            request: ModelRequest,
             _signal: Cancellation,
         ) -> Result<ModelStream, Failure> {
-            let chunks = if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            let call = self.calls.fetch_add(1, Ordering::SeqCst);
+            let projected = request
+                .messages
+                .iter()
+                .filter_map(|message| serde_json::to_string(&message.message.content).ok())
+                .collect::<String>();
+            if call == 1 {
+                assert!(projected.contains("retry"));
+                assert!(!projected.contains("must not survive the failed attempt"));
+            }
+            let chunks = if call == 0 {
                 vec![
-                    Err(Failure::new("RATE_LIMIT", "provider asked for a retry")),
                     Ok(StreamChunk::TextDelta {
                         index: 0,
                         text: "must not survive the failed attempt".into(),
                     }),
+                    Err(Failure::new("RATE_LIMIT", "provider asked for a retry")),
                 ]
             } else {
                 vec![
@@ -370,19 +380,51 @@ mod fixture_tool_turn {
             }
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
-        let kinds = agent
-            .events()
-            .into_iter()
-            .map(|event| event.kind)
+        let events = agent.events();
+        let kinds = events
+            .iter()
+            .map(|event| event.kind.clone())
             .collect::<Vec<_>>();
-        assert!(
-            kinds.iter().any(|kind| kind == "llm/retry"),
+        let retry_index = kinds
+            .iter()
+            .position(|kind| kind == "llm/retry")
+            .unwrap_or_else(|| panic!("events: {kinds:?}"));
+        let started_index = kinds
+            .iter()
+            .position(|kind| kind == "llm/retry-started")
+            .unwrap_or_else(|| panic!("events: {kinds:?}"));
+        let attempt_index = kinds
+            .iter()
+            .position(|kind| kind == "assistant/attempt")
+            .unwrap_or_else(|| panic!("events: {kinds:?}"));
+        assert!(attempt_index < retry_index, "events: {kinds:?}");
+        assert!(retry_index < started_index, "events: {kinds:?}");
+        assert_eq!(
+            kinds.iter().filter(|kind| *kind == "step/start").count(),
+            1,
             "events: {kinds:?}"
         );
-        assert!(
-            kinds.iter().any(|kind| kind == "llm/retry-started"),
-            "events: {kinds:?}"
+        let retry = &events[retry_index];
+        assert_eq!(retry.data["turn"], json!(1));
+        assert_eq!(retry.data["step"], json!(1));
+        assert_eq!(retry.data["provider"], json!("fixture"));
+        assert_eq!(retry.data["mode"], json!("normal"));
+        assert_eq!(retry.data["retry"], json!(1));
+        assert_eq!(retry.data["maxRetries"], json!(5));
+        assert_eq!(
+            retry.data["policyKey"],
+            json!(
+                r#"["normal",5,["EMPTY_RESPONSE","RATE_LIMIT","SERVER","TIMEOUT","TRANSPORT"],500,10000,0.1]"#
+            )
         );
+        assert_eq!(retry.data["failure"]["code"], json!("RATE_LIMIT"));
+        assert_eq!(
+            retry.data["failure"]["message"],
+            json!("provider asked for a retry")
+        );
+        let delay_ms = retry.data["delayMs"].as_f64().unwrap();
+        assert!((450.0..=550.0).contains(&delay_ms), "delayMs: {delay_ms}");
+        assert_eq!(events[started_index].data["retryId"], retry.data["retryId"]);
         assert_eq!(calls.load(Ordering::SeqCst), 2, "events: {kinds:?}");
         assert_eq!(composer.last_error(), None);
     }
