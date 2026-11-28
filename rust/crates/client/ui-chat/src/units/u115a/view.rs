@@ -272,16 +272,20 @@ fn activity_glyph(activity: ProcessActivity) -> &'static str {
 /// leading prefix elision for two items, comma joining for three, and `more`
 /// only when evidence exists beyond the displayed three.
 pub fn process_summary_text(group: &GroupSnapshot, live_detail: bool, locale: Locale) -> String {
-    if let Some(running) = group.data.summary.running {
-        let label = if group.data.summary.preparing {
-            let key = if running == ProcessActivity::Tools {
-                "message.stepProcess.prepare.tools".to_owned()
+    if !group.data.closed {
+        let label = if let Some(running) = group.data.summary.running {
+            if group.data.summary.preparing {
+                let key = if running == ProcessActivity::Tools {
+                    "message.stepProcess.prepare.tools".to_owned()
+                } else {
+                    activity_key(running, true, true)
+                };
+                t(locale, &key)
             } else {
-                activity_key(running, true, true)
-            };
-            t(locale, &key)
+                t(locale, &activity_key(running, true, false))
+            }
         } else {
-            t(locale, &activity_key(running, true, false))
+            t(locale, "message.stepProcess.thinking")
         };
         if group.data.summary.running_detail.is_empty() || !live_detail {
             return label;
@@ -911,12 +915,12 @@ fn process_group_row(
     dispatch: &ChatDispatch,
     cx: &App,
 ) -> AnyElement {
-    let first = group
-        .data
-        .summary
-        .running
-        .or_else(|| group.data.summary.counts.first().map(|count| count.kind))
-        .unwrap_or(ProcessActivity::Tools);
+    let activity = if group.data.closed {
+        group.data.summary.counts.first().map(|count| count.kind)
+    } else {
+        group.data.summary.running
+    };
+    let glyph = activity.map(activity_glyph).unwrap_or("think-outline");
     let locale = Locale::detect();
     click(
         dsh_ui_prelude::gpui::ElementId::Name(format!("process-group-{}", group.key).into()),
@@ -928,12 +932,12 @@ fn process_group_row(
             .h(px(24.0))
             .text_size(px(13.0))
             .line_height(px(20.0))
-            .text_color(if group.data.summary.running.is_some() {
+            .text_color(if !group.data.closed {
                 cx.theme().palette.alias_label_deep_diving
             } else {
                 cx.theme().palette.alias_label_secondary
             })
-            .child(icon(activity_glyph(first)).size(14.0))
+            .child(icon(glyph).size(14.0))
             .child(process_summary_text(group, live_detail, locale))
             .child(
                 div()

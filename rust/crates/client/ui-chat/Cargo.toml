@@ -17,6 +17,7 @@ dsh-client-ui-conversation = { path = "../ui-conversation" }
 dsh-client-ui-core = { path = "../ui-core" }
 dsh-client-ui-message-feedback = { path = "../ui-message-feedback" }
 dsh-client-ui-primitives = { path = "../ui-primitives" }
+dsh-client-ui-tool = { path = "../ui-tool" }
 dsh-llm-token-meter = { path = "../../llm/token-meter" }
 dsh-session-session-stats = { path = "../../session/session-stats" }
 dsh-util-values = { path = "../../util/values" }
