@@ -330,7 +330,9 @@ mod tests {
     fn string_arrays_join_and_objects_are_empty() {
         assert_eq!(
             normalize_live_tool_detail(Some(&json!([" a\n b ", "c"]))),
-            "a b, c"
+            // Source joins raw array items before whitespace normalization, so the
+            // comma introduced by the join remains a separate whitespace-delimited token.
+            "a b , c"
         );
         assert_eq!(normalize_live_tool_detail(Some(&json!({"x":1}))), "");
     }

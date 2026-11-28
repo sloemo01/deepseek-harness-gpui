@@ -4,7 +4,7 @@
 //! shared dependency graph, so the browser lane owns a small typed view tree
 //! with the same component boundaries and SSR output contract. The WASM host
 //! adapter lowers these nodes into Leptos views; row structure, keys, ARIA
-//! attributes, metadata exposure, and recursive tool/attachment composition are
+//! attributes and recursive tool/attachment composition are
 //! fixed here rather than in each host.
 
 use std::collections::BTreeMap;
@@ -241,7 +241,7 @@ fn attachment_list(attachments: &[AttachmentRow]) -> BrowserViewNode {
 }
 
 /// Render the full assistant row, including reasoning, usage, provider/request
-/// metadata, timing, interruption state, and raw provider extensions.
+/// interruption state and raw provider extensions as data attributes.
 pub fn assistant_component(row: &BrowserAssistantRow) -> BrowserViewNode {
     let mut body = Vec::new();
     body.push(
@@ -375,19 +375,6 @@ pub fn tool_call_component(call: &BrowserToolCall) -> BrowserViewNode {
                 ))),
         );
     }
-    if let Some(meta) = &call.meta {
-        children.push(
-            BrowserViewNode::element("details")
-                .attr("class", "dsh-chat-tool-metadata")
-                .child(
-                    BrowserViewNode::element("summary")
-                        .child(BrowserViewNode::text("Tool metadata")),
-                )
-                .child(
-                    BrowserViewNode::element("pre").child(BrowserViewNode::text(json_text(meta))),
-                ),
-        );
-    }
     if !call.sub_calls.is_empty() {
         children.push(
             BrowserViewNode::element("div")
@@ -419,6 +406,25 @@ pub fn tool_component(row: &BrowserToolRow) -> BrowserViewNode {
         .attr("data-call-id", row.call.call_id.clone())
         .attr("aria-label", format!("Tool call {}", row.call.name))
         .child(tool_call_component(&row.call))
+}
+
+/// Exact regular chevron-down artwork from `ui-primitives/src/icons/artwork.ts`.
+/// The open state is the same glyph rotated by stylesheet, matching the oracle.
+fn chevron_down_component() -> BrowserViewNode {
+    BrowserViewNode::element("svg")
+        .attr("class", "dsh-chat-turn-chevron")
+        .attr("viewBox", "1 1 14 14")
+        .attr("fill", "none")
+        .attr("aria-hidden", "true")
+        .child(
+            BrowserViewNode::element("path")
+                .attr(
+                    "d",
+                    "M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6",
+                )
+                .attr("stroke", "currentColor")
+                .attr("vector-effect", "non-scaling-stroke"),
+        )
 }
 
 fn turn_end_reason_kind(row: &BrowserTurnRow) -> Option<&str> {
@@ -476,29 +482,15 @@ pub fn turn_component_locale(row: &BrowserTurnRow, locale: Locale) -> BrowserVie
     if row.status != "closed" {
         return BrowserViewNode::Empty;
     }
-    let mut metadata = serde_json::Map::new();
-    metadata.insert("turn".into(), row.turn.into());
-    metadata.insert("status".into(), Value::String(row.status.clone()));
-    metadata.insert("controlAnchorSeq".into(), row.control_anchor_seq.into());
-    metadata.insert("processStartSeq".into(), row.process_start_seq.into());
-    metadata.insert(
-        "answerAnchorSeq".into(),
-        row.answer_anchor_seq.map_or(Value::Null, Into::into),
-    );
-    metadata.insert(
-        "answerStep".into(),
-        row.answer_step.map_or(Value::Null, Into::into),
-    );
-    metadata.insert("inlineReasoning".into(), row.inline_reasoning.into());
-    metadata.insert("messageCount".into(), row.message_count.into());
-    metadata.insert("toolCallCount".into(), row.tool_call_count.into());
-    metadata.insert("subagentCount".into(), row.subagent_count.into());
-    if let Some(reason) = &row.end_reason {
-        metadata.insert("endReason".into(), reason.clone());
-    }
-
     let has_process_content = row.message_count + row.tool_call_count + row.subagent_count > 0;
-    let open = row.status != "closed";
+    let always_open = matches!(
+        turn_end_reason_kind(row),
+        Some("aborted" | "interrupted" | "error")
+    );
+    let can_collapse = has_process_content && !always_open;
+    // SSR has no owner interaction state. An eligible closed Turn uses the
+    // oracle's initial collapsed state; expanding is hydrated by the host.
+    let open = false;
     let label = turn_label(row, locale);
     let mut label_children = vec![BrowserViewNode::text(label)];
     if let Some(parts) = turn_duration_parts(row, locale) {
@@ -539,8 +531,12 @@ pub fn turn_component_locale(row: &BrowserTurnRow, locale: Locale) -> BrowserVie
     }
     if has_process_content {
         button = button.attr("aria-expanded", open.to_string());
-    } else {
+    }
+    if !can_collapse {
         button = button.attr("disabled", "disabled");
+    }
+    if can_collapse {
+        button = button.child(chevron_down_component());
     }
 
     BrowserViewNode::element("article")
@@ -572,20 +568,6 @@ pub fn turn_component_locale(row: &BrowserTurnRow, locale: Locale) -> BrowserVie
                 .child(BrowserViewNode::text(turn_announcement(row, locale))),
         )
         .child(button)
-        .child(
-            BrowserViewNode::element("details")
-                .attr("class", "dsh-chat-turn-process-details")
-                .child(
-                    BrowserViewNode::element("summary")
-                        .attr("class", "dsh-chat-turn-summary")
-                        .child(BrowserViewNode::text("Process data")),
-                )
-                .child(
-                    BrowserViewNode::element("pre")
-                        .attr("class", "dsh-chat-turn-metadata")
-                        .child(BrowserViewNode::text(json_text(&Value::Object(metadata)))),
-                ),
-        )
 }
 
 fn surface_title(row: &BrowserSurfaceRow) -> &'static str {
@@ -1190,6 +1172,7 @@ fn running_whale_tail_component() -> BrowserViewNode {
 pub fn running_status_component(
     start_time_ms: Option<i64>,
     holding: bool,
+    divider_visible: bool,
     locale: Locale,
     now_ms: i64,
 ) -> BrowserViewNode {
@@ -1207,6 +1190,9 @@ pub fn running_status_component(
                 .map(|time| time.to_string())
                 .unwrap_or_default(),
         );
+    if divider_visible {
+        node = node.attr("data-divider", "visible");
+    }
     if holding {
         node = node.attr("data-holding", "").attr("aria-hidden", "true");
         return node;
@@ -1365,8 +1351,20 @@ pub fn transcript_component_locale_at(
         .map(|time| time as i64);
     let holding = !snapshot.running && (latest_open_turn.is_some() || latest_open_fact.is_some());
     if snapshot.running || holding {
+        let divider_visible = snapshot.rows.last().is_some_and(|row| match row {
+            BrowserTranscriptRow::Assistant(_)
+            | BrowserTranscriptRow::Tool(_)
+            | BrowserTranscriptRow::Turn(_) => true,
+            BrowserTranscriptRow::Surface(row) => {
+                !matches!(row.kind.as_str(), "user" | "steering" | "turn-trigger")
+            }
+        });
         children.push(running_status_component(
-            start_time, holding, locale, clock_ms,
+            start_time,
+            holding,
+            divider_visible,
+            locale,
+            clock_ms,
         ));
     }
     BrowserViewNode::element("section")
@@ -1452,6 +1450,10 @@ mod tests {
         assert!(html.contains("Completed in "));
         assert!(html.contains(">48</span><span>s</span>"));
         assert!(html.contains("font-variant-numeric: tabular-nums"));
+        assert!(html.contains("dsh-chat-turn-chevron"));
+        assert!(html.contains("M4 6L7.29289"));
+        assert!(!html.contains("Process data"));
+        assert!(!html.contains("dsh-chat-turn-metadata"));
         assert!(!html.contains(">04</span>"));
 
         let html = turn_component(&completed_turn_row(65_000, "completed")).to_html();
@@ -1476,6 +1478,11 @@ mod tests {
             turn_component(&completed_turn_row(48_000, "error"))
                 .to_html()
                 .contains("Failed")
+        );
+        assert!(
+            turn_component(&completed_turn_row(48_000, "error"))
+                .to_html()
+                .contains("disabled=\"disabled\"")
         );
         let mut startless = completed_turn_row(48_000, "completed");
         startless.start_time = None;

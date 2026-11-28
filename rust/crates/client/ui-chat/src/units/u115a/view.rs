@@ -1534,7 +1534,7 @@ fn running_status(chrome: &ChatChrome, cx: &App) -> AnyElement {
     if !chrome.running {
         return div().into_any_element();
     }
-    crate::units::u126a::render_running_status(
+    crate::units::u126a::running::render_running_status(
         chrome.running_since_ms,
         chrome.now_ms,
         false,

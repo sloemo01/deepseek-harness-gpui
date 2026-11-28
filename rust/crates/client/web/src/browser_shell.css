@@ -5925,3 +5925,156 @@ body {
 .dp-createInput { box-sizing: border-box; width: 100%; height: 44px; padding: 7px 14px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-lg); outline: none; background: transparent; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dp-createInput::placeholder { color: var(--dsw-alias-label-caption); }
 .dp-createActions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 24px 20px; }
+/* V4 transcript SSR parity: mechanically derived from ui-chat
+   TurnProcessNodeView.module.css, ChatView.module.css, and MessageItem chrome.
+   These class names are the stable SSR adapter contract in ui-chat/leptos.rs. */
+.dsh-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dsh-chat-transcript {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--dsh-chat-content-width, 880px);
+  min-width: 0;
+  margin: 0 auto;
+}
+
+.dsh-chat-row {
+  min-width: 0;
+}
+
+.dsh-chat-row + .dsh-chat-row,
+.dsh-chat-row + .dsh-chat-running,
+.dsh-chat-running + .dsh-chat-row {
+  margin-top: var(--dsh-chat-flow-gap, 4px);
+}
+
+.dsh-chat-turn-button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: calc(33px + var(--dsh-content-font-delta, 0px));
+  padding: 0 0 8px;
+  border: none;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: var(--dsh-content-font-size, 14px);
+  cursor: pointer;
+  text-align: left;
+  transition: color 100ms ease;
+}
+
+.dsh-chat-turn-button:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .dsh-chat-turn-button:hover:not(:disabled) {
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.dsh-chat-turn-label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: inherit;
+  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dsh-chat-duration-number {
+  font-family: var(--ds-font-family-code, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-chat-turn-chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: 4px;
+  color: inherit;
+  transition: transform 100ms ease;
+}
+
+.dsh-chat-turn-button[data-open] .dsh-chat-turn-chevron {
+  transform: rotate(180deg);
+}
+
+.dsh-chat-running {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  --dsh-chat-flow-gap: 12px;
+  --dsw-alias-label-shimmer: var(--dsw-alias-label-deep-diving-shimmer);
+  color: var(--dsw-alias-label-deep-diving);
+  font-size: calc(var(--dsh-content-font-size, 14px) - 2px);
+  line-height: calc(22px + var(--dsh-content-font-delta, 0px));
+}
+
+.dsh-chat-running[data-holding] {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.dsh-chat-running-divider {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  right: 0;
+  height: 0.5px;
+  background: color-mix(in srgb, var(--dsw-alias-border-l1) 75%, var(--dsw-alias-border-l2));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dsh-chat-running[data-divider='visible'] .dsh-chat-running-divider {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-chat-running-divider {
+    transition: opacity 160ms ease;
+  }
+}
+
+.dsh-chat-running-content {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  margin-top: 4px;
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
+}
+
+.dsh-chat-running-text {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dsh-chat-running-whale {
+  flex: none;
+  width: calc(14px + var(--dsh-content-font-delta, 0px));
+  height: calc(14px + var(--dsh-content-font-delta, 0px));
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dsh-chat-turn-button,
+  .dsh-chat-turn-chevron,
+  .dsh-chat-running-divider {
+    transition: none;
+  }
+}
