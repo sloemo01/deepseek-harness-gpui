@@ -751,7 +751,9 @@ impl Render for TooltipView {
                     .with_animation(
                         ElementId::Name("tooltip-in".into()),
                         Animation::new(Duration::from_millis(150))
-                            .with_easing(|t| motion::cubic_bezier((0.42, 0.0, 0.58, 1.0), t)),
+                            // `Tooltip.module.css` uses `var(--ds-ease-in-out)`
+                            // (cubic-bezier(0.4, 0, 0.2, 1)), not the CSS keyword.
+                            .with_easing(motion::ease_in_out),
                         |bubble, delta| bubble.opacity(delta),
                     )
                     .into_any_element()

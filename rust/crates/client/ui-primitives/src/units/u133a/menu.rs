@@ -712,6 +712,13 @@ pub struct Menu {
     max_visible_rows: Option<f32>,
     min_width: f32,
     phase: MenuPhase,
+    /// Caller-owned stable identity for the card's animation state. GPUI keys
+    /// element animation state by `ElementId`, so two simultaneously retained
+    /// menus sharing one id would collide — the browser has no equivalent
+    /// because CSS animations are per-element. Callers that can show more than
+    /// one menu in the same window (nested context submenus, a retained
+    /// dismissing menu beside its replacement) must supply a distinct id.
+    surface_id: Option<ElementId>,
     host: PrimitiveHostFacts,
 }
 
@@ -741,6 +748,7 @@ impl Menu {
             max_visible_rows: None,
             min_width: geometry::MIN_WIDTH,
             phase: MenuPhase::Enter,
+            surface_id: None,
             host: PrimitiveHostFacts::default(),
         }
     }
@@ -832,6 +840,15 @@ impl Menu {
     /// suppress it exactly like the oracle's `phase={contextual ? ... : undefined}`.
     pub fn phase(mut self, phase: MenuPhase) -> Self {
         self.phase = phase;
+        self
+    }
+
+    /// Supply the stable animation-state identity described on the field.
+    /// The same logical menu must keep one id across renders (a fresh id
+    /// restarts the enter fade), while distinct simultaneous menus must not
+    /// share one.
+    pub fn surface_id(mut self, id: impl Into<ElementId>) -> Self {
+        self.surface_id = Some(id.into());
         self
     }
 
@@ -987,9 +1004,13 @@ impl RenderOnce for Menu {
         } else {
             MenuPhase::Open
         };
+        let surface_id: ElementId = match self.surface_id {
+            Some(id) => id,
+            None => ElementId::Name("menu-card".into()),
+        };
         let body = menu_surface_motion_element(
             body,
-            "menu-card",
+            surface_id,
             effective_phase,
             self.host.reduced_motion,
         );
