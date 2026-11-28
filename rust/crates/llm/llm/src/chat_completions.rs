@@ -22,12 +22,37 @@ pub use error::{ProviderError, ProviderErrorKind};
 pub use stream::{ChatEvent, FinishReason, ToolCall, Usage};
 pub use tokio_util::sync::CancellationToken;
 
+/// API key supplied directly by a credential service. Its debug representation
+/// is redacted because provider configuration values are routinely logged in
+/// startup diagnostics.
+#[derive(Clone)]
+pub struct ChatApiKey(String);
+
+impl ChatApiKey {
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+
+    fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for ChatApiKey {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("ChatApiKey(<redacted>)")
+    }
+}
+
 /// The base URL includes any version prefix, but not the operation path.
 #[derive(Debug, Clone)]
 pub struct ChatConfig {
     pub base_url: String,
     pub model: String,
     pub api_key_env: String,
+    /// Credential-service value for this process-only client. When absent the
+    /// client preserves its environment-variable lookup behavior.
+    pub api_key: Option<ChatApiKey>,
     pub retry: RetryPolicy,
     pub read_timeout: Duration,
 }
@@ -69,6 +94,7 @@ pub struct ChatCompletions {
     endpoint: Url,
     model: String,
     api_key_env: String,
+    api_key: Option<ChatApiKey>,
     retry: RetryPolicy,
 }
 
@@ -108,6 +134,7 @@ impl ChatCompletions {
             endpoint,
             model: config.model,
             api_key_env: config.api_key_env,
+            api_key: config.api_key,
             retry: config.retry,
         })
     }
@@ -135,9 +162,13 @@ impl ChatCompletions {
     }
 
     async fn open(&self, body: &Map<String, Value>) -> Result<Response, ProviderError> {
-        let auth = std::env::var(&self.api_key_env)
-            .ok()
-            .filter(|key| !key.trim().is_empty())
+        let key = self
+            .api_key
+            .as_ref()
+            .map(|key| key.as_str().to_owned())
+            .or_else(|| std::env::var(&self.api_key_env).ok())
+            .filter(|key| !key.trim().is_empty());
+        let auth = key
             .and_then(|key| HeaderValue::from_str(&format!("Bearer {key}")).ok())
             .ok_or_else(|| ProviderError::new(ProviderErrorKind::Auth))?;
         let mut auth = auth;

@@ -36,8 +36,8 @@ use dsh_core_tools::units::u022b::{
     ToolSignal,
 };
 use dsh_llm_llm::chat_completions::{
-    ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason, ProviderError,
-    ProviderErrorKind, RetryPolicy,
+    ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
+    ProviderError, ProviderErrorKind, RetryPolicy,
 };
 use dsh_llm_llm::units::u085a::{LlmFailure, ResolvedRetryPolicy, resolve_retry_policy_json};
 use dsh_prelude::async_trait;
@@ -1552,11 +1552,20 @@ impl TurnSession for LiveAgentTurnSession {
     }
 }
 
+/// Process-local API-key resolution for one model preparation. Implementors
+/// are the composition root's credential service; resolving per preparation
+/// preserves credential updates without caching secrets in the adapter.
+#[async_trait]
+pub trait ModelApiKeyResolver: Send + Sync {
+    async fn resolve_api_key(&self, reference: &str) -> Result<Option<String>, String>;
+}
+
 /// Production model adapter over the validated OpenAI Chat Completions streaming client.
 pub struct OpenAiCompletionsModelAdapter {
     provider: String,
     base_url: String,
     api_key_env: String,
+    api_key_resolver: Option<Arc<dyn ModelApiKeyResolver>>,
     retry: RetryPolicy,
     read_timeout: std::time::Duration,
 }
@@ -1571,12 +1580,20 @@ impl OpenAiCompletionsModelAdapter {
             provider: provider.into(),
             base_url: base_url.into(),
             api_key_env: api_key_env.into(),
+            api_key_resolver: None,
             retry: RetryPolicy {
                 max_retries: 0,
                 ..RetryPolicy::default()
             },
             read_timeout: std::time::Duration::from_secs(300),
         }
+    }
+
+    /// Resolve this adapter's key reference through the composing host's
+    /// credential service before falling back to the process environment.
+    pub fn with_api_key_resolver(mut self, resolver: Arc<dyn ModelApiKeyResolver>) -> Self {
+        self.api_key_resolver = Some(resolver);
+        self
     }
 
     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
@@ -1630,10 +1647,18 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
                 ),
             ));
         }
+        let resolved_key = match &self.api_key_resolver {
+            Some(resolver) => resolver
+                .resolve_api_key(&self.api_key_env)
+                .await
+                .map_err(|error| failure("CREDENTIALS", error))?,
+            None => None,
+        };
         let client = ChatCompletions::new(ChatConfig {
             base_url: self.base_url.clone(),
             model: route.model.clone(),
             api_key_env: self.api_key_env.clone(),
+            api_key: resolved_key.map(ChatApiKey::new),
             retry: self.retry,
             read_timeout: self.read_timeout,
         })
@@ -2203,6 +2228,18 @@ impl TurnCompositionServices {
     pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
         Self::new(
             Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+            tool_registry,
+        )
+    }
+
+    /// NVIDIA NIM composition whose key resolution is owned by the host's
+    /// credential service, with process-environment fallback inside the client.
+    pub fn nvidia_nim_with_api_key_resolver(
+        tool_registry: Arc<ToolRegistry>,
+        resolver: Arc<dyn ModelApiKeyResolver>,
+    ) -> Self {
+        Self::new(
+            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
             tool_registry,
         )
     }

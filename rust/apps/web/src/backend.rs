@@ -22,6 +22,12 @@ use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec,
 };
+use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
+use dsh_api_session_controller::units::u002::composer::{
+    ModelApiKeyResolver, TurnCompositionServices,
+};
+use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
+use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
     SessionAddress, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
@@ -44,7 +50,8 @@ use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
 use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherited_event_count};
 use dsh_core_session::units::u023a::SessionEventInput;
-use dsh_credentials_credentials::units::u007a::CredentialProvider as _;
+use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_credentials_credentials::units::u007a::{CredentialProvider as _, CredentialRef};
 use dsh_session_session_persistence::{
     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
 };
@@ -718,7 +725,23 @@ impl SettingsBackend {
 }
 
 struct CredentialsBackend {
-    provider: dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider,
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+struct BackendModelApiKeyResolver {
+    provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+}
+
+#[async_trait]
+impl ModelApiKeyResolver for BackendModelApiKeyResolver {
+    async fn resolve_api_key(&self, reference: &str) -> Result<Option<String>, String> {
+        let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        self.provider
+            .resolve(&reference)
+            .await
+            .map_err(|error| error.to_string())
+            .map(|resolved| resolved.map(|resolved| resolved.value))
+    }
 }
 
 impl CredentialsBackend {
@@ -735,7 +758,9 @@ impl CredentialsBackend {
             )
             .await
             .map_err(|error| error.to_string())?;
-        Ok(Self { provider })
+        Ok(Self {
+            provider: Arc::new(provider),
+        })
     }
 
     fn reference(
@@ -899,6 +924,8 @@ pub struct BrowserBackend {
     next_projection_token: AtomicU64,
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+    agent_host: LiveAgentHost,
+    session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
     credentials: CredentialsBackend,
@@ -992,6 +1019,25 @@ impl BrowserBackend {
         let settings = SettingsBackend::open(state_root).await?;
         let credentials = CredentialsBackend::open(state_root).await?;
         let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+        let default_model = AgentModelSelection {
+            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+            model: std::env::var("DSH_BROWSER_MODEL")
+                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+        };
+        let api_key_resolver = Arc::new(BackendModelApiKeyResolver {
+            provider: credentials.provider.clone(),
+        });
+        let agent_host = LiveAgentHost::with_persistence_runtime(
+            runtime.clone(),
+            Arc::new(StaticDefaultModel(default_model.clone())),
+            None,
+        )
+        .with_turn_composition(TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+            Arc::new(ToolRegistry::new()),
+            api_key_resolver,
+        ));
         Ok(Arc::new(Self {
             workspace,
             persistence,
@@ -1006,6 +1052,8 @@ impl BrowserBackend {
             next_projection_token: AtomicU64::new(1),
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
+            agent_host,
+            session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
             credentials,
@@ -1014,13 +1062,11 @@ impl BrowserBackend {
         }))
     }
 
-    /// Install the production Session command-plane serving adapter. The
-    /// desktop Host and web backend compositions both mount their
-    /// `session/prompt`, `session/cancel`, `session/fork`,
-    /// `session/attachment`, and `session/updateQueue` endpoints through this
-    /// seam once neighboring lanes populate the composition; until then those
-    /// endpoints keep their explicit unavailable failures rather than
-    /// pretending agent execution exists.
+    /// Install the production Session command-plane serving adapter. When a
+    /// full command plane is present it owns the oracle command semantics;
+    /// otherwise this backend still executes prompt and cancel through the
+    /// directly composed live agent host while fork, attachment, and queued
+    /// update operations fail loudly rather than fabricating those writes.
     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
         *self.command_serving.lock().expect("poisoned") = Some(serving);
     }
@@ -1131,6 +1177,28 @@ impl BrowserBackend {
         });
     }
 
+    /// Forward committed events of the exact materialized Session object into
+    /// the Host follow stream. The object id guard survives cold close/resume:
+    /// a replacement object receives one fresh observer while the live object
+    /// never duplicates its forwarding.
+    fn forward_live_session_events(&self, session_id: &str) {
+        let id = CoreSessionId::from(session_id);
+        let Some(session) = self.runtime.materialized_session(&id) else {
+            return;
+        };
+        let object_id = session.object_id();
+        let mut forwarded = self.session_event_objects.lock().expect("poisoned");
+        if forwarded.get(session_id) == Some(&object_id) {
+            return;
+        }
+        let sender = self.session_events.clone();
+        let key = session_id.to_owned();
+        let _observer = session.observe(Arc::new(move |event| {
+            let _ = sender.send((key.clone(), wire_event(event)));
+        }));
+        forwarded.insert(session_id.to_owned(), object_id);
+    }
+
     fn remember_stored_header(&self, header: &CoreSessionHeader) {
         // The startup stored list comes from durable persistence. Newly created
         // handles are live for the rest of this host process, and the next boot
@@ -1171,6 +1239,7 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
         };
+        self.forward_live_session_events(session_id);
         let inputs = events
             .iter()
             .map(|event| SessionEventInput {
@@ -1203,11 +1272,6 @@ impl BrowserBackend {
                     .registry()
                     .drive(&facade, &projection_event(item));
             }
-        }
-        for item in &committed {
-            let _ = self
-                .session_events
-                .send((session_id.to_owned(), wire_event(item)));
         }
         Ok(())
     }
@@ -1679,6 +1743,7 @@ impl BrowserBackend {
                 .flush_session(&session)
                 .await
                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+            self.forward_live_session_events(id.as_str());
             self.remember_stored_header(&header);
         }
         if let Some(workspace) = &workspace {
@@ -1769,10 +1834,42 @@ impl BrowserBackend {
             ));
         }
         self.read_session(request.session_id.as_str()).await?;
-        Err(failure(
-            "session/agent-unavailable",
-            "no production agent-loop/model adapter is composed for browser prompt execution yet",
-        ))
+        let agent = self
+            .agent_host
+            .resolve_agent(request.session_id.as_str())
+            .await
+            .map_err(|error| failure("session/agent-unavailable", error.to_string()))?;
+        self.forward_live_session_events(request.session_id.as_str());
+        let content = request
+            .content
+            .iter()
+            .filter_map(|part| match part {
+                dsh_api_session_controller::units::u003::wire::PromptContentPart::Text { text } => {
+                    Some(json!({ "type": "text", "text": text }))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let raw = json!({
+            "id": uuid::Uuid::new_v4().to_string(),
+            "role": "user",
+            "content": content,
+            "source": {
+                "kind": "user",
+                "rpcId": request.request_id.as_str(),
+                "clientTimeZone": request.client_time_zone,
+            },
+        });
+        let delivery =
+            if request.mode == dsh_api_session_controller::units::u003::wire::PromptMode::Steer {
+                agent.steer(raw)
+            } else {
+                agent.followup(raw)
+            };
+        delivery.map_err(|reason| {
+            failure("session/agent-busy", format!("prompt rejected: {reason}"))
+        })?;
+        encode(json!({ "accepted": true }))
     }
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
@@ -1787,8 +1884,11 @@ impl BrowserBackend {
             return encode(value);
         }
         self.read_session(&session_id).await?;
-        // No agent runtime is composed yet. Cancellation is therefore a real
-        // no-op over an idle durable session rather than a fabricated stop.
+        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) {
+            agent
+                .cancel_user_keep_inbox()
+                .map_err(|error| failure("session/cancel-failed", error))?;
+        }
         encode(json!({"accepted": true}))
     }
 
@@ -2999,26 +3099,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
-    /// Without an installed command plane the serving endpoints keep their
-    /// explicit unavailable failures instead of fabricating execution.
+    /// Fork has no standalone durable-write implementation outside the command
+    /// plane; without that plane it keeps its explicit unavailable failure.
     #[tokio::test]
-    async fn serving_plane_fails_loudly_without_command_port() {
+    async fn fork_fails_loudly_without_command_port() {
         let (backend, session_id, root) = backend_with_session().await;
-        let prompt = carrier_call(
-            compose_dispatcher_with_backend(backend.clone()),
-            "session/prompt",
-            json!({
-                "request": {
-                    "requestId": "receipt-1",
-                    "sessionId": session_id.as_str(),
-                    "mode": "queue",
-                    "content": [{ "type": "text", "text": "hello" }],
-                }
-            }),
-        )
-        .await
-        .expect_err("prompt without composition fails loudly");
-        assert_eq!(prompt.code, "session/agent-unavailable");
         let fork = carrier_call(
             compose_dispatcher_with_backend(backend),
             "session/fork",
