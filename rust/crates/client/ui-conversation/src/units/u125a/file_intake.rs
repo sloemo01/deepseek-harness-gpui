@@ -26,6 +26,44 @@ pub fn clipboard_files(items: &[ClipboardFile]) -> (Vec<ClipboardFile>, BTreeSet
     (files, directories)
 }
 
+/// Hidden/native file-picker facts from `InputBar.tsx` and
+/// `installDraftFilePicker`. In GPUI the shell adapts its native open-panel
+/// availability to the same two gates rather than mounting a DOM input.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AttachmentPickerGate {
+    /// The composer drop/intake gate (`canAcceptDrop`).
+    pub can_accept_drop: bool,
+    /// The picker endpoint exists (the browser input ref or native panel capability).
+    pub endpoint_present: bool,
+    /// The picker endpoint itself is disabled.
+    pub endpoint_disabled: bool,
+    /// A subagent session is bound; the oracle disables generic picking there.
+    pub subagent: bool,
+}
+
+impl AttachmentPickerGate {
+    /// Availability read every time the plus/file gesture runs.
+    pub fn available(self) -> bool {
+        self.can_accept_drop && self.endpoint_present && !self.endpoint_disabled
+    }
+
+    /// Disabled state of the picker endpoint at render/bind time.
+    pub fn endpoint_should_be_disabled(self) -> bool {
+        !self.can_accept_drop || self.subagent
+    }
+}
+
+/// Normalize one picker completion. The input value is always cleared before
+/// intake so choosing the same file again produces another completion; an
+/// empty/cancelled completion only clears and never invokes intake.
+pub fn attachment_picker_completion<T>(picked: Vec<T>) -> (bool, Option<Vec<T>>) {
+    if picked.is_empty() {
+        (true, None)
+    } else {
+        (true, Some(picked))
+    }
+}
+
 /// Composer paste destination fact/capability facade supplied by a native adapter.
 pub trait ComposerFileIntakeTarget {
     /// Stable target identity.
@@ -208,6 +246,33 @@ mod tests {
             name: id.into(),
             directory: false,
         }
+    }
+
+    #[test]
+    fn picker_gates_and_completion_reset_match_oracle() {
+        let gate = AttachmentPickerGate {
+            can_accept_drop: true,
+            endpoint_present: true,
+            endpoint_disabled: false,
+            subagent: false,
+        };
+        assert!(gate.available());
+        assert!(!gate.endpoint_should_be_disabled());
+        assert!(!AttachmentPickerGate {
+            endpoint_disabled: true,
+            ..gate
+        }
+        .available());
+        assert!(AttachmentPickerGate {
+            subagent: true,
+            ..gate
+        }
+        .endpoint_should_be_disabled());
+        assert_eq!(attachment_picker_completion::<String>(vec![]), (true, None));
+        assert_eq!(
+            attachment_picker_completion(vec!["same-file".to_string()]),
+            (true, Some(vec!["same-file".to_string()]))
+        );
     }
 
     #[test]

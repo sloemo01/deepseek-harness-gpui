@@ -6,13 +6,24 @@
 //! consumption ordering, and settlement single-flight semantics.
 
 use std::any::Any;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use dsh_client_ui_input_trigger::units::u141b::{
     ClientSessionContext, InputTriggerCandidate, TokenSpan,
 };
 use dsh_ui_prelude::async_trait;
+
+mod decision;
+mod directory;
+
+pub use decision::{
+    BuiltinCommandName, CommandAttachmentRefusal, CommandCandidateError, CommandDecision,
+    CommandDescriptorView, CommandExecutionRoute, CommandInputDescriptorView, CommandInvocation,
+    CommandRowFace, adjudicate_enter, adjudicate_restore_claim, adjudicate_space,
+    builtin_command_name, command_candidates, dispatch_menu_pick, resolve_command,
+};
+pub use directory::{Descriptor, Directory, Pull, Status};
 
 /// Copy for an option that must be acknowledged before selection can run.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -679,8 +690,8 @@ pub struct CommandRegistrationError(pub String);
 /// Client command registry. Registration order is preserved; duplicate names fail loud.
 #[derive(Default)]
 pub struct CommandUiRegistry {
-    contributions: BTreeMap<String, CommandContribution>,
-    decorations: BTreeMap<String, CommandDecoration>,
+    contributions: Vec<CommandContribution>,
+    decorations: Vec<CommandDecoration>,
 }
 
 impl CommandUiRegistry {
@@ -689,20 +700,27 @@ impl CommandUiRegistry {
         &mut self,
         contribution: CommandContribution,
     ) -> Result<(), CommandRegistrationError> {
-        if self.contributions.contains_key(&contribution.name) {
+        if self.contribution(&contribution.name).is_some() {
             return Err(CommandRegistrationError(format!(
                 "ui-commands: contribution /{} is already registered",
                 contribution.name
             )));
         }
-        self.contributions
-            .insert(contribution.name.clone(), contribution);
+        self.contributions.push(contribution);
         Ok(())
     }
 
     /// Remove one contribution by name.
     pub fn unregister(&mut self, name: &str) -> bool {
-        self.contributions.remove(name).is_some()
+        let Some(index) = self
+            .contributions
+            .iter()
+            .position(|contribution| contribution.name == name)
+        else {
+            return false;
+        };
+        self.contributions.remove(index);
+        true
     }
 
     /// Hang a decoration on a host command.
@@ -710,36 +728,48 @@ impl CommandUiRegistry {
         &mut self,
         decoration: CommandDecoration,
     ) -> Result<(), CommandRegistrationError> {
-        if self.decorations.contains_key(&decoration.name) {
+        if self.decoration(&decoration.name).is_some() {
             return Err(CommandRegistrationError(format!(
                 "ui-commands: decoration /{} is already registered",
                 decoration.name
             )));
         }
-        self.decorations.insert(decoration.name.clone(), decoration);
+        self.decorations.push(decoration);
         Ok(())
     }
 
     /// Remove one decoration by name.
     pub fn undecorate(&mut self, name: &str) -> bool {
-        self.decorations.remove(name).is_some()
+        let Some(index) = self
+            .decorations
+            .iter()
+            .position(|decoration| decoration.name == name)
+        else {
+            return false;
+        };
+        self.decorations.remove(index);
+        true
     }
 
     /// Read a contribution.
     pub fn contribution(&self, name: &str) -> Option<&CommandContribution> {
-        self.contributions.get(name)
+        self.contributions
+            .iter()
+            .find(|contribution| contribution.name == name)
     }
 
     /// Read a decoration.
     pub fn decoration(&self, name: &str) -> Option<&CommandDecoration> {
-        self.decorations.get(name)
+        self.decorations
+            .iter()
+            .find(|decoration| decoration.name == name)
     }
 
-    /// Rows for available client contributions in name order (BTreeMap order),
-    /// for composition after the host catalog.
+    /// Rows for available client contributions in registration order, for
+    /// composition after the host catalog.
     pub fn contribution_rows(&self, session: &ClientSessionContext) -> Vec<InputTriggerCandidate> {
         self.contributions
-            .values()
+            .iter()
             .filter(|contribution| (contribution.available)(session))
             .map(|contribution| InputTriggerCandidate {
                 name: contribution.name.clone(),
@@ -755,6 +785,11 @@ impl CommandUiRegistry {
                 drill: false,
             })
             .collect()
+    }
+
+    /// Registered contributions in registration order.
+    pub fn contributions(&self) -> &[CommandContribution] {
+        &self.contributions
     }
 }
 

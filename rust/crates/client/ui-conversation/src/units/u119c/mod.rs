@@ -19,4 +19,7 @@ pub use layout::{
     HeroComposerGeometry, WidthHandleGeometry, composer_seat_geometry, conversation_width_axis,
     hero_composer_geometry, width_handle_geometry,
 };
-pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+pub use prompt_error::{
+    PromptErrorSurface, PromptErrorToast, PromptErrorToastMachine, PromptOperation,
+    prompt_error_text,
+};
