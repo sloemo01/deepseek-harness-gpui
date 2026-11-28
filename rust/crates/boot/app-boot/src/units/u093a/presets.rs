@@ -239,7 +239,7 @@ impl PresetMounter for LoaderPresetMounter {
     ) -> Result<Arc<dyn presets::MountedPreset>> {
         let snapshot = ServiceSnapshotProvider(ctx.erased_service_snapshot());
         let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;
-        let booted = dsh_vendor_loader::units::u101b::activate_with(
+        let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(
             rows,
             &self.registry,
             self.bridge.clone(),
