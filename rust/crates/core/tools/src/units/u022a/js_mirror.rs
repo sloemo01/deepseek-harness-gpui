@@ -101,12 +101,31 @@ impl JsToolMirror for ToolRegistryMirror {
                     session_id,
                     cwd,
                 };
+                crate::trace::tool_chain_trace(
+                    "mirror_invoke_start",
+                    dsh_prelude::serde_json::json!({
+                        "callback_id": callback_id.clone(),
+                        "invocation_id": invocation_id.clone(),
+                        "call_id": exec.call_id.clone(),
+                        "args": args.clone(),
+                    }),
+                );
                 let signal = exec.signal();
                 let invoke = bridge.invoke_tool(&callback_id, &invocation_id, args, facts);
                 tokio::select! {
                     outcome = invoke => {
-                        let outcome = outcome.map_err(|error| execute_error(error.to_string()))?;
-                        Ok(outcome.value)
+                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+                        crate::trace::tool_chain_trace(
+                            "mirror_invoke_outcome",
+                            dsh_prelude::serde_json::json!({
+                                "callback_id": callback_id.clone(),
+                                "invocation_id": invocation_id.clone(),
+                                "ok": outcome.is_ok(),
+                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+                            }),
+                        );
+                        Ok(outcome?.value)
                     }
                     _ = signal.wait() => {
                         let abort_bridge = bridge.clone();
@@ -461,5 +480,48 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
         let _ = fs_cleanup(&work);
+    }
+
+    /// Link (a) of the live tool chain without a worker: a capture carrying
+    /// the oracle-`defineTool`-compiled write schema must register with those
+    /// exact parameters visible in the registry's model-facing schema
+    /// projection, so the request payload advertises the compiled JSON Schema
+    /// the oracle sends — never the raw authoring spec.
+    #[test]
+    fn mirrored_capture_preserves_compiled_schema_in_projection() {
+        let compiled = json!({
+            "type": "object",
+            "properties": {
+                "file_path": { "type": "string", "description": "Path to write." },
+                "content": { "type": "string", "description": "Full UTF-8 text content to write." }
+            },
+            "required": ["file_path", "content"]
+        });
+        let capture = JsToolCapture {
+            callback_id: "tool-cb-1".into(),
+            name: "write".into(),
+            description: "Create or fully replace a UTF-8 text file.".into(),
+            parameters: compiled.as_object().expect("object schema").clone(),
+            output_schema: json!({ "type": "object", "additionalProperties": true }),
+            timeout_ms: None,
+            defer_loading: None,
+            has_render: true,
+        };
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
+
+        mirror.mirror_tool(&capture, bridge).expect("mirror registers");
+
+        let schemas = registry.schemas(None);
+        assert_eq!(schemas.len(), 1);
+        assert_eq!(
+            serde_json::to_value(&schemas[0]).expect("schema json"),
+            json!({
+                "name": "write",
+                "description": "Create or fully replace a UTF-8 text file.",
+                "parameters": compiled,
+            })
+        );
     }
 }
