@@ -1,0 +1,5 @@
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/ui-foundation-probe-after/ts2rust-ir.json: 587 files
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/ui-foundation-probe-after/styles.generated.json: 108 stylesheets, 1987 rules, 578 custom properties
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/ui-foundation-probe-after: 598 interfaces, 0 enums, 421 aliases, 75 classes, 1353 functions, 482 jsx roots, 1458 type notes
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/ui-foundation-probe-after/style-token-map.generated.json: 108 stylesheets, 1348/1350 static class references resolved, 6 dynamic class references preserved
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/ui-foundation-probe-after: 587 TypeScript source files, 108 stylesheets, 357 oracle test files

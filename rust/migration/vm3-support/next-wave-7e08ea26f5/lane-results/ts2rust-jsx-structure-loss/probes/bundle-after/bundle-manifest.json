@@ -1,0 +1,20 @@
+{
+  "schema": "dsh-ts2rust-bundle-v2",
+  "lane": "jsx-structure-probe",
+  "file_count": 4,
+  "files": [
+    "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+    "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+    "packages/client/ui-settings-models/src/client/ModelsSection.tsx"
+  ],
+  "ir": "ts2rust-ir.json",
+  "skeletons": [
+    "types.generated.rs",
+    "functions.generated.rs",
+    "components.generated.jsxmap",
+    "skeleton-index.json",
+    "type-conversion-notes.json"
+  ],
+  "fixtures": "fixtures.generated.json"
+}

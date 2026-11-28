@@ -1,0 +1,349 @@
+{
+  "schema": "dsh-ts2rust-jsxmap-v2",
+  "sources": [
+    {
+      "source": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "element",
+        "tag": "AssistantMarkdown",
+        "props": {
+          "blocks": "{data.blocks}",
+          "groupPart": "{groupPart}",
+          "useDisclosure": "{useDisclosure}",
+          "streaming": "{data.status === 'running'}",
+          "textInteractionSource": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+          "interrupted": "{data.status === 'interrupted'}",
+          "loadImage": "{loadImage}",
+          "reasoningHidden": "{reasoningHidden}",
+          "useGroupAction": "{useGroupAction}",
+          "usePresentation": "{usePresentation}",
+          "renderSlot": "{renderSlot}",
+          "revealProcess": "{revealProcess}",
+          "mentions": "{mentions}",
+          "t": "{t}"
+        },
+        "orderedProps": [
+          {
+            "type": "attribute",
+            "name": "blocks",
+            "text": "{data.blocks}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "PropertyAccessExpression",
+              "text": "data.blocks",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "groupPart",
+            "text": "{groupPart}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "groupPart",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "useDisclosure",
+            "text": "{useDisclosure}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "useDisclosure",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "streaming",
+            "text": "{data.status === 'running'}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'running'",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "textInteractionSource",
+            "text": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'settled' && data.finalNode?.messageId !== undefined",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "interrupted",
+            "text": "{data.status === 'interrupted'}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'interrupted'",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "loadImage",
+            "text": "{loadImage}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "loadImage",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "reasoningHidden",
+            "text": "{reasoningHidden}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "reasoningHidden",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "useGroupAction",
+            "text": "{useGroupAction}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "useGroupAction",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "usePresentation",
+            "text": "{usePresentation}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "usePresentation",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "renderSlot",
+            "text": "{renderSlot}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "renderSlot",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "revealProcess",
+            "text": "{revealProcess}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "revealProcess",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "mentions",
+            "text": "{mentions}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "mentions",
+              "jsx": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "t",
+            "text": "{t}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "Identifier",
+              "text": "t",
+              "jsx": []
+            }
+          }
+        ],
+        "children": []
+      }
+    },
+    {
+      "source": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "fragment",
+        "children": [
+          {
+            "type": "element",
+            "tag": "div",
+            "props": {
+              "ref": "{this.list}",
+              "className": "{this.props.className}",
+              "role": "{this.props.role}",
+              "aria-label": "{this.props.label}",
+              "onPointerDownCapture": "{() => { this.armed = true }}",
+              "onKeyDownCapture": "{() => { this.armed = true }}"
+            },
+            "orderedProps": [
+              {
+                "type": "attribute",
+                "name": "ref",
+                "text": "{this.list}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.list",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "className",
+                "text": "{this.props.className}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.className",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "role",
+                "text": "{this.props.role}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.role",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "aria-label",
+                "text": "{this.props.label}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.label",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "onPointerDownCapture",
+                "text": "{() => { this.armed = true }}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "ArrowFunction",
+                  "text": "() => { this.armed = true }",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "onKeyDownCapture",
+                "text": "{() => { this.armed = true }}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "ArrowFunction",
+                  "text": "() => { this.armed = true }",
+                  "jsx": []
+                }
+              }
+            ],
+            "children": [
+              {
+                "type": "expression",
+                "kind": "PropertyAccessExpression",
+                "text": "this.props.children",
+                "jsx": []
+              }
+            ]
+          },
+          {
+            "type": "element",
+            "tag": "div",
+            "props": {
+              "ref": "{this.overlay}",
+              "className": "{css.exits}",
+              "aria-hidden": "\"true\""
+            },
+            "orderedProps": [
+              {
+                "type": "attribute",
+                "name": "ref",
+                "text": "{this.overlay}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.overlay",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "className",
+                "text": "{css.exits}",
+                "valueKind": "JsxExpression",
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "css.exits",
+                  "jsx": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "aria-hidden",
+                "text": "\"true\"",
+                "valueKind": "StringLiteral",
+                "expression": null
+              }
+            ],
+            "children": []
+          }
+        ]
+      }
+    },
+    {
+      "source": "apps/desktop/src/client/welcome.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "element",
+        "tag": "Welcome",
+        "props": {
+          "api": "{window.dshWelcome}"
+        },
+        "orderedProps": [
+          {
+            "type": "attribute",
+            "name": "api",
+            "text": "{window.dshWelcome}",
+            "valueKind": "JsxExpression",
+            "expression": {
+              "kind": "PropertyAccessExpression",
+              "text": "window.dshWelcome",
+              "jsx": []
+            }
+          }
+        ],
+        "children": []
+      }
+    }
+  ]
+}

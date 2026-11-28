@@ -18,18 +18,44 @@
       "lines": 227,
       "bytes": 11216,
       "parseDiagnostics": 0
+    },
+    {
+      "path": "apps/desktop/src/client/welcome.tsx",
+      "lines": 20,
+      "bytes": 798,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "lines": 68,
+      "bytes": 3475,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "lines": 196,
+      "bytes": 7270,
+      "parseDiagnostics": 0
     }
   ],
   "interfaces": [
     "PointerAnchor",
-    "ZoomViewportProps"
+    "ZoomViewportProps",
+    "AssistantNodeInjected",
+    "AnimatedRowsProps",
+    "RowPosition",
+    "RowSnapshot"
   ],
   "enums": [],
   "typeAliases": [
     "TerminalBodyProps",
-    "Page"
+    "Page",
+    "AssistantNodeViewProps",
+    "Viewport"
   ],
-  "classes": [],
+  "classes": [
+    "AnimatedRows"
+  ],
   "functions": [
     "pointerAnchor",
     "fitWidthZoom",
@@ -38,15 +64,22 @@
     "TerminalScreen",
     "terminalFontFamily",
     "fitScreen",
-    "Welcome"
+    "Welcome",
+    "AssistantNodeView",
+    "sameRows",
+    "visibleViewport",
+    "intersects"
   ],
   "components": [
     "ZoomViewport",
     "TerminalBody",
     "TerminalScreen",
-    "Welcome"
+    "Welcome",
+    "AssistantNodeView",
+    "AnimatedRows"
   ],
-  "jsxRoots": 6,
-  "componentBehaviorEntries": 4,
-  "typeConversionNotes": 8
+  "jsxRoots": 9,
+  "componentBehaviorEntries": 6,
+  "topLevelBehaviorFiles": 1,
+  "typeConversionNotes": 13
 }

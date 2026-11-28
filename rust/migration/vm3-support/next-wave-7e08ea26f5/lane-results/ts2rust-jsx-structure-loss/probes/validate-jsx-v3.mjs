@@ -6,7 +6,7 @@ const req = createRequire(path.join(oracle, 'package.json'))
 const ts = req('typescript')
 const ir = JSON.parse(fs.readFileSync(irPath, 'utf8'))
 const ast = { elements:0, fragments:0, jsxExpressions:0, emptyJsxExpressions:0, attributes:0, spreads:0, eventAttributes:0, textNodes:0 }
-const got = { elements:0, fragments:0, jsxExpressions:0, emptyJsxExpressions:0, attributes:0, spreads:0, eventAttributes:0, textNodes:0, rawTextNodes:0, controlExpressions:0, controlTypes:{} }
+const got = { elements:0, fragments:0, jsxExpressions:0, emptyJsxExpressions:0, attributes:0, spreads:0, eventAttributes:0, textNodes:0, rawTextNodes:0, controlExpressions:0, callableExpressions:0, controlTypes:{} }
 function scanAst(node, sf) {
   if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
     ast.elements++
@@ -57,6 +57,11 @@ function scanExpression(e, countAsJsxExpression) {
       for (const st of cb.statements ?? []) scanStatement(st)
     }
   }
+  if (e.callable) {
+    got.callableExpressions++
+    scanExpression(e.callable.expression, false)
+    for (const st of e.callable.statements ?? []) scanStatement(st)
+  }
   for (const child of e.jsx ?? []) scanTree(child)
 }
 function scanTree(n) {
@@ -75,7 +80,6 @@ function scanTree(n) {
     if (attr.expression) scanExpression(attr.expression, attr.type !== 'spread')
   }
   for (const child of n.children ?? []) scanTree(child)
-  for (const child of n.jsx ?? []) scanTree(child)
 }
 for (const file of ir.files) {
   const source = fs.readFileSync(path.join(oracle, file.path), 'utf8')
@@ -98,6 +102,7 @@ const result = {
     rawTextNodes: ratio(got.rawTextNodes, ast.textNodes),
   },
   controlExpressions: got.controlExpressions,
+  callableExpressions: got.callableExpressions,
   controlTypes: got.controlTypes,
   exact: Object.fromEntries(Object.entries({
     elements: [got.elements, ast.elements], fragments: [got.fragments, ast.fragments], jsxExpressions: [got.jsxExpressions, ast.jsxExpressions],

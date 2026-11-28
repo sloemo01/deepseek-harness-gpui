@@ -1,19 +1,20 @@
 {
   "schema": "dsh-ts2rust-ir-v3",
   "coverage": {
-    "elements": "5/5",
+    "elements": "7/7",
     "fragments": "1/1",
-    "jsxExpressions": "9/9",
+    "jsxExpressions": "11/11",
     "emptyJsxExpressions": "0/0",
-    "attributes": "5/5",
+    "attributes": "7/7",
     "spreads": "1/1",
     "eventAttributes": "1/1",
-    "textNodes": "4/4",
-    "rawTextNodes": "4/4"
+    "textNodes": "5/5",
+    "rawTextNodes": "5/5"
   },
-  "controlExpressions": 5,
+  "controlExpressions": 6,
+  "callableExpressions": 1,
   "controlTypes": {
-    "conditional": 1,
+    "conditional": 2,
     "parenthesized": 1,
     "logical": 1,
     "map": 2

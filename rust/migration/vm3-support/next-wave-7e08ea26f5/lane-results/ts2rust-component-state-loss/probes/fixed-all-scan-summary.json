@@ -2,95 +2,83 @@
   "schema": "dsh-ts2rust-ir-v3",
   "fileCount": 401,
   "parseDiagnostics": 0,
-  "components": 653,
-  "filesWithComponents": 352,
+  "components": 916,
+  "classComponents": 3,
+  "functionComponents": 703,
+  "filesWithComponents": 380,
   "filesWithJsxNoComponent": [
     "apps/desktop/src/client/welcome.tsx",
-    "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
-    "packages/client/ui-chat/src/client/chat/ChatAside.tsx",
-    "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
-    "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
-    "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
-    "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
-    "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx",
-    "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
-    "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx",
-    "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
-    "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
-    "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
-    "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
-    "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
     "packages/client/ui-conversation/src/client/input/editor/chip-node.tsx",
     "packages/client/ui-conversation/src/client/input/editor/command-chip-node.tsx",
-    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
-    "packages/client/ui-goal/src/client/GoalCommandInputView.tsx",
-    "packages/client/ui-primitives/src/AnimatedRows.tsx",
-    "packages/client/ui-primitives/src/Button.tsx",
-    "packages/client/ui-primitives/src/DisclosureRow.tsx",
-    "packages/client/ui-primitives/src/DraggableImage.tsx",
-    "packages/client/ui-primitives/src/Input.tsx",
-    "packages/client/ui-primitives/src/Marquee.tsx",
-    "packages/client/ui-primitives/src/MenuSurface.tsx",
     "packages/client/ui-primitives/src/SiteGlyph.tsx",
-    "packages/client/ui-primitives/src/ZoomControls.tsx",
-    "packages/client/ui-primitives/src/icons/index.tsx",
-    "packages/client/ui-primitives/src/markdown/MarkdownText.tsx",
     "packages/client/ui-primitives/src/markdown/katex.tsx",
     "packages/client/ui-session/src/client/session-provider.tsx",
-    "packages/client/ui-tool/src/client/tool/toolviews/bash-sample.tsx",
     "packages/client/ui-tool/src/client/tool/toolviews/read-family-row.tsx"
   ],
   "behaviorTotals": {
-    "refs": 298,
-    "timers": 84,
-    "subscriptions": 195,
-    "focusScroll": 123,
+    "refs": 317,
+    "timers": 86,
+    "subscriptions": 197,
+    "focusScroll": 125,
     "nestedComponents": 0
   },
   "hookCounts": {
-    "useState": 407,
-    "useRef": 298,
-    "useEffect": 237,
-    "useStore": 41,
+    "useState": 426,
+    "useRef": 315,
+    "useEffect": 258,
+    "useStore": 43,
     "useLoginLink": 2,
-    "useId": 59,
+    "useId": 61,
     "useResource": 6,
     "useApproval": 3,
     "useRemoteConnection": 6,
-    "useNotices": 1,
-    "useMemo": 168,
-    "useProjection": 19,
+    "useNotices": 2,
+    "useMemo": 206,
+    "useProjection": 25,
     "useBodies": 1,
-    "useCallback": 135,
+    "useCallback": 150,
     "useCardSettings": 1,
-    "useSessions": 22,
+    "useSessions": 23,
     "useAgentPresets": 2,
     "useDeveloperTools": 3,
     "useAgentPresetSeat": 1,
     "useSessionRetainInfo": 1,
-    "useLayoutEffect": 69,
+    "useLayoutEffect": 71,
     "useAgentPresetSection": 1,
     "useDisableRequest": 1,
-    "useSession": 23,
+    "useSession": 30,
     "useDismissOnOutsidePointer": 8,
     "usePointerGrace": 3,
-    "useContextMenu": 17,
-    "useGroupAction": 1,
-    "useChat": 3,
+    "useContextMenu": 18,
+    "useGroupAction": 4,
+    "useTurnData": 1,
+    "usePresentation": 10,
+    "useChat": 7,
+    "useConnectionState": 3,
+    "useChatNode": 4,
+    "useChatGroup": 4,
+    "useStableLiveProcessTitle": 1,
+    "useDisclosure": 5,
+    "useChatNodeBottom": 2,
+    "useChatNodeProcess": 2,
+    "useGroupHeaderAction": 1,
+    "useProcessScroll": 1,
     "useConversation": 4,
-    "usePresentation": 2,
     "useChatScroll": 1,
     "useInteractionIds": 1,
     "useTextInteraction": 1,
+    "useCompactionPreview": 2,
     "useCalendarDay": 1,
     "useClipboardCopy": 4,
     "useNotice": 1,
     "useStatDialog": 2,
+    "usePerformanceUsage": 4,
+    "useSessionStats": 1,
     "useVirtualizer": 2,
-    "useImperativeHandle": 1,
+    "useImperativeHandle": 2,
+    "useAccess": 7,
     "useLinkOpening": 1,
     "useBrowserAvailable": 1,
-    "usePerformanceUsage": 1,
     "useTranscriptView": 1,
     "useCollapseTiming": 1,
     "useFoldedReplies": 1,
@@ -101,16 +89,19 @@
     "useOpener": 1,
     "useRegisteredKinds": 1,
     "useCatalog": 9,
-    "useBusyEnter": 1,
+    "useBusyEnter": 2,
     "useFactorySlot": 3,
     "useSessionStatus": 6,
-    "useInput": 1,
+    "useInput": 2,
     "useWorkspaces": 9,
     "useComposerBlock": 1,
     "useConversationViews": 2,
     "useEntryPins": 3,
     "useEntryActions": 3,
     "useInspectCall": 1,
+    "useStopShortcut": 1,
+    "useMenuLauncher": 1,
+    "useFileUploads": 1,
     "useUserTextRevision": 1,
     "useChangesDiff": 2,
     "useShowCodeDiff": 1,
@@ -118,7 +109,7 @@
     "usePresentedHost": 2,
     "useChangesSummary": 2,
     "useCodeHighlighter": 1,
-    "useTabInfo": 26,
+    "useTabInfo": 27,
     "useGesture": 1,
     "use": 1,
     "useFloatGestures": 2,
@@ -128,7 +119,6 @@
     "useFailure": 1,
     "useGoalActivation": 1,
     "useHoverMarquee": 2,
-    "useAccess": 3,
     "useJobs": 3,
     "usePanelInfo": 7,
     "useFoldedLandscape": 1,
@@ -157,7 +147,8 @@
     "useClientSync": 1,
     "useDiscover": 1,
     "useDetails": 1,
-    "useContext": 4,
+    "useImageDrag": 1,
+    "useContext": 5,
     "useMenuSubmenu": 1,
     "useModalLayer": 3,
     "useViewportHighlighting": 2,
@@ -189,7 +180,6 @@
     "useAgentLoopCard": 1,
     "useChannel": 2,
     "useDesktopUpdate": 2,
-    "useConnectionState": 2,
     "useReleaseChange": 1,
     "useSnapshot": 2,
     "useOnboardingSteps": 1,
@@ -225,7 +215,6 @@
     "useCatalogs": 3,
     "useSessionDrag": 1,
     "useHostInfo": 2,
-    "useDisclosure": 1,
     "useTodoHistory": 1,
     "useStableVirtualRowStructure": 1,
     "useDuration": 1,
@@ -244,15 +233,16 @@
     "useRenameRequest": 1
   },
   "jsxSummaryTotals": {
-    "eventHandlers": 1271,
-    "refs": 157,
-    "controlledAttributes": 128,
+    "eventHandlers": 1333,
+    "refs": 177,
+    "controlledAttributes": 130,
     "controlledElements": 95
   },
   "topExamples": [
     {
       "file": "apps/desktop/src/client/WelcomePage.tsx",
       "component": "Welcome",
+      "componentType": "function",
       "hooks": 21,
       "refs": 9,
       "timers": 2,
@@ -272,6 +262,7 @@
     {
       "file": "packages/client/locale/src/client/LanguageRow.tsx",
       "component": "LanguageRow",
+      "componentType": "function",
       "hooks": 3,
       "refs": 0,
       "timers": 0,
@@ -290,6 +281,7 @@
     {
       "file": "packages/client/remote-connection/src/client/LoginLinkToast.tsx",
       "component": "LoginLinkToast",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -308,6 +300,7 @@
     {
       "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
       "component": "PairingRequests",
+      "componentType": "function",
       "hooks": 4,
       "refs": 0,
       "timers": 0,
@@ -328,6 +321,7 @@
     {
       "file": "packages/client/remote-connection/src/client/PairingRequests.tsx",
       "component": "PairingToast",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -346,6 +340,7 @@
     {
       "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
       "component": "RemoteConnectionSection",
+      "componentType": "function",
       "hooks": 3,
       "refs": 0,
       "timers": 0,
@@ -368,6 +363,7 @@
     {
       "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
       "component": "ConnectionNotice",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -386,6 +382,7 @@
     {
       "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
       "component": "QrLoginCard",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -408,6 +405,7 @@
     {
       "file": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx",
       "component": "AccessAddressCard",
+      "componentType": "function",
       "hooks": 3,
       "refs": 0,
       "timers": 0,
@@ -427,6 +425,7 @@
     {
       "file": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
       "component": "RemoteConnectionSettings",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -443,6 +442,7 @@
     {
       "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
       "component": "AccountNotifications",
+      "componentType": "function",
       "hooks": 1,
       "refs": 0,
       "timers": 0,
@@ -461,6 +461,7 @@
     {
       "file": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
       "component": "NoticeCard",
+      "componentType": "function",
       "hooks": 3,
       "refs": 2,
       "timers": 0,
@@ -478,6 +479,8 @@
       }
     }
   ],
+  "wrappedComponents": 50,
+  "factoryProducedComponents": 210,
   "oracleRegexTotals": {
     "useState": 263,
     "useEffect": 267,
@@ -493,79 +496,79 @@
     "controlled_props": 475
   },
   "extractedStructuredTotals": {
-    "useState": 407,
-    "useEffect": 237,
-    "useLayoutEffect": 69,
-    "useMemo": 168,
-    "useCallback": 135,
-    "useRef": 298,
-    "timers": 84,
-    "listeners_or_subscriptions": 195,
-    "focus_scroll": 123,
-    "jsx_event_props_or_nested_handlers": 1271,
-    "jsx_ref_props": 157,
-    "controlled_props": 128
+    "useState": 426,
+    "useEffect": 258,
+    "useLayoutEffect": 71,
+    "useMemo": 206,
+    "useCallback": 150,
+    "useRef": 315,
+    "timers": 86,
+    "listeners_or_subscriptions": 197,
+    "focus_scroll": 125,
+    "jsx_event_props_or_nested_handlers": 1333,
+    "jsx_ref_props": 177,
+    "controlled_props": 130
   },
   "coverageVsConservativeRegex": {
     "useState": {
       "oracle": 263,
-      "extracted": 407,
-      "ratio": 1.5475285171102662
+      "extracted": 426,
+      "ratio": 1.6197718631178708
     },
     "useEffect": {
       "oracle": 267,
-      "extracted": 237,
-      "ratio": 0.8876404494382022
+      "extracted": 258,
+      "ratio": 0.9662921348314607
     },
     "useLayoutEffect": {
       "oracle": 74,
-      "extracted": 69,
-      "ratio": 0.9324324324324325
+      "extracted": 71,
+      "ratio": 0.9594594594594594
     },
     "useMemo": {
       "oracle": 191,
-      "extracted": 168,
-      "ratio": 0.8795811518324608
+      "extracted": 206,
+      "ratio": 1.0785340314136125
     },
     "useCallback": {
       "oracle": 151,
-      "extracted": 135,
-      "ratio": 0.8940397350993378
+      "extracted": 150,
+      "ratio": 0.9933774834437086
     },
     "useRef": {
       "oracle": 124,
-      "extracted": 298,
-      "ratio": 2.403225806451613
+      "extracted": 315,
+      "ratio": 2.5403225806451615
     },
     "timers": {
       "oracle": 99,
-      "extracted": 84,
-      "ratio": 0.8484848484848485
+      "extracted": 86,
+      "ratio": 0.8686868686868687
     },
     "listeners_or_subscriptions": {
       "oracle": 138,
-      "extracted": 195,
-      "ratio": 1.4130434782608696
+      "extracted": 197,
+      "ratio": 1.4275362318840579
     },
     "focus_scroll": {
       "oracle": 128,
-      "extracted": 123,
-      "ratio": 0.9609375
+      "extracted": 125,
+      "ratio": 0.9765625
     },
     "jsx_event_props_or_nested_handlers": {
       "oracle": 1538,
-      "extracted": 1271,
-      "ratio": 0.8263979193758128
+      "extracted": 1333,
+      "ratio": 0.8667100130039012
     },
     "jsx_ref_props": {
       "oracle": 194,
-      "extracted": 157,
-      "ratio": 0.8092783505154639
+      "extracted": 177,
+      "ratio": 0.9123711340206185
     },
     "controlled_props": {
       "oracle": 475,
-      "extracted": 128,
-      "ratio": 0.2694736842105263
+      "extracted": 130,
+      "ratio": 0.2736842105263158
     }
   }
 }

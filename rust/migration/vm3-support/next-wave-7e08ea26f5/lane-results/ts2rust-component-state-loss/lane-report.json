@@ -1,0 +1,115 @@
+{
+  "schema": "ts2rust-component-state-loss-lane-report-v1",
+  "status": "fix-committed",
+  "branch": "vm3rem2/ts2rust-component-state-loss",
+  "commit": "367b846f35e9628f61e50925a1e145152edf6805",
+  "worktree": "/Users/devin/dsh2-lane-ts2rust-component-state-loss",
+  "baselineCheckout": "/Users/devin/dsh-main-7e08 at 7e08ea26f5",
+  "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "changedFiles": [
+    "/Users/devin/dsh2-lane-ts2rust-component-state-loss/rust/tools/ts2rust-extract.mjs",
+    "/Users/devin/dsh2-lane-ts2rust-component-state-loss/rust/tools/ts2rust-skeleton.mjs",
+    "/Users/devin/dsh2-lane-ts2rust-component-state-loss/rust/tools/TS2RUST.md"
+  ],
+  "confirmedExtractionDefectsBeforeFix": [
+    {
+      "defect": "Behavior was preserved only as raw TypeScript text, not as machine-readable conversion inputs; generated function skeletons degraded every body to todo! with no behavior inventory.",
+      "evidence": "probes/baseline-coverage.json: schema dsh-ts2rust-ir-v2, allBodiesExactSubstrings=true, but structuredBehaviorEntries=0 and structuredCoverageRatio=0.0 across the probe.",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx lines 56-68 (state/refs), 69-151 (callbacks), 153-200 (effects/subscriptions/timers), 202-210 (events/controlled child)."
+    },
+    {
+      "defect": "memo/forwardRef-wrapped components were not callable initializers, so they lost component boundary and structured body extraction and were omitted from functions.generated.rs.",
+      "evidence": "probes/baseline-edge-ir.json: AssistantNodeView callable=None initializerKind=CallExpression; baseline-edge-skeleton/functions.generated.rs did not contain assistant_node_view.",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx line 18: export const AssistantNodeView = memo(function AssistantNodeView(...)."
+    },
+    {
+      "defect": "Class component boundaries, createRef fields, lifecycle ownership, and member behavior were not represented as component conversion inputs.",
+      "evidence": "baseline edge probe: AnimatedRows members with behavior key = 0 of 14 and no components key in the file IR.",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/AnimatedRows.tsx lines 58-63 (class extends Component and createRef fields), lifecycle methods later in the class."
+    },
+    {
+      "defect": "Module top-level mount/unmount subscriptions were outside every function body and therefore absent from structured behavior extraction.",
+      "evidence": "independent AST comparison before the fix differed by one subscription, localized to apps/desktop/src/client/welcome.tsx.",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/apps/desktop/src/client/welcome.tsx line 19: window.addEventListener('pagehide', () => { root.unmount() }, { once: true })."
+    },
+    {
+      "defect": "JSX props were not classified as event handlers, refs, controlled attributes, nested object callbacks, or child component boundaries; same-file factory-produced component constants had no boundary representation.",
+      "evidence": "baseline v2 JSX map had ordered props only and no behaviorRole/component boundary fields; icons/index.tsx had no component entries.",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/index.tsx lines 17-28: productIcon returns a React.JSX.Element function and uppercase constants instantiate it."
+    }
+  ],
+  "fixesCommitted": [
+    "ts2rust-extract.mjs now emits dsh-ts2rust-ir-v3 with behavior inventories for hooks (binding, initial value, dependency array elements, effect cleanup), refs including createRef, timers, subscriptions/observers, focus/scroll operations, and nested functions.",
+    "JSX extraction now marks event-handler/ref/controlled-attribute roles, child component boundaries, and nested object-literal callbacks such as fit={{ onSelect: fitWidth }}.",
+    "memo and forwardRef wrappers are unwrapped while preserving exact wrapper arguments, so wrapped component bodies and boundaries remain machine-readable.",
+    "Class components now carry componentType=class, lifecycle inventory, exact fields, createRef fields, per-member behavior ownership, render JSX, and JSX summaries.",
+    "Module top-level behavior is captured without descending into nested function bodies, preserving mount/unmount subscriptions without double-counting component hooks.",
+    "Same-file factory-produced uppercase component constants are recorded with exact factory callee/arguments and produced JSX where the local factory explicitly returns React JSX/ReactNode.",
+    "ts2rust-skeleton.mjs now emits component-behavior.generated.json, indexes component/top-level behavior counts, and adds behavior/wrapper oracle comments above generated todo! functions and class methods.",
+    "TS2RUST.md now requires use of the behavior inventory and forbids replacing stateful oracle behavior with hand-approximated shells."
+  ],
+  "validation": {
+    "oracleCorpus": {
+      "files": 401,
+      "roots": ["packages/client", "apps/desktop/src/client", "apps/web/src"],
+      "parseDiagnostics": 0,
+      "componentBoundariesAfterFix": 916,
+      "functionComponents": 703,
+      "classComponents": 3,
+      "factoryProducedComponents": 210,
+      "memoOrForwardRefWrappedComponents": 50,
+      "filesWithJsxButNoComponentEntry": 7,
+      "filesWithJsxButNoComponentEntryAssessment": "remaining files are bootstrap/helper/Lexical/lowercase assembly modules manually sampled as non-component factories or render helpers: apps/desktop/src/client/welcome.tsx, chip-node.tsx, command-chip-node.tsx, SiteGlyph.tsx, markdown/katex.tsx, session-provider.tsx, read-family-row.tsx"
+    },
+    "independentAstCoverageAfterFix": {
+      "evidenceFile": "probes/ast-coverage-comparison.json",
+      "allHooksExact": true,
+      "useState": {"oracleAst": 438, "extracted": 438, "ratio": 1.0},
+      "useEffect": {"oracleAst": 267, "extracted": 267, "ratio": 1.0},
+      "useLayoutEffect": {"oracleAst": 74, "extracted": 74, "ratio": 1.0},
+      "useMemo": {"oracleAst": 216, "extracted": 216, "ratio": 1.0},
+      "useCallback": {"oracleAst": 151, "extracted": 151, "ratio": 1.0},
+      "useRef": {"oracleAst": 330, "extracted": 330, "ratio": 1.0},
+      "timers": {"oracleAst": 99, "extracted": 99, "ratio": 1.0},
+      "subscriptions": {"oracleAst": 238, "extracted": 238, "ratio": 1.0},
+      "focusScroll": {"oracleAst": 132, "extracted": 132, "ratio": 1.0},
+      "jsxEventProps": {"oracleAst": 1432, "extracted": 1432, "ratio": 1.0},
+      "jsxRefProps": {"oracleAst": 182, "extracted": 182, "ratio": 1.0},
+      "controlledProps": {"oracleAst": 133, "extracted": 133, "ratio": 1.0}
+    },
+    "focusedExamplesAfterFix": {
+      "ZoomViewport": "25 hooks, 9 refs, 7 timers, 7 subscriptions, 2 focus/scroll operations, 5 JSX event handlers, 3 JSX refs; useLayoutEffect cleanup=true and wheel/abort effects cleanup=true.",
+      "TerminalScreen": "13 hooks, 6 refs, 5 subscriptions, 1 focus operation.",
+      "Welcome": "21 hooks, 9 refs, 2 timers, 3 focus operations; welcome.tsx top-level pagehide subscription preserved separately.",
+      "AssistantNodeView": "7 hooks and one memo wrapper preserved.",
+      "AnimatedRows": "class boundary with 2 createRef fields and lifecycle [getSnapshotBeforeUpdate, componentDidUpdate, componentWillUnmount].",
+      "factoryIcons": "210 factory-produced icon boundaries; probes/factory-component-boundary-probe.json records exact productIcon arguments."
+    },
+    "commands": [
+      "node --check rust/tools/ts2rust-extract.mjs && node --check rust/tools/ts2rust-skeleton.mjs -> syntax-ok",
+      "node ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-all-tsx-ir.json <401 oracle TSX files> -> wrote 401 files",
+      "python3 probes/count_oracle_ast.mjs /Users/devin/repos/deepseek-harness <same 401 files> -> oracle-ast-census.json",
+      "python3 probes/compare_ast_coverage.py /tmp/ts2rust-all-tsx-ir.json -> all core hooks/timers/subscriptions/focus-scroll/JSX roles exact at ratio 1.0",
+      "python3 probes/analyze_fixed_all.py -> 916 components (703 function, 3 class, 210 factory-produced), 50 wrapped, parseDiagnostics 0",
+      "two identical extraction runs -> sha256 ef8cdea62d013321852c7ee02ff2179eea480bcde396003d78de4fb6acf07c47 for both outputs and cmp succeeded",
+      "node ts2rust-skeleton.mjs --ir probes/baseline-ir.json --out /tmp/ts2rust-oldskel -> v2 input remained readable",
+      "git diff --check -> clean"
+    ],
+    "cargo": "not used; no cargo target directory was created"
+  },
+  "productionParityDefects": "See probes/production-parity-audit.json. Confirmed manually redesigned shells: document ZoomViewport (u164c/zoom.rs) and sidebar TerminalBodyView (u168c/view.rs). These were not edited because this lane is restricted to extraction/tooling fixes and product implementation is orchestrator-owned.",
+  "evidenceFiles": [
+    "probes/baseline-coverage.json",
+    "probes/baseline-edge-ir.json",
+    "probes/baseline-edge-skeleton/functions.generated.rs",
+    "probes/oracle-tsx-files.json",
+    "probes/oracle-ast-census.json",
+    "probes/ast-coverage-comparison.json",
+    "probes/fixed-all-scan-summary.json",
+    "probes/fixed-ir.json",
+    "probes/fixed-skeleton/component-behavior.generated.json",
+    "probes/fixed-skeleton/functions.generated.rs",
+    "probes/factory-component-boundary-probe.json",
+    "probes/production-parity-audit.json"
+  ]
+}

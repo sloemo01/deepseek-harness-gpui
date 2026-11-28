@@ -1,0 +1,1319 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 3,
+  "files": [
+    {
+      "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "bytes": 3475,
+      "lines": 68,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "memo",
+                "local": "memo"
+              },
+              {
+                "imported": "useCallback",
+                "local": "useCallback"
+              },
+              {
+                "imported": "useMemo",
+                "local": "useMemo"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-slots",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "InjectFace",
+                "local": "InjectFace"
+              },
+              {
+                "imported": "PropsRenderSlots",
+                "local": "PropsRenderSlots"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "../contract/slots.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ChatFileMentions",
+                "local": "ChatFileMentions"
+              },
+              {
+                "imported": "ChatNodeViewProps",
+                "local": "ChatNodeViewProps"
+              },
+              {
+                "imported": "PresentationInjected",
+                "local": "PresentationInjected"
+              },
+              {
+                "imported": "TurnTailOwnerProps",
+                "local": "TurnTailOwnerProps"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./AssistantMarkdown.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "AssistantMarkdown",
+                "local": "AssistantMarkdown"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "AssistantNodeInjected",
+        "AssistantNodeView"
+      ],
+      "exportDetails": [
+        {
+          "name": "AssistantNodeInjected",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "AssistantNodeView",
+          "kind": "VariableDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "AssistantNodeInjected",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface AssistantNodeInjected extends PresentationInjected {\n  /** Resolve against the live Session directory. @param path - Recorded path. @returns Host path. */\n  resolveFilePath: (path: string) => string\n  /** Resolve closing-Turn mentions with the supplied ordinary file gesture callback. */\n  fileMentions: (owner: TurnTailOwnerProps, getFileTriggerProps: NonNullable<Parameters<ChatFileMentions['forClosing']>[2]>) => ReturnType<ChatFileMentions['forClosing']>\n}",
+          "interfaceKind": "interface",
+          "heritage": [
+            "extends PresentationInjected"
+          ],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "resolveFilePath",
+              "modifiers": [],
+              "decorators": [],
+              "type": "(path: string) => string",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "fileMentions",
+              "modifiers": [],
+              "decorators": [],
+              "type": "(owner: TurnTailOwnerProps, getFileTriggerProps: NonNullable<Parameters<ChatFileMentions['forClosing']>[2]>) => ReturnType<ChatFileMentions['forClosing']>",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "AssistantNodeViewProps",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "type AssistantNodeViewProps = ChatNodeViewProps<'assistant-step'> & InjectFace<AssistantNodeInjected>\n  & PropsRenderSlots<'conversation.chat.reasoning.body' | 'conversation.chat.message.images'>",
+          "aliasType": "ChatNodeViewProps<'assistant-step'> & InjectFace<AssistantNodeInjected>\n  & PropsRenderSlots<'conversation.chat.reasoning.body' | 'conversation.chat.message.images'>"
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export const AssistantNodeView = memo(function AssistantNodeView({\n  node, groupPart, useDisclosure, useGroupAction, useTurnData, turnProcess, openFile, loadImage, fileMentions,\n  usePresentation, renderSlot, t, sessionId, useContextMenu, resolveFilePath,\n}: AssistantNodeViewProps) {\n  const { getTriggerProps } = useContextMenu()\n  const getFileTriggerProps = useCallback((path: string) => getTriggerProps(() => ({\n    kind: 'file', value: { sessionId, path: resolveFilePath(path) },\n  })), [getTriggerProps, sessionId, resolveFilePath])\n  const data = node.data\n  const turn = node.location.kind === 'turn' || node.location.kind === 'step'\n    ? node.location.turn\n    : undefined\n  const tail = useTurnData('turn-tail')\n  const owner = useMemo<TurnTailOwnerProps | undefined>(() => {\n    if (turn?.status !== 'closed' || data.finalNode === undefined) return undefined\n    if (tail?.closing?.finalNode.seq !== data.finalNode.seq) return undefined\n    return { turn, seq: data.finalNode.seq, openFile }\n  }, [data.finalNode, openFile, tail, turn])\n  const mentions = useMemo(\n    () => owner === undefined ? undefined : fileMentions(owner, getFileTriggerProps),\n    [fileMentions, owner, getFileTriggerProps],\n  )\n  const keepReplies = usePresentation(policy => policy.foldedReplies === 'all')\n  // A kept reply row stays visible while the folded Turn hides its inline reasoning.\n  const reasoningHidden = turnProcess !== undefined\n    && turnProcess.foldable\n    && (keepReplies\n      ? groupPart !== 'reasoning'\n      : turnProcess.spec.answerStep === data.step && turnProcess.spec.inlineReasoning)\n    && !turnProcess.open\n  const revealProcess = useCallback(() => { turnProcess?.setOpen(true) }, [turnProcess])\n  return (\n    <AssistantMarkdown\n      blocks={data.blocks}\n      groupPart={groupPart}\n      useDisclosure={useDisclosure}\n      streaming={data.status === 'running'}\n      textInteractionSource={data.status === 'settled' && data.finalNode?.messageId !== undefined}\n      interrupted={data.status === 'interrupted'}\n      loadImage={loadImage}\n      reasoningHidden={reasoningHidden}\n      useGroupAction={useGroupAction}\n      usePresentation={usePresentation}\n      renderSlot={renderSlot}\n      revealProcess={revealProcess}\n      mentions={mentions}\n      t={t}\n    />\n  )\n})",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "AssistantNodeView",
+              "type": null,
+              "initializer": "memo(function AssistantNodeView({\n  node, groupPart, useDisclosure, useGroupAction, useTurnData, turnProcess, openFile, loadImage, fileMentions,\n  usePresentation, renderSlot, t, sessionId, useContextMenu, resolveFilePath,\n}: AssistantNodeViewProps) {\n  const { getTriggerProps } = useContextMenu()\n  const getFileTriggerProps = useCallback((path: string) => getTriggerProps(() => ({\n    kind: 'file', value: { sessionId, path: resolveFilePath(path) },\n  })), [getTriggerProps, sessionId, resolveFilePath])\n  const data = node.data\n  const turn = node.location.kind === 'turn' || node.location.kind === 'step'\n    ? node.location.turn\n    : undefined\n  const tail = useTurnData('turn-tail')\n  const owner = useMemo<TurnTailOwnerProps | undefined>(() => {\n    if (turn?.status !== 'closed' || data.finalNode === undefined) return undefined\n    if (tail?.closing?.finalNode.seq !== data.finalNode.seq) return undefined\n    return { turn, seq: data.finalNode.seq, openFile }\n  }, [data.finalNode, openFile, tail, turn])\n  const mentions = useMemo(\n    () => owner === undefined ? undefined : fileMentions(owner, getFileTriggerProps),\n    [fileMentions, owner, getFileTriggerProps],\n  )\n  const keepReplies = usePresentation(policy => policy.foldedReplies === 'all')\n  // A kept reply row stays visible while the folded Turn hides its inline reasoning.\n  const reasoningHidden = turnProcess !== undefined\n    && turnProcess.foldable\n    && (keepReplies\n      ? groupPart !== 'reasoning'\n      : turnProcess.spec.answerStep === data.step && turnProcess.spec.inlineReasoning)\n    && !turnProcess.open\n  const revealProcess = useCallback(() => { turnProcess?.setOpen(true) }, [turnProcess])\n  return (\n    <AssistantMarkdown\n      blocks={data.blocks}\n      groupPart={groupPart}\n      useDisclosure={useDisclosure}\n      streaming={data.status === 'running'}\n      textInteractionSource={data.status === 'settled' && data.finalNode?.messageId !== undefined}\n      interrupted={data.status === 'interrupted'}\n      loadImage={loadImage}\n      reasoningHidden={reasoningHidden}\n      useGroupAction={useGroupAction}\n      usePresentation={usePresentation}\n      renderSlot={renderSlot}\n      revealProcess={revealProcess}\n      mentions={mentions}\n      t={t}\n    />\n  )\n})",
+              "initializerKind": "CallExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "AssistantMarkdown",
+          "props": {
+            "blocks": "{data.blocks}",
+            "groupPart": "{groupPart}",
+            "useDisclosure": "{useDisclosure}",
+            "streaming": "{data.status === 'running'}",
+            "textInteractionSource": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+            "interrupted": "{data.status === 'interrupted'}",
+            "loadImage": "{loadImage}",
+            "reasoningHidden": "{reasoningHidden}",
+            "useGroupAction": "{useGroupAction}",
+            "usePresentation": "{usePresentation}",
+            "renderSlot": "{renderSlot}",
+            "revealProcess": "{revealProcess}",
+            "mentions": "{mentions}",
+            "t": "{t}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "blocks",
+              "text": "{data.blocks}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "data.blocks",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "groupPart",
+              "text": "{groupPart}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "groupPart",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "useDisclosure",
+              "text": "{useDisclosure}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "useDisclosure",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "streaming",
+              "text": "{data.status === 'running'}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'running'",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "textInteractionSource",
+              "text": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'settled' && data.finalNode?.messageId !== undefined",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "interrupted",
+              "text": "{data.status === 'interrupted'}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'interrupted'",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "loadImage",
+              "text": "{loadImage}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "loadImage",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "reasoningHidden",
+              "text": "{reasoningHidden}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "reasoningHidden",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "useGroupAction",
+              "text": "{useGroupAction}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "useGroupAction",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "usePresentation",
+              "text": "{usePresentation}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "usePresentation",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "renderSlot",
+              "text": "{renderSlot}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "renderSlot",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "revealProcess",
+              "text": "{revealProcess}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "revealProcess",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "mentions",
+              "text": "{mentions}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "mentions",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "t",
+              "text": "{t}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "t",
+                "jsx": []
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "bytes": 7270,
+      "lines": 196,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Component",
+                "local": "Component"
+              },
+              {
+                "imported": "createRef",
+                "local": "createRef"
+              },
+              {
+                "imported": "AriaRole",
+                "local": "AriaRole"
+              },
+              {
+                "imported": "ReactNode",
+                "local": "ReactNode"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./AnimatedRows.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "AnimatedRowsProps",
+        "AnimatedRows"
+      ],
+      "exportDetails": [
+        {
+          "name": "AnimatedRowsProps",
+          "kind": "InterfaceDeclaration",
+          "default": false
+        },
+        {
+          "name": "AnimatedRows",
+          "kind": "ClassDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const ROW_FADE_MS = 100",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "ROW_FADE_MS",
+              "type": null,
+              "initializer": "100",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const ROW_GLIDE_MS = 200",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "ROW_GLIDE_MS",
+              "type": null,
+              "initializer": "200",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "AnimatedRowsProps",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export interface AnimatedRowsProps {\n  children: ReactNode\n  className: string\n  role?: AriaRole\n  label?: string\n  /** Unique DOM-order keys matching the rendered data-row-key attributes. */\n  rowKeys: readonly string[]\n  ready: boolean\n  /** Changes that replace the view or reveal hidden rows settle immediately. */\n  resetKey: string\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "children",
+              "modifiers": [],
+              "decorators": [],
+              "type": "ReactNode",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "className",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "role",
+              "modifiers": [],
+              "decorators": [],
+              "type": "AriaRole",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "label",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": true,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "rowKeys",
+              "modifiers": [],
+              "decorators": [],
+              "type": "readonly string[]",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "ready",
+              "modifiers": [],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "resetKey",
+              "modifiers": [],
+              "decorators": [],
+              "type": "string",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "RowPosition",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "interface RowPosition {\n  element: HTMLElement\n  rect: DOMRect\n  opacity: number\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "element",
+              "modifiers": [],
+              "decorators": [],
+              "type": "HTMLElement",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "rect",
+              "modifiers": [],
+              "decorators": [],
+              "type": "DOMRect",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "opacity",
+              "modifiers": [],
+              "decorators": [],
+              "type": "number",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "Viewport",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "type Viewport = Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>",
+          "aliasType": "Pick<DOMRect, 'top' | 'bottom' | 'left' | 'right'>"
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "RowSnapshot",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "interface RowSnapshot {\n  viewport: Viewport\n  positions: Map<string, RowPosition>\n  removed: Map<string, RowPosition>\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "viewport",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Viewport",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "positions",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Map<string, RowPosition>",
+              "optional": false,
+              "readonly": false
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "removed",
+              "modifiers": [],
+              "decorators": [],
+              "type": "Map<string, RowPosition>",
+              "optional": false,
+              "readonly": false
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "sameRows",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function sameRows(previous: AnimatedRowsProps, next: AnimatedRowsProps): boolean {\n  return previous.rowKeys.length === next.rowKeys.length\n    && previous.rowKeys.every((key, index) => key === next.rowKeys[index])\n}",
+          "params": [
+            {
+              "name": "previous",
+              "type": "AnimatedRowsProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "next",
+              "type": "AnimatedRowsProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  return previous.rowKeys.length === next.rowKeys.length\n    && previous.rowKeys.every((key, index) => key === next.rowKeys[index])\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "visibleViewport",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function visibleViewport(list: HTMLElement): Viewport {\n  const rect = list.getBoundingClientRect()\n  return {\n    top: Math.max(0, rect.top), bottom: Math.min(window.innerHeight, rect.bottom),\n    left: Math.max(0, rect.left), right: Math.min(window.innerWidth, rect.right),\n  }\n}",
+          "params": [
+            {
+              "name": "list",
+              "type": "HTMLElement",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "Viewport",
+          "body": "{\n  const rect = list.getBoundingClientRect()\n  return {\n    top: Math.max(0, rect.top), bottom: Math.min(window.innerHeight, rect.bottom),\n    left: Math.max(0, rect.left), right: Math.min(window.innerWidth, rect.right),\n  }\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "intersects",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function intersects(row: DOMRect, viewport: Viewport): boolean {\n  return row.bottom > viewport.top && row.top < viewport.bottom\n    && row.right > viewport.left && row.left < viewport.right\n}",
+          "params": [
+            {
+              "name": "row",
+              "type": "DOMRect",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": "Viewport",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  return row.bottom > viewport.top && row.top < viewport.bottom\n    && row.right > viewport.left && row.left < viewport.right\n}",
+          "async": false
+        },
+        {
+          "kind": "ClassDeclaration",
+          "name": "AnimatedRows",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export class AnimatedRows extends Component<AnimatedRowsProps> {\n  private armed = false\n  private readonly list = createRef<HTMLDivElement>()\n  private readonly overlay = createRef<HTMLDivElement>()\n  private readonly movements = new Map<HTMLElement, Animation>()\n  private readonly exits = new Map<string, { element: HTMLElement; animation: Animation }>()\n\n  override getSnapshotBeforeUpdate(previous: AnimatedRowsProps): RowSnapshot | null {\n    const list = this.list.current\n    if (!this.armed || sameRows(previous, this.props) || previous.resetKey !== this.props.resetKey\n      || !previous.ready || !this.props.ready || list === null\n      || typeof list.animate !== 'function'\n      || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null\n\n    const viewport = visibleViewport(list)\n    const positions = this.readPositions()\n    const nextKeys = new Set(this.props.rowKeys)\n    const removed = new Map<string, RowPosition>()\n    for (const [key, row] of positions) {\n      if (nextKeys.has(key) || !intersects(row.rect, viewport)) continue\n      const clone = row.element.cloneNode(true) as HTMLElement\n      clone.removeAttribute('data-row-key')\n      clone.inert = true\n      clone.style.paddingInlineStart = getComputedStyle(row.element).paddingInlineStart\n      removed.set(key, { ...row, element: clone })\n    }\n    return { viewport, positions, removed }\n  }\n\n  override componentDidUpdate(previous: AnimatedRowsProps, _state: unknown, snapshot: RowSnapshot | null): void {\n    if (snapshot === null) {\n      if (!sameRows(previous, this.props) || previous.resetKey !== this.props.resetKey\n        || previous.ready !== this.props.ready) this.clear()\n      return\n    }\n\n    this.cancelMovements()\n    const list = this.list.current as HTMLDivElement\n    const overlay = this.overlay.current as HTMLDivElement\n    const viewport = visibleViewport(list)\n    const origin = overlay.getBoundingClientRect()\n    const positions = this.readPositions()\n\n    for (const [key, row] of positions) {\n      this.removeExit(key)\n      const previousRow = snapshot.positions.get(key)\n      if (!intersects(row.rect, viewport)\n        && (previousRow === undefined || !intersects(previousRow.rect, snapshot.viewport))) continue\n      if (previousRow === undefined) {\n        this.move(row.element, [{ opacity: 0 }, { opacity: 1 }], ROW_FADE_MS)\n        continue\n      }\n      const dx = previousRow.rect.left - row.rect.left\n      const dy = previousRow.rect.top - row.rect.top\n      if (dx === 0 && dy === 0 && previousRow.opacity === 1) continue\n      this.move(row.element, [\n        { transform: `translate(${String(dx)}px, ${String(dy)}px)`, opacity: previousRow.opacity },\n        { transform: 'translate(0, 0)', opacity: 1 },\n      ], ROW_GLIDE_MS)\n    }\n\n    for (const [key, row] of snapshot.removed) {\n      const { element } = row\n      this.removeExit(key)\n      Object.assign(element.style, {\n        position: 'absolute', margin: '0', transform: 'none', boxSizing: 'border-box',\n        left: `${String(row.rect.left - origin.left)}px`,\n        top: `${String(row.rect.top - origin.top)}px`,\n        width: `${String(row.rect.width)}px`, height: `${String(row.rect.height)}px`,\n      })\n      overlay.append(element)\n      const animation = element.animate([{ opacity: row.opacity }, { opacity: 0 }], {\n        duration: ROW_FADE_MS, easing: 'ease-out', fill: 'forwards',\n      })\n      this.exits.set(key, { element, animation })\n      animation.onfinish = () => { this.removeExit(key) }\n    }\n  }\n\n  override componentWillUnmount(): void {\n    this.clear()\n  }\n\n  private readPositions(): Map<string, RowPosition> {\n    const list = this.list.current as HTMLDivElement\n    const rows = list.querySelectorAll<HTMLElement>('[data-row-key]')\n    return new Map(Array.from(rows, element => [element.dataset.rowKey as string, {\n      element,\n      rect: element.getBoundingClientRect(),\n      opacity: this.movements.has(element) ? Number(getComputedStyle(element).opacity) : 1,\n    }]))\n  }\n\n  private move(element: HTMLElement, keyframes: Keyframe[], duration: number): void {\n    const animation = element.animate(keyframes, { duration, easing: 'ease-out' })\n    this.movements.set(element, animation)\n    animation.onfinish = () => { this.movements.delete(element); animation.cancel() }\n  }\n\n  private cancelMovements(): void {\n    for (const animation of this.movements.values()) {\n      animation.onfinish = null\n      animation.cancel()\n    }\n    this.movements.clear()\n  }\n\n  private removeExit(key: string): void {\n    const exit = this.exits.get(key)\n    if (exit === undefined) return\n    exit.animation.onfinish = null\n    exit.animation.cancel()\n    exit.element.remove()\n    this.exits.delete(key)\n  }\n\n  private clear(): void {\n    this.cancelMovements()\n    for (const key of this.exits.keys()) this.removeExit(key)\n  }\n\n  override render(): ReactNode {\n    return <>\n      <div\n        ref={this.list}\n        className={this.props.className}\n        role={this.props.role}\n        aria-label={this.props.label}\n        onPointerDownCapture={() => { this.armed = true }}\n        onKeyDownCapture={() => { this.armed = true }}\n      >\n        {this.props.children}\n      </div>\n      <div ref={this.overlay} className={css.exits} aria-hidden=\"true\" />\n    </>\n  }\n}",
+          "heritage": [
+            "extends Component<AnimatedRowsProps>"
+          ],
+          "members": [
+            {
+              "kind": "PropertyDeclaration",
+              "name": "armed",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": false,
+              "initializer": "false",
+              "initializerKind": "FalseKeyword",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "list",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "createRef<HTMLDivElement>()",
+              "initializerKind": "CallExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "overlay",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "createRef<HTMLDivElement>()",
+              "initializerKind": "CallExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "movements",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "new Map<HTMLElement, Animation>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "PropertyDeclaration",
+              "name": "exits",
+              "modifiers": [
+                "PrivateKeyword",
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": null,
+              "optional": false,
+              "readonly": true,
+              "initializer": "new Map<string, { element: HTMLElement; animation: Animation }>()",
+              "initializerKind": "NewExpression",
+              "callable": null
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "getSnapshotBeforeUpdate",
+              "modifiers": [
+                "OverrideKeyword"
+              ],
+              "decorators": [],
+              "type": "RowSnapshot | null",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "previous",
+                  "type": "AnimatedRowsProps",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "RowSnapshot | null",
+              "body": "{\n    const list = this.list.current\n    if (!this.armed || sameRows(previous, this.props) || previous.resetKey !== this.props.resetKey\n      || !previous.ready || !this.props.ready || list === null\n      || typeof list.animate !== 'function'\n      || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null\n\n    const viewport = visibleViewport(list)\n    const positions = this.readPositions()\n    const nextKeys = new Set(this.props.rowKeys)\n    const removed = new Map<string, RowPosition>()\n    for (const [key, row] of positions) {\n      if (nextKeys.has(key) || !intersects(row.rect, viewport)) continue\n      const clone = row.element.cloneNode(true) as HTMLElement\n      clone.removeAttribute('data-row-key')\n      clone.inert = true\n      clone.style.paddingInlineStart = getComputedStyle(row.element).paddingInlineStart\n      removed.set(key, { ...row, element: clone })\n    }\n    return { viewport, positions, removed }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "componentDidUpdate",
+              "modifiers": [
+                "OverrideKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "previous",
+                  "type": "AnimatedRowsProps",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "_state",
+                  "type": "unknown",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "snapshot",
+                  "type": "RowSnapshot | null",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "void",
+              "body": "{\n    if (snapshot === null) {\n      if (!sameRows(previous, this.props) || previous.resetKey !== this.props.resetKey\n        || previous.ready !== this.props.ready) this.clear()\n      return\n    }\n\n    this.cancelMovements()\n    const list = this.list.current as HTMLDivElement\n    const overlay = this.overlay.current as HTMLDivElement\n    const viewport = visibleViewport(list)\n    const origin = overlay.getBoundingClientRect()\n    const positions = this.readPositions()\n\n    for (const [key, row] of positions) {\n      this.removeExit(key)\n      const previousRow = snapshot.positions.get(key)\n      if (!intersects(row.rect, viewport)\n        && (previousRow === undefined || !intersects(previousRow.rect, snapshot.viewport))) continue\n      if (previousRow === undefined) {\n        this.move(row.element, [{ opacity: 0 }, { opacity: 1 }], ROW_FADE_MS)\n        continue\n      }\n      const dx = previousRow.rect.left - row.rect.left\n      const dy = previousRow.rect.top - row.rect.top\n      if (dx === 0 && dy === 0 && previousRow.opacity === 1) continue\n      this.move(row.element, [\n        { transform: `translate(${String(dx)}px, ${String(dy)}px)`, opacity: previousRow.opacity },\n        { transform: 'translate(0, 0)', opacity: 1 },\n      ], ROW_GLIDE_MS)\n    }\n\n    for (const [key, row] of snapshot.removed) {\n      const { element } = row\n      this.removeExit(key)\n      Object.assign(element.style, {\n        position: 'absolute', margin: '0', transform: 'none', boxSizing: 'border-box',\n        left: `${String(row.rect.left - origin.left)}px`,\n        top: `${String(row.rect.top - origin.top)}px`,\n        width: `${String(row.rect.width)}px`, height: `${String(row.rect.height)}px`,\n      })\n      overlay.append(element)\n      const animation = element.animate([{ opacity: row.opacity }, { opacity: 0 }], {\n        duration: ROW_FADE_MS, easing: 'ease-out', fill: 'forwards',\n      })\n      this.exits.set(key, { element, animation })\n      animation.onfinish = () => { this.removeExit(key) }\n    }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "componentWillUnmount",
+              "modifiers": [
+                "OverrideKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "void",
+              "body": "{\n    this.clear()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "readPositions",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "Map<string, RowPosition>",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "Map<string, RowPosition>",
+              "body": "{\n    const list = this.list.current as HTMLDivElement\n    const rows = list.querySelectorAll<HTMLElement>('[data-row-key]')\n    return new Map(Array.from(rows, element => [element.dataset.rowKey as string, {\n      element,\n      rect: element.getBoundingClientRect(),\n      opacity: this.movements.has(element) ? Number(getComputedStyle(element).opacity) : 1,\n    }]))\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "move",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "element",
+                  "type": "HTMLElement",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "keyframes",
+                  "type": "Keyframe[]",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                },
+                {
+                  "name": "duration",
+                  "type": "number",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "void",
+              "body": "{\n    const animation = element.animate(keyframes, { duration, easing: 'ease-out' })\n    this.movements.set(element, animation)\n    animation.onfinish = () => { this.movements.delete(element); animation.cancel() }\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "cancelMovements",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "void",
+              "body": "{\n    for (const animation of this.movements.values()) {\n      animation.onfinish = null\n      animation.cancel()\n    }\n    this.movements.clear()\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "removeExit",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [
+                {
+                  "name": "key",
+                  "type": "string",
+                  "optional": false,
+                  "variadic": false,
+                  "default": null
+                }
+              ],
+              "returnType": "void",
+              "body": "{\n    const exit = this.exits.get(key)\n    if (exit === undefined) return\n    exit.animation.onfinish = null\n    exit.animation.cancel()\n    exit.element.remove()\n    this.exits.delete(key)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "clear",
+              "modifiers": [
+                "PrivateKeyword"
+              ],
+              "decorators": [],
+              "type": "void",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "void",
+              "body": "{\n    this.cancelMovements()\n    for (const key of this.exits.keys()) this.removeExit(key)\n  }",
+              "async": false,
+              "typeParameters": []
+            },
+            {
+              "kind": "MethodDeclaration",
+              "name": "render",
+              "modifiers": [
+                "OverrideKeyword"
+              ],
+              "decorators": [],
+              "type": "ReactNode",
+              "optional": false,
+              "readonly": false,
+              "params": [],
+              "returnType": "ReactNode",
+              "body": "{\n    return <>\n      <div\n        ref={this.list}\n        className={this.props.className}\n        role={this.props.role}\n        aria-label={this.props.label}\n        onPointerDownCapture={() => { this.armed = true }}\n        onKeyDownCapture={() => { this.armed = true }}\n      >\n        {this.props.children}\n      </div>\n      <div ref={this.overlay} className={css.exits} aria-hidden=\"true\" />\n    </>\n  }",
+              "async": false,
+              "typeParameters": []
+            }
+          ]
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{this.list}",
+                "className": "{this.props.className}",
+                "role": "{this.props.role}",
+                "aria-label": "{this.props.label}",
+                "onPointerDownCapture": "{() => { this.armed = true }}",
+                "onKeyDownCapture": "{() => { this.armed = true }}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{this.list}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.list",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{this.props.className}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.className",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "role",
+                  "text": "{this.props.role}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.role",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-label",
+                  "text": "{this.props.label}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.label",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onPointerDownCapture",
+                  "text": "{() => { this.armed = true }}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onKeyDownCapture",
+                  "text": "{() => { this.armed = true }}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.children",
+                  "jsx": []
+                }
+              ]
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{this.overlay}",
+                "className": "{css.exits}",
+                "aria-hidden": "\"true\""
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{this.overlay}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.overlay",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.exits}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.exits",
+                    "jsx": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-hidden",
+                  "text": "\"true\"",
+                  "valueKind": "StringLiteral",
+                  "expression": null
+                }
+              ],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "apps/desktop/src/client/welcome.tsx",
+      "bytes": 798,
+      "lines": 20,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css",
+          "clause": {
+            "sideEffectOnly": true
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-theme/src/styles/gradient-shadow-text.css",
+          "clause": {
+            "sideEffectOnly": true
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "react-dom/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "createRoot",
+                "local": "createRoot"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "react-dom",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "flushSync",
+                "local": "flushSync"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./WelcomePage.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Welcome",
+                "local": "Welcome"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "../welcome-api.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "WelcomeApi",
+                "local": "WelcomeApi"
+              }
+            ]
+          },
+          "typeOnly": true
+        }
+      ],
+      "exports": [],
+      "exportDetails": [],
+      "declarations": [
+        {
+          "kind": "ModuleDeclaration",
+          "name": "global",
+          "exported": false,
+          "modifiers": [
+            "DeclareKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "declare global {\n  interface Window {\n    dshWelcome: WelcomeApi\n  }\n}",
+          "moduleBody": "{\n  interface Window {\n    dshWelcome: WelcomeApi\n  }\n}"
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const container = document.getElementById('root')",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "container",
+              "type": null,
+              "initializer": "document.getElementById('root')",
+              "initializerKind": "CallExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "IfStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "if (container === null) throw new Error('desktop welcome: missing React root')"
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const root = createRoot(container)",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "root",
+              "type": null,
+              "initializer": "createRoot(container)",
+              "initializerKind": "CallExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "ExpressionStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "flushSync(() => { root.render(<Welcome api={window.dshWelcome} />) })"
+        },
+        {
+          "kind": "ExpressionStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "window.addEventListener('pagehide', () => { root.unmount() }, { once: true })"
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "Welcome",
+          "props": {
+            "api": "{window.dshWelcome}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "api",
+              "text": "{window.dshWelcome}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "window.dshWelcome",
+                "jsx": []
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

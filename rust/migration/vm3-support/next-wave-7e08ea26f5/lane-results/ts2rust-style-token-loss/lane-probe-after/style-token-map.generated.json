@@ -573,16 +573,6 @@
       "styleAttributes": [],
       "measurementAttributes": [
         {
-          "tag": "div",
-          "jsxPath": "$.div[0].div[1].div",
-          "rootIndex": 1,
-          "attribute": "tabIndex",
-          "text": "{0}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "FirstLiteralToken",
-          "expression": "0"
-        },
-        {
           "tag": "img",
           "jsxPath": "$.div[0].div[1].div[0].jsx[0].div[0].jsx[0].img",
           "rootIndex": 1,
@@ -833,18 +823,7 @@
           "expression": "{ positionAnchor: anchorName }"
         }
       ],
-      "measurementAttributes": [
-        {
-          "tag": "MenuSurface",
-          "jsxPath": "$[1].jsx[0].MenuSurface",
-          "rootIndex": 0,
-          "attribute": "tabIndex",
-          "text": "{-1}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "PrefixUnaryExpression",
-          "expression": "-1"
-        }
-      ]
+      "measurementAttributes": []
     },
     {
       "source": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
@@ -1285,7 +1264,8 @@
           "class": {
             "line": 121,
             "selectors": [
-              ".fadeBottom"
+              ".fadeBottom",
+              ".fadeTop.fadeBottom"
             ]
           }
         },
@@ -7260,7 +7240,10 @@
             "line": 13,
             "selectors": [
               ".pill",
-              ".pill svg"
+              ".pill svg",
+              "button.pill",
+              "button.pill[aria-expanded='true']",
+              "button.pill:hover"
             ]
           }
         },
@@ -7309,7 +7292,10 @@
             "line": 13,
             "selectors": [
               ".pill",
-              ".pill svg"
+              ".pill svg",
+              "button.pill",
+              "button.pill[aria-expanded='true']",
+              "button.pill:hover"
             ]
           }
         },
@@ -7527,7 +7513,10 @@
                 "line": 13,
                 "selectors": [
                   ".pill",
-                  ".pill svg"
+                  ".pill svg",
+                  "button.pill",
+                  "button.pill[aria-expanded='true']",
+                  "button.pill:hover"
                 ]
               }
             }
@@ -7612,7 +7601,10 @@
                 "line": 13,
                 "selectors": [
                   ".pill",
-                  ".pill svg"
+                  ".pill svg",
+                  "button.pill",
+                  "button.pill[aria-expanded='true']",
+                  "button.pill:hover"
                 ]
               }
             }
@@ -8145,7 +8137,8 @@
           "class": {
             "line": 67,
             "selectors": [
-              ".fadeBottom"
+              ".fadeBottom",
+              ".fadeTop.fadeBottom"
             ]
           }
         },
@@ -10841,18 +10834,7 @@
           "expression": "hint === null ? undefined : { '--dsh-composer-hint': JSON.stringify(hint) } as CSSProperties"
         }
       ],
-      "measurementAttributes": [
-        {
-          "tag": "ComposerContentEditable",
-          "jsxPath": "$.div[0].HoverCardGroup[0].ComposerContentEditable",
-          "rootIndex": 0,
-          "attribute": "tabIndex",
-          "text": "{workspaceTrigger ? 0 : undefined}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "ConditionalExpression",
-          "expression": "workspaceTrigger ? 0 : undefined"
-        }
-      ]
+      "measurementAttributes": []
     },
     {
       "source": "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.tsx",
@@ -14718,7 +14700,8 @@
           "class": {
             "line": 143,
             "selectors": [
-              ".crumb"
+              ".crumb",
+              "button.crumb:hover"
             ]
           }
         },
@@ -14750,7 +14733,8 @@
           "class": {
             "line": 143,
             "selectors": [
-              ".crumb"
+              ".crumb",
+              "button.crumb:hover"
             ]
           }
         },
@@ -15147,7 +15131,8 @@
               "class": {
                 "line": 143,
                 "selectors": [
-                  ".crumb"
+                  ".crumb",
+                  "button.crumb:hover"
                 ]
               }
             },
@@ -15188,7 +15173,8 @@
               "class": {
                 "line": 143,
                 "selectors": [
-                  ".crumb"
+                  ".crumb",
+                  "button.crumb:hover"
                 ]
               }
             }
@@ -17205,16 +17191,6 @@
       "styleAttributes": [],
       "measurementAttributes": [
         {
-          "tag": "div",
-          "jsxPath": "$.div[3].div",
-          "rootIndex": 0,
-          "attribute": "tabIndex",
-          "text": "{-1}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "PrefixUnaryExpression",
-          "expression": "-1"
-        },
-        {
           "tag": "svg",
           "jsxPath": "$.div[3].div[5].div[1].div[2].jsx[0].Tooltip[0].button[0].svg",
           "rootIndex": 0,
@@ -19063,18 +19039,7 @@
         }
       ],
       "styleAttributes": [],
-      "measurementAttributes": [
-        {
-          "tag": "span",
-          "jsxPath": "$.div[0].span[1].span[0].Tooltip[0].span",
-          "rootIndex": 0,
-          "attribute": "tabIndex",
-          "text": "{0}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "FirstLiteralToken",
-          "expression": "0"
-        }
-      ]
+      "measurementAttributes": []
     },
     {
       "source": "packages/client/ui-session-panel/src/client/SessionPanel.tsx",
@@ -23259,6 +23224,53 @@
         "--dsw-shadow-lv2",
         "--dsw-specific-input-major"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 16,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 17,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-warning-window-top",
+          "value": "max(12px, var(--dsh-frame-overlay-top, 12px))",
+          "line": 77,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 78,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 79,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-button-outline-color",
+          "value": "transparent",
+          "line": 174,
+          "selector": ".reject:hover:not(:disabled)",
+          "atRules": [
+            "@media (hover: hover)"
+          ]
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 3,
         "active": 2,
@@ -23336,6 +23348,37 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-assistant-block-gap",
+          "value": "16px",
+          "line": 18,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-assistant-block-gap",
+          "value": "4px",
+          "line": 28,
+          "selector": ":global([data-chat-group-part=\"reasoning\"]) .body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-table-spare",
+          "value": "max(0px, calc((100cqw - var(--dsh-chat-content-width)) / 2))",
+          "line": 42,
+          "selector": ".body :global(.md-table-wide)",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-table-lead",
+          "value": "calc(var(--dsh-table-spare) + min(var(--dsh-chat-content-width), 100cqw) - 100%)",
+          "line": 43,
+          "selector": ".body :global(.md-table-wide)",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "empty": 1
       },
@@ -23391,6 +23434,16 @@
         "--dsw-alias-label-secondary",
         "--dsw-alias-label-tertiary"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "4px",
+          "line": 103,
+          "selector": ".body",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 3,
         "focus": 2,
@@ -23440,12 +23493,15 @@
       "classes": [
         "asideSlot",
         "callRow",
+        "chat",
         "column",
+        "flow",
         "flowItem",
         "frame",
         "hint",
         "historyHidden",
         "modalAction",
+        "node",
         "older",
         "openError",
         "root",
@@ -23494,6 +23550,72 @@
         "--dsw-elevation-panel",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "12px",
+          "line": 92,
+          "selector": ".flowItem[data-chat-group-part=\"response\"]",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "12px",
+          "line": 97,
+          "selector": ":is(.column, :global([data-slot=\"conversation.chat.flow\"])) > [data-chat-group-part=\"response\"]:not([hidden]):not(:empty) + :not([hidden]):not(.flowItem:is(:empty, :has(> [data-slot=\"conversation.chat.node\"]:empty))):not(.running):not(:has(> [data-slot=\"conversation.chat.node\"] > [data-chat-steering-batch]))",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "16px",
+          "line": 143,
+          "selector": ".flowItem[data-chat-flow-kind=\"turn-process\"], :is(.column, :global([data-slot=\"conversation.chat.flow\"])) > [data-chat-flow-kind=\"turn-process\"]:not(:empty, :has(> [data-slot=\"conversation.chat.node\"]:empty)) + :not([hidden]):not(.flowItem:is(:empty, :has(> [data-slot=\"conversation.chat.node\"]:empty))):not(.running):not(:has(> [data-slot=\"conversation.chat.node\"] > [data-chat-steering-batch])), :is(.column, :global([data-slot=\"conversation.chat.flow\"])) > [data-chat-flow-kind=\"turn-process\"] + :not([hidden]):not(.flowItem:is(:empty, :has(> [data-slot=\"conversation.chat.node\"]:empty))):not(.running):not([data-submission-echo], [data-pending-steering]):not(:has(> [data-slot=\"conversation.chat.node\"] > [data-chat-steering-batch]))",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "calc(44px + var(--dsh-content-font-delta, 0px))",
+          "line": 156,
+          "selector": ":is(.column, :global([data-slot=\"conversation.chat.flow\"])) > .flowItem:has(> [data-slot=\"conversation.chat.node\"] > [data-chat-steering-batch=\"start\"])",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "0px",
+          "line": 160,
+          "selector": ".running + [data-pending-steering]",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-flow-gap",
+          "value": "12px",
+          "line": 223,
+          "selector": ".running",
+          "atRules": []
+        },
+        {
+          "name": "--dsw-alias-label-shimmer",
+          "value": "var(--dsw-alias-label-deep-diving-shimmer)",
+          "line": 224,
+          "selector": ".running",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-aside-gutter",
+          "value": "calc(\n    var(--dsh-chat-end-inset, 0px)\n    + max(0px, (100% - var(--dsh-chat-end-inset, 0px) - var(--dsh-chat-content-width, 100%)) / 2)\n  )",
+          "line": 383,
+          "selector": ".asideSlot",
+          "atRules": []
+        },
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l3)",
+          "line": 431,
+          "selector": ".toBottom",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1,
         "disabled": 1,
@@ -23573,6 +23695,8 @@
         "--dsw-font-markdown-code-block-small",
         "--dsw-radius-lg"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -23634,6 +23758,8 @@
         "--dsw-alias-label-secondary",
         "--dsw-alias-label-tertiary"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -23677,6 +23803,8 @@
         "--dsw-alias-markdown-code-block",
         "--dsw-radius-md"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -23722,6 +23850,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 4,
         "focus": 2,
@@ -23818,6 +23948,8 @@
         "--dsw-radius-sm",
         "--dsw-specific-input-major"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 5,
         "focus": 3,
@@ -23885,6 +24017,8 @@
         "--dsw-alias-bg-base",
         "--dsw-alias-label-caption"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -23929,6 +24063,8 @@
         "--dsw-alias-separator-primary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -24003,6 +24139,23 @@
         "--turn-preview-height",
         "--turn-rail-band"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--turn-rail-band",
+          "value": "calc(\n    var(--dsh-conversation-viewport-height, 100dvh) - var(--dsh-composer-height, 152px)\n  )",
+          "line": 26,
+          "selector": ".frame",
+          "atRules": []
+        },
+        {
+          "name": "--turn-preview-height",
+          "value": "100px",
+          "line": 29,
+          "selector": ".frame",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "focus": 3,
         "focus-visible": 3
@@ -24063,6 +24216,8 @@
         "--dsw-alias-label-secondary",
         "--dsw-alias-label-tertiary"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1,
         "disabled": 2
@@ -24105,6 +24260,8 @@
       ],
       "customPropertyNamesDefined": [],
       "customPropertyNamesReferenced": [],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -24147,6 +24304,8 @@
         "--dsw-font-xxs-12",
         "--dsw-radius-xl"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 2
       },
@@ -24195,6 +24354,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -24233,6 +24394,8 @@
       ],
       "customPropertyNamesDefined": [],
       "customPropertyNamesReferenced": [],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -24276,6 +24439,30 @@
         "--dsw-radius-lg",
         "--dsw-specific-menu"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l1)",
+          "line": 18,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 27,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 28,
+          "selector": ".panel",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {
         "position-try": 5
@@ -24341,6 +24528,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-md"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -24384,6 +24573,8 @@
         "--dsw-alias-state-business-primary",
         "--dsw-alias-state-error-primary"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -24415,6 +24606,8 @@
         "--dsw-alias-state-business-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -24486,6 +24679,23 @@
         "--dsw-radius-xs",
         "--dsw-specific-menu"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 35,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 36,
+          "selector": ".panel",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1,
         "focus": 2,
@@ -24555,6 +24765,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-md"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -24633,6 +24845,51 @@
         "--dsw-specific-menu",
         "--meter-tint"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l1)",
+          "line": 63,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 73,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 74,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--meter-tint",
+          "value": "var(--dsw-alias-chart-system)",
+          "line": 146,
+          "selector": ".colorSystem",
+          "atRules": []
+        },
+        {
+          "name": "--meter-tint",
+          "value": "var(--dsw-alias-chart-tools)",
+          "line": 150,
+          "selector": ".colorTools",
+          "atRules": []
+        },
+        {
+          "name": "--meter-tint",
+          "value": "var(--dsw-alias-chart-messages)",
+          "line": 154,
+          "selector": ".colorMessages",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1,
         "empty": 1
@@ -24711,6 +24968,7 @@
         "heroWorkspaceRow",
         "root",
         "scrollBody",
+        "session",
         "tab",
         "tabActive",
         "tabLabel",
@@ -24731,11 +24989,14 @@
         "--dsh-chat-end-inset",
         "--dsh-chat-end-inset-resolved",
         "--dsh-chat-end-reserve-max",
+        "--dsh-chat-user-width",
         "--dsh-composer-card-max-width",
         "--dsh-composer-dock-inset",
         "--dsh-composer-side-clearance",
         "--dsh-composer-stack-gap",
         "--dsh-composer-text-max-height",
+        "--dsh-conversation-column-width",
+        "--dsh-conversation-viewport-width",
         "--dsh-tab-hit-inline",
         "--title-cluster-fade"
       ],
@@ -24768,6 +25029,149 @@
         "--dsw-alias-state-business-primary",
         "--dsw-radius-md",
         "--title-cluster-fade"
+      ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--title-cluster-fade",
+          "value": "20px",
+          "line": 97,
+          "selector": ".titleCluster",
+          "atRules": []
+        },
+        {
+          "name": "--title-cluster-fade",
+          "value": "8px",
+          "line": 106,
+          "selector": ".titleCluster:has(+ .headerUtilities:empty)",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-tab-hit-inline",
+          "value": "10px",
+          "line": 261,
+          "selector": ".tab",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-stack-gap",
+          "value": "6px",
+          "line": 424,
+          "selector": ".composerStack",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-text-max-height",
+          "value": "336px",
+          "line": 443,
+          "selector": ".composerSeat",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-content-width-resolved",
+          "value": "var(\n    --dsh-chat-user-width,\n    clamp(680px, calc(var(--dsh-conversation-column-width) * 0.64), 880px)\n  )",
+          "line": 513,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-content-width",
+          "value": "var(--dsh-chat-content-width-resolved)",
+          "line": 517,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-card-max-width",
+          "value": "calc(var(--dsh-chat-content-width) + 32px)",
+          "line": 518,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-side-clearance",
+          "value": "16px",
+          "line": 519,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-dock-inset",
+          "value": "8px",
+          "line": 520,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-reserve-max",
+          "value": "calc(\n    var(--dsh-conversation-viewport-width) - var(--dsh-chat-content-width-resolved) - var(--dsh-composer-side-clearance) - 16px\n  )",
+          "line": 538,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-inset-resolved",
+          "value": "min(\n    max(0px, calc((var(--dsh-chat-end-reserve-max) - var(--dsh-chat-end-reserve, 0px)) * 10000000 + 1000px)),\n    calc(2 * max(\n      0px,\n      var(--dsh-chat-end-reserve, 0px) - (var(--dsh-conversation-viewport-width) - var(--dsh-chat-content-width-resolved)) / 2\n    ))\n  )",
+          "line": 543,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-inset",
+          "value": "var(--dsh-chat-end-inset-resolved)",
+          "line": 550,
+          "selector": ".body",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-content-width",
+          "value": "min(calc(100% - 32px), 880px)",
+          "line": 556,
+          "selector": ".embeddedBody",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-card-max-width",
+          "value": "min(calc(100% - 16px), 912px)",
+          "line": 557,
+          "selector": ".embeddedBody",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-side-clearance",
+          "value": "8px",
+          "line": 558,
+          "selector": ".embeddedBody",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-dock-inset",
+          "value": "8px",
+          "line": 559,
+          "selector": ".embeddedBody",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-reserve-max",
+          "value": "0px",
+          "line": 560,
+          "selector": ".embeddedBody",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-inset",
+          "value": "0px",
+          "line": 561,
+          "selector": ".embeddedBody",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [
+        "--dsh-chat-content-width-resolved",
+        "--dsh-chat-end-inset-resolved",
+        "--dsh-chat-end-reserve-max",
+        "--dsh-chat-user-width",
+        "--dsh-conversation-column-width",
+        "--dsh-conversation-viewport-width"
       ],
       "statePseudoClasses": {
         "hover": 2,
@@ -24871,6 +25275,8 @@
         "--dsw-radius-lg",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 2,
         "disabled": 3
@@ -24987,6 +25393,51 @@
         "--dsw-specific-input-major",
         "--dsw-specific-selector"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l2)",
+          "line": 69,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 84,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 85,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "transparent",
+          "line": 98,
+          "selector": ".cardWorkspaceTrigger",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-model-text-display",
+          "value": "none",
+          "line": 289,
+          "selector": ".row[data-model-compact]",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-composer-model-icon-display",
+          "value": "block",
+          "line": 290,
+          "selector": ".row[data-model-compact]",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 4,
         "disabled": 8,
@@ -24996,7 +25447,7 @@
       "atRules": {
         "media": 6,
         "keyframes": 2,
-        "container": 2
+        "container": 1
       },
       "visualProperties": {
         "--dsh-composer-model-icon-display": 1,
@@ -25086,6 +25537,30 @@
         "--dsw-radius-lg",
         "--dsw-specific-menu"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l1)",
+          "line": 23,
+          "selector": ".root",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 31,
+          "selector": ".root",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 32,
+          "selector": ".root",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -25130,6 +25605,8 @@
       ],
       "customPropertyNamesDefined": [],
       "customPropertyNamesReferenced": [],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -25170,6 +25647,8 @@
         "--dsw-radius-panel",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 2,
         "focus": 2,
@@ -25221,6 +25700,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1,
         "disabled": 1
@@ -25266,6 +25747,8 @@
         "--dsw-alias-hovercard-label-secondary",
         "--dsw-alias-hovercard-label-tertiary"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {},
       "visualProperties": {
@@ -25300,6 +25783,8 @@
         "--dsw-focus-ring-color",
         "--dsw-focus-ring-width"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "focus": 1,
         "focus-visible": 1
@@ -25327,8 +25812,10 @@
       "classes": [
         "actions",
         "body",
+        "chat",
         "dockProbe",
         "dragPreview",
+        "flow",
         "grip",
         "head",
         "panel",
@@ -25381,6 +25868,123 @@
         "--section-grip-opacity",
         "--section-head-cursor",
         "--section-trailing-visibility"
+      ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--panel-clear",
+          "value": "40px",
+          "line": 15,
+          "selector": ":global([data-conversation-content]), .panel, .dockProbe",
+          "atRules": []
+        },
+        {
+          "name": "--panel-edge",
+          "value": "8px",
+          "line": 16,
+          "selector": ":global([data-conversation-content]), .panel, .dockProbe",
+          "atRules": []
+        },
+        {
+          "name": "--panel-min-width",
+          "value": "300px",
+          "line": 17,
+          "selector": ":global([data-conversation-content]), .panel, .dockProbe",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-session-panel-reserve-room",
+          "value": "clamp(\n    0px,\n    calc((var(--dsh-chat-end-reserve-max, 0px) - var(--panel-clear) - var(--panel-edge) - var(--panel-min-width)) * 10000000 + 1px),\n    1px\n  )",
+          "line": 32,
+          "selector": ":global([data-conversation-content])",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-session-panel-reserve-room",
+          "value": "initial",
+          "line": 42,
+          "selector": ":global([data-slot='conversation.chat.flow'])",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-reserve",
+          "value": "calc(var(--panel-clear) + var(--panel-edge) + var(--panel-min-width))",
+          "line": 52,
+          "selector": ":global([data-conversation-content]):has(.dockProbe[data-session-panel-reserve])",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 74,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 75,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-track-margin",
+          "value": "12px",
+          "line": 76,
+          "selector": ".panel",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-chat-end-reserve-transition",
+          "value": "160ms cubic-bezier(0.4, 0, 0.2, 1)",
+          "line": 107,
+          "selector": ":global([data-conversation-content]):has(.dockProbe[data-session-panel-moving])",
+          "atRules": []
+        },
+        {
+          "name": "--section-head-cursor",
+          "value": "auto",
+          "line": 146,
+          "selector": ".section",
+          "atRules": []
+        },
+        {
+          "name": "--section-grip-opacity",
+          "value": "0",
+          "line": 147,
+          "selector": ".section",
+          "atRules": []
+        },
+        {
+          "name": "--section-trailing-visibility",
+          "value": "visible",
+          "line": 148,
+          "selector": ".section",
+          "atRules": []
+        },
+        {
+          "name": "--section-head-cursor",
+          "value": "grab",
+          "line": 220,
+          "selector": ".section:nth-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) ), .section:nth-last-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) )",
+          "atRules": []
+        },
+        {
+          "name": "--section-grip-opacity",
+          "value": "1",
+          "line": 221,
+          "selector": ".section:nth-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) ), .section:nth-last-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) )",
+          "atRules": []
+        },
+        {
+          "name": "--section-trailing-visibility",
+          "value": "hidden",
+          "line": 222,
+          "selector": ".section:nth-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) ), .section:nth-last-child( n + 2 of .section:has(> .head > .grip):not(:has(> .body > [data-slot]:empty), :has(> .body > [data-slot] > [data-slot]:only-child:empty)) )",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [
+        "--dsh-session-panel-reserve-room"
       ],
       "statePseudoClasses": {
         "hover": 6,
@@ -25459,8 +26063,11 @@
       "module": true,
       "sha256": "c273fe32090dd28895ec7f45d2a37dac89a8db40e36731a88a2789a55d756ee3",
       "classes": [
+        "indicator",
         "indicators",
         "name",
+        "panel",
+        "session",
         "trigger"
       ],
       "customPropertyNamesDefined": [],
@@ -25470,6 +26077,8 @@
         "--dsw-alias-label-primary",
         "--dsw-alias-label-secondary"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 2,
         "disabled": 2
@@ -25529,6 +26138,16 @@
         "--dsw-radius-xl",
         "--dsw-specific-input-major"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l2)",
+          "line": 15,
+          "selector": ".card",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {},
       "atRules": {
         "media": 1
@@ -25647,6 +26266,44 @@
         "--dsw-specific-input-major",
         "--dsw-specific-sidebar-nav-item-active-accent"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsw-elevation-stroke-color",
+          "value": "var(--dsw-alias-border-l2-darkmode-thin)",
+          "line": 23,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 34,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 35,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-answer-field-padding",
+          "value": "0",
+          "line": 513,
+          "selector": ".field",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-answer-field-padding",
+          "value": "8px 12px",
+          "line": 576,
+          "selector": ".customBlock",
+          "atRules": []
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 3,
         "focus": 3,
@@ -25731,6 +26388,8 @@
         "--dsw-alias-label-tertiary",
         "--dsw-radius-sm"
       ],
+      "customPropertyDeclarations": [],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 1
       },
@@ -25772,13 +26431,15 @@
     "staticClassReferencesMissingClass": 3,
     "dynamicClassReferences": 0,
     "classNameAttributes": 443,
+    "classNameAttributesWithExactText": 443,
     "classNameAttributesWithStylesheetReference": 436,
     "styleAttributes": 14,
-    "measurementAttributes": 36
+    "measurementAttributes": 31
   },
   "coverage": {
     "staticClassResolutionRatio": 0.9940357852882704,
     "stylesheetExtractionRatio": 1.0,
-    "classNameAttributeEvidenceRatio": 0.9841986455981941
+    "classNameAttributeEvidenceRatio": 1.0,
+    "classNameAttributeDirectStylesheetReferenceRatio": 0.9841986455981941
   }
 }

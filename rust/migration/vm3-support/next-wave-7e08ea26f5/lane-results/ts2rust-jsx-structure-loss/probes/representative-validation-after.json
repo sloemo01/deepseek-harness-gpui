@@ -11,11 +11,12 @@
     "textNodes": "0/0",
     "rawTextNodes": "0/0"
   },
-  "controlExpressions": 171,
+  "controlExpressions": 176,
+  "callableExpressions": 48,
   "controlTypes": {
-    "logical": 55,
-    "parenthesized": 36,
-    "conditional": 71,
+    "logical": 56,
+    "parenthesized": 39,
+    "conditional": 72,
     "map": 9
   },
   "exact": {

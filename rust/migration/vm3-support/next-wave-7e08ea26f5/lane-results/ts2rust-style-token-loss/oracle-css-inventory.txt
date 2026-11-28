@@ -1,0 +1,6 @@
+lanes 8 files 4144 extensions {'.css': 278, '.js': 9, '.mjs': 58, '.py': 16, '.ts': 3283, '.tsx': 500}
+assigned_css_total 278 unique 278 lanes_with_css 7
+lane_css_counts [('core-runtime', 490, 1), ('experimental-a', 451, 29), ('experimental-b', 517, 8), ('plugin-apps-shell', 463, 7), ('ui-conversation-tools', 533, 38), ('ui-foundation', 695, 108), ('ui-settings-workspace', 652, 87)]
+missing_assigned_css 0 []
+oracle_packages_client_css_total 233 module 223
+baseline_filter_line /Users/devin/dsh-main-7e08/rust/tools/ts2rust_bundle.py:112 files = [x for x in files if x and x.endswith(('.ts', '.tsx', '.js', '.mjs'))]

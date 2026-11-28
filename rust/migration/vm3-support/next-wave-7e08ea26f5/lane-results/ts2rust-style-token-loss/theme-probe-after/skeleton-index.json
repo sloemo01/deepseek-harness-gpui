@@ -1,5 +1,5 @@
 {
-  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "schema": "dsh-ts2rust-skeleton-index-v3",
   "sources": [
     {
       "path": "packages/client/ui-primitives/src/Button.tsx",
@@ -38,5 +38,18 @@
     "FileTypeIcon"
   ],
   "jsxRoots": 16,
-  "typeConversionNotes": 7
+  "typeConversionNotes": 7,
+  "styleSheets": {
+    "artifact": "styles.generated.json",
+    "schema": "dsh-ts2rust-styles-v1",
+    "files": 5,
+    "moduleFiles": 2,
+    "rules": 43,
+    "classes": 20,
+    "customPropertyDefinitions": 261,
+    "customPropertyReferences": 276,
+    "statePseudoClasses": 16,
+    "atRules": 7,
+    "parseDiagnostics": 0
+  }
 }

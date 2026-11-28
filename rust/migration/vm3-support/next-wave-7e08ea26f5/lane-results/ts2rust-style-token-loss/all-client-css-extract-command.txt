@@ -1,0 +1,8 @@
+argv0=/Users/devin/dsh2-lane-ts2rust-style-token-loss/rust/tools/ts2rust-style-extract.py
+file_count=233
+stdout:
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/all-client-css-styles.generated.json: 233 stylesheets, 4978 rules, 753 custom properties
+
+stderr:
+
+returncode=0

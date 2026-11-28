@@ -1,0 +1,59 @@
+{
+  "baselineWhenCreated": "7e08ea26f5",
+  "currentCentralBaseline": "bf36379e2a",
+  "note": "bf36379e2a is README documentation only beyond 7e08ea26f5; orchestrator owns integration. No PRs opened.",
+  "branches": [
+    {
+      "branch": "vm3rem2/turn-elapsed-time-parity",
+      "head": "29e0718e8b20707cec39021307dcee1db909a60a"
+    },
+    {
+      "branch": "vm3rem2/stats-projection-wiring",
+      "head": "65a3ea122bd2a5a1668f8bc47b14e36d63d29d9f"
+    },
+    {
+      "branch": "vm3rem2/memory-budget-validation",
+      "head": "fdfb1e567d4703237e85c2130ea70b6d258cb8fb"
+    },
+    {
+      "branch": "vm3rem2/shortcuts-editor-parity",
+      "head": "5868dfbf9bedafbd40499b712b61f0733d61aa61"
+    },
+    {
+      "branch": "vm3rem2/models-settings-provider-catalog",
+      "head": "0fc8654654e2a6d9b0f950fc36427b8d9f1635e9"
+    },
+    {
+      "branch": "vm3rem2/preset-plugin-settings-parity",
+      "head": "2407901fab78d8a937668bf5ebd7d81fe2e2052e"
+    },
+    {
+      "branch": "vm3rem2/onboarding-sequence-parity",
+      "head": "c3d63f5a720101fdd35f288a0af0e1fb6c8678ef"
+    },
+    {
+      "branch": "vm3rem2/session-branching-fork-parity",
+      "head": "1a8243451059c35b0bd7993a6e1eedcc588e5e73"
+    },
+    {
+      "branch": "vm3rem2/ts2rust-jsx-structure-loss",
+      "head": "029ea5105a040e9fc9ba375dc0d0f02e1c8a1e87"
+    },
+    {
+      "branch": "vm3rem2/ts2rust-style-token-loss",
+      "head": "e1af7d1b88aaa088779e635a563430dee7ee6899"
+    },
+    {
+      "branch": "vm3rem2/ts2rust-asset-icon-font-loss",
+      "head": "9f8be33038b7a1a4bf0e0ba6244fe3db7b9e3722"
+    },
+    {
+      "branch": "vm3rem2/ts2rust-locale-copy-loss",
+      "head": "239fd84b204a4f2af242aa142cc3d643c8a2c355"
+    },
+    {
+      "branch": "vm3rem2/ts2rust-component-state-loss",
+      "head": "367b846f35e9628f61e50925a1e145152edf6805"
+    }
+  ]
+}

@@ -573,16 +573,6 @@
       "styleAttributes": [],
       "measurementAttributes": [
         {
-          "tag": "div",
-          "jsxPath": "$.div[0].div[1].div",
-          "rootIndex": 1,
-          "attribute": "tabIndex",
-          "text": "{0}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "FirstLiteralToken",
-          "expression": "0"
-        },
-        {
           "tag": "img",
           "jsxPath": "$.div[0].div[1].div[0].jsx[0].div[0].jsx[0].img",
           "rootIndex": 1,
@@ -833,18 +823,7 @@
           "expression": "{ positionAnchor: anchorName }"
         }
       ],
-      "measurementAttributes": [
-        {
-          "tag": "MenuSurface",
-          "jsxPath": "$[1].jsx[0].MenuSurface",
-          "rootIndex": 0,
-          "attribute": "tabIndex",
-          "text": "{-1}",
-          "valueKind": "JsxExpression",
-          "expressionKind": "PrefixUnaryExpression",
-          "expression": "-1"
-        }
-      ]
+      "measurementAttributes": []
     }
   ],
   "stylesheets": [
@@ -899,6 +878,53 @@
         "--dsw-shadow-lv2",
         "--dsw-specific-input-major"
       ],
+      "customPropertyDeclarations": [
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 16,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 17,
+          "selector": ".card",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-warning-window-top",
+          "value": "max(12px, var(--dsh-frame-overlay-top, 12px))",
+          "line": 77,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb",
+          "value": "var(--dsw-alias-scrollbar-bg-l2)",
+          "line": 78,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-scrollbar-thumb-hover",
+          "value": "var(--dsw-alias-scrollbar-hover-l2)",
+          "line": 79,
+          "selector": ".warningPopover",
+          "atRules": []
+        },
+        {
+          "name": "--dsh-button-outline-color",
+          "value": "transparent",
+          "line": 174,
+          "selector": ".reject:hover:not(:disabled)",
+          "atRules": [
+            "@media (hover: hover)"
+          ]
+        }
+      ],
+      "registeredCustomProperties": [],
       "statePseudoClasses": {
         "hover": 3,
         "active": 2,
@@ -958,13 +984,15 @@
     "staticClassReferencesMissingClass": 0,
     "dynamicClassReferences": 0,
     "classNameAttributes": 15,
+    "classNameAttributesWithExactText": 15,
     "classNameAttributesWithStylesheetReference": 15,
     "styleAttributes": 2,
-    "measurementAttributes": 4
+    "measurementAttributes": 2
   },
   "coverage": {
     "staticClassResolutionRatio": 1.0,
     "stylesheetExtractionRatio": 1.0,
-    "classNameAttributeEvidenceRatio": 1.0
+    "classNameAttributeEvidenceRatio": 1.0,
+    "classNameAttributeDirectStylesheetReferenceRatio": 1.0
   }
 }

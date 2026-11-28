@@ -1,0 +1,180 @@
+{
+  "schema": "dsh-ts2rust-type-notes-v1",
+  "notes": [
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ agentPresetSection: SnapshotStore<AgentPresetSectionState> /** Shared Coding Tools preference; off hides the built-in PTC and Minimal cards. */ developerTools: ObservableSnapshot<boolean> }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "AgentPresetSectionInjected.hooks"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AgentPresetSectionInjected.startCreatorDraft"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AgentPresetSectionInjected.load"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: string) => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AgentPresetSectionInjected.view"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "() => void",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AgentPresetSectionInjected.closeView"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(id: string) => Promise<void>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AgentPresetSectionInjected.makeDefault"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "PropsRuntime<'settings.section'> & PropsLocale<'settings.agentPreset'> & InjectFace<AgentPresetSectionInjected>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "AgentPresetSectionProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ text }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "CardDescription"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ text: string }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "CardDescription"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  useAgentPresetSection, load, view, closeView, makeDefault, startCreatorDraft,\n  close: closeSettings, useDeveloperTools, t,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "AgentPresetSection"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "ChatSnapshot['nodes']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "observedInputs"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ readonly rpcIds: ReadonlySet<string>; readonly lastInputTurn: number | undefined }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "observedInputs"
+    },
+    {
+      "kind": "union-erasure",
+      "typescript": "PendingSubmission | InboxState['next-step'][number]",
+      "rust": "serde_json::Value",
+      "reason": "non-literal or mixed union requires a named serde enum; skeleton avoids inventing a corrupt type name",
+      "context": "PendingInput"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  useSession, useChat, useConversation, useSessions, renderSlot,\n  sessionId, openFile, openExternalLink, resolveFilePath, useContextMenu,\n  loadOlder, consumeOlder, loadThrough, loadImage, inspectCall, chatScroll, forkAt,\n  usePresentation, useProjection, useInteractionIds, dispatchInteraction, t, fileDrag,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "ChatView"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  message, busy, onClose, onRetry, t,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "FileOpenErrorDialog"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "{ message: string busy: boolean onClose: () => void onRetry: () => void t: ChatViewSlotProps['t'] }",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "FileOpenErrorDialog"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  state, account, openPlatformPage, update, complete, retry, t, locale, track, exiting = false,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "DesktopOnboarding"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ /** Page snapshot bound by the UI renderer as useSnapshot. */ snapshot: ModelsSettingsStore['store'] }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "ModelsSectionInjected.hooks"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(key: keyof typeof en) => string",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "ModelsSectionInjected.t"
+    },
+    {
+      "kind": "unrepresented-type",
+      "typescript": "PropsRenderSlots<ModelsChildSlots>['renderSlot']",
+      "rust": "serde_json::Value",
+      "reason": "unrecognized TypeScript type syntax; skeleton uses serde_json::Value instead of fabricating an invalid identifier",
+      "context": "ModelsRenderSlot"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "Partial<InjectFace<ModelsSectionInjected>> & PropsRenderSlots<ModelsChildSlots>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "ModelsSectionProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ target, row, ...props }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "renderProviderEditor"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ settingsNs: string; settingsPath: readonly string[]; credentialRef?: string }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "removeProviderProfile"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{ injected, renderSlot }",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "Loaded"
+    },
+    {
+      "kind": "advanced-type-erasure",
+      "typescript": "{ injected: ModelsSectionFace; renderSlot: ModelsRenderSlot }",
+      "rust": "serde_json::Value",
+      "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
+      "context": "Loaded"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "coverage": {
+    "elements": "505/211",
+    "fragments": "5/5",
+    "jsxExpressions": "1492/627",
+    "emptyJsxExpressions": "17/7",
+    "attributes": "1382/586",
+    "spreads": "36/18",
+    "eventAttributes": "167/65",
+    "textNodes": "0/0",
+    "rawTextNodes": "0/0"
+  },
+  "controlExpressions": 0,
+  "controlTypes": {},
+  "exact": {
+    "elements": false,
+    "fragments": true,
+    "jsxExpressions": false,
+    "emptyJsxExpressions": false,
+    "attributes": false,
+    "spreads": false,
+    "eventAttributes": false,
+    "textNodes": true,
+    "rawTextNodes": true
+  }
+}

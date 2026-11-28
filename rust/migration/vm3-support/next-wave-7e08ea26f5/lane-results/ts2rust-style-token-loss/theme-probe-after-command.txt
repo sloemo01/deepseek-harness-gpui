@@ -1,5 +1,5 @@
 wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after/ts2rust-ir.json: 2 files
+wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after/styles.generated.json: 5 stylesheets, 43 rules, 261 custom properties
 wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after: 0 interfaces, 0 enums, 7 aliases, 0 classes, 9 functions, 16 jsx roots, 7 type notes
-wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after/styles.generated.json: 5 stylesheets, 43 rules, 510 custom properties
 wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after/style-token-map.generated.json: 5 stylesheets, 3/3 static class references resolved, 3 dynamic class references preserved
 wrote /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss/theme-probe-after: 2 TypeScript source files, 5 stylesheets, 94 oracle test files

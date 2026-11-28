@@ -1,0 +1,8 @@
+$ grep -n "actions" packages/client/ui-chat/src/client/chat/MessageItem.module.css
+(no output)
+
+$ grep -n "expandIcon" packages/client/ui-primitives/src/JsonTree.module.css
+(no output)
+
+$ grep -n "chevron" packages/client/ui-tool/src/client/tool/components/ToolRow.module.css
+(no output)

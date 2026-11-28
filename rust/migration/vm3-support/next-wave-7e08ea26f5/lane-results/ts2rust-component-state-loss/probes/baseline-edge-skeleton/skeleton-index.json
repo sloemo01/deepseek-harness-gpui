@@ -1,0 +1,44 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "lines": 68,
+      "bytes": 3475,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "lines": 196,
+      "bytes": 7270,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "apps/desktop/src/client/welcome.tsx",
+      "lines": 20,
+      "bytes": 798,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "AssistantNodeInjected",
+    "AnimatedRowsProps",
+    "RowPosition",
+    "RowSnapshot"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "AssistantNodeViewProps",
+    "Viewport"
+  ],
+  "classes": [
+    "AnimatedRows"
+  ],
+  "functions": [
+    "sameRows",
+    "visibleViewport",
+    "intersects"
+  ],
+  "jsxRoots": 3,
+  "typeConversionNotes": 4
+}

@@ -1,0 +1,373 @@
+{
+  "schema": "ts2rust-style-token-loss-coverage-matrix-v1",
+  "generatedBy": "vm3rem2/ts2rust-style-token-loss lane; cargo-independent static probes",
+  "oracleRoot": "/Users/devin/repos/deepseek-harness",
+  "rustRoot": "/Users/devin/dsh-main-7e08",
+  "baselineCommit": "7e08ea26f5",
+  "inputs": {
+    "assignedCssInMigrationLanes": 278,
+    "oraclePackagesClientCss": 233,
+    "oraclePackagesClientModuleCss": 223,
+    "baselineFilter": "/Users/devin/dsh-main-7e08/rust/tools/ts2rust_bundle.py:112 accepted only .ts/.tsx/.js/.mjs",
+    "baselineProbe": {
+      "assignedInputs": 4,
+      "assignedCss": 1,
+      "manifestFiles": 3,
+      "cssInManifest": 0,
+      "cssInIr": 0,
+      "stylesheetExtractionRatio": 0.0
+    }
+  },
+  "afterValidation": {
+    "allClientCss": {
+      "files": 233,
+      "rawExactFiles": 233,
+      "rawExactRatio": 1.0,
+      "parseDiagnostics": 0,
+      "rules": 4978,
+      "classes": 2866,
+      "customPropertyUniqueNames": 753,
+      "customPropertyReferences": 4507
+    },
+    "uiConversationTools": {
+      "coverage": {
+        "staticClassResolutionRatio": 0.9940357852882704,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.9841986455981941
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 53,
+        "stylesheetImports": 60,
+        "stylesheetsExtracted": 38,
+        "staticClassReferences": 503,
+        "staticClassReferencesResolved": 500,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 3,
+        "dynamicClassReferences": 0,
+        "classNameAttributes": 443,
+        "classNameAttributesWithExactText": 443,
+        "classNameAttributesWithStylesheetReference": 436,
+        "styleAttributes": 14,
+        "measurementAttributes": 31
+      },
+      "styleTotals": {
+        "files": 38,
+        "moduleFiles": 38,
+        "rules": 757,
+        "classes": 441,
+        "customPropertyDefinitions": 63,
+        "customPropertyReferences": 700,
+        "statePseudoClasses": 180,
+        "atRules": 100,
+        "parseDiagnostics": 0
+      }
+    },
+    "uiFoundation": {
+      "coverage": {
+        "staticClassResolutionRatio": 0.9985185185185185,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.9412251655629139
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 127,
+        "stylesheetImports": 126,
+        "stylesheetsExtracted": 108,
+        "staticClassReferences": 1350,
+        "staticClassReferencesResolved": 1348,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 2,
+        "dynamicClassReferences": 6,
+        "classNameAttributes": 1208,
+        "classNameAttributesWithExactText": 1208,
+        "classNameAttributesWithStylesheetReference": 1137,
+        "styleAttributes": 59,
+        "measurementAttributes": 167
+      },
+      "styleTotals": {
+        "files": 108,
+        "moduleFiles": 98,
+        "rules": 1987,
+        "classes": 1074,
+        "customPropertyDefinitions": 578,
+        "customPropertyReferences": 2084,
+        "statePseudoClasses": 460,
+        "atRules": 222,
+        "parseDiagnostics": 0
+      }
+    },
+    "approvalProbe": {
+      "coverage": {
+        "staticClassResolutionRatio": 1.0,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 1.0
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 2,
+        "stylesheetImports": 2,
+        "stylesheetsExtracted": 1,
+        "staticClassReferences": 17,
+        "staticClassReferencesResolved": 17,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 0,
+        "dynamicClassReferences": 0,
+        "classNameAttributes": 15,
+        "classNameAttributesWithExactText": 15,
+        "classNameAttributesWithStylesheetReference": 15,
+        "styleAttributes": 2,
+        "measurementAttributes": 2
+      },
+      "styleTotals": {
+        "files": 1,
+        "moduleFiles": 1,
+        "rules": 24,
+        "classes": 16,
+        "customPropertyDefinitions": 4,
+        "customPropertyReferences": 34,
+        "statePseudoClasses": 11,
+        "atRules": 7,
+        "parseDiagnostics": 0
+      }
+    },
+    "themeProbe": {
+      "coverage": {
+        "staticClassResolutionRatio": 1.0,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.11764705882352941
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 2,
+        "stylesheetImports": 2,
+        "stylesheetsExtracted": 5,
+        "staticClassReferences": 3,
+        "staticClassReferencesResolved": 3,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 0,
+        "dynamicClassReferences": 3,
+        "classNameAttributes": 17,
+        "classNameAttributesWithExactText": 17,
+        "classNameAttributesWithStylesheetReference": 2,
+        "styleAttributes": 0,
+        "measurementAttributes": 6
+      },
+      "styleTotals": {
+        "files": 5,
+        "moduleFiles": 2,
+        "rules": 43,
+        "classes": 20,
+        "customPropertyDefinitions": 261,
+        "customPropertyReferences": 276,
+        "statePseudoClasses": 16,
+        "atRules": 7,
+        "parseDiagnostics": 0
+      }
+    },
+    "allAssignedLaneCss": {
+      "files": 278,
+      "rawExactFiles": 278,
+      "rawExactRatio": 1.0,
+      "parseDiagnostics": 0,
+      "rules": 6761,
+      "classes": 3927,
+      "customPropertyUniqueNames": 804,
+      "customPropertyReferences": 5873,
+      "statePseudoClasses": 1486,
+      "atRules": 693
+    }
+  },
+  "constructMatrix": [
+    {
+      "construct": "JSX className attributes and conditional/template class composition",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalCard.tsx:59 className={subject === undefined ? css.card : `${css.card} ${css.withSubject}`}",
+      "before": "JSX expression text was already preserved in components.generated.jsxmap, but class definitions were absent because CSS files were filtered out.",
+      "after": "ui-conversation-tools exact className attribute evidence 443/443 (1.0); direct stylesheet reference evidence 436/443; Approval probe static references 17/17 resolved.",
+      "ratioAfter": 1.0,
+      "status": "fixed-for-pipeline-inputs"
+    },
+    {
+      "construct": "Inline style objects and CSS anchor positioning values",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalWarning.tsx:80 style={{ anchorName }} and :90 style={{ positionAnchor: anchorName }}",
+      "before": "JSX expression text was already preserved, but the CSS consequence (.warningPopover position/z-index/position-try) was absent.",
+      "after": "ui-conversation-tools styleAttributes exact raw evidence 14/14; ui-foundation 59/59; .warningPopover rules byte-exact in styles.generated.json.",
+      "ratioAfter": 1.0,
+      "status": "fixed-for-pipeline-inputs"
+    },
+    {
+      "construct": "CSS modules / selectors / declarations",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css:1-198",
+      "before": "0/278 assigned lane CSS files reached ts2rust_bundle output; probe-before had 0/1 CSS in manifest/IR.",
+      "after": "278/278 assigned lane CSS files byte-exact (sha/raw comparison), 6,761 rules, 3,927 classes, 0 parse diagnostics; separately 233/233 packages/client CSS files byte-exact.",
+      "ratioAfter": 1.0,
+      "status": "fixed"
+    },
+    {
+      "construct": "Design tokens and theme variables",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-theme/src/styles/design-platform.css:259 and surrounding light/dark blocks; 474 custom-property declaration occurrences, 237 unique names in that file",
+      "before": "0 theme CSS bytes or token definitions in bundle output.",
+      "after": "theme probe extracted base/design-platform/scrollbar byte-exact; 510 declaration occurrences across probe, including 474 in design-platform.css; token names, values, selectors, lines, and at-rule context indexed.",
+      "ratioAfter": 1.0,
+      "status": "fixed"
+    },
+    {
+      "construct": "Spacing/typography/color constants and visual properties",
+      "oracleExample": "assigned-lane all-CSS scan counts: padding 1094, margin 604, gap 1000, font-size 913, line-height 721, color 1935, background 1236, width 823, height 781",
+      "before": "available only when a human reopened oracle CSS manually; not represented in the conversion bundle.",
+      "after": "all declarations retained byte-exact and indexed by property/selector/rule; TS numeric visual constants remain in variable initializers (examples supplied).",
+      "ratioAfter": 1.0,
+      "status": "fixed",
+      "tsConstantExamples": [
+        {
+          "source": "packages/client/ui-primitives/src/HoverCard.tsx",
+          "name": "PREVIEW_MAX_HEIGHT",
+          "initializer": "420",
+          "initializerKind": "FirstLiteralToken"
+        },
+        {
+          "source": "packages/client/ui-primitives/src/HoverCard.tsx",
+          "name": "INLINE_PREVIEW_WIDTH",
+          "initializer": "300",
+          "initializerKind": "FirstLiteralToken"
+        }
+      ]
+    },
+    {
+      "construct": "Responsive/state selectors including hover/focus/active/disabled",
+      "oracleExample": "assigned-lane all-CSS scan counts: hover 442, focus 339, focus-visible 280, active 15, disabled 214; @media 505, @supports 6, @container 34",
+      "before": "0 selectors available in generated bundles.",
+      "after": "all 278 assigned CSS files byte-exact; 1,486 state pseudo-class occurrences and 693 at-rule occurrences indexed; ui-foundation and ui-conversation probes had zero parse diagnostics.",
+      "ratioAfter": 1.0,
+      "status": "fixed"
+    },
+    {
+      "construct": "z-index/overflow/border/shadow measurements",
+      "oracleExample": "assigned-lane all-CSS scan counts: z-index 153, overflow 484 plus overflow-x 45/overflow-y 80, border 538, border-radius 674, box-shadow 106",
+      "before": "not available to conversion lanes through TS2RUST.",
+      "after": "retained byte-exact and indexed per selector, including .card box-shadow var(--dsw-shadow-lv2) and .warningPopover z-index 1100.",
+      "ratioAfter": 1.0,
+      "status": "fixed"
+    },
+    {
+      "construct": "Dynamic CSS-module lookups",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Button.tsx:31 clsx(css.button, css[variant], css[size], className)",
+      "before": "dynamic expression existed only as raw JSX text with no stylesheet candidate inventory.",
+      "after": "ui-foundation dynamic references 6/6 preserved with exact expressions plus complete candidateClasses from the extracted stylesheet.",
+      "ratioAfter": 1.0,
+      "status": "fixed",
+      "examples": [
+        {
+          "source": "packages/client/ui-primitives/src/Button.tsx",
+          "text": "css[variant]",
+          "expression": "variant",
+          "candidateClassCount": 8
+        },
+        {
+          "source": "packages/client/ui-primitives/src/Button.tsx",
+          "text": "css[size]",
+          "expression": "size",
+          "candidateClassCount": 8
+        },
+        {
+          "source": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+          "text": "css[resolvedType]",
+          "expression": "resolvedType",
+          "candidateClassCount": 12
+        },
+        {
+          "source": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+          "text": "css[`promptDiffLine${line.kind}`]",
+          "expression": "`promptDiffLine${line.kind}`",
+          "candidateClassCount": 165
+        },
+        {
+          "source": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+          "text": "css[record.cell.kind]",
+          "expression": "record.cell.kind",
+          "candidateClassCount": 165
+        },
+        {
+          "source": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+          "text": "css[selected.cell.kind]",
+          "expression": "selected.cell.kind",
+          "candidateClassCount": 165
+        }
+      ]
+    },
+    {
+      "construct": "Inline measurements and SVG width/height/viewBox attributes",
+      "oracleExample": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalCard.tsx:69 width={40} height={40}",
+      "before": "JSX measurements were already raw-preserved, but dependent CSS sizing was missing.",
+      "after": "ui-conversation-tools measurementAttributes exact raw evidence 31/31; ui-foundation 167/167.",
+      "ratioAfter": 1.0,
+      "status": "fixed-for-pipeline-inputs"
+    }
+  ],
+  "residualOracleAnomalies": {
+    "description": "These are references whose class names are absent from the oracle stylesheet itself. They are faithfully reported rather than hidden; they are not evidence of remaining extraction loss.",
+    "references": {
+      "lane-probe-after": [
+        {
+          "source": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "className": "actions",
+          "reason": "class-not-found-in-extracted-stylesheet",
+          "stylesheet": "packages/client/ui-chat/src/client/chat/MessageItem.module.css"
+        },
+        {
+          "source": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "className": "actions",
+          "reason": "class-not-found-in-extracted-stylesheet",
+          "stylesheet": "packages/client/ui-chat/src/client/chat/MessageItem.module.css"
+        },
+        {
+          "source": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "className": "actions",
+          "reason": "class-not-found-in-extracted-stylesheet",
+          "stylesheet": "packages/client/ui-chat/src/client/chat/MessageItem.module.css"
+        }
+      ],
+      "ui-foundation-probe-after": [
+        {
+          "source": "packages/client/ui-primitives/src/JsonTree.tsx",
+          "className": "expandIcon",
+          "reason": "class-not-found-in-extracted-stylesheet",
+          "stylesheet": "packages/client/ui-primitives/src/JsonTree.module.css"
+        },
+        {
+          "source": "packages/client/ui-tool/src/client/tool/components/QuestionToolRow.tsx",
+          "className": "chevron",
+          "reason": "class-not-found-in-extracted-stylesheet",
+          "stylesheet": "packages/client/ui-tool/src/client/tool/components/ToolRow.module.css"
+        }
+      ]
+    }
+  },
+  "productionParityDefectEvidence": [
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css:5 padding: 8px calc(var(--dsh-composer-side-clearance) + 16px) 12px",
+      "rust": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:392-394 uses .px(px(16.0)).pt(px(8.0)).pb(px(12.0)) with no composer-side-clearance token/calc",
+      "defect": "tokenized horizontal clearance mechanically lost/hand-approximated"
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css:11 max-width: var(--dsh-chat-content-width); :15 box-shadow: var(--dsw-shadow-lv2)",
+      "rust": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:414 hardcodes .max_w(px(760.0)); no shadow call in the card chain",
+      "defect": "design token and shadow lost/hand-approximated"
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css:36-37 max-height: var(--dsh-composer-text-max-height); overflow-y: auto",
+      "rust": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:274-275 hardcodes .max_h(px(240.0)).overflow_hidden()",
+      "defect": "token-dependent max-height and scroll behavior replaced by fixed clipping"
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalWarning.tsx:88-94 creates a positioned dialog MenuSurface; ApprovalPanel.module.css:76-103 supplies fixed positioning, anchor()/position-try fallbacks, z-index 1100, overflow-y auto, width calc constraints; :65-74 supplies hover/active color-mix states",
+      "rust": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:194-201 reduces it to .tooltip(); :223-228 hardcodes 420x560/padding without anchor/position-try/z-index semantics; no hover/active color-mix behavior in warning_tag",
+      "defect": "hand-redesigned warning surface rather than mechanical conversion"
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalCard.tsx:69 renders subject.icon as an img width={40} height={40}",
+      "rust": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:295-299 always draws the neutral puzzle-outline icon inside a 40px box",
+      "defect": "oracle visual asset/icon input replaced by approximation"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "lanes": [
+    {
+      "lane": "jsx-structure-probe",
+      "packages": [
+        {
+          "source": "packages/client/ui-chat"
+        }
+      ],
+      "source_files": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx"
+      ]
+    }
+  ]
+}

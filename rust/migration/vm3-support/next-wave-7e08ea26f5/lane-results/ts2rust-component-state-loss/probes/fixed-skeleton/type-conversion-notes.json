@@ -56,6 +56,41 @@
       "rust": "serde_json::Value",
       "reason": "object, indexed, mapped, conditional, or template literal type requires explicit Rust modeling",
       "context": "Welcome"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(path: string) => string",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AssistantNodeInjected.resolveFilePath"
+    },
+    {
+      "kind": "function-type-erasure",
+      "typescript": "(owner: TurnTailOwnerProps, getFileTriggerProps: NonNullable<Parameters<ChatFileMentions['forClosing']>[2]>) => ReturnType<ChatFileMentions['forClosing']>",
+      "rust": "serde_json::Value",
+      "reason": "function types need explicit Rust trait/closure design",
+      "context": "AssistantNodeInjected.fileMentions"
+    },
+    {
+      "kind": "intersection-erasure",
+      "typescript": "ChatNodeViewProps<'assistant-step'> & InjectFace<AssistantNodeInjected> & PropsRenderSlots<'conversation.chat.reasoning.body' | 'conversation.chat.message.images'>",
+      "rust": "serde_json::Value",
+      "reason": "intersection composition cannot be represented mechanically without type resolution",
+      "context": "AssistantNodeViewProps"
+    },
+    {
+      "kind": "destructured-parameter-erasure",
+      "typescript": "{\n  node, groupPart, useDisclosure, useGroupAction, useTurnData, turnProcess, openFile, loadImage, fileMentions,\n  usePresentation, renderSlot, t, sessionId, useContextMenu, resolveFilePath,\n}",
+      "rust": "arg_0",
+      "reason": "destructured parameter needs explicit Rust struct/pattern conversion",
+      "context": "AssistantNodeView"
+    },
+    {
+      "kind": "literal-union-erasure",
+      "typescript": "'top' | 'bottom' | 'left' | 'right'",
+      "rust": "String",
+      "reason": "inline string literal union constraint is not represented without a named enum",
+      "context": "Viewport"
     }
   ]
 }

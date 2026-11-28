@@ -1,5 +1,5 @@
 {
-  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "schema": "dsh-ts2rust-skeleton-index-v3",
   "sources": [
     {
       "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
@@ -31,5 +31,18 @@
     "ApprovalWarning"
   ],
   "jsxRoots": 3,
-  "typeConversionNotes": 2
+  "typeConversionNotes": 2,
+  "styleSheets": {
+    "artifact": "styles.generated.json",
+    "schema": "dsh-ts2rust-styles-v1",
+    "files": 1,
+    "moduleFiles": 1,
+    "rules": 24,
+    "classes": 16,
+    "customPropertyDefinitions": 4,
+    "customPropertyReferences": 34,
+    "statePseudoClasses": 11,
+    "atRules": 7,
+    "parseDiagnostics": 0
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "schema": "dsh-ts2rust-skeleton-index-v3",
   "sources": [
     {
       "path": "packages/browser-use/browser-use/src/brand.ts",
@@ -5918,5 +5918,18 @@
     "capSources"
   ],
   "jsxRoots": 228,
-  "typeConversionNotes": 1464
+  "typeConversionNotes": 1464,
+  "styleSheets": {
+    "artifact": "styles.generated.json",
+    "schema": "dsh-ts2rust-styles-v1",
+    "files": 38,
+    "moduleFiles": 38,
+    "rules": 757,
+    "classes": 441,
+    "customPropertyDefinitions": 63,
+    "customPropertyReferences": 700,
+    "statePseudoClasses": 180,
+    "atRules": 100,
+    "parseDiagnostics": 0
+  }
 }

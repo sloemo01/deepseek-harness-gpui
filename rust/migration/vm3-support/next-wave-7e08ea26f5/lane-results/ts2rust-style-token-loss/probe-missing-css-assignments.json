@@ -1,0 +1,20 @@
+{
+  "lanes": [
+    {
+      "lane": "probe-missing-css",
+      "packages": [
+        {
+          "source": "packages/client/ui-approval",
+          "files": [
+            "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+            "packages/client/ui-approval/src/client/DoesNotExist.module.css"
+          ]
+        }
+      ],
+      "source_files": [
+        "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+        "packages/client/ui-approval/src/client/DoesNotExist.module.css"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "commit": "e1af7d1b88aaa088779e635a563430dee7ee6899",
+  "branch": "vm3rem2/ts2rust-style-token-loss",
+  "checks": [
+    {
+      "artifact": "all-assigned-css-styles.generated.json",
+      "files": 278,
+      "rawExactFiles": 278,
+      "rawExactRatio": 1.0,
+      "parseDiagnostics": 0,
+      "rules": 6761,
+      "classes": 3927
+    },
+    {
+      "artifact": "all-client-css-styles.generated.json",
+      "files": 233,
+      "rawExactFiles": 233,
+      "rawExactRatio": 1.0,
+      "parseDiagnostics": 0,
+      "rules": 4978,
+      "classes": 2866
+    },
+    {
+      "artifact": "probe-after",
+      "coverage": {
+        "staticClassResolutionRatio": 1.0,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 1.0
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 2,
+        "stylesheetImports": 2,
+        "stylesheetsExtracted": 1,
+        "staticClassReferences": 17,
+        "staticClassReferencesResolved": 17,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 0,
+        "dynamicClassReferences": 0,
+        "classNameAttributes": 15,
+        "classNameAttributesWithExactText": 15,
+        "classNameAttributesWithStylesheetReference": 15,
+        "styleAttributes": 2,
+        "measurementAttributes": 2
+      },
+      "styleTotals": {
+        "files": 1,
+        "moduleFiles": 1,
+        "rules": 24,
+        "classes": 16,
+        "customPropertyDefinitions": 4,
+        "customPropertyReferences": 34,
+        "statePseudoClasses": 11,
+        "atRules": 7,
+        "parseDiagnostics": 0
+      },
+      "skeletonSchema": "dsh-ts2rust-skeleton-index-v3",
+      "skeletonStyleFiles": 1
+    },
+    {
+      "artifact": "theme-probe-after",
+      "coverage": {
+        "staticClassResolutionRatio": 1.0,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.11764705882352941
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 2,
+        "stylesheetImports": 2,
+        "stylesheetsExtracted": 5,
+        "staticClassReferences": 3,
+        "staticClassReferencesResolved": 3,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 0,
+        "dynamicClassReferences": 3,
+        "classNameAttributes": 17,
+        "classNameAttributesWithExactText": 17,
+        "classNameAttributesWithStylesheetReference": 2,
+        "styleAttributes": 0,
+        "measurementAttributes": 6
+      },
+      "styleTotals": {
+        "files": 5,
+        "moduleFiles": 2,
+        "rules": 43,
+        "classes": 20,
+        "customPropertyDefinitions": 261,
+        "customPropertyReferences": 276,
+        "statePseudoClasses": 16,
+        "atRules": 7,
+        "parseDiagnostics": 0
+      },
+      "skeletonSchema": "dsh-ts2rust-skeleton-index-v3",
+      "skeletonStyleFiles": 5
+    },
+    {
+      "artifact": "lane-probe-after",
+      "coverage": {
+        "staticClassResolutionRatio": 0.9940357852882704,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.9841986455981941
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 53,
+        "stylesheetImports": 60,
+        "stylesheetsExtracted": 38,
+        "staticClassReferences": 503,
+        "staticClassReferencesResolved": 500,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 3,
+        "dynamicClassReferences": 0,
+        "classNameAttributes": 443,
+        "classNameAttributesWithExactText": 443,
+        "classNameAttributesWithStylesheetReference": 436,
+        "styleAttributes": 14,
+        "measurementAttributes": 31
+      },
+      "styleTotals": {
+        "files": 38,
+        "moduleFiles": 38,
+        "rules": 757,
+        "classes": 441,
+        "customPropertyDefinitions": 63,
+        "customPropertyReferences": 700,
+        "statePseudoClasses": 180,
+        "atRules": 100,
+        "parseDiagnostics": 0
+      },
+      "skeletonSchema": "dsh-ts2rust-skeleton-index-v3",
+      "skeletonStyleFiles": 38
+    },
+    {
+      "artifact": "ui-foundation-probe-after",
+      "coverage": {
+        "staticClassResolutionRatio": 0.9985185185185185,
+        "stylesheetExtractionRatio": 1.0,
+        "classNameAttributeEvidenceRatio": 1.0,
+        "classNameAttributeDirectStylesheetReferenceRatio": 0.9412251655629139
+      },
+      "mapTotals": {
+        "sourceFilesWithStyleEvidence": 127,
+        "stylesheetImports": 126,
+        "stylesheetsExtracted": 108,
+        "staticClassReferences": 1350,
+        "staticClassReferencesResolved": 1348,
+        "staticClassReferencesMissingStylesheet": 0,
+        "staticClassReferencesMissingClass": 2,
+        "dynamicClassReferences": 6,
+        "classNameAttributes": 1208,
+        "classNameAttributesWithExactText": 1208,
+        "classNameAttributesWithStylesheetReference": 1137,
+        "styleAttributes": 59,
+        "measurementAttributes": 167
+      },
+      "styleTotals": {
+        "files": 108,
+        "moduleFiles": 98,
+        "rules": 1987,
+        "classes": 1074,
+        "customPropertyDefinitions": 578,
+        "customPropertyReferences": 2084,
+        "statePseudoClasses": 460,
+        "atRules": 222,
+        "parseDiagnostics": 0
+      },
+      "skeletonSchema": "dsh-ts2rust-skeleton-index-v3",
+      "skeletonStyleFiles": 108
+    },
+    {
+      "commandEvidence": "unit-test-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "pycompile-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "node-check-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "missing-css-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "probe-before-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "probe-after-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "theme-probe-after-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "lane-probe-after-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "ui-foundation-probe-after-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "all-assigned-css-extract-command.txt",
+      "present": true
+    },
+    {
+      "commandEvidence": "all-client-css-extract-command.txt",
+      "present": true
+    }
+  ]
+}

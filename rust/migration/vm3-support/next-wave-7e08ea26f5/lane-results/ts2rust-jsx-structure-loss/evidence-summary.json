@@ -1,0 +1,282 @@
+{
+  "oracleRoot": "/Users/devin/repos/deepseek-harness",
+  "rustBaseline": "/Users/devin/dsh-main-7e08",
+  "branchWorktree": "/Users/devin/dsh2-lane-ts2rust-jsx-structure-loss",
+  "representativeFiles": [
+    "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+    "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+    "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+    "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+    "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+    "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx"
+  ],
+  "controlFrequencyInRepresentativeOracleAst": {
+    "conditionalExpressionsInJsxExpressions": 45,
+    "logicalAndOrExpressionsContainingJsx": 16,
+    "mapCallsContainingJsx": 7,
+    "arrowFunctionJsxExpressions": 48
+  },
+  "before": {
+    "schema": "dsh-ts2rust-ir-v2",
+    "validation": {
+      "schema": "dsh-ts2rust-ir-v2",
+      "coverage": {
+        "elements": "211/211",
+        "fragments": "5/5",
+        "jsxExpressions": "627/627",
+        "emptyJsxExpressions": "7/7",
+        "attributes": "586/586",
+        "spreads": "18/18",
+        "eventAttributes": "65/65",
+        "textNodes": "0/0",
+        "rawTextNodes": "0/0"
+      },
+      "controlExpressions": 0,
+      "controlTypes": {},
+      "exact": {
+        "elements": true,
+        "fragments": true,
+        "jsxExpressions": true,
+        "emptyJsxExpressions": true,
+        "attributes": true,
+        "spreads": true,
+        "eventAttributes": true,
+        "textNodes": true,
+        "rawTextNodes": true
+      }
+    },
+    "fixtureValidation": {
+      "schema": "dsh-ts2rust-ir-v2",
+      "coverage": {
+        "elements": "7/7",
+        "fragments": "1/1",
+        "jsxExpressions": "11/11",
+        "emptyJsxExpressions": "0/0",
+        "attributes": "7/7",
+        "spreads": "1/1",
+        "eventAttributes": "1/1",
+        "textNodes": "5/5",
+        "rawTextNodes": "0/5"
+      },
+      "controlExpressions": 0,
+      "callableExpressions": 0,
+      "controlTypes": {},
+      "exact": {
+        "elements": true,
+        "fragments": true,
+        "jsxExpressions": true,
+        "emptyJsxExpressions": true,
+        "attributes": true,
+        "spreads": true,
+        "eventAttributes": true,
+        "textNodes": true,
+        "rawTextNodes": false
+      }
+    },
+    "rootMetadataCoverage": "0/45"
+  },
+  "after": {
+    "schema": "dsh-ts2rust-ir-v3",
+    "validation": {
+      "schema": "dsh-ts2rust-ir-v3",
+      "coverage": {
+        "elements": "211/211",
+        "fragments": "5/5",
+        "jsxExpressions": "627/627",
+        "emptyJsxExpressions": "7/7",
+        "attributes": "586/586",
+        "spreads": "18/18",
+        "eventAttributes": "65/65",
+        "textNodes": "0/0",
+        "rawTextNodes": "0/0"
+      },
+      "controlExpressions": 176,
+      "callableExpressions": 48,
+      "controlTypes": {
+        "logical": 56,
+        "parenthesized": 39,
+        "conditional": 72,
+        "map": 9
+      },
+      "exact": {
+        "elements": true,
+        "fragments": true,
+        "jsxExpressions": true,
+        "emptyJsxExpressions": true,
+        "attributes": true,
+        "spreads": true,
+        "eventAttributes": true,
+        "textNodes": true,
+        "rawTextNodes": true
+      }
+    },
+    "fixtureValidation": {
+      "schema": "dsh-ts2rust-ir-v3",
+      "coverage": {
+        "elements": "7/7",
+        "fragments": "1/1",
+        "jsxExpressions": "11/11",
+        "emptyJsxExpressions": "0/0",
+        "attributes": "7/7",
+        "spreads": "1/1",
+        "eventAttributes": "1/1",
+        "textNodes": "5/5",
+        "rawTextNodes": "5/5"
+      },
+      "controlExpressions": 6,
+      "callableExpressions": 1,
+      "controlTypes": {
+        "conditional": 2,
+        "parenthesized": 1,
+        "logical": 1,
+        "map": 2
+      },
+      "exact": {
+        "elements": true,
+        "fragments": true,
+        "jsxExpressions": true,
+        "emptyJsxExpressions": true,
+        "attributes": true,
+        "spreads": true,
+        "eventAttributes": true,
+        "textNodes": true,
+        "rawTextNodes": true
+      }
+    },
+    "rootMetadataCoverage": "45/45"
+  },
+  "examples": {
+    "chatConditional": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx:237-245",
+      "lostInV2": "`<TurnNavigator>` was present only in flat jsx inventory beside raw BinaryExpression text; no condition/branch object existed.",
+      "beforeKeys": [
+        "jsx",
+        "kind",
+        "text",
+        "type"
+      ],
+      "beforeControlPresent": false,
+      "afterControl": {
+        "type": "logical",
+        "operator": "&&",
+        "left": "scroll.initialized",
+        "rightKind": "ParenthesizedExpression",
+        "rightNestedTag": "TurnNavigator"
+      }
+    },
+    "modelsMapBlock": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.tsx:428-466",
+      "lostInV2": "configured.map callback, row parameter, early return, and local const error conditional were only raw text plus flat disconnected JSX.",
+      "beforeControlPresent": false,
+      "afterControlType": "map",
+      "afterSubject": "configured",
+      "afterParams": [
+        "row"
+      ],
+      "afterStatementKinds": [
+        "VariableStatement",
+        "VariableStatement",
+        "IfStatement",
+        "VariableStatement",
+        "IfStatement",
+        "VariableStatement",
+        "VariableStatement",
+        "VariableStatement",
+        "ReturnStatement"
+      ],
+      "localErrorInitializerControl": "conditional"
+    },
+    "onboardingEarlyReturn": {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx:78-101",
+      "lostInV2": "the independent `<OnboardingSurface>` root had no source position, owning function, or if/return control context.",
+      "beforeRootMetadataKeys": [
+        "children",
+        "orderedProps",
+        "props",
+        "tag",
+        "type"
+      ],
+      "afterPosition": {
+        "start": 4023,
+        "end": 4143,
+        "line": 78,
+        "character": 59
+      },
+      "afterFunctionNames": [
+        "DesktopOnboarding"
+      ],
+      "afterControlAncestors": [
+        {
+          "type": "if",
+          "branch": "then",
+          "condition": "state.visible && state.status === 'loading'",
+          "position": {
+            "start": 3967,
+            "end": 4143,
+            "line": 78,
+            "character": 3
+          }
+        },
+        {
+          "type": "return",
+          "position": {
+            "start": 4016,
+            "end": 4143,
+            "line": 78,
+            "character": 52
+          }
+        }
+      ]
+    },
+    "eventHandlerCallable": {
+      "fixture": "probes/jsx-structure-fixture.tsx",
+      "afterCallable": {
+        "params": [
+          "event"
+        ],
+        "bodyKind": "Block",
+        "firstStatement": "ExpressionStatement"
+      }
+    },
+    "jsxTextWhitespace": {
+      "lostInV2": "raw leading/trailing whitespace was normalized away; representative localized oracle files have little raw text, but the focused fixture proves the loss.",
+      "beforeFirstTexts": [
+        {
+          "text": "Hello",
+          "rawText": null
+        },
+        {
+          "text": "!",
+          "rawText": null
+        }
+      ],
+      "afterFirstTexts": [
+        {
+          "text": "Hello",
+          "rawText": "Hello "
+        },
+        {
+          "text": "!",
+          "rawText": "!\n        "
+        }
+      ]
+    }
+  },
+  "productionUiStaticEvidence": {
+    "oracleChatView": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx:235-328",
+    "rustChatView": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-chat/src/units/u115a/view.rs:1772-1914",
+    "rustNavigator": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-chat/src/units/u115a/view.rs:1572-1581",
+    "rustModelsComposition": "/Users/devin/dsh-main-7e08/rust/apps/dsh-gpui/src/models_settings.rs:1-6",
+    "observation": "Current Rust chat view manually recomposes the transcript in GPUI: it builds flow/transcript/right-rail chrome in render_chat rather than mechanically preserving the oracle frame order and conditional `scroll.initialized && <TurnNavigator>` edge. This is a hand-authored restructuring/parity defect requiring product reconversion outside this isolated tooling lane."
+  },
+  "commands": {
+    "beforeExtract": "node /Users/devin/dsh-main-7e08/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out probes/representative-ir.json <8 representative files>",
+    "afterExtract": "node /Users/devin/dsh2-lane-ts2rust-jsx-structure-loss/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out probes/representative-ir-after.json <8 representative files>",
+    "validator": "node probes/validate-jsx-v3.mjs /Users/devin/repos/deepseek-harness probes/representative-ir-after.json (exit 0)",
+    "committedTest": "node rust/tools/test-ts2rust-jsx-structure.mjs --oracle-root /Users/devin/repos/deepseek-harness (passed)",
+    "bundle": "python3 rust/tools/ts2rust_bundle.py --assignments probes/assignments-probe.json --lane jsx-structure-probe --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/dsh2-lane-ts2rust-jsx-structure-loss --out probes/bundle-after (exit 0)",
+    "syntax": "node --check rust/tools/ts2rust-extract.mjs && node --check rust/tools/ts2rust-skeleton.mjs && node --check rust/tools/test-ts2rust-jsx-structure.mjs (passed)"
+  }
+}

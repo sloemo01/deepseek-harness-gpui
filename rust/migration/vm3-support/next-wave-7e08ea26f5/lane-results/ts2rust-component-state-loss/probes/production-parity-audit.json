@@ -1,0 +1,62 @@
+{
+  "schema": "ts2rust-production-parity-audit-v1",
+  "baseline": "/Users/devin/dsh-main-7e08 at 7e08ea26f5",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "confirmedManualRedesigns": [
+    {
+      "oracleFile": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+      "rustFile": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-documentpreview/src/units/u164c/zoom.rs",
+      "oracleEvidence": {
+        "stateAndRefs": "lines 56-68: two useState values and nine useRef-backed mutable values",
+        "callbacks": "lines 69-151: eleven useCallback handlers for reveal, pointer, refs, zoom and fit-width behavior",
+        "measurement": "lines 153-161: useLayoutEffect measures with ResizeObserver and disconnects",
+        "synchronization": "lines 162-170: useEffect synchronizes refs, DOM attributes, controls and onRenderZoom",
+        "timers": "lines 77-84 and 186-191: controls-hide and pinch-settle setTimeout/clearTimeout lifecycles",
+        "subscriptions": "lines 193-199: non-passive wheel listener plus abort listener with exact cleanup",
+        "scrollBehavior": "lines 109-134: zoom anchoring writes scrollLeft/scrollTop",
+        "eventsAndControlledChild": "lines 202-210: onPointerMove/onPointerLeave, ref callbacks, ZoomControls onZoom/onActiveChange/onSelect"
+      },
+      "rustEvidence": {
+        "convertedArithmetic": "lines 73-142 convert fit/clamp/pinch/anchor arithmetic",
+        "stateShell": "lines 192-224 keep focus handle, snapshot, ScrollHandle, controls_visible/menu_open/rendered_zoom",
+        "clickOnlyControls": "lines 267-331 implement click buttons/menu",
+        "renderShell": "lines 333-407 render scrollport and static reveal-zone/controls"
+      },
+      "missingOracleBehaviorInRust": [
+        "no ResizeObserver or viewport measurement effect",
+        "no non-passive ctrl-wheel/pinch listener or abort subscription",
+        "no pinch-settle or controls-hide timers",
+        "no pointer reveal-zone enter/leave behavior",
+        "anchor arithmetic exists as pure functions but is not applied to scrollLeft/scrollTop during zoom",
+        "controls_visible is set on menu toggle but not driven by oracle reveal/activity timers"
+      ],
+      "classification": "manually redesigned stateless/native shell over converted arithmetic; parity defect because a React oracle exists"
+    },
+    {
+      "oracleFile": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+      "rustFile": "/Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+      "oracleEvidence": {
+        "mountLifecycle": "lines 100-138: xterm construction, FitAddon, cursor observer, gesture listeners, input subscription, ResizeObserver and exact disposal",
+        "typedInput": "lines 77-80 and 116-121: typed-input gesture window, focus-report filtering, model.write",
+        "renderLifecycle": "lines 157-167: revision-gated xterm.write and model.acknowledge",
+        "layoutAndFocus": "lines 145-155, 169-179: refit/resize behavior, disableStdin, focus effect"
+      },
+      "rustEvidence": {
+        "terminalView": "lines 200-219 TerminalBodyView stores state/visible and optional connect/reconnect/new callbacks",
+        "statusAndStaticScreen": "lines 258-399 render status rows and styled rows",
+        "noTerminalLifecycleHits": "repository grep over rust/crates/client/ui-sidebar-terminal/src/units/u168c found no ResizeObserver, addEventListener, onData, acknowledge, disableStdin, focus effect, or model.resize implementation; only acknowledged_revision storage in model.rs"
+      },
+      "missingOracleBehaviorInRust": [
+        "no xterm-equivalent input gesture classification or model.write path",
+        "no ResizeObserver-driven fit/model.resize path",
+        "no revision-gated write/acknowledge loop",
+        "no stdin disable/focus behavior",
+        "no cursor observer/disposal lifecycle in the native view"
+      ],
+      "classification": "manually redesigned presentation shell; parity defect because a React terminal behavior oracle exists"
+    }
+  ],
+  "notClassifiedAsDefectsWithoutFurtherIntegrationEvidence": [
+    "A 6153-line /Users/devin/dsh-main-7e08/rust/apps/dsh-gpui/src/main.rs composes a native shell, but this lane did not establish a one-file React oracle mapping; it remains an integration-audit risk rather than a confirmed component conversion defect."
+  ]
+}

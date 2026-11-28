@@ -1,0 +1,38 @@
+{
+  "summary": "Confirmed and fixed isolated TS2RUST JSX conversion loss. Baseline v2 extraction already counted all JSX nodes/attributes in the representative oracle corpus, but flattened conditional/logical/map rendering into raw text plus disconnected JSX inventories, omitted root ownership/control metadata, left inline handlers unstructured, and dropped raw JSX whitespace. Implemented and locally committed dsh-ts2rust-ir-v3 extraction with structured control flow, map callback statements, callable handlers, root position/function/control ancestry, rawText, and jsxmap v3 propagation. Representative after-validation coverage: elements 211/211, fragments 5/5, JSX expressions 627/627, empty expressions 7/7, attributes 586/586, spreads 18/18, event attributes 65/65; 176 lowered control nodes and 48 callable expressions; root metadata 45/45. Evidence and full report are in the artifact directory. No push/PR/cargo.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-jsx-structure-loss",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "Baseline /Users/devin/dsh-main-7e08/rust/tools/ts2rust-extract.mjs v2 preserved counts but not control structure: /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx:237-245 scroll.initialized && <TurnNavigator> had no condition/branch object; TurnNavigator was only a flat nested JSX inventory item.",
+    "List rendering was not mechanically lowered: /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ModelsSection.tsx:428-466 configured.map callback parameters, early returns, ordered statements, and local const error conditional <p role=\"alert\"> were raw text plus disconnected JSX.",
+    "Independent JSX roots lacked source position, owning function chain, and outer control context: /Users/devin/repos/deepseek-harness/packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx:78-101 early-returned <OnboardingSurface> had no if/return ancestry in v2; representative root metadata coverage was 0/45.",
+    "Inline arrow/function event handlers such as focused-fixture (event) => { onClick(event) } were raw text without callable params/body/statement structure; representative oracle contained 48 arrow-function JSX expressions.",
+    "JSX text whitespace was normalized without preserving raw source text: focused fixture rawText coverage was 0/5 before versus 5/5 after; examples lost trailing spacing in \"Hello \" and newline indentation after \"!\".",
+    "Current production Rust UI remains hand-restructured rather than mechanically converted: oracle /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx:235-328 versus Rust /Users/devin/dsh-main-7e08/rust/crates/client/ui-chat/src/units/u115a/view.rs:1772-1914 (manual flow/column/transcript/right-rail composition; no explicit scroll.initialized TurnNavigator render edge). This is a product parity defect outside the isolated tooling fix."
+  ],
+  "fixes_made": [
+    "rust/tools/ts2rust-extract.mjs: added dsh-ts2rust-ir-v3 structured control objects for conditional, logical, parenthesized, and .map expressions.",
+    "rust/tools/ts2rust-extract.mjs: added map callback params plus structured block statements (variables, returns, if/loop/switch/try and nested expressions), preserving local JSX-producing initializers such as ModelsSection const error.",
+    "rust/tools/ts2rust-extract.mjs: added inline callable extraction for arrow/function event handlers and render callbacks.",
+    "rust/tools/ts2rust-extract.mjs: added JSX root source positions, enclosing functionChain, and controlAncestors for return/if/conditional/logical/variable/loop context.",
+    "rust/tools/ts2rust-extract.mjs: added exact JSX rawText and semantic SyntaxKind names instead of First* aliases.",
+    "rust/tools/ts2rust-skeleton.mjs: propagates v3 trees as dsh-ts2rust-jsxmap-v3 while preserving correct v2 labeling for old IR.",
+    "rust/tools/test-ts2rust-jsx-structure.mjs: added focused regression probe covering fragments, dynamic component tags, spreads, attributes, arrow handlers, conditional/logical rendering, nested map, block statements, early returns, and raw whitespace.",
+    "rust/tools/TS2RUST.md: documented v3 control/callable ownership and metadata semantics."
+  ],
+  "branch": "vm3rem2/ts2rust-jsx-structure-loss",
+  "commit": "029ea5105a040e9fc9ba375dc0d0f02e1c8a1e87",
+  "validation": [
+    "node /Users/devin/dsh2-lane-ts2rust-jsx-structure-loss/rust/tools/test-ts2rust-jsx-structure.mjs --oracle-root /Users/devin/repos/deepseek-harness -> ts2rust JSX structure probe passed (probes/committed-test-command.log).",
+    "node probes/validate-jsx-v3.mjs /Users/devin/repos/deepseek-harness probes/representative-ir-after.json -> exit 0; exact coverage true for elements 211/211, fragments 5/5, JSX expressions 627/627, empty expressions 7/7, attributes 586/586, spreads 18/18, event attributes 65/65; controlTypes conditional 72/logical 56/parenthesized 39/map 9; callableExpressions 48 (probes/representative-validation-after.json).",
+    "Focused fixture validator before -> exit 1 only because rawTextNodes 0/5; after -> exit 0 with rawTextNodes 5/5, controls 6, callable 1 (probes/fixture-validation-before.json and fixture-validation-after.json).",
+    "python3 rust/tools/ts2rust_bundle.py --assignments probes/assignments-probe.json --lane jsx-structure-probe --repo-root /Users/devin/repos/deepseek-harness --tools-root /Users/devin/dsh2-lane-ts2rust-jsx-structure-loss --out probes/bundle-after -> exit 0; emitted dsh-ts2rust-ir-v3 and dsh-ts2rust-jsxmap-v3, 13 jsx roots, 69 oracle test files inventoried (probes/bundle-command.log).",
+    "node --check rust/tools/ts2rust-extract.mjs && node --check rust/tools/ts2rust-skeleton.mjs && node --check rust/tools/test-ts2rust-jsx-structure.mjs -> passed (probes/syntax-checks.log).",
+    "Repeated fixture extraction byte-identical (probes/determinism.log).",
+    "git diff --check passed; final worktree clean on vm3rem2/ts2rust-jsx-structure-loss. No cargo commands or cargo target directories used."
+  ],
+  "blockers": [
+    "End-to-end visual parity is not yet fixed because current production Rust UI units remain hand-restructured; integration/product owners must reconvert them against the v3 jsxmap. This lane intentionally avoided production implementation units.",
+    "The extractor still does not resolve imported component identities, CSS module values, locale strings, assets, or GPUI/Leptos-specific composition; those remain downstream conversion responsibilities."
+  ]
+}

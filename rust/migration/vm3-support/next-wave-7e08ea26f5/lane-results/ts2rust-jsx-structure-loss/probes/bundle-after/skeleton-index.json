@@ -1,0 +1,69 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+      "lines": 179,
+      "bytes": 9787,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": 357,
+      "bytes": 17077,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+      "lines": 126,
+      "bytes": 8027,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+      "lines": 760,
+      "bytes": 35123,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "AgentPresetSectionInjected",
+    "ModelsSectionInjected",
+    "ProviderIdentity",
+    "EditorTarget",
+    "AddableRow",
+    "CatalogDraft",
+    "ProviderEditorRenderProps"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "AgentPresetSectionProps",
+    "PendingInput",
+    "AddMode",
+    "ModelsChildSlots",
+    "ModelsRenderSlot",
+    "ModelsSectionProps",
+    "ModelsSectionFace"
+  ],
+  "classes": [],
+  "functions": [
+    "CardDescription",
+    "AgentPresetSection",
+    "openFailureMessage",
+    "observedInputs",
+    "ChatView",
+    "FileOpenErrorDialog",
+    "DesktopOnboarding",
+    "renderProviderEditor",
+    "removeProviderProfile",
+    "needsSetup",
+    "keyConfiguredOf",
+    "targetOf",
+    "providerTargetLabel",
+    "providerCopy",
+    "ModelsSection",
+    "Loaded"
+  ],
+  "jsxRoots": 13,
+  "typeConversionNotes": 25
+}

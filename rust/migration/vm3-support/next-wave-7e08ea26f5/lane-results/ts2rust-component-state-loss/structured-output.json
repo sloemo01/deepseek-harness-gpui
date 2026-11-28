@@ -1,0 +1,38 @@
+{
+  "summary": "Confirmed and fixed isolated TS2RUST component-state extraction loss. Baseline IR v2 preserved raw function text but exposed zero structured component behavior inputs, omitted memo-wrapped components from callable extraction, had no class/factory component boundary inventory, and missed module top-level subscriptions. Committed an IR v3 extractor/skeleton fix locally. Independent AST validation over 401 oracle TSX files now matches exactly: all hooks plus timers=99/99, subscriptions=238/238, focus/scroll=132/132, JSX event props=1432/1432, JSX refs=182/182, controlled props=133/133. Also confirmed two production manually redesigned shells (ZoomViewport and TerminalBodyView) as parity defects; product code was not edited per lane constraints. Full evidence is in lane-report.json and probes/.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-component-state-loss",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "Baseline /Users/devin/dsh-main-7e08/rust/tools/ts2rust-extract.mjs emitted dsh-ts2rust-ir-v2 with raw bodies but no structured behavior inputs: probes/baseline-coverage.json shows allBodiesExactSubstrings=true yet structuredBehaviorEntries=0 and structuredCoverageRatio=0.0. Example oracle /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx lines 56-68 state/refs, 69-151 callbacks, 153-200 effects/timers/subscriptions, 202-210 JSX events.",
+    "memo/forwardRef-wrapped components were invisible as callable components: /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx line 18 uses memo(function AssistantNodeView...), while probes/baseline-edge-ir.json records callable=None initializerKind=CallExpression and baseline-edge-skeleton/functions.generated.rs omits assistant_node_view.",
+    "Class component boundaries/state inputs were unstructured: /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/AnimatedRows.tsx lines 58-63 extends Component and creates refs; baseline probe had no components key and 0/14 members with behavior metadata.",
+    "Module top-level subscriptions were absent: /Users/devin/repos/deepseek-harness/apps/desktop/src/client/welcome.tsx line 19 window.addEventListener('pagehide', ...) was the one-subscription delta found before the fix.",
+    "JSX event/ref/controlled roles, nested object callbacks such as fit={{ onSelect: fitWidth }}, child component boundaries, and same-file factory-produced component constants (icons/index.tsx lines 17-28) were not mechanically represented in baseline v2.",
+    "Production parity defect: /Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-documentpreview/src/units/u164c/zoom.rs is a manually redesigned ZoomViewport shell. It converts arithmetic but lacks oracle ResizeObserver measurement, ctrl-wheel subscription, pinch/control-hide timers, pointer reveal behavior, and application of scroll anchoring; evidence in probes/production-parity-audit.json.",
+    "Production parity defect: /Users/devin/dsh-main-7e08/rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs is a manually redesigned terminal presentation shell. It lacks oracle xterm input gesture classification/model.write, ResizeObserver fit/model.resize, revision write/acknowledge, stdin disable/focus behavior, and cursor lifecycle; evidence in probes/production-parity-audit.json."
+  ],
+  "fixes_made": [
+    "rust/tools/ts2rust-extract.mjs now emits dsh-ts2rust-ir-v3 with structured hooks (bindings, initializers, dependencies, effect cleanup), refs/createRef, timers, subscriptions/observers, focus/scroll operations, nested function position, and module topLevelBehavior.",
+    "JSX extraction now classifies event-handler/ref/controlled-attribute roles, child component boundaries, and nested object-literal event callbacks.",
+    "memo/forwardRef wrappers are unwrapped while preserving exact wrapper arguments; 50 wrapped oracle components were found in the corpus scan.",
+    "Class components now expose componentType=class, exact fields, createRef fields, lifecycle inventory, member-owned behavior, render JSX, and JSX summaries.",
+    "Same-file factory-produced uppercase component constants are recorded with exact factory callee/arguments; icons probe found 210 factory-produced icon boundaries.",
+    "rust/tools/ts2rust-skeleton.mjs now emits component-behavior.generated.json, indexes component/top-level behavior counts, and adds behavior/wrapper oracle comments above generated todo functions and class methods.",
+    "rust/tools/TS2RUST.md now documents behavior inventories as mandatory conversion input and explicitly warns not to replace stateful oracle behavior with hand-approximated shells."
+  ],
+  "branch": "vm3rem2/ts2rust-component-state-loss",
+  "commit": "367b846f35e9628f61e50925a1e145152edf6805",
+  "validation": [
+    "node --check rust/tools/ts2rust-extract.mjs && node --check rust/tools/ts2rust-skeleton.mjs -> syntax-ok.",
+    "Extracted all 401 oracle source TSX files (packages/client, apps/desktop/src/client, apps/web/src) with 0 parse diagnostics; fixed analyzer found 916 component boundaries: 703 function, 3 class, 210 factory-produced, plus 50 memo/forwardRef wrapped components.",
+    "Independent AST census comparison probes/ast-coverage-comparison.json: allHooksExact=true; useState 438/438, useEffect 267/267, useLayoutEffect 74/74, useMemo 216/216, useCallback 151/151, useRef 330/330, timers 99/99, subscriptions 238/238, focusScroll 132/132, jsxEventProps 1432/1432, jsxRefProps 182/182, controlledProps 133/133 (all ratio 1.0).",
+    "Focused fixed extraction: ZoomViewport 25 hooks/9 refs/7 timers/7 subscriptions/2 focus-scroll operations; TerminalScreen 13 hooks/6 refs/5 subscriptions/1 focus; Welcome 21 hooks/9 refs/2 timers/3 focus plus top-level pagehide subscription; AssistantNodeView 7 hooks plus memo wrapper; AnimatedRows class boundary with 2 createRef fields and 3 lifecycle methods.",
+    "Determinism probe: two extraction runs produced identical sha256 ef8cdea62d013321852c7ee02ff2179eea480bcde396003d78de4fb6acf07c47 and cmp succeeded.",
+    "Backward compatibility probe: new skeleton consumed baseline v2 IR successfully (8 functions, 6 jsx roots).",
+    "git diff --check clean; worktree clean after commit; report JSON validated with python3 -m json.tool.",
+    "Cargo-independent only: no cargo commands run and /tmp/dsh2-ts2rust-component-state-loss-target was never created; temporary 42MB full IR and probe files were deleted after summaries were written."
+  ],
+  "blockers": [
+    "Production ZoomViewport and TerminalBodyView parity defects remain unfixed because this lane was explicitly restricted from editing product implementation units; orchestrator/product lanes must integrate the corrected extraction and convert those behaviors mechanically."
+  ]
+}

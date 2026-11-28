@@ -1,0 +1,34 @@
+{
+  "summary": "Confirmed a current TS2RUST conversion-loss defect: the baseline bundle builder silently discarded every assigned CSS file, so design tokens, theme variables, selectors, state rules, spacing/typography/color constants, shadows, z-index, overflow, positioning, hover/focus behavior, and other visual inputs were unavailable despite being present in lane assignments. Also confirmed downstream hand-approximated Rust approval UI against exact TS/React+CSS oracle. Implemented and locally committed a cargo-independent pipeline fix that emits byte-exact stylesheet extraction plus style/token mapping and integrates the inventory into skeleton metadata. No product implementation units were edited; no push/PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-style-token-loss",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "Baseline pipeline defect: /Users/devin/dsh-main-7e08/rust/tools/ts2rust_bundle.py:112 accepted only .ts/.tsx/.js/.mjs. Although /Users/devin/dsh-main-7e08/rust/migration/lanes.json assigns 278 unique existing .css files across 7 lanes, baseline extraction coverage was 0/278. Probe before fix: 4 inputs assigned including /Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css, but the v2 bundle manifest contained 3 files and 0 CSS files.",
+    "Production parity defect example: oracle /Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalPanel.module.css:5 uses padding 8px calc(var(--dsh-composer-side-clearance) + 16px) 12px, while /Users/devin/dsh-main-7e08/rust/crates/client/ui-approval/src/units/u124a/card.rs:392-394 hardcodes px(16) horizontal padding; oracle lines 11/15 use var(--dsh-chat-content-width) and var(--dsw-shadow-lv2), while card.rs:414 hardcodes max_w(px(760)) and omits shadow.",
+    "Production parity defect example: oracle ApprovalPanel.module.css:36-37 uses max-height var(--dsh-composer-text-max-height) and overflow-y auto; Rust card.rs:274-275 hardcodes max_h(px(240)) and overflow_hidden, changing sizing/scroll behavior.",
+    "Production parity defect example: oracle /Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalWarning.tsx:88-94 creates a positioned dialog MenuSurface and ApprovalPanel.module.css:76-103 supplies fixed positioning, anchor()/position-try fallbacks, z-index 1100, overflow-y auto, width constraints, plus hover/active color-mix rules at lines 65-74; Rust card.rs:194-201 reduces this to tooltip() and lines 223-228 hardcode dimensions without anchor/position-try/z-index/state behavior.",
+    "Production parity defect example: oracle /Users/devin/repos/deepseek-harness/packages/client/ui-approval/src/client/ApprovalCard.tsx:69 renders subject.icon as a 40x40 img; Rust card.rs:295-299 always draws a neutral puzzle-outline icon."
+  ],
+  "fixes_made": [
+    "rust/tools/ts2rust_bundle.py: accepts .css inputs, validates missing assigned files loudly, runs style extraction and token-map generation, and emits dsh-ts2rust-bundle-v3 with stylesheet counts/artifact links.",
+    "rust/tools/ts2rust-style-extract.py: new deterministic CSS extractor preserving exact raw UTF-8 stylesheets and sha256, while indexing classes, rules, declarations, custom property values/theme scopes, visual properties, state pseudo-classes, at-rules, functions, and diagnostics.",
+    "rust/tools/ts2rust-style-map.py: new token map joining CSS-module imports, JSX className/style/measurement attributes, static references, dynamic css[...] lookups, candidate classes, and resolution statuses.",
+    "rust/tools/ts2rust-skeleton.mjs: accepts --styles and emits dsh-ts2rust-skeleton-index-v3 with deterministic stylesheet inventory; generated README marks style artifacts mandatory.",
+    "rust/tools/TS2RUST.md: documents styles.generated.json and style-token-map.generated.json as mandatory UI conversion inputs and forbids hand approximation of missing visual behavior.",
+    "rust/tools/test_ts2rust_style_tools.py: new cargo-independent regression tests for byte-exact CSS, compound selectors, custom properties, media/hover states, dynamic class references, inline styles, and measurements."
+  ],
+  "branch": "vm3rem2/ts2rust-style-token-loss",
+  "commit": "e1af7d1b88aaa088779e635a563430dee7ee6899",
+  "validation": [
+    "python3 rust/tools/test_ts2rust_style_tools.py: 2 tests passed (unit-test-command.txt); python3 -m py_compile passed (pycompile-command.txt); node --check rust/tools/ts2rust-skeleton.mjs passed (node-check-command.txt). No cargo was run.",
+    "Standalone fixed extractor over all 278 assigned lane CSS files: 278/278 byte-exact raw files, 6,761 rules, 3,927 classes, 804 unique custom-property names, 5,873 custom-property references, 1,486 state pseudo-class occurrences, 693 at-rules, 0 parse diagnostics (all-assigned-css-extract-command.txt and all-assigned-css-styles.generated.json).",
+    "Standalone fixed extractor over all packages/client CSS: 233/233 byte-exact raw files, 4,978 rules, 2,866 classes, 0 parse diagnostics (all-client-css-extract-command.txt).",
+    "Approval probe after fix: stylesheet extraction ratio 1.0, 17/17 static class references resolved, 15/15 className attributes exact, 2 inline style attributes and 2 measurement attributes preserved (probe-after/).",
+    "ui-conversation-tools full lane probe after fix: 38/38 stylesheets extracted; 443/443 className attributes exact; 436/443 have direct stylesheet references; 500/503 static refs resolved. The 3 misses are oracle-absent css.actions references, with grep proof in oracle-missing-class-evidence.txt.",
+    "ui-foundation full lane probe after fix: 108/108 stylesheets extracted; 1208/1208 className attributes exact; 1348/1350 static refs resolved; 6/6 dynamic class refs preserved with candidate classes. The 2 misses are oracle-absent expandIcon/chevron references.",
+    "Theme probe after fix: 5/5 stylesheets extracted byte-exact; design-platform.css contributes 474 custom-property declaration occurrences / 237 unique names including theme scopes; dynamic css[variant], css[size], and css[resolvedType] expressions preserved.",
+    "Missing-assigned-CSS negative probe exits 1 with 'assigned source files missing' (missing-css-command.txt).",
+    "Worktree is clean at commit e1af7d1b88aaa088779e635a563430dee7ee6899; parent is baseline 7e08ea26f59d760bd27f63eba118d3a09d0a669a. Canonical, central, and oracle checkouts were not modified. No push or PR."
+  ],
+  "blockers": []
+}

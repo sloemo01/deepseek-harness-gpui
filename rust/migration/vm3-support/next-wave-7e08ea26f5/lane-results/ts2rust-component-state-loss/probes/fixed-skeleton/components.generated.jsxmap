@@ -27,7 +27,8 @@
             "expression": {
               "kind": "Identifier",
               "text": "attachFrame",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -40,7 +41,8 @@
             "expression": {
               "kind": "PropertyAccessExpression",
               "text": "css.frame",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -62,7 +64,8 @@
             "expression": {
               "kind": "PropertyAccessExpression",
               "text": "modeRef.current",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -75,7 +78,8 @@
             "expression": {
               "kind": "AsExpression",
               "text": "{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -88,7 +92,8 @@
             "expression": {
               "kind": "Identifier",
               "text": "handlePointerMove",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -101,7 +106,8 @@
             "expression": {
               "kind": "Identifier",
               "text": "handlePointerLeave",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           }
         ],
@@ -114,7 +120,8 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "handlePointerMove",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -123,17 +130,20 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "handlePointerLeave",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
+          "nestedEventHandlers": [],
           "refs": [
             {
               "attribute": "ref",
               "expression": {
                 "kind": "Identifier",
                 "text": "attachFrame",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
@@ -160,7 +170,8 @@
                 "expression": {
                   "kind": "Identifier",
                   "text": "attachScrollport",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               },
               {
@@ -173,7 +184,8 @@
                 "expression": {
                   "kind": "PropertyAccessExpression",
                   "text": "css.scrollport",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               },
               {
@@ -189,13 +201,15 @@
             "behavior": {
               "componentBoundary": false,
               "eventHandlers": [],
+              "nestedEventHandlers": [],
               "refs": [
                 {
                   "attribute": "ref",
                   "expression": {
                     "kind": "Identifier",
                     "text": "attachScrollport",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 }
               ],
@@ -230,7 +244,8 @@
                 "expression": {
                   "kind": "PropertyAccessExpression",
                   "text": "css.revealZone",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               },
               {
@@ -255,6 +270,7 @@
             "behavior": {
               "componentBoundary": false,
               "eventHandlers": [],
+              "nestedEventHandlers": [],
               "refs": [],
               "controlledAttributes": [],
               "controlled": false
@@ -289,7 +305,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "controls",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -302,7 +319,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "zoomRef.current",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -315,7 +333,17 @@
                     "expression": {
                       "kind": "ObjectLiteralExpression",
                       "text": "{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": [
+                        {
+                          "property": "onSelect",
+                          "event": "Select",
+                          "kind": "PropertyAssignment",
+                          "handlerKind": "Identifier",
+                          "handler": "fitWidth",
+                          "line": 209
+                        }
+                      ]
                     }
                   },
                   {
@@ -328,7 +356,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "props.labels",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -341,7 +370,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "controlsVisible",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -354,7 +384,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "setZoom",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -367,7 +398,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "handleControlsActive",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
@@ -380,7 +412,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "setZoom",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -389,8 +422,19 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "handleControlsActive",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
+                    }
+                  ],
+                  "nestedEventHandlers": [
+                    {
+                      "property": "onSelect",
+                      "event": "Select",
+                      "kind": "PropertyAssignment",
+                      "handlerKind": "Identifier",
+                      "handler": "fitWidth",
+                      "line": 209
                     }
                   ],
                   "refs": [
@@ -399,7 +443,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "controls",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
@@ -445,7 +490,8 @@
             "expression": {
               "kind": "ConditionalExpression",
               "text": "state.issue === 'missingTerminal' ? 'md' : 'sm'",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -477,7 +523,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "css.actionIcon",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -493,6 +540,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -506,6 +554,7 @@
                       "behavior": {
                         "componentBoundary": true,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -514,7 +563,8 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "eventHandlers": []
             }
           },
           {
@@ -527,7 +577,8 @@
             "expression": {
               "kind": "ArrowFunction",
               "text": "() => { tab.actions.openTab('terminal', { replaceTab: true }) }",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           }
         ],
@@ -540,10 +591,12 @@
               "expression": {
                 "kind": "ArrowFunction",
                 "text": "() => { tab.actions.openTab('terminal', { replaceTab: true }) }",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
+          "nestedEventHandlers": [],
           "refs": [],
           "controlledAttributes": [],
           "controlled": false
@@ -579,7 +632,8 @@
             "expression": {
               "kind": "PropertyAccessExpression",
               "text": "css.root",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -595,6 +649,7 @@
         "behavior": {
           "componentBoundary": false,
           "eventHandlers": [],
+          "nestedEventHandlers": [],
           "refs": [],
           "controlledAttributes": [],
           "controlled": false
@@ -617,13 +672,15 @@
                 "expression": {
                   "kind": "PropertyAccessExpression",
                   "text": "css.empty",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
             "behavior": {
               "componentBoundary": false,
               "eventHandlers": [],
+              "nestedEventHandlers": [],
               "refs": [],
               "controlledAttributes": [],
               "controlled": false
@@ -689,6 +746,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -764,6 +822,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -830,6 +889,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -856,7 +916,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "css.emptyMessage",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -872,6 +933,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -917,7 +979,8 @@
             "expression": {
               "kind": "PropertyAccessExpression",
               "text": "css.root",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -933,6 +996,7 @@
         "behavior": {
           "componentBoundary": false,
           "eventHandlers": [],
+          "nestedEventHandlers": [],
           "refs": [],
           "controlledAttributes": [],
           "controlled": false
@@ -961,7 +1025,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "css.status",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -977,6 +1042,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1039,7 +1105,8 @@
                                 "expression": {
                                   "kind": "ArrowFunction",
                                   "text": "() => { model.connect() }",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 }
                               }
                             ],
@@ -1052,10 +1119,12 @@
                                   "expression": {
                                     "kind": "ArrowFunction",
                                     "text": "() => { model.connect() }",
-                                    "jsx": []
+                                    "jsx": [],
+                                    "eventHandlers": []
                                   }
                                 }
                               ],
+                              "nestedEventHandlers": [],
                               "refs": [],
                               "controlledAttributes": [],
                               "controlled": false
@@ -1115,7 +1184,8 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void model.refresh() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
@@ -1128,10 +1198,12 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "() => { void model.refresh() }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1182,7 +1254,8 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { model.connect() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
@@ -1195,10 +1268,12 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "() => { model.connect() }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1250,7 +1325,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "state",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1263,7 +1339,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "model",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1276,7 +1353,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "tab.visible",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1289,7 +1367,8 @@
                     "expression": {
                       "kind": "CallExpression",
                       "text": "t('title')",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1302,13 +1381,15 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "theme",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
                 "behavior": {
                   "componentBoundary": true,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1340,7 +1421,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "css.error",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1356,6 +1438,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1395,7 +1478,8 @@
             "expression": {
               "kind": "PropertyAccessExpression",
               "text": "css.screen",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           },
           {
@@ -1408,20 +1492,23 @@
             "expression": {
               "kind": "Identifier",
               "text": "element",
-              "jsx": []
+              "jsx": [],
+              "eventHandlers": []
             }
           }
         ],
         "behavior": {
           "componentBoundary": false,
           "eventHandlers": [],
+          "nestedEventHandlers": [],
           "refs": [
             {
               "attribute": "ref",
               "expression": {
                 "kind": "Identifier",
                 "text": "element",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
@@ -1460,7 +1547,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "m.welcomeSessionExpired",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1473,7 +1561,8 @@
                     "expression": {
                       "kind": "ArrowFunction",
                       "text": "() => { setExpiryNotice(false) }",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
@@ -1486,10 +1575,12 @@
                       "expression": {
                         "kind": "ArrowFunction",
                         "text": "() => { setExpiryNotice(false) }",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1528,6 +1619,7 @@
             "behavior": {
               "componentBoundary": false,
               "eventHandlers": [],
+              "nestedEventHandlers": [],
               "refs": [],
               "controlledAttributes": [],
               "controlled": false
@@ -1561,13 +1653,15 @@
                 "expression": {
                   "kind": "Identifier",
                   "text": "heading",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
             "behavior": {
               "componentBoundary": false,
               "eventHandlers": [],
+              "nestedEventHandlers": [],
               "refs": [],
               "controlledAttributes": [],
               "controlled": false
@@ -1612,7 +1706,8 @@
                     "expression": {
                       "kind": "PropertyAccessExpression",
                       "text": "m.welcomeBrand",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1637,6 +1732,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1680,13 +1776,15 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'entry'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1712,6 +1810,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -1725,6 +1824,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1746,6 +1846,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1767,6 +1868,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1802,6 +1904,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -1857,7 +1960,8 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'key'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1879,7 +1983,8 @@
                     "expression": {
                       "kind": "ArrowFunction",
                       "text": "(event) => { void saveKey(event) }",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -1892,7 +1997,8 @@
                     "expression": {
                       "kind": "Identifier",
                       "text": "busy",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
@@ -1905,10 +2011,12 @@
                       "expression": {
                         "kind": "ArrowFunction",
                         "text": "(event) => { void saveKey(event) }",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -1934,6 +2042,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -1959,6 +2068,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1992,6 +2102,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -2027,6 +2138,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2062,6 +2174,7 @@
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -2104,7 +2217,8 @@
                             "expression": {
                               "kind": "Identifier",
                               "text": "input",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2153,7 +2267,8 @@
                             "expression": {
                               "kind": "FalseKeyword",
                               "text": "false",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2184,7 +2299,8 @@
                             "expression": {
                               "kind": "BinaryExpression",
                               "text": "error !== ''",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2197,7 +2313,8 @@
                             "expression": {
                               "kind": "PropertyAccessExpression",
                               "text": "m.welcomeKeyPlaceholder",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2210,7 +2327,8 @@
                             "expression": {
                               "kind": "Identifier",
                               "text": "draft",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2223,7 +2341,8 @@
                             "expression": {
                               "kind": "Identifier",
                               "text": "busy",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2236,7 +2355,8 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "(event) => { setDraft(event.target.value); setError('') }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
@@ -2249,17 +2369,20 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "(event) => { setDraft(event.target.value); setError('') }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
+                          "nestedEventHandlers": [],
                           "refs": [
                             {
                               "attribute": "ref",
                               "expression": {
                                 "kind": "Identifier",
                                 "text": "input",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
@@ -2269,7 +2392,8 @@
                               "expression": {
                                 "kind": "Identifier",
                                 "text": "draft",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               },
                               "text": "{draft}"
                             }
@@ -2325,13 +2449,15 @@
                             "expression": {
                               "kind": "BinaryExpression",
                               "text": "error === ''",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
                         "behavior": {
                           "componentBoundary": false,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -2378,7 +2504,8 @@
                     "expression": {
                       "kind": "TemplateExpression",
                       "text": "`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -2391,7 +2518,8 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'account'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   },
                   {
@@ -2407,6 +2535,7 @@
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -2432,6 +2561,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2472,13 +2602,15 @@
                         "expression": {
                           "kind": "BinaryExpression",
                           "text": "!waiting && phase !== 'expired'",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2541,7 +2673,8 @@
                         "expression": {
                           "kind": "PrefixUnaryExpression",
                           "text": "!waiting",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -2554,7 +2687,8 @@
                         "expression": {
                           "kind": "BinaryExpression",
                           "text": "!waiting || (copyState === 'busy' || copyState === 'copied')",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -2567,7 +2701,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void copyLink() }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -2580,10 +2715,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void copyLink() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2636,13 +2773,15 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'account'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -2697,7 +2836,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "failed",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -2719,13 +2859,15 @@
                         "expression": {
                           "kind": "PropertyAccessExpression",
                           "text": "m.welcomeAuthExchanging",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2759,7 +2901,8 @@
                             "expression": {
                               "kind": "FirstLiteralToken",
                               "text": "16",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           },
                           {
@@ -2775,6 +2918,7 @@
                         "behavior": {
                           "componentBoundary": true,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -2831,7 +2975,8 @@
                         "expression": {
                           "kind": "PrefixUnaryExpression",
                           "text": "!failed",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -2844,7 +2989,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -2857,10 +3003,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -2922,7 +3070,8 @@
                         "expression": {
                           "kind": "PrefixUnaryExpression",
                           "text": "!failed",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -2935,7 +3084,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -2948,10 +3098,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3014,7 +3166,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "failed",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -3027,7 +3180,8 @@
                         "expression": {
                           "kind": "BinaryExpression",
                           "text": "cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -3040,7 +3194,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void cancel() }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -3053,10 +3208,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void cancel() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3109,13 +3266,15 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'entry'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -3168,7 +3327,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -3181,10 +3341,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3219,7 +3381,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "keyButton",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -3259,7 +3422,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -3272,17 +3436,20 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [
                         {
                           "attribute": "ref",
                           "expression": {
                             "kind": "Identifier",
                             "text": "keyButton",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -3337,13 +3504,15 @@
                     "expression": {
                       "kind": "BinaryExpression",
                       "text": "page !== 'key'",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
                 "behavior": {
                   "componentBoundary": false,
                   "eventHandlers": [],
+                  "nestedEventHandlers": [],
                   "refs": [],
                   "controlledAttributes": [],
                   "controlled": false
@@ -3406,13 +3575,15 @@
                         "expression": {
                           "kind": "BinaryExpression",
                           "text": "busy || draft.trim() === ''",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3474,7 +3645,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "busy",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -3487,7 +3659,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { void skip() }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -3500,10 +3673,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void skip() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3565,7 +3740,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "busy",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -3578,7 +3754,8 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -3591,10 +3768,12 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -3611,6 +3790,494 @@
                 ]
               }
             ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "apps/desktop/src/client/welcome.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "element",
+        "tag": "Welcome",
+        "props": {
+          "api": "{window.dshWelcome}"
+        },
+        "orderedProps": [
+          {
+            "type": "attribute",
+            "name": "api",
+            "text": "{window.dshWelcome}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "PropertyAccessExpression",
+              "text": "window.dshWelcome",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          }
+        ],
+        "behavior": {
+          "componentBoundary": true,
+          "eventHandlers": [],
+          "nestedEventHandlers": [],
+          "refs": [],
+          "controlledAttributes": [],
+          "controlled": false
+        },
+        "children": []
+      }
+    },
+    {
+      "source": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "element",
+        "tag": "AssistantMarkdown",
+        "props": {
+          "blocks": "{data.blocks}",
+          "groupPart": "{groupPart}",
+          "useDisclosure": "{useDisclosure}",
+          "streaming": "{data.status === 'running'}",
+          "textInteractionSource": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+          "interrupted": "{data.status === 'interrupted'}",
+          "loadImage": "{loadImage}",
+          "reasoningHidden": "{reasoningHidden}",
+          "useGroupAction": "{useGroupAction}",
+          "usePresentation": "{usePresentation}",
+          "renderSlot": "{renderSlot}",
+          "revealProcess": "{revealProcess}",
+          "mentions": "{mentions}",
+          "t": "{t}"
+        },
+        "orderedProps": [
+          {
+            "type": "attribute",
+            "name": "blocks",
+            "text": "{data.blocks}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "PropertyAccessExpression",
+              "text": "data.blocks",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "groupPart",
+            "text": "{groupPart}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "groupPart",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "useDisclosure",
+            "text": "{useDisclosure}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "useDisclosure",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "streaming",
+            "text": "{data.status === 'running'}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'running'",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "textInteractionSource",
+            "text": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'settled' && data.finalNode?.messageId !== undefined",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "interrupted",
+            "text": "{data.status === 'interrupted'}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "BinaryExpression",
+              "text": "data.status === 'interrupted'",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "loadImage",
+            "text": "{loadImage}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "loadImage",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "reasoningHidden",
+            "text": "{reasoningHidden}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "reasoningHidden",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "useGroupAction",
+            "text": "{useGroupAction}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "useGroupAction",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "usePresentation",
+            "text": "{usePresentation}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "usePresentation",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "renderSlot",
+            "text": "{renderSlot}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "renderSlot",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "revealProcess",
+            "text": "{revealProcess}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "revealProcess",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "mentions",
+            "text": "{mentions}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "mentions",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          },
+          {
+            "type": "attribute",
+            "name": "t",
+            "text": "{t}",
+            "valueKind": "JsxExpression",
+            "behaviorRole": null,
+            "event": null,
+            "expression": {
+              "kind": "Identifier",
+              "text": "t",
+              "jsx": [],
+              "eventHandlers": []
+            }
+          }
+        ],
+        "behavior": {
+          "componentBoundary": true,
+          "eventHandlers": [],
+          "nestedEventHandlers": [],
+          "refs": [],
+          "controlledAttributes": [],
+          "controlled": false
+        },
+        "children": []
+      }
+    },
+    {
+      "source": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "rootIndex": 0,
+      "tree": {
+        "type": "fragment",
+        "children": [
+          {
+            "type": "element",
+            "tag": "div",
+            "props": {
+              "ref": "{this.list}",
+              "className": "{this.props.className}",
+              "role": "{this.props.role}",
+              "aria-label": "{this.props.label}",
+              "onPointerDownCapture": "{() => { this.armed = true }}",
+              "onKeyDownCapture": "{() => { this.armed = true }}"
+            },
+            "orderedProps": [
+              {
+                "type": "attribute",
+                "name": "ref",
+                "text": "{this.list}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": "ref",
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.list",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "className",
+                "text": "{this.props.className}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": null,
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.className",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "role",
+                "text": "{this.props.role}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": null,
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.role",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "aria-label",
+                "text": "{this.props.label}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": null,
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.label",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "onPointerDownCapture",
+                "text": "{() => { this.armed = true }}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": "event-handler",
+                "event": "PointerDownCapture",
+                "expression": {
+                  "kind": "ArrowFunction",
+                  "text": "() => { this.armed = true }",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "onKeyDownCapture",
+                "text": "{() => { this.armed = true }}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": "event-handler",
+                "event": "KeyDownCapture",
+                "expression": {
+                  "kind": "ArrowFunction",
+                  "text": "() => { this.armed = true }",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              }
+            ],
+            "behavior": {
+              "componentBoundary": false,
+              "eventHandlers": [
+                {
+                  "attribute": "onPointerDownCapture",
+                  "event": "PointerDownCapture",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "attribute": "onKeyDownCapture",
+                  "event": "KeyDownCapture",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                }
+              ],
+              "nestedEventHandlers": [],
+              "refs": [
+                {
+                  "attribute": "ref",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.list",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                }
+              ],
+              "controlledAttributes": [],
+              "controlled": false
+            },
+            "children": [
+              {
+                "type": "expression",
+                "kind": "PropertyAccessExpression",
+                "text": "this.props.children",
+                "jsx": []
+              }
+            ]
+          },
+          {
+            "type": "element",
+            "tag": "div",
+            "props": {
+              "ref": "{this.overlay}",
+              "className": "{css.exits}",
+              "aria-hidden": "\"true\""
+            },
+            "orderedProps": [
+              {
+                "type": "attribute",
+                "name": "ref",
+                "text": "{this.overlay}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": "ref",
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.overlay",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "className",
+                "text": "{css.exits}",
+                "valueKind": "JsxExpression",
+                "behaviorRole": null,
+                "event": null,
+                "expression": {
+                  "kind": "PropertyAccessExpression",
+                  "text": "css.exits",
+                  "jsx": [],
+                  "eventHandlers": []
+                }
+              },
+              {
+                "type": "attribute",
+                "name": "aria-hidden",
+                "text": "\"true\"",
+                "valueKind": "StringLiteral",
+                "behaviorRole": null,
+                "event": null,
+                "expression": null
+              }
+            ],
+            "behavior": {
+              "componentBoundary": false,
+              "eventHandlers": [],
+              "nestedEventHandlers": [],
+              "refs": [
+                {
+                  "attribute": "ref",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.overlay",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                }
+              ],
+              "controlledAttributes": [],
+              "controlled": false
+            },
+            "children": []
           }
         ]
       }

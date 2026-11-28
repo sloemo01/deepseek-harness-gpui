@@ -5,8 +5,8 @@
   "files": [
     {
       "path": "../../dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-jsx-structure-loss/probes/jsx-structure-fixture.tsx",
-      "bytes": 511,
-      "lines": 17,
+      "bytes": 680,
+      "lines": 19,
       "parseDiagnostics": [],
       "imports": [],
       "exports": [
@@ -29,7 +29,7 @@
           ],
           "decorators": [],
           "typeParameters": [],
-          "text": "export function JsxStructureFixture({ items, cond, Tag, props, onClick, fallback }: any) {\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
+          "text": "export function JsxStructureFixture({ items, cond, Tag, props, onClick, fallback }: any) {\n  if (!items) return <p role=\"alert\">missing</p>\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={(event) => { onClick(event) }}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
           "params": [
             {
               "name": "{ items, cond, Tag, props, onClick, fallback }",
@@ -40,18 +40,81 @@
             }
           ],
           "returnType": null,
-          "body": "{\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
+          "body": "{\n  if (!items) return <p role=\"alert\">missing</p>\n  return (\n    <>\n      {cond ? (\n        <Tag {...props} data-x=\"a\" onClick={(event) => { onClick(event) }}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback}\n      {cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      })}\n      <section>{items.map((item: any) => <i key={item.id}>{item.label}</i>)}</section>\n    </>\n  )\n}",
           "async": false
         }
       ],
       "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "p",
+          "props": {
+            "role": "\"alert\""
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "role",
+              "text": "\"alert\"",
+              "valueKind": "StringLiteral",
+              "expression": null
+            }
+          ],
+          "children": [
+            {
+              "type": "text",
+              "text": "missing",
+              "rawText": "missing"
+            }
+          ],
+          "position": {
+            "start": 112,
+            "end": 139,
+            "line": 2,
+            "character": 22
+          },
+          "functionChain": [
+            {
+              "kind": "FunctionDeclaration",
+              "name": "JsxStructureFixture",
+              "position": {
+                "start": 0,
+                "end": 679,
+                "line": 1,
+                "character": 1
+              }
+            }
+          ],
+          "controlAncestors": [
+            {
+              "type": "if",
+              "branch": "then",
+              "condition": "!items",
+              "position": {
+                "start": 93,
+                "end": 139,
+                "line": 2,
+                "character": 3
+              }
+            },
+            {
+              "type": "return",
+              "position": {
+                "start": 105,
+                "end": 139,
+                "line": 2,
+                "character": 15
+              }
+            }
+          ]
+        },
         {
           "type": "fragment",
           "children": [
             {
               "type": "expression",
               "kind": "ConditionalExpression",
-              "text": "cond ? (\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback",
+              "text": "cond ? (\n        <Tag {...props} data-x=\"a\" onClick={(event) => { onClick(event) }}>\n          Hello <b>world</b>!\n        </Tag>\n      ) : fallback",
               "jsx": [],
               "control": {
                 "type": "conditional",
@@ -62,13 +125,13 @@
                 },
                 "whenTrue": {
                   "kind": "ParenthesizedExpression",
-                  "text": "(\n        <Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>\n      )",
+                  "text": "(\n        <Tag {...props} data-x=\"a\" onClick={(event) => { onClick(event) }}>\n          Hello <b>world</b>!\n        </Tag>\n      )",
                   "jsx": [],
                   "control": {
                     "type": "parenthesized",
                     "expression": {
                       "kind": "JsxElement",
-                      "text": "<Tag {...props} data-x=\"a\" onClick={onClick}>\n          Hello <b>world</b>!\n        </Tag>",
+                      "text": "<Tag {...props} data-x=\"a\" onClick={(event) => { onClick(event) }}>\n          Hello <b>world</b>!\n        </Tag>",
                       "jsx": [
                         {
                           "type": "element",
@@ -76,7 +139,7 @@
                           "props": {
                             "...props": "spread",
                             "data-x": "\"a\"",
-                            "onClick": "{onClick}"
+                            "onClick": "{(event) => { onClick(event) }}"
                           },
                           "orderedProps": [
                             {
@@ -98,12 +161,40 @@
                             {
                               "type": "attribute",
                               "name": "onClick",
-                              "text": "{onClick}",
+                              "text": "{(event) => { onClick(event) }}",
                               "valueKind": "JsxExpression",
                               "expression": {
-                                "kind": "Identifier",
-                                "text": "onClick",
-                                "jsx": []
+                                "kind": "ArrowFunction",
+                                "text": "(event) => { onClick(event) }",
+                                "jsx": [],
+                                "callable": {
+                                  "callableKind": "ArrowFunction",
+                                  "params": [
+                                    {
+                                      "name": "event",
+                                      "type": null,
+                                      "optional": false,
+                                      "variadic": false,
+                                      "default": null
+                                    }
+                                  ],
+                                  "returnType": null,
+                                  "async": false,
+                                  "typeParameters": [],
+                                  "bodyKind": "Block",
+                                  "bodyText": "{ onClick(event) }",
+                                  "statements": [
+                                    {
+                                      "kind": "ExpressionStatement",
+                                      "text": "onClick(event)",
+                                      "expression": {
+                                        "kind": "CallExpression",
+                                        "text": "onClick(event)",
+                                        "jsx": []
+                                      }
+                                    }
+                                  ]
+                                }
                               }
                             }
                           ],
@@ -147,7 +238,7 @@
             {
               "type": "expression",
               "kind": "BinaryExpression",
-              "text": "cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })",
+              "text": "cond && items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      })",
               "jsx": [],
               "control": {
                 "type": "logical",
@@ -160,7 +251,7 @@
                 },
                 "right": {
                   "kind": "CallExpression",
-                  "text": "items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      })",
+                  "text": "items.map((item: any, index: number) => {\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      })",
                   "jsx": [],
                   "control": {
                     "type": "map",
@@ -171,7 +262,8 @@
                     },
                     "callback": {
                       "kind": "ArrowFunction",
-                      "text": "(item: any, index: number) => {\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      }",
+                      "text": "(item: any, index: number) => {\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      }",
+                      "callableKind": "ArrowFunction",
                       "params": [
                         {
                           "name": "item",
@@ -188,8 +280,11 @@
                           "default": null
                         }
                       ],
+                      "returnType": null,
+                      "async": false,
+                      "typeParameters": [],
                       "bodyKind": "Block",
-                      "bodyText": "{\n        if (!item.visible) return null\n        return <li key={item.id}>{index}: {item.label}</li>\n      }",
+                      "bodyText": "{\n        if (!item.visible) return null\n        const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>\n        return <li key={item.id}>{index}: {item.label}{error}</li>\n      }",
                       "statements": [
                         {
                           "kind": "IfStatement",
@@ -211,11 +306,74 @@
                           "elseStatement": null
                         },
                         {
+                          "kind": "VariableStatement",
+                          "text": "const error = item.error === undefined ? null : <em role=\"alert\">{item.error}</em>",
+                          "declarationList": {
+                            "kind": "VariableDeclarationList",
+                            "declarationType": "const",
+                            "declarations": [
+                              {
+                                "name": "error",
+                                "type": null,
+                                "initializerKind": "ConditionalExpression",
+                                "initializer": {
+                                  "kind": "ConditionalExpression",
+                                  "text": "item.error === undefined ? null : <em role=\"alert\">{item.error}</em>",
+                                  "jsx": [],
+                                  "control": {
+                                    "type": "conditional",
+                                    "condition": {
+                                      "kind": "BinaryExpression",
+                                      "text": "item.error === undefined",
+                                      "jsx": []
+                                    },
+                                    "whenTrue": {
+                                      "kind": "NullKeyword",
+                                      "text": "null",
+                                      "jsx": []
+                                    },
+                                    "whenFalse": {
+                                      "kind": "JsxElement",
+                                      "text": "<em role=\"alert\">{item.error}</em>",
+                                      "jsx": [
+                                        {
+                                          "type": "element",
+                                          "tag": "em",
+                                          "props": {
+                                            "role": "\"alert\""
+                                          },
+                                          "orderedProps": [
+                                            {
+                                              "type": "attribute",
+                                              "name": "role",
+                                              "text": "\"alert\"",
+                                              "valueKind": "StringLiteral",
+                                              "expression": null
+                                            }
+                                          ],
+                                          "children": [
+                                            {
+                                              "type": "expression",
+                                              "kind": "PropertyAccessExpression",
+                                              "text": "item.error",
+                                              "jsx": []
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
                           "kind": "ReturnStatement",
-                          "text": "return <li key={item.id}>{index}: {item.label}</li>",
+                          "text": "return <li key={item.id}>{index}: {item.label}{error}</li>",
                           "expression": {
                             "kind": "JsxElement",
-                            "text": "<li key={item.id}>{index}: {item.label}</li>",
+                            "text": "<li key={item.id}>{index}: {item.label}{error}</li>",
                             "jsx": [
                               {
                                 "type": "element",
@@ -253,6 +411,12 @@
                                     "kind": "PropertyAccessExpression",
                                     "text": "item.label",
                                     "jsx": []
+                                  },
+                                  {
+                                    "type": "expression",
+                                    "kind": "Identifier",
+                                    "text": "error",
+                                    "jsx": []
                                   }
                                 ]
                               }
@@ -286,6 +450,7 @@
                     "callback": {
                       "kind": "ArrowFunction",
                       "text": "(item: any) => <i key={item.id}>{item.label}</i>",
+                      "callableKind": "ArrowFunction",
                       "params": [
                         {
                           "name": "item",
@@ -295,6 +460,9 @@
                           "default": null
                         }
                       ],
+                      "returnType": null,
+                      "async": false,
+                      "typeParameters": [],
                       "bodyKind": "JsxElement",
                       "bodyText": "<i key={item.id}>{item.label}</i>",
                       "expression": {
@@ -335,6 +503,35 @@
                   }
                 }
               ]
+            }
+          ],
+          "position": {
+            "start": 155,
+            "end": 673,
+            "line": 4,
+            "character": 5
+          },
+          "functionChain": [
+            {
+              "kind": "FunctionDeclaration",
+              "name": "JsxStructureFixture",
+              "position": {
+                "start": 0,
+                "end": 679,
+                "line": 1,
+                "character": 1
+              }
+            }
+          ],
+          "controlAncestors": [
+            {
+              "type": "return",
+              "position": {
+                "start": 142,
+                "end": 677,
+                "line": 3,
+                "character": 3
+              }
             }
           ]
         }

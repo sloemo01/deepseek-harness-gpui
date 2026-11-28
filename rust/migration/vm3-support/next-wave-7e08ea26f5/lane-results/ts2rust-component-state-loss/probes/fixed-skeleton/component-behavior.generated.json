@@ -6,6 +6,7 @@
       "name": "ZoomViewport",
       "exported": true,
       "declarationKind": "FunctionDeclaration",
+      "componentType": "function",
       "params": [
         {
           "name": "props",
@@ -16,6 +17,7 @@
         }
       ],
       "returnType": "ReactNode",
+      "wrappers": [],
       "behavior": {
         "hooks": [
           {
@@ -412,7 +414,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "() => {\n    const node = scrollport.current as HTMLDivElement\n    const measure = (): void => { setViewportWidth(node.clientWidth) }\n    measure()\n    if (typeof ResizeObserver === 'undefined') return\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => { observer.disconnect() }\n  }",
               "[]"
@@ -431,7 +433,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "() => {\n    if (pinchTimer.current !== undefined) return\n    zoomRef.current = zoom\n    modeRef.current = props.preference.kind\n    frame.current?.setAttribute('data-document-zoom-mode', props.preference.kind)\n    frame.current?.style.setProperty('--document-zoom', String(zoom))\n    controls.current?.showZoom(zoom)\n    props.onRenderZoom?.(zoom)\n  }",
               "[props.onRenderZoom, props.preference.kind, zoom]"
@@ -454,7 +456,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "() => {\n    const node = scrollport.current as HTMLDivElement\n    const clearPendingPinch = (): void => {\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = undefined\n      clearControlsHide()\n    }\n    const wheel = (event: WheelEvent): void => {\n      if (!event.ctrlKey || props.signal.aborted) return\n      event.preventDefault()\n      showControls()\n      const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16\n        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? node.clientHeight : 1\n      const delta = Math.max(-40, Math.min(40, event.deltaY * unit))\n      showZoom(zoomRef.current * Math.exp(-delta * 0.01), event.clientX, event.clientY)\n      clearTimeout(pinchTimer.current)\n      pinchTimer.current = setTimeout(() => {\n        pinchTimer.current = undefined\n        props.onPreference({ kind: 'fixed', scale: zoomRef.current })\n        scheduleControlsHide()\n      }, PINCH_SETTLE_DELAY_MS)\n    }\n    node.addEventListener('wheel', wheel, { passive: false })\n    props.signal.addEventListener('abort', clearPendingPinch, { once: true })\n    return () => {\n      node.removeEventListener('wheel', wheel)\n      props.signal.removeEventListener('abort', clearPendingPinch)\n      clearPendingPinch()\n    }\n  }",
               "[clearControlsHide, props.onPreference, props.signal, scheduleControlsHide, showControls, showZoom]"
@@ -479,54 +481,63 @@
         ],
         "refs": [
           {
+            "kind": "useRef",
             "binding": "zoomRef",
             "initial": "zoom",
             "line": 60,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "modeRef",
             "initial": "props.preference.kind",
             "line": 61,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "frame",
             "initial": "null",
             "line": 62,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "scrollport",
             "initial": "null",
             "line": 63,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "controls",
             "initial": "null",
             "line": 64,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "pinchTimer",
             "initial": null,
             "line": 65,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "controlsHideTimer",
             "initial": null,
             "line": 66,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "pointerInRevealZone",
             "initial": "false",
             "line": 67,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "controlsActive",
             "initial": "false",
             "line": 68,
@@ -549,7 +560,7 @@
             "operation": "setTimeout",
             "callee": "setTimeout",
             "receiver": null,
-            "binding": "scheduleControlsHide",
+            "binding": "controlsHideTimer.current",
             "arguments": [
               "() => {\n      controlsHideTimer.current = undefined\n      setControlsVisible(false)\n    }",
               "CONTROLS_HIDE_DELAY_MS"
@@ -605,7 +616,7 @@
             "operation": "setTimeout",
             "callee": "setTimeout",
             "receiver": null,
-            "binding": "wheel",
+            "binding": "pinchTimer.current",
             "arguments": [
               "() => {\n        pinchTimer.current = undefined\n        props.onPreference({ kind: 'fixed', scale: zoomRef.current })\n        scheduleControlsHide()\n      }",
               "PINCH_SETTLE_DELAY_MS"
@@ -631,7 +642,7 @@
             "operation": "observe",
             "callee": "observer.observe",
             "receiver": "observer",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "node"
             ],
@@ -642,7 +653,7 @@
             "operation": "disconnect",
             "callee": "observer.disconnect",
             "receiver": "observer",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [],
             "line": 160,
             "inNestedFunction": true
@@ -651,7 +662,7 @@
             "operation": "addEventListener",
             "callee": "node.addEventListener",
             "receiver": "node",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "'wheel'",
               "wheel",
@@ -664,7 +675,7 @@
             "operation": "addEventListener",
             "callee": "props.signal.addEventListener",
             "receiver": "props.signal",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "'abort'",
               "clearPendingPinch",
@@ -677,7 +688,7 @@
             "operation": "removeEventListener",
             "callee": "node.removeEventListener",
             "receiver": "node",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "'wheel'",
               "wheel"
@@ -689,7 +700,7 @@
             "operation": "removeEventListener",
             "callee": "props.signal.removeEventListener",
             "receiver": "props.signal",
-            "binding": "ZoomViewport",
+            "binding": null,
             "arguments": [
               "'abort'",
               "clearPendingPinch"
@@ -750,7 +761,8 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "attachFrame",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -763,7 +775,8 @@
               "expression": {
                 "kind": "PropertyAccessExpression",
                 "text": "css.frame",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -785,7 +798,8 @@
               "expression": {
                 "kind": "PropertyAccessExpression",
                 "text": "modeRef.current",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -798,7 +812,8 @@
               "expression": {
                 "kind": "AsExpression",
                 "text": "{ '--document-zoom': zoomRef.current,\n      '--document-zoom-reveal-height': `${String(CONTROLS_REVEAL_HEIGHT_PX)}px` } as CSSProperties",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -811,7 +826,8 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "handlePointerMove",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -824,7 +840,8 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "handlePointerLeave",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
@@ -837,7 +854,8 @@
                 "expression": {
                   "kind": "Identifier",
                   "text": "handlePointerMove",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               },
               {
@@ -846,17 +864,20 @@
                 "expression": {
                   "kind": "Identifier",
                   "text": "handlePointerLeave",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
+            "nestedEventHandlers": [],
             "refs": [
               {
                 "attribute": "ref",
                 "expression": {
                   "kind": "Identifier",
                   "text": "attachFrame",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
@@ -883,7 +904,8 @@
                   "expression": {
                     "kind": "Identifier",
                     "text": "attachScrollport",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 },
                 {
@@ -896,7 +918,8 @@
                   "expression": {
                     "kind": "PropertyAccessExpression",
                     "text": "css.scrollport",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 },
                 {
@@ -912,13 +935,15 @@
               "behavior": {
                 "componentBoundary": false,
                 "eventHandlers": [],
+                "nestedEventHandlers": [],
                 "refs": [
                   {
                     "attribute": "ref",
                     "expression": {
                       "kind": "Identifier",
                       "text": "attachScrollport",
-                      "jsx": []
+                      "jsx": [],
+                      "eventHandlers": []
                     }
                   }
                 ],
@@ -953,7 +978,8 @@
                   "expression": {
                     "kind": "PropertyAccessExpression",
                     "text": "css.revealZone",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 },
                 {
@@ -978,6 +1004,7 @@
               "behavior": {
                 "componentBoundary": false,
                 "eventHandlers": [],
+                "nestedEventHandlers": [],
                 "refs": [],
                 "controlledAttributes": [],
                 "controlled": false
@@ -1012,7 +1039,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "controls",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1025,7 +1053,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "zoomRef.current",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1038,7 +1067,17 @@
                       "expression": {
                         "kind": "ObjectLiteralExpression",
                         "text": "{ label: props.labels.fitWidth, selected: modeRef.current === 'fit-width', onSelect: fitWidth }",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": [
+                          {
+                            "property": "onSelect",
+                            "event": "Select",
+                            "kind": "PropertyAssignment",
+                            "handlerKind": "Identifier",
+                            "handler": "fitWidth",
+                            "line": 209
+                          }
+                        ]
                       }
                     },
                     {
@@ -1051,7 +1090,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "props.labels",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1064,7 +1104,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "controlsVisible",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1077,7 +1118,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "setZoom",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1090,7 +1132,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "handleControlsActive",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
@@ -1103,7 +1146,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "setZoom",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -1112,8 +1156,19 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "handleControlsActive",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
+                      }
+                    ],
+                    "nestedEventHandlers": [
+                      {
+                        "property": "onSelect",
+                        "event": "Select",
+                        "kind": "PropertyAssignment",
+                        "handlerKind": "Identifier",
+                        "handler": "fitWidth",
+                        "line": 209
                       }
                     ],
                     "refs": [
@@ -1122,7 +1177,8 @@
                         "expression": {
                           "kind": "Identifier",
                           "text": "controls",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
@@ -1137,7 +1193,7 @@
         }
       ],
       "jsxSummary": {
-        "eventHandlers": 4,
+        "eventHandlers": 5,
         "refs": 3,
         "controlledAttributes": 0,
         "controlledElements": 0,
@@ -1151,6 +1207,7 @@
       "name": "TerminalBody",
       "exported": true,
       "declarationKind": "FunctionDeclaration",
+      "componentType": "function",
       "params": [
         {
           "name": "{ useTabInfo, useTerminal, useTheme, view, t }",
@@ -1161,6 +1218,7 @@
         }
       ],
       "returnType": "ReactNode",
+      "wrappers": [],
       "behavior": {
         "hooks": [
           {
@@ -1210,7 +1268,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "TerminalBody",
+            "binding": null,
             "arguments": [
               "() => model.mount()",
               "[model]"
@@ -1264,7 +1322,8 @@
               "expression": {
                 "kind": "ConditionalExpression",
                 "text": "state.issue === 'missingTerminal' ? 'md' : 'sm'",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -1296,7 +1355,8 @@
                         "expression": {
                           "kind": "PropertyAccessExpression",
                           "text": "css.actionIcon",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       },
                       {
@@ -1312,6 +1372,7 @@
                     "behavior": {
                       "componentBoundary": false,
                       "eventHandlers": [],
+                      "nestedEventHandlers": [],
                       "refs": [],
                       "controlledAttributes": [],
                       "controlled": false
@@ -1325,6 +1386,7 @@
                         "behavior": {
                           "componentBoundary": true,
                           "eventHandlers": [],
+                          "nestedEventHandlers": [],
                           "refs": [],
                           "controlledAttributes": [],
                           "controlled": false
@@ -1333,7 +1395,8 @@
                       }
                     ]
                   }
-                ]
+                ],
+                "eventHandlers": []
               }
             },
             {
@@ -1346,7 +1409,8 @@
               "expression": {
                 "kind": "ArrowFunction",
                 "text": "() => { tab.actions.openTab('terminal', { replaceTab: true }) }",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
@@ -1359,10 +1423,12 @@
                 "expression": {
                   "kind": "ArrowFunction",
                   "text": "() => { tab.actions.openTab('terminal', { replaceTab: true }) }",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
+            "nestedEventHandlers": [],
             "refs": [],
             "controlledAttributes": [],
             "controlled": false
@@ -1394,7 +1460,8 @@
               "expression": {
                 "kind": "PropertyAccessExpression",
                 "text": "css.root",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -1410,6 +1477,7 @@
           "behavior": {
             "componentBoundary": false,
             "eventHandlers": [],
+            "nestedEventHandlers": [],
             "refs": [],
             "controlledAttributes": [],
             "controlled": false
@@ -1432,13 +1500,15 @@
                   "expression": {
                     "kind": "PropertyAccessExpression",
                     "text": "css.empty",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 }
               ],
               "behavior": {
                 "componentBoundary": false,
                 "eventHandlers": [],
+                "nestedEventHandlers": [],
                 "refs": [],
                 "controlledAttributes": [],
                 "controlled": false
@@ -1504,6 +1574,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -1579,6 +1650,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -1645,6 +1717,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -1671,7 +1744,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "css.emptyMessage",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1687,6 +1761,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -1728,7 +1803,8 @@
               "expression": {
                 "kind": "PropertyAccessExpression",
                 "text": "css.root",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -1744,6 +1820,7 @@
           "behavior": {
             "componentBoundary": false,
             "eventHandlers": [],
+            "nestedEventHandlers": [],
             "refs": [],
             "controlledAttributes": [],
             "controlled": false
@@ -1772,7 +1849,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "css.status",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -1788,6 +1866,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -1850,7 +1929,8 @@
                                   "expression": {
                                     "kind": "ArrowFunction",
                                     "text": "() => { model.connect() }",
-                                    "jsx": []
+                                    "jsx": [],
+                                    "eventHandlers": []
                                   }
                                 }
                               ],
@@ -1863,10 +1943,12 @@
                                     "expression": {
                                       "kind": "ArrowFunction",
                                       "text": "() => { model.connect() }",
-                                      "jsx": []
+                                      "jsx": [],
+                                      "eventHandlers": []
                                     }
                                   }
                                 ],
+                                "nestedEventHandlers": [],
                                 "refs": [],
                                 "controlledAttributes": [],
                                 "controlled": false
@@ -1926,7 +2008,8 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "() => { void model.refresh() }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
@@ -1939,10 +2022,12 @@
                                 "expression": {
                                   "kind": "ArrowFunction",
                                   "text": "() => { void model.refresh() }",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 }
                               }
                             ],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -1993,7 +2078,8 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "() => { model.connect() }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
@@ -2006,10 +2092,12 @@
                                 "expression": {
                                   "kind": "ArrowFunction",
                                   "text": "() => { model.connect() }",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 }
                               }
                             ],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -2061,7 +2149,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "state",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -2074,7 +2163,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "model",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -2087,7 +2177,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "tab.visible",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -2100,7 +2191,8 @@
                       "expression": {
                         "kind": "CallExpression",
                         "text": "t('title')",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -2113,13 +2205,15 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "theme",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
                   "behavior": {
                     "componentBoundary": true,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -2151,7 +2245,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "css.error",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -2167,6 +2262,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -2201,6 +2297,7 @@
       "name": "TerminalScreen",
       "exported": false,
       "declarationKind": "FunctionDeclaration",
+      "componentType": "function",
       "params": [
         {
           "name": "{ state, model, visible, label, theme }",
@@ -2211,6 +2308,7 @@
         }
       ],
       "returnType": "ReactNode",
+      "wrappers": [],
       "behavior": {
         "hooks": [
           {
@@ -2301,7 +2399,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    const node = element.current!\n    const xterm = new Terminal({\n      minimumContrastRatio: 4.5, cursorBlink: true, fontSize: current.current.fontSize, fontFamily: current.current.fontFamily,\n      scrollback: current.current.state.environment?.scrollback ?? 0,\n    })\n    const addon = new FitAddon()\n    xterm.loadAddon(addon)\n    xterm.open(node)\n    const palette = new TerminalTheme(xterm)\n    colors.current = palette\n    const cursor = observeTerminalCursor(xterm, node, () => palette.cursor)\n    xterm.textarea?.setAttribute('aria-label', label)\n    terminal.current = xterm\n    fit.current = addon\n    lastRevision.current = 0\n    let gestureAt = Number.NEGATIVE_INFINITY\n    const gesture = (): void => { gestureAt = performance.now() }\n    for (const type of INPUT_GESTURES) node.addEventListener(type, gesture, { capture: true, passive: true })\n    const input = xterm.onData((data) => {\n      model.write(data, performance.now() - gestureAt < TYPED_INPUT_WINDOW_MS && !FOCUS_REPORTS.has(data))\n    })\n    const measure = (): void => {\n      if (!current.current.visible || !current.current.state.writable || node.clientWidth === 0 || node.clientHeight === 0) return\n      fitScreen(xterm, addon, current.current.state, model)\n    }\n    const observer = new ResizeObserver(measure)\n    observer.observe(node)\n    return () => {\n      observer.disconnect()\n      for (const type of INPUT_GESTURES) node.removeEventListener(type, gesture, { capture: true })\n      input.dispose()\n      cursor.dispose()\n      palette.dispose()\n      xterm.dispose()\n      terminal.current = undefined\n      fit.current = undefined\n    }\n  }",
               "[model]"
@@ -2322,7 +2420,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    const style = getComputedStyle(element.current!)\n    colors.current!.update(style.backgroundColor, style.color)\n  }",
               "[theme, model]"
@@ -2344,7 +2442,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    const xterm = terminal.current!\n    if (xterm.options.fontFamily === fontFamily && xterm.options.fontSize === fontSize) return\n    // xterm remeasures cells on option change; refit so the Host grid follows the new cell size.\n    xterm.options.fontFamily = fontFamily\n    xterm.options.fontSize = fontSize\n    const { state: live, visible: shown } = current.current\n    if (shown && live.writable && element.current!.clientWidth && element.current!.clientHeight) {\n      fitScreen(xterm, fit.current!, live, model)\n    }\n  }",
               "[fontFamily, fontSize, model]"
@@ -2367,7 +2465,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    const xterm = terminal.current!\n    const render = state.render\n    if (render === undefined || render.revision <= lastRevision.current) return\n    lastRevision.current = render.revision\n    if (render.frame.type === 'snapshot') {\n      xterm.reset()\n      xterm.resize(render.frame.info.cols, render.frame.info.rows)\n    }\n    xterm.write(render.frame.type === 'snapshot' ? render.frame.screen : render.frame.data, () => { model.acknowledge(render.revision) })\n  }",
               "[state.render, model]"
@@ -2389,7 +2487,7 @@
             "operation": "useLayoutEffect",
             "callee": "useLayoutEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    const xterm = terminal.current!\n    xterm.options.disableStdin = !state.writable\n    if (visible && state.writable && element.current?.clientWidth && element.current.clientHeight) {\n      fitScreen(xterm, fit.current!, state, model)\n    } else if (state.info !== undefined && !state.writable) xterm.resize(state.info.cols, state.info.rows)\n  }",
               "[visible, state.writable, state.info?.cols, state.info?.rows, model]"
@@ -2414,7 +2512,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => {\n    terminal.current!.textarea?.setAttribute('aria-label', label)\n  }",
               "[label]"
@@ -2435,7 +2533,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "() => { if (visible && state.writable) terminal.current!.focus() }",
               "[visible, state.writable]"
@@ -2456,36 +2554,42 @@
         ],
         "refs": [
           {
+            "kind": "useRef",
             "binding": "element",
             "initial": "null",
             "line": 90,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "terminal",
             "initial": null,
             "line": 91,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "fit",
             "initial": null,
             "line": 92,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "colors",
             "initial": null,
             "line": 93,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "lastRevision",
             "initial": "0",
             "line": 94,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "current",
             "initial": "{ state, visible, fontFamily, fontSize }",
             "line": 97,
@@ -2498,7 +2602,7 @@
             "operation": "addEventListener",
             "callee": "node.addEventListener",
             "receiver": "node",
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "type",
               "gesture",
@@ -2523,7 +2627,7 @@
             "operation": "observe",
             "callee": "observer.observe",
             "receiver": "observer",
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "node"
             ],
@@ -2534,7 +2638,7 @@
             "operation": "disconnect",
             "callee": "observer.disconnect",
             "receiver": "observer",
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [],
             "line": 129,
             "inNestedFunction": true
@@ -2543,7 +2647,7 @@
             "operation": "removeEventListener",
             "callee": "node.removeEventListener",
             "receiver": "node",
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [
               "type",
               "gesture",
@@ -2558,7 +2662,7 @@
             "operation": "focus",
             "callee": "terminal.current!.focus",
             "receiver": "terminal.current!",
-            "binding": "TerminalScreen",
+            "binding": null,
             "arguments": [],
             "line": 179,
             "inNestedFunction": true
@@ -2585,7 +2689,8 @@
               "expression": {
                 "kind": "PropertyAccessExpression",
                 "text": "css.screen",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             },
             {
@@ -2598,20 +2703,23 @@
               "expression": {
                 "kind": "Identifier",
                 "text": "element",
-                "jsx": []
+                "jsx": [],
+                "eventHandlers": []
               }
             }
           ],
           "behavior": {
             "componentBoundary": false,
             "eventHandlers": [],
+            "nestedEventHandlers": [],
             "refs": [
               {
                 "attribute": "ref",
                 "expression": {
                   "kind": "Identifier",
                   "text": "element",
-                  "jsx": []
+                  "jsx": [],
+                  "eventHandlers": []
                 }
               }
             ],
@@ -2634,6 +2742,7 @@
       "name": "Welcome",
       "exported": true,
       "declarationKind": "FunctionDeclaration",
+      "componentType": "function",
       "params": [
         {
           "name": "{ api }",
@@ -2644,6 +2753,7 @@
         }
       ],
       "returnType": null,
+      "wrappers": [],
       "behavior": {
         "hooks": [
           {
@@ -2920,7 +3030,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [
               "() => {\n    mounted.current = true\n    document.documentElement.lang = api.id\n    document.title = m.welcomeTitle\n    const takeNotice = (): void => {\n      void api.takeNotice().then((notice) => {\n        if (mounted.current && notice === 'session-expired') setExpiryNotice(true)\n      }).catch((_closedChannel: unknown) => {\n        // A closed Welcome IPC channel must not interrupt the sign-in page.\n      })\n    }\n    takeNotice()\n    const stop = api.onAccountState((state) => {\n      revision.current++\n      takeNotice()\n      showAccount(state)\n    })\n    return () => { mounted.current = false; stop() }\n  }",
               "[api, m.welcomeTitle]"
@@ -2942,7 +3052,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [
               "() => {\n    if (page === 'entry' && visiblePage.current !== 'entry') void api.analytics?.('auth_page_view', {})\n    visiblePage.current = page\n    if (page === 'key') input.current?.focus()\n    else if (page === 'entry' && focusEntry.current) {\n      focusEntry.current = false\n      keyButton.current?.focus()\n    }\n  }",
               "[page, api]"
@@ -2964,7 +3074,7 @@
             "operation": "useEffect",
             "callee": "useEffect",
             "receiver": null,
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [
               "() => {\n    if (copyState !== 'copied' && copyState !== 'failed') return\n    const timer = setTimeout(() => { setCopyFeedback({ status: 'idle' }) }, 2000)\n    return () => { clearTimeout(timer) }\n  }",
               "[copyFeedback]"
@@ -2984,54 +3094,63 @@
         ],
         "refs": [
           {
+            "kind": "useRef",
             "binding": "pageRef",
             "initial": "'entry'",
             "line": 21,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "visiblePage",
             "initial": "'entry'",
             "line": 22,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "attemptRef",
             "initial": "null",
             "line": 24,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "busyRef",
             "initial": "false",
             "line": 32,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "mounted",
             "initial": "true",
             "line": 33,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "revision",
             "initial": "0",
             "line": 34,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "input",
             "initial": "null",
             "line": 35,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "keyButton",
             "initial": "null",
             "line": 36,
             "inNestedFunction": false
           },
           {
+            "kind": "useRef",
             "binding": "focusEntry",
             "initial": "false",
             "line": 37,
@@ -3055,7 +3174,7 @@
             "operation": "clearTimeout",
             "callee": "clearTimeout",
             "receiver": null,
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [
               "timer"
             ],
@@ -3069,7 +3188,7 @@
             "operation": "focus",
             "callee": "input.current?.focus",
             "receiver": "input.current",
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [],
             "line": 75,
             "inNestedFunction": true
@@ -3078,7 +3197,7 @@
             "operation": "focus",
             "callee": "keyButton.current?.focus",
             "receiver": "keyButton.current",
-            "binding": "Welcome",
+            "binding": null,
             "arguments": [],
             "line": 78,
             "inNestedFunction": true
@@ -3087,7 +3206,7 @@
             "operation": "focus",
             "callee": "input.current?.focus",
             "receiver": "input.current",
-            "binding": "saveKey",
+            "binding": null,
             "arguments": [],
             "line": 96,
             "inNestedFunction": true
@@ -3122,7 +3241,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "m.welcomeSessionExpired",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -3135,7 +3255,8 @@
                       "expression": {
                         "kind": "ArrowFunction",
                         "text": "() => { setExpiryNotice(false) }",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
@@ -3148,10 +3269,12 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "() => { setExpiryNotice(false) }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -3190,6 +3313,7 @@
               "behavior": {
                 "componentBoundary": false,
                 "eventHandlers": [],
+                "nestedEventHandlers": [],
                 "refs": [],
                 "controlledAttributes": [],
                 "controlled": false
@@ -3223,13 +3347,15 @@
                   "expression": {
                     "kind": "Identifier",
                     "text": "heading",
-                    "jsx": []
+                    "jsx": [],
+                    "eventHandlers": []
                   }
                 }
               ],
               "behavior": {
                 "componentBoundary": false,
                 "eventHandlers": [],
+                "nestedEventHandlers": [],
                 "refs": [],
                 "controlledAttributes": [],
                 "controlled": false
@@ -3274,7 +3400,8 @@
                       "expression": {
                         "kind": "PropertyAccessExpression",
                         "text": "m.welcomeBrand",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -3299,6 +3426,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -3342,13 +3470,15 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'entry'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -3374,6 +3504,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -3387,6 +3518,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3408,6 +3540,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3429,6 +3562,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3464,6 +3598,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -3519,7 +3654,8 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'key'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -3541,7 +3677,8 @@
                       "expression": {
                         "kind": "ArrowFunction",
                         "text": "(event) => { void saveKey(event) }",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -3554,7 +3691,8 @@
                       "expression": {
                         "kind": "Identifier",
                         "text": "busy",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
@@ -3567,10 +3705,12 @@
                         "expression": {
                           "kind": "ArrowFunction",
                           "text": "(event) => { void saveKey(event) }",
-                          "jsx": []
+                          "jsx": [],
+                          "eventHandlers": []
                         }
                       }
                     ],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -3596,6 +3736,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -3621,6 +3762,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3654,6 +3796,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3689,6 +3832,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -3724,6 +3868,7 @@
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -3766,7 +3911,8 @@
                               "expression": {
                                 "kind": "Identifier",
                                 "text": "input",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3815,7 +3961,8 @@
                               "expression": {
                                 "kind": "FalseKeyword",
                                 "text": "false",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3846,7 +3993,8 @@
                               "expression": {
                                 "kind": "BinaryExpression",
                                 "text": "error !== ''",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3859,7 +4007,8 @@
                               "expression": {
                                 "kind": "PropertyAccessExpression",
                                 "text": "m.welcomeKeyPlaceholder",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3872,7 +4021,8 @@
                               "expression": {
                                 "kind": "Identifier",
                                 "text": "draft",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3885,7 +4035,8 @@
                               "expression": {
                                 "kind": "Identifier",
                                 "text": "busy",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -3898,7 +4049,8 @@
                               "expression": {
                                 "kind": "ArrowFunction",
                                 "text": "(event) => { setDraft(event.target.value); setError('') }",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
@@ -3911,17 +4063,20 @@
                                 "expression": {
                                   "kind": "ArrowFunction",
                                   "text": "(event) => { setDraft(event.target.value); setError('') }",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 }
                               }
                             ],
+                            "nestedEventHandlers": [],
                             "refs": [
                               {
                                 "attribute": "ref",
                                 "expression": {
                                   "kind": "Identifier",
                                   "text": "input",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 }
                               }
                             ],
@@ -3931,7 +4086,8 @@
                                 "expression": {
                                   "kind": "Identifier",
                                   "text": "draft",
-                                  "jsx": []
+                                  "jsx": [],
+                                  "eventHandlers": []
                                 },
                                 "text": "{draft}"
                               }
@@ -3987,13 +4143,15 @@
                               "expression": {
                                 "kind": "BinaryExpression",
                                 "text": "error === ''",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             }
                           ],
                           "behavior": {
                             "componentBoundary": false,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -4040,7 +4198,8 @@
                       "expression": {
                         "kind": "TemplateExpression",
                         "text": "`key-heading ${waiting ? 'auth-waiting' : phase === 'expired' ? 'auth-expired' : ''}`",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -4053,7 +4212,8 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'account'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     },
                     {
@@ -4069,6 +4229,7 @@
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -4094,6 +4255,7 @@
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4134,13 +4296,15 @@
                           "expression": {
                             "kind": "BinaryExpression",
                             "text": "!waiting && phase !== 'expired'",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4203,7 +4367,8 @@
                           "expression": {
                             "kind": "PrefixUnaryExpression",
                             "text": "!waiting",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4216,7 +4381,8 @@
                           "expression": {
                             "kind": "BinaryExpression",
                             "text": "!waiting || (copyState === 'busy' || copyState === 'copied')",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4229,7 +4395,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void copyLink() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4242,10 +4409,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void copyLink() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4298,13 +4467,15 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'account'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -4359,7 +4530,8 @@
                           "expression": {
                             "kind": "Identifier",
                             "text": "failed",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4381,13 +4553,15 @@
                           "expression": {
                             "kind": "PropertyAccessExpression",
                             "text": "m.welcomeAuthExchanging",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4421,7 +4595,8 @@
                               "expression": {
                                 "kind": "FirstLiteralToken",
                                 "text": "16",
-                                "jsx": []
+                                "jsx": [],
+                                "eventHandlers": []
                               }
                             },
                             {
@@ -4437,6 +4612,7 @@
                           "behavior": {
                             "componentBoundary": true,
                             "eventHandlers": [],
+                            "nestedEventHandlers": [],
                             "refs": [],
                             "controlledAttributes": [],
                             "controlled": false
@@ -4493,7 +4669,8 @@
                           "expression": {
                             "kind": "PrefixUnaryExpression",
                             "text": "!failed",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4506,7 +4683,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4519,10 +4697,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4584,7 +4764,8 @@
                           "expression": {
                             "kind": "PrefixUnaryExpression",
                             "text": "!failed",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4597,7 +4778,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4610,10 +4792,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4676,7 +4860,8 @@
                           "expression": {
                             "kind": "Identifier",
                             "text": "failed",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4689,7 +4874,8 @@
                           "expression": {
                             "kind": "BinaryExpression",
                             "text": "cancelling || phase === 'committing' || phase === 'succeeded' || (phase === 'initializing' && !attempt?.id)",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4702,7 +4888,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void cancel() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4715,10 +4902,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void cancel() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4771,13 +4960,15 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'entry'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -4830,7 +5021,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4843,10 +5035,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'sign_in' }); void start() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -4881,7 +5075,8 @@
                           "expression": {
                             "kind": "Identifier",
                             "text": "keyButton",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -4921,7 +5116,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -4934,17 +5130,20 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void api.analytics?.('auth_page_click', { button_name: 'api-key' }); navigate('key') }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [
                           {
                             "attribute": "ref",
                             "expression": {
                               "kind": "Identifier",
                               "text": "keyButton",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
@@ -4999,13 +5198,15 @@
                       "expression": {
                         "kind": "BinaryExpression",
                         "text": "page !== 'key'",
-                        "jsx": []
+                        "jsx": [],
+                        "eventHandlers": []
                       }
                     }
                   ],
                   "behavior": {
                     "componentBoundary": false,
                     "eventHandlers": [],
+                    "nestedEventHandlers": [],
                     "refs": [],
                     "controlledAttributes": [],
                     "controlled": false
@@ -5068,13 +5269,15 @@
                           "expression": {
                             "kind": "BinaryExpression",
                             "text": "busy || draft.trim() === ''",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
                       "behavior": {
                         "componentBoundary": false,
                         "eventHandlers": [],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -5136,7 +5339,8 @@
                           "expression": {
                             "kind": "Identifier",
                             "text": "busy",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -5149,7 +5353,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => { void skip() }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -5162,10 +5367,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => { void skip() }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -5227,7 +5434,8 @@
                           "expression": {
                             "kind": "Identifier",
                             "text": "busy",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         },
                         {
@@ -5240,7 +5448,8 @@
                           "expression": {
                             "kind": "ArrowFunction",
                             "text": "() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }",
-                            "jsx": []
+                            "jsx": [],
+                            "eventHandlers": []
                           }
                         }
                       ],
@@ -5253,10 +5462,12 @@
                             "expression": {
                               "kind": "ArrowFunction",
                               "text": "() => {\n          if (busyRef.current) return\n          setDraft(''); setError(''); focusEntry.current = true; navigate('entry')\n        }",
-                              "jsx": []
+                              "jsx": [],
+                              "eventHandlers": []
                             }
                           }
                         ],
+                        "nestedEventHandlers": [],
                         "refs": [],
                         "controlledAttributes": [],
                         "controlled": false
@@ -5286,6 +5497,761 @@
           "Toast",
           "StateDot"
         ]
+      }
+    },
+    {
+      "source": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+      "name": "AssistantNodeView",
+      "exported": true,
+      "declarationKind": "FunctionExpression",
+      "componentType": "function",
+      "params": [
+        {
+          "name": "{\n  node, groupPart, useDisclosure, useGroupAction, useTurnData, turnProcess, openFile, loadImage, fileMentions,\n  usePresentation, renderSlot, t, sessionId, useContextMenu, resolveFilePath,\n}",
+          "type": "AssistantNodeViewProps",
+          "optional": false,
+          "variadic": false,
+          "default": null
+        }
+      ],
+      "returnType": null,
+      "wrappers": [
+        {
+          "name": "memo",
+          "callee": "memo",
+          "arguments": [
+            "function AssistantNodeView({\n  node, groupPart, useDisclosure, useGroupAction, useTurnData, turnProcess, openFile, loadImage, fileMentions,\n  usePresentation, renderSlot, t, sessionId, useContextMenu, resolveFilePath,\n}: AssistantNodeViewProps) {\n  const { getTriggerProps } = useContextMenu()\n  const getFileTriggerProps = useCallback((path: string) => getTriggerProps(() => ({\n    kind: 'file', value: { sessionId, path: resolveFilePath(path) },\n  })), [getTriggerProps, sessionId, resolveFilePath])\n  const data = node.data\n  const turn = node.location.kind === 'turn' || node.location.kind === 'step'\n    ? node.location.turn\n    : undefined\n  const tail = useTurnData('turn-tail')\n  const owner = useMemo<TurnTailOwnerProps | undefined>(() => {\n    if (turn?.status !== 'closed' || data.finalNode === undefined) return undefined\n    if (tail?.closing?.finalNode.seq !== data.finalNode.seq) return undefined\n    return { turn, seq: data.finalNode.seq, openFile }\n  }, [data.finalNode, openFile, tail, turn])\n  const mentions = useMemo(\n    () => owner === undefined ? undefined : fileMentions(owner, getFileTriggerProps),\n    [fileMentions, owner, getFileTriggerProps],\n  )\n  const keepReplies = usePresentation(policy => policy.foldedReplies === 'all')\n  // A kept reply row stays visible while the folded Turn hides its inline reasoning.\n  const reasoningHidden = turnProcess !== undefined\n    && turnProcess.foldable\n    && (keepReplies\n      ? groupPart !== 'reasoning'\n      : turnProcess.spec.answerStep === data.step && turnProcess.spec.inlineReasoning)\n    && !turnProcess.open\n  const revealProcess = useCallback(() => { turnProcess?.setOpen(true) }, [turnProcess])\n  return (\n    <AssistantMarkdown\n      blocks={data.blocks}\n      groupPart={groupPart}\n      useDisclosure={useDisclosure}\n      streaming={data.status === 'running'}\n      textInteractionSource={data.status === 'settled' && data.finalNode?.messageId !== undefined}\n      interrupted={data.status === 'interrupted'}\n      loadImage={loadImage}\n      reasoningHidden={reasoningHidden}\n      useGroupAction={useGroupAction}\n      usePresentation={usePresentation}\n      renderSlot={renderSlot}\n      revealProcess={revealProcess}\n      mentions={mentions}\n      t={t}\n    />\n  )\n}"
+          ]
+        }
+      ],
+      "behavior": {
+        "hooks": [
+          {
+            "operation": "useContextMenu",
+            "callee": "useContextMenu",
+            "receiver": null,
+            "binding": "{ getTriggerProps }",
+            "arguments": [],
+            "line": 22,
+            "inNestedFunction": false,
+            "name": "useContextMenu",
+            "initial": null,
+            "dependencies": null,
+            "cleanup": null
+          },
+          {
+            "operation": "useCallback",
+            "callee": "useCallback",
+            "receiver": null,
+            "binding": "getFileTriggerProps",
+            "arguments": [
+              "(path: string) => getTriggerProps(() => ({\n    kind: 'file', value: { sessionId, path: resolveFilePath(path) },\n  }))",
+              "[getTriggerProps, sessionId, resolveFilePath]"
+            ],
+            "line": 23,
+            "inNestedFunction": false,
+            "name": "useCallback",
+            "initial": null,
+            "dependencies": {
+              "text": "[getTriggerProps, sessionId, resolveFilePath]",
+              "elements": [
+                "getTriggerProps",
+                "sessionId",
+                "resolveFilePath"
+              ]
+            },
+            "cleanup": null
+          },
+          {
+            "operation": "useTurnData",
+            "callee": "useTurnData",
+            "receiver": null,
+            "binding": "tail",
+            "arguments": [
+              "'turn-tail'"
+            ],
+            "line": 30,
+            "inNestedFunction": false,
+            "name": "useTurnData",
+            "initial": null,
+            "dependencies": null,
+            "cleanup": null
+          },
+          {
+            "operation": "useMemo",
+            "callee": "useMemo",
+            "receiver": null,
+            "binding": "owner",
+            "arguments": [
+              "() => {\n    if (turn?.status !== 'closed' || data.finalNode === undefined) return undefined\n    if (tail?.closing?.finalNode.seq !== data.finalNode.seq) return undefined\n    return { turn, seq: data.finalNode.seq, openFile }\n  }",
+              "[data.finalNode, openFile, tail, turn]"
+            ],
+            "line": 31,
+            "inNestedFunction": false,
+            "name": "useMemo",
+            "initial": null,
+            "dependencies": {
+              "text": "[data.finalNode, openFile, tail, turn]",
+              "elements": [
+                "data.finalNode",
+                "openFile",
+                "tail",
+                "turn"
+              ]
+            },
+            "cleanup": null
+          },
+          {
+            "operation": "useMemo",
+            "callee": "useMemo",
+            "receiver": null,
+            "binding": "mentions",
+            "arguments": [
+              "() => owner === undefined ? undefined : fileMentions(owner, getFileTriggerProps)",
+              "[fileMentions, owner, getFileTriggerProps]"
+            ],
+            "line": 36,
+            "inNestedFunction": false,
+            "name": "useMemo",
+            "initial": null,
+            "dependencies": {
+              "text": "[fileMentions, owner, getFileTriggerProps]",
+              "elements": [
+                "fileMentions",
+                "owner",
+                "getFileTriggerProps"
+              ]
+            },
+            "cleanup": null
+          },
+          {
+            "operation": "usePresentation",
+            "callee": "usePresentation",
+            "receiver": null,
+            "binding": "keepReplies",
+            "arguments": [
+              "policy => policy.foldedReplies === 'all'"
+            ],
+            "line": 40,
+            "inNestedFunction": false,
+            "name": "usePresentation",
+            "initial": null,
+            "dependencies": null,
+            "cleanup": null
+          },
+          {
+            "operation": "useCallback",
+            "callee": "useCallback",
+            "receiver": null,
+            "binding": "revealProcess",
+            "arguments": [
+              "() => { turnProcess?.setOpen(true) }",
+              "[turnProcess]"
+            ],
+            "line": 48,
+            "inNestedFunction": false,
+            "name": "useCallback",
+            "initial": null,
+            "dependencies": {
+              "text": "[turnProcess]",
+              "elements": [
+                "turnProcess"
+              ]
+            },
+            "cleanup": null
+          }
+        ],
+        "refs": [],
+        "timers": [],
+        "subscriptions": [],
+        "focusScroll": [],
+        "nestedComponents": []
+      },
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "AssistantMarkdown",
+          "props": {
+            "blocks": "{data.blocks}",
+            "groupPart": "{groupPart}",
+            "useDisclosure": "{useDisclosure}",
+            "streaming": "{data.status === 'running'}",
+            "textInteractionSource": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+            "interrupted": "{data.status === 'interrupted'}",
+            "loadImage": "{loadImage}",
+            "reasoningHidden": "{reasoningHidden}",
+            "useGroupAction": "{useGroupAction}",
+            "usePresentation": "{usePresentation}",
+            "renderSlot": "{renderSlot}",
+            "revealProcess": "{revealProcess}",
+            "mentions": "{mentions}",
+            "t": "{t}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "blocks",
+              "text": "{data.blocks}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "data.blocks",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "groupPart",
+              "text": "{groupPart}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "groupPart",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "useDisclosure",
+              "text": "{useDisclosure}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "useDisclosure",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "streaming",
+              "text": "{data.status === 'running'}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'running'",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "textInteractionSource",
+              "text": "{data.status === 'settled' && data.finalNode?.messageId !== undefined}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'settled' && data.finalNode?.messageId !== undefined",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "interrupted",
+              "text": "{data.status === 'interrupted'}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "BinaryExpression",
+                "text": "data.status === 'interrupted'",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "loadImage",
+              "text": "{loadImage}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "loadImage",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "reasoningHidden",
+              "text": "{reasoningHidden}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "reasoningHidden",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "useGroupAction",
+              "text": "{useGroupAction}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "useGroupAction",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "usePresentation",
+              "text": "{usePresentation}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "usePresentation",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "renderSlot",
+              "text": "{renderSlot}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "renderSlot",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "revealProcess",
+              "text": "{revealProcess}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "revealProcess",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "mentions",
+              "text": "{mentions}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "mentions",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "t",
+              "text": "{t}",
+              "valueKind": "JsxExpression",
+              "behaviorRole": null,
+              "event": null,
+              "expression": {
+                "kind": "Identifier",
+                "text": "t",
+                "jsx": [],
+                "eventHandlers": []
+              }
+            }
+          ],
+          "behavior": {
+            "componentBoundary": true,
+            "eventHandlers": [],
+            "nestedEventHandlers": [],
+            "refs": [],
+            "controlledAttributes": [],
+            "controlled": false
+          },
+          "children": []
+        }
+      ],
+      "jsxSummary": {
+        "eventHandlers": 0,
+        "refs": 0,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": [
+          "AssistantMarkdown"
+        ]
+      }
+    },
+    {
+      "source": "packages/client/ui-primitives/src/AnimatedRows.tsx",
+      "name": "AnimatedRows",
+      "exported": true,
+      "declarationKind": "ClassDeclaration",
+      "componentType": "class",
+      "heritage": [
+        "extends Component<AnimatedRowsProps>"
+      ],
+      "params": [],
+      "returnType": "ReactNode",
+      "wrappers": [],
+      "behavior": {
+        "hooks": [],
+        "refs": [
+          {
+            "kind": "createRef",
+            "binding": "list",
+            "initial": null,
+            "line": 61,
+            "inNestedFunction": false,
+            "classField": true
+          },
+          {
+            "kind": "createRef",
+            "binding": "overlay",
+            "initial": null,
+            "line": 62,
+            "inNestedFunction": false,
+            "classField": true
+          }
+        ],
+        "timers": [],
+        "subscriptions": [],
+        "focusScroll": [],
+        "nestedComponents": []
+      },
+      "memberBehavior": [],
+      "fields": [
+        {
+          "name": "armed",
+          "type": null,
+          "initializer": "false",
+          "modifiers": [
+            "PrivateKeyword"
+          ],
+          "readonly": false
+        },
+        {
+          "name": "list",
+          "type": null,
+          "initializer": "createRef<HTMLDivElement>()",
+          "modifiers": [
+            "PrivateKeyword",
+            "ReadonlyKeyword"
+          ],
+          "readonly": true
+        },
+        {
+          "name": "overlay",
+          "type": null,
+          "initializer": "createRef<HTMLDivElement>()",
+          "modifiers": [
+            "PrivateKeyword",
+            "ReadonlyKeyword"
+          ],
+          "readonly": true
+        },
+        {
+          "name": "movements",
+          "type": null,
+          "initializer": "new Map<HTMLElement, Animation>()",
+          "modifiers": [
+            "PrivateKeyword",
+            "ReadonlyKeyword"
+          ],
+          "readonly": true
+        },
+        {
+          "name": "exits",
+          "type": null,
+          "initializer": "new Map<string, { element: HTMLElement; animation: Animation }>()",
+          "modifiers": [
+            "PrivateKeyword",
+            "ReadonlyKeyword"
+          ],
+          "readonly": true
+        }
+      ],
+      "lifecycle": [
+        "getSnapshotBeforeUpdate",
+        "componentDidUpdate",
+        "componentWillUnmount"
+      ],
+      "jsxRoots": [
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{this.list}",
+                "className": "{this.props.className}",
+                "role": "{this.props.role}",
+                "aria-label": "{this.props.label}",
+                "onPointerDownCapture": "{() => { this.armed = true }}",
+                "onKeyDownCapture": "{() => { this.armed = true }}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{this.list}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": "ref",
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.list",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{this.props.className}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": null,
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.className",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "role",
+                  "text": "{this.props.role}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": null,
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.role",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-label",
+                  "text": "{this.props.label}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": null,
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.props.label",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onPointerDownCapture",
+                  "text": "{() => { this.armed = true }}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": "event-handler",
+                  "event": "PointerDownCapture",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "onKeyDownCapture",
+                  "text": "{() => { this.armed = true }}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": "event-handler",
+                  "event": "KeyDownCapture",
+                  "expression": {
+                    "kind": "ArrowFunction",
+                    "text": "() => { this.armed = true }",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                }
+              ],
+              "behavior": {
+                "componentBoundary": false,
+                "eventHandlers": [
+                  {
+                    "attribute": "onPointerDownCapture",
+                    "event": "PointerDownCapture",
+                    "expression": {
+                      "kind": "ArrowFunction",
+                      "text": "() => { this.armed = true }",
+                      "jsx": [],
+                      "eventHandlers": []
+                    }
+                  },
+                  {
+                    "attribute": "onKeyDownCapture",
+                    "event": "KeyDownCapture",
+                    "expression": {
+                      "kind": "ArrowFunction",
+                      "text": "() => { this.armed = true }",
+                      "jsx": [],
+                      "eventHandlers": []
+                    }
+                  }
+                ],
+                "nestedEventHandlers": [],
+                "refs": [
+                  {
+                    "attribute": "ref",
+                    "expression": {
+                      "kind": "PropertyAccessExpression",
+                      "text": "this.list",
+                      "jsx": [],
+                      "eventHandlers": []
+                    }
+                  }
+                ],
+                "controlledAttributes": [],
+                "controlled": false
+              },
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "PropertyAccessExpression",
+                  "text": "this.props.children",
+                  "jsx": []
+                }
+              ]
+            },
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "ref": "{this.overlay}",
+                "className": "{css.exits}",
+                "aria-hidden": "\"true\""
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "ref",
+                  "text": "{this.overlay}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": "ref",
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "this.overlay",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.exits}",
+                  "valueKind": "JsxExpression",
+                  "behaviorRole": null,
+                  "event": null,
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.exits",
+                    "jsx": [],
+                    "eventHandlers": []
+                  }
+                },
+                {
+                  "type": "attribute",
+                  "name": "aria-hidden",
+                  "text": "\"true\"",
+                  "valueKind": "StringLiteral",
+                  "behaviorRole": null,
+                  "event": null,
+                  "expression": null
+                }
+              ],
+              "behavior": {
+                "componentBoundary": false,
+                "eventHandlers": [],
+                "nestedEventHandlers": [],
+                "refs": [
+                  {
+                    "attribute": "ref",
+                    "expression": {
+                      "kind": "PropertyAccessExpression",
+                      "text": "this.overlay",
+                      "jsx": [],
+                      "eventHandlers": []
+                    }
+                  }
+                ],
+                "controlledAttributes": [],
+                "controlled": false
+              },
+              "children": []
+            }
+          ]
+        }
+      ],
+      "jsxSummary": {
+        "eventHandlers": 2,
+        "refs": 2,
+        "controlledAttributes": 0,
+        "controlledElements": 0,
+        "componentBoundaries": []
+      }
+    }
+  ],
+  "files": [
+    {
+      "source": "apps/desktop/src/client/welcome.tsx",
+      "topLevelBehavior": {
+        "hooks": [],
+        "refs": [],
+        "timers": [],
+        "subscriptions": [
+          {
+            "operation": "addEventListener",
+            "callee": "window.addEventListener",
+            "receiver": "window",
+            "binding": null,
+            "arguments": [
+              "'pagehide'",
+              "() => { root.unmount() }",
+              "{ once: true }"
+            ],
+            "line": 19,
+            "inNestedFunction": false
+          }
+        ],
+        "focusScroll": [],
+        "nestedComponents": []
       }
     }
   ]

@@ -1,0 +1,39 @@
+{
+  "schema": "factory-component-boundary-probe-v1",
+  "oracleFile": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/index.tsx",
+  "factoryLine": 17,
+  "firstConstantLine": 28,
+  "entries": 210,
+  "componentType": "factory-produced-function",
+  "first": {
+    "name": "IconLayersOutlineRegular",
+    "factory": {
+      "callee": "productIcon",
+      "arguments": [
+        "'layers-outline'",
+        "'regular'"
+      ],
+      "returnType": "(props: IconProps) => React.JSX.Element",
+      "note": "params are intentionally not equated with factory arguments; convert the factory invocation before the produced component props"
+    },
+    "jsxSummary": {
+      "eventHandlers": 0,
+      "refs": 0,
+      "controlledAttributes": 0,
+      "controlledElements": 0,
+      "componentBoundaries": []
+    }
+  },
+  "last": {
+    "name": "IconRemoteConnectionOutlineMedium",
+    "factory": {
+      "callee": "productIcon",
+      "arguments": [
+        "'remote-connection-outline'",
+        "'medium'"
+      ],
+      "returnType": "(props: IconProps) => React.JSX.Element",
+      "note": "params are intentionally not equated with factory arguments; convert the factory invocation before the produced component props"
+    }
+  }
+}
