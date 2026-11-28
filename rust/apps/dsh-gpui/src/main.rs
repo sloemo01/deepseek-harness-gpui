@@ -5174,6 +5174,74 @@ impl HarnessShell {
             if let Ok(value) = event.result {
                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+                if name == "api-session/status" {
+                    // Forwarded Host running-bit: the sole live authority for
+                    // `snapshot.running` between control baselines, exactly as
+                    // the oracle client's api-session/status subscription.
+                    let pair = args.as_array();
+                    let session_id = pair
+                        .and_then(|pair| pair.first())
+                        .and_then(Value::as_str)
+                        .map(str::to_owned);
+                    let running = pair
+                        .and_then(|pair| pair.get(1))
+                        .and_then(Value::as_bool);
+                    if let (Some(session_id), Some(running)) = (session_id, running)
+                        && let Some(sessions) = self.runtime.read(cx).sessions.clone()
+                    {
+                        sessions.handle_session_status(&api::SessionId::new(session_id), running);
+                        cx.notify();
+                    }
+                    return;
+                }
+                if name.starts_with("api-session/") {
+                    // The remaining forwarded Session Controller lifecycle
+                    // events, mirroring the oracle client's subscriptions.
+                    let pair = args.as_array().cloned().unwrap_or_default();
+                    if let Some(sessions) = self.runtime.read(cx).sessions.clone() {
+                        match name {
+                            "api-session/added" => {
+                                if let Some(first) = pair.first()
+                                    && let Ok(summary) =
+                                        serde_json::from_value::<api::SessionSummary>(first.clone())
+                                {
+                                    sessions.handle_session_added(summary);
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/removed" => {
+                                if let Some(id) = pair.first().and_then(Value::as_str) {
+                                    sessions.handle_session_removed(&api::SessionId::new(id));
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/activity" => {
+                                if let (Some(id), Some(updated_at)) = (
+                                    pair.first().and_then(Value::as_str),
+                                    pair.get(1).and_then(Value::as_i64),
+                                ) {
+                                    sessions
+                                        .handle_session_activity(&api::SessionId::new(id), updated_at);
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/error" => {
+                                if let (Some(id), Some(message)) = (
+                                    pair.first().and_then(Value::as_str),
+                                    pair.get(1).and_then(Value::as_str),
+                                ) {
+                                    sessions.handle_session_error(
+                                        &api::SessionId::new(id),
+                                        message.to_owned(),
+                                    );
+                                    cx.notify();
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    return;
+                }
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
@@ -15488,18 +15556,31 @@ impl HarnessShell {
         } else {
             leading_chrome_clearance(platform, window.is_fullscreen())
         };
-        let title: SharedString = snapshot
-            .rows
-            .iter()
-            .find_map(|node| match node {
-                BrowserTranscriptRow::Surface(row)
-                    if row.kind == "user" || row.kind == "steering" =>
-                {
-                    Some(SharedString::from(content_text(&row.content)))
-                }
-                _ => None,
-            })
-            .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"));
+        // Oracle `displayTitleOf`: the catalog row's durable title projection,
+        // then the project directory basename, then the raw id — never the
+        // first user message, which is transcript content, not chrome.
+        let title: SharedString = {
+            let runtime_state = self.runtime.read(cx);
+            let summary_title = runtime_state
+                .active_session_id
+                .as_ref()
+                .and_then(|id| {
+                    runtime_state
+                        .sessions
+                        .as_ref()
+                        .and_then(|sessions| sessions.list_snapshot().by_id.get(id).cloned())
+                })
+                .map(|summary| summary.display_title);
+            summary_title
+                .map(SharedString::from)
+                .or_else(|| {
+                    runtime_state
+                        .active_session_id
+                        .as_ref()
+                        .map(|id| SharedString::from(id.to_string()))
+                })
+                .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"))
+        };
         let header = div()
             .flex()
             .flex_none()
