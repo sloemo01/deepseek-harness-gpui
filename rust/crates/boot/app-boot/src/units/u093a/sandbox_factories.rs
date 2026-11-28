@@ -1297,6 +1297,18 @@ fn execution_error(error: impl std::fmt::Display, code: Option<&str>) -> Harness
     HarnessError::harness(error.to_string(), code.unwrap_or("SHELL_EXECUTION_FAILED"))
 }
 
+fn bash_execution_error(error: &BashSandboxError) -> HarnessError {
+    if matches!(error, BashSandboxError::SandboxUnavailable(_)) {
+        HarnessError::named(
+            "SandboxUnavailableError",
+            error.to_string(),
+            error.code().unwrap_or("SANDBOX_UNAVAILABLE"),
+        )
+    } else {
+        execution_error(error, error.code())
+    }
+}
+
 struct LiveApprovalSession {
     session: LiveSession,
 }
@@ -1493,8 +1505,13 @@ async fn execute_composed_shell(
         .map_err(|message| HarnessError::harness(message, "SANDBOX_INVALID_ROOT"))?;
     let requested_mode = args.get("sandbox_permissions").and_then(Value::as_str);
     let justification = args.get("justification").and_then(Value::as_str);
-    validate_escalation_args(requested_mode, justification).map_err(harness_from_sandbox_error)?;
     let mut policy = standing;
+    let bash_effective_mode_noop =
+        kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
+    if !bash_effective_mode_noop {
+        validate_escalation_args(requested_mode, justification)
+            .map_err(harness_from_sandbox_error)?;
+    }
     if let Some(requested) = requested_mode {
         let requested_mode = SandboxMode::from_str(requested).map_err(|_| {
             harness_from_sandbox_error(dsh_sandbox_sandbox::units::u110b::SandboxEscalationError::new(
@@ -1590,15 +1607,15 @@ async fn execute_composed_shell(
             };
             let spec = executor
                 .resolve(request)
-                .map_err(|error| execution_error(&error, error.code()))?;
+                .map_err(|error| bash_execution_error(&error))?;
             let execution = executor
                 .execute(spec)
                 .await
-                .map_err(|error| execution_error(&error, error.code()))?;
+                .map_err(|error| bash_execution_error(&error))?;
             let result = execution
                 .result()
                 .await
-                .map_err(|error| execution_error(&error, error.code()))?;
+                .map_err(|error| bash_execution_error(&error))?;
             Ok(NormalizedShellResult::from_bash(cwd, result))
         }
         (ShellToolKind::Pwsh, ComposedShell::Pwsh(executor)) => {
