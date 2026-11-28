@@ -29,7 +29,7 @@ use dsh_fs_fs::{EntryKind as FsEntryKind, FileSystem, FsTarget, WriteIntent};
 use dsh_fs_fs_local::LocalFileSystem;
 use dsh_host_open_in_app::units::u007b::{
     OpenInAppInternals, OpenInAppLaunch, OpenInAppLaunchOutcome, OpenInAppResolvedLaunch,
-    open_in_app_catalog, open_resolved_in_app, resolve_locator,
+    open_in_app_catalog, open_resolved_in_app, read_windows_registry_view, resolve_locator,
 };
 use dsh_workspace_workspace::units::u036b::fully_qualified_workspace_path_on_host;
 
@@ -554,36 +554,39 @@ impl WorkspaceBackend {
 
 async fn resolve_catalog_app(app_id: &str) -> Option<OpenInAppResolvedLaunch> {
     let internals = OpenInAppInternals::default();
+    if internals.ssh {
+        return None;
+    }
     let catalog = open_in_app_catalog();
     let app = catalog.iter().find(|app| app.id == app_id)?;
     let spec = app.platforms.get(&internals.platform)?;
-    let mut launches = Vec::new();
+    let (app_paths, install_records) = read_windows_registry_view(&internals).await;
     for locator in &spec.locators {
-        if let Some(launch) = resolve_locator(locator, &internals, &HashMap::new(), &[]).await {
-            launches.push(launch);
+        if let Some(resolved) =
+            resolve_locator(locator, &internals, &app_paths, &install_records).await
+        {
+            return Some(resolved);
         }
     }
-    let launch = launches.first()?.clone();
-    let fallback_launch = launches.get(1).cloned();
-    Some(OpenInAppResolvedLaunch {
-        launch,
-        fallback_launch,
-        icon: None,
-    })
+    None
 }
 
 /// Application ids whose catalog locators resolve to verified launch artifacts
 /// on this host, in catalog order.
 pub async fn available_open_apps() -> Vec<String> {
     let internals = OpenInAppInternals::default();
+    if internals.ssh {
+        return Vec::new();
+    }
     let mut out = Vec::new();
+    let (app_paths, install_records) = read_windows_registry_view(&internals).await;
     for app in open_in_app_catalog() {
         let Some(spec) = app.platforms.get(&internals.platform) else {
             continue;
         };
         let mut resolved = false;
         for locator in &spec.locators {
-            if resolve_locator(locator, &internals, &HashMap::new(), &[])
+            if resolve_locator(locator, &internals, &app_paths, &install_records)
                 .await
                 .is_some()
             {
