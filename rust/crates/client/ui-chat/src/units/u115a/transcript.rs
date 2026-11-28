@@ -4,12 +4,18 @@
 //! markdown, step-process groups (consecutive tool/context work between
 //! assistant prose), retry/max-token notices, and turn errors.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use dsh_client_ui_conversation::units::u117a::assembler::ConversationSnapshot;
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,
+};
+use dsh_client_ui_tool::units::u127a::{
+    RunningPhase, RunningToolCall, ToolArgs as NativeToolArgs,
+    ToolCallBlock as NativeToolCallBlock, ToolCallHead, ToolContentBlock,
+    ToolError as NativeToolError, ToolResultNode as NativeToolResultNode, ToolRowActions,
+    assemble_tool_row, tool_row as render_native_tool_row,
 };
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{App, Window};
@@ -25,6 +31,7 @@ use super::compaction_preview::{CompactionInteractionState, render_compaction_it
 use super::format::RunDurationPart;
 use super::l10n::t;
 use super::locale::t as locale_t;
+use super::markdown_view::markdown_document;
 use super::model::{
     AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, TurnTailChatData,
 };
@@ -78,6 +85,7 @@ pub enum Row {
         result_text: String,
         is_error: bool,
         metadata: Option<String>,
+        call: BrowserToolCall,
     },
     Compaction {
         seq: u64,
@@ -435,6 +443,7 @@ fn push_browser_tool(rows: &mut impl FnMut(Row), call: &BrowserToolCall, depth: 
         result_text,
         is_error: call.is_error,
         metadata,
+        call: call.clone(),
     });
     for child in &call.sub_calls {
         push_browser_tool(rows, child, depth + 1);
@@ -1144,6 +1153,73 @@ pub fn retain_rows_tail_within(rows: &mut Vec<Row>, max_items: usize, max_bytes:
     }
 }
 
+/// Convert the lossless browser payload back into the ui-tool row slice used by
+/// the oracle-derived native assembler.
+fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
+    let sub_calls = call
+        .sub_calls
+        .iter()
+        .map(browser_native_tool_block)
+        .collect();
+    if call.phase == "result" {
+        let error = call.error.as_ref().map(|error| {
+            let mut extra = BTreeMap::new();
+            if let Some(reason) = &error.reason {
+                extra.insert(
+                    "reason".to_string(),
+                    serde_json::Value::String(reason.clone()),
+                );
+            }
+            NativeToolError {
+                name: error.name.clone(),
+                code: error.code.clone(),
+                extra,
+            }
+        });
+        NativeToolCallBlock::Result(NativeToolResultNode {
+            kind: "tool-result".to_string(),
+            seq: call.result_seq.unwrap_or_default() as i64,
+            time: call.result_time.unwrap_or(call.time) as i64,
+            call_id: call.call_id.clone(),
+            parent_call_id: call.parent_call_id.clone(),
+            name: call.name.clone(),
+            args: NativeToolArgs::from_text(call.args_raw.clone()),
+            call: call.call.as_ref().map(|head| ToolCallHead {
+                name: head.name.clone(),
+                args_raw: head.args_raw.clone(),
+            }),
+            call_time: call.call_time.map(|time| time as i64),
+            content: call
+                .result_content
+                .iter()
+                .filter_map(ToolContentBlock::from_value)
+                .collect(),
+            is_error: call.is_error,
+            error,
+            meta: call.meta.clone(),
+            sub_calls,
+        })
+    } else {
+        NativeToolCallBlock::Running(RunningToolCall {
+            phase: if call.phase == "preparing" {
+                RunningPhase::Preparing
+            } else {
+                RunningPhase::Start
+            },
+            call_id: call.call_id.clone(),
+            parent_call_id: call.parent_call_id.clone(),
+            name: call.name.clone(),
+            args: if call.phase == "start" {
+                NativeToolArgs::from_text(call.args_raw.clone())
+            } else {
+                NativeToolArgs::streaming(call.args_raw.clone())
+            },
+            args_raw: (call.phase == "start").then(|| call.args_raw.clone()),
+            sub_calls,
+        })
+    }
+}
+
 /// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
 /// Interactive turn tails require the shell-owned interaction state.
 pub fn render_row(
@@ -1197,7 +1273,7 @@ pub fn render_row(
             .flex_col()
             .gap(px(4.))
             .text_color(c.alias_label_primary)
-            .child(text.clone())
+            .child(markdown_document(text, None, cx))
             .children(metadata.iter().map(|metadata| {
                 div()
                     .text_size(px(11.))
@@ -1216,34 +1292,24 @@ pub fn render_row(
             .child(running.clone().unwrap_or_else(|| title.clone()))
             .into_any_element(),
         Row::Tool {
-            name,
-            phase,
-            depth,
-            args_raw,
-            result_text,
-            is_error,
-            metadata,
-            ..
+            name, depth, call, ..
         } => {
-            let mut lines = vec![format!("{} · {}", phase, name)];
-            if !args_raw.is_empty() {
-                lines.push(format!("args: {args_raw}"));
-            }
-            if !result_text.is_empty() {
-                lines.push(result_text.clone());
-            }
-            if let Some(metadata) = metadata {
-                lines.push(metadata.clone());
-            }
+            let locale = render_locale(cx);
+            let catalog = dsh_client_ui_core::locale::MessageCatalog::new(locale);
+            let translate = |key: &str, args: &[(&str, String)]| {
+                let refs = args
+                    .iter()
+                    .map(|(name, value)| (*name, value.as_str()))
+                    .collect::<Vec<_>>();
+                catalog.text_with("conversation", key, &refs)
+            };
+            let block = browser_native_tool_block(call);
+            let model =
+                assemble_tool_row(&block, name, None, None, locale.code(), false, &translate);
+            let actions = ToolRowActions::default();
             div()
                 .pl(px((*depth as f32) * 16.))
-                .text_size(px(13.))
-                .text_color(if *is_error {
-                    c.alias_state_warn_primary
-                } else {
-                    c.alias_label_secondary
-                })
-                .child(lines.join("\n"))
+                .child(render_native_tool_row(&model, &actions, &translate, cx))
                 .into_any_element()
         }
         Row::Command {
@@ -1344,6 +1410,99 @@ mod tests {
             }),
             has_later_chat_node: false,
         }
+    }
+
+    fn browser_result_call(
+        head: Option<crate::browser::BrowserToolCallSummary>,
+        call_time: Option<f64>,
+        args_raw: &str,
+    ) -> BrowserToolCall {
+        BrowserToolCall {
+            call_id: "call".into(),
+            parent_call_id: None,
+            name: "read".into(),
+            turn: 1,
+            step: 1,
+            time: 30.0,
+            phase: "result".into(),
+            args_raw: args_raw.into(),
+            call: head,
+            call_time,
+            result_seq: Some(3.0),
+            result_time: Some(30.0),
+            result_content: Vec::new(),
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: Vec::new(),
+        }
+    }
+
+    fn browser_running_call(phase: &str, args_raw: &str) -> BrowserToolCall {
+        BrowserToolCall {
+            call_id: "call".into(),
+            parent_call_id: None,
+            name: "read".into(),
+            turn: 1,
+            step: 1,
+            time: 10.0,
+            phase: phase.into(),
+            args_raw: args_raw.into(),
+            call: None,
+            call_time: None,
+            result_seq: None,
+            result_time: None,
+            result_content: Vec::new(),
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn native_tool_conversion_preserves_argument_streaming_state() {
+        let preparing = browser_running_call("preparing", "{\"path\":\"a");
+        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&preparing) else {
+            panic!("expected native running call");
+        };
+        assert_eq!(running.args, NativeToolArgs::streaming("{\"path\":\"a"));
+
+        let started = browser_running_call("start", "{\"path\":\"a\"}");
+        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&started) else {
+            panic!("expected native running call");
+        };
+        assert_eq!(running.args, NativeToolArgs::from_text("{\"path\":\"a\"}"));
+    }
+
+    #[test]
+    fn native_tool_conversion_preserves_exact_call_edge_state() {
+        let missing = browser_result_call(None, None, "{\"path\":\"a\"}");
+        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&missing) else {
+            panic!("expected native result");
+        };
+        assert_eq!(result.call, None);
+        assert_eq!(result.call_time, None);
+
+        let paired = browser_result_call(
+            Some(crate::browser::BrowserToolCallSummary {
+                name: "read".into(),
+                args_raw: "{\"path\":\"a\"}".into(),
+            }),
+            Some(10.0),
+            "{\"path\":\"a\"}",
+        );
+        let NativeToolCallBlock::Result(result) = browser_native_tool_block(&paired) else {
+            panic!("expected native result");
+        };
+        assert_eq!(
+            result.call,
+            Some(ToolCallHead {
+                name: "read".into(),
+                args_raw: "{\"path\":\"a\"}".into(),
+            })
+        );
+        assert_eq!(result.call_time, Some(10));
     }
 
     #[test]

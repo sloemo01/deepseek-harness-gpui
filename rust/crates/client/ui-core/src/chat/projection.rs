@@ -635,6 +635,7 @@ pub fn process_activity(nodes: &[&ChatNode]) -> ProcessActivitySummary {
     let mut seen = HashSet::new();
     let mut running = None;
     let mut running_detail = String::new();
+    let mut running_time = None::<u64>;
     let mut preparing = false;
 
     fn increment(counts: &mut Vec<(ProcessActivity, u32)>, kind: ProcessActivity) {
@@ -651,6 +652,7 @@ pub fn process_activity(nodes: &[&ChatNode]) -> ProcessActivitySummary {
         seen: &mut HashSet<String>,
         running: &mut Option<ProcessActivity>,
         running_detail: &mut String,
+        running_time: &mut Option<u64>,
         preparing: &mut bool,
     ) {
         let id = match tool {
@@ -658,17 +660,42 @@ pub fn process_activity(nodes: &[&ChatNode]) -> ProcessActivitySummary {
             ToolCallBlock::Start(call) => call.head.call_id.clone(),
             ToolCallBlock::Result(result) => result.call_id.clone(),
         };
-        if seen.insert(id) {
-            let kind = process_activity_kind(tool.name());
-            if is_running_tool(tool) {
+        if !seen.insert(id) {
+            return;
+        }
+        let running_call = is_running_tool(tool);
+        let recorded_call_name = if running_call {
+            Some(tool.name())
+        } else if let ToolCallBlock::Result(result) = tool {
+            result.call.as_ref().map(|call| call.name.as_str())
+        } else {
+            None
+        };
+        if let Some(name) = recorded_call_name {
+            let kind = process_activity_kind(name);
+            let time = match tool {
+                ToolCallBlock::Preparing(call) => call.head.time,
+                ToolCallBlock::Start(call) => call.head.time,
+                ToolCallBlock::Result(result) => result.time,
+            };
+            if running_call && running_time.is_none_or(|current| time >= current) {
                 *running = Some(kind);
                 *running_detail = live_tool_detail(tool);
+                *running_time = Some(time);
                 *preparing = tool.is_preparing();
             }
             increment(counts, kind);
         }
         for child in tool.sub_calls() {
-            visit(child, counts, seen, running, running_detail, preparing);
+            visit(
+                child,
+                counts,
+                seen,
+                running,
+                running_detail,
+                running_time,
+                preparing,
+            );
         }
     }
 
@@ -680,6 +707,7 @@ pub fn process_activity(nodes: &[&ChatNode]) -> ProcessActivitySummary {
                 &mut seen,
                 &mut running,
                 &mut running_detail,
+                &mut running_time,
                 &mut preparing,
             );
         }
@@ -768,7 +796,8 @@ pub fn build_turn_groups(
             .filter_map(|member| nodes.get(&member.key))
             .collect();
         let activity = process_activity(&member_nodes);
-        let summary = if closed {
+        let effective_closed = closed || turn_closed;
+        let summary = if effective_closed {
             ProcessActivitySummary {
                 counts: activity.counts,
                 running: None,
@@ -789,7 +818,7 @@ pub fn build_turn_groups(
             members: std::mem::take(pending),
             data: ProcessGroupData {
                 turn,
-                closed: closed || turn_closed,
+                closed: effective_closed,
                 summary,
             },
         });
@@ -1106,6 +1135,92 @@ mod tests {
         let summary = process_activity(&rows);
         assert_eq!(summary.running, Some(ProcessActivity::Commands));
         assert_eq!(summary.running_detail, "cargo test --workspace");
+        assert_eq!(summary.counts[0].count, 1);
+    }
+
+    #[test]
+    fn process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees() {
+        let orphaned_result = ToolCallBlock::Result(ToolResultNode {
+            seq: 3,
+            time: 3,
+            call_id: "orphan".into(),
+            parent_call_id: None,
+            name: "read".into(),
+            args: ToolArgs::sealed("{}"),
+            call: None,
+            call_time: None,
+            content: vec![],
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: vec![ToolCallBlock::Result(ToolResultNode {
+                seq: 4,
+                time: 4,
+                call_id: "child".into(),
+                parent_call_id: Some("orphan".into()),
+                name: "bash".into(),
+                args: ToolArgs::sealed("{}"),
+                call: Some(ToolCallSummary {
+                    name: "bash".into(),
+                    args_raw: "{}".into(),
+                }),
+                call_time: Some(2),
+                content: vec![],
+                is_error: false,
+                error: None,
+                meta: None,
+                sub_calls: vec![],
+            })],
+        });
+        let row = node(
+            "tool",
+            2,
+            1,
+            ChatNodeData::ToolCall(ToolChatData {
+                root: orphaned_result,
+            }),
+        );
+        let rows = [&row];
+        let summary = process_activity(&rows);
+        assert_eq!(summary.counts.len(), 1);
+        assert_eq!(summary.counts[0].kind, ProcessActivity::Commands);
+        assert_eq!(summary.counts[0].count, 1);
+
+        let duplicated = ToolCallBlock::Start(StartedToolCall {
+            head: ToolCallHead {
+                call_id: "orphan".into(),
+                parent_call_id: None,
+                name: "read".into(),
+                turn: 1,
+                step: 1,
+                time: 1,
+                sub_calls: vec![ToolCallBlock::Start(StartedToolCall {
+                    head: ToolCallHead {
+                        call_id: "nested-duplicate-evidence".into(),
+                        parent_call_id: Some("orphan".into()),
+                        name: "bash".into(),
+                        turn: 1,
+                        step: 1,
+                        time: 2,
+                        sub_calls: vec![],
+                        args: ToolArgs::sealed("{}"),
+                    },
+                    args_raw: "{}".into(),
+                })],
+                args: ToolArgs::sealed("{}"),
+            },
+            args_raw: "{}".into(),
+        });
+        let first = node(
+            "first",
+            1,
+            1,
+            ChatNodeData::ToolCall(ToolChatData { root: duplicated }),
+        );
+        let rows = [&row, &first];
+        let summary = process_activity(&rows);
+        assert_eq!(summary.counts.len(), 1);
+        assert_eq!(summary.counts[0].kind, ProcessActivity::Commands);
         assert_eq!(summary.counts[0].count, 1);
     }
 
