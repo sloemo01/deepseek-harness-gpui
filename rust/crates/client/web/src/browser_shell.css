@@ -5925,3 +5925,27 @@ body {
 .dp-createInput { box-sizing: border-box; width: 100%; height: 44px; padding: 7px 14px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-lg); outline: none; background: transparent; font-size: 14px; line-height: 22px; color: var(--dsw-alias-label-primary); }
 .dp-createInput::placeholder { color: var(--dsw-alias-label-caption); }
 .dp-createActions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 24px 20px; }
+
+/* CSP-safe native layout adapters. The React oracle writes these few values
+   as inline styles; the Rust shell keeps the same geometry in the external
+   stylesheet because the product CSP forbids inline style execution. */
+.sd-dotSized { width: 10px; height: 10px; }
+.dsh-menuAnchor { position: relative; display: inline-flex; }
+.dsh-menuAnchorMin { min-width: 0; }
+.ap-menuAnchor { position: relative; }
+.dsh-menuPermission { bottom: 34px; top: auto; min-width: 260px; }
+.dsh-menuModel { right: 0; bottom: 34px; top: auto; width: 320px; max-height: 320px; overflow: auto; }
+.dsh-menuWorkspace { top: 30px; }
+.dsh-menuPreset { top: 30px; right: 0; left: auto; width: 300px; }
+.ms-searchInput { width: calc(100% - 8px); height: 32px; margin: 4px; }
+.ib-activityContents { display: contents; }
+.dsh-connection-bannerBottom { top: auto; bottom: 12px; }
+
+.af-frame { grid-template-columns: 280px minmax(0px, 1fr) minmax(0px, 0px); }
+.af-frame[data-sidebar-collapsed] { grid-template-columns: 56px minmax(0px, 1fr) minmax(0px, 0px); }
+.af-frame[data-sidebar-drawer] { grid-template-columns: 0px minmax(0px, 1fr) minmax(0px, 0px); }
+.af-frame[data-sidebar-drawer] .af-sidebarCol { width: 280px; }
+
+.cr-body { --dsh-conversation-column-width: calc(100vw - 280px); }
+.af-frame[data-sidebar-collapsed] .cr-body { --dsh-conversation-column-width: calc(100vw - 56px); }
+.af-frame[data-sidebar-drawer] .cr-body { --dsh-conversation-column-width: 100vw; }
