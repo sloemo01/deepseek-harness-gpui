@@ -10,6 +10,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true, features = ["js"] }
 async-trait = { workspace = true }
+dsh-client-connection-trust = { path = "../connection-trust" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 dsh-prelude = { path = "../../prelude" }

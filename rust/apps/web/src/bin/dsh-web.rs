@@ -13,10 +13,12 @@ use dsh_app_web::webhost::{
     WebHostConfig, WebHostState, init_tracing, load_web_assets, serve_until,
     validate_index_asset_links, validate_shell_html,
 };
+use dsh_bundle_web_app::units::u099c::parse_public_url;
 use dsh_host_authentication_token::units::u010c::{
     AuthenticationTokenRuntime, Config as AuthenticationConfig, CredentialProviderFacade,
     InMemoryCredentialProvider, ProcessOwner,
 };
+use dsh_host_webserver::units::u007c::TlsConfig as WebTlsConfig;
 
 /// Bounded shell HTML input consumed once during launcher validation.
 const MAX_INDEX_HTML_BYTES: u64 = 1024 * 1024;
@@ -48,8 +50,12 @@ Options:\n\
                                 (default: DSH_WEB_PORT or 3080)\n\
   --dist <directory>           browser dist directory containing index.html\n\
                                 (default: DSH_WEB_DIST or apps/web/dist)\n\
-  --trusted-host <authority>   additional Host authority accepted by the API\n\
+  --trusted-host <authority...>\n\
+                                additional Host authority accepted by the API\n\
                                 trust fence; repeatable\n\
+  --public-url <url>           advertise this HTTP(S) root; grants no trust\n\
+  --tls-cert <file>            PEM server certificate chain; requires --tls-key\n\
+  --tls-key <file>             unencrypted PEM private key; requires --tls-cert\n\
   -h, --help                   show this help\n\n\
 Build the browser dist first:\n\
   cargo run -p dsh-app-web --bin dsh-web-build\n\n\
@@ -61,6 +67,8 @@ struct LauncherOptions {
     port: u16,
     dist: PathBuf,
     trusted_hosts: Vec<String>,
+    public_url: Option<String>,
+    tls: Option<WebTlsConfig>,
 }
 
 fn workspace_root() -> PathBuf {
@@ -97,6 +105,9 @@ fn parse_args() -> Result<Option<LauncherOptions>, String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("dist"));
     let mut trusted_hosts = Vec::new();
+    let mut public_url = None;
+    let mut tls_cert = None;
+    let mut tls_key = None;
     let args = env::args().skip(1).collect::<Vec<_>>();
     let mut index = 0;
     while index < args.len() {
@@ -125,9 +136,39 @@ fn parse_args() -> Result<Option<LauncherOptions>, String> {
             }
             "--trusted-host" => {
                 index += 1;
-                trusted_hosts.push(
+                let start = index;
+                while index < args.len() && !args[index].starts_with('-') {
+                    trusted_hosts.push(args[index].clone());
+                    index += 1;
+                }
+                if start == index {
+                    return Err(
+                        "option '--trusted-host <authority...>' argument missing".to_owned()
+                    );
+                }
+                index -= 1;
+            }
+            "--public-url" => {
+                index += 1;
+                public_url = Some(
                     args.get(index)
-                        .ok_or("option '--trusted-host <authority>' argument missing")?
+                        .ok_or("option '--public-url <url>' argument missing")?
+                        .clone(),
+                );
+            }
+            "--tls-cert" => {
+                index += 1;
+                tls_cert = Some(
+                    args.get(index)
+                        .ok_or("option '--tls-cert <file>' argument missing")?
+                        .clone(),
+                );
+            }
+            "--tls-key" => {
+                index += 1;
+                tls_key = Some(
+                    args.get(index)
+                        .ok_or("option '--tls-key <file>' argument missing")?
                         .clone(),
                 );
             }
@@ -141,11 +182,25 @@ fn parse_args() -> Result<Option<LauncherOptions>, String> {
     if dist.is_relative() {
         dist = root.join(dist);
     }
+    let tls = match (tls_cert, tls_key) {
+        (Some(cert_file), Some(key_file)) => Some(WebTlsConfig {
+            cert_file,
+            key_file,
+        }),
+        (None, None) => None,
+        _ => return Err("--tls-cert and --tls-key must be supplied together".to_owned()),
+    };
+    let public_url = public_url
+        .as_deref()
+        .map(|value| parse_public_url(value, "--public-url").map(|url| url.href))
+        .transpose()?;
     Ok(Some(LauncherOptions {
         bind_host: parse_ip(&host_text)?,
         port: parse_port(&port_text)?,
         dist,
         trusted_hosts,
+        public_url,
+        tls,
     }))
 }
 
@@ -231,12 +286,10 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         bind: SocketAddr::new(options.bind_host, options.port),
         dist_index: Some(index.to_string_lossy().into_owned()),
         trusted_hosts: options.trusted_hosts,
+        tls: options.tls,
         ..WebHostConfig::default()
     };
-    // The launcher currently exposes plain HTTP only. Loopback is the default;
-    // concrete non-loopback binds remain possible for a trusted reverse-proxy
-    // deployment, while wildcard exposure is rejected above and in the host.
-    config.secure_cookies = false;
+    config.app.public_url = options.public_url.clone();
 
     let credentials = InMemoryCredentialProvider::default();
     let authentication = AuthenticationTokenRuntime::create(
@@ -255,6 +308,7 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .split_once('?')
         .map(|(_, query)| query)
         .ok_or_else(|| "authentication runtime did not produce a launch token".to_owned())?;
+    let tls_enabled = config.tls.is_some();
     let admission = AdmissionController::from_runtime(&config, authentication);
     let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher().await?;
     let gateway = Arc::new(TypertGatewayRuntime::new(
@@ -273,7 +327,11 @@ async fn run(options: LauncherOptions) -> Result<(), String> {
         .ready()
         .await
         .map_err(|_| "web host stopped before publishing readiness".to_owned())?;
-    println!("dsh web: http://{address}/?{query}");
+    let advertised = options.public_url.unwrap_or_else(|| {
+        let protocol = if tls_enabled { "https:" } else { "http:" };
+        format!("{protocol}//{address}/")
+    });
+    println!("dsh web: {advertised}?{query}");
     println!("dsh web: press Ctrl+C to stop");
     match server.await {
         Ok(Ok(())) => Ok(()),
