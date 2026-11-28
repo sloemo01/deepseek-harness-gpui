@@ -1,0 +1,63 @@
+{
+  "artifact": "wave12-final-index",
+  "generated_at": "2026-11-28T07:20:00Z",
+  "central": "867e8536befee7f0080d82e76d2a6dae7ccb0b0e",
+  "workflow": "wfr-b5c027128b1a4b20932f564a8b61de95",
+  "status": "complete; all production branches pushed; no PRs",
+  "production_branches": {
+    "converted-input-bar-exactness": {
+      "branch": "vm3rem12/converted-input-bar-exactness",
+      "head": "1abe03bc554ea5683616af2e2c780f8fac283c76",
+      "validation": "lane cargo check -p dsh-client-ui-conversation pass; file_intake 3/3; reference artwork 1/1"
+    },
+    "icon-runtime-rendering-parity": {
+      "branch": "vm3rem12/icon-runtime-rendering-parity",
+      "head": "c33cae2ac7f791c06f06ae499b3ccd92aa21d2f6",
+      "validation": "parent cargo check -p dsh-ui-prelude pass; 106 oracle glyphs / 212 symbols byte-exact; zero metadata/SVG mismatches"
+    },
+    "primitive-menu-tooltip-modal-parity": {
+      "branch": "vm3rem12/primitive-menu-tooltip-modal-parity",
+      "head": "cde22c247cde0730bad27e88aa43601118dad083",
+      "validation": "parent compile fix cde22c24; cargo check -p dsh-client-ui-primitives pass after fix; static oracle scan 10/10"
+    },
+    "session-blank-reuse-residual-rebase": {
+      "branch": "vm3rem12/session-blank-reuse-residual-rebase",
+      "head": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338",
+      "validation": "cargo test -p dsh-app-web backend::tests::create_ 8/8 pass independently by parent"
+    },
+    "thinking-tool-forward-rebase": {
+      "branch": "vm3rem12/thinking-tool-forward-rebase-867",
+      "head": "abf017d89b83624d2b635fde3301acae9e3a9e80",
+      "validation": "cargo check -p dsh-client-ui-chat pass; focused ui-core process activity test pass",
+      "note": "older vm3rem12/thinking-tool-forward-rebase push is superseded because the lane rebased after parent first pushed; use the -867 branch"
+    },
+    "stop-cancel-forward-rebase": {
+      "branch": "vm3rem12/stop-cancel-forward-rebase",
+      "head": "8e07466bcc0d888abd0df35c3d62596b4215d2b8",
+      "validation": "cargo check -p dsh-gpui pass"
+    }
+  },
+  "combined_validation": {
+    "branch": "devin/vm3-wave12-combined-validation-867",
+    "head": "dfe4ee7390a488f463c97e4f9140800f654fe38b",
+    "base": "867e8536befee7f0080d82e76d2a6dae7ccb0b0e",
+    "merge_scope": "all six wave-12 production branches; pairwise production-file overlap scan empty; all central merge probes clean",
+    "validation": {
+      "cargo check -p dsh-gpui": "PASS rc=0 in 46.88s on combined branch with CARGO_INCREMENTAL=0",
+      "cargo test -p dsh-client-ui-conversation file_intake --lib": "PASS 3/3",
+      "cargo test -p dsh-client-ui-core process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees --lib": "PASS 1/1"
+    },
+    "not_central_integration": "validation-only integration candidate; orchestrator owns central integration"
+  },
+  "residual_parity_targets": [
+    "reasoning disclosure rows are flat/plain rather than oracle disclosures",
+    "browser transcript does not reconstruct oracle process groups",
+    "native tool rows lack working disclosure/file/url/panel actions and cwd/home context",
+    "paused/disconnected clock remains unresolved",
+    "markdown links in flat browser assistant rows do not activate",
+    "MenuSurface keyframe/backing compositing incomplete",
+    "host accessibility/ARIA and browser-only facts remain adapter gaps",
+    "direct gpui::svg icon consumers bypass size-qualified non-scaling-stroke correction",
+    "input-bar send/spinner exact inline SVG residual remains documented in converted-input evidence"
+  ]
+}

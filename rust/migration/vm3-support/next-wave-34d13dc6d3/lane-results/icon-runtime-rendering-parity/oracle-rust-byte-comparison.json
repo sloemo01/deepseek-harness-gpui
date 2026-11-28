@@ -1,0 +1,12 @@
+{
+  "oracleGlyphCount": 106,
+  "rustGlyphCount": 109,
+  "missingInRust": [],
+  "extraInRust": [
+    "compass-outline",
+    "sidebar-right-exit-fullscreen",
+    "sidebar-right-fullscreen"
+  ],
+  "metadataMismatches": [],
+  "svgMismatches": []
+}

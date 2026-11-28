@@ -1,0 +1,712 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 090525ad..d94aabc0 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -47,7 +47,7 @@ use dsh_core::session_header::{SessionHeader as CoreSessionHeader, find_inherite
+ use dsh_core_tools::units::u022a::ToolRegistry;
+ use dsh_session_session_persistence::{
+     SessionAccess, SessionHandle, SessionPersistence, SessionPersistenceCreateOptions,
+-    SessionPersistenceRuntime,
++    SessionPersistenceError, SessionPersistenceRuntime,
+ };
+ use dsh_session_session_persistence_jsonl::JsonlCompression;
+ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
+@@ -454,11 +454,18 @@ impl ProjectionSession for BackendProjectionSession {
+     }
+ }
+ 
++enum NamedSessionCreatePlan {
++    Reuse,
++    UseRequested,
++    MintNew,
++}
++
+ pub struct BrowserBackend {
+     workspace: WorkspaceRegistry,
+     persistence: JsonlSessionPersistence,
+     catalog: Arc<MemorySessionCatalog>,
+     handles: Mutex<HashMap<String, Arc<dyn SessionHandle>>>,
++    session_create_lock: Mutex<()>,
+     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+     session_events: broadcast::Sender<(String, SessionWireEvent)>,
+     control_events: broadcast::Sender<SessionControlFrame>,
+@@ -563,6 +570,7 @@ impl BrowserBackend {
+             persistence,
+             catalog,
+             handles: Mutex::new(HashMap::new()),
++            session_create_lock: Mutex::new(()),
+             workspace_events,
+             session_events,
+             control_events,
+@@ -686,6 +694,170 @@ impl BrowserBackend {
+         self.catalog.add_live(workspace_header(header));
+     }
+ 
++    async fn names_directory(recorded: Option<&str>, requested: &str) -> bool {
++        if recorded == Some(requested) {
++            return true;
++        }
++        let Some(recorded) = recorded else {
++            return false;
++        };
++        let Ok(recorded) = tokio::fs::canonicalize(recorded).await else {
++            return false;
++        };
++        let Ok(requested) = tokio::fs::canonicalize(requested).await else {
++            return false;
++        };
++        recorded == requested
++    }
++
++    /// Probe write ownership without retaining the probe. This backend cannot
++    /// retain a writer for a reused blank: prompt activation resumes through
++    /// SessionPersistenceRuntime and must become the sole writer.
++    async fn named_session_written_elsewhere(
++        &self,
++        session_id: &str,
++    ) -> Result<bool, RemoteFailure> {
++        if self.handles.lock().await.contains_key(session_id)
++            || AgentHostFacade::live_agent(&self.agent_host, session_id).is_some()
++        {
++            return Ok(false);
++        }
++        let id = CoreSessionId::from(session_id);
++        match self.persistence.open(&id, SessionAccess::Write).await {
++            Ok(handle) => {
++                handle
++                    .close()
++                    .await
++                    .map_err(|error| failure("session/unavailable", error.to_string()))?;
++                Ok(false)
++            }
++            Err(SessionPersistenceError::AlreadyOwned { .. }) => Ok(true),
++            Err(error) => Err(failure("session/unavailable", error.to_string())),
++        }
++    }
++
++    async fn named_session_create_plan(
++        &self,
++        session_id: &CoreSessionId,
++        cwd: &str,
++        workspace: Option<&dsh_workspace_workspace::units::u036b::Workspace>,
++    ) -> Result<NamedSessionCreatePlan, RemoteFailure> {
++        let id = session_id.as_str();
++        let stored = self
++            .persistence
++            .stat(session_id)
++            .await
++            .map_err(|error| failure("session/read-failed", error.to_string()))?;
++        if stored.is_none() {
++            return Ok(NamedSessionCreatePlan::UseRequested);
++        }
++        let (header, events) = self.read_session(id).await?;
++        if header.origin.is_some() {
++            let mut details = serde_json::Map::new();
++            details.insert(
++                "reason".to_owned(),
++                json!("use subagent delivery for this child session"),
++            );
++            return Err(RemoteFailure::with_details(
++                "session/agent-busy",
++                format!("session \"{id}\" is owned by subagent routing"),
++                details,
++            ));
++        }
++        if !Self::names_directory(header.cwd.as_deref(), cwd).await {
++            let mut details = serde_json::Map::new();
++            details.insert("sessionId".to_owned(), json!(id));
++            details.insert("requestedCwd".to_owned(), json!(cwd));
++            if let Some(existing) = &header.cwd {
++                details.insert("existingCwd".to_owned(), json!(existing));
++            }
++            let message = match &header.cwd {
++                Some(existing) => {
++                    format!("session \"{id}\" belongs to \"{existing}\", not \"{cwd}\"")
++                }
++                None => {
++                    format!("session \"{id}\" records no cwd and cannot be adopted for \"{cwd}\"")
++                }
++            };
++            return Err(RemoteFailure::with_details(
++                "session/conflict",
++                message,
++                details,
++            ));
++        }
++        let blank = if let Some(live) = AgentHostFacade::live_agent(&self.agent_host, id) {
++            AgentHostFacade::is_blank(&self.agent_host, &live)
++        } else {
++            !events.iter().any(|event| event.kind == "turn/start")
++        };
++        let workspace_member = workspace.is_none_or(|workspace| {
++            workspace
++                .session_ids()
++                .iter()
++                .any(|member| member.as_str() == id)
++        });
++        let archived = self
++            .workspace
++            .archived_session_ids()
++            .iter()
++            .any(|archived| archived.as_str() == id);
++        if !blank || !workspace_member || archived {
++            return Ok(NamedSessionCreatePlan::MintNew);
++        }
++        if self.named_session_written_elsewhere(id).await? {
++            return Ok(NamedSessionCreatePlan::MintNew);
++        }
++        Ok(NamedSessionCreatePlan::Reuse)
++    }
++
++    /// Apply the preset selection representable in this backend. There is no
++    /// preset roster here, so an omitted request leaves selection unset; an
++    /// explicit selection is durable before reuse and repetition is idempotent.
++    async fn apply_reused_agent_preset(
++        &self,
++        session_id: &str,
++        requested: Option<&str>,
++    ) -> Result<(), RemoteFailure> {
++        let Some(target) = requested else {
++            return Ok(());
++        };
++        if let Some(live) = AgentHostFacade::live_agent(&self.agent_host, session_id) {
++            let mut current = live.header().agent_preset;
++            for event in live.events() {
++                if event.event_type == "agent-preset/selected"
++                    && let Some(selected) = event.data.get("agentPreset").and_then(Value::as_str)
++                {
++                    current = Some(selected.to_owned());
++                }
++            }
++            if current.as_deref() == Some(target) {
++                return Ok(());
++            }
++            return live
++                .append_event("agent-preset/selected", json!({ "agentPreset": target }))
++                .await
++                .map_err(|error| failure("session/write-failed", error));
++        }
++        let (header, events) = self.read_session(session_id).await?;
++        let mut current = header.agent_preset.clone();
++        for event in &events {
++            if event.kind == "agent-preset/selected"
++                && let Some(selected) = event.data.get("agentPreset").and_then(Value::as_str)
++            {
++                current = Some(selected.to_owned());
++            }
++        }
++        if current.as_deref() == Some(target) {
++            return Ok(());
++        }
++        let item = event(
++            "agent-preset/selected",
++            events.len() as u64,
++            json!({ "agentPreset": target }),
++        )?;
++        self.append_events(session_id, vec![item]).await
++    }
++
+     async fn open_write_handle(
+         &self,
+         session_id: &str,
+@@ -1090,6 +1262,7 @@ impl BrowserBackend {
+                 "session.create accepts workspaceId or cwd, not both",
+             ));
+         }
++        let _create_guard = self.session_create_lock.lock().await;
+         let workspace = if let Some(workspace_id) = &request.workspace_id {
+             let id =
+                 dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id.as_str());
+@@ -1130,78 +1303,53 @@ impl BrowserBackend {
+             .as_ref()
+             .map(|id| CoreSessionId::from(id.as_str()))
+             .unwrap_or_default();
+-        let mut reused_blank = false;
+-        if let Some(requested_id) = &request.session_id {
+-            match self.read_session(requested_id.as_str()).await {
+-                Ok((existing_header, events)) => {
+-                    if existing_header.origin.is_some() {
+-                        return Err(failure(
+-                            "session/agent-busy",
+-                            format!("session \"{requested_id}\" is owned by subagent routing"),
+-                        ));
+-                    }
+-                    if existing_header.cwd.as_deref() != Some(cwd.as_str()) {
+-                        let message = match existing_header.cwd.as_deref() {
+-                            Some(existing) => format!(
+-                                "session \"{requested_id}\" belongs to \"{existing}\", not \"{cwd}\""
+-                            ),
+-                            None => format!(
+-                                "session \"{requested_id}\" records no cwd and cannot be adopted for \"{cwd}\""
+-                            ),
+-                        };
+-                        return Err(failure("session/conflict", message));
+-                    }
+-                    let workspace_reusable = !self
+-                        .workspace
+-                        .archived_session_ids()
+-                        .iter()
+-                        .any(|id| id.as_str() == requested_id.as_str())
+-                        && workspace.as_ref().is_none_or(|workspace| {
+-                            workspace
+-                                .session_ids()
+-                                .iter()
+-                                .any(|id| id.as_str() == requested_id.as_str())
+-                        });
+-                    let blank = !events.iter().any(|event| event.kind == "turn/start");
+-                    if workspace_reusable && blank {
+-                        reused_blank = true;
+-                    } else {
+-                        // The oracle never treats a non-reusable named Session as a
+-                        // persistence collision: New Session mints a fresh identity
+-                        // and leaves the named Session unchanged.
+-                        id = CoreSessionId::default();
+-                    }
++        if let Some(named) = &request.session_id {
++            let named_core = CoreSessionId::from(named.as_str());
++            match self
++                .named_session_create_plan(&named_core, &cwd, workspace.as_ref())
++                .await?
++            {
++                NamedSessionCreatePlan::Reuse => {
++                    self.apply_reused_agent_preset(named.as_str(), request.agent_preset.as_deref())
++                        .await?;
++                    return encode(SessionCreateValue {
++                        session_id: named.clone(),
++                        agent_preset: request.agent_preset.clone(),
++                    });
++                }
++                NamedSessionCreatePlan::UseRequested => {}
++                NamedSessionCreatePlan::MintNew => {
++                    // The oracle never treats a non-reusable named Session as a
++                    // persistence collision: New Session mints a fresh identity
++                    // and leaves the named Session unchanged.
++                    id = CoreSessionId::default();
+                 }
+-                Err(error) if error.code == "session/not-found" => {}
+-                Err(error) => return Err(error),
+             }
+         }
+ 
+-        if !reused_blank {
+-            let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+-            header.cwd = Some(cwd);
+-            header.agent_preset = request.agent_preset.clone();
+-            header
+-                .validate(Some(&id))
+-                .map_err(|error| bad_request(error.to_string()))?;
+-            let handle = self
+-                .persistence
+-                .create(header.clone(), SessionPersistenceCreateOptions::default())
+-                .await
+-                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+-            handle
+-                .flush()
+-                .await
+-                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+-            // Close the constructor write handle before returning. Agent activation
+-            // resumes the durable session through SessionPersistenceRuntime and must
+-            // be the sole writer while a turn is live.
+-            handle
+-                .close()
+-                .await
+-                .map_err(|error| failure("session/create-failed", error.to_string()))?;
+-            self.remember_stored_header(&header);
+-        }
++        let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
++        header.cwd = Some(cwd);
++        header.agent_preset = request.agent_preset.clone();
++        header
++            .validate(Some(&id))
++            .map_err(|error| bad_request(error.to_string()))?;
++        let handle = self
++            .persistence
++            .create(header.clone(), SessionPersistenceCreateOptions::default())
++            .await
++            .map_err(|error| failure("session/create-failed", error.to_string()))?;
++        handle
++            .flush()
++            .await
++            .map_err(|error| failure("session/create-failed", error.to_string()))?;
++        // Close the constructor write handle before returning. Agent activation
++        // resumes the durable session through SessionPersistenceRuntime and must
++        // be the sole writer while a turn is live.
++        handle
++            .close()
++            .await
++            .map_err(|error| failure("session/create-failed", error.to_string()))?;
++        self.remember_stored_header(&header);
+         if let Some(workspace) = &workspace {
+             workspace
+                 .attach_session(WorkspaceSessionId::from(id.as_str()))
+@@ -1839,4 +1987,370 @@ mod tests {
+         }
+         let _ = std::fs::remove_dir_all(root);
+     }
++
++    async fn workspace_for(
++        backend: &BrowserBackend,
++        root: &Path,
++        name: &str,
++    ) -> dsh_api_session_controller::units::u003::wire::WorkspaceId {
++        let path = root.join(name);
++        std::fs::create_dir_all(&path).expect("workspace directory");
++        let created = backend
++            .workspace_create(WorkspaceCreateRequest {
++                path: path.display().to_string(),
++            })
++            .await
++            .expect("create workspace");
++        created["workspace"]["workspaceId"]
++            .as_str()
++            .expect("workspace id")
++            .into()
++    }
++
++    fn create_in_workspace(
++        workspace_id: &dsh_api_session_controller::units::u003::wire::WorkspaceId,
++        session_id: &str,
++    ) -> SessionCreateRequest {
++        SessionCreateRequest {
++            workspace_id: Some(workspace_id.clone()),
++            cwd: None,
++            session_id: Some(session_id.into()),
++            agent_preset: None,
++        }
++    }
++
++    #[tokio::test]
++    async fn create_serializes_concurrent_explicit_creates_and_reuses_idempotently() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let workspace_id = workspace_for(&backend, &root, "workspace-a").await;
++        let request = create_in_workspace(&workspace_id, "race-blank");
++        let (left, right) = tokio::join!(
++            backend.session_create(request.clone()),
++            backend.session_create(request.clone()),
++        );
++        assert_eq!(
++            left.expect("left initial create")["sessionId"],
++            json!("race-blank")
++        );
++        assert_eq!(
++            right.expect("right initial create")["sessionId"],
++            json!("race-blank")
++        );
++        backend
++            .session_rename(SessionRenameRequest {
++                session_id: "race-blank".into(),
++                title: "draft title".into(),
++            })
++            .await
++            .expect("rename blank");
++
++        let (left, right) = tokio::join!(
++            backend.session_create(request.clone()),
++            backend.session_create(request),
++        );
++        assert_eq!(left.expect("left reuse")["sessionId"], json!("race-blank"));
++        assert_eq!(
++            right.expect("right reuse")["sessionId"],
++            json!("race-blank")
++        );
++        let (_header, events) = backend
++            .read_session("race-blank")
++            .await
++            .expect("read reused session");
++        assert_eq!(
++            events
++                .iter()
++                .map(|event| event.kind.as_str())
++                .collect::<Vec<_>>(),
++            vec!["session/title"],
++            "reuse preserves the existing log without creation noise"
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_reusing_a_blank_logs_only_requested_preset_changes() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let workspace_id = workspace_for(&backend, &root, "workspace-a").await;
++        let mut request = create_in_workspace(&workspace_id, "preset-blank");
++        backend
++            .session_create(request.clone())
++            .await
++            .expect("initial explicit create");
++        backend
++            .session_rename(SessionRenameRequest {
++                session_id: "preset-blank".into(),
++                title: "kept".into(),
++            })
++            .await
++            .expect("rename blank");
++        request.agent_preset = Some("ptc".into());
++        let reused = backend
++            .session_create(request.clone())
++            .await
++            .expect("preset reuse");
++        assert_eq!(reused["sessionId"], json!("preset-blank"));
++        assert_eq!(reused["agentPreset"], json!("ptc"));
++        backend
++            .session_create(request)
++            .await
++            .expect("same-preset reuse");
++        let (_header, events) = backend
++            .read_session("preset-blank")
++            .await
++            .expect("read preset session");
++        assert_eq!(
++            events
++                .iter()
++                .map(|event| event.kind.as_str())
++                .collect::<Vec<_>>(),
++            vec!["session/title", "agent-preset/selected"],
++            "existing events are preserved and a repeated selection is not duplicated"
++        );
++        assert_eq!(events[1].data["agentPreset"], json!("ptc"));
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_reuses_a_live_blank_and_applies_a_requested_preset_once() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let cwd = root.join("workspace-a");
++        std::fs::create_dir_all(&cwd).expect("workspace directory");
++        let request = SessionCreateRequest {
++            workspace_id: None,
++            cwd: Some(cwd.display().to_string()),
++            session_id: Some("live-blank".into()),
++            agent_preset: Some("ptc".into()),
++        };
++        backend
++            .session_create(SessionCreateRequest {
++                agent_preset: None,
++                ..request.clone()
++            })
++            .await
++            .expect("initial explicit create");
++        AgentHostFacade::resume_agent(
++            &backend.agent_host,
++            AgentCompositionRequest {
++                session_id: "live-blank".into(),
++                cwd: None,
++                seed_events: None,
++                parent_source: None,
++                inherited_event_count: None,
++                agent_preset: None,
++                model: backend.default_model.clone(),
++                is_seeded: false,
++            },
++        )
++        .await
++        .expect("resume live blank");
++
++        let reused = backend
++            .session_create(request.clone())
++            .await
++            .expect("live blank reuse");
++        assert_eq!(reused["sessionId"], json!("live-blank"));
++        backend
++            .session_create(request)
++            .await
++            .expect("idempotent live blank reuse");
++        let live = AgentHostFacade::live_agent(&backend.agent_host, "live-blank")
++            .expect("live blank remains live");
++        assert!(AgentHostFacade::is_blank(&backend.agent_host, &live));
++        assert_eq!(
++            live.events()
++                .iter()
++                .filter(|event| event.event_type == "agent-preset/selected")
++                .count(),
++            1,
++            "the explicit preset is appended once to the live blank"
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[cfg(unix)]
++    #[tokio::test]
++    async fn create_matches_a_recorded_symlink_cwd_to_the_same_directory() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let real = root.join("real");
++        let link = root.join("link");
++        std::fs::create_dir_all(&real).expect("real directory");
++        std::os::unix::fs::symlink(&real, &link).expect("directory symlink");
++        let id = CoreSessionId::from("symlink-blank");
++        let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
++        header.cwd = Some(link.display().to_string());
++        header.validate(Some(&id)).expect("valid header");
++        let handle = backend
++            .persistence
++            .create(header, SessionPersistenceCreateOptions::default())
++            .await
++            .expect("create symlink-cwd session");
++        handle.flush().await.expect("flush constructor");
++        handle.close().await.expect("close constructor");
++
++        let reused = backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(real.display().to_string()),
++                session_id: Some("symlink-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect("canonical directory equality reuses the blank");
++        assert_eq!(reused["sessionId"], json!("symlink-blank"));
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_rejects_a_named_session_in_a_different_directory_with_details() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let first = root.join("first");
++        let second = root.join("second");
++        std::fs::create_dir_all(&first).expect("first directory");
++        std::fs::create_dir_all(&second).expect("second directory");
++        backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(first.display().to_string()),
++                session_id: Some("directory-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect("create blank");
++        let error = backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(second.display().to_string()),
++                session_id: Some("directory-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect_err("different directory must conflict");
++        assert_eq!(error.code, "session/conflict");
++        assert_eq!(error.details["sessionId"], json!("directory-blank"));
++        assert_eq!(
++            error.details["requestedCwd"],
++            json!(
++                tokio::fs::canonicalize(&second)
++                    .await
++                    .expect("canonical second")
++                    .display()
++                    .to_string()
++            )
++        );
++        assert!(error.details["existingCwd"].is_string());
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_falls_back_while_another_writer_holds_the_named_blank() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let cwd = root.join("workspace-a");
++        std::fs::create_dir_all(&cwd).expect("workspace directory");
++        backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(cwd.display().to_string()),
++                session_id: Some("held-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect("create blank");
++        let writer = backend
++            .persistence
++            .open(&CoreSessionId::from("held-blank"), SessionAccess::Write)
++            .await
++            .expect("external writer");
++        let created = backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(cwd.display().to_string()),
++                session_id: Some("held-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect("writer fallback create");
++        assert_ne!(created["sessionId"], json!("held-blank"));
++        writer.close().await.expect("close external writer");
++        let (_header, events) = backend
++            .read_session("held-blank")
++            .await
++            .expect("read held session");
++        assert!(events.is_empty(), "the writer-held blank stays unchanged");
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_rejects_a_subagent_owned_named_session_with_exact_details() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let cwd = root.join("workspace-a");
++        std::fs::create_dir_all(&cwd).expect("workspace directory");
++        let canonical = tokio::fs::canonicalize(&cwd)
++            .await
++            .expect("canonical cwd")
++            .display()
++            .to_string();
++        let id = CoreSessionId::from("subagent-blank");
++        let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
++        header.cwd = Some(canonical);
++        header.origin = Some(dsh_core::session_header::SessionOrigin::Subagent);
++        let handle = backend
++            .persistence
++            .create(header, SessionPersistenceCreateOptions::default())
++            .await
++            .expect("create subagent session");
++        handle.flush().await.expect("flush constructor");
++        handle.close().await.expect("close constructor");
++        let error = backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(cwd.display().to_string()),
++                session_id: Some("subagent-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect_err("subagent-owned session must be busy");
++        assert_eq!(error.code, "session/agent-busy");
++        assert_eq!(
++            error.details["reason"],
++            json!("use subagent delivery for this child session")
++        );
++        let _ = std::fs::remove_dir_all(root);
++    }
++
++    #[tokio::test]
++    async fn create_falls_back_when_the_named_blank_is_not_in_the_workspace() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let workspace_path = root.join("workspace-a");
++        std::fs::create_dir_all(&workspace_path).expect("workspace directory");
++        backend
++            .session_create(SessionCreateRequest {
++                workspace_id: None,
++                cwd: Some(workspace_path.display().to_string()),
++                session_id: Some("stray-blank".into()),
++                agent_preset: None,
++            })
++            .await
++            .expect("create stray blank");
++        let workspace_id = workspace_for(&backend, &root, "workspace-a").await;
++        let stray = backend
++            .session_create(create_in_workspace(&workspace_id, "stray-blank"))
++            .await
++            .expect("stray fallback create");
++        assert_ne!(stray["sessionId"], json!("stray-blank"));
++        let (_header, events) = backend
++            .read_session("stray-blank")
++            .await
++            .expect("read stray session");
++        assert!(events.is_empty(), "the non-member blank stays unchanged");
++        let _ = std::fs::remove_dir_all(root);
++    }
+ }

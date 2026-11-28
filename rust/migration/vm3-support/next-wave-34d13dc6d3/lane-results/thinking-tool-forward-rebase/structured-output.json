@@ -1,0 +1,20 @@
+{
+  "summary": "Rebased and ported wave-11 thinking/tool parity work from vm3rem11/thinking-tool-activity-row-parity onto current central 867e8536 (which includes requested base 34d13dc6d3 plus browser running-control/usage commits). Preserved central browser/CSP scopes without editing browser.rs, web shell, stats, or usage files. Reconciled native transcript conversion to consume exact optional BrowserToolCall.call/call_time, corrected preparing-vs-started argument lifecycle, kept markdown assistant rendering, native ui-tool reconstruction/rendering, latest-running activity, duplicate/missing-call counting, turn-closure normalization, and open-group thinking labels. Machine evidence is in /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-34d13dc6d3/lane-results/thinking-tool-forward-rebase/evidence.json.",
+  "status": "complete-local-validated",
+  "branch": "vm3rem12/thinking-tool-forward-rebase",
+  "commit": "abf017d89b83624d2b635fde3301acae9e3a9e80",
+  "worktree": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase",
+  "validation": [
+    "git rebase --onto 867e8536 cba52164: pass; five branch commits replayed cleanly and 867e8536 is an ancestor of HEAD",
+    "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo check -p dsh-client-ui-chat: pass on final HEAD abf017d8 (35.13s; pre-existing warnings only)",
+    "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo test -p dsh-client-ui-core process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees --lib: pass on final HEAD abf017d8 (1 passed, 0 failed)",
+    "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs && git diff --check 867e8536..HEAD: pass",
+    "python3 -m json.tool evidence.json: pass",
+    "git status --porcelain=v1: clean worktree"
+  ],
+  "blockers": [
+    "No screenshot captured: launching the GPUI app would require broad application compilation/linking, disallowed on the shared VM; screenshot-blocking evidence is recorded in evidence.json.",
+    "Focused ui-chat native_tool_conversion test compilation was started but deliberately killed after it began compiling broad uncached dependency crates; it is explicitly not counted as validation. The two new focused unit tests remain for parent-controlled validation.",
+    "Remaining product residuals recorded in evidence.json: reasoning disclosure rows, browser transcript process-group use, tool disclosure/file/url/panel actions and cwd/home context, paused disconnected clock, and inactive markdown links in flat browser assistant rows."
+  ]
+}

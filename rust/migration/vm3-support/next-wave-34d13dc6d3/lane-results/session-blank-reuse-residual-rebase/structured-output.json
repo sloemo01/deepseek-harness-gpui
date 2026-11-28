@@ -1,0 +1,15 @@
+{
+  "summary": "Rebased and manually ported the validated wave-11 blank-session reuse residuals onto central cba52164 in rust/apps/web/src/backend.rs. The branch preserves central running-state and cancellation wiring while adding canonical/symlink cwd equality, serialized explicit creates, external writer fallback, exact structured conflict details, live blank handling, explicit preset application with idempotent agent-preset/selected events, and eight regression tests. Machine evidence is in lane-result.json; exact diff is central-cba52164-vs-branch.diff. No push or PR was performed by this lane.",
+  "status": "completed-local-validated",
+  "branch": "vm3rem12/session-blank-reuse-residual-rebase",
+  "commit": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338",
+  "validation": [
+    "PASS: CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh11-session-target cargo test -p dsh-app-web backend::tests::create_ -- --nocapture (8 passed, 0 failed, 64 filtered); independently confirmed by parent on 97e7c9c7",
+    "PASS: rustfmt --edition 2024 --check rust/apps/web/src/backend.rs",
+    "PASS: git diff --check cba52164..HEAD",
+    "PASS: python3 -m json.tool lane-result.json",
+    "Verified central cba52164 running wiring remains at rust/apps/web/src/backend.rs:1237-1241 and cancellation semantics at rust/apps/web/src/backend.rs:1461-1473"
+  ],
+  "blockers": [],
+  "worktree": "/Users/devin/dsh12-lane-session-blank-reuse-residual-rebase"
+}

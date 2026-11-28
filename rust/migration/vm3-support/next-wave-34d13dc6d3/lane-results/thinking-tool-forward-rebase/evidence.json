@@ -1,0 +1,200 @@
+{
+  "lane": "thinking-tool-forward-rebase",
+  "status": "complete-local",
+  "branch": "vm3rem12/thinking-tool-forward-rebase",
+  "worktree": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase",
+  "base": {
+    "requested_original": "34d13dc6d34cbdcc6b9eb6e5599cdebf7cb2e48e",
+    "advanced_current": "867e8536",
+    "advanced_current_subject": "Document browser turn control progress",
+    "merge_validation": "clean rebase forward; 867e8536 is an ancestor of HEAD and cba52164..867e8536 only changed README.md"
+  },
+  "head": {
+    "hash": "abf017d89b83624d2b635fde3301acae9e3a9e80",
+    "subject": "Match native tool argument lifecycle"
+  },
+  "source_branch": {
+    "name": "vm3rem11/thinking-tool-activity-row-parity",
+    "original_tip": "4e66d75e",
+    "local_branch_note": "the local vm3rem11 branch ref was restored to origin/vm3rem11/thinking-tool-activity-row-parity after the initial rebase command updated it; assigned vm3rem12 branch owns the ported result"
+  },
+  "commits_on_branch": [
+    {
+      "hash": "30176394",
+      "subject": "Fix thinking and tool row transcript parity",
+      "ported_from": "3fa9925a"
+    },
+    {
+      "hash": "0b3e934b",
+      "subject": "Fix native tool transcript compile regression",
+      "ported_from": "0d79487c"
+    },
+    {
+      "hash": "4c06b8d3",
+      "subject": "Lock native tool transcript dependency",
+      "ported_from": "4e66d75e"
+    },
+    {
+      "hash": "631ee759",
+      "subject": "Preserve exact native tool call edge state",
+      "new_reconciliation": true
+    },
+    {
+      "hash": "abf017d8",
+      "subject": "Match native tool argument lifecycle",
+      "new_reconciliation": true
+    }
+  ],
+  "files_changed_vs_base": [
+    "rust/Cargo.lock",
+    "rust/crates/client/ui-chat/Cargo.toml",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+    "rust/crates/client/ui-core/src/chat/projection.rs"
+  ],
+  "central_scopes_preserved_not_duplicated": [
+    {
+      "scope": "BrowserToolCall exact optional call head and call_time",
+      "evidence": "rust/crates/client/ui-chat/src/browser.rs:333-339 declares call/call_time; rust/crates/client/ui-chat/src/browser.rs:1136-1140 copies the exact optional values. browser.rs is not changed by this branch."
+    },
+    {
+      "scope": "unnamed leading delta behavior",
+      "evidence": "rust/crates/client/ui-chat/src/browser.rs:760-766 skips an unnamed leading delta; rust/crates/client/ui-chat/src/browser.rs:1079-1083 publishes preparing args. browser.rs is not changed by this branch."
+    },
+    {
+      "scope": "browser shell stop/cancel, running turn controls, CSP-004 usage presentation, CSP-001 blank reuse",
+      "evidence": "branch diff does not touch rust/apps/web, rust/crates/client/web, browser.rs, stats_pills.rs, or u116b/usage.rs"
+    }
+  ],
+  "implemented_fixes": [
+    {
+      "fix": "Browser transcript assistant rows now render through the native Markdown document renderer instead of raw text",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "1271-1277"
+    },
+    {
+      "fix": "Browser tool payloads are reconstructed into ui-tool ToolCallBlock values and rendered by the oracle-derived native assembler/row renderer",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "1156-1221 and 1294-1313"
+    },
+    {
+      "fix": "Result conversion consumes central's exact optional call head/call_time instead of inferring a call from nonempty argument text",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "1186-1191",
+      "regression_test": "native_tool_conversion_preserves_exact_call_edge_state at lines 1478-1506"
+    },
+    {
+      "fix": "Running conversion preserves oracle argument lifecycle: preparing calls use streaming partial arguments, started calls use settled from_text arguments",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "1212-1217",
+      "regression_test": "native_tool_conversion_preserves_argument_streaming_state at lines 1463-1476"
+    },
+    {
+      "fix": "Process activity counting skips windowless/missing result heads, skips duplicate call subtrees, and selects the latest running call",
+      "path": "rust/crates/client/ui-core/src/chat/projection.rs",
+      "lines": "633-725; regression test at 1141-1225"
+    },
+    {
+      "fix": "Turn closure is normalized into group closure so completed turns do not retain live running labels",
+      "path": "rust/crates/client/ui-core/src/chat/projection.rs",
+      "lines": "798-823"
+    },
+    {
+      "fix": "Open groups with no running tool use the thinking label/icon; closed groups use ranked completed activity",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+      "lines": "274-299 and 918-941"
+    },
+    {
+      "fix": "ui-chat declares and locks its new ui-tool dependency",
+      "path": "rust/crates/client/ui-chat/Cargo.toml",
+      "lines": "20; rust/Cargo.lock dsh-client-ui-chat dependency entry"
+    }
+  ],
+  "oracle_and_current_rust_evidence": [
+    {
+      "claim": "started tool arguments are settled from_text/settle values, while preparing arguments are streamed partial values",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/tool.ts:41-50 and 72-90",
+      "current_rust": "rust/crates/client/ui-chat/src/units/u120d/tool.rs:170-206 and 217-277"
+    },
+    {
+      "claim": "windowless results have null call and null callTime rather than an inferred call",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/tool.ts:100-112; /Users/devin/repos/deepseek-harness/packages/client/ui-chat/tests/chat-view.client.spec.tsx:1704-1713",
+      "current_rust": "rust/crates/client/ui-chat/src/units/u120d/tool.rs:330-357; rust/crates/client/ui-chat/src/browser.rs:1136-1140"
+    },
+    {
+      "claim": "process activity counts only running calls or results with paired call heads, deduplicates whole repeated call-id subtrees, and keeps the latest running call",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts:136-170",
+      "current_rust": "rust/crates/client/ui-core/src/chat/projection.rs:633-725"
+    },
+    {
+      "claim": "closed groups clear running state and turn-closed groups are closed",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:66-71 and 129-139",
+      "current_rust": "rust/crates/client/ui-core/src/chat/projection.rs:798-823"
+    },
+    {
+      "claim": "open groups default their live activity to thinking and use ranked activity only when closed",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx:104-115",
+      "current_rust": "rust/crates/client/ui-chat/src/units/u115a/view.rs:274-299 and 918-941"
+    }
+  ],
+  "validation": [
+    {
+      "command": "git rebase --onto 867e8536 cba52164",
+      "workdir": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase",
+      "result": "pass; replayed 5 commits cleanly onto 867e8536"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo check -p dsh-client-ui-chat",
+      "workdir": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase/rust",
+      "result": "pass on final HEAD abf017d8; Finished dev profile in 35.13s; existing warnings remain, including 19 dsh-client-ui-chat lib warnings"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo test -p dsh-client-ui-core process_activity_oracle_counting_rules_skip_missing_calls_and_duplicate_subtrees --lib",
+      "workdir": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase/rust",
+      "result": "pass on final HEAD abf017d8; 1 passed, 0 failed, 109 filtered out"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs && git diff --check 867e8536..HEAD",
+      "workdir": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase",
+      "result": "pass; static-checks-ok"
+    },
+    {
+      "command": "git status --short --branch && git merge-base --is-ancestor 867e8536 HEAD",
+      "workdir": "/Users/devin/dsh12-lane-thinking-tool-forward-rebase",
+      "result": "clean worktree; base_ancestor:0"
+    }
+  ],
+  "not_validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh11-session-target CARGO_INCREMENTAL=0 cargo test -p dsh-client-ui-chat native_tool_conversion --lib",
+      "result": "started but deliberately killed before completion because it began compiling broad uncached dependency crates and shared-lane instructions ordered finalization; not counted as a pass or failure"
+    }
+  ],
+  "screenshots": {
+    "captured": false,
+    "paths": [],
+    "blocking_evidence": "No GPUI screenshot was captured because launching the native app would require compiling/linking the broad GPUI application and shell dependencies. The lane explicitly disallowed broad builds on the shared VM; only focused cargo check/test validation was permitted. The one attempted focused ui-chat test compile already began compiling broad uncached dependency crates and was killed. Visual validation remains parent-controlled."
+  },
+  "remaining_residuals": [
+    {
+      "residual": "Reasoning disclosure rows are not oracle-parity interactive disclosures",
+      "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:510-515 emits flat Row::Reasoning and 1284-1288 renders it as plain text"
+    },
+    {
+      "residual": "Browser transcript does not reconstruct/use oracle process groups",
+      "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:491-493 states this path does not collapse tool calls into process summaries; BrowserTranscriptRow::Turn becomes a text notice at 529-535"
+    },
+    {
+      "residual": "Native tool rows have no working disclosure/file/url/panel actions and no session cwd/home context",
+      "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1307-1309 passes None cwd/home, expanded=false, and ToolRowActions::default()"
+    },
+    {
+      "residual": "Paused/disconnected clock behavior remains unresolved",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:11992 and 12118 still use chrono::Utc::now().timestamp_millis() directly for row/running-time state; disconnected state exists around rust/apps/dsh-gpui/src/main.rs:8721-8727 but no paused clock bridge was added in this lane"
+    },
+    {
+      "residual": "Markdown links in flat browser assistant rows are rendered without activation because render_row has no shell link handler",
+      "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1276 passes None to markdown_document"
+    }
+  ]
+}

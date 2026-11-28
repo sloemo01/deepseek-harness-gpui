@@ -1,0 +1,19 @@
+{
+  "summary": "Committed local ui-primitives oracle conversion residuals at ab49916f74e21256e3ff10fce02fea3ddf598338. Covered menu disabled/search/keyboard/scrolling metrics, submenu 200ms grace and horizontal page-fit measurement, exact modal selector/top-layer restore/dialog Tab fallback, tooltip Tab/reduced-motion/placement clamp/pinned scrolling, hovercard Escape/copy-height/reduced-motion behavior, and modal spacing/overflow/warning chrome. Evidence with oracle references is in evidence.json. Scope finalization was mandated before MenuSurface keyframe animation integration; remaining GPUI-exactness gaps are documented.",
+  "status": "completed-static-validation-partial-parity",
+  "branch": "vm3rem12/primitive-menu-tooltip-modal-parity",
+  "commit": "ab49916f74e21256e3ff10fce02fea3ddf598338",
+  "validation": [
+    "PASS: rustfmt --edition 2024 on all six edited files (syntax parsed/formatted)",
+    "PASS: git diff --check && rustfmt --edition 2024 --check <six edited files> -> STATIC_FORMAT_OK",
+    "PASS: python3 static oracle scan -> 10/10 checks for pointer grace, exact modal selector, width submenu measurement, tooltip clamp order, menu escape modifiers, explained-disabled walk, tooltip Tab behavior, 150ms tooltip motion, 100ms hover preview fade, modal overflow hidden",
+    "PASS: git status --short after commit -> clean worktree",
+    "NOT RUN: cargo check/build/test, explicitly forbidden by lane/user disk constraints; parent should run focused compile/tests when policy permits"
+  ],
+  "blockers": [
+    "No type-level compile validation available under the no-cargo constraint; rustfmt validation is syntax/static only.",
+    "No screenshots captured because active shell integration was out of scope, parent servers could not be restarted, and cargo builds were forbidden; screenshot-blocking evidence is recorded in evidence.json.",
+    "Exact GPUI gaps documented in evidence.json: ARIA/accessibility attributes, host-only browser facts (IME/touch/outside events/media queries/live DOM focus), CSS anchor positioning, MenuSurface keyframe/backing compositing, pointer-events:none equivalence, mixed-height maxVisibleRows measurement, and shell-owned portal/backdrop integration."
+  ],
+  "worktree": "/Users/devin/dsh12-lane-primitive-menu-tooltip-modal-parity"
+}

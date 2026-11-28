@@ -1,0 +1,114 @@
+{
+  "lane": "session-blank-reuse-residual-rebase",
+  "status": "completed-local-validated",
+  "branch": "vm3rem12/session-blank-reuse-residual-rebase",
+  "worktree": "/Users/devin/dsh12-lane-session-blank-reuse-residual-rebase",
+  "commit": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338",
+  "base": {
+    "initial_requested_central": "34d13dc6d34cbdcc6b9eb6e5599cdebf7cb2e48e",
+    "final_rebase_central": "cba52164dd8a9217709c249da60c78e86deeefc8",
+    "central_blank_reuse_commit": "bdff18ad",
+    "wave11_source_commit": "b385e8ce3cecbe376a28afdeba94c1bba0a9828a"
+  },
+  "artifacts": {
+    "central_vs_branch_diff": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-34d13dc6d3/lane-results/session-blank-reuse-residual-rebase/central-cba52164-vs-branch.diff",
+    "central34_vs_wave11_diff": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-34d13dc6d3/lane-results/session-blank-reuse-residual-rebase/central-vs-wave11.diff"
+  },
+  "oracle_evidence": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/README.md",
+      "lines": "52",
+      "finding": "Oracle contract requires blankness, directory equality including symlinked spellings, workspace placement, writer ownership fallback, live reuse, preset selection through agent-preset/selected, ordered same-id creates, session/conflict for wrong cwd, and session/agent-busy for subagent-owned sessions."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/agent.ts",
+      "lines": "108-113, 213-234, 321-380, 383-421, 454-466",
+      "finding": "TypeScript oracle exact behavior: subagent detail reason is 'use subagent delivery for this child session'; same-id creates serialize; wrong cwd and subagent checks precede reuse; non-reusable or writer-owned sessions mint replacements; live blanks reuse in place; symlinked request spellings name the recorded canonical directory."
+    }
+  ],
+  "current_rust_evidence": [
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/agent.rs",
+      "lines": "325-379, 497-665, 729-743, 811-836",
+      "finding": "Canonical Rust controller already models most oracle behavior, but rust/apps/web/src/backend.rs composes LiveAgentHost directly rather than this controller, so the browser backend still needed the narrow residuals."
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "lines": "915-921, 1104-1129",
+      "finding": "LiveAgentHost exposes live_agent, exact blankness, and canonical-path seams used where representable by the backend residual port."
+    }
+  ],
+  "central_vs_branch_differences": {
+    "files_changed": ["rust/apps/web/src/backend.rs"],
+    "diff_stat": "652 lines changed: 583 insertions, 69 deletions",
+    "central_behavior_preserved": [
+      "Existing basic named-blank reuse, workspace-member/archive exclusion, wrong-cwd rejection, subagent rejection, and minted fallback for started/non-reusable sessions remain in BrowserBackend::session_create.",
+      "Central cba52164 running-state wiring remains unchanged at rust/apps/web/src/backend.rs:1237-1241 (CommandAgentResolver live status is_some_and running).",
+      "Central cba52164 cancellation semantics remain unchanged at rust/apps/web/src/backend.rs:1461-1473 (missing live agent is session/not-found; cancel rejection is prompt rejected)."
+    ],
+    "wave11_regressions_not_ported": [
+      "Did not port wave-11's running:false regression.",
+      "Did not port wave-11's cancellation no-op regression.",
+      "Did not port wave-11's unrelated workspace/not-found message drift."
+    ],
+    "residuals_added": [
+      "Canonical/symlink directory equality through BrowserBackend::names_directory at rust/apps/web/src/backend.rs:697-710.",
+      "Serialized explicit creation through session_create_lock at rust/apps/web/src/backend.rs:468, 573, 1265.",
+      "External writer ownership probing/fallback through named_session_written_elsewhere at rust/apps/web/src/backend.rs:716-737.",
+      "Structured subagent and cwd conflict details through named_session_create_plan at rust/apps/web/src/backend.rs:739-811.",
+      "Live blank detection through AgentHostFacade::is_blank and explicit requested preset application/idempotent agent-preset/selected handling through apply_reused_agent_preset at rust/apps/web/src/backend.rs:788-791 and 816-859.",
+      "Regression coverage at rust/apps/web/src/backend.rs:2023-2373."
+    ],
+    "representability_notes": [
+      "The web backend has no agent preset roster or configured default, so omitted preset selection remains unset; only explicit requested presets are applied, matching the lane scope.",
+      "The backend does not activate/retain an agent during session.create; live blanks are detected when already live, while cold blank reuse remains durable-only as in central."
+    ]
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/web/src/backend.rs",
+      "workdir": "/Users/devin/dsh12-lane-session-blank-reuse-residual-rebase",
+      "result": "pass",
+      "commit": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338"
+    },
+    {
+      "command": "git diff --check cba52164..HEAD",
+      "workdir": "/Users/devin/dsh12-lane-session-blank-reuse-residual-rebase",
+      "result": "pass",
+      "commit": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh11-session-target cargo test -p dsh-app-web backend::tests::create_ -- --nocapture",
+      "workdir": "/Users/devin/dsh12-lane-session-blank-reuse-residual-rebase/rust",
+      "result": "pass: 8 passed, 0 failed, 64 filtered out",
+      "tests": [
+        "create_matches_a_recorded_symlink_cwd_to_the_same_directory",
+        "create_rejects_a_named_session_in_a_different_directory_with_details",
+        "create_rejects_a_subagent_owned_named_session_with_exact_details",
+        "create_reuses_a_live_blank_and_applies_a_requested_preset_once",
+        "create_falls_back_while_another_writer_holds_the_named_blank",
+        "create_serializes_concurrent_explicit_creates_and_reuses_idempotently",
+        "create_falls_back_when_the_named_blank_is_not_in_the_workspace",
+        "create_reusing_a_blank_logs_only_requested_preset_changes"
+      ],
+      "commit": "97e7c9c77d8fe9ea6ebd44a519828d928a4f0338",
+      "confirmation": "Also independently validated by parent on 97e7c9c7 with the same 8/8 result."
+    }
+  ],
+  "commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui worktree add /Users/devin/dsh12-lane-session-blank-reuse-residual-rebase -b vm3rem12/session-blank-reuse-residual-rebase 34d13dc6d3",
+    "git rebase cba52164",
+    "git commit -m \"Strengthen explicit blank session reuse\"",
+    "git reset --hard 97e7c9c77d8fe9ea6ebd44a519828d928a4f0338"
+  ],
+  "screenshots": {
+    "captured": false,
+    "blocking_evidence": "No browser/UI surface was changed; the only production file is the Rust backend composition rust/apps/web/src/backend.rs. Validation is backend unit behavior, so screenshots are not applicable."
+  },
+  "git_state": {
+    "push_performed_by_lane": false,
+    "pull_request_opened_by_lane": false,
+    "working_tree_clean": true,
+    "remote_observation": "origin/vm3rem12/session-blank-reuse-residual-rebase also resolves to 97e7c9c77d8fe9ea6ebd44a519828d928a4f0338 after parent-side validation/coordination; this lane did not run git push."
+  }
+}

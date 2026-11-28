@@ -1,0 +1,335 @@
+{
+  "lane": "icon-runtime-rendering-parity",
+  "generatedAtUnix": 1795877055,
+  "baseCommit": "34d13dc6d34cbdcc6b9eb6e5599cdebf7cb2e48e",
+  "validationBaselineCommit": "cba52164",
+  "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "worktree": "/Users/devin/dsh12-lane-icon-runtime-rendering-parity",
+  "commands": [
+    "/Users/devin/repos/deepseek-harness/node_modules/.bin/tsx -e <ICON_ARTWORK/ICON_SYMBOLS extraction>",
+    "python3 validate_icon_runtime_parity.py",
+    "rustfmt --edition 2024 rust/crates/ui-prelude/src/icons.rs rust/crates/ui-prelude/src/assets.rs",
+    "rustfmt --edition 2024 --check rust/crates/ui-prelude/src/icons.rs rust/crates/ui-prelude/src/assets.rs",
+    "git diff --check"
+  ],
+  "byteComparison": {
+    "oracleGlyphCount": 106,
+    "rustGlyphCount": 109,
+    "missingInRust": [],
+    "extraInRust": [
+      "compass-outline",
+      "sidebar-right-exit-fullscreen",
+      "sidebar-right-fullscreen"
+    ],
+    "metadataMismatches": [],
+    "svgMismatches": []
+  },
+  "selectedGlyphs": {
+    "send-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 14,
+      "aspect": null,
+      "oracleDefaultBox": [
+        14.0,
+        14
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 1,
+      "mediumVectorEffectCount": 1,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "stop-fill": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 0,
+      "mediumVectorEffectCount": 0,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "agent-preset-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 3,
+      "mediumVectorEffectCount": 3,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "apps-add-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 0,
+      "mediumVectorEffectCount": 0,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "apps-add-compact-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 0,
+      "mediumVectorEffectCount": 0,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "settings-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.5,
+        0.5,
+        15.0,
+        15.0
+      ],
+      "regularVectorEffectCount": 2,
+      "mediumVectorEffectCount": 2,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "panel-left-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 2,
+      "mediumVectorEffectCount": 2,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "plus-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 2,
+      "mediumVectorEffectCount": 2,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "loading-outline": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 16,
+      "aspect": null,
+      "oracleDefaultBox": [
+        16.0,
+        16
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        16.0,
+        16.0
+      ],
+      "regularVectorEffectCount": 1,
+      "mediumVectorEffectCount": 1,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    },
+    "tree-corner": {
+      "byteExactRegular": true,
+      "byteExactMedium": true,
+      "defaultHeight": 10,
+      "aspect": [
+        8,
+        10
+      ],
+      "oracleDefaultBox": [
+        8.0,
+        10
+      ],
+      "rustBoxFormulaSame": true,
+      "viewBox": [
+        0.0,
+        0.0,
+        9.0,
+        11.0
+      ],
+      "regularVectorEffectCount": 1,
+      "mediumVectorEffectCount": 1,
+      "regularRootStrokeWidth": "1",
+      "mediumRootStrokeWidth": "1.3",
+      "weightsByteIdentical": false
+    }
+  },
+  "nonScalingStrokeProbes": {
+    "plus-outline-regular@8x8": {
+      "expectedEffectiveCssPx": 1.0,
+      "insertedUserUnitStrokeWidth": "2",
+      "mirrorContainsExpectedWidth": true,
+      "unchangedAtNative16": true,
+      "fillOnlyUnaffectedProbe": true
+    },
+    "plus-outline-medium@32x32": {
+      "expectedEffectiveCssPx": 1.3,
+      "insertedUserUnitStrokeWidth": "0.65",
+      "mirrorContainsExpectedWidth": true,
+      "unchangedAtNative16": true,
+      "fillOnlyUnaffectedProbe": true
+    },
+    "send-outline-regular@14x14": {
+      "expectedEffectiveCssPx": 1.0,
+      "insertedUserUnitStrokeWidth": "1.142857",
+      "mirrorContainsExpectedWidth": true,
+      "unchangedAtNative16": true,
+      "fillOnlyUnaffectedProbe": true
+    },
+    "settings-outline-medium@32x32": {
+      "expectedEffectiveCssPx": 1.3,
+      "insertedUserUnitStrokeWidth": "0.609375",
+      "mirrorContainsExpectedWidth": true,
+      "unchangedAtNative16": null,
+      "fillOnlyUnaffectedProbe": true
+    },
+    "panel-left-outline-regular@12x12": {
+      "expectedEffectiveCssPx": 1.0,
+      "insertedUserUnitStrokeWidth": "1.333333",
+      "mirrorContainsExpectedWidth": true,
+      "unchangedAtNative16": true,
+      "fillOnlyUnaffectedProbe": true
+    }
+  },
+  "staticChecks": {
+    "reactSizingLine": "packages/client/ui-primitives/src/icons/index.tsx:21 width=(size*width)/height height=size data-icon aria-hidden use",
+    "rustBoxSizeLines": [
+      38
+    ],
+    "sizedAssetPathLines": [
+      91
+    ],
+    "adjustFunctionLines": [
+      186
+    ],
+    "paintPhaseCurrentColorLines": [
+      366
+    ],
+    "assetRewriteLines": [
+      147,
+      155
+    ],
+    "assetSizedParseLines": [
+      137
+    ],
+    "unitTestMarkersPresent": true,
+    "assetUnitTestMarkerPresent": true
+  },
+  "currentColorEvidence": {
+    "oracle": "artwork paints strokes/fills with currentColor; productIcon delegates through <use> at packages/client/ui-primitives/src/icons/index.tsx:21-23 and props.ts:5 says color rides currentColor",
+    "gpuiStockFinding": "gpui 0.2.2 src/elements/svg.rs:110 reads style.text.color only, so ancestor text color is not inherited by stock svg",
+    "fix": "rust/crates/ui-prelude/src/icons.rs ProductIconElement reads paint-phase window.text_style().color at line 366, after GPUI applies ancestor/local text-style refinements"
+  },
+  "accessibilityEvidence": {
+    "oracle": "all product icons are decorative aria-hidden=\"true\" at packages/client/ui-primitives/src/icons/index.tsx:21",
+    "rust": "GPUI 0.2.2 SVG paint emits a MonochromeSprite scene primitive and no DOM/text node; there is no aria-hidden DOM attribute equivalent in this native target",
+    "status": "native-decorative-nonsemantic; browser attribute not transferable"
+  },
+  "screenshotEvidence": {
+    "status": "blocked-by-shared-vm-constraint",
+    "reason": "cargo builds/checks and broad workspace compilation were explicitly forbidden; target caches were removed, so no runnable native shell screenshot could be produced in this lane"
+  },
+  "residualsOutsideLane": [
+    "Direct gpui::svg().path(icon_asset_path(...)) consumers outside ui-prelude do not get size-qualified non-scaling-stroke correction; they are active product layout files outside this lane scope.",
+    "The three Rust extra artwork entries (compass-outline, sidebar-right-fullscreen, sidebar-right-exit-fullscreen) correspond to oracle inline right-sidebar artwork rather than ICON_ARTWORK product symbols; changing their ownership/call sites would touch active sidebar layout outside this lane.",
+    "Theme replacement SVGs remain rasterized by GPUI as monochrome alpha masks; multicolor replacement parity requires a GPUI/color-image rendering seam beyond this focused lane."
+  ],
+  "laneCommit": "c33cae2ac7f791c06f06ae499b3ccd92aa21d2f6",
+  "commitCommand": "git add rust/crates/ui-prelude/src/icons.rs rust/crates/ui-prelude/src/assets.rs && git commit -m \"Preserve product icon color and stroke runtime behavior\"",
+  "postCommitStatus": "clean: ## vm3rem12/icon-runtime-rendering-parity"
+}

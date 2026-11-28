@@ -1,0 +1,20 @@
+{
+  "summary": "Implemented and locally committed exact oracle-derived native ui-conversation composer conversion fixes: document paste routing preserves the most recently focused composer; queue pending rows render inert edit/remove/steer actions, save enters busy before dispatch, panel/row styling uses oracle menu surface and separators; attachment wire contracts now match FileAttachmentRef/ImageAttachmentRef including dimensions/originalDimensions; command-menu trigger contract uses EditSelection rather than untyped JSON; session reference chips use exact ChatLines-equivalent queue-outline artwork. Detailed machine-readable evidence, oracle/Rust references, validation commands, and externally owned stop/escape residual evidence are in /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-34d13dc6d3/lane-results/converted-input-bar-exactness/evidence.json.",
+  "status": "completed-validated-with-documented-residuals",
+  "branch": "vm3rem12/converted-input-bar-exactness",
+  "commit": "1abe03bc554ea5683616af2e2c780f8fac283c76",
+  "validation": [
+    "rustfmt --edition 2024 on all four edited Rust files: pass",
+    "git diff --check: pass before commit",
+    "cd rust && cargo check -p dsh-client-ui-conversation: pass; only pre-existing unrelated warnings",
+    "cd rust && cargo test -p dsh-client-ui-conversation file_intake --lib: pass, 3 passed 0 failed",
+    "cd rust && cargo test -p dsh-client-ui-conversation reference_domains_use_exact_oracle_artwork --lib: pass, 1 passed 0 failed",
+    "python3 -m json.tool evidence.json: pass"
+  ],
+  "blockers": [
+    "No screenshot produced: lane forbids wiring apps/dsh-gpui/src/main.rs and browser client/web, and these edited units have no permitted running native shell integration in this worktree. Evidence JSON explicitly records screenshot-blocking reason.",
+    "Stop/escape/input_bar exact SVG and double-Escape residuals are externally owned by wave-11; they are recorded in evidence.json but intentionally not edited here.",
+    "Final no-expand directive stopped further workspace-trigger accessibility and command-menu overlay audit; those remain documented deferred residuals in evidence.json."
+  ],
+  "worktree": "/Users/devin/dsh12-lane-converted-input-bar-exactness"
+}

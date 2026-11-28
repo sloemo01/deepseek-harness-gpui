@@ -1,0 +1,14 @@
+{
+  "artifact": "wave12-parent-compile-validation",
+  "generated_at": "2026-11-28T07:20:00Z",
+  "icon-runtime-rendering-parity": {
+    "head": "c33cae2ac7f791c06f06ae499b3ccd92aa21d2f6",
+    "cargo check -p dsh-ui-prelude": "PASS rc=0"
+  },
+  "primitive-menu-tooltip-modal-parity": {
+    "head": "cde22c247cde0730bad27e88aa43601118dad083",
+    "parent_fix": "cde22c24 Fix primitive overlay compile integration",
+    "cargo check -p dsh-client-ui-primitives": "PASS rc=0 after parent compile fix",
+    "initial_failure": "ab49916f had three GPUI API integration errors: stateful scroll viewport, Icon margin, stateful click target"
+  }
+}

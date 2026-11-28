@@ -1,0 +1,112 @@
+{
+  "lane": "primitive-menu-tooltip-modal-parity",
+  "branch": "vm3rem12/primitive-menu-tooltip-modal-parity",
+  "worktree": "/Users/devin/dsh12-lane-primitive-menu-tooltip-modal-parity",
+  "base_commit": "cba52164dd8a9217709c249da60c78e86deeefc8",
+  "commit": "ab49916f74e21256e3ff10fce02fea3ddf598338",
+  "commit_subject": "Converge primitive menu and overlay semantics",
+  "status": "completed-static-partial-parity",
+  "files_changed": [
+    "rust/crates/client/ui-primitives/src/units/u129a/hover.rs",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+    "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+    "rust/crates/client/ui-primitives/src/units/u131b/overlays.rs",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+  ],
+  "oracle_references": {
+    "menu_keyboard": "packages/client/ui-primitives/src/Menu.tsx document listener; Menu.module.css:181-198 search/status, 204+ row metrics",
+    "disabled_reason": "packages/client/ui-primitives/src/MenuRow.tsx:45 and Menu.module.css:223,279",
+    "menu_surface_motion": "packages/client/ui-primitives/src/MenuSurface.tsx:8 and MenuSurface.module.css enter/dismiss/replace animations",
+    "tooltip": "packages/client/ui-primitives/src/tooltip-placement.ts clamp logic; Tooltip.module.css:25,60-66; Tooltip.tsx Escape/Tab listener",
+    "hovercard": "packages/client/ui-primitives/src/HoverCard.tsx:83,167,266,290 and HoverCard.module.css:116+",
+    "modal": "packages/client/ui-primitives/src/Modal.tsx:62-90; Modal.module.css:32-57,86-99,123+; useModalLayer.ts:8-11,77-86",
+    "submenu": "packages/client/ui-primitives/src/menu-submenu-position.ts:16; pointer-grace.ts:8"
+  },
+  "implemented_oracle_conversions": [
+    {
+      "area": "menu rows",
+      "rust": "u133a/menu.rs:417-453,493-498",
+      "detail": "regular/compact row metrics, dense row height plumbing, prominent card elevation/radius, disabled opacity/cursor, no hover for disabled rows, explained disabled rows focusable and included in keyboard walk"
+    },
+    {
+      "area": "menu scrolling/search",
+      "rust": "u133a/menu.rs:909-930",
+      "detail": "empty status uses oracle flex/row-height/13px/20px/secondary-label typography; maxVisibleRows now limits the scrolling row viewport rather than outer card"
+    },
+    {
+      "area": "menu keyboard",
+      "rust": "u133a/menu.rs:191-302,1050-1097",
+      "detail": "search input vs clear-button Home/End distinction, explained-disabled walk membership, Escape modifier/repeat guard, focused unit tests"
+    },
+    {
+      "area": "submenu",
+      "rust": "u130b/menu_modal.rs:45-78,288-300",
+      "detail": "pointer grace corrected 400ms to shared 200ms; page-mode measurement changed from height/capacity heuristic to exact horizontal side-fit geometry"
+    },
+    {
+      "area": "modal model",
+      "rust": "u130b/menu_modal.rs:110-251,302-319",
+      "detail": "exact modal selector, top-layer-only focus restoration, control-free dialog Tab fallback represented by ModalTabTarget::Dialog"
+    },
+    {
+      "area": "tooltip",
+      "rust": "u129b/tooltip.rs:527-530,671-679,721-740,808+",
+      "detail": "Tab dismisses without propagation stop, pinned-only scrollability, 150ms opacity entrance, reduced-motion opt-in, tiny-viewport clamp regression coverage"
+    },
+    {
+      "area": "tooltip duplicate placement",
+      "rust": "u131b/overlays.rs:95-99",
+      "detail": "fixed reversed clamp order so oversized bubbles stay at positive viewport margin"
+    },
+    {
+      "area": "hovercard",
+      "rust": "u129a/hover.rs:618-621,786-797,864-872,953-970",
+      "detail": "inline-vs-preview Escape propagation, measured copy-feedback height, reduced-motion closing behavior and 100ms preview fade"
+    },
+    {
+      "area": "modal presentation",
+      "rust": "u131a/render.rs:802-833,873+",
+      "detail": "dialog overflow hidden, warning title/items-start/icon top offset, description-aware body spacing"
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 <six edited files>",
+      "result": "pass: parsed and formatted all edited Rust files"
+    },
+    {
+      "command": "git diff --check && rustfmt --edition 2024 --check <six edited files>",
+      "result": "pass: STATIC_FORMAT_OK"
+    },
+    {
+      "command": "python3 static oracle token/assertion scan",
+      "result": "pass: 10/10 checks for grace, selector, submenu geometry, clamp order, escape modifiers, explained-disabled walk, Tab handling, tooltip 150ms motion, hover preview 100ms, modal overflow"
+    },
+    {
+      "command": "git status --short after commit",
+      "result": "pass: clean worktree"
+    },
+    {
+      "command": "cargo check/build/test",
+      "result": "not run; user explicitly forbade cargo builds/checks in this lane due shared disk constraints"
+    }
+  ],
+  "screenshot_evidence": {
+    "screenshots": [],
+    "blocking_evidence": "No browser/GPUI screenshot was captured. The lane was limited to shared ui-primitives, active shell integration was explicitly out of scope, parent servers could not be restarted, and cargo builds/checks were forbidden. Validation is static/oracle-reference based."
+  },
+  "not_exact_or_unimplemented_in_gpui": [
+    "ARIA roles/labels/describedby/keyshortcuts are host accessibility facts; GPUI elements in this crate do not expose the browser ARIA attribute pipeline, so semantic parity is represented through focusability and models but not actual accessibility attributes.",
+    "Browser composition/IME state, pointer modality, touch detection, outside pointer events, media-query reduced-motion autodetection, and layout measurement are host facts; APIs now accept supplied host facts where added but cannot derive them inside pure primitives.",
+    "CSS anchor-position fallback ordering and portal viewport geometry cannot be exact in current GPUI anchoring; existing simple absolute anchoring remains.",
+    "MenuSurface enter/dismiss/replace phase timing constants remain exported, but full keyframe-equivalent opacity interpolation/backing-window compositing was not completed before the mandated lane finalization.",
+    "Browser focus restoration compares live Elements and visibility; Rust model stores host focus handles/ids and requires adapter integration.",
+    "GPUI hit-test disablement is not equivalent to CSS pointer-events:none for unpinned tooltip/closing hover preview; structural ownership remains adapter-dependent.",
+    "Menu maxVisibleRows still uses row-height arithmetic rather than browser post-layout measurement of mixed separator/label heights; this is closer to oracle but not pixel-exact for heterogeneous rows.",
+    "Backdrop blur, CSS mask animation, body portal semantics, and document-level outside event capture need active shell integration outside this lane."
+  ],
+  "residual_risks": [
+    "No type-level compile validation was available under the no-cargo constraint; rustfmt proves syntax parsing but not type checking. Parent validation should run focused compile/tests when disk/target policy permits."
+  ]
+}

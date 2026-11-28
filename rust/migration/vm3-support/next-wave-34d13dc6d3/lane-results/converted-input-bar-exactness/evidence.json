@@ -1,0 +1,76 @@
+{
+  "lane": "converted-input-bar-exactness",
+  "rescope": "non-overlapping native ui-conversation composer conversion only; wave-11 owns stop/escape/input_bar/main.rs",
+  "branch": "vm3rem12/converted-input-bar-exactness",
+  "worktree": "/Users/devin/dsh12-lane-converted-input-bar-exactness",
+  "base": "34d13dc6d3",
+  "central_noted": "cba52164",
+  "commit": "1abe03bc554ea5683616af2e2c780f8fac283c76",
+  "generated_at": 1795876983,
+  "working_tree_status_after_commit": "",
+  "production_fixes": [
+    {
+      "surface": "document-level paste/file-intake routing",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/file-intake.ts: focused is assigned only when focusin lands inside a registered card; pasteTarget prefers focused accepting addressable target and falls back to main",
+      "rust": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:108",
+      "fix": "focus moving outside every composer no longer clears the most recently focused accepting composer; regression test at line 249"
+    },
+    {
+      "surface": "queue dock rows/actions",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/queue/QueueDock.tsx:325-383; QueueDock.module.css (.panel,.row + .row,.action:disabled)",
+      "rust": "rust/crates/client/ui-conversation/src/units/u125a/queue_view.rs:323,543-563,595,666-671",
+      "fix": "pending local echoes now render oracle edit/remove/steer controls inert instead of omitting them; save enters busy before dispatch; panel uses specific_menu translucency; rows after the first receive the 1px separator"
+    },
+    {
+      "surface": "durable attachment wire contracts and command-menu selection slot contract",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/attachment/attachment/src/types.ts: ImageAttachmentRef/FileAttachmentRef; /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/contract/slots.ts:635 and skeleton/InputBar.tsx:346-354",
+      "rust": "rust/crates/client/ui-conversation/src/units/u119a/slots.rs:107,148,953",
+      "fix": "file name is required; image width/height are required intrinsic dimensions; optional name and originalDimensions wire fields added; toggle_command_menu callback is typed as EditSelection instead of untyped JSON Value"
+    },
+    {
+      "surface": "inline atomic reference-chip artwork",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/ReferenceIcon.tsx: session=ChatLinesOutlineArtwork, file=BrowseOutlineArtwork, folder=FolderCloseArtwork",
+      "rust": "rust/crates/client/ui-conversation/src/units/u125b/chips.rs:54-61,108,150-166",
+      "fix": "session reference chips use queue-outline, whose generated geometry exactly matches oracle ChatLines; they no longer substitute new-chat-outline with its extra plus sign"
+    }
+  ],
+  "externally_owned_residuals": [
+    {
+      "owner": "wave-11 stop/escape lane",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:548-591",
+      "rust": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:758,765,768,783",
+      "residual": "independent and primary stop must be exact inline SVG rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor in a 16x16 viewBox, not stop-fill asset substitution; sending spinner must be exact 16x16 circle cx=8 cy=8 r=6 strokeOpacity=.35 strokeWidth=2 plus path M8 2a6 6 0 0 1 6 6 round cap, not generic loading-outline; send arrow must match the exact oracle path at InputBar.tsx:588-590 rather than generic send-outline if that generated glyph differs; primary state/tooltip/double-Escape semantics are also externally owned"
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs rust/crates/client/ui-conversation/src/units/u125a/queue_view.rs rust/crates/client/ui-conversation/src/units/u119a/slots.rs rust/crates/client/ui-conversation/src/units/u125b/chips.rs",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass before commit"
+    },
+    {
+      "command": "cd rust && cargo check -p dsh-client-ui-conversation",
+      "result": "pass; only pre-existing warnings in unrelated units"
+    },
+    {
+      "command": "cd rust && cargo test -p dsh-client-ui-conversation file_intake --lib",
+      "result": "pass: 3 passed, 0 failed"
+    },
+    {
+      "command": "cd rust && cargo test -p dsh-client-ui-conversation reference_domains_use_exact_oracle_artwork --lib",
+      "result": "pass: 1 passed, 0 failed"
+    }
+  ],
+  "screenshots": {
+    "status": "blocked/not produced",
+    "reason": "lane is explicitly prohibited from wiring apps/dsh-gpui/src/main.rs or browser client/web; the edited units are presentation/state conversion units without a permitted running native shell integration in this worktree. No visual screenshot claim is made."
+  },
+  "unaudited_or_deferred_surfaces": [
+    "command-menu visual overlay remains integration-owned beyond typed trigger contract",
+    "editor/keymap behavior was compared but no validated mismatch was changed in this lane",
+    "full workspace-trigger accessibility metadata remains residual because it requires host/editor adapter integration and was not safely implementable within the final no-expand directive"
+  ]
+}
