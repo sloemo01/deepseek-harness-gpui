@@ -1016,22 +1016,38 @@ function handleEval(params) {
 }
 
 function sanitizeJson(value) {
-  if (value === undefined) return null;
-  if (value === null || typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => sanitizeJson(item));
-  }
-  if (typeof value === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (typeof v === 'function') continue;
-      if (v !== undefined) out[k] = sanitizeJson(v);
+  // Service instances are cyclic object graphs (instance -> ctx -> registry ->
+  // instance). Cycles and non-serializable facades collapse to null rather
+  // than recursing, matching the oracle's lossless-JSON publication rule for
+  // values that cross the runtime boundary.
+  const seen = new WeakSet();
+  const sanitize = (input, depth) => {
+    if (input === undefined) return null;
+    if (input === null || typeof input === 'boolean' || typeof input === 'number' || typeof input === 'string') {
+      return input;
     }
-    return out;
-  }
-  return String(value);
+    if (typeof input === 'function') return null;
+    if (depth > 32) return null;
+    if (typeof input === 'object') {
+      if (seen.has(input)) return null;
+      seen.add(input);
+      try {
+        if (Array.isArray(input)) {
+          return input.map((item) => sanitize(item, depth + 1));
+        }
+        const out = {};
+        for (const [k, v] of Object.entries(input)) {
+          if (typeof v === 'function') continue;
+          if (v !== undefined) out[k] = sanitize(v, depth + 1);
+        }
+        return out;
+      } finally {
+        seen.delete(input);
+      }
+    }
+    return String(input);
+  };
+  return sanitize(value, 0);
 }
 
 function toBaseHref(baseUrl) {
@@ -1254,6 +1270,45 @@ async function handleActivate(params) {
       emitLifecycle(event, args);
       notifyHost(event, args);
     },
+    waterfall(event, ...args) {
+      // Mirrors vendor/cordis waterfall dispatch: listeners wrap the final
+      // continuation, either short-circuiting with a value or deferring
+      // through next().
+      const final = typeof args[args.length - 1] === 'function' ? args.pop() : () => undefined;
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      const run = (index) => {
+        if (index >= listeners.length) return final(...args);
+        return listeners[index](...args, () => run(index + 1));
+      };
+      return run(0);
+    },
+    async parallel(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      await Promise.all(listeners.map((listener) => listener(...args)));
+    },
+    async serial(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      for (const listener of listeners) {
+        await listener(...args);
+      }
+    },
+    async bail(event, ...args) {
+      const listeners = [...(lifecycleListeners.get(event) ?? [])];
+      for (const listener of listeners) {
+        const result = await listener(...args);
+        if (result !== undefined) return result;
+      }
+      return undefined;
+    },
+    reflect: {
+      // cordis Service-class constructors register through ctx.reflect.provide;
+      // the live instance (with methods) enters the shared worker registry
+      // exactly like a plain ctx.provide.
+      provide(key, instance) {
+        return pluginCtx.provide(key, instance);
+      },
+    },
+    root: undefined,
     logger: {
       debug: (...args) => activation.logs.push({ level: 'debug', message: formatLog(args) }),
       info: (...args) => activation.logs.push({ level: 'info', message: formatLog(args) }),
@@ -1262,18 +1317,49 @@ async function handleActivate(params) {
     },
   });
 
-  // Service property access (ctx.tools, ctx.fs, ...) resolves through the
-  // shared worker registry first, matching cordis proxy semantics.
+  // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
+  // worker registry before the activation's static scope copies: a service
+  // provided live inside the worker must never be shadowed by the sanitized
+  // JSON projection of the same service republished through the native scope.
+  const ctxMethodNames = new Set([
+    'provide', 'effect', 'inject', 'on', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root',
+    'get', 'ctx', 'dshHomePath', 'dshPath',
+  ]);
   const proxiedCtx = new Proxy(pluginCtx, {
     get(target, prop) {
-      if (typeof prop === 'string' && !(prop in target)) {
-        const resolved = target.get(prop);
-        if (resolved !== undefined) return resolved;
+      if (typeof prop === 'string' && !ctxMethodNames.has(prop)) {
+        if (serviceRegistry[prop] !== undefined) return serviceRegistry[prop];
+        if (!(prop in target)) {
+          const resolved = target.get(prop);
+          if (resolved !== undefined) return resolved;
+        }
       }
       const value = target[prop];
       return value;
     },
   });
+
+  // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
+  // plugin's declared schemastery `Config` schema validates and defaults the
+  // row config before apply/construct.
+  let resolvedConfig = config;
+  const configSchema = (typeof plugin === 'function' ? plugin.Config : undefined)
+    ?? plugin?.Config ?? ns?.Config;
+  if (configSchema && configSchema['~standard'] && typeof configSchema['~standard'].validate === 'function') {
+    // Mirrors vendor/cordis/src/fiber.ts resolveConfig: standard-schema
+    // validation fills schemastery defaults and rejects invalid rows.
+    const validation = configSchema['~standard'].validate(config ?? {});
+    if (validation && typeof validation.then === 'function') {
+      throw new TypeError('Async config validation is not supported');
+    }
+    if (validation?.issues) {
+      const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+      throw new TypeError(`invalid config for ${specifier}: ${issues}`);
+    }
+    if (validation && 'value' in validation) {
+      resolvedConfig = validation.value;
+    }
+  }
 
   try {
     let applyResult;
@@ -1282,15 +1368,15 @@ async function handleActivate(params) {
     try {
       if (typeof plugin === 'function') {
         if (Object.prototype.hasOwnProperty.call(plugin, 'apply') && typeof plugin.apply === 'function') {
-          applyResult = plugin.apply(proxiedCtx, config);
+          applyResult = plugin.apply(proxiedCtx, resolvedConfig);
         } else if (isClassConstructor(plugin)) {
-          const instance = new plugin(proxiedCtx, config);
+          const instance = new plugin(proxiedCtx, resolvedConfig);
           applyResult = instance?.[Symbol.for('cordis.init')]?.();
         } else {
-          applyResult = plugin(proxiedCtx, config);
+          applyResult = plugin(proxiedCtx, resolvedConfig);
         }
       } else if (plugin && typeof plugin.apply === 'function') {
-        applyResult = plugin.apply(proxiedCtx, config);
+        applyResult = plugin.apply(proxiedCtx, resolvedConfig);
       } else {
         throw new TypeError(`invalid plugin export for ${specifier}: expected function, class, or { apply }`);
       }

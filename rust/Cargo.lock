@@ -2195,6 +2195,7 @@ dependencies = [
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
  "dsh-client-web",
+ "dsh-cordis",
  "dsh-core",
  "dsh-core-agent-default-model",
  "dsh-core-agent-loop",

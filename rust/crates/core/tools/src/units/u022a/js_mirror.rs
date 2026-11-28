@@ -220,6 +220,15 @@ mod tests {
             // native context is what the inject gate consumes.
             ctx.provide("tools", Arc::new(0_u8))?;
             ctx.provide("systemPrompt", Arc::new(0_u8))?;
+            // Composition fixture: the oracle composition mounts
+            // `@deepseek-ai/dsh-working-directory` as a legacy plugin whose
+            // construction requires the native `sessionProjections` service
+            // surface, which the JS->Rust invocation direction does not yet
+            // project. The fs tool bodies under test only consult
+            // `workingDirectory` when `exec.agent` is present; the agent-less
+            // executions validated here never touch it, so the presence
+            // marker cannot influence any observed behavior.
+            ctx.provide("workingDirectory", Arc::new(0_u8))?;
             Ok(())
         }
     }
@@ -318,5 +327,122 @@ export function apply(ctx) {
 
     fn fs_cleanup(dir: &PathBuf) -> std::io::Result<()> {
         std::fs::remove_dir_all(dir)
+    }
+
+    /// Activate the REAL oracle `@deepseek-ai/dsh-fs-local` and
+    /// `@deepseek-ai/dsh-tool-fs` payload inside the worker and execute the
+    /// oracle `write`/`read` tools through the native registry mirror.
+    /// Requires DSH_TEST_LEGACY_PAYLOAD pointing at a materialized payload root
+    /// (a directory containing `node_modules`).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a materialized legacy payload directory"]
+    async fn oracle_tool_fs_activates_and_executes_through_mirror() {
+        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD").expect("payload root");
+        let work = temp_dir("oracle-fs");
+
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let base_url = payload.clone();
+        // The oracle local filesystem service activates first; tool-fs
+        // consumes it through the worker-shared cordis registry exactly like
+        // the oracle composition.
+        let fs_local = JsPluginSpec::new("fs-local", "@deepseek-ai/dsh-fs-local")
+            .with_base_url(base_url.clone())
+            .with_config(json!({ "cwd": work.display().to_string() }));
+        runtime
+            .mount(&JsBridgePlugin::new(fs_local))
+            .await
+            .expect("fs-local activates");
+
+        let tool_fs = JsPluginSpec::new("tool-fs", "@deepseek-ai/dsh-tool-fs")
+            .with_base_url(base_url)
+            .with_config(json!({ "readImage": false }));
+        runtime
+            .mount(&JsBridgePlugin::new(tool_fs))
+            .await
+            .expect("tool-fs activates");
+
+        let names = registry
+            .definitions(None)
+            .iter()
+            .map(|definition| definition.name.clone())
+            .collect::<Vec<_>>();
+        assert!(
+            names.contains(&"write".to_owned()),
+            "oracle write tool mirrored: {names:?}"
+        );
+        assert!(
+            names.contains(&"read".to_owned()),
+            "oracle read tool mirrored: {names:?}"
+        );
+
+        // Execute the oracle write tool through the native mirror: the real
+        // oracle JS execute body performs the host filesystem mutation.
+        let target = work.join("oracle-write-out.txt");
+        let write = registry.get("write", None).expect("write tool");
+        let input = crate::units::u022b::ToolExecutionInput::root(
+            "write-call",
+            "write",
+            json!({
+                "file_path": target.display().to_string(),
+                "content": "oracle-js-interop-ok\n",
+            }),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (write.execute)(
+            json!({
+                "file_path": target.display().to_string(),
+                "content": "oracle-js-interop-ok\n",
+            }),
+            exec,
+        )
+        .await
+        .expect("oracle write executes");
+        assert_eq!(
+            std::fs::read_to_string(&target).expect("written file"),
+            "oracle-js-interop-ok\n",
+            "oracle write outcome {value}"
+        );
+
+        // The oracle read tool reads it back through the same interop.
+        let read = registry.get("read", None).expect("read tool");
+        let input = crate::units::u022b::ToolExecutionInput::root(
+            "read-call",
+            "read",
+            json!({ "file_path": target.display().to_string() }),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (read.execute)(
+            json!({ "file_path": target.display().to_string() }),
+            exec,
+        )
+        .await
+        .expect("oracle read executes");
+        let rendered = serde_json::to_string(&value).expect("read json");
+        assert!(
+            rendered.contains("oracle-js-interop-ok"),
+            "oracle read output missing content: {rendered}"
+        );
+
+        runtime.shutdown().await;
+        let _ = fs_cleanup(&work);
     }
 }
