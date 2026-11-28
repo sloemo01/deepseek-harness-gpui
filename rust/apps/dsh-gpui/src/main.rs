@@ -350,6 +350,32 @@ const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 
 /// Oracle `CompassGlyph`, converted as SVG bytes rather than redrawn with native shapes.
 const GUIDE_COMPASS_SVG: &str = r#"<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg>"#;
 
+/// Shell choices are Host-provided wire data displayed in one transient menu.
+/// The count and complete retained text stay bounded even if a malformed Host
+/// returns an unreasonable discovery result.
+const MAX_TERMINAL_SHELLS: usize = 64;
+const MAX_TERMINAL_SHELL_TEXT_BYTES: usize = 64 * 1024;
+
+fn terminal_shell_bytes(shell: &HostTerminalShell) -> usize {
+    shell.path.len() + shell.name.len() + shell.args.iter().map(String::len).sum::<usize>()
+}
+
+fn bounded_terminal_shells(shells: Vec<HostTerminalShell>) -> Vec<HostTerminalShell> {
+    let mut bytes = 0usize;
+    shells
+        .into_iter()
+        .take(MAX_TERMINAL_SHELLS)
+        .filter(|shell| {
+            let next = bytes.saturating_add(terminal_shell_bytes(shell));
+            let allowed = next <= MAX_TERMINAL_SHELL_TEXT_BYTES;
+            if allowed {
+                bytes = next;
+            }
+            allowed
+        })
+        .collect()
+}
+
 fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
     gpui::img(Arc::new(gpui::Image::from_bytes(
         gpui::ImageFormat::Svg,
@@ -3200,7 +3226,7 @@ impl HarnessShell {
                 }
                 match result {
                     Ok(choices) => {
-                        this.terminal_shells = choices.shells;
+                        this.terminal_shells = bounded_terminal_shells(choices.shells);
                         this.terminal_selected_shell = choices.selected_shell;
                         this.terminal_error = None;
                     }
@@ -6481,4 +6507,46 @@ fn main() {
         open_main_window(runtime.clone(), host_bridge.clone(), cx);
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod terminal_shell_bounds_tests {
+    use super::*;
+
+    fn shell(name: &str, bytes: usize) -> HostTerminalShell {
+        HostTerminalShell {
+            path: format!("/bin/{name}"),
+            args: vec!["x".repeat(bytes)],
+            name: name.into(),
+        }
+    }
+
+    #[test]
+    fn shell_discovery_is_count_bounded() {
+        let shells = (0..MAX_TERMINAL_SHELLS + 8)
+            .map(|index| shell(&index.to_string(), 1))
+            .collect();
+        assert_eq!(bounded_terminal_shells(shells).len(), MAX_TERMINAL_SHELLS);
+    }
+
+    #[test]
+    fn shell_discovery_is_byte_bounded_without_splitting_entries() {
+        let shells = vec![
+            shell("first", 40 * 1024),
+            shell("second", 30 * 1024),
+            shell("third", 1),
+        ];
+        let bounded = bounded_terminal_shells(shells);
+        assert_eq!(
+            bounded
+                .iter()
+                .map(|shell| shell.name.as_str())
+                .collect::<Vec<_>>(),
+            ["first", "third"]
+        );
+        assert!(
+            bounded.iter().map(terminal_shell_bytes).sum::<usize>()
+                <= MAX_TERMINAL_SHELL_TEXT_BYTES
+        );
+    }
 }
