@@ -3280,6 +3280,7 @@ name = "dsh-client-ui-tool"
 version = "0.0.0"
 dependencies = [
  "chrono",
+ "dsh-client-ui-primitives",
  "dsh-prelude",
  "dsh-ui-prelude",
  "regex",

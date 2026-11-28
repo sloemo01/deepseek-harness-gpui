@@ -361,21 +361,36 @@ pub fn render_turn_process_footer(
     if content.can_collapse {
         row = row.child(
             icon(if open {
-                "chevron-down-outline"
+                "chevron-up-outline"
             } else {
-                "chevron-right-outline"
+                "chevron-down-outline"
             })
             .size(14.0),
         );
     }
     let row: AnyElement = if content.can_collapse {
         if let Some(action) = on_toggle {
-            row.id("turn-process-footer")
-                .cursor_pointer()
-                .focusable()
-                .tab_index(0)
-                .on_click(move |_, window, cx| action(window, cx))
-                .into_any_element()
+            let click_action = action.clone();
+            let key_action = action.clone();
+            row.id(dsh_ui_prelude::gpui::ElementId::Name(
+                format!(
+                    "turn-process-footer-{}-{}",
+                    input.data.turn,
+                    input.data.answer_step.unwrap_or(0)
+                )
+                .into(),
+            ))
+            .cursor_pointer()
+            .focusable()
+            .tab_index(0)
+            .on_click(move |_, window, cx| click_action(window, cx))
+            .on_key_down(move |event, window, cx| {
+                if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                    key_action(window, cx);
+                }
+            })
+            .into_any_element()
         } else {
             row.into_any_element()
         }

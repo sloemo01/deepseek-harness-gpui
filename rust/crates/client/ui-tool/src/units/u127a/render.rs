@@ -6,6 +6,7 @@
 
 use std::rc::Rc;
 
+use dsh_client_ui_primitives::units::u131b::text_shimmer;
 use dsh_ui_prelude::gpui::{
     AnyElement, App, Div, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px,
 };
@@ -1243,7 +1244,7 @@ pub fn tool_row(
                     FontWeight::NORMAL
                 },
             )
-            .child(SharedString::from(model.title.clone())),
+            .child(text_shimmer(model.title.clone(), running, false, cx)),
     );
     if !summary_text.is_empty() {
         header = header.child(
@@ -1351,7 +1352,7 @@ pub fn tool_row(
                     .text_size(px(13.0))
                     .line_height(px(24.0))
                     .text_color(row_color)
-                    .child(SharedString::from(summary_text.clone())),
+                    .child(text_shimmer(summary_text.clone(), running, false, cx)),
             );
         }
         if let Some(exit_label) = &exit_label {
