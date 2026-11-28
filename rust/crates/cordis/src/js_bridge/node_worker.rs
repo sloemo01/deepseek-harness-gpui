@@ -1443,6 +1443,179 @@ function makeApprovalProjection() {
   };
 }
 
+
+// ---------------------------------------------------------------------------
+// Loader/entry projections used by the oracle config-editor and settings
+// services.
+//
+// The Rust host owns profile composition and activation order. This projection
+// is therefore deliberately read-mostly: it materializes the bridge-visible
+// entry/fiber objects in the same shapes ConfigEditor and SettingsForms read
+// in the oracle, while profile mutation remains with the oracle configEditor
+// implementation and its patch-file locking/reconciliation path.
+// ---------------------------------------------------------------------------
+
+const CORDIS_ROOT_SYMBOL = Symbol.for('cordis.root');
+const CORDIS_ISOLATE_SYMBOL = Symbol.for('cordis.isolate');
+const CORDIS_INTERCEPT_SYMBOL = Symbol.for('cordis.intercept');
+const FIBER_STATE = Object.freeze({
+  PENDING: 0,
+  LOADING: 1,
+  ACTIVE: 2,
+  FAILED: 3,
+  DISPOSED: 4,
+  UNLOADING: 5,
+});
+const loaderEntries = new Map();
+const activationLoaderEntries = new Map();
+let nextLoaderFiberUid = 1;
+
+const includeEntryReference = Object.freeze({ id: 'include' });
+const bridgeIncludeParent = {
+  tree: { ctx: { fiber: { entry: includeEntryReference } } },
+  ctx: { fiber: { entry: includeEntryReference } },
+  data: [],
+};
+
+function registerBridgeLoaderEntry(activationId, id, name, config) {
+  const options = {
+    id: typeof id === 'string' && id.length > 0 ? id : activationId,
+    name,
+    config: config === undefined ? {} : config,
+  };
+  const prior = loaderEntries.get(options.id);
+  if (prior) {
+    const index = bridgeIncludeParent.data.indexOf(prior.options);
+    if (index >= 0) bridgeIncludeParent.data.splice(index, 1);
+  }
+  const entry = {
+    id: options.id,
+    options,
+    parent: bridgeIncludeParent,
+    subgroup: undefined,
+    subtree: undefined,
+    fiber: undefined,
+    ctx: null,
+    _initTask: Promise.resolve(),
+  };
+  bridgeIncludeParent.data.push(options);
+  loaderEntries.set(options.id, entry);
+  activationLoaderEntries.set(activationId, entry);
+  return entry;
+}
+
+function attachBridgeFiber(entry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig) {
+  const fiber = {
+    uid: nextLoaderFiberUid++,
+    state: FIBER_STATE.ACTIVE,
+    runtime: {
+      name: entry.options.name,
+      Config: configSchema,
+      callback: plugin,
+    },
+    config: entry.options.config,
+    rawConfig: entry.options.config,
+    effectiveConfig: resolvedConfig,
+    ctx: proxiedCtx,
+    entry,
+    inject: Object.create(null),
+    resolveConfig(candidate) {
+      if (!configSchema || !configSchema['~standard'] || typeof configSchema['~standard'].validate !== 'function') {
+        return candidate;
+      }
+      const validation = configSchema['~standard'].validate(candidate ?? {});
+      if (validation && typeof validation.then === 'function') {
+        throw new TypeError('Async config validation is not supported');
+      }
+      if (validation?.issues) {
+        const issues = validation.issues.map((issue) => issue?.message ?? String(issue)).join('; ');
+        const error = new TypeError(`invalid config: ${issues}`);
+        error.issues = validation.issues;
+        throw error;
+      }
+      return validation && 'value' in validation ? validation.value : candidate;
+    },
+    async await() {},
+    async dispose() {},
+  };
+  entry.fiber = fiber;
+  entry.ctx = proxiedCtx;
+  pluginCtx.fiber = fiber;
+  return fiber;
+}
+
+function markBridgeActivationDisposed(activationId) {
+  const entry = activationLoaderEntries.get(activationId);
+  if (!entry?.fiber) return;
+  entry.fiber.state = FIBER_STATE.DISPOSED;
+  entry.fiber.uid = null;
+}
+
+function makeBridgeLoaderProjection() {
+  return {
+    name: 'loader',
+    envData: Object.create(null),
+    builtins: Object.create(null),
+    *entries() {
+      yield* loaderEntries.values();
+    },
+    async await() {
+      // The host activates bridge rows serially. When oracle services ask the
+      // loader to quiesce from inside the current row, the bridge-visible
+      // entry store is already at its commit point; yielding one microtask
+      // preserves oracle scheduling without inventing host-owned work here.
+      await Promise.resolve();
+    },
+    resolve(id) {
+      return loaderEntries.get(id);
+    },
+    resolveGroup(id) {
+      return id === null || id === undefined ? [] : [];
+    },
+    locate(fiber) {
+      return fiber?.entry ?? null;
+    },
+    unwrapExports,
+    getTasks() {
+      return [];
+    },
+    getLocation(id, entryPath) {
+      return Array.isArray(entryPath) ? [id, ...entryPath].join('/') : String(id ?? '');
+    },
+  };
+}
+
+let workerRootContext = null;
+function getWorkerRootContext() {
+  if (workerRootContext) return workerRootContext;
+  const root = Object.create(null);
+  const rootLogger = {
+    debug: (...args) => writeErr(...args),
+    info: (...args) => writeErr(...args),
+    warn: (...args) => writeErr(...args),
+    error: (...args) => writeErr(...args),
+  };
+  Object.assign(root, {
+    loader: makeBridgeLoaderProjection(),
+    logger: rootLogger,
+    events: { dispatch: () => [] },
+    registry: { counter: 0 },
+    baseUrl: '',
+    get(name) {
+      return serviceRegistry[name];
+    },
+    emit(event, ...args) {
+      emitLifecycle(event, args);
+      notifyHost(event, args);
+    },
+  });
+  root[CORDIS_ROOT_SYMBOL] = root;
+  root[CORDIS_ISOLATE_SYMBOL] = Object.create(null);
+  root[CORDIS_INTERCEPT_SYMBOL] = Object.create(null);
+  workerRootContext = root;
+  return root;
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
@@ -1464,6 +1637,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('approval') && serviceRegistry.approval === undefined) {
     serviceRegistry.approval = makeApprovalProjection();
     serviceOwners.set('approval', 'bridge-projection');
+  }
+  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+    serviceRegistry.loader = getWorkerRootContext().loader;
+    serviceOwners.set('loader', 'bridge-projection');
   }
 }
 
@@ -1850,6 +2027,9 @@ async function handleActivate(params) {
     },
     root: undefined,
     logger: loggerService,
+    [CORDIS_ROOT_SYMBOL]: getWorkerRootContext(),
+    [CORDIS_ISOLATE_SYMBOL]: Object.create(null),
+    [CORDIS_INTERCEPT_SYMBOL]: Object.create(null),
   });
 
   // Service property access (ctx.tools, ctx.fs, ...) resolves the shared
@@ -1857,7 +2037,7 @@ async function handleActivate(params) {
   // provided live inside the worker must never be shadowed by the sanitized
   // JSON projection of the same service republished through the native scope.
   const ctxMethodNames = new Set([
-    'provide', 'effect', 'inject', 'on', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root',
+    'provide', 'effect', 'inject', 'on', 'emit', 'waterfall', 'parallel', 'serial', 'bail', 'reflect', 'logger', 'root', 'fiber',
     'get', 'ctx', 'dshHomePath', 'dshPath',
   ]);
   const proxiedCtx = new Proxy(pluginCtx, {
@@ -1897,6 +2077,10 @@ async function handleActivate(params) {
     }
   }
 
+  const loaderEntry = registerBridgeLoaderEntry(activationId, params.id, resolvedName, config ?? {});
+  activation.loaderEntry = loaderEntry;
+  attachBridgeFiber(loaderEntry, activationId, pluginCtx, proxiedCtx, plugin, configSchema, resolvedConfig);
+
   try {
     let applyResult;
     const previous = currentActivation;
@@ -1925,6 +2109,7 @@ async function handleActivate(params) {
     }
   } catch (error) {
     activation.active = false;
+    if (loaderEntry.fiber) loaderEntry.fiber.state = FIBER_STATE.FAILED;
     await runDisposers(activation);
     const err = new Error(error?.message ?? String(error));
     err.__bridgeKind = 'apply';
@@ -1954,6 +2139,7 @@ async function handleDispose(params) {
   }
   activations.delete(activationId);
   activation.active = false;
+  markBridgeActivationDisposed(activationId);
   return await runDisposers(activation);
 }
 
