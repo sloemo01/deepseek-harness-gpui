@@ -9,7 +9,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use dsh_core_agent::Agent;
-use dsh_llm_llm::units::u085a::create_tool_result_message;
+use dsh_llm_llm::units::u085a::{ToolResultMessageInput, create_tool_result_message};
 use dsh_prelude::anyhow;
 use dsh_prelude::serde_json::{Value, json};
 use dsh_prelude::tokio::task::JoinSet;
@@ -484,11 +484,11 @@ impl<'a> BatchSettlement<'a> {
                 self.input.agent.as_ref().ok_or_else(|| {
                     anyhow::anyhow!("tool batch logging requires an owning agent")
                 })?;
-            let message = create_tool_result_message(
-                block.id.clone(),
-                result.content.clone(),
-                result.is_error,
-            );
+            let message = create_tool_result_message(ToolResultMessageInput {
+                call_id: block.id.clone(),
+                content: result.content.clone(),
+                is_error: result.is_error,
+            });
             let mut data = json!({
                 "turn": log.turn,
                 "step": log.step,

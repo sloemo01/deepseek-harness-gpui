@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use dsh_llm_llm::units::u085a::{
-    ContentBlock, Message, MessageSource, TokenUsage, extract_text_content,
+    ContentBlock, ExtractTextOptions, Message, MessageSource, TokenUsage, extract_text_content,
 };
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::Value;
@@ -110,7 +110,7 @@ pub fn assert_positive(field: &str, value: f64) -> Result<(), String> {
 pub fn prompt_messages(claimed: &[Message]) -> Vec<Message> {
     claimed
         .iter()
-        .filter(|message| matches!(message.source(), MessageSource::User))
+        .filter(|message| matches!(message.source(), MessageSource::User { .. }))
         .cloned()
         .collect()
 }
@@ -226,7 +226,7 @@ pub fn fold_assistant_message(
     message: &Message,
     usage: Option<&TokenUsage>,
 ) {
-    turn_record.answer = extract_text_content(message.content(), "", false);
+    turn_record.answer = extract_text_content(message.content(), ExtractTextOptions::default());
     let Some(usage) = usage else { return };
     let MessageSource::Model { model, .. } = message.source() else {
         return;

@@ -379,7 +379,7 @@ impl DeepSeekAccountPlugin {
                                     quota.failure.status = error.failure.status;
                                     quota.cause = Some(error.failure.message);
                                     quota
-                                } else if error.failure.status != Some(401) {
+                                } else if error.failure.status != Some(401.0) {
                                     error
                                 } else {
                                     let mut rejected = LlmError::new(

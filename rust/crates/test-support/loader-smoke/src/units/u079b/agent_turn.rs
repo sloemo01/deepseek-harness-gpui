@@ -235,7 +235,7 @@ pub async fn run_fixture_turn(
         extra: Default::default(), 
             text: options.task.clone(),
         }],
-        MessageSource::User,
+        MessageSource::user(),
     );
     let message_id = message.id().to_owned();
     let session_id = agent.session_id();

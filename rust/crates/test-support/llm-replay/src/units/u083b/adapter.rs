@@ -221,8 +221,8 @@ impl ReplayEngine {
                     yield error_finish(message, code);
                 }
                 ReplayEntry::Hang { ready_file } => {
-                    yield StreamChunk::BlockStart { index: 0, block_type: "text".into() };
-                    yield StreamChunk::TextDelta { index: 0, text: "partial".into() };
+                    yield StreamChunk::BlockStart { index: 0.0, block_type: "text".into() };
+                    yield StreamChunk::TextDelta { index: 0.0, text: "partial".into() };
                     if let Some(path) = ready_file {
                         let _ = std::fs::write(path, "");
                     }
