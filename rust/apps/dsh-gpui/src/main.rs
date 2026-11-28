@@ -212,6 +212,30 @@ actions!(
 
 const MAX_RESIDENT_TURN_TAILS: usize = 256;
 
+/// Native form of the oracle `resolveSubmitMode`: outside an available
+/// steering window every gesture queues; inside it plain Enter follows the
+/// busy-Enter preference and the modified chord selects the opposite mode.
+fn resolve_composer_prompt_mode(
+    busy_enter_steer: bool,
+    running: bool,
+    steering_available: bool,
+    modified: bool,
+) -> PromptMode {
+    if !running || !steering_available {
+        return PromptMode::Queue;
+    }
+    let steer = if modified {
+        !busy_enter_steer
+    } else {
+        busy_enter_steer
+    };
+    if steer {
+        PromptMode::Steer
+    } else {
+        PromptMode::Queue
+    }
+}
+
 #[derive(Default)]
 struct ChatRuntime {
     assembler: BrowserTranscriptAssembler,
@@ -324,20 +348,6 @@ impl ChatRuntime {
                 })
             })
             .collect()
-    }
-
-    fn send_text(&mut self, text: String) {
-        let Some(session) = self.session.clone() else {
-            self.error = Some("Host session is not connected".into());
-            return;
-        };
-        session.begin_submission(BeginSubmissionInput {
-            mode: PromptMode::Queue,
-            text,
-            attachments: Vec::new(),
-            on_accept: None,
-            on_retire: None,
-        });
     }
 }
 
@@ -942,6 +952,8 @@ struct HarnessShell {
     sidebar_width: f32,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
+    composer_submission: Option<u64>,
+    next_composer_submission: u64,
     workspace_browser: Entity<WorkspaceBrowser>,
     session_rename: SessionRenameEntity,
     archive_confirm: SessionArchiveConfirmEntity,
@@ -1040,13 +1052,9 @@ impl HarnessShell {
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, input, event, cx| {
-            if matches!(event, ComposerInputEvent::Submit { .. }) {
-                this.submit_composer(cx);
-                input.update(cx, |input, cx| {
-                    input.set_draft(Draft::new(""), cx);
-                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-                });
+        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
+            if let ComposerInputEvent::Submit { modified } = event {
+                this.submit_composer(*modified, cx);
             }
         });
         let locale = cx.global::<Catalog>().locale();
@@ -1426,6 +1434,8 @@ impl HarnessShell {
             sidebar_width: layout::SIDEBAR_DEFAULT,
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            composer_submission: None,
+            next_composer_submission: 0,
             workspace_browser,
             session_rename,
             archive_confirm,
@@ -3006,7 +3016,9 @@ impl HarnessShell {
         self.context_meter_open = false;
         self.usage_open_turns.clear();
         self.copied_turn = None;
+        self.composer_submission = None;
         self.composer.update(cx, |input, cx| {
+            input.set_read_only(false, cx);
             input.set_draft(Draft::new(""), cx);
             input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.hero"), cx);
         });
@@ -3599,14 +3611,85 @@ impl HarnessShell {
         .detach();
     }
 
-    fn submit_composer(&mut self, cx: &mut Context<Self>) {
-        let body = self.composer.read(cx).draft().text().trim().to_owned();
-        if body.is_empty() {
+    fn submit_composer(&mut self, modified: bool, cx: &mut Context<Self>) {
+        if self.composer_submission.is_some() {
             return;
         }
-        self.runtime
-            .update(cx, |runtime, _| runtime.send_text(body));
+        let body = self.composer.read(cx).draft().text().to_owned();
+        if body.trim().is_empty() {
+            return;
+        }
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            self.runtime.update(cx, |runtime, cx| {
+                runtime.error = Some("Host session is not connected".into());
+                cx.notify();
+            });
+            return;
+        };
+        let snapshot = session.snapshot();
+        let steering_available = snapshot
+            .subagent
+            .as_ref()
+            .is_none_or(|subagent| subagent.mode == api::SubagentMode::Continuable);
+        let busy_enter_steer = self
+            .setting("ui-conversation", "busyEnter")
+            .and_then(Value::as_str)
+            == Some("steer");
+        let mode = resolve_composer_prompt_mode(
+            busy_enter_steer,
+            snapshot.running,
+            steering_available,
+            modified,
+        );
+        let submission = session.begin_submission(BeginSubmissionInput {
+            mode,
+            text: body.clone(),
+            attachments: Vec::new(),
+            on_accept: None,
+            on_retire: None,
+        });
+        self.next_composer_submission = self.next_composer_submission.wrapping_add(1);
+        let sequence = self.next_composer_submission;
+        self.composer_submission = Some(sequence);
+        self.composer
+            .update(cx, |input, cx| input.set_read_only(true, cx));
         cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = session
+                .prompt(
+                    vec![api::PromptContentPart::Text { text: body }],
+                    mode,
+                    None,
+                    Some(submission.request_id),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.composer_submission != Some(sequence) {
+                    return;
+                }
+                this.composer_submission = None;
+                this.composer.update(cx, |input, cx| {
+                    input.set_read_only(false, cx);
+                    if result.is_ok() {
+                        input.set_draft(Draft::new(""), cx);
+                        input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                    }
+                });
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn cancel_active_turn(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        cx.spawn(async move |this, cx| {
+            let _ = session.cancel().await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
     }
 
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
@@ -4079,11 +4162,7 @@ impl HarnessShell {
     }
 
     fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
-        self.submit_composer(cx);
-        self.composer.update(cx, |input, cx| {
-            input.set_draft(Draft::new(""), cx);
-            input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-        });
+        self.submit_composer(false, cx);
     }
 
     fn sidebar_toggle(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -5985,6 +6064,20 @@ impl HarnessShell {
         let family = theme.typography.text_family.clone();
         let shadow = theme.elevation_soft(p.alias_border_l2);
         let empty = self.composer.read(cx).draft().text().is_empty();
+        let sending = self.composer_submission.is_some();
+        let session_snapshot = self
+            .runtime
+            .read(cx)
+            .session
+            .as_ref()
+            .map(|session| session.snapshot());
+        let ordinary_session = session_snapshot
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.subagent.is_none());
+        let running = session_snapshot
+            .as_ref()
+            .is_some_and(|snapshot| snapshot.running);
+        let primary_stops = running && ordinary_session && !sending && empty;
         let input = div()
             .relative()
             .min_h(px(if hero {
@@ -6015,12 +6108,24 @@ impl HarnessShell {
         };
         let send = round(
             "composer-send",
-            "send-outline",
+            if primary_stops {
+                "stop-fill"
+            } else {
+                "send-outline"
+            },
             p.alias_button_info_fill,
             p.alias_label_on_color,
         )
-        .when(empty, |b| b.opacity(0.4).cursor_default())
-        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+        .when((empty && !primary_stops) || sending, |b| {
+            b.opacity(0.4).cursor_default()
+        })
+        .on_click(cx.listener(move |this, _, window, cx| {
+            if primary_stops {
+                this.cancel_active_turn(cx);
+            } else if !sending {
+                this.send(&SendMessage, window, cx);
+            }
+        }));
         let card = div()
             .id("composer-card")
             .flex()
@@ -6188,11 +6293,21 @@ impl HarnessShell {
         let runtime_state = self.runtime.read(cx);
         let snapshot = runtime_state.snapshot();
         let runtime_error = runtime_state.error.clone();
+        let session_error = runtime_state.session.as_ref().and_then(|session| {
+            let snapshot = session.snapshot();
+            snapshot
+                .prompt_error
+                .map(|failure| failure.error.to_string())
+                .or_else(|| snapshot.open_error.map(|failure| failure.to_string()))
+                .or(snapshot.last_agent_error)
+        });
         let turn_tail_events = runtime_state.turn_tail_events();
         let fork_allowed = runtime_state.session.is_some() && runtime_state.sessions.is_some();
         let workflow_nodes = self.central_engine.view_nodes("chat");
-        let blank =
-            snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
+        let blank = snapshot.rows.is_empty()
+            && workflow_nodes.is_empty()
+            && runtime_error.is_none()
+            && session_error.is_none();
         let chat_locale = cx
             .try_global::<Catalog>()
             .map_or(Locale::En, |catalog| catalog.locale());
@@ -6343,6 +6458,12 @@ impl HarnessShell {
                 self.transcript_limits.max_bytes,
             );
             if let Some(error) = runtime_error {
+                transcript_rows.push(Row::Error {
+                    seq: 0,
+                    text: error,
+                });
+            }
+            if let Some(error) = session_error {
                 transcript_rows.push(Row::Error {
                     seq: 0,
                     text: error,
@@ -7302,6 +7423,36 @@ mod tests {
             )
         });
         panic!("timed out waiting for session reference {id}: {state:?}");
+    }
+
+    #[test]
+    fn composer_submit_mode_matches_oracle_busy_enter_policy() {
+        for modified in [false, true] {
+            assert_eq!(
+                resolve_composer_prompt_mode(true, false, true, modified),
+                PromptMode::Queue
+            );
+            assert_eq!(
+                resolve_composer_prompt_mode(true, true, false, modified),
+                PromptMode::Queue
+            );
+        }
+        assert_eq!(
+            resolve_composer_prompt_mode(false, true, true, false),
+            PromptMode::Queue
+        );
+        assert_eq!(
+            resolve_composer_prompt_mode(false, true, true, true),
+            PromptMode::Steer
+        );
+        assert_eq!(
+            resolve_composer_prompt_mode(true, true, true, false),
+            PromptMode::Steer
+        );
+        assert_eq!(
+            resolve_composer_prompt_mode(true, true, true, true),
+            PromptMode::Queue
+        );
     }
 
     #[gpui::test]

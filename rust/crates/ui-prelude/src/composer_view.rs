@@ -31,6 +31,7 @@ pub struct ComposerInput {
     preferred_x: Option<Pixels>,
     can_submit: DraftGate,
     claim_enter: DraftGate,
+    read_only: bool,
 }
 
 impl ComposerInput {
@@ -44,6 +45,7 @@ impl ComposerInput {
             preferred_x: None,
             can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
             claim_enter: Box::new(|_| false),
+            read_only: false,
         }
     }
 
@@ -63,6 +65,18 @@ impl ComposerInput {
     ) {
         self.placeholder = placeholder.into();
         cx.notify();
+    }
+
+    pub fn set_read_only(&mut self, read_only: bool, cx: &mut Context<Self>) {
+        if self.read_only == read_only {
+            return;
+        }
+        self.read_only = read_only;
+        cx.notify();
+    }
+
+    pub fn read_only(&self) -> bool {
+        self.read_only
     }
 
     pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
@@ -86,6 +100,26 @@ impl ComposerInput {
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let key = event.keystroke.key.as_str();
         let mods = event.keystroke.modifiers;
+        if self.read_only {
+            let mac = cfg!(target_os = "macos");
+            let shortcut = if mac {
+                mods.platform && !mods.control
+            } else {
+                mods.control && !mods.platform
+            };
+            let copy = key == "c" && shortcut && !mods.alt && !mods.shift;
+            if copy {
+                let selection = self.draft.selection();
+                if !selection.is_empty() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(
+                        self.draft.text()[selection].to_owned(),
+                    ));
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+            }
+            return;
+        }
         if key == "enter" {
             let mut gesture = EnterGesture {
                 shift: mods.shift,
@@ -316,6 +350,9 @@ impl EntityInputHandler for ComposerInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let changed = self.draft.commit_text(range, text);
         self.edited(changed, cx);
     }
@@ -328,6 +365,9 @@ impl EntityInputHandler for ComposerInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let changed = self.draft.mark_text(range, text, selection);
         self.edited(changed, cx);
     }
