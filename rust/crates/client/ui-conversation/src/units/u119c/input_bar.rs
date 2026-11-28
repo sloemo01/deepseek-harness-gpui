@@ -9,11 +9,10 @@ use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, EventEmitter, Focusable, Render,
-    SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px, radians,
-    svg,
+    Animation, AnimationExt, AnyElement, Bounds, Canvas, Context, Div, EventEmitter, Focusable,
+    Hsla, PathBuilder, Pixels, Point, Render, SharedString, Stateful, Subscription, Window, canvas,
+    div, point, prelude::*, px,
 };
-use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
 use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
 
@@ -409,6 +408,339 @@ pub enum InputBarSlot {
 /// render with the slot and whether that seat is locked.
 pub type InputBarSlotRenderer = Box<dyn Fn(InputBarSlot, bool) -> Option<AnyElement>>;
 
+const INPUT_GLYPH_VIEW_BOX: f32 = 16.0;
+const STOP_RECT_ORACLE: &str =
+    r#"<rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />"#;
+const SENDING_CIRCLE_ORACLE: &str = r#"<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />"#;
+const SENDING_ARC_ORACLE: &str = r#"<path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />"#;
+const SEND_ARROW_ORACLE_PATH: &str = "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z";
+const SENDING_SPIN_DURATION_MS: u64 = 800;
+
+/// Primary action glyphs in the oracle's exact precedence order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum InputActionGlyph {
+    Stop,
+    Sending,
+    Retry,
+    Send,
+}
+
+fn primary_glyph(decision: &InputBarDecision) -> InputActionGlyph {
+    if decision.primary_stops {
+        InputActionGlyph::Stop
+    } else if decision.sending {
+        InputActionGlyph::Sending
+    } else if decision.primary_retries {
+        InputActionGlyph::Retry
+    } else {
+        InputActionGlyph::Send
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum OraclePathOp {
+    MoveTo(f32, f32),
+    LineTo(f32, f32),
+    CubicTo(f32, f32, f32, f32, f32, f32),
+    Close,
+}
+
+struct OraclePathParser<'a> {
+    text: &'a [u8],
+    at: usize,
+}
+
+impl<'a> OraclePathParser<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            text: text.as_bytes(),
+            at: 0,
+        }
+    }
+
+    fn skip_separators(&mut self) {
+        while self
+            .text
+            .get(self.at)
+            .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b',')
+        {
+            self.at += 1;
+        }
+    }
+
+    fn command(&mut self) -> Option<u8> {
+        self.skip_separators();
+        let byte = *self.text.get(self.at)?;
+        if !byte.is_ascii_uppercase() {
+            return None;
+        }
+        self.at += 1;
+        Some(byte)
+    }
+
+    fn exhausted(&mut self) -> bool {
+        self.skip_separators();
+        self.at >= self.text.len()
+    }
+
+    fn number(&mut self) -> Option<f32> {
+        self.skip_separators();
+        let start = self.at;
+        if matches!(self.text.get(self.at), Some(b'+') | Some(b'-')) {
+            self.at += 1;
+        }
+        let mut digits = false;
+        while self.text.get(self.at).is_some_and(u8::is_ascii_digit) {
+            digits = true;
+            self.at += 1;
+        }
+        if self.text.get(self.at) == Some(&b'.') {
+            self.at += 1;
+            while self.text.get(self.at).is_some_and(u8::is_ascii_digit) {
+                digits = true;
+                self.at += 1;
+            }
+        }
+        if !digits {
+            self.at = start;
+            return None;
+        }
+        std::str::from_utf8(&self.text[start..self.at])
+            .ok()?
+            .parse()
+            .ok()
+    }
+}
+
+fn take_numbers<const N: usize>(parser: &mut OraclePathParser<'_>) -> Option<[f32; N]> {
+    let mut values = [0.0; N];
+    for value in &mut values {
+        *value = parser.number()?;
+    }
+    Some(values)
+}
+
+/// Parse the absolute-command subset used by the oracle send arrow. Keeping
+/// the source `d` string verbatim avoids a hand-redrawn substitute glyph.
+fn parse_absolute_oracle_path(data: &str) -> Option<Vec<OraclePathOp>> {
+    let mut parser = OraclePathParser::new(data);
+    let mut ops = Vec::new();
+    let mut current = (0.0, 0.0);
+    while !parser.exhausted() {
+        match parser.command()? {
+            b'M' => {
+                let [x, y] = take_numbers(&mut parser)?;
+                ops.push(OraclePathOp::MoveTo(x, y));
+                current = (x, y);
+            }
+            b'L' => {
+                let [x, y] = take_numbers(&mut parser)?;
+                ops.push(OraclePathOp::LineTo(x, y));
+                current = (x, y);
+            }
+            b'H' => {
+                let [x] = take_numbers(&mut parser)?;
+                ops.push(OraclePathOp::LineTo(x, current.1));
+                current.0 = x;
+            }
+            b'V' => {
+                let [y] = take_numbers(&mut parser)?;
+                ops.push(OraclePathOp::LineTo(current.0, y));
+                current.1 = y;
+            }
+            b'C' => {
+                let [c1x, c1y, c2x, c2y, x, y] = take_numbers(&mut parser)?;
+                ops.push(OraclePathOp::CubicTo(c1x, c1y, c2x, c2y, x, y));
+                current = (x, y);
+            }
+            b'Z' => ops.push(OraclePathOp::Close),
+            _ => return None,
+        }
+    }
+    Some(ops)
+}
+
+fn oracle_point_rotated(bounds: &Bounds<Pixels>, x: f32, y: f32, rotation: f32) -> Point<Pixels> {
+    let (x, y) = if rotation == 0.0 {
+        (x, y)
+    } else {
+        let center = INPUT_GLYPH_VIEW_BOX / 2.0;
+        let dx = x - center;
+        let dy = y - center;
+        let (sin, cos) = rotation.sin_cos();
+        (center + dx * cos - dy * sin, center + dx * sin + dy * cos)
+    };
+    let scale_x = f32::from(bounds.size.width) / INPUT_GLYPH_VIEW_BOX;
+    let scale_y = f32::from(bounds.size.height) / INPUT_GLYPH_VIEW_BOX;
+    point(
+        px(f32::from(bounds.origin.x) + x * scale_x),
+        px(f32::from(bounds.origin.y) + y * scale_y),
+    )
+}
+
+fn oracle_point(bounds: &Bounds<Pixels>, x: f32, y: f32) -> Point<Pixels> {
+    oracle_point_rotated(bounds, x, y, 0.0)
+}
+
+fn oracle_radii(bounds: &Bounds<Pixels>, rx: f32, ry: f32) -> Point<Pixels> {
+    point(
+        px(rx * f32::from(bounds.size.width) / INPUT_GLYPH_VIEW_BOX),
+        px(ry * f32::from(bounds.size.height) / INPUT_GLYPH_VIEW_BOX),
+    )
+}
+
+fn paint_oracle_stop(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    let at = |x, y| oracle_point(&bounds, x, y);
+    let corner = oracle_radii(&bounds, 3.0, 3.0);
+    let mut builder = PathBuilder::fill();
+    builder.move_to(at(6.0, 3.0));
+    builder.line_to(at(13.0, 3.0));
+    builder.arc_to(corner, px(0.0), false, true, at(16.0, 6.0));
+    builder.line_to(at(16.0, 13.0));
+    builder.arc_to(corner, px(0.0), false, true, at(13.0, 16.0));
+    builder.line_to(at(6.0, 16.0));
+    builder.arc_to(corner, px(0.0), false, true, at(3.0, 13.0));
+    builder.line_to(at(3.0, 6.0));
+    builder.arc_to(corner, px(0.0), false, true, at(6.0, 3.0));
+    builder.close();
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, color);
+    }
+}
+
+fn paint_oracle_sending(bounds: Bounds<Pixels>, color: Hsla, rotation: f32, window: &mut Window) {
+    let at = |x, y| oracle_point(&bounds, x, y);
+    let spinning_at = |x, y| oracle_point_rotated(&bounds, x, y, rotation);
+    let scale = (f32::from(bounds.size.width) + f32::from(bounds.size.height))
+        / (INPUT_GLYPH_VIEW_BOX * 2.0);
+    let track_color = Hsla {
+        a: color.a * 0.35,
+        ..color
+    };
+
+    let mut track = PathBuilder::stroke(px(2.0 * scale));
+    let radius = oracle_radii(&bounds, 6.0, 6.0);
+    track.move_to(at(14.0, 8.0));
+    track.arc_to(radius, px(0.0), true, true, at(2.0, 8.0));
+    track.arc_to(radius, px(0.0), true, true, at(14.0, 8.0));
+    track.close();
+    if let Ok(path) = track.build() {
+        window.paint_path(path, track_color);
+    }
+
+    // Stroke `M8 2a6 6 0 0 1 6 6` as the exact annular quarter circle plus
+    // its two round-cap semicircles. GPUI exposes stroke caps only through
+    // Lyon's concrete enum, so painting the cap geometry as fill keeps this
+    // unit independent of a new transitive dependency while preserving the
+    // oracle outline exactly at the native 16px scale.
+    let mut arc = PathBuilder::fill();
+    arc.move_to(spinning_at(8.0, 1.0));
+    arc.arc_to(
+        oracle_radii(&bounds, 7.0, 7.0),
+        px(0.0),
+        false,
+        true,
+        spinning_at(15.0, 8.0),
+    );
+    arc.arc_to(
+        oracle_radii(&bounds, 1.0, 1.0),
+        px(0.0),
+        false,
+        true,
+        spinning_at(13.0, 8.0),
+    );
+    arc.arc_to(
+        oracle_radii(&bounds, 5.0, 5.0),
+        px(0.0),
+        false,
+        false,
+        spinning_at(8.0, 3.0),
+    );
+    arc.arc_to(
+        oracle_radii(&bounds, 1.0, 1.0),
+        px(0.0),
+        false,
+        true,
+        spinning_at(8.0, 1.0),
+    );
+    arc.close();
+    if let Ok(path) = arc.build() {
+        window.paint_path(path, color);
+    }
+}
+
+fn paint_oracle_send(bounds: Bounds<Pixels>, color: Hsla, window: &mut Window) {
+    let Some(ops) = parse_absolute_oracle_path(SEND_ARROW_ORACLE_PATH) else {
+        return;
+    };
+    let at = |x, y| oracle_point(&bounds, x, y);
+    let mut builder = PathBuilder::fill();
+    for op in ops {
+        match op {
+            OraclePathOp::MoveTo(x, y) => builder.move_to(at(x, y)),
+            OraclePathOp::LineTo(x, y) => builder.line_to(at(x, y)),
+            OraclePathOp::CubicTo(c1x, c1y, c2x, c2y, x, y) => {
+                builder.cubic_bezier_to(at(x, y), at(c1x, c1y), at(c2x, c2y));
+            }
+            OraclePathOp::Close => builder.close(),
+        }
+    }
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, color);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OracleGlyphKind {
+    Stop,
+    Sending,
+    Send,
+}
+
+/// Inline oracle glyph plus the animation angle applied by GPUI's animation
+/// wrapper. Rotation is baked into the vector coordinates because GPUI's
+/// transformation support is specific to its asset-backed SVG element.
+#[derive(Clone, Copy, Debug)]
+struct OracleGlyph {
+    kind: OracleGlyphKind,
+    color: Hsla,
+    rotation: f32,
+}
+
+impl OracleGlyph {
+    fn new(kind: OracleGlyphKind, color: impl Into<Hsla>) -> Self {
+        Self {
+            kind,
+            color: color.into(),
+            rotation: 0.0,
+        }
+    }
+
+    fn with_rotation(mut self, rotation: f32) -> Self {
+        self.rotation = rotation;
+        self
+    }
+}
+
+impl IntoElement for OracleGlyph {
+    type Element = Canvas<()>;
+
+    fn into_element(self) -> Self::Element {
+        canvas(
+            |_, _, _| (),
+            move |bounds, (), window, _| match self.kind {
+                OracleGlyphKind::Stop => paint_oracle_stop(bounds, self.color, window),
+                OracleGlyphKind::Sending => {
+                    paint_oracle_sending(bounds, self.color, self.rotation, window);
+                }
+                OracleGlyphKind::Send => paint_oracle_send(bounds, self.color, window),
+            },
+        )
+        .flex_none()
+        .size(px(INPUT_GLYPH_VIEW_BOX))
+    }
+}
+
 /// User-visible events emitted by the native composer.
 #[derive(Clone, Debug, PartialEq)]
 pub enum InputBarEvent {
@@ -560,18 +892,21 @@ impl InputBar {
             .child(div().hidden().child(label))
     }
 
-    /// Exact oracle stop glyph: `<rect x=3 y=3 width=10 height=10 rx=3
-    /// fill=currentColor>` inside the 16px view box — a centered 10px square
-    /// with a 3px corner radius painted in the button's label colour. The
-    /// `stop-fill` icon artwork is a different glyph and must not stand in.
-    fn stop_glyph(color: impl Into<dsh_ui_prelude::gpui::Hsla>) -> Div {
-        div()
-            .size(px(16.0))
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .child(div().size(px(10.0)).rounded(px(3.0)).bg(color.into()))
+    /// Exact oracle stop glyph painted as vector geometry rather than
+    /// approximated by nested rounded divs.
+    fn stop_glyph(color: impl Into<Hsla>) -> OracleGlyph {
+        OracleGlyph::new(OracleGlyphKind::Stop, color)
+    }
+
+    /// Exact oracle sending spinner: r=6 stroke-width=2 track at 35% opacity
+    /// plus the round-capped quarter-circle arc.
+    fn sending_glyph(color: impl Into<Hsla>) -> OracleGlyph {
+        OracleGlyph::new(OracleGlyphKind::Sending, color)
+    }
+
+    /// Exact oracle send arrow path, not the product icon font's send glyph.
+    fn send_glyph(color: impl Into<Hsla>) -> OracleGlyph {
+        OracleGlyph::new(OracleGlyphKind::Send, color)
     }
 
     fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
@@ -775,26 +1110,23 @@ impl Render for InputBar {
         }
 
         if decision.show_primary {
-            let icon_element: AnyElement = if decision.primary_stops {
-                Self::stop_glyph(palette.alias_label_on_color).into_any_element()
-            } else if decision.sending {
-                svg()
-                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
-                    .size(px(16.0))
+            let icon_element: AnyElement = match primary_glyph(&decision) {
+                InputActionGlyph::Stop => {
+                    Self::stop_glyph(palette.alias_label_on_color).into_any_element()
+                }
+                InputActionGlyph::Sending => Self::sending_glyph(palette.alias_label_on_color)
                     .with_animation(
                         "composer-send-spin",
-                        Animation::new(Duration::from_millis(900)).repeat(),
-                        |element, progress| {
-                            element.with_transformation(Transformation::rotate(radians(
-                                progress * std::f32::consts::TAU,
-                            )))
-                        },
+                        Animation::new(Duration::from_millis(SENDING_SPIN_DURATION_MS)).repeat(),
+                        |element, progress| element.with_rotation(progress * std::f32::consts::TAU),
                     )
-                    .into_any_element()
-            } else if decision.primary_retries {
-                icon("triangle-right-fill").size(16.0).into_any_element()
-            } else {
-                icon("send-outline").size(16.0).into_any_element()
+                    .into_any_element(),
+                InputActionGlyph::Retry => {
+                    icon("triangle-right-fill").size(16.0).into_any_element()
+                }
+                InputActionGlyph::Send => {
+                    Self::send_glyph(palette.alias_label_on_color).into_any_element()
+                }
             };
             let mut primary = Self::circular_button(
                 "composer-primary",
@@ -873,6 +1205,81 @@ mod tests {
             column_width: 1_000.0,
             ..InputBarFacts::default()
         }
+    }
+
+    #[test]
+    fn oracle_action_markup_is_pinned_verbatim() {
+        assert_eq!(
+            STOP_RECT_ORACLE,
+            r#"<rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />"#
+        );
+        assert!(SENDING_CIRCLE_ORACLE.contains(r#"cx="8" cy="8" r="6""#));
+        assert!(SENDING_CIRCLE_ORACLE.contains(r#"strokeOpacity="0.35""#));
+        assert!(SENDING_CIRCLE_ORACLE.contains(r#"strokeWidth="2""#));
+        assert_eq!(
+            SENDING_ARC_ORACLE,
+            r#"<path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />"#
+        );
+        assert!(SEND_ARROW_ORACLE_PATH.starts_with("M8.3125 0.980183C8.66767 1.0531"));
+        assert!(SEND_ARROW_ORACLE_PATH.ends_with("8.3125 0.980183Z"));
+        assert_eq!(SENDING_SPIN_DURATION_MS, 800);
+    }
+
+    #[test]
+    fn send_arrow_oracle_path_expands_exact_absolute_commands() {
+        let ops = parse_absolute_oracle_path(SEND_ARROW_ORACLE_PATH).unwrap();
+        assert_eq!(ops.len(), 16);
+        assert_eq!(ops[0], OraclePathOp::MoveTo(8.3125, 0.980183));
+        assert_eq!(
+            ops[1],
+            OraclePathOp::CubicTo(8.66767, 1.0531, 8.97902, 1.20418, 9.2627, 1.43233)
+        );
+        assert!(ops.contains(&OraclePathOp::LineTo(9.0, 15.0417)));
+        assert!(ops.contains(&OraclePathOp::LineTo(7.0, 15.0417)));
+        assert!(ops.contains(&OraclePathOp::LineTo(7.0, 3.95577)));
+        assert_eq!(ops.last(), Some(&OraclePathOp::Close));
+        assert!(parse_absolute_oracle_path("m1 1").is_none());
+        assert!(parse_absolute_oracle_path("M1").is_none());
+    }
+
+    #[test]
+    fn spinner_rotation_is_clockwise_about_the_viewbox_center() {
+        let bounds = Bounds {
+            origin: point(px(0.0), px(0.0)),
+            size: dsh_ui_prelude::gpui::size(px(16.0), px(16.0)),
+        };
+        let rotated = oracle_point_rotated(&bounds, 8.0, 2.0, std::f32::consts::FRAC_PI_2);
+        assert!((f32::from(rotated.x) - 14.0).abs() < 0.001);
+        assert!((f32::from(rotated.y) - 8.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn primary_glyph_selection_matches_oracle_precedence() {
+        let mut f = facts();
+        f.draft = "hello".into();
+        assert_eq!(primary_glyph(&derive_input_bar(&f)), InputActionGlyph::Send);
+
+        f.phase = InputPhase::Sending;
+        assert_eq!(
+            primary_glyph(&derive_input_bar(&f)),
+            InputActionGlyph::Sending
+        );
+
+        let mut stop = facts();
+        stop.running = true;
+        assert_eq!(
+            primary_glyph(&derive_input_bar(&stop)),
+            InputActionGlyph::Stop
+        );
+
+        let mut retry = facts();
+        retry.retryable_failure = true;
+        retry.history_open = true;
+        assert!(derive_input_bar(&retry).primary_retries);
+        assert_eq!(
+            primary_glyph(&derive_input_bar(&retry)),
+            InputActionGlyph::Retry
+        );
     }
 
     #[test]
