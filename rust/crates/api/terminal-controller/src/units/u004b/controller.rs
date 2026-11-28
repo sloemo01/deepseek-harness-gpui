@@ -445,6 +445,10 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .lock()
             .expect("terminal closed ids poisoned")
             .insert(id.clone());
+        // User creation holds this allocation lock for its full launch. Waiting
+        // for it here mirrors the oracle's pending-create join: a close issued
+        // during launch closes the resulting terminal instead of being lost.
+        let _allocation = owner.allocation_lock.lock().await;
         let terminal = owner
             .terminals
             .lock()
@@ -1098,6 +1102,7 @@ mod tests {
         }
     }
 
+    #[derive(Default)]
     struct MockRuntime;
 
     #[dsh_prelude::async_trait]
@@ -1160,6 +1165,74 @@ mod tests {
 
     fn controller() -> Arc<TerminalController<MockRuntime>> {
         TerminalController::new(Arc::new(MockRuntime), TerminalControllerConfig::default())
+    }
+
+    #[derive(Default)]
+    struct BlockingRuntime {
+        inner: MockRuntime,
+        entered: AtomicBool,
+        release: Notify,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for BlockingRuntime {
+        async fn terminal_environment(
+            &self,
+            cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, crate::units::u004b::shells::ShellResolutionError>
+        {
+            self.inner.terminal_environment(cancellation).await
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            cancellation: &CancelToken,
+        ) -> Result<Option<String>, crate::units::u004b::shells::ShellResolutionError> {
+            self.inner
+                .resolve_executable(executable, cancellation)
+                .await
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalHostRuntime for BlockingRuntime {
+        fn working_directory(&self, session: &SessionId) -> String {
+            self.inner.working_directory(session)
+        }
+
+        async fn ensure_working_directory(
+            &self,
+            session: &SessionId,
+            cancellation: &CancelToken,
+        ) -> Result<String, String> {
+            self.inner
+                .ensure_working_directory(session, cancellation)
+                .await
+        }
+
+        async fn spawn_terminal(
+            &self,
+            spec: TerminalSpawnSpec,
+            cancellation: &CancelToken,
+        ) -> Result<Arc<dyn BrowserTerminalProcess>, String> {
+            self.entered.store(true, Ordering::SeqCst);
+            self.release.notified().await;
+            self.inner.spawn_terminal(spec, cancellation).await
+        }
+
+        async fn confine(
+            &self,
+            argv: Vec<String>,
+            policy: SandboxExecutionPolicy,
+            cancellation: &CancelToken,
+        ) -> Result<Option<Vec<String>>, String> {
+            self.inner.confine(argv, policy, cancellation).await
+        }
+
+        async fn remove_file(&self, path: &str, grace_ms: u64) -> Result<(), String> {
+            self.inner.remove_file(path, grace_ms).await
+        }
     }
 
     fn create_request(id: &str) -> TerminalCreateRequest {
@@ -1348,6 +1421,118 @@ mod tests {
 
         cancellation.abort("test complete");
         other_cancellation.abort("test complete");
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn close_waits_for_pending_user_create_and_closes_the_result() {
+        let runtime = Arc::new(BlockingRuntime::default());
+        let controller =
+            TerminalController::new(Arc::clone(&runtime), TerminalControllerConfig::default());
+        let session = "session-a".to_owned();
+        let create_controller = Arc::clone(&controller);
+        let create_session = session.clone();
+        let mut create_task = dsh_prelude::tokio::spawn(async move {
+            create_controller
+                .create(
+                    &create_session,
+                    create_request("terminal-a"),
+                    &CancelToken::new(),
+                )
+                .await
+        });
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        while !runtime.entered.load(Ordering::SeqCst) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "terminal spawn did not start"
+            );
+            dsh_prelude::tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+
+        let close_controller = Arc::clone(&controller);
+        let close_session = session.clone();
+        let mut close_task = dsh_prelude::tokio::spawn(async move {
+            close_controller
+                .close(&close_session, &"terminal-a".to_owned())
+                .await
+        });
+        assert!(
+            dsh_prelude::tokio::time::timeout(
+                std::time::Duration::from_millis(25),
+                &mut close_task,
+            )
+            .await
+            .is_err(),
+            "close completed before the pending create finished"
+        );
+        runtime.release.notify_one();
+        let create_result = create_task.await.expect("create task joined");
+        assert!(
+            create_result.is_err(),
+            "oracle allocation reports the close after publishing its terminal"
+        );
+        close_task
+            .await
+            .expect("close task joined")
+            .expect("close terminal");
+        assert!(controller.list(&session).is_empty());
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn attachment_snapshot_is_not_followed_by_its_own_control_state() {
+        let controller = controller();
+        let session = "session-a".to_owned();
+        controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await
+            .expect("create terminal");
+        let (input_sender, input_receiver) = mpsc::channel(4);
+        let attachment = controller
+            .attach(
+                &session,
+                &"terminal-a".to_owned(),
+                input_receiver,
+                CancelToken::new(),
+                None,
+            )
+            .await
+            .expect("attach terminal");
+        let baseline =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), attachment.next())
+                .await
+                .expect("snapshot timed out")
+                .expect("snapshot stream failed")
+                .expect("snapshot missing");
+        assert!(matches!(baseline, TerminalFrame::Snapshot { .. }));
+
+        input_sender
+            .send(TerminalInput::Write {
+                sequence: 1,
+                data: "x".into(),
+                typed: None,
+            })
+            .await
+            .expect("input channel accepts write");
+        let frame =
+            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), attachment.next())
+                .await
+                .expect("ack timed out")
+                .expect("ack stream failed")
+                .expect("ack missing");
+        assert!(
+            matches!(
+                frame,
+                TerminalFrame::Ack {
+                    sequence: 1,
+                    refusal: None
+                }
+            ),
+            "new attachment received a pre-snapshot state duplicate or wrong frame: {frame:?}"
+        );
+
+        attachment.detach().await;
         controller.dispose().await.expect("dispose controller");
     }
 }
