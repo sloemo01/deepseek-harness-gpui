@@ -316,6 +316,67 @@ fn write_stderr(chunk: &str) {
     let _ = err.flush();
 }
 
+/// Incremental stderr reasoning stream over the typed assistant frames,
+/// mirroring the oracle `streamReasoning` block semantics: the
+/// `dsh: reasoning:` header is written once when a reasoning block opens,
+/// empty deltas are ignored, non-reasoning boundaries close the block, and
+/// an unterminated line is closed exactly once.
+struct ReasoningStream {
+    open: bool,
+    ends_with_newline: bool,
+}
+impl ReasoningStream {
+    fn new() -> Self {
+        Self {
+            open: false,
+            ends_with_newline: true,
+        }
+    }
+    fn close(&mut self) {
+        if !self.open {
+            return;
+        }
+        if !self.ends_with_newline {
+            write_stderr("\n");
+        }
+        self.open = false;
+        self.ends_with_newline = true;
+    }
+    fn apply(&mut self, frame: &dsh_core_agent_loop::AssistantFrame) {
+        use dsh_core_agent_loop::{AssistantFrame, BlockType, ContentBlock, StreamChunk};
+        match frame {
+            AssistantFrame::Start { .. } | AssistantFrame::End { .. } => self.close(),
+            AssistantFrame::Chunk { chunk, .. } => match chunk {
+                StreamChunk::ReasoningDelta { text, .. } => {
+                    if text.is_empty() {
+                        return;
+                    }
+                    if !self.open {
+                        write_stderr("dsh: reasoning:\n");
+                        self.open = true;
+                    }
+                    write_stderr(text);
+                    self.ends_with_newline = text.ends_with('\n');
+                }
+                StreamChunk::BlockStart { block_type, .. } => {
+                    if *block_type != BlockType::Reasoning {
+                        self.close();
+                    }
+                }
+                StreamChunk::BlockEnd { block, .. } => {
+                    if !matches!(block, ContentBlock::Reasoning { .. }) {
+                        self.close();
+                    }
+                }
+                StreamChunk::Usage { .. } => {}
+                StreamChunk::TextDelta { .. }
+                | StreamChunk::ToolCallDelta { .. }
+                | StreamChunk::Finish { .. } => self.close(),
+            },
+        }
+    }
+}
+
 fn core_event_json(event: &EventEnvelope) -> Value {
     let mut object = Map::new();
     object.insert("type".into(), event.kind.clone().into());
@@ -540,6 +601,23 @@ async fn run_headless_inner(
     startup: Option<crate::units::u103a::HeadlessStartupValues>,
     services: &RunServices,
 ) -> Result<u8> {
+    run_headless_with_model(
+        config,
+        startup,
+        services,
+        Arc::new(HeadlessModelAdapter::new()),
+    )
+    .await
+}
+
+/// The runner body with the model adapter explicit, so tests can drive the
+/// complete production path against a scripted provider or the live one.
+async fn run_headless_with_model(
+    config: HeadlessConfig,
+    startup: Option<crate::units::u103a::HeadlessStartupValues>,
+    services: &RunServices,
+    model: Arc<dyn ModelAdapter>,
+) -> Result<u8> {
     validate_config(&config).map_err(|error| anyhow!(error))?;
     let configured_task = configured_task(&config, startup.as_ref());
     let stdin = if matches!(configured_task.as_deref(), None | Some("-")) {
@@ -574,11 +652,8 @@ async fn run_headless_inner(
     }
     let composer = AgentTurnComposer::install(
         agent.clone(),
-        TurnCompositionServices::new(
-            Arc::new(HeadlessModelAdapter::new()),
-            services.tools.clone(),
-        )
-        .with_system_prompt(services.system_prompt.clone()),
+        TurnCompositionServices::new(model, services.tools.clone())
+            .with_system_prompt(services.system_prompt.clone()),
     );
     let json_mode = json_mode(&config, startup.as_ref());
     let first_seq = agent.session().len();
@@ -608,16 +683,17 @@ async fn run_headless_inner(
             write_stdout(&output);
         }))
     });
-    if !json_mode {
-        composer.frames().observe(|frame| {
-            if let dsh_core_agent_loop::AssistantFrame::Chunk { chunk, .. } = frame
-                && let dsh_core_agent_loop::StreamChunk::ReasoningDelta { text, .. } = chunk
-            {
-                write_stderr("dsh: reasoning:\n");
-                write_stderr(&text);
-            }
+    let reasoning_stream = (!json_mode).then(|| {
+        let stream = Arc::new(Mutex::new(ReasoningStream::new()));
+        let observed = stream.clone();
+        composer.frames().observe(move |frame| {
+            observed
+                .lock()
+                .expect("reasoning stream poisoned")
+                .apply(&frame);
         });
-    }
+        stream
+    });
     agent
         .followup(UserMessage::new_text(&task, "user"))
         .map_err(|error| anyhow!(error.to_string()))?;
@@ -635,6 +711,9 @@ async fn run_headless_inner(
         ));
     }
     agent.when_idle().await;
+    if let Some(stream) = &reasoning_stream {
+        stream.lock().expect("reasoning stream poisoned").close();
+    }
     if let Some(error) = composer.last_error() {
         return Err(anyhow!(error));
     }
@@ -783,4 +862,201 @@ pub fn register_headless_runner(registry: &mut dsh_vendor_loader::units::u101b::
             "systemPrompt".into(),
         ])),
     );
+}
+
+#[cfg(test)]
+mod production_path_tests {
+    use super::*;
+    use dsh_core_agent_loop::{FinishReason, ModelRequest, ModelStream, StreamChunk, TokenUsage};
+    use dsh_prelude::futures::stream;
+
+    fn test_services() -> RunServices {
+        RunServices {
+            agents: Arc::new(LiveAgentRegistry::new()),
+            sessions: Arc::new(SessionStore::new()),
+            default_model: Arc::new(
+                AgentDefaultModelConfig::new(
+                    "nvidia-nim",
+                    "nvidia/nemotron-3.5-bolt-e4b",
+                    None,
+                    None,
+                )
+                .expect("static default model config"),
+            ),
+            persistence: None,
+            tools: Arc::new(ToolRegistry::new()),
+            system_prompt: Arc::new(SystemPrompt::new()),
+            exit: Arc::new(AppExit(Arc::new(|_| {}))),
+        }
+    }
+
+    struct ScriptedModel;
+    #[async_trait]
+    impl ModelAdapter for ScriptedModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ScriptedPrepared {
+                route: route.clone(),
+            }))
+        }
+    }
+    struct ScriptedPrepared {
+        route: ModelRoute,
+    }
+    impl PreparedModel for ScriptedPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            Ok(Box::pin(stream::iter(vec![
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "scripted answer".into(),
+                }),
+                Ok(StreamChunk::Usage {
+                    usage: TokenUsage {
+                        input_tokens: 3,
+                        output_tokens: 2,
+                        total_tokens: Some(5),
+                        cache_read_tokens: None,
+                        cache_write_tokens: None,
+                        reasoning_tokens: None,
+                    },
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: FinishReason::Stop,
+                    replay_state: None,
+                }),
+            ])))
+        }
+    }
+
+    fn inline_task_config() -> HeadlessConfig {
+        HeadlessConfig {
+            task: Some("Reply with one short sentence.".into()),
+            ..HeadlessConfig::default()
+        }
+    }
+
+    /// Keyless validation of the complete production runner path: session
+    /// creation, turn claim, composer streaming, quiescence, flush, and
+    /// terminal exit policy, driven by a scripted provider stream.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn scripted_provider_completes_run() {
+        let services = test_services();
+        let code = run_headless_with_model(
+            inline_task_config(),
+            None,
+            &services,
+            Arc::new(ScriptedModel),
+        )
+        .await
+        .expect("headless run completes without runtime failure");
+        assert_eq!(code, 0, "completed turn must exit 0");
+        let agents = services.agents.list();
+        assert_eq!(agents.len(), 1, "exactly one agent owns the run interval");
+        let events = agents[0].events();
+        let kinds = events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        assert!(
+            kinds.contains(&"turn/start"),
+            "durable turn/start missing: {kinds:?}"
+        );
+        assert!(
+            kinds.contains(&"assistant/message"),
+            "durable assistant/message missing: {kinds:?}"
+        );
+        let terminal = events
+            .iter()
+            .rev()
+            .find(|event| event.kind.as_str() == "turn/end")
+            .expect("durable turn/end");
+        assert_eq!(
+            terminal
+                .data
+                .get("reason")
+                .and_then(|reason| reason.get("kind"))
+                .and_then(Value::as_str),
+            Some("completed"),
+            "terminal reason must be completed: {}",
+            terminal.data
+        );
+        let assistant_text = events
+            .iter()
+            .filter(|event| event.kind.as_str() == "assistant/message")
+            .filter_map(|event| {
+                event
+                    .data
+                    .get("message")
+                    .and_then(|message| message.get("content"))
+                    .and_then(Value::as_array)
+                    .map(|blocks| {
+                        blocks
+                            .iter()
+                            .filter(|block| {
+                                block.get("type").and_then(Value::as_str) == Some("text")
+                            })
+                            .filter_map(|block| block.get("text").and_then(Value::as_str))
+                            .collect::<String>()
+                    })
+            })
+            .collect::<String>();
+        assert!(
+            assistant_text.contains("scripted answer"),
+            "final assistant text must carry the provider stream: {assistant_text:?}"
+        );
+    }
+
+    /// Live NVIDIA NIM validation of the complete production runner path with
+    /// the real `HeadlessModelAdapter` route table. Run explicitly with:
+    /// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-bundle-headless live_nim -- --ignored --nocapture`
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY and network access"]
+    async fn live_nim_headless_runner_completes_run() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required for this live validation"
+        );
+        let services = test_services();
+        let code = run_headless_inner(inline_task_config(), None, &services)
+            .await
+            .expect("headless run completes without runtime failure");
+        assert_eq!(code, 0, "completed NIM turn must exit 0");
+        let agents = services.agents.list();
+        assert_eq!(agents.len(), 1, "exactly one agent owns the run interval");
+        let events = agents[0].events();
+        let kinds = events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        println!("durable event kinds: {kinds:?}");
+        assert!(
+            kinds.contains(&"assistant/message"),
+            "NIM turn committed no assistant message: {kinds:?}"
+        );
+        let terminal = events
+            .iter()
+            .rev()
+            .find(|event| event.kind.as_str() == "turn/end")
+            .expect("durable turn/end");
+        assert_eq!(
+            terminal
+                .data
+                .get("reason")
+                .and_then(|reason| reason.get("kind"))
+                .and_then(Value::as_str),
+            Some("completed"),
+            "terminal reason must be completed: {}",
+            terminal.data
+        );
+    }
 }

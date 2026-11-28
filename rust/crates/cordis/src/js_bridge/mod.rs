@@ -832,16 +832,33 @@ impl JsCompatFacade {
     }
 }
 
-/// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`]
-/// and shuts down its backend during runtime teardown (after all consumer JS plugins dispose).
+/// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].
+///
+/// The owning provider shuts down its backend during runtime teardown (after
+/// all consumer JS plugins dispose). Scoped runtimes use [`JsBridgeProvider::shared`]
+/// for the same facade without owning the process-wide worker: their disposal
+/// must not erase live service objects belonging to the root realm or other
+/// still-active scoped realms.
 pub struct JsBridgeProvider {
     facade: Arc<JsCompatFacade>,
+    shutdown_on_dispose: bool,
 }
 
 impl JsBridgeProvider {
     pub fn new(bridge: Arc<dyn JsBridge>) -> Self {
         Self {
             facade: Arc::new(JsCompatFacade::new(bridge)),
+            shutdown_on_dispose: true,
+        }
+    }
+
+    /// Mount the facade for a runtime whose lifetime is nested inside the
+    /// runtime that owns `bridge`. The backend remains alive when this scope
+    /// is disposed; the owning provider shuts it down at process teardown.
+    pub fn shared(bridge: Arc<dyn JsBridge>) -> Self {
+        Self {
+            facade: Arc::new(JsCompatFacade::new(bridge)),
+            shutdown_on_dispose: false,
         }
     }
 
@@ -857,12 +874,14 @@ impl Plugin for JsBridgeProvider {
     }
 
     async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
-        let bridge = self.facade.bridge().clone();
-        ctx.effect(move || async move {
-            if let Err(err) = bridge.shutdown().await {
-                tracing::warn!(%err, "JS compatibility bridge shutdown failed");
-            }
-        })?;
+        if self.shutdown_on_dispose {
+            let bridge = self.facade.bridge().clone();
+            ctx.effect(move || async move {
+                if let Err(err) = bridge.shutdown().await {
+                    tracing::warn!(%err, "JS compatibility bridge shutdown failed");
+                }
+            })?;
+        }
         ctx.provide(JS_BRIDGE_SERVICE_KEY, self.facade.clone())?;
         Ok(())
     }
