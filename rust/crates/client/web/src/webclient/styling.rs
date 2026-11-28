@@ -93,6 +93,11 @@ pub const LEPTOS_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
     "crates/client/ui-leptos/src/shell/shell.css",
     "dsh-client-ui-leptos"
 );
+pub const BROWSER_SHELL_STYLESHEET: StylesheetAsset = stylesheet!(
+    "crates/client/web/src/browser_shell.css",
+    "crates/client/web/src/browser_shell.css",
+    "dsh-client-web"
+);
 
 /// Inputs in the same cascade order as the oracle entry/module graph, followed
 /// by the native component-only sheets. The table is closed and immutable.
@@ -109,6 +114,7 @@ pub const REQUIRED_STYLESHEETS: &[StylesheetAsset] = &[
     THEME_SHIKI_STYLESHEET,
     LEPTOS_FOUNDATION_STYLESHEET,
     LEPTOS_SHELL_STYLESHEET,
+    BROWSER_SHELL_STYLESHEET,
 ];
 
 /// Validate that a boot table contains no runtime `style` rows. The generic
@@ -191,5 +197,15 @@ mod tests {
         assert!(native.contains(&"crates/client/web/assets/base.css"));
         assert!(native.contains(&"crates/client/ui-core/assets/theme/design-platform.css"));
         assert!(native.contains(&"crates/client/ui-leptos/src/shell/shell.css"));
+        assert!(native.contains(&"crates/client/web/src/browser_shell.css"));
+    }
+
+    #[test]
+    fn browser_shell_view_does_not_inject_csp_blocked_inline_css() {
+        let source = include_str!("../browser_app.rs");
+        assert!(!source.contains("<style"));
+        assert!(!source.contains(" style="));
+        assert!(!source.contains("style=move"));
+        assert!(!source.contains("mount_to_body"));
     }
 }
