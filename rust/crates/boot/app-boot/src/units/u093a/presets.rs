@@ -15,6 +15,39 @@ use dsh_preset_agent_preset_registry::units::u103b::{
 use dsh_preset_persona::units::u103b as persona;
 use std::sync::Arc;
 
+pub(crate) const PRESET_ROUTING_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
+
+/// Semantic scope identity of the preset runtime currently activating a row.
+/// Cordis allocation keys are runtime-local, so rooted preset runtimes cannot
+/// use them for cross-runtime routing; this value is minted in the same
+/// process-wide key space as agent execution scopes.
+pub(crate) struct PresetRoutingScope {
+    key: u64,
+}
+
+impl PresetRoutingScope {
+    pub(crate) fn key(&self) -> u64 {
+        self.key
+    }
+}
+
+struct PresetRoutingScopeProvider(u64);
+
+#[async_trait]
+impl Plugin for PresetRoutingScopeProvider {
+    fn name(&self) -> &'static str {
+        "agent-preset/routing-scope"
+    }
+
+    async fn apply(&self, ctx: &Context) -> Result<()> {
+        ctx.provide(
+            PRESET_ROUTING_SCOPE_SERVICE,
+            Arc::new(PresetRoutingScope { key: self.0 }),
+        )?;
+        Ok(())
+    }
+}
+
 struct PresetRegistryFactory(Arc<dyn PresetMounter>);
 
 impl NativeFactory for PresetRegistryFactory {
@@ -168,10 +201,11 @@ impl LoaderPresetMounter {
 struct LoaderMountedPreset {
     runtime: std::sync::Mutex<Option<Runtime>>,
     diagnostics: Vec<String>,
+    routing_key: u64,
 }
 
 impl LoaderMountedPreset {
-    fn new(booted: dsh_vendor_loader::units::u101b::Booted) -> Self {
+    fn new(booted: dsh_vendor_loader::units::u101b::Booted, routing_key: u64) -> Self {
         let diagnostics = booted
             .warnings
             .iter()
@@ -189,6 +223,7 @@ impl LoaderMountedPreset {
         Self {
             runtime: std::sync::Mutex::new(Some(booted.runtime)),
             diagnostics,
+            routing_key,
         }
     }
 }
@@ -204,6 +239,10 @@ impl presets::MountedPreset for LoaderMountedPreset {
         // inheritance share one exact-revision ledger. The mounted runtime is
         // already independent; no per-agent activation is copied.
         Ok(())
+    }
+
+    fn routing_key(&self) -> Option<u64> {
+        Some(self.routing_key)
     }
 
     async fn dispose(&self) {
@@ -238,6 +277,8 @@ impl PresetMounter for LoaderPresetMounter {
         definition: &presets::Definition,
     ) -> Result<Arc<dyn presets::MountedPreset>> {
         let snapshot = ServiceSnapshotProvider(ctx.erased_service_snapshot());
+        let routing_key = dsh_core_scope::units::u041a::ScopeKey::new().id();
+        let routing_provider = PresetRoutingScopeProvider(routing_key);
         let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;
         let booted = dsh_vendor_loader::units::u101b::activate_with(
             rows,
@@ -245,7 +286,7 @@ impl PresetMounter for LoaderPresetMounter {
             self.bridge.clone(),
             self.base_scope.clone(),
             &[],
-            &[&snapshot],
+            &[&routing_provider, &snapshot],
         )
         .await?;
         let failed = booted
@@ -261,7 +302,7 @@ impl PresetMounter for LoaderPresetMounter {
             }
             return Err(anyhow!(failed.join("\n")));
         }
-        Ok(Arc::new(LoaderMountedPreset::new(booted)))
+        Ok(Arc::new(LoaderMountedPreset::new(booted, routing_key)))
     }
 }
 
