@@ -27,6 +27,13 @@ dsh-preset-agent-preset-registry = { path = "../../preset/agent-preset-registry"
 dsh-preset-persona = { path = "../../preset/persona" }
 dsh-session-session-persistence-jsonl = { path = "../../session/session-persistence-jsonl" }
 dsh-session-session-persistence-sqlite = { path = "../../session/session-persistence-sqlite" }
+dsh-telemetry-otel = { path = "../../telemetry/otel" }
+dsh-host-product-telemetry-otel = { path = "../../host/product-telemetry-otel" }
+dsh-host-directory-picker = { path = "../../host/directory-picker" }
+dsh-host-directory-picker-native = { path = "../../host/directory-picker-native" }
+dsh-host-directory-picker-browse = { path = "../../host/directory-picker-browse" }
+tokio = { workspace = true }
+tokio-util = "0.7"
 
 [dev-dependencies]
 tempfile = "3"
