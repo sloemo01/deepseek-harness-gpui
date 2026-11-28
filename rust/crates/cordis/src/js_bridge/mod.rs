@@ -1376,7 +1376,8 @@ export function apply(ctx) {
             .await
             .unwrap();
         let mesh = JsBridgePlugin::new(
-            JsPluginSpec::new("mesh", "./mesh.mjs").with_base_url(dir.to_string_lossy().into_owned()),
+            JsPluginSpec::new("mesh", "./mesh.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned()),
         );
         tokio::time::timeout(std::time::Duration::from_secs(30), runtime.mount(&mesh))
             .await
