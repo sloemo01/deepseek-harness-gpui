@@ -529,3 +529,22 @@ fn update_retains_unique_host_steps_and_rechecks_after_refresh_even_when_reply_i
         matches!(effects.as_slice(), [Effect::ListVersions { package, .. }] if package == "example")
     );
 }
+
+#[test]
+fn add_menu_toggle_close_and_open_install_collapse_in_order() {
+    let mut manager = manager();
+    assert!(!manager.snapshot().add_menu_open);
+    manager.act(Action::ToggleAddMenu, 0);
+    assert!(manager.snapshot().add_menu_open);
+    manager.act(Action::ToggleAddMenu, 1);
+    assert!(!manager.snapshot().add_menu_open);
+    manager.act(Action::ToggleAddMenu, 2);
+    assert!(manager.snapshot().add_menu_open);
+    manager.act(Action::CloseAddMenu, 3);
+    assert!(!manager.snapshot().add_menu_open);
+    manager.act(Action::ToggleAddMenu, 4);
+    assert!(manager.snapshot().add_menu_open);
+    let effects = manager.act(Action::OpenInstall, 5);
+    assert!(!manager.snapshot().add_menu_open);
+    assert!(matches!(effects.as_slice(), [Effect::ReadRegistries(_)]));
+}

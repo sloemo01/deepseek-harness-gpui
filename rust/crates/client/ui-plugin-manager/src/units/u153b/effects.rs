@@ -16,6 +16,8 @@ pub enum Action {
     Load,
     Refresh,
     OpenInstall,
+    ToggleAddMenu,
+    CloseAddMenu,
     InstallFrom {
         spec: String,
         registry: Option<String>,
