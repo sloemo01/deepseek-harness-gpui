@@ -5,8 +5,15 @@
 //! both carriers to the native Typert dispatcher instead of leaving the desktop
 //! supervisor's `/health` transport without application endpoints.
 
+use std::collections::{HashMap, VecDeque};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+
+use dsh_credentials_authorization::units::u005b::{
+    AuthorizationError, AuthorizationInteraction, AuthorizationNotice, AuthorizationPrompt,
+    AuthorizationService, AuthorizationStatus,
+};
+use dsh_credentials_credentials::units::u007a::CredentialKey;
 
 use crate::runtime_boot::PermissionPresetComposition;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
@@ -154,6 +161,409 @@ fn register(
     router
         .register(endpoint, target)
         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
+}
+
+const AUTHORIZATION_MAX_ACTIVE: usize = 8;
+const AUTHORIZATION_MAX_ATTEMPTS: usize = 16;
+const AUTHORIZATION_MAX_NOTICES: usize = 16;
+const AUTHORIZATION_TEXT_LIMIT: usize = 4096;
+
+fn authorization_failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+    RemoteFailure {
+        code: format!("authorization/{code}"),
+        message: message.into(),
+        details: Default::default(),
+    }
+}
+
+fn bounded_authorization_text(value: &str) -> String {
+    value.chars().take(AUTHORIZATION_TEXT_LIMIT).collect()
+}
+
+fn bounded_notice(notice: AuthorizationNotice) -> AuthorizationNotice {
+    AuthorizationNotice {
+        message: bounded_authorization_text(&notice.message),
+        url: notice.url.as_deref().map(bounded_authorization_text),
+        code: notice.code.as_deref().map(bounded_authorization_text),
+    }
+}
+
+struct PendingAuthorizationPrompt {
+    prompt: AuthorizationPrompt,
+    answer: tokio::sync::oneshot::Sender<Result<String, AuthorizationError>>,
+}
+
+enum AuthorizationTerminal {
+    Authorized,
+    Cancelled,
+    Failed { code: String, message: String },
+}
+
+struct HostedAuthorizationAttempt {
+    key: CredentialKey,
+    method: String,
+    notices: VecDeque<AuthorizationNotice>,
+    prompt: Option<PendingAuthorizationPrompt>,
+    terminal: Option<AuthorizationTerminal>,
+}
+
+#[derive(Default)]
+struct AuthorizationAttempts {
+    attempts: Mutex<HashMap<String, HostedAuthorizationAttempt>>,
+}
+
+impl AuthorizationAttempts {
+    fn prune(attempts: &mut HashMap<String, HostedAuthorizationAttempt>) {
+        while attempts.len() >= AUTHORIZATION_MAX_ATTEMPTS {
+            let finished = attempts
+                .iter()
+                .find_map(|(id, attempt)| attempt.terminal.is_some().then(|| id.clone()));
+            let Some(id) = finished else {
+                break;
+            };
+            attempts.remove(&id);
+        }
+    }
+
+    fn finish(&self, attempt_id: &str, terminal: AuthorizationTerminal) {
+        if let Some(attempt) = self
+            .attempts
+            .lock()
+            .expect("authorization attempts poisoned")
+            .get_mut(attempt_id)
+        {
+            attempt.prompt = None;
+            attempt.terminal = Some(terminal);
+        }
+    }
+}
+
+struct DesktopAuthorizationInteraction {
+    attempt_id: String,
+    attempts: Arc<AuthorizationAttempts>,
+}
+
+#[async_trait]
+impl AuthorizationInteraction for DesktopAuthorizationInteraction {
+    fn notify(&self, notice: AuthorizationNotice) -> Result<(), String> {
+        let mut attempts = self
+            .attempts
+            .attempts
+            .lock()
+            .expect("authorization attempts poisoned");
+        let attempt = attempts
+            .get_mut(&self.attempt_id)
+            .ok_or_else(|| "authorization attempt is no longer available".to_owned())?;
+        if attempt.notices.len() == AUTHORIZATION_MAX_NOTICES {
+            attempt.notices.pop_front();
+        }
+        attempt.notices.push_back(bounded_notice(notice));
+        Ok(())
+    }
+
+    async fn prompt(&self, prompt: AuthorizationPrompt) -> Result<String, AuthorizationError> {
+        let (answer, response) = tokio::sync::oneshot::channel();
+        {
+            let mut attempts = self
+                .attempts
+                .attempts
+                .lock()
+                .expect("authorization attempts poisoned");
+            let Some(attempt) = attempts.get_mut(&self.attempt_id) else {
+                return Err(AuthorizationError::new(
+                    "authorization attempt is no longer available",
+                    "SURFACE_CLOSED",
+                ));
+            };
+            attempt.prompt = Some(PendingAuthorizationPrompt { prompt, answer });
+        }
+        response.await.map_err(|_| {
+            AuthorizationError::new("authorization surface closed", "SURFACE_CLOSED")
+        })?
+    }
+}
+
+fn authorization_arg<'a>(payload: &'a Option<Value>, name: &str) -> Option<&'a Value> {
+    payload.as_ref()?.get("args")?.get(name)
+}
+
+fn authorization_string_arg(
+    payload: &Option<Value>,
+    endpoint: &str,
+    name: &str,
+) -> Result<String, RemoteFailure> {
+    authorization_arg(payload, name)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| {
+            authorization_failure(
+                "arguments-invalid",
+                format!("{endpoint} requires a string {name}"),
+            )
+        })
+}
+
+fn authorization_snapshot(attempt_id: &str, attempt: &HostedAuthorizationAttempt) -> Value {
+    let (status, error) = match &attempt.terminal {
+        None => ("running", Value::Null),
+        Some(AuthorizationTerminal::Authorized) => ("authorized", Value::Null),
+        Some(AuthorizationTerminal::Cancelled) => ("cancelled", Value::Null),
+        Some(AuthorizationTerminal::Failed { code, message }) => {
+            ("failed", json!({ "code": code, "message": message }))
+        }
+    };
+    json!({
+        "attemptId": attempt_id,
+        "key": attempt.key.as_str(),
+        "method": attempt.method,
+        "status": status,
+        "notices": attempt.notices,
+        "prompt": attempt.prompt.as_ref().map(|pending| &pending.prompt),
+        "error": error,
+    })
+}
+
+struct AuthorizationListEndpoint {
+    service: Arc<AuthorizationService>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationListEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("authorization/list", &payload)?;
+        serde_json::to_value(json!({ "entries": self.service.list() }))
+            .map(Some)
+            .map_err(|error| authorization_failure("invalid", error.to_string()))
+    }
+}
+
+struct AuthorizationBeginEndpoint {
+    service: Arc<AuthorizationService>,
+    attempts: Arc<AuthorizationAttempts>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationBeginEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let key_value = authorization_string_arg(&payload, "authorization/begin", "key")?;
+        let key = CredentialKey::parse(key_value)
+            .map_err(|error| authorization_failure("arguments-invalid", error.to_string()))?;
+        let method = match authorization_arg(&payload, "method") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(value.as_str().map(str::to_owned).ok_or_else(|| {
+                authorization_failure(
+                    "arguments-invalid",
+                    "authorization/begin requires method to be a string",
+                )
+            })?),
+        };
+        let entry = self.service.describe(&key).ok_or_else(|| {
+            authorization_failure(
+                "no-flow",
+                format!("no authorization flow is registered for \"{key}\""),
+            )
+        })?;
+        if entry.in_flight {
+            return Err(authorization_failure(
+                "already-in-flight",
+                format!("an authorization attempt for \"{key}\" is already running"),
+            ));
+        }
+        if let Some(method) = method.as_deref()
+            && !entry.methods.iter().any(|candidate| candidate.id == method)
+        {
+            return Err(authorization_failure(
+                "unknown-method",
+                format!("authorization flow for \"{key}\" offers no method \"{method}\""),
+            ));
+        }
+        let method = method.unwrap_or_else(|| entry.methods[0].id.clone());
+        let attempt_id = uuid::Uuid::new_v4().to_string();
+        {
+            let mut attempts = self
+                .attempts
+                .attempts
+                .lock()
+                .expect("authorization attempts poisoned");
+            if attempts
+                .values()
+                .filter(|attempt| attempt.terminal.is_none())
+                .count()
+                >= AUTHORIZATION_MAX_ACTIVE
+            {
+                return Err(authorization_failure(
+                    "busy",
+                    "too many authorization attempts are active",
+                ));
+            }
+            AuthorizationAttempts::prune(&mut attempts);
+            attempts.insert(
+                attempt_id.clone(),
+                HostedAuthorizationAttempt {
+                    key: key.clone(),
+                    method: method.clone(),
+                    notices: VecDeque::new(),
+                    prompt: None,
+                    terminal: None,
+                },
+            );
+        }
+        let service = self.service.clone();
+        let attempts = self.attempts.clone();
+        let interaction_attempt = attempt_id.clone();
+        let finish_attempt = attempt_id.clone();
+        tokio::spawn(async move {
+            let interaction: Arc<dyn AuthorizationInteraction> =
+                Arc::new(DesktopAuthorizationInteraction {
+                    attempt_id: interaction_attempt,
+                    attempts: attempts.clone(),
+                });
+            let outcome = service.begin(key, Some(method), interaction, None).await;
+            let terminal = match outcome {
+                Ok(outcome) if outcome.status == AuthorizationStatus::Authorized => {
+                    AuthorizationTerminal::Authorized
+                }
+                Ok(_) => AuthorizationTerminal::Cancelled,
+                Err(error) => AuthorizationTerminal::Failed {
+                    code: error.code.to_owned(),
+                    message: bounded_authorization_text(&error.message),
+                },
+            };
+            attempts.finish(&finish_attempt, terminal);
+        });
+        Ok(Some(json!({ "attemptId": attempt_id })))
+    }
+}
+
+struct AuthorizationStatusEndpoint {
+    attempts: Arc<AuthorizationAttempts>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationStatusEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let attempt_id = authorization_string_arg(&payload, "authorization/status", "attemptId")?;
+        let attempts = self
+            .attempts
+            .attempts
+            .lock()
+            .expect("authorization attempts poisoned");
+        let attempt = attempts.get(&attempt_id).ok_or_else(|| {
+            authorization_failure(
+                "unknown-attempt",
+                format!("authorization attempt \"{attempt_id}\" is unknown"),
+            )
+        })?;
+        Ok(Some(authorization_snapshot(&attempt_id, attempt)))
+    }
+}
+
+struct AuthorizationAnswerEndpoint {
+    attempts: Arc<AuthorizationAttempts>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationAnswerEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let attempt_id = authorization_string_arg(&payload, "authorization/answer", "attemptId")?;
+        let answer = authorization_string_arg(&payload, "authorization/answer", "answer")?;
+        let pending = {
+            let mut attempts = self
+                .attempts
+                .attempts
+                .lock()
+                .expect("authorization attempts poisoned");
+            let attempt = attempts.get_mut(&attempt_id).ok_or_else(|| {
+                authorization_failure(
+                    "unknown-attempt",
+                    format!("authorization attempt \"{attempt_id}\" is unknown"),
+                )
+            })?;
+            attempt.prompt.take().ok_or_else(|| {
+                authorization_failure(
+                    "no-prompt",
+                    format!("authorization attempt \"{attempt_id}\" is not waiting for input"),
+                )
+            })?
+        };
+        let _ = pending.answer.send(Ok(answer));
+        Ok(Some(json!({ "accepted": true })))
+    }
+}
+
+struct AuthorizationCancelEndpoint {
+    service: Arc<AuthorizationService>,
+    attempts: Arc<AuthorizationAttempts>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AuthorizationCancelEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        let attempt_id = authorization_string_arg(&payload, "authorization/cancel", "attemptId")?;
+        let key = {
+            let mut attempts = self
+                .attempts
+                .attempts
+                .lock()
+                .expect("authorization attempts poisoned");
+            let attempt = attempts.get_mut(&attempt_id).ok_or_else(|| {
+                authorization_failure(
+                    "unknown-attempt",
+                    format!("authorization attempt \"{attempt_id}\" is unknown"),
+                )
+            })?;
+            attempt.prompt = None;
+            attempt.key.clone()
+        };
+        self.service.cancel(&key);
+        Ok(Some(json!({ "cancelled": true })))
+    }
+}
+
+/// Expose interactive credential-authorization flows to the owner desktop shell.
+/// The service remains the protocol owner; these endpoints only carry its neutral
+/// notices and prompts. Attempt snapshots are capped because they are transport
+/// state, not durable authorization data.
+pub fn install_authorization_remote(
+    router: &mut RpcRouter,
+    service: Arc<AuthorizationService>,
+) -> anyhow::Result<()> {
+    let attempts = Arc::new(AuthorizationAttempts::default());
+    register(
+        router,
+        "authorization/list",
+        Arc::new(AuthorizationListEndpoint {
+            service: service.clone(),
+        }),
+    )?;
+    register(
+        router,
+        "authorization/begin",
+        Arc::new(AuthorizationBeginEndpoint {
+            service: service.clone(),
+            attempts: attempts.clone(),
+        }),
+    )?;
+    register(
+        router,
+        "authorization/status",
+        Arc::new(AuthorizationStatusEndpoint {
+            attempts: attempts.clone(),
+        }),
+    )?;
+    register(
+        router,
+        "authorization/answer",
+        Arc::new(AuthorizationAnswerEndpoint {
+            attempts: attempts.clone(),
+        }),
+    )?;
+    register(
+        router,
+        "authorization/cancel",
+        Arc::new(AuthorizationCancelEndpoint { service, attempts }),
+    )?;
+    Ok(())
 }
 
 fn empty_arguments(endpoint: &str, payload: &Option<Value>) -> Result<(), RemoteFailure> {
@@ -1273,6 +1683,274 @@ mod tests {
         assert!(
             output.contains("desk-live-ok"),
             "terminal output did not include executed shell marker; output: {output:?}"
+        );
+    }
+    struct MemoryCredentials {
+        records: Mutex<
+            HashMap<CredentialKey, dsh_credentials_credentials::units::u007a::CredentialRecord>,
+        >,
+    }
+
+    #[async_trait]
+    impl dsh_credentials_credentials::units::u007a::CredentialProvider for MemoryCredentials {
+        async fn resolve(
+            &self,
+            _: &dsh_credentials_credentials::units::u007a::CredentialRef,
+        ) -> Result<
+            Option<dsh_credentials_credentials::units::u007a::ResolvedCredential>,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            Ok(None)
+        }
+        async fn describe(
+            &self,
+            _: &dsh_credentials_credentials::units::u007a::CredentialRef,
+        ) -> Result<
+            dsh_credentials_credentials::units::u007a::CredentialInfo,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            Ok(dsh_credentials_credentials::units::u007a::CredentialInfo {
+                configured: false,
+                source: None,
+                writable: true,
+                masked: None,
+            })
+        }
+        async fn set(
+            &self,
+            _: &dsh_credentials_credentials::units::u007a::CredentialRef,
+            _: &str,
+        ) -> Result<(), dsh_credentials_credentials::units::u007a::CredentialStoreError> {
+            Ok(())
+        }
+        async fn unset(
+            &self,
+            _: &dsh_credentials_credentials::units::u007a::CredentialRef,
+        ) -> Result<(), dsh_credentials_credentials::units::u007a::CredentialStoreError> {
+            Ok(())
+        }
+        async fn read_record(
+            &self,
+            key: &CredentialKey,
+        ) -> Result<
+            Option<dsh_credentials_credentials::units::u007a::CredentialRecord>,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            Ok(self
+                .records
+                .lock()
+                .expect("records poisoned")
+                .get(key)
+                .cloned())
+        }
+        async fn describe_record(
+            &self,
+            key: &CredentialKey,
+        ) -> Result<
+            dsh_credentials_credentials::units::u007a::CredentialRecordInfo,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            let configured = self
+                .records
+                .lock()
+                .expect("records poisoned")
+                .contains_key(key);
+            Ok(
+                dsh_credentials_credentials::units::u007a::CredentialRecordInfo {
+                    configured,
+                    kind: configured.then(|| "grant".to_owned()),
+                    writable: true,
+                },
+            )
+        }
+        async fn list_records(
+            &self,
+        ) -> Result<
+            Vec<dsh_credentials_credentials::units::u007a::CredentialRecordEntry>,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            Ok(self
+                .records
+                .lock()
+                .expect("records poisoned")
+                .keys()
+                .map(
+                    |key| dsh_credentials_credentials::units::u007a::CredentialRecordEntry {
+                        key: key.clone(),
+                        kind: "grant".into(),
+                    },
+                )
+                .collect())
+        }
+        async fn modify_record<'a>(
+            &'a self,
+            key: &'a CredentialKey,
+            mutate: dsh_credentials_credentials::units::u007a::CredentialMutation<'a>,
+        ) -> Result<
+            Option<dsh_credentials_credentials::units::u007a::CredentialRecord>,
+            dsh_credentials_credentials::units::u007a::CredentialStoreError,
+        > {
+            let current = self
+                .records
+                .lock()
+                .expect("records poisoned")
+                .get(key)
+                .cloned();
+            let next = mutate(current).await;
+            if let Some(record) = next.clone() {
+                self.records
+                    .lock()
+                    .expect("records poisoned")
+                    .insert(key.clone(), record);
+            } else {
+                self.records.lock().expect("records poisoned").remove(key);
+            }
+            Ok(next)
+        }
+        async fn delete_record(
+            &self,
+            key: &CredentialKey,
+        ) -> Result<(), dsh_credentials_credentials::units::u007a::CredentialStoreError> {
+            self.records.lock().expect("records poisoned").remove(key);
+            Ok(())
+        }
+    }
+
+    struct PromptGrantFlow {
+        key: CredentialKey,
+        methods: Vec<dsh_credentials_authorization::units::u005b::AuthorizationMethod>,
+    }
+
+    #[async_trait]
+    impl dsh_credentials_authorization::units::u005b::AuthorizationFlow for PromptGrantFlow {
+        fn key(&self) -> &CredentialKey {
+            &self.key
+        }
+        fn label(&self) -> &str {
+            "Test Provider"
+        }
+        fn methods(&self) -> &[dsh_credentials_authorization::units::u005b::AuthorizationMethod] {
+            &self.methods
+        }
+        async fn run(
+            &self,
+            session: &dyn dsh_credentials_authorization::units::u005b::AuthorizationSession,
+        ) -> Result<(), AuthorizationError> {
+            session.notify(AuthorizationNotice {
+                message: "Continue in your browser".into(),
+                url: Some("https://provider.example/oauth".into()),
+                code: None,
+            });
+            let answer = session
+                .prompt(AuthorizationPrompt::Text {
+                    message: "Paste the authorization code".into(),
+                    placeholder: Some("code".into()),
+                })
+                .await?;
+            session
+                .commit(
+                    dsh_credentials_credentials::units::u007a::CredentialRecord::Grant {
+                        payload: json!({ "token": answer }),
+                    },
+                )
+                .await
+        }
+    }
+
+    #[tokio::test]
+    async fn authorization_endpoints_carry_notice_prompt_answer_and_commit() {
+        let credentials = Arc::new(MemoryCredentials {
+            records: Mutex::new(HashMap::new()),
+        });
+        let service = Arc::new(AuthorizationService::new(credentials.clone()));
+        let key = CredentialKey::new("llm-pi-ai", "test-provider").expect("test key");
+        let _registration = service
+            .register_flow(Arc::new(PromptGrantFlow {
+                key: key.clone(),
+                methods: vec![
+                    dsh_credentials_authorization::units::u005b::AuthorizationMethod {
+                        id: "oauth".into(),
+                        label: "Sign in with Test Provider".into(),
+                    },
+                ],
+            }))
+            .expect("flow registers");
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        install_authorization_remote(&mut router, service.clone())
+            .expect("authorization endpoints register");
+        let state = Arc::new(HostState::new(router));
+        let listed = unary(state.clone(), "authorization/list", json!({})).await;
+        assert_eq!(listed["result"]["ok"], true, "list failed: {listed}");
+        assert_eq!(
+            listed["result"]["value"]["entries"][0]["methods"][0]["label"],
+            "Sign in with Test Provider"
+        );
+        let response = unary(
+            state.clone(),
+            "authorization/begin",
+            json!({ "key": key.as_str() }),
+        )
+        .await;
+        assert_eq!(response["result"]["ok"], true, "begin failed: {response}");
+        let attempt_id = response["result"]["value"]["attemptId"]
+            .as_str()
+            .expect("attempt id")
+            .to_owned();
+
+        let mut prompted = None;
+        for _ in 0..30 {
+            let response = unary(
+                state.clone(),
+                "authorization/status",
+                json!({ "attemptId": attempt_id }),
+            )
+            .await;
+            assert_eq!(response["result"]["ok"], true, "status failed: {response}");
+            let snapshot = response["result"]["value"].clone();
+            if !snapshot["prompt"].is_null() {
+                prompted = Some(snapshot);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let prompted = prompted.expect("flow reaches its prompt");
+        assert_eq!(
+            prompted["notices"][0]["url"],
+            "https://provider.example/oauth"
+        );
+        assert_eq!(prompted["prompt"]["kind"], "text");
+
+        let answered = unary(
+            state.clone(),
+            "authorization/answer",
+            json!({ "attemptId": attempt_id, "answer": "test-code" }),
+        )
+        .await;
+        assert_eq!(answered["result"]["ok"], true, "answer failed: {answered}");
+        let mut terminal = None;
+        for _ in 0..30 {
+            let response = unary(
+                state.clone(),
+                "authorization/status",
+                json!({ "attemptId": attempt_id }),
+            )
+            .await;
+            assert_eq!(response["result"]["ok"], true, "status failed: {response}");
+            let snapshot = response["result"]["value"].clone();
+            if snapshot["status"] != "running" {
+                terminal = Some(snapshot);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert_eq!(terminal.expect("attempt settles")["status"], "authorized");
+        assert!(
+            credentials
+                .records
+                .lock()
+                .expect("records poisoned")
+                .contains_key(&key),
+            "flow commit reached the credential store"
         );
     }
 }
