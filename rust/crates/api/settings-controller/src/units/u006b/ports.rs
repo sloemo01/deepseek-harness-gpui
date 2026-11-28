@@ -72,7 +72,7 @@ pub struct SettingsDescriptor {
     /// Redacted raw user section, when one exists.
     pub user: Option<JsonValue>,
     /// Monotonic revision of the raw entry configuration.
-    pub revision: i64,
+    pub revision: u64,
     /// When the owner applies changes.
     pub applies: SettingsApplies,
     /// Schema-declared secret slots; absent when the provider did not redact.
@@ -91,9 +91,9 @@ pub struct SettingsConflictFacts {
     /// The provider's own message, shown verbatim on configuration surfaces.
     pub message: String,
     /// The revision the write expected.
-    pub expected: i64,
+    pub expected: u64,
     /// The revision the namespace actually stands at.
-    pub actual: i64,
+    pub actual: u64,
 }
 
 /// One settings-seam write refusal, as the controller classifies it.
@@ -130,27 +130,31 @@ pub trait SettingsFormsPort: Send + Sync {
     /// Whether the profile accepts writes.
     fn writable(&self) -> bool;
     /// Every registered namespace, read under `redactSecrets: true`.
-    fn describe_redacted(&self) -> Vec<SettingsDescriptor>;
+    ///
+    /// The oracle's `configEditor.configuration()` and interpolation reads can
+    /// throw. Keep that failure visible instead of letting an adapter report an
+    /// empty settings document.
+    fn describe_redacted(&self) -> Result<Vec<SettingsDescriptor>, String>;
     /// Merge a patch into one namespace's stored user section.
     async fn update(
         &self,
         ns: &str,
         patch: serde_json::Map<String, Value>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> Result<(), SettingsWriteError>;
     /// Replace one namespace's stored user section wholesale.
     async fn replace(
         &self,
         ns: &str,
         section: serde_json::Map<String, Value>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> Result<(), SettingsWriteError>;
     /// Apply path-addressed edits to one namespace's user section.
     async fn mutate(
         &self,
         ns: &str,
         ops: Vec<SettingsPathOpView>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> Result<(), SettingsWriteError>;
     /// Materialize the provider-owned settings document and answer its path.
     ///

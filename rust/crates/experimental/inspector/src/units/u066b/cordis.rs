@@ -800,7 +800,7 @@ mod tests {
     fn projection_strips_routing_fields() {
         let tree = project_cordis_runtime_tree(&inspection_tree()).unwrap();
         assert_eq!(tree.schema_version, 0);
-        let host = tree.host.expect("host realm");
+        let host = tree.host.as_ref().expect("host realm");
         assert_eq!(host.source.source_id, "host-runtime");
         assert_eq!(host.connection, CordisRuntimeConnection::Connected);
         assert_eq!(host.revision, 1);

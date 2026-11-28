@@ -8,6 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::desktop_settings::register_settings_endpoints;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
@@ -15,7 +16,7 @@ use dsh_api_gateway::units::u001::types::{
 };
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
 use dsh_prelude::async_trait;
-use dsh_prelude::serde_json::{Value, json};
+use dsh_prelude::serde_json::Value;
 
 struct GatewayEndpoint {
     endpoint: &'static str,
@@ -40,29 +41,26 @@ impl RemoteEndpoint for GatewayEndpoint {
             Interactions::Answer,
             CancelToken::new(),
         );
-        self.gateway
+        match self
+            .gateway
             .invoke_carrier(self.endpoint, &payload, peer, signal)
             .await
-            .map(|result| match result {
-                CarrierUnaryResult::Value(value) => Some(value),
-                CarrierUnaryResult::Absent => None,
-            })
-            .map_err(|failure| RemoteFailure {
+        {
+            Ok(CarrierUnaryResult::Value { value, attachments }) if attachments.is_empty() => {
+                Ok(Some(value))
+            }
+            Ok(CarrierUnaryResult::Value { .. }) => Err(RemoteFailure {
+                code: "gateway/internal".into(),
+                message: "binary Remote results require a byte-capable carrier".into(),
+                details: Default::default(),
+            }),
+            Ok(CarrierUnaryResult::Absent) => Ok(None),
+            Err(failure) => Err(RemoteFailure {
                 code: failure.code,
                 message: failure.message,
                 details: failure.details,
-            })
-    }
-}
-
-struct StaticEndpoint {
-    value: Value,
-}
-
-#[async_trait]
-impl RemoteEndpoint for StaticEndpoint {
-    async fn call(&self, _invocation: Invocation, _payload: Option<Value>) -> RemoteResult {
-        Ok(Some(self.value.clone()))
+            }),
+        }
     }
 }
 
@@ -82,6 +80,7 @@ fn register(
 pub async fn install_desktop_remote(
     router: &mut RpcRouter,
     state_root: &Path,
+    settings_root: &Path,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
         .await
@@ -115,21 +114,7 @@ pub async fn install_desktop_remote(
         register(router, endpoint, target)?;
     }
 
-    // A fresh native desktop Host has no writable settings backing service yet.
-    // Describing that truthfully as an empty, read-only document lets the shell
-    // distinguish a connected host from transport failure without pretending
-    // settings mutations are durable.
-    register(
-        router,
-        "settings/describe",
-        Arc::new(StaticEndpoint {
-            value: json!({
-                "writable": false,
-                "hasDocument": false,
-                "namespaces": []
-            }),
-        }),
-    )?;
+    register_settings_endpoints(router, settings_root)?;
     Ok(gateway)
 }
 
@@ -183,7 +168,7 @@ mod tests {
     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), root.path())
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));
@@ -191,7 +176,25 @@ mod tests {
         let settings = unary(state.clone(), "settings/describe", json!([])).await;
         assert_eq!(settings["rpcId"], "test-rpc");
         assert_eq!(settings["result"]["ok"], true);
-        assert_eq!(settings["result"]["value"]["writable"], false);
+        assert_eq!(settings["result"]["value"]["writable"], true);
+        assert_eq!(
+            settings["result"]["value"]["namespaces"][0]["ns"],
+            "ui-settings-general"
+        );
+
+        let written = unary(
+            state.clone(),
+            "settings/mutate",
+            json!([
+                "ui-settings-general",
+                [{"op":"set","path":["welcomeNoticeVersion"],"value":"2026.1"}]
+            ]),
+        )
+        .await;
+        assert_eq!(
+            written["result"]["value"]["value"]["welcomeNoticeVersion"], "2026.1",
+            "settings/mutate failed: {written}"
+        );
 
         let sessions = unary(
             state,
@@ -210,7 +213,7 @@ mod tests {
     async fn desktop_remote_accepts_remote_mux_websocket_upgrade() {
         let root = tempfile::tempdir().unwrap();
         let mut router = RpcRouter::new(Arc::new(Admit));
-        let gateway = install_desktop_remote(&mut router, root.path())
+        let gateway = install_desktop_remote(&mut router, root.path(), root.path())
             .await
             .expect("desktop remote composition installs");
         let state = Arc::new(HostState::new(router.with_gateway(gateway)));

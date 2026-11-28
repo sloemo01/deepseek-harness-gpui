@@ -94,7 +94,9 @@ use dsh_client_ui_chat::units::u115a::transcript::{
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
-use dsh_client_ui_chat::units::u116d::{TranscriptPreferenceSelection, TranscriptViewRowView};
+use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+    TranscriptPreferenceSelection, TranscriptViewRowView,
+};
 use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
@@ -104,6 +106,9 @@ use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u117b::view_binding::{
+    ComposerSubmitGesture, resolve_submit_mode,
+};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
@@ -307,6 +312,42 @@ actions!(
         Quit
     ]
 );
+
+/// Read the busy-Enter preference the conversation settings expose under the
+/// canonical `ui-conversation` namespace. Queue stays the default because it is
+/// the only safe mode outside a steer-capable running Session.
+fn busy_enter_preference(value: Option<&Value>) -> InputSubmitMode {
+    match value.and_then(Value::as_str) {
+        Some("steer") => InputSubmitMode::Steer,
+        _ => InputSubmitMode::Queue,
+    }
+}
+
+/// One-shot, external, and unknown subagents cannot accept steered input, so
+/// they degrade every busy gesture to followup/queue admission.
+fn composer_steering_available(subagent: Option<&api::SubagentAddress>) -> bool {
+    match subagent {
+        None => true,
+        Some(address) => address.mode == api::SubagentMode::Continuable,
+    }
+}
+
+fn composer_prompt_mode(mode: InputSubmitMode) -> PromptMode {
+    match mode {
+        InputSubmitMode::Queue => PromptMode::Queue,
+        InputSubmitMode::Steer => PromptMode::Steer,
+    }
+}
+
+/// Admission of one composer prompt past the Host round-trip. The completion
+/// keeps running on the runtime after acceptance so dropping the race never
+/// cancels the in-flight prompt.
+enum ComposerAdmission {
+    Accepted,
+    Completed(api::RemoteResult<api::SessionPromptValue>),
+    AcceptChannelClosed,
+    TransportDropped,
+}
 
 /// Owns one installed main-session generation. Dropping the owner cancels the
 /// foreground task before releasing the session reference, so a replaced poller
@@ -643,19 +684,59 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn send_text(&mut self, text: String) {
+    fn begin_text_submission(
+        &mut self,
+        text: String,
+        mode: PromptMode,
+        on_accept: Option<api::session::AcceptCallback>,
+    ) -> Option<ComposerPromptSubmission> {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
-            return;
+            return None;
         };
-        session.begin_submission(BeginSubmissionInput {
-            mode: PromptMode::Queue,
-            text,
+        let submission = session.begin_submission(BeginSubmissionInput {
+            mode,
+            text: text.clone(),
             attachments: Vec::new(),
-            on_accept: None,
+            on_accept,
             on_retire: None,
         });
+        Some(ComposerPromptSubmission {
+            session,
+            request_id: submission.request_id,
+            generation: self.session_generation,
+            mode,
+            text,
+        })
     }
+}
+
+/// Identity and content for one composer prompt whose local echo has been
+/// registered but whose Host admission round-trip has not completed yet.
+struct ComposerPromptSubmission {
+    session: Arc<api::Session>,
+    request_id: api::SessionRequestId,
+    generation: u64,
+    mode: PromptMode,
+    text: String,
+}
+
+/// Admit one registered composer echo through the same Session object operation
+/// as the browser oracle: local echo first, Host prompt round-trip second.
+async fn submit_composer_prompt(
+    submission: &ComposerPromptSubmission,
+) -> api::RemoteResult<api::SessionPromptValue> {
+    submission
+        .session
+        .prompt(
+            vec![api::PromptContentPart::Text {
+                text: submission.text.clone(),
+            }],
+            submission.mode,
+            None,
+            Some(submission.request_id.clone()),
+        )
+        .await
 }
 
 fn install_session_runtime(
@@ -1779,10 +1860,9 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-/// Exact `settings/mutate` named-argument object. Generated Typert endpoints
-/// do not accept the legacy positional array: omitting `expectedRevision` is
-/// the unfenced write, while a present revision fences the mutation.
-fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
+/// Generated `settings/mutate` arguments. Optional revisions are absent from
+/// the object, matching the oracle's `undefined` wire semantics exactly.
+pub(crate) fn settings_mutate_args(ns: &str, ops: Value, expected_revision: Option<u64>) -> Value {
     let mut args = json!({ "ns": ns, "ops": ops });
     if let Some(revision) = expected_revision {
         args["expectedRevision"] = json!(revision);
@@ -2018,8 +2098,7 @@ async fn host_rpc(
 }
 
 /// Invoke a generated Remote endpoint with its required plain-object argument map.
-/// Account methods follow the public gateway contract rather than the legacy
-/// positional compatibility shape still used by older shell settings calls.
+/// Positional arrays are retained only for legacy non-settings compatibility callers.
 async fn host_rpc_named(
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
@@ -2719,6 +2798,7 @@ struct HarnessShell {
     right_strip_scrolls: HashMap<String, ScrollHandle>,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
+    composer_submitting: bool,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -3034,13 +3114,9 @@ impl HarnessShell {
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
-        let composer_events = cx.subscribe(&composer, |this, input, event, cx| {
-            if matches!(event, ComposerInputEvent::Submit { .. }) {
-                this.submit_composer(cx);
-                input.update(cx, |input, cx| {
-                    input.set_draft(Draft::new(""), cx);
-                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-                });
+        let composer_events = cx.subscribe(&composer, |this, _input, event, cx| {
+            if let ComposerInputEvent::Submit { modified } = event {
+                this.submit_composer(*modified, cx);
             }
         });
         let workspace_view_store = WorkspaceViewStore::new();
@@ -3926,6 +4002,7 @@ impl HarnessShell {
             right_strip_scrolls: HashMap::new(),
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            composer_submitting: false,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -4319,6 +4396,7 @@ impl HarnessShell {
         self.settings_values.insert(ns, value);
         self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
+        self.sync_chat_preference_rows(cx);
     }
 
     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
@@ -4919,6 +4997,7 @@ impl HarnessShell {
             view.mode = transcript_mode;
             view.collapse_timing = collapse_timing;
             view.folded_replies = folded_replies;
+            view.width = self.last_viewport;
             cx.notify();
         });
         if let Some(behavior) = self
@@ -4981,6 +5060,7 @@ impl HarnessShell {
                 dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
             );
         }
+        self.sync_chat_preference_rows(cx);
     }
 
     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
@@ -5004,6 +5084,35 @@ impl HarnessShell {
             Some("compact") => PerformanceUsageMode::Compact,
             _ => PerformanceUsageMode::Detailed,
         }
+    }
+
+    /// Mirror the Chat-owned General settings rows from the authoritative Host
+    /// section. GPUI is the desktop composition, so an absent transcript-mode
+    /// preference uses Standard rather than the Web client's Detailed default.
+    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+        let mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::Standard,
+        );
+        let timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        let width = self.last_viewport;
+        self.transcript_settings.update(cx, |row, cx| {
+            row.mode = mode;
+            row.collapse_timing = timing;
+            row.folded_replies = replies;
+            row.width = width;
+            cx.notify();
+        });
     }
 
     fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
@@ -8700,14 +8809,111 @@ impl HarnessShell {
         .detach();
     }
 
-    fn submit_composer(&mut self, cx: &mut Context<Self>) {
-        let body = self.composer.read(cx).draft().text().trim().to_owned();
+    fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        if self.composer_submitting {
+            return;
+        }
+        let draft_text = self.composer.read(cx).draft().text().to_owned();
+        let body = draft_text.trim().to_owned();
         if body.is_empty() {
             return;
         }
-        self.runtime
-            .update(cx, |runtime, _| runtime.send_text(body));
+        let (running, subagent) = match self.runtime.read(cx).session.as_ref() {
+            Some(session) => {
+                let snapshot = session.snapshot();
+                (snapshot.running, snapshot.subagent)
+            }
+            None => (false, None),
+        };
+        let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+        let gesture = if accelerated {
+            ComposerSubmitGesture::Accelerated
+        } else {
+            ComposerSubmitGesture::Enter
+        };
+        let input_mode = resolve_submit_mode(
+            preferred,
+            running,
+            gesture,
+            composer_steering_available(subagent.as_ref()),
+        );
+        let prompt_mode = composer_prompt_mode(input_mode);
+        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+            let _ = accept_tx.send(());
+        });
+        let submission = self.runtime.update(cx, |runtime, _| {
+            runtime.begin_text_submission(body, prompt_mode, Some(on_accept))
+        });
+        let Some(submission) = submission else {
+            cx.notify();
+            return;
+        };
+        self.composer_submitting = true;
         cx.notify();
+        let runtime_entity = self.runtime.clone();
+        let composer = self.composer.clone();
+        let runtime_handle = self.runtime_handle.clone();
+        cx.spawn(async move |this, cx| {
+            let generation = submission.generation;
+            let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+            runtime_handle.spawn(async move {
+                let (completion_tx, completion_rx) =
+                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+                tokio::spawn(async move {
+                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+                });
+                let outcome = tokio::select! {
+                    completed = completion_rx => match completed {
+                        Ok(result) => ComposerAdmission::Completed(result),
+                        Err(_) => ComposerAdmission::TransportDropped,
+                    },
+                    accepted = accept_rx.recv() => match accepted {
+                        Some(()) => ComposerAdmission::Accepted,
+                        None => ComposerAdmission::AcceptChannelClosed,
+                    },
+                };
+                let _ = done_tx.send(outcome);
+            });
+            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+            let mut failure = None;
+            match &outcome {
+                ComposerAdmission::Completed(result) => match result {
+                    Ok(value) => admitted = value.accepted,
+                    Err(error) => failure = Some(error.to_string()),
+                },
+                ComposerAdmission::AcceptChannelClosed => {
+                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+                }
+                ComposerAdmission::TransportDropped => {
+                    failure = Some("Host prompt admission ended without a result".to_owned());
+                }
+                ComposerAdmission::Accepted => {}
+            }
+            if !admitted && failure.is_none() {
+                failure = Some("Host prompt admission was not accepted".to_owned());
+            }
+            if let Some(message) = failure {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    if runtime.owns_session_generation(generation) {
+                        runtime.error = Some(message);
+                        cx.notify();
+                    }
+                });
+            }
+            let _ = this.update(cx, |this, cx| {
+                this.composer_submitting = false;
+                if admitted && this.composer.read(cx).draft().text() == draft_text {
+                    composer.update(cx, |input, cx| {
+                        input.set_draft(Draft::new(""), cx);
+                        input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+                    });
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
@@ -9336,11 +9542,7 @@ impl HarnessShell {
     }
 
     fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
-        self.submit_composer(cx);
-        self.composer.update(cx, |input, cx| {
-            input.set_draft(Draft::new(""), cx);
-            input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
-        });
+        self.submit_composer(false, cx);
     }
 
     fn sidebar_toggle(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -15148,6 +15350,75 @@ mod permission_settings_tests {
 mod tests {
     use super::*;
 
+    fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+        api::SubagentAddress {
+            parent_session_id: api::SessionId::new("parent"),
+            child_session_id: api::SessionId::new("child"),
+            mode,
+        }
+    }
+
+    #[test]
+    fn busy_enter_setting_defaults_to_queue() {
+        assert_eq!(busy_enter_preference(None), InputSubmitMode::Queue);
+        assert_eq!(
+            busy_enter_preference(Some(&json!("steer"))),
+            InputSubmitMode::Steer
+        );
+        assert_eq!(
+            busy_enter_preference(Some(&json!("queue"))),
+            InputSubmitMode::Queue
+        );
+    }
+
+    #[test]
+    fn submission_matrix_matches_busy_gesture_semantics() {
+        use ComposerSubmitGesture::{Accelerated, Enter};
+        use InputSubmitMode::{Queue, Steer};
+        for preferred in [Queue, Steer] {
+            for gesture in [Enter, Accelerated] {
+                assert_eq!(
+                    resolve_submit_mode(preferred, false, gesture, true),
+                    Queue,
+                    "idle submissions always use followup/queue admission"
+                );
+            }
+        }
+        assert_eq!(resolve_submit_mode(Queue, true, Enter, true), Queue);
+        assert_eq!(resolve_submit_mode(Queue, true, Accelerated, true), Steer);
+        assert_eq!(resolve_submit_mode(Steer, true, Enter, true), Steer);
+        assert_eq!(resolve_submit_mode(Steer, true, Accelerated, true), Queue);
+    }
+
+    #[test]
+    fn steering_capability_matches_subagent_mode() {
+        let continuable = addressed_subagent(api::SubagentMode::Continuable);
+        assert!(composer_steering_available(Some(&continuable)));
+        assert!(composer_steering_available(None));
+        for mode in [
+            api::SubagentMode::OneShot,
+            api::SubagentMode::Unknown,
+            api::SubagentMode::External,
+        ] {
+            assert!(
+                !composer_steering_available(Some(&addressed_subagent(mode))),
+                "{mode:?} must degrade to followup/queue admission"
+            );
+        }
+    }
+
+    #[test]
+    fn input_mode_maps_to_the_host_wire_mode_without_relabeling() {
+        assert_eq!(
+            composer_prompt_mode(InputSubmitMode::Queue),
+            PromptMode::Queue
+        );
+        assert_eq!(
+            composer_prompt_mode(InputSubmitMode::Steer),
+            PromptMode::Steer
+        );
+    }
+
     fn session_summary(id: &str, cwd: Option<&str>) -> api::ClientSessionSummary {
         api::ClientSessionSummary {
             id: api::SessionId::new(id),
@@ -15375,6 +15646,210 @@ mod tests {
                 path: "/current-cwd".to_owned(),
             }
         );
+    }
+
+    fn unsupported_remote<T>() -> api::RemoteResult<T> {
+        Err(api::RemoteFailure::internal("unsupported test remote"))
+    }
+
+    #[derive(Default)]
+    struct RecordingSessionNamespace {
+        prompt: std::sync::Mutex<Option<api::SessionPromptRequest>>,
+    }
+
+    #[async_trait]
+    impl api::SessionNamespace for RecordingSessionNamespace {
+        async fn prompt(
+            &self,
+            request: api::SessionPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionPromptValue> {
+            *self.prompt.lock().expect("prompt lock poisoned") = Some(request);
+            Ok(api::SessionPromptValue { accepted: true })
+        }
+
+        async fn attachment(
+            &self,
+            _request: api::SessionAttachmentRequest,
+        ) -> api::RemoteResult<api::SessionAttachmentValue> {
+            unsupported_remote()
+        }
+
+        async fn update_queue(
+            &self,
+            _request: api::SessionUpdateQueueRequest,
+        ) -> api::RemoteResult<api::SessionUpdateQueueValue> {
+            unsupported_remote()
+        }
+
+        async fn cancel(
+            &self,
+            _request: api::SessionCancelRequest,
+        ) -> api::RemoteResult<api::SessionCancelValue> {
+            unsupported_remote()
+        }
+
+        async fn rename(
+            &self,
+            _request: api::SessionRenameRequest,
+        ) -> api::RemoteResult<api::SessionRenameValue> {
+            unsupported_remote()
+        }
+
+        async fn list(
+            &self,
+            _request: api::SessionListRequest,
+        ) -> api::RemoteResult<api::SessionListValue> {
+            unsupported_remote()
+        }
+
+        async fn search(
+            &self,
+            _request: api::SessionSearchRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionSearchValue> {
+            unsupported_remote()
+        }
+
+        async fn create(
+            &self,
+            _request: api::SessionCreateRequest,
+        ) -> api::RemoteResult<api::SessionCreateValue> {
+            unsupported_remote()
+        }
+
+        async fn fork(
+            &self,
+            _request: api::SessionForkRequest,
+        ) -> api::RemoteResult<api::SessionForkValue> {
+            unsupported_remote()
+        }
+
+        async fn projections(
+            &self,
+            _request: api::SessionProjectionsRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<Option<api::SessionProjectionsValue>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedSubagents;
+
+    #[async_trait]
+    impl api::SubagentsNamespace for UnusedSubagents {
+        async fn prompt(
+            &self,
+            _request: api::remote::SubagentPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn interrupt_by_user(
+            &self,
+            _child_session_id: api::SessionId,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedCommands;
+
+    #[async_trait]
+    impl api::CommandsNamespace for UnusedCommands {
+        async fn execute(
+            &self,
+            _session_id: api::SessionId,
+            _line: String,
+            _args: Vec<Value>,
+        ) -> api::RemoteResult<Option<Value>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedEventStream;
+
+    #[async_trait]
+    impl api::SessionEventStream for UnusedEventStream {
+        async fn open(&self, _options: api::remote::SessionPageOptions) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn prepend(
+            &self,
+            _options: api::remote::SessionPrependOptions,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        fn buffer_older(
+            &self,
+            _entries: Vec<api::SessionEventLikeEntry>,
+            _first_seq: i64,
+            _has_more: bool,
+        ) {
+        }
+
+        fn restart(&self) {}
+
+        async fn dispose(&self) {}
+    }
+
+    struct UnusedEventStreams;
+
+    impl api::SessionEventStreamFactory for UnusedEventStreams {
+        fn create(
+            &self,
+            _address: api::SessionAddress,
+            _publish: api::remote::JournalListener,
+            _failed: api::remote::StreamFailureListener,
+        ) -> Arc<dyn api::SessionEventStream> {
+            Arc::new(UnusedEventStream)
+        }
+    }
+
+    #[tokio::test]
+    async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        let session = api::Session::new(
+            api::SessionId::new("session-a"),
+            api::SessionRemotes {
+                session: namespace.clone(),
+                subagents: Arc::new(UnusedSubagents),
+                commands: Arc::new(UnusedCommands),
+                event_streams: Arc::new(UnusedEventStreams),
+            },
+            api::SessionOptions::default(),
+        );
+        let mut runtime = ChatRuntime::default();
+        runtime.session = Some(session.clone());
+        runtime.session_generation = 1;
+        let submission = runtime
+            .begin_text_submission("hello host".to_owned(), PromptMode::Queue, None)
+            .expect("connected runtime accepts a composer submission");
+
+        let result = submit_composer_prompt(&submission)
+            .await
+            .expect("composer prompt admission succeeds");
+
+        assert!(result.accepted);
+        let request = namespace
+            .prompt
+            .lock()
+            .expect("prompt lock poisoned")
+            .clone()
+            .expect("Session prompt reached the remote namespace");
+        assert_eq!(request.request_id, submission.request_id);
+        assert_eq!(request.session_id, api::SessionId::new("session-a"));
+        assert_eq!(request.mode, PromptMode::Queue);
+        assert_eq!(
+            request.content,
+            vec![api::PromptContentPart::Text {
+                text: "hello host".to_owned()
+            }]
+        );
+        assert!(session.snapshot().prompt_attempted);
     }
 }
 

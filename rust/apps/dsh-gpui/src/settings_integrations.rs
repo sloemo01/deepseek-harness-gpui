@@ -1,6 +1,6 @@
 //! Host Remote adapters for settings-owned feature controllers.
 //!
-//! These adapters preserve generated positional arguments and Remote error
+//! These adapters preserve generated named-argument objects and Remote error
 //! codes/details. Secret values are never represented here; credential writes
 //! and redacted account/model metadata use the owning endpoints directly.
 
@@ -51,7 +51,7 @@ fn decode<T: DeserializeOwned>(value: Value, method: &str) -> Result<T, RemoteEr
     })
 }
 
-/// `remote.agentPresets` over the authenticated positional Host transport.
+/// `remote.agentPresets` over the authenticated named-argument Host transport.
 #[derive(Clone)]
 pub(crate) struct NativeAgentPresetsRemote {
     bridge: HostBridge,
@@ -677,11 +677,12 @@ impl ModelsWriteHost for NativeModelsHost {
         ops: &[SettingsPathOp],
         expected_revision: Option<u64>,
     ) -> RemoteAnswer<SettingsNamespaceView> {
-        let mut args = json!({ "ns": ns, "ops": ops });
-        if let Some(revision) = expected_revision {
-            args["expectedRevision"] = json!(revision);
-        }
-        models_rpc(&self.bridge, "settings/mutate", args).await
+        models_rpc(
+            &self.bridge,
+            "settings/mutate",
+            crate::settings_mutate_args(ns, json!(ops), expected_revision),
+        )
+        .await
     }
 
     async fn discover_models(
@@ -692,7 +693,7 @@ impl ModelsWriteHost for NativeModelsHost {
         models_rpc(
             &self.bridge,
             "llm/discoverModels",
-            json!({ "ns": ns, "request": request }),
+            json!({ "settingsNs": ns, "request": request }),
         )
         .await
     }

@@ -26,3 +26,35 @@ Pass `--strict` once all native shell gaps are implemented to enforce zero open 
 ```sh
 cargo run --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml -- --strict
 ```
+
+## Whole-app memory RSS gate
+
+`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+isolated desktop profile, waits for Host readiness, samples the complete
+process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+budget and a bounded quiescent-growth budget, then verifies process-tree
+cleanup. Release binaries are required by default because the product budget
+is a release-build contract.
+
+Build the product binaries, then run:
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release -p dsh-gpui -p dsh
+cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --json
+```
+
+Useful development overrides:
+
+```sh
+# Diagnose with a debug build without treating the result as release evidence.
+CARGO_TARGET_DIR=/path/to/target cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --allow-debug --measure-only
+
+# Explicit binaries and evidence directory.
+cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- \
+  --shell /path/to/dsh-gpui --host /path/to/dsh --instance /tmp/dsh-memory-evidence
+```
+
+A failing `backend_ready` check is an integration failure, not memory evidence:
+fix the launch owner first, then rerun the gate. Samples print shell,
+descendant, and total RSS separately so regressions can be routed to the UI or
+Host owner.
