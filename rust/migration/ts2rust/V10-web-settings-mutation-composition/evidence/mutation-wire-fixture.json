@@ -1,0 +1,28 @@
+{
+  "endpoint": "settings/mutate",
+  "args": {
+    "ns": "ui-chat",
+    "ops": [
+      {
+        "op": "set",
+        "path": ["performanceUsage"],
+        "value": "compact"
+      }
+    ],
+    "expectedRevision": 7
+  },
+  "hostReadback": {
+    "ns": "ui-chat",
+    "value": {
+      "performanceUsage": "compact"
+    },
+    "revision": 8
+  },
+  "assertions": [
+    "canonical endpoint name is settings/mutate",
+    "arguments are an object with named fields, never positional arrays",
+    "ops are object-shaped set/unset path operations",
+    "expectedRevision is emitted when a revision fence exists",
+    "the returned namespace and path readback must match before adoption"
+  ]
+}
