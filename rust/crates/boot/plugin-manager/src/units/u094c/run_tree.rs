@@ -132,7 +132,7 @@ mod tests {
         let probe = |target: i32| target == -7;
         let internals = RunTreeInternals {
             platform: Some("linux"),
-            alive: Some(&probe),
+            alive: Some(Arc::new(probe)),
             wait_ms: None,
         };
         assert!(tree_alive(
