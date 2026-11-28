@@ -20,13 +20,17 @@ use dsh_prelude::{
     },
 };
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     path::PathBuf,
     process::Stdio,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+const DEFAULT_WORKER_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Configuration for [`NodeJsBridge`].
 #[derive(Debug, Clone)]
@@ -35,6 +39,14 @@ pub struct NodeJsBridgeConfig {
     pub node_bin: PathBuf,
     /// Per-RPC request timeout.
     pub request_timeout: Duration,
+    /// How long the Node worker may sit idle without any live plugin
+    /// activation before the bridge tears it down. `!!js` evaluation and
+    /// module inspection are stateless across calls, so once no activation
+    /// remains the resident worker only pins tens of MiB of V8/heap memory;
+    /// the next request lazily respawns a fresh worker. A zero timeout
+    /// disables idle reaping and keeps the worker resident until
+    /// [`JsBridge::shutdown`].
+    pub worker_idle_timeout: Duration,
 }
 
 impl Default for NodeJsBridgeConfig {
@@ -42,6 +54,7 @@ impl Default for NodeJsBridgeConfig {
         Self {
             node_bin: PathBuf::from("node"),
             request_timeout: DEFAULT_REQUEST_TIMEOUT,
+            worker_idle_timeout: DEFAULT_WORKER_IDLE_TIMEOUT,
         }
     }
 }
@@ -52,10 +65,21 @@ struct WorkerProcess {
     stdout: BufReader<ChildStdout>,
 }
 
+/// Mutex-serialized worker state. Activations live and die with the worker
+/// process, so they are tracked in the same critical section: a worker
+/// restart always clears the activation set, mirroring what the worker
+/// itself retains.
+#[derive(Default)]
+struct WorkerSlot {
+    worker: Option<WorkerProcess>,
+    activations: HashSet<String>,
+    generation: u64,
+}
+
 /// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
 pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
-    worker: Mutex<Option<WorkerProcess>>,
+    slot: Arc<Mutex<WorkerSlot>>,
     next_id: AtomicU64,
 }
 
@@ -69,9 +93,31 @@ impl NodeJsBridge {
     pub fn new(config: NodeJsBridgeConfig) -> Self {
         Self {
             config,
-            worker: Mutex::new(None),
+            slot: Arc::new(Mutex::new(WorkerSlot::default())),
             next_id: AtomicU64::new(1),
         }
+    }
+
+    /// Schedule worker teardown once the idle timeout elapses without any
+    /// new request and without any live activation. Every request bumps the
+    /// slot generation, so a stale reaper always observes its own generation
+    /// as outdated and exits without touching the worker.
+    fn schedule_idle_reap(&self, generation: u64) {
+        let timeout = self.config.worker_idle_timeout;
+        if timeout.is_zero() {
+            return;
+        }
+        let slot = self.slot.clone();
+        tokio::spawn(async move {
+            time::sleep(timeout).await;
+            let mut guard = slot.lock().await;
+            if guard.generation != generation || !guard.activations.is_empty() {
+                return;
+            }
+            if let Some(mut worker) = guard.worker.take() {
+                let _ = worker.child.kill().await;
+            }
+        });
     }
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
@@ -112,15 +158,20 @@ impl NodeJsBridge {
         })
     }
 
+    /// Issue one RPC against the resident worker, lazily spawning it first.
+    /// Returns the response and the generation observed for this call so the
+    /// caller can arm the idle reaper once its bookkeeping is complete.
     async fn call_worker(
         &self,
         method: &str,
         params: Value,
-    ) -> Result<WorkerResponse, JsBridgeError> {
-        let mut guard = self.worker.lock().await;
-        if guard.is_none() {
-            *guard = Some(self.spawn_worker()?);
+    ) -> Result<(WorkerResponse, u64), JsBridgeError> {
+        let mut guard = self.slot.lock().await;
+        if guard.worker.is_none() {
+            guard.worker = Some(self.spawn_worker()?);
         }
+        guard.generation += 1;
+        let generation = guard.generation;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let request = json!({
             "id": id,
@@ -133,7 +184,7 @@ impl NodeJsBridge {
             })?;
         line.push('\n');
 
-        let worker = guard.as_mut().expect("worker just initialized");
+        let worker = guard.worker.as_mut().expect("worker just initialized");
         let io_result = time::timeout(self.config.request_timeout, async {
             worker.stdin.write_all(line.as_bytes()).await?;
             worker.stdin.flush().await?;
@@ -149,10 +200,14 @@ impl NodeJsBridge {
         })
         .await;
 
+        // A dead worker takes every activation it held down with it, so the
+        // tracked activation set must be cleared in the same critical section
+        // that retires the process.
         let response_line = match io_result {
             Ok(Ok(line)) => line,
             Ok(Err(err)) => {
-                if let Some(mut dead) = guard.take() {
+                if let Some(mut dead) = guard.worker.take() {
+                    guard.activations.clear();
                     let _ = dead.child.kill().await;
                 }
                 return Err(JsBridgeError::RuntimeTransport {
@@ -160,7 +215,8 @@ impl NodeJsBridge {
                 });
             }
             Err(_) => {
-                if let Some(mut timed_out) = guard.take() {
+                if let Some(mut timed_out) = guard.worker.take() {
+                    guard.activations.clear();
                     let _ = timed_out.child.kill().await;
                 }
                 return Err(JsBridgeError::RuntimeTransport {
@@ -172,11 +228,11 @@ impl NodeJsBridge {
             }
         };
 
-        serde_json::from_str::<WorkerResponse>(&response_line).map_err(|err| {
-            JsBridgeError::RuntimeTransport {
+        serde_json::from_str::<WorkerResponse>(&response_line)
+            .map(|response| (response, generation))
+            .map_err(|err| JsBridgeError::RuntimeTransport {
                 message: format!("invalid response from node worker: {err}"),
-            }
-        })
+            })
     }
 }
 
@@ -302,7 +358,7 @@ impl JsBridge for NodeJsBridge {
         expr: &str,
         scope: &EvalScope,
     ) -> Result<EvalValue, JsBridgeError> {
-        let response = self
+        let (response, generation) = self
             .call_worker(
                 "eval",
                 json!({
@@ -333,6 +389,7 @@ impl JsBridge for NodeJsBridge {
             }
         })?;
 
+        self.schedule_idle_reap(generation);
         Ok(if parsed.is_undefined {
             EvalValue::Undefined
         } else {
@@ -345,7 +402,7 @@ impl JsBridge for NodeJsBridge {
         specifier: &str,
         base_url: Option<&str>,
     ) -> Result<JsPluginMetadata, JsBridgeError> {
-        let response = self
+        let (response, generation) = self
             .call_worker(
                 "inspect",
                 json!({
@@ -365,6 +422,7 @@ impl JsBridge for NodeJsBridge {
             }
         })?;
 
+        self.schedule_idle_reap(generation);
         Ok(JsPluginMetadata {
             specifier: specifier.to_owned(),
             resolved_name: parsed.resolved_name,
@@ -379,7 +437,7 @@ impl JsBridge for NodeJsBridge {
         scope: &EvalScope,
     ) -> Result<JsActivation, JsBridgeError> {
         let activation_id = format!("js-act-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
-        let response = self
+        let (response, generation) = self
             .call_worker(
                 "activate",
                 json!({
@@ -427,6 +485,16 @@ impl JsBridge for NodeJsBridge {
                 }
             })?;
 
+        // Track the live activation before any idle reaper can observe the
+        // slot: the reaper refuses to touch a worker whose activation set is
+        // non-empty, and the insert below lands microseconds after the RPC
+        // while reap timeouts are orders of magnitude longer.
+        self.slot
+            .lock()
+            .await
+            .activations
+            .insert(parsed.activation_id.clone());
+        let _ = generation;
         Ok(JsActivation {
             activation_id: parsed.activation_id,
             resolved_name: parsed.resolved_name,
@@ -439,11 +507,11 @@ impl JsBridge for NodeJsBridge {
 
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError> {
         // If no worker is running, nothing is left to dispose.
-        if self.worker.lock().await.is_none() {
+        if self.slot.lock().await.worker.is_none() {
             return Ok(JsDisposeReport::default());
         }
 
-        let response = self
+        let (response, generation) = self
             .call_worker(
                 "dispose",
                 json!({
@@ -469,6 +537,8 @@ impl JsBridge for NodeJsBridge {
             }
         })?;
 
+        self.slot.lock().await.activations.remove(activation_id);
+        self.schedule_idle_reap(generation);
         Ok(JsDisposeReport {
             disposed_effects: parsed.disposed_effects,
             errors: parsed.errors,
@@ -477,12 +547,14 @@ impl JsBridge for NodeJsBridge {
     }
 
     async fn shutdown(&self) -> Result<(), JsBridgeError> {
-        let has_worker = self.worker.lock().await.is_some();
+        let has_worker = self.slot.lock().await.worker.is_some();
         if !has_worker {
             return Ok(());
         }
         let _ = self.call_worker("shutdown", json!({})).await;
-        if let Some(mut worker) = self.worker.lock().await.take() {
+        let mut guard = self.slot.lock().await;
+        guard.activations.clear();
+        if let Some(mut worker) = guard.worker.take() {
             let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
             let _ = worker.child.kill().await;
         }
@@ -792,6 +864,21 @@ async function handleActivate(params) {
 
   const formatLog = (args) => args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))).join(' ');
 
+  // The TypeScript runtime wires ctx.logger to the forwarding LoggerService,
+  // which retains nothing. This bridge can only surface log records inside
+  // activation/dispose responses, so records produced after activation
+  // completes have no live consumer; retaining every entry let a chatty
+  // plugin grow the worker heap without bound for the whole session. Keep
+  // only a bounded most-recent tail so diagnostics survive activation and
+  // disposal without unbounded residency.
+  const ACTIVATION_LOG_CAP = 256;
+  const pushActivationLog = (level, args) => {
+    activation.logs.push({ level, message: formatLog(args) });
+    if (activation.logs.length > ACTIVATION_LOG_CAP) {
+      activation.logs.splice(0, activation.logs.length - ACTIVATION_LOG_CAP);
+    }
+  };
+
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
@@ -831,10 +918,10 @@ async function handleActivate(params) {
       return () => {};
     },
     logger: {
-      debug: (...args) => activation.logs.push({ level: 'debug', message: formatLog(args) }),
-      info: (...args) => activation.logs.push({ level: 'info', message: formatLog(args) }),
-      warn: (...args) => activation.logs.push({ level: 'warn', message: formatLog(args) }),
-      error: (...args) => activation.logs.push({ level: 'error', message: formatLog(args) }),
+      debug: (...args) => pushActivationLog('debug', args),
+      info: (...args) => pushActivationLog('info', args),
+      warn: (...args) => pushActivationLog('warn', args),
+      error: (...args) => pushActivationLog('error', args),
     },
   });
 
@@ -946,3 +1033,141 @@ rl.on('line', async (line) => {
   }
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn fast_config() -> NodeJsBridgeConfig {
+        NodeJsBridgeConfig {
+            worker_idle_timeout: Duration::from_millis(250),
+            ..NodeJsBridgeConfig::default()
+        }
+    }
+
+    fn temp_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, AtomicOrdering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-node-worker-{label}-{ts}-{nonce}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    async fn worker_resident(bridge: &NodeJsBridge) -> bool {
+        bridge.slot.lock().await.worker.is_some()
+    }
+
+    #[tokio::test]
+    async fn eval_only_worker_is_reaped_when_idle_and_respawns_transparently() {
+        let bridge = NodeJsBridge::new(fast_config());
+        let scope = EvalScope::new();
+        let value = bridge
+            .eval_expression("20 + 22", &scope)
+            .await
+            .expect("first eval");
+        assert_eq!(value.into_json(), serde_json::json!(42));
+        assert!(worker_resident(&bridge).await, "worker spawned lazily");
+
+        // Idle reaping tears the stateless eval worker down instead of pinning
+        // tens of MiB for the session lifetime.
+        time::sleep(Duration::from_millis(900)).await;
+        assert!(
+            !worker_resident(&bridge).await,
+            "idle eval-only worker must be reaped"
+        );
+
+        // The next request lazily respawns a fresh worker with correct results.
+        let value = bridge
+            .eval_expression("'respawned'", &scope)
+            .await
+            .expect("eval after reap");
+        assert_eq!(value.into_json(), serde_json::json!("respawned"));
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn live_activation_protects_worker_from_idle_reap_until_disposed() {
+        let dir = temp_dir("activation");
+        std::fs::write(
+            dir.join("quiet.mjs"),
+            "export function apply(ctx) { ctx.provide('quietMark', 1); }\n",
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::new(fast_config());
+        let scope = EvalScope::new();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("quiet", "./quiet.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &scope,
+            )
+            .await
+            .expect("activation");
+        assert!(worker_resident(&bridge).await);
+
+        // Past the idle timeout the worker must survive: disposing it would
+        // destroy the live activation.
+        time::sleep(Duration::from_millis(900)).await;
+        assert!(
+            worker_resident(&bridge).await,
+            "worker must survive while an activation is live"
+        );
+
+        bridge
+            .dispose_plugin(&activation.activation_id)
+            .await
+            .expect("dispose");
+        time::sleep(Duration::from_millis(900)).await;
+        assert!(
+            !worker_resident(&bridge).await,
+            "worker must be reaped once the last activation is disposed"
+        );
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn activation_log_retention_is_bounded_for_chatty_plugins() {
+        let dir = temp_dir("noisy");
+        std::fs::write(
+            dir.join("noisy.mjs"),
+            r#"
+export function apply(ctx) {
+  const timer = setInterval(() => {
+    for (let i = 0; i < 100; i++) ctx.logger.warn('noise-' + 'x'.repeat(200));
+  }, 20);
+  ctx.effect(() => () => clearInterval(timer));
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::new(NodeJsBridgeConfig::default());
+        let scope = EvalScope::new();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("noisy", "./noisy.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &scope,
+            )
+            .await
+            .expect("activation");
+        time::sleep(Duration::from_millis(800)).await;
+        let report = bridge
+            .dispose_plugin(&activation.activation_id)
+            .await
+            .expect("dispose");
+        assert!(
+            report.logs.len() <= 256,
+            "activation log retention must stay bounded, got {}",
+            report.logs.len()
+        );
+        bridge.shutdown().await.unwrap();
+    }
+}
