@@ -13,13 +13,28 @@ use crate::browser::{
 use dsh_client_ui_conversation::units::u117a::records::{
     AssistantBlock, ConversationNode, ToolCallBlock, content_text,
 };
-use dsh_ui_prelude::gpui::App;
-use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::{ActiveTheme, div, gpui, px};
+use std::rc::Rc;
 
+use dsh_ui_prelude::gpui::prelude::*;
+use dsh_ui_prelude::gpui::{App, Window};
+use dsh_ui_prelude::{ActiveTheme, Locale, div, gpui, px};
+
+use super::format::format_tokens;
 use super::l10n::t;
 use super::model::TurnTailChatData;
 use super::process::{process_title, running_title, summarize};
+use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+
+/// Shell-owned interaction state for one rendered turn-tail footer row. The
+/// pure renderer stays platform-neutral while the shell supplies clipboard,
+/// fork, usage disclosure, locale, and clock facts as plain values/callbacks.
+pub struct TurnTailInteraction {
+    pub view: TurnTailViewModel,
+    pub copy_action: Rc<dyn Fn(&mut Window, &mut App)>,
+    pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
+    pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+    pub locale: Locale,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Row {
@@ -69,6 +84,42 @@ pub enum Row {
         data: Box<TurnTailChatData>,
         has_later_chat_node: bool,
     },
+}
+
+impl Row {
+    pub fn seq(&self) -> u64 {
+        match self {
+            Self::User { seq, .. }
+            | Self::Assistant { seq, .. }
+            | Self::Reasoning { seq, .. }
+            | Self::Process { seq, .. }
+            | Self::Tool { seq, .. }
+            | Self::Notice { seq, .. }
+            | Self::Error { seq, .. }
+            | Self::TurnTail { seq, .. } => *seq,
+        }
+    }
+}
+
+/// Merge completed-turn footer rows into transcript rows in durable order. At
+/// an equal `turn/end` seq the footer follows the final content row, matching
+/// the finalized-followup ordering of the oracle conversation-node pipeline.
+pub fn merge_turn_tail_rows(rows: Vec<Row>, tails: Vec<Row>) -> Vec<Row> {
+    let mut merged = Vec::with_capacity(rows.len() + tails.len());
+    let mut tails = tails.into_iter().peekable();
+    for row in rows {
+        while tails.peek().is_some_and(|tail| tail.seq() < row.seq()) {
+            merged.push(tails.next().expect("peeked tail"));
+        }
+        let mut same_seq = Vec::new();
+        while tails.peek().is_some_and(|tail| tail.seq() == row.seq()) {
+            same_seq.push(tails.next().expect("peeked tail"));
+        }
+        merged.push(row);
+        merged.extend(same_seq);
+    }
+    merged.extend(tails);
+    merged
 }
 
 #[derive(Default)]
@@ -350,6 +401,29 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
                         seq,
                         text: t(lang, "message.retry.started", &[]),
                     }),
+                    "compaction" => {
+                        let counts = row.data.as_ref().and_then(|data| {
+                            let items = data.get("shadowedItemCount")?.as_u64()?;
+                            let tokens = data.get("shadowedTokenCount")?.as_u64()?;
+                            Some((items, tokens))
+                        });
+                        let text = counts.map_or_else(
+                            || t(lang, "message.compaction.landed", &[]),
+                            |(items, tokens)| {
+                                let items_text = items.to_string();
+                                let tokens_text = format_tokens(
+                                    tokens,
+                                    Locale::from_tag(lang).unwrap_or_default(),
+                                );
+                                t(
+                                    lang,
+                                    "message.compaction.completed",
+                                    &[("items", &items_text), ("tokens", &tokens_text)],
+                                )
+                            },
+                        );
+                        out.push(Row::Notice { seq, text });
+                    }
                     _ => out.push(Row::Notice {
                         seq,
                         text: surface_display_text(row),
@@ -429,9 +503,31 @@ pub fn browser_rows_within(
 }
 
 /// Render one row with the chat column geometry (16px gaps, 12px bubble padding).
-pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
+/// Interactive turn tails require the shell-owned interaction state.
+pub fn render_row(
+    row: &Row,
+    interaction: Option<&TurnTailInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
+        Row::TurnTail { data, .. } => {
+            let interaction =
+                interaction.expect("rendering a turn-tail row requires shell interaction state");
+            render_turn_tail_node(
+                &format!("shell-turn-tail-{}", data.turn),
+                data,
+                &interaction.view,
+                None,
+                Vec::new(),
+                None,
+                interaction.copy_action.clone(),
+                interaction.branch_action.clone(),
+                interaction.usage_toggle.clone(),
+                interaction.locale,
+                cx,
+            )
+        }
         Row::User {
             text, attachments, ..
         } => div()
@@ -513,11 +609,6 @@ pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
             .text_color(c.alias_label_secondary)
             .child(text.clone())
             .into_any_element(),
-        Row::TurnTail { data, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(format!("Turn {}", data.turn))
-            .into_any_element(),
         Row::Error { text, .. } => div()
             .text_size(px(13.))
             .text_color(c.alias_state_warn_primary)
@@ -534,7 +625,7 @@ pub fn render_transcript(snapshot: &ConversationSnapshot, lang: &str, cx: &App) 
         .gap(px(16.))
         .w_full()
         .max_w(px(760.))
-        .children(rows(snapshot, lang).iter().map(|r| render_row(r, cx)))
+        .children(rows(snapshot, lang).iter().map(|r| render_row(r, None, cx)))
 }
 
 #[cfg(test)]
@@ -549,7 +640,44 @@ mod tests {
             seq,
             time: seq as i64,
             data,
+            surface_op: None,
         }
+    }
+
+    #[test]
+    fn merged_tail_follows_same_position_rows_and_precedes_later_rows() {
+        let tail = Row::TurnTail {
+            seq: 91 * 1024,
+            data: Box::new(TurnTailChatData {
+                turn: 1,
+                seq: 91,
+                time: 91,
+                closing: None,
+                branch_unavailable: false,
+                token_usage: None,
+            }),
+            has_later_chat_node: false,
+        };
+        let merged = merge_turn_tail_rows(
+            vec![
+                Row::Notice {
+                    seq: 90 * 1024,
+                    text: "before".into(),
+                },
+                Row::Notice {
+                    seq: 91 * 1024,
+                    text: "same".into(),
+                },
+                Row::Notice {
+                    seq: 92 * 1024,
+                    text: "after".into(),
+                },
+            ],
+            vec![tail],
+        );
+        assert!(matches!(&merged[1], Row::Notice { text, .. } if text == "same"));
+        assert!(matches!(&merged[2], Row::TurnTail { .. }));
+        assert!(matches!(&merged[3], Row::Notice { text, .. } if text == "after"));
     }
 
     #[test]
