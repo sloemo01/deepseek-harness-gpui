@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use gpui::{
     Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle,
-    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Transformation, Visibility, Window,
-    div, prelude::*, px, radians, relative, svg,
+    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Transformation, Window, div,
+    prelude::*, px, radians, relative, svg,
 };
 
 use crate::components::{scroll_area_rows, truncated};
@@ -476,7 +476,7 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
                         .relative()
                         .child(
                             div()
-                                .group_hover(group, |style| style.hidden())
+                                .group_hover(group, |style| style.invisible())
                                 .child(icon(glyph).color(color)),
                         )
                         .child(
@@ -486,11 +486,8 @@ fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .hidden()
-                                .group_hover(group, |mut style| {
-                                    style.visibility = Some(Visibility::Visible);
-                                    style
-                                })
+                                .invisible()
+                                .group_hover(group, |style| style.visible())
                                 .child(triangle),
                         ),
                 )
