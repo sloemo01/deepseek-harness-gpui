@@ -47,19 +47,19 @@
       "title": "Selecting the General settings page can panic on a nonexistent localization key"
     },
     "PS-002": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F01-canonical-tool-wire-contracts",
       "severity": "critical",
       "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
     },
     "PS-003": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F02-core-tool-registration-adapter",
       "severity": "critical",
       "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
     },
     "TS2RUST-FE4A6A311B-002": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F03-session-surface-contract-unification",
       "severity": "critical",
       "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
@@ -71,25 +71,25 @@
       "title": "SessionPreparation unpublished-session lifetime is absent"
     },
     "TS2RUST-FE4A6A311B-005": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F03-session-surface-contract-unification",
       "severity": "high",
       "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
     },
     "WTB-010": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F04-session-persistence-composition-core",
       "severity": "critical",
       "title": "Rust session-persistence backends are not composed into any application runtime or profile"
     },
     "WTB-011": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F05-jsonl-generation-migration-catalog",
       "severity": "high",
       "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
     },
     "WTB-012": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F05-jsonl-generation-migration-catalog",
       "severity": "high",
       "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
@@ -113,19 +113,19 @@
       "title": "Parallel incompatible projection and chat-node contracts fragment the integration path"
     },
     "SP-004": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F07-token-meter-projection-semantics",
       "severity": "high",
       "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
     },
     "SP-008": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F07-token-meter-projection-semantics",
       "severity": "medium",
       "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition"
     },
     "TS2RUST-FE4A6A311B-001": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F08-settingsforms-service-boundary",
       "severity": "critical",
       "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
@@ -137,13 +137,13 @@
       "title": "Workspace registry is a standalone state machine rather than the oracle service composition"
     },
     "PPM-001": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F10-llm-runtime-plane-unification",
       "severity": "critical",
       "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
     },
     "PPM-003": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F11-deepseek-provider-lifecycle",
       "severity": "critical",
       "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
@@ -191,7 +191,7 @@
       "title": "Persona rows cannot reach a production system-prompt registry"
     },
     "PS-006": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F18-session-checkpoint-waterfall",
       "severity": "high",
       "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
@@ -221,7 +221,7 @@
       "title": "Agent-preset remote API, durable session projection, and composition inheritance are missing from production wiring"
     },
     "GAP-COMPOSER-001": {
-      "status": "implemented-or-partial-in-vm4-unmerged",
+      "status": "implemented-or-partial-in-central-needs-verification",
       "sourceLane": "F22-composer-turn-execution-composition",
       "severity": "critical",
       "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
@@ -3576,21 +3576,22 @@
         ],
         "defectStatuses": {
           "SP-004": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F07-token-meter-projection-semantics",
             "severity": "high",
             "title": "Rust token-meter model is a helper sketch with wrong usage and pressure semantics, and no contextBreakdown fold"
           },
           "SP-008": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F07-token-meter-projection-semantics",
             "severity": "medium",
             "title": "Heuristic token estimator diverges from oracle edge cases that feed context composition"
           }
         },
         "dependencies": [],
-        "scope": "Resolve the sole textual vm4/main conflict in token-meter u090b by preserving main modular completeness and vm4 oracle-exact projection/runtime changes.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-002",
@@ -3603,13 +3604,13 @@
         ],
         "defectStatuses": {
           "TS2RUST-FE4A6A311B-002": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F03-session-surface-contract-unification",
             "severity": "critical",
             "title": "Two divergent public Session surface/tool-history ports coexist in sibling units"
           },
           "TS2RUST-FE4A6A311B-005": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F03-session-surface-contract-unification",
             "severity": "high",
             "title": "Core session header/event contracts collapse precise oracle types into serde_json::Value"
@@ -3618,8 +3619,9 @@
         "dependencies": [
           "NXP-001"
         ],
-        "scope": "Integrate session contract changes and resolve semantic overlap.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-003",
@@ -3632,13 +3634,13 @@
         ],
         "defectStatuses": {
           "PS-002": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F01-canonical-tool-wire-contracts",
             "severity": "critical",
             "title": "crates/core exposes a shadow simplified tool wire vocabulary that conflicts with canonical LLM/tool contracts"
           },
           "PS-003": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F02-core-tool-registration-adapter",
             "severity": "critical",
             "title": "Core-tool consumer plugins duplicate errors, schemas, contexts, and registration traits instead of binding to the implemented core-tools seam"
@@ -3647,8 +3649,9 @@
         "dependencies": [
           "NXP-001"
         ],
-        "scope": "Integrate tool contract/consumer changes and resolve compile conflicts.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-004",
@@ -3660,7 +3663,7 @@
         ],
         "defectStatuses": {
           "TS2RUST-FE4A6A311B-001": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F08-settingsforms-service-boundary",
             "severity": "critical",
             "title": "SettingsForms service lifecycle, enumeration, legacy import, and persistence boundary are missing"
@@ -3669,8 +3672,9 @@
         "dependencies": [
           "NXP-001"
         ],
-        "scope": "Integrate SettingsForms implementation without regressing vm5 settings UI.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-005",
@@ -3684,19 +3688,19 @@
         ],
         "defectStatuses": {
           "WTB-010": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F04-session-persistence-composition-core",
             "severity": "critical",
             "title": "Rust session-persistence backends are not composed into any application runtime or profile"
           },
           "WTB-011": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F05-jsonl-generation-migration-catalog",
             "severity": "high",
             "title": "JSONL historical-generation migration is detected but explicitly refused because the format-catalog hook is not integrated"
           },
           "WTB-012": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F05-jsonl-generation-migration-catalog",
             "severity": "high",
             "title": "A second divergent JSONL persistence implementation remains exported and rewrites complete logs in place"
@@ -3705,8 +3709,9 @@
         "dependencies": [
           "NXP-001"
         ],
-        "scope": "Integrate persistence runtime/profile composition.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-006",
@@ -3719,13 +3724,13 @@
         ],
         "defectStatuses": {
           "PPM-001": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F10-llm-runtime-plane-unification",
             "severity": "critical",
             "title": "Native LLM runtime and provider implementations use incompatible type planes, and no production LLM service is constructed"
           },
           "PPM-003": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F11-deepseek-provider-lifecycle",
             "severity": "critical",
             "title": "DeepSeek API-key and account crates are configuration helpers only; neither provider plugin is registered"
@@ -3734,8 +3739,9 @@
         "dependencies": [
           "NXP-001"
         ],
-        "scope": "Integrate canonical LLM runtime/provider registration.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-007",
@@ -3747,7 +3753,7 @@
         ],
         "defectStatuses": {
           "PS-006": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F18-session-checkpoint-waterfall",
             "severity": "high",
             "title": "Session checkpoint policy ports canonical types locally and has no real waterfall listener wiring"
@@ -3756,8 +3762,9 @@
         "dependencies": [
           "NXP-005"
         ],
-        "scope": "Integrate checkpoint waterfall composition.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-008",
@@ -3769,7 +3776,7 @@
         ],
         "defectStatuses": {
           "GAP-COMPOSER-001": {
-            "status": "implemented-or-partial-in-vm4-unmerged",
+            "status": "implemented-or-partial-in-central-needs-verification",
             "sourceLane": "F22-composer-turn-execution-composition",
             "severity": "critical",
             "title": "Production composer execution is not composed: session/prompt can admit input but cannot construct or drive a real agent-loop turn"
@@ -3781,8 +3788,9 @@
           "NXP-005",
           "NXP-006"
         ],
-        "scope": "Integrate production composer adapter and smoke coverage.",
-        "sharedAgentSuitable": true
+        "scope": "Obsolete as a merge lane because vm4 remediation/composer is merged centrally; use only as historical dependency context. Validation successor lanes are NXP-009..NXP-037.",
+        "sharedAgentSuitable": true,
+        "executionStatus": "obsolete-complete-central-baseline-3e49246a50"
       },
       {
         "lane": "NXP-009",
@@ -4555,5 +4563,14 @@
     ],
     "mode": "shared-vm verify-and-fix",
     "note": "These are the first high-confidence vm3 validation/memory/parity lanes; remaining lanes are routed to their owning fleets."
+  },
+  "centralBaselineUpdate": {
+    "baseline": "3e49246a50",
+    "note": "vm4 remediation/composer is merged centrally; vm4 branch 9a2c28a3 is an ancestor of the baseline. NXP-001..NXP-008 merge lanes are obsolete/complete. NXP-009..NXP-037 remain validation/integration gates from the post-merge baseline. Real NIM composer smoke centrally reported passing in 0.54s with event order and usage 20/8/28.",
+    "vm4AncestorOfBaseline": true,
+    "aheadBehindBaselineVm4": [
+      219,
+      0
+    ]
   }
 }

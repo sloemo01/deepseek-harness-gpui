@@ -175,3 +175,7 @@ Machine-readable inventory: `next-wave-routing.json`.
 ## Initial execution
 
 Started workflow `wfr-46847bcbca3b48dba38c91a082ad8eff` with 8 high-confidence shared-VM verify-and-fix lanes owned by the validation/memory/parity fleet. Lane evidence lands in `lane-results/`; production fixes are isolated `vm3rem/<lane>` branches/worktrees and are not PRs.
+
+## Central baseline update `3e49246a50`
+
+vm4 remediation/composer is merged centrally at `3e49246a50`; `9a2c28a3` is now an ancestor of the baseline. Routing lanes `NXP-001` through `NXP-008` are obsolete/complete as merge lanes. `NXP-009` through `NXP-037` remain validation/integration gates and should run from `3e49246a50`. The central report says the real NIM composer smoke passes in 0.54s with exact event order and usage 20/8/28; independent validation lanes should still verify behavior and parity rather than treating smoke success as full parity.
