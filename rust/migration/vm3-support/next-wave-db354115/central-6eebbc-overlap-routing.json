@@ -1,0 +1,18 @@
+{
+  "artifact": "central-6eebbc-overlap-routing",
+  "central": "6eebbc2cf9628b1bc73a04f17ed98a225177a295",
+  "status": "routing analysis after central advanced during wave17",
+  "merge_probes": {
+    "vm3rem16/input-menu-forward-port": "clean merge onto central; still integration candidate",
+    "vm3rem16/transcript-forward-rebase": "clean merge onto central; still integration candidate",
+    "vm3rem16/elapsed-clock-forward-rebase": "clean merge onto central; still integration candidate but main.rs semantic validation required",
+    "vm3rem16/settings-terminal-central-validation": "CONFLICTS in Cargo.lock, desktop_remote.rs, apps/web Cargo/backend/lib, terminal.rs/terminal-controller; functionally superseded or heavily overlapped by central terminal composition and 6eebbc2cf desktop terminal endpoints; do not integrate blindly",
+    "devin/vm3-wave16-combined-validation-db354": "conflicts for same terminal/backend scopes; superseded as an integration vehicle, though its UI subset remains useful"
+  },
+  "new_validation_baseline": {
+    "branch": "devin/vm3-central6eebbc-ui-validation",
+    "purpose": "central 6eebbc2cf plus only clean non-overlapping wave16 UI branches: input/menu, transcript/tool, elapsed clock; excludes vm3 terminal composition as superseded",
+    "head_local": "84f581ec2 pending compile validation"
+  },
+  "wave17_steering": "all running lanes were interrupted and told to validate central first; terminal lane reoriented to central validation/residual-only; memory/settings/backend lanes warned not to duplicate central integration"
+}
