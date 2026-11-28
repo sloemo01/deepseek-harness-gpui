@@ -1,0 +1,531 @@
+system-prompt oracle comparison
+
+Oracle:
+     1	import { memo, useState } from 'react'
+     2	import type { ChatNodeViewProps, ChatViewSlotProps } from '../contract/slots.ts'
+     3	import { DisclosureRow, IconBrowseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+     4	import { OpaqueBody } from './ContextBody.tsx'
+     5	import css from './ContextInjectionRow.module.css'
+     6	
+     7	/** Props for one complete system prompt disclosure. */
+     8	export interface SystemPromptRowProps {
+     9	  /** Complete model-visible prompt text. */
+    10	  text: string
+    11	  /** True when the prompt replaced an earlier one from this position in the history. */
+    12	  update?: boolean
+    13	  /** The owning view's locale seat. */
+    14	  t: ChatViewSlotProps['t']
+    15	}
+    16	
+    17	/**
+    18	 * Render one complete system prompt as a collapsed disclosure whose expanded
+    19	 * body is the same opaque context chrome: 141px code-block scrollport and
+    20	 * model-facing text with its real line breaks. An in-history update uses the
+    21	 * same row under its own title.
+    22	 * @param props - Complete prompt text, whether it is an update, and the locale seat.
+    23	 * @returns The system-prompt disclosure row.
+    24	 */
+    25	export function SystemPromptRow({ text, update = false, t }: SystemPromptRowProps) {
+    26	  const [open, setOpen] = useState(false)
+    27	  return (
+    28	    <DisclosureRow
+    29	      className={css.root}
+    30	      icon={<IconBrowseOutlineRegular size={14} />}
+    31	      chevronClassName={css.chevron}
+    32	      title={t(update ? 'message.systemPromptUpdate' : 'message.systemPrompt')}
+    33	      open={open}
+    34	      expandable
+    35	      expandOnRowClick
+    36	      onToggle={() => { setOpen(value => !value) }}
+    37	    >
+    38	      <div className={css.body} data-system-prompt-body>
+    39	        <OpaqueBody content={[{ type: 'text', text }]} source={null} t={t} />
+    40	      </div>
+    41	    </DisclosureRow>
+    42	  )
+    43	}
+    44	
+    45	/** System-prompt keyed Chat renderer. */
+    46	export const SystemPromptNodeView = memo(function SystemPromptNodeView({
+    47	  node, t,
+    48	}: Pick<ChatNodeViewProps<'system-prompt'>, 'node' | 't'>) {
+    49	  return <SystemPromptRow text={node.data.text} update={node.data.update === true} t={t} />
+    50	})
+
+Disclosure primitive:
+     1	import { memo, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+     2	import clsx from 'clsx'
+     3	import { IconChevronDownOutlineRegular, IconChevronUpOutlineRegular } from './icons/index.tsx'
+     4	import { TextShimmer } from './TextShimmer.tsx'
+     5	import css from './DisclosureRow.module.css'
+     6	
+     7	/** Shared 24px process row: tertiary text and icons, secondary on hover. */
+     8	export interface DisclosureRowProps {
+     9	  icon: ReactNode
+    10	  title: string
+    11	  open: boolean
+    12	  expandable: boolean
+    13	  onToggle: () => void
+    14	  /** Animate the complete header while its owning operation is running. */
+    15	  running?: boolean | undefined
+    16	  /** Makes the title row the disclosure target; with an accessory, it shrinks to its content width. */
+    17	  expandOnRowClick?: boolean | undefined
+    18	  /** Replaces the collapsed icon with a chevron while the row is hovered. */
+    19	  previewChevron?: boolean | undefined
+    20	  /** Keeps `collapsedContent` inline while open. */
+    21	  keepContentWhenOpen?: boolean | undefined
+    22	  collapsedContent?: ReactNode
+    23	  /** Independent action beside the title, outside the disclosure target and shimmer. */
+    24	  headerAccessory?: ReactNode
+    25	  children?: ReactNode
+    26	  className?: string | undefined
+    27	  rowClassName?: string | undefined
+    28	  /** Sizing class for the header text area, beside the leading icon. */
+    29	  contentClassName?: string | undefined
+    30	  /** Layout class shared by the header text and its decorative copy. */
+    31	  contentLayoutClassName?: string | undefined
+    32	  leadingClassName?: string | undefined
+    33	  chevronClassName?: string | undefined
+    34	  titleClassName?: string | undefined
+    35	}
+    36	
+    37	/**
+    38	 * Render one disclosure header and its controlled expanded content.
+    39	 * Shallow prop comparison requires stable callbacks and React nodes to skip unchanged renders.
+    40	 * @param props - Visual content, controlled state, and interaction policy.
+    41	 * @returns the disclosure row.
+    42	 */
+    43	export const DisclosureRow = memo(function DisclosureRow({
+    44	  icon,
+    45	  title,
+    46	  open,
+    47	  expandable,
+    48	  onToggle,
+    49	  running = false,
+    50	  expandOnRowClick = false,
+    51	  previewChevron = expandable,
+    52	  keepContentWhenOpen = false,
+    53	  collapsedContent,
+    54	  headerAccessory,
+    55	  children,
+    56	  className,
+    57	  rowClassName,
+    58	  contentClassName,
+    59	  contentLayoutClassName,
+    60	  leadingClassName,
+    61	  chevronClassName,
+    62	  titleClassName,
+    63	}: DisclosureRowProps) {
+    64	  const rowExpands = expandable && expandOnRowClick
+    65	  const toggleFromLeading = (event: MouseEvent<HTMLButtonElement>) => {
+    66	    event.stopPropagation()
+    67	    onToggle()
+    68	  }
+    69	  const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    70	    if (!rowExpands || (event.key !== 'Enter' && event.key !== ' ')) return
+    71	    event.preventDefault()
+    72	    onToggle()
+    73	  }
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+   121	      {open && children}
+   122	    </div>
+   123	  )
+   124	})
+
+Geometry CSS:
+     1	/* Figma 10:2482: 24px Tool calls header, 4px gap, 141px code block cap.
+     2	   SystemPromptRow reuses this sheet so both disclosures share one body. */
+     3	
+     4	.root {
+     5	  min-width: 0;
+     6	}
+     7	
+     8	.root[data-open] {
+     9	  padding-bottom: 4px;
+    10	}
+    11	
+    12	.chevron {
+    13	  color: var(--dsw-alias-label-secondary);
+    14	}
+    15	
+    16	/* Separator and producer name beside the role title: ToolRow's summary geometry,
+    17	   so the two disclosure rows keep one 24px rhythm and one separator shape. */
+    18	.sep {
+    19	  flex: none;
+    20	  width: 2px;
+    21	  height: 2px;
+    22	  margin: 0 8px;
+    23	  border-radius: 1px;
+    24	  background: var(--dsw-alias-label-caption);
+    25	}
+    26	
+    27	.source {
+    28	  flex: none;
+    29	  min-width: 0;
+    30	  overflow: hidden;
+    31	  color: var(--dsw-alias-label-tertiary);
+    32	  font-size: var(--dsh-content-font-size-secondary, 13px);
+    33	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    34	  text-overflow: ellipsis;
+    35	  white-space: nowrap;
+    36	}
+    37	
+    38	/* A notice's one-line account: the reason it rarely needs expanding. */
+    39	.summary {
+    40	  flex: 1 1 auto;
+    41	  min-width: 0;
+    42	  overflow: hidden;
+    43	  color: var(--dsw-alias-label-tertiary);
+    44	  font-size: var(--dsh-content-font-size-secondary, 13px);
+    45	  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
+    46	  text-overflow: ellipsis;
+    47	  white-space: nowrap;
+    48	}
+    49	
+    50	.body {
+    51	  box-sizing: border-box;
+    52	  /* Indent under the title, which starts at leading (16 + delta) + gap 6. */
+    53	  width: calc(100% - 22px - var(--dsh-content-font-delta, 0px));
+    54	  max-height: 141px;
+    55	  margin: 4px 0 0 calc(22px + var(--dsh-content-font-delta, 0px));
+    56	  overflow: auto;
+    57	  padding: 10px 16px 12px 12px;
+    58	  border: none;
+    59	  border-radius: var(--dsw-radius-md);
+    60	  background: var(--dsw-alias-markdown-code-block);
+    61	  color: var(--dsw-alias-label-tertiary);
+    62	  /* Figma 10:2482 code text: the form bodies inherit it from the scrollport. */
+    63	  font: 400 11px/16px var(--ds-font-family-code);
+    64	}
+    65	
+    66	.toolChanges {
+    67	  white-space: nowrap;
+    68	}
+
+Native implementation:
+     1	//! Hidden system-prompt disclosure row.
+     2	
+     3	use crate::units::u115a::locale::t;
+     4	use crate::units::u126a::commands::UiAction;
+     5	use crate::units::u126a::contracts::SystemPromptData;
+     6	use dsh_ui_prelude::gpui::{
+     7	    AnyElement, App, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
+     8	    Styled, div, px,
+     9	};
+    10	use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, icon, metrics::radius};
+    11	
+    12	/// Oracle DisclosureRow geometry shared by system-prompt rows.
+    13	pub const SYSTEM_PROMPT_ROW_HEIGHT: f32 = 24.0;
+    14	pub const SYSTEM_PROMPT_LEADING_WIDTH: f32 = 16.0;
+    15	pub const SYSTEM_PROMPT_ICON_SIZE: f32 = 14.0;
+    16	pub const SYSTEM_PROMPT_BODY_INDENT: f32 = 22.0;
+    17	pub const SYSTEM_PROMPT_BODY_MAX_HEIGHT: f32 = 141.0;
+    18	pub const SYSTEM_PROMPT_BODY_TOP_MARGIN: f32 = 4.0;
+    19	pub const SYSTEM_PROMPT_OPEN_BOTTOM_PADDING: f32 = 4.0;
+    20	
+    21	fn toggle_key(
+    22	    action: UiAction,
+    23	) -> impl Fn(&dsh_ui_prelude::gpui::KeyDownEvent, &mut dsh_ui_prelude::gpui::Window, &mut App) {
+    24	    move |event, window, cx| {
+    25	        if event.is_held || !matches!(event.keystroke.key.as_str(), "enter" | "space") {
+    26	            return;
+    27	        }
+    28	        cx.stop_propagation();
+    29	        action(window, cx);
+    30	    }
+    31	}
+    32	
+    33	/// Render a collapsed-by-default raw system prompt. The body mounts only while
+    34	/// open and bypasses Markdown/chat decoration, exactly as the opaque context row.
+    35	///
+    36	/// The whole 24px title row is the disclosure target, matching
+    37	/// `expandOnRowClick`: pointer click, Enter, and Space toggle it. Its collapsed
+    38	/// leading affordance is the browse glyph with the chevron revealed on hover;
+    39	/// the expanded row uses the up chevron. The body keeps the oracle's 22px
+    40	/// indent, 141px capped scrollport, code surface, and raw line breaks.
+    41	pub fn render_system_prompt_row(
+    42	    data: &SystemPromptData,
+    43	    open: bool,
+    44	    on_toggle: Option<UiAction>,
+    45	    locale: Locale,
+    46	    cx: &App,
+    47	) -> AnyElement {
+    48	    let p = cx.theme().palette;
+    49	    let title = if data.update == Some(true) {
+    50	        t(locale, "message.systemPromptUpdate")
+    51	    } else {
+    52	        t(locale, "message.systemPrompt")
+    53	    };
+    54	    let leading = if open {
+    55	        icon("chevron-up-outline")
+    56	            .size(SYSTEM_PROMPT_ICON_SIZE)
+    57	            .into_any_element()
+    58	    } else {
+    59	        div()
+    60	            .relative()
+    61	            .size(px(SYSTEM_PROMPT_LEADING_WIDTH))
+    62	            .flex()
+    63	            .flex_none()
+    64	            .items_center()
+    65	            .justify_center()
+    66	            .child(
+    67	                div()
+    68	                    .group_hover("system-prompt-row", |style| style.opacity(0.0))
+    69	                    .child(icon("browse-outline").size(SYSTEM_PROMPT_ICON_SIZE)),
+    70	            )
+    71	            .child(
+    72	                div()
+    73	                    .absolute()
+    74	                    .inset_0()
+    75	                    .flex()
+    76	                    .items_center()
+    77	                    .justify_center()
+    78	                    .opacity(0.0)
+    79	                    .group_hover("system-prompt-row", |style| style.opacity(1.0))
+    80	                    .child(icon("chevron-down-outline").size(SYSTEM_PROMPT_ICON_SIZE)),
+    81	            )
+    82	            .into_any_element()
+    83	    };
+    84	
+    85	    let mut header = div()
+    86	        .id("system-prompt-row")
+    87	        .group("system-prompt-row")
+    88	        .flex()
+    89	        .flex_row()
+    90	        .items_center()
+    91	        .h(px(SYSTEM_PROMPT_ROW_HEIGHT))
+    92	        .min_w_0()
+    93	        .overflow_hidden()
+    94	        .text_size(px(13.0))
+    95	        .line_height(px(SYSTEM_PROMPT_ROW_HEIGHT))
+    96	        .text_color(p.alias_label_tertiary)
+    97	        .child(div().flex_none().child(leading))
+    98	        .child(div().flex_none().ml(px(6.0)).child(title));
+    99	    if let Some(action) = on_toggle {
+   100	        header = header
+   101	            .cursor_pointer()
+   102	            .focusable()
+   103	            .tab_index(0)
+   104	            .focus_ring(cx)
+   105	            .hover(|style| style.text_color(p.alias_label_secondary))
+   106	            .on_click({
+   107	                let action = action.clone();
+   108	                move |_, window, cx| action(window, cx)
+   109	            })
+   110	            .on_key_down(toggle_key(action));
+   111	    }
+   112	
+   113	    let mut row = div().flex().flex_col().min_w_0().w_full();
+   114	    if open {
+   115	        row = row.pb(px(SYSTEM_PROMPT_OPEN_BOTTOM_PADDING));
+   116	    }
+   117	    row = row.child(header);
+   118	    if open {
+   119	        row = row.child(
+   120	            div()
+   121	                .id("system-prompt-body")
+   122	                .w_full()
+   123	                .max_h(px(SYSTEM_PROMPT_BODY_MAX_HEIGHT))
+   124	                .mt(px(SYSTEM_PROMPT_BODY_TOP_MARGIN))
+   125	                .ml(px(SYSTEM_PROMPT_BODY_INDENT))
+   126	                .overflow_y_scroll()
+   127	                .pl(px(12.0))
+   128	                .pr(px(16.0))
+   129	                .pt(px(10.0))
+   130	                .pb(px(12.0))
+   131	                .rounded(px(radius::MD))
+   132	                .bg(p.alias_markdown_code_block)
+   133	                .text_color(p.alias_label_tertiary)
+   134	                .font_family(cx.theme().typography.code_family.clone())
+   135	                .text_size(px(11.0))
+   136	                .line_height(px(16.0))
+   137	                .child(data.text.clone()),
+   138	        );
+   139	    }
+   140	    row.into_any_element()
+   141	}
+   142	
+   143	#[cfg(test)]
+   144	mod tests {
+   145	    use super::*;
+   146	
+   147	    #[test]
+   148	    fn oracle_disclosure_geometry_is_pinned() {
+   149	        assert_eq!(SYSTEM_PROMPT_ROW_HEIGHT, 24.0);
+   150	        assert_eq!(SYSTEM_PROMPT_LEADING_WIDTH, 16.0);
+   151	        assert_eq!(SYSTEM_PROMPT_ICON_SIZE, 14.0);
+   152	        assert_eq!(SYSTEM_PROMPT_BODY_INDENT, 22.0);
+   153	        assert_eq!(SYSTEM_PROMPT_BODY_MAX_HEIGHT, 141.0);
+   154	        assert_eq!(SYSTEM_PROMPT_BODY_TOP_MARGIN, 4.0);
+   155	        assert_eq!(SYSTEM_PROMPT_OPEN_BOTTOM_PADDING, 4.0);
+   156	    }
+   157	}
+
+Native typed transcript projection:
+    50	}
+    51	
+    52	/// Shell-owned interaction state for one system-prompt disclosure. Identity is
+    53	/// the transcript row occurrence; the shell owns persistence across the
+    54	/// virtualized row's unmount/remount lifecycle.
+    55	pub struct SystemPromptInteraction {
+    56	    pub open: bool,
+    57	    pub toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+    58	}
+    59	
+    60	#[derive(Clone, Debug, PartialEq)]
+    61	pub enum Row {
+    62	    User {
+    63	        seq: u64,
+    64	        text: String,
+    65	        attachments: Vec<String>,
+    66	    },
+    67	    Assistant {
+    68	        seq: u64,
+    69	        text: String,
+    70	        streaming: bool,
+    71	    },
+    72	    Reasoning {
+    73	        seq: u64,
+    74	        text: String,
+    75	        language: String,
+    76	    },
+    77	    Process {
+    78	        seq: u64,
+    79	        title: String,
+    80	        running: Option<String>,
+    81	        calls: usize,
+    82	        activity: ProcessActivity,
+    83	    },
+    84	    Tool {
+    85	        seq: u64,
+    86	        call_id: String,
+    87	        name: String,
+    88	        phase: String,
+    89	        depth: usize,
+    90	        args_raw: String,
+    91	        result_text: String,
+    92	        is_error: bool,
+    93	        metadata: Option<String>,
+    94	    },
+    95	    Compaction {
+    96	        seq: u64,
+    97	        summary_event_seq: Option<u64>,
+    98	        shadowed_item_count: Option<u64>,
+    99	        shadowed_token_count: Option<u64>,
+   100	        progress: Option<CompactionProgress>,
+   101	        manual: bool,
+   102	        fallback_summary: Option<String>,
+   103	    },
+   104	    Command {
+   105	        seq: u64,
+   106	        title: String,
+   107	        summary: String,
+   108	        state: String,
+   109	        body: Option<String>,
+   110	    },
+   111	    Notice {
+   112	        seq: u64,
+   113	        text: String,
+   114	    },
+   115	    /// Complete raw system prompt behind the oracle disclosure row.
+   116	    SystemPrompt {
+   117	        seq: u64,
+   118	        text: String,
+   119	        update: bool,
+   120	    },
+   121	    Error {
+   122	        seq: u64,
+   123	        text: String,
+   124	    },
+   125	    /// Live or held running-turn tail indicator.
+   126	    RunningStatus {
+   127	        start_time_ms: Option<i64>,
+   128	        now_ms: i64,
+   129	        holding: bool,
+   130	    },
+   131	    /// Terminal fixed-duration/status control replacing the running Turn row.
+   132	    TurnStatus {
+   133	        seq: u64,
+   134	        label: String,
+   135	        duration: Vec<RunDurationPart>,
+   136	    },
+   137	    /// Completed-turn footer projected by the turn-tail accounting bridge.
+   138	    TurnTail {
+   139	        seq: u64,
+   140	        data: Box<TurnTailChatData>,
+   141	        has_later_chat_node: bool,
+   142	    },
+   143	}
+   144	
+   145	impl Row {
+   146	    pub fn seq(&self) -> u64 {
+   147	        match self {
+   148	            Self::User { seq, .. }
+   149	            | Self::Assistant { seq, .. }
+   150	            | Self::Reasoning { seq, .. }
+   151	            | Self::Process { seq, .. }
+   152	            | Self::Tool { seq, .. }
+   153	            | Self::Compaction { seq, .. }
+   154	            | Self::Command { seq, .. }
+   155	            | Self::Notice { seq, .. }
+   156	            | Self::SystemPrompt { seq, .. }
+   157	            | Self::Error { seq, .. }
+   158	            | Self::TurnStatus { seq, .. }
+   159	            | Self::TurnTail { seq, .. } => *seq,
+   160	            Self::RunningStatus { .. } => u64::MAX,
+   161	        }
+   162	    }
+   163	}
+   164	
+   165	/// Turn-tail facts are derived in durable Session sequence coordinates, while
+   166	/// browser rows scale integer seqs to preserve fractional live positions.
+   167	/// Scale only the row ordering key; `data.seq` remains the exact fork boundary
+   168	/// sent back to the Session service.
+   169	pub fn scale_turn_tail_rows_for_browser(rows: Vec<Row>) -> Vec<Row> {
+   170	    rows.into_iter()
