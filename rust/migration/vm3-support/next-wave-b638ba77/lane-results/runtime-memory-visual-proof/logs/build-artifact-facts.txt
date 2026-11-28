@@ -1,0 +1,6 @@
+10dba745e5e2b3a0468397a52e4159eb5cd7edc1b4a2cdfda634e21497af9411  /tmp/dsh15-runtime-target/debug/dsh
+0ef952b87eec293e61e49b26dab1f20940dbc861d8ca94cb5b65aceeb2225aa2  /tmp/dsh15-runtime-target/debug/dsh-gpui
+-rwxr-xr-x  1 devin  wheel   77106496 Nov 28 08:01 /tmp/dsh15-runtime-target/debug/dsh
+-rwxr-xr-x  1 devin  wheel  128646304 Nov 28 08:01 /tmp/dsh15-runtime-target/debug/dsh-gpui
+4.1G	/tmp/dsh15-runtime-target
+/dev/disk4s5   123Gi   100Gi   3.1Gi    97%    3.9M   33M   11%   /System/Volumes/Data

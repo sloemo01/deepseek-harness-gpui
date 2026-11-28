@@ -1,0 +1,1375 @@
+{
+  "artifact": "ui-edge-residual-inventory",
+  "schema_version": 2,
+  "generated_at": "2026-11-28T16:07:38Z",
+  "lane": "ui-edge-residual-inventory",
+  "evidence_only": true,
+  "production_files_edited": false,
+  "base_requested": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+  "base_includes": "central 867e8536 plus validated wave fixes for blank-session reuse, thinking/tool rows, native stop controls, composer conversion, icon runtime rendering, menu/tooltip/modal primitives, composer failure draft preservation, settings copy ordering, remote stream failure propagation, and transcript process groups",
+  "branch": "vm3rem15/ui-edge-residual-inventory",
+  "worktree": "/Users/devin/dsh15-lane-ui-edge-residual-inventory",
+  "head": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "commands": [
+    "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory rev-parse HEAD",
+    "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+    "grep -RIn 'draft_editor(' rust/crates rust/apps/dsh-gpui/src | grep -v 'pub fn draft_editor'",
+    "grep -RInE 'LoadEarlier|loadingHistory|openError' rust/apps/dsh-gpui/src/main.rs",
+    "grep -RInE 'handle_wheel|drag_step|bind_viewport' rust/apps/dsh-gpui/src rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+    "grep -RInE 'reduced_motion|prefers-reduced-motion' rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src",
+    "grep -RIn 'workspace_folder_error' rust/apps/dsh-gpui/src/main.rs",
+    "grep -nE 'TurnNavigator|TextInteractionState' rust/apps/dsh-gpui/src/main.rs",
+    "nl -ba targeted oracle/Rust files | sed -n cited ranges (all exact ranges represented in inventory refs)"
+  ],
+  "scope_notes": [
+    "No cargo check/build/test run because shared-VM instructions prohibit broad compilation and this lane is evidence-only.",
+    "No production file edited; artifacts are written only under the assigned lane-results directory.",
+    "Already validated wave fixes were treated as baseline. Findings below are residual active-product integration or behavior gaps, not repeats of fixes merely because a converted unit exists elsewhere.",
+    "Sidebar findings are evidence-only and explicitly recommend vm5 ownership.",
+    "Active-product evidence prioritizes rust/apps/dsh-gpui/src/main.rs because several converted units are present but not mounted by the GPUI shell."
+  ],
+  "inventory": [
+    {
+      "id": "UIEDGE-001",
+      "category": "empty-state/hover-animation/reduced-motion",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "visual-hero-empty-state polish",
+      "title": "Blank-session hero fish is static; oracle hover swim morph, hitbox, pointer-type and reduced-motion gates are absent",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line_start": 76,
+          "line_end": 89,
+          "note": "generated swim morph target paths",
+          "expect_any": "HERO_SWIM_UP_PATH"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line_start": 102,
+          "line_end": 127,
+          "note": "SMIL path morph inside HeroFish",
+          "expect_any": "attributeName=\"d\""
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line_start": 134,
+          "line_end": 154,
+          "note": "hitbox, pointer-type and reduced-motion gate",
+          "expect_any": "prefers-reduced-motion"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+          "line_start": 97,
+          "line_end": 120,
+          "note": "1.6s swim keyframes and media gate",
+          "expect_any": "hero-fish-swim"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12769,
+          "line_end": 12781,
+          "note": "active blank hero inserts FishLogo directly with no hitbox or animation state",
+          "expect_any": "FishLogo::new(34.0)"
+        }
+      ],
+      "evidence": "The active GPUI blank hero constructs FishLogo once. No hover state, path morph values, pointer-type test, or reduced-motion gate exists at the active render site. The behavior is visible on every blank-session hero hover.",
+      "recommended_fix": "Port a GPUI-native hover/animation primitive or preinterpolated vector animation; do not substitute a generic spin/fade."
+    },
+    {
+      "id": "UIEDGE-002",
+      "category": "focus/hover/active/disabled",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "visual-hero-empty-state polish",
+      "title": "Hero workspace chip lacks resting hover feedback",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line_start": 46,
+          "line_end": 60,
+          "note": "workspace chip button",
+          "expect_any": "className={css.workspace}"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+          "line_start": 148,
+          "line_end": 177,
+          "note": "transparent rest and exact hover/open fill",
+          "expect_any": "workspace:not(:disabled):hover"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u117c/hero.rs",
+          "line_start": 36,
+          "line_end": 56,
+          "note": "open fill only; no .hover on the chip",
+          "expect_any": "when(menu_open"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12745,
+          "line_end": 12751,
+          "note": "active hero uses this renderer",
+          "expect_any": "render_workspace_chip"
+        }
+      ],
+      "evidence": "Rust applies alias_interactive_bg_hover only while the menu is open. The oracle also applies it on hover for a non-disabled chip.",
+      "recommended_fix": "Add exact hover fill; preserve open-state precedence and keyboard focus ring."
+    },
+    {
+      "id": "UIEDGE-003",
+      "category": "popovers/workspace picker/empty-loading-error states",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "popover/workspace-picker integration lane",
+      "title": "Hero workspace picker is clipped absolute content and drops oracle direct-action, loading-status, adoption-error modal, and anchor/placement semantics",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "line_start": 180,
+          "line_end": 194,
+          "note": "single-add direct action and pending-list loading rule",
+          "expect_any": "addIsTheOnlyEntry"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "line_start": 220,
+          "line_end": 243,
+          "note": "shared portaled Menu with search/footer/selected row/loading status",
+          "expect_any": "<Menu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "line_start": 244,
+          "line_end": 259,
+          "note": "folder-error Modal with retry",
+          "expect_any": "folderError.retry"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 7631,
+          "line_end": 7658,
+          "note": "active picker is always constructed rather than applying direct-add/loading semantics",
+          "expect_any": "WorkspacePicker::new"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 7694,
+          "line_end": 7696,
+          "note": "adoption failures only show a workspace message, not the folder-error modal",
+          "expect_any": "show_workspace_message"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12816,
+          "line_end": 12820,
+          "note": "picker is an absolute child at fixed top/left, not a portaled anchored Menu",
+          "expect_any": "absolute().top(px(30.0)).left(px(20.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+          "line_start": 707,
+          "line_end": 754,
+          "note": "native content has rows/search/footer but no loading phase or modal ownership",
+          "expect_any": "workspace_picker"
+        }
+      ],
+      "evidence": "The converted picker content preserves parts of search and rows, but active integration bypasses the Oracle flow state machine: no pending-list role=status row, no automatic directory flow when Add is the only meaningful action, no retryable folder-error Modal, and no anchor-aware portal/viewport placement.",
+      "recommended_fix": "Implement the WorkspacePickFlow state machine around the native picker and use a GPUI anchored overlay with measurement/clamping; wire WorkspaceFolderError rather than flattening errors into a sidebar message."
+    },
+    {
+      "id": "UIEDGE-004",
+      "category": "composer content/empty and rich-text states",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Active composer bypasses the oracle rich DraftEditor composition: accessory, inline hint, decorator chips, placeholder chain and workspace-trigger states are absent",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 470,
+          "line_end": 505,
+          "note": "accessory, attachments and DraftEditor receive hint/placeholder/workspace state",
+          "expect_any": "<DraftEditor"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+          "line_start": 44,
+          "line_end": 69,
+          "note": "one scrollport containing editable surface, placeholder, hint style and decorator portals",
+          "expect_any": "DecoratorPortals"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12236,
+          "line_end": 12250,
+          "note": "active input is a plain div containing ComposerInput only",
+          "expect_any": "child(self.composer.clone())"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u125b/draft_editor.rs",
+          "line_start": 92,
+          "line_end": 153,
+          "note": "converted draft-editor presentation exists but is not called by the active shell",
+          "expect_any": "pub fn draft_editor"
+        }
+      ],
+      "evidence": "Repository grep finds no production caller of draft_editor( outside its definition/module exports. The active shell uses ComposerInput directly, so the converted composition is dead code for GPUI and cannot supply oracle chip/decorator/accessory/hint behavior.",
+      "recommended_fix": "Integrate the converted DraftEditor surface or port it into the active composer, then thread owner accessory/placeholder/hint/workspace-trigger data rather than adding sibling approximations."
+    },
+    {
+      "id": "UIEDGE-005",
+      "category": "composer focus/scroll/disabled edge states",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Composer focus restoration, selection reveal, busy-focus recovery, long-draft scrolling and wheel chaining are missing in the active shell",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 183,
+          "line_end": 198,
+          "note": "selection reveal and automatic desktop focus",
+          "expect_any": "focusDraftEditor"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 200,
+          "line_end": 229,
+          "note": "post-busy focus recovery and restored-draft reveal",
+          "expect_any": "busyPhaseSeen"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 231,
+          "line_end": 239,
+          "note": "draft wheel chaining at scroll edges",
+          "expect_any": "installDraftWheel"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 3036,
+          "line_end": 3038,
+          "note": "only initial focus is performed",
+          "expect_any": "window.focus(&composer_focus)"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12236,
+          "line_end": 12250,
+          "note": "active input wrapper has max height but no overflow/track-scroll contract",
+          "expect_any": "max_h(px(cm::TEXT_MAX_HEIGHT))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12384,
+          "line_end": 12390,
+          "note": "card mouse-down is the only active focus restoration path",
+          "expect_any": "window.focus(&focus)"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/composer_view.rs",
+          "line_start": 219,
+          "line_end": 263,
+          "note": "ComposerInput handles mouse focus/selection but exposes no scroll reveal or wheel chaining",
+          "expect_any": "mouse_down"
+        }
+      ],
+      "evidence": "No active equivalent of focusDraftEditor, revealDraftSelection, installDraftWheel, keepDraftFocus, busyPhaseSeen or draft-transition reveal exists. Long drafts have no rendered scrollport contract in the active wrapper.",
+      "recommended_fix": "Implement adapter-level focus/selection geometry, a real scrollport and nested scroll chaining; validate long drafts, session switches, busy submission and restored drafts."
+    },
+    {
+      "id": "UIEDGE-006",
+      "category": "composer command popover/control state",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Composer command button is a decorative dead control: no tooltip, aria-equivalent state, focus preservation, click handler or command menu",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 346,
+          "line_end": 354,
+          "note": "click focuses editor then toggles command menu at caret span",
+          "expect_any": "onToggleCommandMenu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 508,
+          "line_end": 520,
+          "note": "500ms portal tooltip, listbox state, disabled behavior and exact plus button",
+          "expect_any": "input.commands"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12402,
+          "line_end": 12407,
+          "note": "active row renders round composer-add with no click or tooltip chaining",
+          "expect_any": "composer-add"
+        }
+      ],
+      "evidence": "The visible plus control in the active GPUI shell is only the generic round div returned by the local helper. No on_click is attached in main.rs, and grep finds no active command-menu integration.",
+      "recommended_fix": "Wire the command-menu event/caret span and exact tooltip behavior before adjusting visual details; a clickable control that never opens the menu is a critical behavioral defect."
+    },
+    {
+      "id": "UIEDGE-007",
+      "category": "composer attachments/empty-loading-error states",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Attachment rail, file picker, paste/drop intake, upload retry and attachment-limit error states are absent from the active composer",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 241,
+          "line_end": 322,
+          "note": "image-limit precheck and document paste/drop registration",
+          "expect_any": "registerFileIntake"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 470,
+          "line_end": 483,
+          "note": "attachments slot with removal, retry and drop limits",
+          "expect_any": "conversation.input.attachments"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 522,
+          "line_end": 529,
+          "note": "hidden multiple file input",
+          "expect_any": "type=\"file\""
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12236,
+          "line_end": 12250,
+          "note": "input area contains only ComposerInput",
+          "expect_any": "child(self.composer.clone())"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12371,
+          "line_end": 12410,
+          "note": "card contains input and one bottom row; no attachment rail or file input",
+          "expect_any": "composer-card"
+        }
+      ],
+      "evidence": "The active composer has no attachment slot, hidden file input, paste/drop registration or upload failure/retry row. Users cannot reproduce a core oracle composer workflow.",
+      "recommended_fix": "Implement the attachment seam end-to-end in the active shell, including rail geometry, upload states, retry/remove, paste/drop routing and exact pre-check toasts."
+    },
+    {
+      "id": "UIEDGE-008",
+      "category": "composer extension slots/control layout",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Permission, plan, left/right, model and activity composer slots are not rendered in the active shell",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 530,
+          "line_end": 546,
+          "note": "permission/plan/left/right/model/activity slot order and activity expansion",
+          "expect_any": "renderSlot"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12393,
+          "line_end": 12410,
+          "note": "active bottom row contains only composer-add plus optional stop and primary",
+          "expect_any": "justify_between"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12421,
+          "line_end": 12439,
+          "note": "dock statistics/context meter are separate and do not replace input-row slots",
+          "expect_any": "render_stats_pills"
+        }
+      ],
+      "evidence": "Oracle-visible control seats simply have no active render position. Even if backend state exists, users cannot access the controls in the composer row.",
+      "recommended_fix": "Recreate the slot ordering and locked/activity expansion contract in the active composer; do not hardcode a subset."
+    },
+    {
+      "id": "UIEDGE-009",
+      "category": "icons in direct consumers/composer busy states",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "icons-in-direct-consumers plus composer-edge-states integration",
+      "title": "Active primary action lacks sending and retry branches and still uses the product send-outline icon instead of the oracle inline arrow; exact converted glyphs remain unused",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 366,
+          "line_end": 380,
+          "note": "primaryStops/primaryRetries/sending branch facts",
+          "expect_any": "primaryRetries"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 564,
+          "line_end": 593,
+          "note": "primary tooltip plus exact stop, sending spinner, retry and inline send-arrow precedence",
+          "expect_any": "sendingSpinner"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12251,
+          "line_end": 12262,
+          "note": "local round helper always paints an icon-font glyph",
+          "expect_any": "icon(glyph).size(16.0)"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12278,
+          "line_end": 12332,
+          "note": "active decision only chooses stop versus send; no sending/retry state",
+          "expect_any": "primary_stops"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line_start": 408,
+          "line_end": 450,
+          "note": "exact oracle glyph machinery exists in the conversion unit but active main does not use it",
+          "expect_any": "SEND_ARROW_ORACLE_PATH"
+        }
+      ],
+      "evidence": "Wave glyph exactness landed in the converted InputBar unit, but the GPUI shell does not mount that unit. In product UI a sending prompt remains visually indistinguishable from Send, retry never appears, and the arrow geometry is not the oracle inline path.",
+      "recommended_fix": "Either mount the validated InputBar unit or move its exact glyph/state precedence into the active shell; integration evidence must cover sending, retry and stop precedence."
+    },
+    {
+      "id": "UIEDGE-010",
+      "category": "popovers/tooltips/focus-disabled states",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "popover/tooltip integration lane",
+      "title": "Composer tooltips are incomplete and do not express the oracle delay/placement/disabled-close contract",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 508,
+          "line_end": 520,
+          "note": "commands Tooltip: top, 500ms, portal",
+          "expect_any": "delayMs={500}"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 548,
+          "line_end": 565,
+          "note": "independent and primary Tooltip disabled-close/shortcut behavior",
+          "expect_any": "shortcutKeys"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12317,
+          "line_end": 12331,
+          "note": "stop/send use unconfigured GPUI tooltip closures",
+          "expect_any": "tooltip"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12348,
+          "line_end": 12356,
+          "note": "independent stop repeats the same unconfigured tooltip",
+          "expect_any": "ShortcutTooltip"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12402,
+          "line_end": 12407,
+          "note": "command control has no tooltip at all",
+          "expect_any": "composer-add"
+        }
+      ],
+      "evidence": "The direct consumer supplies content but never the oracle timing/placement/disabled semantics; the command control lacks even content. Whether GPUI has a generic default delay is not evidence of parity because the exact contract is not expressed or tested at the consumer.",
+      "recommended_fix": "Use the wave-validated tooltip primitive at all three oracle positions and pin delay, portal/top placement, shortcut keys and disabled closure."
+    },
+    {
+      "id": "UIEDGE-011",
+      "category": "popovers/toast/motion states",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states plus toast primitive integration",
+      "title": "Composer error toast is instant-on/instant-off and viewport-centered; oracle slide/fade lifecycle, anchor measurement and reduced-motion behavior are absent",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Toast.tsx",
+          "line_start": 7,
+          "line_end": 20,
+          "note": "hold/fade and portal contract",
+          "expect_any": "HOLD_MS"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Toast.tsx",
+          "line_start": 61,
+          "line_end": 83,
+          "note": "anchor measurement drives horizontal center",
+          "expect_any": "getBoundingClientRect"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Toast.module.css",
+          "line_start": 35,
+          "line_end": 38,
+          "note": "160ms entry plus 1s delayed fade",
+          "expect_any": "dsh-toast-in"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Toast.module.css",
+          "line_start": 96,
+          "line_end": 102,
+          "note": "reduced-motion variant",
+          "expect_any": "prefers-reduced-motion"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12583,
+          "line_end": 12605,
+          "note": "single 4000ms timer removes the toast with no fade phase",
+          "expect_any": "COMPOSER_ERROR_TOAST_MS"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 13140,
+          "line_end": 13175,
+          "note": "static absolute top-center banner; no animation or composer-card anchor measurement",
+          "expect_any": "absolute()"
+        }
+      ],
+      "evidence": "The active implementation copies only the total lifetime and rough position. It does not reproduce the visible entry/exit motion, anchored centering, click-through action semantics, or reduced-motion variant.",
+      "recommended_fix": "Port a GPUI Toast primitive with phaseful animation and anchor measurement; keep the composer owner keyed per show sequence."
+    },
+    {
+      "id": "UIEDGE-012",
+      "category": "settings effects on chat UI/typography",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "settings-effects-on-chat-ui implementation lane",
+      "title": "Composer statistics pills ignore content font-size settings and always use fixed 12px/20px type",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.module.css",
+          "line_start": 6,
+          "line_end": 11,
+          "note": "font size/line height derive from content font variables",
+          "expect_any": "--dsh-content-font-size-secondary"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line_start": 729,
+          "line_end": 749,
+          "note": "hardcoded text_size 12 and line_height 20 in active pill renderer",
+          "expect_any": "text_size(px(12.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12423,
+          "line_end": 12430,
+          "note": "active shell mounts this renderer for dock statistics",
+          "expect_any": "render_stats_pills"
+        }
+      ],
+      "evidence": "User content-font adjustments do not affect these dock readings in the Rust render, unlike the oracle.",
+      "recommended_fix": "Read native theme runtime secondary content font size/delta everywhere the pill is rendered."
+    },
+    {
+      "id": "UIEDGE-013",
+      "category": "popovers/placement/scrollbars",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "popover/dialog integration lane",
+      "title": "Statistics dialogs use a simplified above-left popup without oracle anchor fallbacks, viewport clamps, backdrop filter, max-height or scrolling",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line_start": 223,
+          "line_end": 242,
+          "note": "portal anchored to trigger",
+          "expect_any": "createPortal"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/stat-dialog.module.css",
+          "line_start": 3,
+          "line_end": 40,
+          "note": "fixed panel width/viewport bounds/backdrop/max-height/overflow/anchor placement",
+          "expect_any": "position-try-fallbacks"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/stat-dialog.module.css",
+          "line_start": 106,
+          "line_end": 149,
+          "note": "five position-try fallback variants",
+          "expect_any": "--dsh-stat-viewport"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line_start": 660,
+          "line_end": 683,
+          "note": "absolute bottom/left panel with fixed width and no scrolling/clamping/fallbacks/backdrop",
+          "expect_any": "bottom(relative(1.0))"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12423,
+          "line_end": 12430,
+          "note": "active shell mounts this dialog renderer",
+          "expect_any": "render_stats_pills"
+        }
+      ],
+      "evidence": "At narrow/short viewports or dock positions the Rust popup can clip or cover the wrong region; large content cannot scroll. deferred() alone is not equivalent placement.",
+      "recommended_fix": "Build a GPUI anchored-overlay measurement/placement layer reproducing oracle fallback order and viewport insets, then apply the shared stat-dialog skin."
+    },
+    {
+      "id": "UIEDGE-014",
+      "category": "popovers/tooltips/clipping state",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "popover/tooltip integration lane",
+      "title": "Statistics full-reading tooltip is unconditional and ignores onlyWhenClipped",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line_start": 178,
+          "line_end": 193,
+          "note": "onlyWhenClipped true, 200ms delay, portal/top for plain pill",
+          "expect_any": "onlyWhenClipped"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line_start": 209,
+          "line_end": 222,
+          "note": "dialog pill suppresses tooltip while open",
+          "expect_any": "disabled={open}"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line_start": 774,
+          "line_end": 779,
+          "note": "tooltip attached unconditionally whenever closed",
+          "expect_any": "pill.tooltip"
+        }
+      ],
+      "evidence": "Rust has no measurement of ellipsis/clipping and no exact delay/placement evidence in the direct consumer, so uncut readings can produce redundant tooltips.",
+      "recommended_fix": "Add clipped-text measurement to the tooltip primitive or pill adapter and wire exact delay/placement/open suppression."
+    },
+    {
+      "id": "UIEDGE-015",
+      "category": "settings effects/menu/hover/selection state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "settings-effects-on-chat-ui plus primitive-menu integration",
+      "title": "Transcript preference selectors/menu remain hand-rolled: selector lacks hover and menu rows lack selected checkmarks/shared menu keyboard behavior",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+          "line_start": 22,
+          "line_end": 56,
+          "note": "shared Menu with selectedId/portal/align end and focus restoration",
+          "expect_any": "selectedId"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+          "line_start": 58,
+          "line_end": 61,
+          "note": "selector hover fill",
+          "expect_any": ":hover"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/MenuRow.tsx",
+          "line_start": 36,
+          "line_end": 52,
+          "note": "selected trailing check",
+          "expect_any": "selected"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+          "line_start": 170,
+          "line_end": 199,
+          "note": "selector manually focusable/clickable with no hover",
+          "expect_any": "cursor_pointer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+          "line_start": 214,
+          "line_end": 250,
+          "note": "manual rows only color selected text; no check or shared menu primitive",
+          "expect_any": "is_selected"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+          "line_start": 253,
+          "line_end": 274,
+          "note": "manual absolute popup with outside close only",
+          "expect_any": "absolute()"
+        }
+      ],
+      "evidence": "Wave-14 fixed immediate selected-value echo, but the direct consumer still bypasses the shared Menu primitive. Keyboard/typeahead/placement/check/focus-restore behavior remains divergent.",
+      "recommended_fix": "Replace the manual popup with the validated GPUI Menu primitive and exact oracle row/check/keyboard/focus-restore behavior."
+    },
+    {
+      "id": "UIEDGE-016",
+      "category": "sidebar scroll behavior",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "vm5 sidebar implementation lane (evidence only here)",
+      "title": "Sidebar wheel handoff, momentum and drag-edge autoscroll model is not integrated into the active GPUI UI",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/scroll-handoff.ts",
+          "line_start": 108,
+          "line_end": 190,
+          "note": "listener/binding implementation",
+          "expect_any": "bindViewport"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 186,
+          "line_end": 189,
+          "note": "handoff instance and hook context",
+          "expect_any": "ScrollHandoff"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.module.css",
+          "line_start": 595,
+          "line_end": 605,
+          "note": "outer bar hidden; section scroller owns visible bar",
+          "expect_any": "scrollbar-width: none"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs",
+          "line_start": 273,
+          "line_end": 310,
+          "note": "platform-neutral handle_wheel model exists",
+          "expect_any": "pub fn handle_wheel"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs",
+          "line_start": 333,
+          "line_end": 391,
+          "note": "drag frame model exists",
+          "expect_any": "pub fn drag_step"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9847,
+          "line_end": 9856,
+          "note": "active wide sidebar directly mounts workspace browser without handoff wiring",
+          "expect_any": "workspace_browser"
+        }
+      ],
+      "evidence": "Repository grep finds handle_wheel/drag_step only in the model/tests, not in main.rs or production view integration. Thus oracle behavior is dead model code rather than product UI behavior.",
+      "recommended_fix": "vm5 should wire GPUI wheel/drag events, layout rectangles, momentum timestamps and synchronous scroll writes into the sidebar viewport and workspace section adapter."
+    },
+    {
+      "id": "UIEDGE-017",
+      "category": "sidebar/scrollbars/pointer state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "vm5 sidebar implementation lane (evidence only here)",
+      "title": "Sidebar pointer-dependent scrollbar hiding/fading is absent from active render",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 209,
+          "line_end": 237,
+          "note": "box-based pointer tracking including portal cases",
+          "expect_any": "pointer"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line_start": 287,
+          "line_end": 294,
+          "note": "quietBars class and pointer listeners",
+          "expect_any": "quietBars"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.module.css",
+          "line_start": 126,
+          "line_end": 146,
+          "note": "transparent rebinding plus 200ms fade after 500ms",
+          "expect_any": "quietBars"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9750,
+          "line_end": 9757,
+          "note": "active sidebar root has no pointer-inside/quiet state or transition",
+          "expect_any": "overflow_hidden"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 9847,
+          "line_end": 9856,
+          "note": "workspace browser is mounted without quiet-bar propagation",
+          "expect_any": "workspace_browser"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+          "line_start": 94,
+          "line_end": 120,
+          "note": "pointer_inside exists in converted state but active shell does not use this render root",
+          "expect_any": "pointer_inside"
+        }
+      ],
+      "evidence": "No active pointer tracking or time-delayed transparent rebinding exists. Even where a custom thumb appears, it cannot follow the oracle visibility lifecycle.",
+      "recommended_fix": "vm5 should implement native scrollbar chrome/tokens centrally, then apply sidebar-quiet visibility using geometry-equivalent pointer tracking."
+    },
+    {
+      "id": "UIEDGE-018",
+      "category": "scrollbars/global interaction state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "ui-foundation scrollbars lane",
+      "title": "Native scrollbar thumbs are noninteractive painted overlays; oracle scrollbars are UA-operable controls with correct hit/drag behavior and hover treatment",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-theme/src/styles/scrollbar.css",
+          "line_start": 71,
+          "line_end": 75,
+          "note": "Firefox thin/color path",
+          "expect_any": "scrollbar-width: thin"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-theme/src/styles/scrollbar.css",
+          "line_start": 82,
+          "line_end": 105,
+          "note": "WebKit 5px thumb/track and hover pseudo-element",
+          "expect_any": "::-webkit-scrollbar-thumb:hover"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line_start": 175,
+          "line_end": 198,
+          "note": "scroll_area computes and paints a thumb overlay without mouse hit/drag handling",
+          "expect_any": "thumb_color"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line_start": 229,
+          "line_end": 252,
+          "note": "list_scroll_area repeats the same visual-only thumb",
+          "expect_any": "scroll_px_offset_for_scrollbar"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/ui-prelude/src/components.rs",
+          "line_start": 206,
+          "line_end": 214,
+          "note": "real scrolling area is separate beneath the overlay",
+          "expect_any": "overflow_y_scroll"
+        }
+      ],
+      "evidence": "The Rust overlay tracks scroll position visually but no pointerdown/drag logic exists on the thumb. It also cannot reproduce UA scrollbar hit behavior merely by changing color. This affects every consumer of the shared helper.",
+      "recommended_fix": "Implement draggable custom scrollbar hit testing or a GPUI-native scrollbar primitive with exact width, hover, dragging, and pointer-visibility semantics."
+    },
+    {
+      "id": "UIEDGE-019",
+      "category": "empty/loading/error/history states",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "chat transcript edge-states lane",
+      "title": "Session loading-history, open-error and older-history controls are absent from the active transcript even though backend open state exists",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 139,
+          "line_end": 144,
+          "note": "openState/openError/hasMore/loadingOlder/history status subscriptions",
+          "expect_any": "openError"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 252,
+          "line_end": 278,
+          "note": "loading/open-error rows and width-stable older-history control",
+          "expect_any": "chat.loadingHistory"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+          "line_start": 668,
+          "line_end": 718,
+          "note": "backend records Loading/Open/Error and open_error",
+          "expect_any": "open_state = OpenState::Loading"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 1017,
+          "line_end": 1046,
+          "note": "active shell consumes open_state only to pause the running clock",
+          "expect_any": "open_state_changed"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12983,
+          "line_end": 13126,
+          "note": "active transcript list goes straight into rows and composer with no history/open-state chrome",
+          "expect_any": "gpui::list"
+        }
+      ],
+      "evidence": "Grep of main.rs finds no LoadEarlier/loadingHistory/openError render path. Converted ui-chat history chrome is not mounted by the active transcript. Users receive no visible loading or failure state when session history opens.",
+      "recommended_fix": "Trace Host openState/openError and history pagination into active shell chrome and render exact oracle rows before the transcript; then wire load-earlier gestures."
+    },
+    {
+      "id": "UIEDGE-020",
+      "category": "scroll/focus/navigation states",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "chat transcript navigation/scroll lane",
+      "title": "Turn navigator rail, active/busy turn navigation and oracle scroll-follow policy are not surfaced in the active transcript",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 219,
+          "line_end": 229,
+          "note": "useChatScroll inputs including loading/history/turns/transcriptView",
+          "expect_any": "useChatScroll"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 237,
+          "line_end": 245,
+          "note": "TurnNavigator mounted beside transcript",
+          "expect_any": "TurnNavigator"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 52,
+          "line_end": 78,
+          "note": "interactive turn marks expose active/busy/preview/focus/click states",
+          "expect_any": "onNavigate"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12983,
+          "line_end": 13126,
+          "note": "active render is only a virtual list inside list_scroll_area followed by composer",
+          "expect_any": "list_scroll_area"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/turn_navigator.rs",
+          "line_start": 240,
+          "line_end": 321,
+          "note": "converted navigator controller exists but active main has no reference to it",
+          "expect_any": "TurnNavigatorController"
+        }
+      ],
+      "evidence": "The active main contains no TurnNavigator symbol or turn-navigation callback. Users cannot see/jump to turns, and the oracle scroll-follow/navigation policy is not integrated.",
+      "recommended_fix": "Integrate the converted navigator and scroll controller into the active virtualized transcript, including unloaded-turn paging and reduced-motion behavior."
+    },
+    {
+      "id": "UIEDGE-021",
+      "category": "text selection/popover states",
+      "severity": "high",
+      "confidence": "medium-high",
+      "confidence_reason": "conversion model exists but no active shell integration was found by symbol grep",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "chat transcript edge-states lane",
+      "title": "Text-selection interaction surface is inactive in the GPUI transcript",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "line_start": 230,
+          "line_end": 233,
+          "note": "interaction surface and useTextInteraction bound to transcript column",
+          "expect_any": "useTextInteraction"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+          "line_start": 89,
+          "line_end": 154,
+          "note": "selection geometry, visibility clamping and surface placement",
+          "expect_any": "place"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+          "line_start": 172,
+          "line_end": 180,
+          "note": "gesture dispatch chooses the slot owner",
+          "expect_any": "dispatchInteraction"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115b/text_interaction.rs",
+          "line_start": 261,
+          "line_end": 380,
+          "note": "neutral TextInteractionState/placement model exists",
+          "expect_any": "TextInteractionState"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12983,
+          "line_end": 13126,
+          "note": "active rows are emitted without an interaction surface or gesture dispatch",
+          "expect_any": "render_row_with_interactions"
+        }
+      ],
+      "evidence": "The active shell has no TextInteractionState reference. Selection-dependent plugin surfaces cannot appear even though a model conversion exists.",
+      "recommended_fix": "Build the GPUI selection geometry adapter and mount the interaction surface around the transcript content before claiming plugin selection actions."
+    },
+    {
+      "id": "UIEDGE-022",
+      "category": "reduced-motion/focus-hover-active states",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "transcript/reduced-motion host-feed lane (not the already-owned menu-surface motion lane)",
+      "title": "Reduced-motion is a dead converted input: active GPUI has no platform preference feed for transcript, hero, toast or scroll motion",
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/flow-motion.ts",
+          "line_start": 91,
+          "line_end": 99,
+          "note": "motionEnabled consults prefers-reduced-motion",
+          "expect_any": "motionEnabled"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/flow-motion.ts",
+          "line_start": 244,
+          "line_end": 244,
+          "note": "batch driver reads reduced motion",
+          "expect_any": "prefers-reduced-motion"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts",
+          "line_start": 150,
+          "line_end": 150,
+          "note": "scroll follow consults reduced motion",
+          "expect_any": "prefers-reduced-motion"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u120c/motion.rs",
+          "line_start": 68,
+          "line_end": 68,
+          "note": "converted surface trait requires reduced_motion",
+          "expect_any": "reduced_motion"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u120c/motion.rs",
+          "line_start": 341,
+          "line_end": 341,
+          "note": "converted batch consults surface.reduced_motion",
+          "expect_any": "reduced_motion"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line_start": 12222,
+          "line_end": 12410,
+          "note": "active composer/transcript shell contains no reduced-motion branching in the render path",
+          "expect_any": "fn composer"
+        }
+      ],
+      "evidence": "Grep finds reduced_motion in conversion units/tests but not in main.rs or ui-prelude active host integration. Any native animation added without this feed will violate the oracle accessibility behavior.",
+      "recommended_fix": "Expose the platform reduced-motion preference through the native theme/runtime and thread it into transcript motion, hero, toast, menus and scroll behavior with replay evidence."
+    }
+  ],
+  "counts": {
+    "total": 22,
+    "critical": 7,
+    "high": 12,
+    "medium": 3,
+    "low": 0,
+    "mechanically_convertible": 8
+  },
+  "scan_results": [
+    {
+      "command": "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory rev-parse HEAD",
+      "exit_code": 0,
+      "stdout": "b638ba773c5ee62c9994a489dc7b23f86be2684b"
+    },
+    {
+      "command": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+      "exit_code": 0,
+      "stdout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "command": "grep -RIn 'draft_editor(' rust/crates rust/apps/dsh-gpui/src | grep -v 'pub fn draft_editor'",
+      "exit_code": 1,
+      "stdout": ""
+    },
+    {
+      "command": "grep -RInE 'LoadEarlier|loadingHistory|openError' rust/apps/dsh-gpui/src/main.rs",
+      "exit_code": 1,
+      "stdout": ""
+    },
+    {
+      "command": "grep -RInE 'handle_wheel|drag_step|bind_viewport' rust/apps/dsh-gpui/src rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+      "exit_code": 1,
+      "stdout": ""
+    },
+    {
+      "command": "grep -RInE 'reduced_motion|prefers-reduced-motion' rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src",
+      "exit_code": 1,
+      "stdout": ""
+    },
+    {
+      "command": "grep -RIn 'workspace_folder_error' rust/apps/dsh-gpui/src/main.rs",
+      "exit_code": 1,
+      "stdout": ""
+    },
+    {
+      "command": "grep -nE 'TurnNavigator|TextInteractionState' rust/apps/dsh-gpui/src/main.rs",
+      "exit_code": 1,
+      "stdout": ""
+    }
+  ],
+  "screenshots": [],
+  "screenshot_blocking_evidence": {
+    "status": "blocked-by-lane-constraints",
+    "reason": "Evidence-only static audit on a shared/free VM: compilation, application launch, and server restart are prohibited. No new oracle/Rust screenshots could be captured without violating those constraints.",
+    "substitute": "Exact oracle/Rust file and line references plus negative-integration grep evidence are supplied for every finding."
+  },
+  "working_tree_status_after_audit": "## vm3rem15/ui-edge-residual-inventory",
+  "validation": [
+    {
+      "command": "python3 -m json.tool ui-edge-residual-inventory.json >/dev/null",
+      "result": "pass"
+    },
+    {
+      "command": "python3 validate_inventory.py",
+      "result": "pass",
+      "checked_reference_count": 109,
+      "errors": []
+    },
+    {
+      "command": "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory status --short --branch",
+      "result": "pass",
+      "stdout": "## vm3rem15/ui-edge-residual-inventory"
+    },
+    {
+      "command": "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory rev-parse HEAD",
+      "result": "pass",
+      "stdout": "b638ba773c5ee62c9994a489dc7b23f86be2684b"
+    },
+    {
+      "command": "cargo check/build/test",
+      "result": "not-run-by-design",
+      "reason": "lane explicitly forbids compilation and implementation; evidence-only static audit"
+    },
+    {
+      "command": "screenshot capture",
+      "result": "not-run-by-design",
+      "reason": "application launch/server restart prohibited on shared VM"
+    },
+    {
+      "command": "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory rev-parse HEAD",
+      "result": "pass",
+      "exit_code": 0
+    },
+    {
+      "command": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+      "result": "pass",
+      "exit_code": 0
+    },
+    {
+      "command": "grep -RIn 'draft_editor(' rust/crates rust/apps/dsh-gpui/src | grep -v 'pub fn draft_editor'",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    },
+    {
+      "command": "grep -RInE 'LoadEarlier|loadingHistory|openError' rust/apps/dsh-gpui/src/main.rs",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    },
+    {
+      "command": "grep -RInE 'handle_wheel|drag_step|bind_viewport' rust/apps/dsh-gpui/src rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    },
+    {
+      "command": "grep -RInE 'reduced_motion|prefers-reduced-motion' rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    },
+    {
+      "command": "grep -RIn 'workspace_folder_error' rust/apps/dsh-gpui/src/main.rs",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    },
+    {
+      "command": "grep -nE 'TurnNavigator|TextInteractionState' rust/apps/dsh-gpui/src/main.rs",
+      "result": "pass-expected-no-match",
+      "exit_code": 1
+    }
+  ],
+  "validation_summary": {
+    "json_parse": "pass",
+    "reference_validation": "pass",
+    "checked_reference_count": 109,
+    "compile": "not-run-by-design",
+    "screenshots": "not-captured-by-design",
+    "negative_grep_evidence": "pass-expected-no-match"
+  }
+}

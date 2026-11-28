@@ -1,0 +1,526 @@
+{
+  "schema": "dsh.vm3.runtime-memory-visual-proof.v1",
+  "lane": "runtime-memory-visual-proof",
+  "status": "completed_validation_with_blocking_runtime_defects",
+  "branch": "vm3rem15/runtime-memory-visual-proof",
+  "worktree": "/Users/devin/dsh15-lane-runtime-memory-visual-proof",
+  "base_commit": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+  "base_subject": "Merge commit '36613982' into devin/vm3-wave14-combined-validation-446",
+  "production_tree": {
+    "git_status_after_validation": "## vm3rem15/runtime-memory-visual-proof (clean; no production files edited)",
+    "production_file_edits": 0,
+    "commits_created": 0,
+    "pushed": false
+  },
+  "environment": {
+    "platform": "macOS arm64",
+    "screen_capture": "/usr/sbin/screencapture; full-screen probe 1600x1200",
+    "input_method": "artifact-local CoreGraphics HID mouseclick/keypress helpers",
+    "accessibility_note": "System Events automation triggered a macOS Accessibility permission prompt; it was denied/dismissed. Subsequent evidence uses synthetic CoreGraphics events and window-id capture, not accessibility introspection.",
+    "disk_pressure": "/tmp volume had about 3.1 GiB free after focused builds; shared-disk constraint observed"
+  },
+  "commands": [
+    {
+      "purpose": "type-check native GPUI package",
+      "workdir": "/Users/devin/dsh15-lane-runtime-memory-visual-proof/rust",
+      "command": "CARGO_TARGET_DIR=/tmp/dsh15-runtime-target CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+      "exit_code": 0,
+      "duration_reported": "1m 01s",
+      "log": "logs/cargo-check-dsh-gpui.log"
+    },
+    {
+      "purpose": "build native host and GPUI executables",
+      "workdir": "/Users/devin/dsh15-lane-runtime-memory-visual-proof/rust",
+      "command": "CARGO_TARGET_DIR=/tmp/dsh15-runtime-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=debuginfo cargo build -p dsh -p dsh-gpui",
+      "exit_code": 0,
+      "duration_reported": "1m 10s",
+      "log": "logs/cargo-build-dsh-and-gpui.log",
+      "artifacts": {
+        "dsh": {
+          "bytes": 77106496,
+          "sha256": "10dba745e5e2b3a0468397a52e4159eb5cd7edc1b4a2cdfda634e21497af9411"
+        },
+        "dsh-gpui": {
+          "bytes": 128646304,
+          "sha256": "0ef952b87eec293e61e49b26dab1f20940dbc861d8ca94cb5b65aceeb2225aa2"
+        }
+      }
+    },
+    {
+      "purpose": "launch native GPUI with isolated instance/project/home",
+      "workdir": "/Users/devin/dsh15-lane-runtime-memory-visual-proof/rust",
+      "command": "DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh15-runtime-instance DSH_DESKTOP_PROJECT_DIR=/tmp/dsh15-runtime-project DSH_HOME=/tmp/dsh15-runtime-home /tmp/dsh15-runtime-target/debug/dsh-gpui",
+      "secret_environment": "DEEPSEEK_API_KEY and NVIDIA_NIM_API_KEY were present in the process environment but never logged",
+      "result": "process launched; shell pid 93537; host child pid 93538; runtime log reports backend Starting then backend Ready",
+      "log": "logs/dsh-gpui-runtime.log"
+    },
+    {
+      "purpose": "measure process-tree RSS",
+      "command": "python3 measure_process_tree.py --pid 93537 measurements/01-base-process-tree-rss.json (and 02/03 variants)",
+      "exit_code": 0,
+      "script": "measure_process_tree.py"
+    },
+    {
+      "purpose": "capture unoccluded GPUI window",
+      "command": "screencapture -x -l 257 screenshots/06-native-gpui-window-modal-unoccluded.png",
+      "window": {
+        "id": 257,
+        "owner_pid": 93537,
+        "name": "DSH Local Build",
+        "bounds": {
+          "x": 160,
+          "y": 190,
+          "width": 1280,
+          "height": 820
+        }
+      },
+      "exit_code": 0
+    },
+    {
+      "purpose": "type-check browser WebUI host package",
+      "workdir": "/Users/devin/dsh15-lane-runtime-memory-visual-proof/rust",
+      "command": "CARGO_TARGET_DIR=/tmp/dsh15-runtime-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web",
+      "exit_code": 0,
+      "duration_reported": "38.44s",
+      "log": "logs/cargo-check-dsh-app-web.log"
+    }
+  ],
+  "runtime_observations": {
+    "native_launch": "succeeded",
+    "backend": "dsh desktop-host child spawned and reached Ready",
+    "window": "visible native GPUI window titled DSH Local Build",
+    "created_session": {
+      "id": "b810f4f9-3a19-4147-b56d-8ead237a58d6",
+      "decompressed_log": "logs/created-session.v4.jsonl",
+      "events": [
+        "session header only; no user/assistant/tool events because the UI was blocked before composer use"
+      ]
+    },
+    "visible_ui": [
+      "left sidebar with DSH Local Build, New Session, Plugins, Automation tasks, More, workspace devin, session row, Settings, and red Disconnected pill",
+      "center Preview Notice modal with red text: The acknowledgement could not be saved. Please try again.",
+      "right Terminal panel with No shells available and red terminal/shells HTTP 404 Not Found error"
+    ],
+    "interactions": {
+      "continue_click_twice": "button received focus ring but modal remained open; acknowledgement failure persisted",
+      "settings_click": "settings did not open while modal was active",
+      "cmd_comma": "settings did not open while modal was active",
+      "log": "logs/interaction-attempts.log"
+    },
+    "primary_blocking_defect": {
+      "title": "fresh native desktop launch is trapped behind Preview Notice because Host settings are read-only/absent",
+      "user_impact": "composer, stop control, thinking/tool rows, settings, menu surfaces, and normal terminal use are unreachable in a fresh profile; this violates the unchanged-continuation acceptance bar",
+      "visible_evidence": "screenshots/06-native-gpui-window-modal-unoccluded.png",
+      "rust_cause": [
+        {
+          "path": "rust/apps/dsh/src/desktop_remote.rs",
+          "lines": "95-109",
+          "fact": "registered endpoint list contains session/workspace endpoints only; settings/mutate, terminal/shells, and other product endpoints are absent"
+        },
+        {
+          "path": "rust/apps/dsh/src/desktop_remote.rs",
+          "lines": "118-132",
+          "fact": "settings/describe is a static endpoint returning writable:false, hasDocument:false, namespaces:[]; source comment states no writable settings backing service yet"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "2481-2513",
+          "fact": "Continue requires settings/mutate plus a recovery settings/describe read proving welcomeNoticeVersion before it can close"
+        },
+        {
+          "path": "rust/crates/client/ui-settings-models/src/units/u155b/onboarding.rs",
+          "lines": "683-704",
+          "fact": "failed acknowledgement leaves WelcomeStatus::Error and does not finish the modal"
+        }
+      ],
+      "oracle_comparison": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/welcome-store.ts",
+          "lines": "62-84",
+          "fact": "oracle also requires the exact welcomeNoticeVersion write to persist before finish; the GPUI modal logic is oracle-faithful"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/WelcomeNotice.tsx",
+          "lines": "52-75",
+          "fact": "oracle renders notice until acknowledged and only explicit successful Continue completes it"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/settings-controller/src/index.ts",
+          "lines": "97-105,151-158",
+          "fact": "oracle Host implements settings/describe and settings/mutate against a real SettingsForms provider"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/bundle/web-app/cordis.patch.yml",
+          "lines": "152-153",
+          "fact": "oracle web-app bundle mounts @deepseek-ai/dsh-api-settings-controller"
+        }
+      ],
+      "current_rust_implementation_availability": [
+        {
+          "path": "rust/crates/api/settings-controller/src/units/u006b/settings.rs",
+          "lines": "124-133,152-167,201-217",
+          "fact": "the Rust settings controller already declares describe/update/replace/mutate/openSettingsDocument and implements describe/mutate against SettingsFormsPort"
+        },
+        {
+          "path": "rust/crates/settings/settings/src/units/u041a/mod.rs",
+          "lines": "1337-1370,1941-1963",
+          "fact": "the Rust SettingsForms service/plugin already exists and provides the settings service when composed"
+        }
+      ],
+      "residual_classification": "native desktop Host composition gap, not an absence of the Rust settings controller or SettingsForms implementation"
+    },
+    "secondary_blocking_defect": {
+      "title": "terminal service endpoints are not composed in the native desktop Host",
+      "visible_evidence": "screenshots/06-native-gpui-window-modal-unoccluded.png red terminal/shells HTTP 404 Not Found error",
+      "rust_cause": {
+        "path": "rust/apps/dsh/src/desktop_remote.rs",
+        "lines": "95-109",
+        "fact": "no terminal/* endpoints are registered"
+      },
+      "oracle_comparison": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts",
+          "lines": "161-171",
+          "fact": "oracle terminal controller exposes Remote shells(agent, signal)"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/bundle/web-app/cordis.patch.yml",
+          "lines": "132-133",
+          "fact": "oracle web-app bundle mounts @deepseek-ai/dsh-api-terminal-controller"
+        }
+      ],
+      "current_rust_implementation_availability": [
+        {
+          "path": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs",
+          "lines": "215-228",
+          "fact": "the Rust terminal controller already implements shell discovery; it is not wired into the desktop Host endpoint plane"
+        }
+      ],
+      "residual_classification": "native desktop Host composition gap, not an absence of the Rust terminal controller implementation"
+    },
+    "additional_observation": {
+      "disconnected_pill": "visible even though backend child reached Ready; exact cause not isolated because the modal prevented further runtime exploration"
+    }
+  },
+  "memory_validation": {
+    "target": "process-tree RSS < 150 MiB",
+    "base": {
+      "path": "measurements/01-base-process-tree-rss.json",
+      "sha256": "21538828ab2975ba0f9b5cf0f8471f134d85dbfcc54f7c98aace71ff211a88c8",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 143.92,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 116992,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30384,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    },
+    "light_use": {
+      "path": "measurements/02-light-use-process-tree-rss.json",
+      "sha256": "9b8fd9379f2e9417b34258a579b434c6061f91caa159c9a4a02b377e44d13f03",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 143.91,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 116992,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30368,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    },
+    "post_interaction": {
+      "path": "measurements/03-post-interaction-process-tree-rss.json",
+      "sha256": "d214c6c7f151aff23d0f49c671617bbec5381865d26a2e397e478b2b8b2da7d4",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 144.02,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 117104,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30368,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    },
+    "result": "pass but marginal: post-interaction total 144.02 MiB leaves only 5.98 MiB below 150 MiB",
+    "caveats": [
+      "measured dev-profile binaries built with CARGO_PROFILE_DEV_DEBUG=0 and CARGO_PROFILE_DEV_STRIP=debuginfo",
+      "tree contained only dsh-gpui plus dsh desktop-host because onboarding blockage prevented agent/tool light-use subprocesses"
+    ]
+  },
+  "surface_acceptance_matrix": {
+    "composer": {
+      "status": "blocked_not_validated",
+      "reason": "Preview Notice cannot complete without writable settings"
+    },
+    "stop_control": {
+      "status": "blocked_not_validated",
+      "reason": "no prompt could be submitted through the blocked composer"
+    },
+    "thinking_rows": {
+      "status": "blocked_not_validated",
+      "reason": "no model turn could be started"
+    },
+    "tool_rows": {
+      "status": "blocked_not_validated",
+      "reason": "no model turn/tool call could be started"
+    },
+    "modal": {
+      "status": "validated_present_but_blocking",
+      "evidence": "screenshots/06-native-gpui-window-modal-unoccluded.png"
+    },
+    "settings": {
+      "status": "blocked_not_validated",
+      "evidence": "screenshots/07-settings-click-while-modal-blocked.png and screenshots/08-cmd-comma-while-modal-blocked.png"
+    },
+    "menu": {
+      "status": "blocked_not_validated",
+      "reason": "modal inert underlay; no useful menu surface reachable"
+    },
+    "tooltip": {
+      "status": "blocked_not_validated",
+      "reason": "modal inert underlay; no useful tooltip surface reachable"
+    },
+    "terminal": {
+      "status": "validated_error_surface",
+      "evidence": "terminal/shells HTTP 404 visible in screenshot 06"
+    }
+  },
+  "browser_webui": {
+    "cargo_check": "pass",
+    "runtime_validated": false,
+    "cheap_runtime_blocker": "rust/apps/web/dist/index.html is absent and wasm-bindgen CLI is absent; wasm32-unknown-unknown is installed. rust/apps/web/src/bin/dsh-web-build.rs lines 23-25 declares the wasm target plus matching wasm-bindgen CLI requirement; installing/compiling the WASM artifact was not cheap under the shared-disk constraint.",
+    "probe_log": "logs/web-runtime-probe.log"
+  },
+  "shutdown": {
+    "cmd_q": "no quit evidence: shell and host remained running after synthetic cmd+q; activation uncertainty means no product failure conclusion",
+    "cleanup": "SIGTERM to shell exited both shell and host child",
+    "log": "logs/shutdown.log"
+  },
+  "screenshots": {
+    "01-native-gpui-initial.png": {
+      "path": "screenshots/01-native-gpui-initial.png",
+      "sha256": "c68e44d694f4f6a364f200cd2b2333bf1a9268023385b2f3a4d51b2c940448cd",
+      "bytes": 1571397,
+      "width": 1600,
+      "height": 1200
+    },
+    "02-after-preview-continue-attempt.png": {
+      "path": "screenshots/02-after-preview-continue-attempt.png",
+      "sha256": "1f0761729dc8d579c7f565a4c48c0d4464a1d3d1cc4605d8f859a71e78d1cb4b",
+      "bytes": 1617480,
+      "width": 1600,
+      "height": 1200
+    },
+    "03-after-accessibility-deny-click.png": {
+      "path": "screenshots/03-after-accessibility-deny-click.png",
+      "sha256": "b5b77e419ca50479a918a43e394775f3af633ad8696d49ec755d362277dc0385",
+      "bytes": 1571044,
+      "width": 1600,
+      "height": 1200
+    },
+    "04-after-preview-continue.png": {
+      "path": "screenshots/04-after-preview-continue.png",
+      "sha256": "8afdea969b12aafe9fa3a53cfc46bcefd1c16db6747ae63226f9de1527b107b7",
+      "bytes": 1571546,
+      "width": 1600,
+      "height": 1200
+    },
+    "05-after-preview-continue-second-click.png": {
+      "path": "screenshots/05-after-preview-continue-second-click.png",
+      "sha256": "b6c36c024020d74144730d3a5a67c4e40671a4fd9678830f0f340b35da035e5a",
+      "bytes": 1571557,
+      "width": 1600,
+      "height": 1200
+    },
+    "06-native-gpui-window-modal-unoccluded.png": {
+      "path": "screenshots/06-native-gpui-window-modal-unoccluded.png",
+      "sha256": "20488a4603e5f0accde1b160bb69477264a4d3fc3de4a237125e42668b945147",
+      "bytes": 254382,
+      "width": 1392,
+      "height": 932
+    },
+    "07-settings-click-while-modal-blocked.png": {
+      "path": "screenshots/07-settings-click-while-modal-blocked.png",
+      "sha256": "a22be936b6d8a55d78da1773701a41fcb94deec01da34ecd7e29f02e6042b6a0",
+      "bytes": 235025,
+      "width": 1348,
+      "height": 888
+    },
+    "08-cmd-comma-while-modal-blocked.png": {
+      "path": "screenshots/08-cmd-comma-while-modal-blocked.png",
+      "sha256": "4fd881ada9fbff4ba874684832381b131417e6cb0ecaace3801da2ae6eaf2a07",
+      "bytes": 214945,
+      "width": 1348,
+      "height": 888
+    },
+    "host-screen-probe.png": {
+      "path": "screenshots/host-screen-probe.png",
+      "sha256": "149b29828e8a7b2a714258dec2a1d23e4615656c3edccb3f2ffa33b4f4e45783",
+      "bytes": 2839330,
+      "width": 1600,
+      "height": 1200
+    }
+  },
+  "logs": {
+    "build-artifact-facts.txt": {
+      "path": "logs/build-artifact-facts.txt",
+      "sha256": "7621ed47e296e879b175fcabc1542f5c3d4964f8d1ae28d65d9c503188a06bd8",
+      "bytes": 506
+    },
+    "cargo-build-dsh-and-gpui.log": {
+      "path": "logs/cargo-build-dsh-and-gpui.log",
+      "sha256": "d2d71c7456dcb86b97f3559597070e62c9aac0fa428cf6cb12bff74ba3143316",
+      "bytes": 99350
+    },
+    "cargo-check-dsh-app-web.log": {
+      "path": "logs/cargo-check-dsh-app-web.log",
+      "sha256": "989c531c1a858bb1149986b56330eabd10c0e0c7c94bbc9e7217a0a63269cee0",
+      "bytes": 33661
+    },
+    "cargo-check-dsh-gpui.log": {
+      "path": "logs/cargo-check-dsh-gpui.log",
+      "sha256": "ae6c9029b6074edef740a51cc546dba78d7b04c3c882bcf33c1970dc902b19dc",
+      "bytes": 89893
+    },
+    "created-session.v4.jsonl": {
+      "path": "logs/created-session.v4.jsonl",
+      "sha256": "9b5b15d8b296a914da7820e3e9acca8881817a3a353a1bf3cf22272588fd60d9",
+      "bytes": 159
+    },
+    "dsh-gpui-runtime.log": {
+      "path": "logs/dsh-gpui-runtime.log",
+      "sha256": "48857f9d18dea97cecd93d32d73a5bdf1d7a4c661ead57bde73b6d8e3f6b981c",
+      "bytes": 478
+    },
+    "interaction-attempts.log": {
+      "path": "logs/interaction-attempts.log",
+      "sha256": "2ddd63962166ec86266424304cc228f54f23acca362e0fedd957c940982a61e8",
+      "bytes": 993
+    },
+    "post-terminate-processes.txt": {
+      "path": "logs/post-terminate-processes.txt",
+      "sha256": "b5e12ff0cf5469dddfdfa129af14a65336c8c9e9ae3672a47b3fcf478e1044a3",
+      "bytes": 34
+    },
+    "session-decompress.stderr": {
+      "path": "logs/session-decompress.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "shutdown.log": {
+      "path": "logs/shutdown.log",
+      "sha256": "f38b14bd0027d6f621d9fc8b24896e1f25b893cda7ab43bd44013dbdfee5f1de",
+      "bytes": 411
+    },
+    "web-runtime-probe.log": {
+      "path": "logs/web-runtime-probe.log",
+      "sha256": "513d3d6aca11fd22697f2b7fc4ffc90effddf5071ec7a23c9039e626de7ff1ec",
+      "bytes": 75
+    }
+  },
+  "measurement_files": {
+    "01-base-process-tree-rss.json": {
+      "path": "measurements/01-base-process-tree-rss.json",
+      "sha256": "21538828ab2975ba0f9b5cf0f8471f134d85dbfcc54f7c98aace71ff211a88c8",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 143.92,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 116992,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30384,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    },
+    "02-light-use-process-tree-rss.json": {
+      "path": "measurements/02-light-use-process-tree-rss.json",
+      "sha256": "9b8fd9379f2e9417b34258a579b434c6061f91caa159c9a4a02b377e44d13f03",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 143.91,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 116992,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30368,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    },
+    "03-post-interaction-process-tree-rss.json": {
+      "path": "measurements/03-post-interaction-process-tree-rss.json",
+      "sha256": "d214c6c7f151aff23d0f49c671617bbec5381865d26a2e397e478b2b8b2da7d4",
+      "root_pid": 93537,
+      "process_count": 2,
+      "total_rss_mib": 144.02,
+      "under_150_mib": true,
+      "processes": [
+        {
+          "pid": 93537,
+          "rss_kib": 117104,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 93538,
+          "rss_kib": 30368,
+          "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+        }
+      ]
+    }
+  },
+  "artifact_helpers": [
+    "measure_process_tree.py",
+    "mouseclick.c",
+    "mouseclick",
+    "keypress.c",
+    "keypress",
+    "listwindows.swift",
+    "listwindows"
+  ],
+  "recommended_residuals": [
+    "Wire the already migrated Rust SettingsForms service plus api/settings-controller into the native desktop Host composition, replacing the static read-only settings/describe and adding settings/mutate; without it fresh launch cannot leave Preview Notice.",
+    "Wire the already migrated Rust api/terminal-controller into the native desktop Host endpoint plane so terminal/shells no longer 404s.",
+    "After those unblockers, rerun this lane and capture composer/stop control, thinking rows, tool rows, menus, tooltips, settings, and memory during an actual lightweight model/tool turn.",
+    "Investigate why the shell shows Disconnected even though the backend reaches Ready."
+  ],
+  "cleanup": {
+    "shared_disk_cleanup": "removed /tmp/dsh15-runtime-target, /tmp/dsh15-runtime-instance, /tmp/dsh15-runtime-project, /tmp/dsh15-runtime-home, and /tmp/dsh15-gpui.pid after hashing/recording evidence",
+    "post_cleanup_df": "/dev/disk4s5 123Gi total, 96Gi used, 6.8Gi available",
+    "note": "binary hashes and byte sizes remain recorded in commands[1].artifacts and logs/build-artifact-facts.txt; binaries are reproducible with the logged cargo build command"
+  }
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "command": "git -C /Users/devin/dsh15-lane-ui-edge-residual-inventory rev-parse HEAD",
+    "exit_code": 0,
+    "stdout": "b638ba773c5ee62c9994a489dc7b23f86be2684b"
+  },
+  {
+    "command": "git -C /Users/devin/repos/deepseek-harness rev-parse HEAD",
+    "exit_code": 0,
+    "stdout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  {
+    "command": "grep -RIn 'draft_editor(' rust/crates rust/apps/dsh-gpui/src | grep -v 'pub fn draft_editor'",
+    "exit_code": 1,
+    "stdout": ""
+  },
+  {
+    "command": "grep -RInE 'LoadEarlier|loadingHistory|openError' rust/apps/dsh-gpui/src/main.rs",
+    "exit_code": 1,
+    "stdout": ""
+  },
+  {
+    "command": "grep -RInE 'handle_wheel|drag_step|bind_viewport' rust/apps/dsh-gpui/src rust/crates/client/ui-sidebar/src/units/u168b/view.rs",
+    "exit_code": 1,
+    "stdout": ""
+  },
+  {
+    "command": "grep -RInE 'reduced_motion|prefers-reduced-motion' rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src",
+    "exit_code": 1,
+    "stdout": ""
+  },
+  {
+    "command": "grep -RIn 'workspace_folder_error' rust/apps/dsh-gpui/src/main.rs",
+    "exit_code": 1,
+    "stdout": ""
+  },
+  {
+    "command": "grep -nE 'TurnNavigator|TextInteractionState' rust/apps/dsh-gpui/src/main.rs",
+    "exit_code": 1,
+    "stdout": ""
+  }
+]

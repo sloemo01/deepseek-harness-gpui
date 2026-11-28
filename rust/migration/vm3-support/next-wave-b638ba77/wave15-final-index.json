@@ -1,0 +1,34 @@
+{
+  "artifact": "wave15-final-index",
+  "workflow": "wfr-7f2c7af82e424998acec82c18dddd03d",
+  "status": "complete; production branches and validation candidate pushed; no PRs",
+  "production_branches": {
+    "elapsed-paused-clock-parity": [
+      "vm3rem15/elapsed-paused-clock-parity",
+      "3bcee555c6921a09337655fc808821d3aea2f7dd"
+    ],
+    "inputbar-action-glyph-exactness": [
+      "vm3rem15/inputbar-action-glyph-exactness",
+      "e40945dc9f1c75db0897aafd7674f69cf940fed9"
+    ],
+    "menu-surface-motion-host-parity": [
+      "vm3rem15/menu-surface-motion-host-parity",
+      "334c73db (plus a1701907)"
+    ],
+    "transcript-thinking-process-tool-actions": [
+      "vm3rem15/transcript-thinking-process-tool-actions",
+      "7ea6d3553468b403f386732f10085022e7f875af"
+    ]
+  },
+  "combined_validation": {
+    "branch": "devin/vm3-wave15-combined-validation-b638",
+    "head": "033cb35c",
+    "validation": "cargo check -p dsh-gpui -p dsh PASS rc=0 on pre-db354 baseline"
+  },
+  "runtime_evidence": {
+    "build": "dsh and dsh-gpui both build/launch on b638 baseline",
+    "memory": "full process-tree RSS 143.92MiB base and 143.91MiB light-use, under 150MiB",
+    "blocking_defects": "fresh launch trapped behind Preview Notice because native desktop settings/mutate absent; terminal/shells 404; central db354 has since integrated settings/terminal composition, so revalidate before duplicating"
+  },
+  "central_advanced": "db354115; next lanes must validate central before porting residuals"
+}

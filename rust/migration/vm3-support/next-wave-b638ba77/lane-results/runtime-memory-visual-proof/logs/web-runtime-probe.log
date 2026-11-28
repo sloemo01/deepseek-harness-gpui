@@ -1,0 +1,3 @@
+dist_index_present: no
+wasm_target_installed: yes
+wasm_bindgen_cli: absent

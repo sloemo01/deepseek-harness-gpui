@@ -1,0 +1,25 @@
+{
+  "captured_at_epoch": 1795881982.037455,
+  "root_pid": 93537,
+  "process_count": 2,
+  "total_rss_kib": 147376,
+  "total_rss_mib": 143.92,
+  "target_mib": 150,
+  "under_150_mib": true,
+  "processes": [
+    {
+      "pid": 93537,
+      "ppid": 1,
+      "rss_kib": 116992,
+      "comm": "/tmp/dsh15-runti",
+      "args": "/tmp/dsh15-runtime-target/debug/dsh-gpui"
+    },
+    {
+      "pid": 93538,
+      "ppid": 93537,
+      "rss_kib": 30384,
+      "comm": "/tmp/dsh15-runti",
+      "args": "/tmp/dsh15-runtime-target/debug/dsh desktop-host /Users/devin/dsh15-lane-runtime-memory-visual-proof /tmp/dsh15-runtime-project"
+    }
+  ]
+}

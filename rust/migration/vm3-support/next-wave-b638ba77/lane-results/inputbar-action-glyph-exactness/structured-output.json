@@ -1,0 +1,20 @@
+{
+  "summary": "Implemented and locally committed e40945dc9f1c75db0897aafd7674f69cf940fed9 on vm3rem15/inputbar-action-glyph-exactness. Verification against the TypeScript oracle found the inherited vector conversion still had a real stop-glyph defect: it expanded the x=3/y=3/width=10/height=10 rectangle to the 16px viewBox edge. The commit corrects the exact 3..13 rounded-rect outline, derives spinner track/annulus/cap geometry from cx=8/cy=8/r=6/strokeWidth=2/strokeOpacity=.35, preserves the verbatim oracle send-arrow path, adds the exact 800ms/2400ms reduced-motion spinner state through InputBarFacts.reduced_motion, corrects continuable-subagent interruptible derivation, and adds focused unit tests. Detailed machine-readable evidence is in evidence.json and static-validation.json under the lane artifact directory.",
+  "status": "completed_static_validated_needs_parent_compile",
+  "branch": "vm3rem15/inputbar-action-glyph-exactness",
+  "commit": "e40945dc9f1c75db0897aafd7674f69cf940fed9",
+  "validation": [
+    "pass: python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b638ba77/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py",
+    "pass: python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b638ba77/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b638ba77/lane-results/inputbar-action-glyph-exactness/static-validation.json (25/25 checks true)",
+    "pass: rustfmt --edition 2024 --check rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs (worktree /Users/devin/dsh15-lane-inputbar-action-glyph-exactness)",
+    "pass: git diff --check HEAD^ HEAD (worktree /Users/devin/dsh15-lane-inputbar-action-glyph-exactness)",
+    "pass: artifact JSON parse/count check for evidence.json and static-validation.json",
+    "clean: git status --short --branch reports ## vm3rem15/inputbar-action-glyph-exactness after commit"
+  ],
+  "blockers": [
+    "Focused cargo check/unit tests were not run because this shared-VM lane explicitly disallows cargo compilation; parent should run cd rust && cargo check -p dsh-client-ui-conversation and cargo test -p dsh-client-ui-conversation input_bar --lib.",
+    "No screenshot was produced: no already-running GPUI instance from this worktree/branch existed and compiling/launching one is prohibited by the shared-VM constraints; screenshot-blocking evidence is recorded in evidence.json.",
+    "InputBarFacts.reduced_motion now implements the exact 2400ms branch, but platform detection/owner wiring remains outside this lane because apps/dsh-gpui/src/main.rs is explicitly forbidden."
+  ],
+  "worktree": "/Users/devin/dsh15-lane-inputbar-action-glyph-exactness"
+}

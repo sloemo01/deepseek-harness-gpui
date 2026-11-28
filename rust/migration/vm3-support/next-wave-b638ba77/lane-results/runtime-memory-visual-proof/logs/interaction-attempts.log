@@ -1,0 +1,13 @@
+commit: b638ba773c5ee62c9994a489dc7b23f86be2684b
+pid: 93537
+window: 257 ("DSH Local Build", bounds x=160 y=190 w=1280 h=820 at discovery)
+input_method: synthetic CoreGraphics HID events using artifact-local mouseclick/keypress helpers
+
+1. preview Continue click at global (994,761), screenshot 04-after-preview-continue.png:
+   outcome: button focus ring appeared; modal remained open and red save error remained.
+2. preview Continue second click at global (994,761), screenshot 05-after-preview-continue-second-click.png:
+   outcome: modal remained open; acknowledgement failure unchanged.
+3. Settings underlay click at global (280,1018), screenshot 07-settings-click-while-modal-blocked.png:
+   outcome: settings surface did not open; modal remained open.
+4. cmd+comma keypress (macOS keycode 43 with cmd), screenshot 08-cmd-comma-while-modal-blocked.png:
+   outcome: settings surface did not open; modal remained open. This matches resolve_settings_open(Some(other-modal)) => BlockedModal.

@@ -1,0 +1,200 @@
+{
+  "lane": "transcript-thinking-process-tool-actions",
+  "status": "implemented-static-validation-only",
+  "base_commit": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+  "branch": "vm3rem15/transcript-thinking-process-tool-actions",
+  "commit": "7ea6d3553468b403f386732f10085022e7f875af",
+  "worktree": "/Users/devin/dsh15-lane-transcript-thinking-process-tool-actions",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "read_only": true
+  },
+  "files_changed": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs"
+  ],
+  "forbidden_files_changed": [],
+  "implemented": [
+    {
+      "fix": "Recursive tool subcalls now remain inside the root tool row and render through an oracle-shaped nested bordered container instead of being emitted as flat indented sibling transcript rows. Root tool rows are anchored at the browser lifecycle/tool-row anchor rather than the root result time.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:541 push_browser_tool accepts the row anchor and stores one recursive BrowserToolCall",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2259 render_browser_tool_tree recursively renders subcalls",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2286-2311 nested gap/margin/padding/border container",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:3118-3151 regression test browser_recursive_subcalls_stay_inside_the_root_tool_row"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-99 renders recursive ToolCallBranch children in div.subCalls, hidden only while preparing",
+        "packages/client/ui-tool/src/client/tool/ToolCallTree.module.css:5-13 exact nested flex/gap 4/margin 4 0 2 22/padding-left 8/border-left 0.5 alias-border-l2"
+      ]
+    },
+    {
+      "fix": "Streaming reasoning summaries now implement the oracle latestCompletedParagraphFirstLine newline-terminated first-line rule instead of leaking the incomplete trailing paragraph's partial first line.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1831 reasoning_summary",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:3299-3322 oracle-form regression expectations"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:17-39 latestCompletedParagraphFirstLine requires a newline at or before paragraph end",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-67 settled/running preview policy"
+      ]
+    },
+    {
+      "fix": "Timed ask_user_question rows now receive reconstructed answerable/settled projection facts where representable from browser rows; pending results, TOOL_OUTCOME_UNKNOWN continuation, direct answer batches, and admitted user-question-reply messages are accounted for. The ui-tool assembler exposes an explicit input-injection seam rather than always using default inputs.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:462-553 browser timed-ask reconstruction",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1116-1144 snapshot-owned inputs carried through BrowserProcessGrouper rows",
+        "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:45 assemble_tool_row_with_ask_inputs",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:3153-3207 regression test for pending and admitted reply states"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx:272-350 answerable reopen and settled review behavior",
+        "packages/interaction/user-questions/src/projection.ts tool/call, tool/result, tool/ptc-dispatch, and user/message fold semantics",
+        "rust/crates/interaction/user-questions/src/units/u006c/projection.rs:293-441 exact Rust projection fold used as comparison evidence"
+      ]
+    },
+    {
+      "fix": "Question row panel actions are exposed in the pure transcript adapter with the oracle's declined-provider fallback: clicking the action falls back to row expansion when no real host panel provider is representable.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1814-1818 panel fallback callback returns false",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs:1367-1397 renderer stops propagation and toggles expansion when panel returns false"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx:335-350 queued review can return false and row action is passed as openPanel"
+      ]
+    },
+    {
+      "fix": "Markdown link activation now uses the existing exact Rust parse_file_link plus normalize_uri/sanitize_url seam: local paths are decoded/resolved to file URLs instead of being opened as web text, and dangerous/relative non-file destinations are inert.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1749-1780 transcript_link_handler",
+        "rust/crates/client/ui-primitives/src/units/u146c/file_link.rs:135 parse_file_link",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:108 normalize_uri and :117 sanitize_url"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-primitives/src/markdown/file-link.ts:23-44 exact file-link parsing contract",
+        "packages/client/ui-primitives/src/markdown/render.tsx:620-635 file links use the scoped file delegate before safe-link fallback"
+      ]
+    },
+    {
+      "fix": "Turn-process always-open inference now includes representable interleaved user/steering input positions rather than only open/failed turn state.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:844-861 browser_interleaved_input",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:863-912 turn fact collection"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts:41-80 opening human anchor and hasInterleavedInput logic"
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs && rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+      "exit_code": 0,
+      "scope": "syntax/format validation"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "scope": "whitespace/conflict-marker validation"
+    },
+    {
+      "command": "test -z \"$(git diff --name-only | grep -E 'apps/dsh-gpui/src/main.rs|client/web|apps/web' || true)\"",
+      "exit_code": 0,
+      "scope": "forbidden-file validation before commit; final diff contained only the two lane files"
+    },
+    {
+      "command": "git status --short",
+      "exit_code": 0,
+      "output": "clean after commit 7ea6d3553468b403f386732f10085022e7f875af"
+    }
+  ],
+  "not_run": [
+    {
+      "command": "cargo check / cargo test",
+      "reason": "The lane instructions explicitly forbid cargo check/build/test on the shared constrained VM unless focused compilation is explicitly allowed; this lane did not explicitly allow it. Parent must perform controlled compile validation before pushing."
+    },
+    {
+      "command": "GPUI application screenshot/session replay",
+      "reason": "No app/server restart or broad build was permitted. Screenshot evidence is therefore blocked by the shared-VM constraint, not by an unknown UI state."
+    }
+  ],
+  "screenshots": {
+    "captured": false,
+    "blocking_evidence": "Shared-VM instructions prohibit cargo builds and app/server restarts for this lane; no controlled GPUI instance was available to screenshot. Static/rustfmt/git validation only."
+  },
+  "remaining_exactness_gaps": [
+    {
+      "gap": "Process grouping is still a reconstruction over BrowserTranscriptRow order, not the oracle groupTree/order-position pipeline. Exact group identity/reuse, stepGrouping policy modes, fold timing, liveProcessDetail policy, position continuity, and Context membership cannot be represented exactly because browser rows do not carry groupTree positions or the full ordered conversation-node state.",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:147-165 exact input order, isAtOrOutside(process), reasoning/reply split, flush behavior",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:173-190 exact extended-group identity reuse",
+        "packages/client/ui-chat/src/client/presentation-policy.ts standard/compact/detailed/verbose policies"
+      ],
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs BrowserProcessGrouper heuristic membership and flush logic"
+      ]
+    },
+    {
+      "gap": "hasInterleavedInput remains approximate. The implementation infers turn membership for visible user/steering surfaces by sequence windows; BrowserTranscriptRow does not preserve groupTree, step location, hidden input nodes, or exact openingHumanAnchor ordering.",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts:41-80"
+      ]
+    },
+    {
+      "gap": "Timed ask_user_question schema detection is approximate. The oracle fold is keyed by whether the request header's tool schema declares timeout; BrowserTranscriptSnapshot currently does not preserve that timed-schema fact, so this lane uses timeout presence in call arguments as the representable proxy. Queued-but-unadmitted inbox replies are also absent from the snapshot and remain None.",
+      "oracle_evidence": [
+        "packages/interaction/user-questions/src/projection.ts TIMED_WAIT_PARAMETER documentation and request/header fold",
+        "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx:335-344 queued reply review behavior"
+      ]
+    },
+    {
+      "gap": "The panel callback is only the oracle declined-provider fallback. A real host question review/reopen panel provider cannot be wired without a host/session composition seam outside the assigned files; inspect actions likewise remain unwired.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1813-1818 inspect None and panel fallback"
+      ]
+    },
+    {
+      "gap": "Session cwd/home remain process-environment fallbacks. BrowserTranscriptSnapshot has no session cwd/home fields and apps/dsh-gpui/src/main.rs is forbidden in this lane, so exact per-session substitution and file opening with line selection cannot be completed here.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/browser.rs:451-457 BrowserTranscriptSnapshot lacks cwd/home",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs legacy_session_cwd/legacy_home process fallbacks"
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx passes cwd/home/openFile through the tool tree"
+      ]
+    },
+    {
+      "gap": "Markdown local files are opened through file:// URLs and line fragments/line numbers are not selected in an in-app editor preview. The exact scoped openFile delegate is not available to this pure transcript adapter. Non-file safe URLs use cx.open_url rather than browser-native anchor semantics for non-HTTP protocols.",
+      "oracle_evidence": [
+        "packages/client/ui-primitives/src/markdown/render.tsx MarkdownAnchor/MarkdownFileLink behavior",
+        "packages/client/ui-primitives/src/markdown/file-link.ts:39-44 line parsing"
+      ]
+    },
+    {
+      "gap": "Reasoning and tool disclosure state still uses the lane's bounded process-global compatibility store rather than session/store-owned UI state. Interactive behavior exists, but exact React component identity/unmount semantics and cross-session isolation are not represented.",
+      "rust_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs LEGACY_ROW_DISCLOSURES bounded store"
+      ]
+    },
+    {
+      "gap": "Reasoning preview policy is fixed to the standard active behavior; compact/detailed/verbose presentation-policy selection is not threaded through the legacy browser row adapter.",
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-67",
+        "packages/client/ui-chat/src/client/presentation-policy.ts"
+      ]
+    },
+    {
+      "gap": "Paused/disconnected clock data flow appears already shell-owned in apps/dsh-gpui/src/main.rs:389-427, but that file is forbidden in this lane and no additional lane change was needed or possible. Parent should validate the active stream wiring end-to-end.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:389-427 RunningClockBridge/running_clock_paused"
+      ]
+    }
+  ],
+  "parent_actions_required": [
+    "Run controlled focused compile/test validation before pushing; this lane intentionally did not run cargo because of the shared-VM constraint.",
+    "If compile errors are found, fix forward on vm3rem15/transcript-thinking-process-tool-actions; likely high-risk areas are the new Rc<HashMap<AskQuestionInputs>> row plumbing and GPUI nested-element chaining, though both were statically reviewed.",
+    "Decide whether to expose session cwd/home, real markdown openFile, inspect, and question-panel providers through a host composition seam in a lane permitted to edit the shell host.",
+    "Capture GPUI screenshots or transcript replay evidence in the parent-controlled environment."
+  ]
+}

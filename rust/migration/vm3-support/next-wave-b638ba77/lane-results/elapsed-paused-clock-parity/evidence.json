@@ -1,0 +1,155 @@
+{
+  "lane": "elapsed-paused-clock-parity",
+  "status": "completed_with_out_of_scope_residual",
+  "branch": "vm3rem15/elapsed-paused-clock-parity",
+  "worktree": "/Users/devin/dsh15-lane-elapsed-paused-clock-parity",
+  "base_commit": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+  "commit": "3bcee555c6921a09337655fc808821d3aea2f7dd",
+  "production_files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "oracle_evidence": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "25-35",
+      "fact": "RunningStatus stores `now` in component state with useState(Date.now). Its effect returns before setNow when start is absent, paused, or holding; while unpaused it immediately resets now and then uses the 1000 ms live interval. Resume therefore catches up to wall time instead of subtracting disconnected time."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "33-46,91-98",
+      "fact": "paused means connection state disconnected/connecting. holding means running=false while the latest Turn remains open; the keyed running row stays mounted but hidden until the terminal row replaces it."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+      "lines": "20-30",
+      "fact": "closed rows compute elapsed strictly as turn.end.time - turn.start.time clamped to one second; aborted/interrupted show Stopped and error shows Failed instead of elapsed time; other reasons retain duration."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/message-chrome.ts",
+      "lines": "13,54-64,83-87",
+      "fact": "live interval is 1000 ms; elapsed fragments floor whole seconds without leading zeroes. Separately, message action clocks legitimately use current wall time only as the date/year cutoff."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/tests/chat-view.client.spec.tsx",
+      "lines": "4009-4025",
+      "fact": "oracle behavioral test freezes visible elapsed time through connecting and disconnected ticks, then immediately catches up to wall time on connected."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/tests/chat-view.client.spec.tsx",
+      "lines": "3299-3306,3400-3417",
+      "fact": "oracle completed process rows update from worked/no-duration to exact end-start duration when a paged turn/start boundary arrives."
+    }
+  ],
+  "rust_findings_before_fix": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "base_lines": "398-405,666-675,1036-1040",
+      "finding": "Wave-14 already froze tick advancement while paused, but replace_window() still seeded RunningClockBridge with Utc::now() without knowing pause state. If a start boundary changed while the event stream was paused (possible when buffered window/projection data is refolded before OpenState returns to Open), the seed rebased the committed `now` even though the oracle effect performs no setNow while paused."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "base_lines": "513-546",
+      "finding": "Completed/cancelled/failed rows already used durable turn/end event time and terminal-reason replacement; no wall-clock defect remained there."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "base_lines": "12975 plus turn_tail rendering",
+      "finding": "The remaining render-time wall clock near TurnTail interactions is the oracle-equivalent date cutoff for message clocks, not elapsed-turn state. StatsPills and TurnUsagePanel consume durable/projector accounting and were intentionally not changed."
+    }
+  ],
+  "rust_changes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "389-427",
+      "change": "RunningClockBridge::seed now accepts the pause fact. A first mounted clock still captures wall time like useState(Date.now), but once a committed clock exists a paused window replacement never rebases it, even if the start boundary changes; unpaused reseeding still catches up immediately."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "668-679",
+      "change": "ChatRuntime::replace_window carries clock_paused into the bridge instead of treating every refold as an unpaused wall-clock reset."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "933-966,1043-1062",
+      "change": "Initial session publication and live event/projection refolds compute running_clock_paused(session.snapshot().open_state) and pass it into replace_window. OpenState transitions still advance immediately on resume."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "12642-12670,12846-12865",
+      "change": "Existing behavior preserved: the single running-stretch interval commits ticks only while Open, and Row::RunningStatus renders the committed frozen now rather than calling Utc::now() during row construction."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "14688-14738",
+      "change": "Unit coverage now pins paused seed behavior in addition to freeze/resume, no paused advance rebasing, observability mapping, Completed in 48s, Stopped, Failed, and missing-start Completed rows."
+    }
+  ],
+  "unchanged_parity_surfaces": [
+    "Completed-turn rows use durable event end_time_ms-start_time_ms at rust/apps/dsh-gpui/src/main.rs:521-545; completed/max-tokens and unknown non-error reasons retain duration while aborted/interrupted/error replace it, matching TurnProcessNodeView.tsx:20-30.",
+    "The render-time now at rust/apps/dsh-gpui/src/main.rs:12988 is passed to turn-tail message-clock formatting as a day/year cutoff, matching formatMessageClock's Date.now default in oracle message-chrome.ts:83-99; it is not turn elapsed state.",
+    "StatsPills/TurnUsagePanel behavior and files outside rust/apps/dsh-gpui/src/main.rs were not edited. No transcript rows, input bar, settings, browser client/web, or converted UI units were edited."
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs && git diff --check && git add rust/apps/dsh-gpui/src/main.rs && git commit -m \"Preserve paused running clock seeds\"",
+      "cwd": "/Users/devin/dsh15-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "result": "rustfmt check passed before commit; diff check passed; commit 3bcee555c6921a09337655fc808821d3aea2f7dd created"
+    },
+    {
+      "command": "python3 static oracle/Rust assertion script",
+      "cwd": "/Users/devin/dsh15-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "result": "PASS static oracle/Rust parity checks: 15",
+      "checks": [
+        "oracle_running_state_uses_committed_now",
+        "oracle_running_pause_before_reset",
+        "oracle_connection_pause_mapping",
+        "oracle_completed_duration_event_end_minus_start",
+        "oracle_terminal_replacements",
+        "oracle_duration_interval_and_floor",
+        "rust_seed_preserves_committed_now_while_paused",
+        "rust_initial_window_carries_pause_state",
+        "rust_watcher_window_carries_pause_state",
+        "rust_ticks_commit_only_unpaused_state",
+        "rust_row_uses_committed_clock",
+        "rust_completed_rows_use_event_end_minus_start",
+        "rust_terminal_replacements",
+        "rust_pause_seed_unit_test",
+        "rust_terminal_unit_test"
+      ]
+    },
+    {
+      "command": "git status --short --branch",
+      "cwd": "/Users/devin/dsh15-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "output": "## vm3rem15/elapsed-paused-clock-parity"
+    },
+    {
+      "command": "git diff --stat HEAD^..HEAD && git diff --name-only HEAD^..HEAD",
+      "cwd": "/Users/devin/dsh15-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "output": "rust/apps/dsh-gpui/src/main.rs | 42 +++++++++++++++++++++++++++++++++++-------, 35 insertions(+), 7 deletions(-); only rust/apps/dsh-gpui/src/main.rs"
+    }
+  ],
+  "not_run": [
+    {
+      "command": "cargo check/test or application launch",
+      "reason": "Shared-VM lane instructions prohibit focused compilation for this lane and assign compilation to the parent. rustfmt parsed the edited Rust source and static assertions passed, but type checking remains parent-owned."
+    }
+  ],
+  "screenshot_blocking_evidence": {
+    "screenshots": [],
+    "reason": "No screenshot was possible under the lane constraint because cargo build/test/application launch was disallowed. The change is temporal clock-state bridging rather than a static visual restyle. Evidence is mechanical oracle-line comparison, rustfmt parsing, static assertions, and unit-source coverage."
+  },
+  "out_of_scope_residual_blocker": {
+    "severity": "material for complete disconnect/reconnect parity, outside this lane's production-edit scope",
+    "paths": [
+      "rust/apps/dsh-gpui/src/remote.rs:849-859,896-924",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:1667-1685",
+      "rust/crates/api/session-controller/src/units/u003/service.rs:389-395"
+    ],
+    "oracle_path": "/Users/devin/repos/deepseek-harness/packages/client/connection/README.md:60-66 and src/client/connection.ts:164-190",
+    "finding": "The oracle Connection controller owns automatic jittered retry and publishes connecting/disconnected before connected recovery. Native session/follow failure now reaches OpenState::Error, so the clock does freeze, but no equivalent automatic session-stream reopen loop was found: service.rs opens once when retained, fail_event_stream marks Error, and restart() is explicit rather than scheduled. Consequently a real carrier loss can leave the native clock paused indefinitely until higher-level transport ownership reconnects. This requires the transport/reconnect owner; main.rs should not layer-violate by polling session.open()."
+  }
+}

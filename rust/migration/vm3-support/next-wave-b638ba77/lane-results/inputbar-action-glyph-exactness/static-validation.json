@@ -1,0 +1,119 @@
+{
+  "all_passed": true,
+  "checks": {
+    "independent_and_primary_stop_share_exact_glyph": true,
+    "no_loading_outline_substitution": true,
+    "no_send_outline_substitution": true,
+    "oracle_reduced_motion_spin_duration_2400ms_in_css": true,
+    "oracle_sending_markup_exact": true,
+    "oracle_spin_duration_800ms_in_css": true,
+    "oracle_stop_has_two_identical_rect_instances": true,
+    "primary_precedence_stop_then_sending_then_retry": true,
+    "recomputed_spinner_endpoints_match_oracle_math": true,
+    "recomputed_stop_outline_ends_at_rect_extent_13": true,
+    "rust_arrow_constant_equals_oracle_verbatim": true,
+    "rust_reduced_motion_spin_duration_2400ms": true,
+    "rust_sending_constants_equal_oracle_attributes": true,
+    "rust_spin_duration_800ms": true,
+    "rust_stop_constants_equal_oracle_attributes": true,
+    "sending_geometry_derivation_matches_circle_stroke_math": true,
+    "spinner_annulus_and_round_caps_use_derived_geometry": true,
+    "spinner_svg_sweep_directions_exact": true,
+    "spinner_track_uses_derived_radius_width_opacity": true,
+    "stop_outline_is_derived_from_extents_not_viewbox_edge": true,
+    "stop_painter_uses_exact_outline_and_radius": true,
+    "stop_unit_test_contains_recomputed_oracle_outline": true,
+    "unit_geometry_tests_present": true,
+    "vector_action_glyph_painters_present": true,
+    "wrong_viewbox_edge_stop_coordinates_absent": true
+  },
+  "oracle_files": {
+    "css": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+    "tsx": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx"
+  },
+  "oracle_geometry": {
+    "send_arrow_path": "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z",
+    "sending_arc_d": "M8 2a6 6 0 0 1 6 6",
+    "sending_circle": {
+      "cx": 8.0,
+      "cy": 8.0,
+      "opacity": 0.35,
+      "r": 6.0,
+      "stroke": 2.0
+    },
+    "spin_duration_ms": 800,
+    "stop_rect": {
+      "height": 10.0,
+      "rx": 3.0,
+      "width": 10.0,
+      "x": 3.0,
+      "y": 3.0
+    }
+  },
+  "recomputed_geometry": {
+    "cap_radius": 1.0,
+    "inner_radius": 5.0,
+    "outer_radius": 7.0,
+    "sending": {
+      "inner_right": [
+        13.0,
+        8.0
+      ],
+      "inner_top": [
+        8.0,
+        3.0
+      ],
+      "outer_right": [
+        15.0,
+        8.0
+      ],
+      "outer_top": [
+        8.0,
+        1.0
+      ],
+      "track_left": [
+        2.0,
+        8.0
+      ],
+      "track_right": [
+        14.0,
+        8.0
+      ]
+    },
+    "stop_outline": [
+      [
+        6.0,
+        3.0
+      ],
+      [
+        10.0,
+        3.0
+      ],
+      [
+        13.0,
+        6.0
+      ],
+      [
+        13.0,
+        10.0
+      ],
+      [
+        10.0,
+        13.0
+      ],
+      [
+        6.0,
+        13.0
+      ],
+      [
+        3.0,
+        10.0
+      ],
+      [
+        3.0,
+        6.0
+      ]
+    ]
+  },
+  "rust_file": "/Users/devin/dsh15-lane-inputbar-action-glyph-exactness/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+}

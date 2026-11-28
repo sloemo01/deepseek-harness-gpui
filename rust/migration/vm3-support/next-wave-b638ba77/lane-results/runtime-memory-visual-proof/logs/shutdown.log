@@ -1,0 +1,4 @@
+cmd+q synthetic keypress outcome: dsh-gpui and child dsh remained running after 3 seconds.
+Interpretation: no product quit evidence was captured; keyboard focus/activation for the raw non-bundled executable is uncertain, and the blocking preview modal may also affect acceleration routing. No conclusion is drawn that graceful quit itself fails.
+SIGTERM cleanup: shell exited
+SIGTERM cleanup: host child exited

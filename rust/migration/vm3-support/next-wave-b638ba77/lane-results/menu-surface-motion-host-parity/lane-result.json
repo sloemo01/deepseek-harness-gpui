@@ -1,0 +1,172 @@
+{
+ "schema_version": 1,
+ "lane": "menu-surface-motion-host-parity",
+ "status": "committed-local-static-validated",
+ "branch": "vm3rem15/menu-surface-motion-host-parity",
+ "worktree": "/Users/devin/dsh15-lane-menu-surface-motion-host-parity",
+ "base_commit": "b638ba773c5ee62c9994a489dc7b23f86be2684b",
+ "commits": [
+  {
+   "hash": "a1701907d1e5e0adfecec8cb58061b493f004857",
+   "subject": "Add menu surface animation identity seams"
+  },
+  {
+   "hash": "334c73dbdfd543a731859552688d510b3c1f9948",
+   "subject": "Use the theme ease-in-out curve for tooltip entry"
+  }
+ ],
+ "head": "334c73dbdfd543a731859552688d510b3c1f9948",
+ "pushed": false,
+ "oracle": {
+  "root": "/Users/devin/repos/deepseek-harness",
+  "read_only": true,
+  "references": [
+   {
+    "path": "packages/client/ui-primitives/src/MenuSurface.tsx",
+    "lines": {
+     "8": "MENU_TRANSITION_MS enter=40 dismiss=80 replace=10 prepare=20"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/MenuSurface.module.css",
+    "lines": {
+     "53-62": "enter uses ease-out/menu-in opacity 0->1; dismiss/replace use ease-in/menu-out 1->0 with replace duration override; keyframes opacity-only",
+     "63-66": "prefers-reduced-motion compresses phase animations to 0ms"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/Modal.module.css",
+    "lines": {
+     "28,46": "mask::after and dialog animate modalEnter with var(--ds-transition-duration) var(--ds-ease-in-out)",
+     "55-57": "reduced motion removes both animations"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/Tooltip.module.css",
+    "lines": {
+     "25": "tooltip-in lasts 150ms with var(--ds-ease-in-out) (NOT the CSS keyword)",
+     "64-66": "reduced motion removes the animation"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/useModalLayer.ts",
+    "lines": {
+     "53-107": "focus restoration, tab trap, escape guard, layer stack semantics verified exact in u130b/menu_modal.rs"
+    }
+   },
+   {
+    "path": "packages/client/ui-theme/src/styles/base.css",
+    "lines": {
+     "14-16": "--ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); --ds-transition-duration: 0.2s"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/StateDot.module.css",
+    "lines": {
+     "spinnerArc": "uses bare keyword ease-in-out, so cubic-bezier(0.42,0,0.58,1) in controls.rs is correct and intentionally unchanged"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/Tooltip.tsx",
+    "lines": {
+     "255-261": "click clears focus trigger, pins+shows for openOnClick, otherwise withdraws \u2014 matches Rust TooltipModel::click exactly"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/HoverCard.tsx",
+    "lines": {
+     "12,291": "PREVIEW_FADE_MS=100 inline var drives the linear opacity transition"
+    }
+   },
+   {
+    "path": "packages/client/ui-primitives/src/HoverCard.module.css",
+    "lines": {
+     "104-118": "preview opacity transition linear; closing opacity 0 pointer-events none; reduced motion removes transition"
+    }
+   }
+  ]
+ },
+ "implementation": [
+  {
+   "topic": "Menu surface animation identity seam",
+   "rust": "rust/crates/client/ui-primitives/src/units/u133a/menu.rs (Menu.surface_id field, surface_id() builder, render threading); rust/crates/client/ui-primitives/src/units/u131a/render.rs (menu_surface_instance id-explicit form; menu_surface/menu_surface_with_host delegate with documented legacy single-menu id)",
+   "details": "Resolves the wave-13 documented residual: GPUI keys retained animation state by ElementId so the static 'menu-card'/'menu-surface' ids collided when two surfaces were simultaneously retained (dismissing context menu beside replacement, nested submenu cards). The oracle has no equivalent because CSS animations are per-element; the seam is additive and integration-facing. Ids must be stable per logical menu across renders and unique across simultaneous menus."
+  },
+  {
+   "topic": "Tooltip entry easing exactness",
+   "rust": "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs tooltip-in animation",
+   "details": "The port hardcoded the CSS keyword ease-in-out control points (0.42,0,0.58,1) but Tooltip.module.css uses var(--ds-ease-in-out) = cubic-bezier(0.4,0,0.2,1). Now uses motion::ease_in_out, the crate transcription of the theme variable. Verified the spinner in u131b/controls.rs correctly keeps (0.42,0,0.58,1) because StateDot.module.css uses the bare keyword."
+  }
+ ],
+ "verified_exact_no_change_needed": [
+  "MENU_TRANSITION_MS enter=40/dismiss=80/replace=10/prepare=20 and opacity-only keyframes with correct CSS keyword cubic-bezier control points (ease-out 0,0,0.58,1; ease-in 0.42,0,1,1) in u131a/render.rs",
+  "Modal mask/dialog enter fade 200ms (= --ds-transition-duration 0.2s) with motion::ease_in_out matching --ds-ease-in-out; reduced motion omits animation instead of a zero-duration GPUI animation",
+  "Modal body margin logic: 20px after description, 8px after bare header (.header + .body), 0px for warning tone \u2014 matches the adjacent-sibling cascade in Modal.module.css",
+  "useModalLayer focus restoration model exactness in u130b/menu_modal.rs: initial target order (autofocus > first focusable > dialog, never moved when already inside), top-only restore with disconnected-invoker fallback to the underlying modal element, deferred revalidation requiring connected + non-inert/hidden + not-behind-modal + focus still inside the retained dialog, position-aware Tab trap including menu-popup ownership and dialog fallback for control-free dialogs",
+  "Escape guard modifiers (shift blocks close, ctrl/alt/meta return early, repeat/held does not close) in close_on_escape and ModalLayerModel::escape_allowed",
+  "TooltipModel::click exactly matches oracle onClick (focus trigger cleared, pin+show for openOnClick, withdraw otherwise); pinned bubble scrollable vs unpinned overflow-hidden mirrors pointer-events none/auto at the card boundary",
+  "HoverCard preview fade 100ms matching PREVIEW_FADE_MS, closing preview occluder/handler removal mirroring pointer-events:none, reduced-motion terminal opacity",
+  "Menu escape handling ignores shift/ctrl/alt/platform modifiers and held keys, matching oracle capture-phase semantics"
+ ],
+ "gpui_fundamental_gaps": [
+  "No backdrop-filter compositing primitive: backdrop_blur remains a contract fact only",
+  "No independent composited material/backing pair: the macOS opaque backing portal aligned by CSS anchor positioning cannot exist natively; the native adapter animates one card",
+  "No CSS anchor-name/position-anchor/position-try engine: pure fallback geometry exists in u129a/styles.rs place_portal but dynamic measured candidate selection at render time remains integration-owned",
+  "No DOM accessibility tree equivalents (role=dialog, aria-modal, aria-label, inert/hidden containment, document.activeElement); supplied as host facts/ids",
+  "No automatic media queries: prefers-reduced-motion and any-hover must propagate through PrimitiveHostFacts",
+  "No recursive pointer-events:none cascade over arbitrary caller-supplied child content in GPUI",
+  "No zero-duration GPUI animation (Animation divides elapsed by duration); reduced motion paints terminal opacity",
+  "Oracle preventDefault on shift-Escape/repeat-Escape is a browser-default-suppression artifact with no GPUI default action equivalent; documented, not ported",
+  "IME composition guards from observeComposition have no GPUI KeyDownEvent composition fact; integration must supply composing state"
+ ],
+ "remaining_residuals": [
+  "Menu enter animation replay on unmount/remount with the same id could not be runtime-verified under the no-compile constraint",
+  "place_portal fallback geometry is modeled in u129a/styles.rs but render integration still uses GPUI absolute anchoring rather than measured dynamic candidate selection (integration-owned, outside ui-primitives lane scope)",
+  "Tooltip Escape/Tab capture-phase document listener ownership and useDismissOnOutsidePointer ordering remain integration-owned seams"
+ ],
+ "validation": {
+  "commands": [
+   {
+    "command": "git -C /Users/devin/repos/deepseek-harness-gpui worktree add /Users/devin/dsh15-lane-menu-surface-motion-host-parity -b vm3rem15/menu-surface-motion-host-parity b638ba773c5ee62c9994a489dc7b23f86be2684b",
+    "result": "worktree created at required base"
+   },
+   {
+    "command": "git merge-base --is-ancestor e64a300d HEAD",
+    "result": "wave-13 lane commit confirmed already in base; no duplication"
+   },
+   {
+    "command": "rustfmt --edition 2024 --check u133a/menu.rs u131a/render.rs u129b/tooltip.rs",
+    "result": "exit 0 (RUSTFMT-OK) \u2014 full parse plus formatting conformance"
+   },
+   {
+    "command": "git diff --check b638ba77 HEAD",
+    "result": "exit 0 (DIFFCHECK-OK)"
+   },
+   {
+    "command": "git diff --name-only b638ba77 HEAD",
+    "result": "only rust/crates/client/ui-primitives/src/units/{u129b/tooltip.rs,u131a/render.rs,u133a/menu.rs} \u2014 inside lane scope"
+   },
+   {
+    "command": "git status --porcelain",
+    "result": "empty after commits"
+   },
+   {
+    "command": "grep verification of oracle --ds-ease-in-out cubic-bezier(0.4,0,0.2,1) in ui-theme base.css vs motion::EASE_IN_OUT constant",
+    "result": "match confirmed; modal already exact, tooltip fixed, spinner correctly unchanged"
+   }
+  ],
+  "cargo": {
+   "check_build_test_run": false,
+   "reason": "lane instructions prohibit cargo check/build/test on the shared disk; type checking unverified though changes use only pre-existing typed seams (impl Into<ElementId> identity conversion, disjoint struct field moves in a by-value render, motion::ease_in_out already used the same way at render.rs:1048)"
+  }
+ },
+ "screenshots": {
+  "captured": false,
+  "blocking_evidence": "Lane prohibits cargo compilation on the shared VM and no built GPUI binary exists in this worktree; runtime screenshots are impossible without compilation. All validation is static oracle-vs-Rust mechanical comparison."
+ },
+ "changed_files": [
+  "rust/crates/client/ui-primitives/src/units/u133a/menu.rs",
+  "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+  "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs"
+ ]
+}
