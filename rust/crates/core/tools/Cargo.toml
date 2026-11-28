@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+dsh-session-working-directory = { path = "../../session/working-directory" }
 dsh-cordis = { path = "../../cordis" }
 uuid = { workspace = true }
 dsh-core-agent = { path = "../agent" }

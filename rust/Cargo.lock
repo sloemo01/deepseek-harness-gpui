@@ -3753,6 +3753,7 @@ dependencies = [
  "dsh-core-session",
  "dsh-llm-llm",
  "dsh-prelude",
+ "dsh-session-working-directory",
  "tokio",
  "uuid",
 ]
@@ -5910,6 +5911,8 @@ dependencies = [
  "dsh-core",
  "dsh-core-agent",
  "dsh-core-session",
+ "dsh-fs-fs",
+ "dsh-fs-fs-local",
  "dsh-prelude",
  "futures",
  "serde_json",
