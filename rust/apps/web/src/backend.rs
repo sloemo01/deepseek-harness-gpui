@@ -3895,6 +3895,9 @@ mod tests {
     use std::collections::HashSet;
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
+    use dsh_api_session_controller::units::u002::agent::{
+        AgentCompositionRequest, AgentHostFacade,
+    };
 
     fn test_root() -> PathBuf {
         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
@@ -4525,17 +4528,20 @@ mod tests {
             .expect("frame ok");
         assert_eq!(first.expect("snapshot value")["type"], json!("snapshot"));
         backend
-            .session_prompt(SessionPromptRequest {
-                request_id: "request-cold-follow".into(),
-                session_id: session_id.as_str().into(),
-                mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
-                content: vec![
-                    dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                        text: "hello".to_owned(),
-                    },
-                ],
-                client_time_zone: None,
-            })
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-cold-follow".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "hello".to_owned(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
             .await
             .expect("prompt accepted");
         let live = tokio::time::timeout(std::time::Duration::from_secs(1), async {
@@ -4886,7 +4892,9 @@ mod tests {
             )
             .await?;
         match result {
-            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value(value) => Ok(value),
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value { value, .. } => {
+                Ok(value)
+            }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
     }
