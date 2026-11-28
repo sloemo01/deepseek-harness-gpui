@@ -118,6 +118,7 @@ pub fn render_trigger(
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(
                 icon("settings-outline")
+                    .medium()
                     .size(16.0)
                     .color(p.alias_label_primary),
             )
@@ -135,7 +136,8 @@ pub fn render_trigger(
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(
                 icon("settings-outline")
-                    .size(16.0)
+                    .medium()
+                    .size(18.0)
                     .color(p.alias_label_primary),
             )
     };
@@ -247,41 +249,37 @@ pub fn render_settings_modal(
     let close_mask = dispatch.clone();
     let close_esc = dispatch.clone();
 
+    // Oracle `.nav`: 10px top air, 12px side padding, no bottom padding;
+    // `.navList` cells are separated by 4px.
     let mut nav_list = div()
         .flex()
         .flex_col()
-        .gap(px(2.0))
-        .px(px(12.0))
-        .pb(px(16.0));
+        .gap(px(4.0))
+        .pt(px(10.0))
+        .px(px(12.0));
     for (idx, row) in rows.iter().enumerate() {
         let is_active = active == Some(row.id.as_str());
+        // Oracle `.navCell`: 40×auto, 12/16px asymmetric inline padding,
+        // 12px radius, 14/22 regular primary label, medium-weight artwork.
         let cell = div()
             .flex()
             .items_center()
             .gap(px(8.0))
-            .h(px(36.0))
-            .px(px(10.0))
-            .rounded(px(radius::SM))
+            .h(px(40.0))
+            .pl(px(12.0))
+            .pr(px(16.0))
+            .rounded(px(radius::MD))
             .text_size(px(14.0))
-            .line_height(px(20.0))
-            .text_color(if is_active {
-                p.alias_label_primary
-            } else {
-                p.alias_label_secondary
-            })
-            .when(is_active, |d| {
-                d.bg(p.alias_interactive_bg_hover)
-                    .font_weight(FontWeight::MEDIUM)
-            })
+            .line_height(px(22.0))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(p.alias_label_primary)
+            .when(is_active, |d| d.bg(p.specific_sidebar_nav_item_active))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(
                 icon(nav_icon_glyph(&row.id))
+                    .medium()
                     .size(16.0)
-                    .color(if is_active {
-                        p.alias_label_primary
-                    } else {
-                        p.alias_label_secondary
-                    }),
+                    .color(p.alias_label_primary),
             )
             .child(components::truncated(row.label.clone()));
 
@@ -325,7 +323,7 @@ pub fn render_settings_modal(
             .justify_center()
             .size(px(28.0))
             .rounded(px(radius::SM))
-            .text_color(p.alias_label_secondary)
+            .text_color(p.alias_label_primary)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(icon("close-outline").size(14.0)),
         Gesture::Close,
@@ -333,62 +331,81 @@ pub fn render_settings_modal(
         cx,
     );
 
-    let left_column = div()
-        .flex()
-        .flex_col()
+    // Oracle grid areas: `title header / nav options`. Keeping the seats in
+    // this two-row structure preserves the shared 54px first row without the
+    // incorrect rail separator or the former 56px independent columns.
+    let nav_title = div()
         .flex_none()
         .w(px(NAV_RAIL_WIDTH))
-        .h_full()
-        .border_r(px(0.5))
-        .border_color(p.alias_border_l2)
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(56.0))
-                .px(px(20.0))
-                .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.alias_label_primary)
-                .child(copy(locale, "title")),
-        )
-        .child(div().flex_1().min_h_0().child(components::scroll_area(
-            "settings-nav-scroll",
-            nav_scroll,
-            Elevation::L2,
-            nav_list,
-            cx,
-        )));
+        .h(px(54.0))
+        .pt(px(22.0))
+        .pr(px(12.0))
+        .pb(px(8.0))
+        .pl(px(24.0))
+        .text_size(px(16.0))
+        .line_height(px(24.0))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(p.alias_label_primary)
+        .child(copy(locale, "title"));
 
-    let right_column =
+    let header = div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_start()
+        .justify_end()
+        .gap(px(8.0))
+        .h(px(54.0))
+        .pt(px(20.0))
+        .pr(px(14.0))
+        .pb(px(8.0))
+        .pl(px(10.0))
+        .child(header_actions)
+        .child(close_btn);
+
+    let top_row = div()
+        .flex()
+        .flex_none()
+        .w_full()
+        .child(nav_title)
+        .child(header);
+
+    let nav_column =
         div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
+            .flex_none()
+            .w(px(NAV_RAIL_WIDTH))
             .h_full()
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_end()
-                    .gap(px(8.0))
-                    .h(px(56.0))
-                    .px(px(20.0))
-                    .child(header_actions)
-                    .child(close_btn),
-            )
-            .child(div().flex_1().min_h_0().px(px(24.0)).pb(px(24.0)).child(
-                components::scroll_area(
-                    "settings-options-scroll",
-                    options_scroll,
-                    Elevation::L2,
-                    active_section_body,
-                    cx,
-                ),
+            .child(components::scroll_area(
+                "settings-nav-scroll",
+                nav_scroll,
+                Elevation::L2,
+                nav_list,
+                cx,
             ));
+
+    let options = div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .px(px(24.0))
+        .pb(px(24.0))
+        .child(components::scroll_area(
+            "settings-options-scroll",
+            options_scroll,
+            Elevation::L2,
+            active_section_body,
+            cx,
+        ));
+
+    let bottom_row = div()
+        .flex()
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .child(nav_column)
+        .child(options);
 
     let panel = div()
         .id("settings-modal-panel")
@@ -410,8 +427,9 @@ pub fn render_settings_modal(
                 close_esc(Gesture::Close, window, cx);
             }
         })
-        .child(left_column)
-        .child(right_column);
+        .flex_col()
+        .child(top_row)
+        .child(bottom_row);
 
     div()
         .id("settings-modal-overlay")

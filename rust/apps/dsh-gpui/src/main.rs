@@ -121,7 +121,9 @@ use dsh_client_web::units::u143c::{
     activate_static_settings_manifest,
 };
 use dsh_host::supervisor::{BackendController, ProcessBackend};
-use dsh_ui_prelude::components::{icon_button, list_scroll_area, scroll_area, truncated};
+use dsh_ui_prelude::components::{
+    icon_button, list_scroll_area, scroll_area, switch_visual, truncated,
+};
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
     self, App, Application, ClipboardItem, Context, CursorStyle, Div, Entity, ExternalPaths,
@@ -4888,20 +4890,6 @@ impl HarnessShell {
         cx.notify();
     }
 
-    fn cycle_appearance(&mut self, cx: &mut Context<Self>) {
-        let preference = cx.theme().preference.next();
-        cx.update_global::<Theme, _>(|theme, _| {
-            theme.set_preference(preference);
-        });
-        let stored = match preference {
-            dsh_ui_prelude::ThemePreference::System => "system",
-            dsh_ui_prelude::ThemePreference::Light => "light",
-            dsh_ui_prelude::ThemePreference::Dark => "dark",
-        };
-        self.persist_setting("ui-theme", "preference", json!(stored));
-        cx.notify();
-    }
-
     fn settings_rows(&self, cx: &App) -> Vec<SettingsSectionRow> {
         let locale = cx.global::<Catalog>().locale();
         let language = locale.code();
@@ -4943,13 +4931,15 @@ impl HarnessShell {
         cx: &App,
     ) -> Div {
         let p = cx.theme().palette;
+        // Shared settings row text (Language/Permission/Upload rows): 4px
+        // title-description rhythm and a 48px wide-row gutter before control.
         let mut text = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(3.0))
-            .pr(px(24.0))
+            .gap(px(4.0))
+            .pr(px(48.0))
             .child(
                 truncated(title.into())
                     .text_size(px(14.0))
@@ -4969,8 +4959,8 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .py(px(14.0))
+            .gap(px(24.0))
+            .py(px(16.0))
             .border_b(px(0.5))
             .border_color(p.alias_border_l2)
             .child(text);
@@ -4993,16 +4983,18 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_center()
-            .min_w(px(88.0))
-            .h(px(34.0))
-            .px(px(12.0))
+            .h(px(36.0))
+            .px(px(14.0))
+            .gap(px(12.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_module_platform)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .cursor_pointer()
-            .text_size(px(13.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .text_color(p.alias_label_primary)
             .child(label)
+            .child(icon("chevron-down-outline").size(16.0))
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .into_any_element()
     }
@@ -5068,26 +5060,94 @@ impl HarnessShell {
             cx,
         ));
 
-        let appearance = match cx.theme().preference {
-            dsh_ui_prelude::ThemePreference::System => theme_copy(language, "appearance.system"),
-            dsh_ui_prelude::ThemePreference::Light => theme_copy(language, "appearance.light"),
-            dsh_ui_prelude::ThemePreference::Dark => theme_copy(language, "appearance.dark"),
-        };
-        col = col.child(self.settings_row(
-            theme_copy(language, "appearance.title"),
-            None,
-            Some(self.settings_button(
-                "settings-appearance",
-                appearance.into(),
-                |this, _, cx| {
-                    if this.settings_writable {
-                        this.cycle_appearance(cx);
-                    }
-                },
-                cx,
-            )),
-            cx,
-        ));
+        // Oracle `AppearanceRow`: three icon-over-label cubes (Light, Dark,
+        // System), not a cycling selector pill.
+        let current_preference = cx.theme().preference;
+        let mut cube_row = div().flex().flex_wrap().gap(px(8.0));
+        for (idx, preference, glyph, label_key) in [
+            (
+                0usize,
+                dsh_ui_prelude::ThemePreference::Light,
+                "light-outline",
+                "appearance.light",
+            ),
+            (
+                1usize,
+                dsh_ui_prelude::ThemePreference::Dark,
+                "dark-outline",
+                "appearance.dark",
+            ),
+            (
+                2usize,
+                dsh_ui_prelude::ThemePreference::System,
+                "followsystem-outline",
+                "appearance.system",
+            ),
+        ] {
+            let selected = current_preference == preference;
+            cube_row = cube_row.child(
+                div()
+                    .id(("settings-appearance", idx))
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(4.0))
+                    .py(px(20.0))
+                    .px(px(32.0))
+                    .border(px(0.5))
+                    .border_color(if selected {
+                        p.alias_border_selected
+                    } else {
+                        p.alias_border_l4
+                    })
+                    .rounded(px(radius::XL))
+                    .when(selected, |d| d.bg(p.alias_bg_module_platform))
+                    .when(!selected, |d| {
+                        d.hover(move |s| s.bg(p.alias_interactive_bg_hover))
+                    })
+                    .cursor_pointer()
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .text_color(p.alias_label_primary)
+                    .child(icon(glyph).medium().size(16.0))
+                    .child(theme_copy(language, label_key))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.settings_writable {
+                            return;
+                        }
+                        cx.update_global::<Theme, _>(|theme, _| {
+                            theme.set_preference(preference);
+                        });
+                        let stored = match preference {
+                            dsh_ui_prelude::ThemePreference::System => "system",
+                            dsh_ui_prelude::ThemePreference::Light => "light",
+                            dsh_ui_prelude::ThemePreference::Dark => "dark",
+                        };
+                        this.persist_setting("ui-theme", "preference", json!(stored));
+                        cx.notify();
+                    })),
+            );
+        }
+        col = col.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .py(px(16.0))
+                .border_b(px(0.5))
+                .border_color(p.alias_border_l2)
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_primary)
+                        .child(theme_copy(language, "appearance.title")),
+                )
+                .child(cube_row),
+        );
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
@@ -5102,28 +5162,9 @@ impl HarnessShell {
                 dev_title,
                 Some(dev_description.into()),
                 Some(
-                    div()
+                    switch_visual(enabled, cx)
                         .id("settings-developer-tools")
-                        .flex()
-                        .items_center()
-                        .w(px(36.0))
-                        .h(px(20.0))
-                        .p(px(2.0))
-                        .rounded(px(radius::PILL))
                         .cursor_pointer()
-                        .bg(if enabled {
-                            p.alias_brand_primary
-                        } else {
-                            p.alias_border_l1
-                        })
-                        .when(enabled, |d| d.justify_end())
-                        .when(!enabled, |d| d.justify_start())
-                        .child(
-                            div()
-                                .size(px(16.0))
-                                .rounded(px(radius::PILL))
-                                .bg(p.alias_label_on_color),
-                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.developer_tools = !this.developer_tools;
                             cx.notify();
@@ -5155,28 +5196,9 @@ impl HarnessShell {
                 session_log_copy(locale, "title").unwrap_or("Session log"),
                 Some(session_log_copy(locale, "description").unwrap_or("").into()),
                 Some(
-                    div()
+                    switch_visual(self.session_log_upload, cx)
                         .id("settings-session-log-upload")
-                        .flex()
-                        .items_center()
-                        .w(px(36.0))
-                        .h(px(20.0))
-                        .p(px(2.0))
-                        .rounded(px(radius::PILL))
                         .cursor_pointer()
-                        .bg(if self.session_log_upload {
-                            p.alias_brand_primary
-                        } else {
-                            p.alias_border_l1
-                        })
-                        .when(self.session_log_upload, |d| d.justify_end())
-                        .when(!self.session_log_upload, |d| d.justify_start())
-                        .child(
-                            div()
-                                .size(px(16.0))
-                                .rounded(px(radius::PILL))
-                                .bg(p.alias_label_on_color),
-                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.session_log_upload = !this.session_log_upload;
                             cx.notify();
