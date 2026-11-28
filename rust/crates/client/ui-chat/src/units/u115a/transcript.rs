@@ -1210,9 +1210,9 @@ fn browser_native_tool_block(call: &BrowserToolCall) -> NativeToolCallBlock {
             parent_call_id: call.parent_call_id.clone(),
             name: call.name.clone(),
             args: if call.phase == "start" {
-                NativeToolArgs::streaming(call.args_raw.clone())
+                NativeToolArgs::from_text(call.args_raw.clone())
             } else {
-                NativeToolArgs::empty()
+                NativeToolArgs::streaming(call.args_raw.clone())
             },
             args_raw: (call.phase == "start").then(|| call.args_raw.clone()),
             sub_calls,
@@ -1436,6 +1436,43 @@ mod tests {
             meta: None,
             sub_calls: Vec::new(),
         }
+    }
+
+    fn browser_running_call(phase: &str, args_raw: &str) -> BrowserToolCall {
+        BrowserToolCall {
+            call_id: "call".into(),
+            parent_call_id: None,
+            name: "read".into(),
+            turn: 1,
+            step: 1,
+            time: 10.0,
+            phase: phase.into(),
+            args_raw: args_raw.into(),
+            call: None,
+            call_time: None,
+            result_seq: None,
+            result_time: None,
+            result_content: Vec::new(),
+            is_error: false,
+            error: None,
+            meta: None,
+            sub_calls: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn native_tool_conversion_preserves_argument_streaming_state() {
+        let preparing = browser_running_call("preparing", "{\"path\":\"a");
+        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&preparing) else {
+            panic!("expected native running call");
+        };
+        assert_eq!(running.args, NativeToolArgs::streaming("{\"path\":\"a"));
+
+        let started = browser_running_call("start", "{\"path\":\"a\"}");
+        let NativeToolCallBlock::Running(running) = browser_native_tool_block(&started) else {
+            panic!("expected native running call");
+        };
+        assert_eq!(running.args, NativeToolArgs::from_text("{\"path\":\"a\"}"));
     }
 
     #[test]
