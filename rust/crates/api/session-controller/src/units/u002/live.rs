@@ -175,8 +175,21 @@ impl CommandAgentFacade for LiveAgentFacade {
         <Self as AgentFacade>::status(self)
     }
 
-    fn session_events(&self) -> Vec<SessionWireEvent> {
-        <Self as AgentFacade>::events(self)
+    fn session_event_len(&self) -> usize {
+        self.agent.session().len()
+    }
+
+    fn session_events_from(&self, offset: usize) -> Vec<SessionWireEvent> {
+        self.agent
+            .session()
+            .events_from(offset, usize::MAX)
+            .iter()
+            .map(core_event_to_wire)
+            .collect()
+    }
+
+    fn session_object_id(&self) -> u64 {
+        self.agent.session().object_id()
     }
 
     fn inherited_event_count(&self) -> usize {

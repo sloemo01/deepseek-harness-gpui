@@ -1,10 +1,10 @@
 //! Conversation-facing contiguous event window.
 //!
-//! The TypeScript implementation uses a persistent concat tree for cheap
-//! prepend/append publication.  Rust keeps the same externally visible delta,
-//! ordering, revision, and settlement semantics with an immutable snapshot
-//! vector; transport-sized windows make the clone-on-publish cost bounded and
-//! substantially simpler to audit.
+//! The TypeScript implementation uses persistent immutable arrays for cheap
+//! publication. Rust keeps the same externally visible delta, ordering,
+//! revision, and settlement semantics with reference-counted immutable window
+//! vectors; append/settlement mutate copy-on-write only while a consumer holds
+//! an older snapshot.
 
 use super::wire::{LlmAttemptId, SessionWireEvent};
 use serde::{Deserialize, Serialize};
@@ -90,13 +90,13 @@ impl SessionEventLikeEntry {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionEventChange {
     Replace {
-        entries: Vec<SessionEventLikeEntry>,
+        entries: Arc<Vec<SessionEventLikeEntry>>,
     },
     Prepend {
-        entries: Vec<SessionEventLikeEntry>,
+        entries: Arc<Vec<SessionEventLikeEntry>>,
     },
     Append {
-        entries: Vec<SessionEventLikeEntry>,
+        entries: Arc<Vec<SessionEventLikeEntry>>,
     },
     SettleAssistant {
         attempt_id: LlmAttemptId,
@@ -107,7 +107,7 @@ pub enum SessionEventChange {
 /// Current contiguous event window and its latest synchronous delta.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionEventWindow {
-    pub entries: Vec<SessionEventLikeEntry>,
+    pub entries: Arc<Vec<SessionEventLikeEntry>>,
     pub has_more: bool,
     pub revision: u64,
     pub change: SessionEventChange,
@@ -116,11 +116,11 @@ pub struct SessionEventWindow {
 impl Default for SessionEventWindow {
     fn default() -> Self {
         Self {
-            entries: Vec::new(),
+            entries: Arc::new(Vec::new()),
             has_more: false,
             revision: 0,
             change: SessionEventChange::Replace {
-                entries: Vec::new(),
+                entries: Arc::new(Vec::new()),
             },
         }
     }
@@ -171,6 +171,7 @@ impl MutableSessionEventSource {
 
     /// Replace the complete contiguous window.
     pub fn replace(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
+        let entries = Arc::new(entries);
         self.publish(
             has_more,
             SessionEventChange::Replace {
@@ -184,24 +185,25 @@ impl MutableSessionEventSource {
 
     /// Prepend one older contiguous page.
     pub fn prepend(&self, entries: Vec<SessionEventLikeEntry>, has_more: bool) {
+        let entries = Arc::new(entries);
         self.publish(
             has_more,
             SessionEventChange::Prepend {
                 entries: entries.clone(),
             },
             |snapshot| {
-                let mut next = entries;
+                let mut next = (*entries).clone();
                 next.extend(snapshot.entries.iter().cloned());
-                snapshot.entries = next;
+                snapshot.entries = Arc::new(next);
             },
         );
     }
 
     /// Append one contiguous live entry.
     pub fn append(&self, entry: SessionEventLikeEntry) {
-        let entries = vec![entry.clone()];
+        let entries = Arc::new(vec![entry.clone()]);
         self.publish_with_current_has_more(SessionEventChange::Append { entries }, |snapshot| {
-            snapshot.entries.push(entry);
+            Arc::make_mut(&mut snapshot.entries).push(entry);
         });
     }
 
@@ -213,20 +215,18 @@ impl MutableSessionEventSource {
                 entry: entry.clone(),
             },
             |snapshot| {
-                snapshot.entries.retain(|candidate| match candidate {
+                let entries = Arc::make_mut(&mut snapshot.entries);
+                entries.retain(|candidate| match candidate {
                     SessionEventLikeEntry::Transient(event) => &event.data.attempt_id != attempt_id,
                     SessionEventLikeEntry::Event(_) => true,
                 });
                 if let Some(entry) = entry {
-                    let position = snapshot
-                        .entries
+                    let position = entries
                         .iter()
                         .position(|candidate| candidate.seq() > entry.seq as f64);
                     match position {
-                        Some(index) => snapshot
-                            .entries
-                            .insert(index, SessionEventLikeEntry::Event(entry)),
-                        None => snapshot.entries.push(SessionEventLikeEntry::Event(entry)),
+                        Some(index) => entries.insert(index, SessionEventLikeEntry::Event(entry)),
+                        None => entries.push(SessionEventLikeEntry::Event(entry)),
                     }
                 }
             },
@@ -259,5 +259,46 @@ impl MutableSessionEventSource {
         for listener in listeners {
             listener();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn transient(seq: f64) -> SessionEventLikeEntry {
+        SessionEventLikeEntry::Transient(AssistantLiveChunkEvent::new(
+            seq,
+            1_700_000_000_000,
+            LlmAttemptId::new("attempt"),
+            1,
+            1,
+            json!({ "type": "text-delta", "text": "x" }),
+        ))
+    }
+
+    #[test]
+    fn replace_shares_one_immutable_window_allocation_with_its_delta() {
+        let source = MutableSessionEventSource::new();
+        source.replace(vec![transient(1.0)], false);
+        let snapshot = source.snapshot();
+        let SessionEventChange::Replace { entries } = &snapshot.change else {
+            panic!("replace publishes a replace delta");
+        };
+        assert!(Arc::ptr_eq(&snapshot.entries, entries));
+    }
+
+    #[test]
+    fn append_preserves_prior_snapshots_without_rewriting_them() {
+        let source = MutableSessionEventSource::new();
+        source.append(transient(1.0));
+        let first = source.snapshot();
+        source.append(transient(2.0));
+        let latest = source.snapshot();
+        assert_eq!(first.entries.len(), 1);
+        assert_eq!(latest.entries.len(), 2);
+        assert_eq!(first.entries[0], latest.entries[0]);
+        assert!(!Arc::ptr_eq(&first.entries, &latest.entries));
     }
 }
