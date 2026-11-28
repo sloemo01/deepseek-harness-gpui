@@ -182,13 +182,20 @@ pub async fn boot_with(
 #[cfg(test)]
 mod boot_tests {
     use super::*;
+    use axum::body::{Body, to_bytes};
+    use axum::http::{HeaderMap, Method, Request, StatusCode, Uri, header};
     use dsh_cordis::js_bridge::DisabledJsBridge;
+    use dsh_core::PeerId;
     use dsh_core::ids::SessionId;
     use dsh_core::session_header::SessionHeader;
     use dsh_core_agent::Agent;
     use dsh_core_agent::units::u031b::AgentOptions;
     use dsh_core_session::units::u023a::{LiveSession, SessionEventInput};
     use dsh_core_tools::units::u022a::ToolRegistry;
+    use dsh_host::HostState;
+    use dsh_host::rpc::{
+        Admission, Invocation, Rejection, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter,
+    };
     use dsh_host_product_telemetry_otel::units::u006b as product;
     use dsh_interaction_user_approval::units::u009c::{
         ApprovalOutcome, ApprovalService as UserApprovalService, immediate_answerer,
@@ -196,6 +203,7 @@ mod boot_tests {
     use dsh_prelude::serde_json::Value;
     use dsh_telemetry_otel::units::u040c as otel;
     use dsh_vendor_include::units::u102a::compose;
+    use tower::Service;
 
     #[tokio::test]
     async fn boot_with_registers_composed_product_host_factories() {
@@ -256,12 +264,21 @@ mod boot_tests {
     }
 
     async fn boot_shell_chain_inner(workspace: &Path, mode: &str, approval: bool) -> Booted {
+        boot_shell_chain_sandbox_inner(workspace, mode, approval, json!({})).await
+    }
+
+    async fn boot_shell_chain_sandbox_inner(
+        workspace: &Path,
+        mode: &str,
+        approval: bool,
+        sandbox_config: Value,
+    ) -> Booted {
         let mut rows = vec![
             json!({"id":"session-projection", "name":"@deepseek-ai/dsh-session-projection"}),
             json!({"id":"system-prompt", "name":"@deepseek-ai/dsh-system-prompt"}),
             json!({"id":"tools", "name":"@deepseek-ai/dsh-tools"}),
             json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
-            json!({"id":"sandbox", "name":"@deepseek-ai/dsh-sandbox-local"}),
+            json!({"id":"sandbox", "name":"@deepseek-ai/dsh-sandbox-local", "config":sandbox_config}),
             json!({
                 "id":"sandbox-policy",
                 "name":"@deepseek-ai/dsh-sandbox-policy",
@@ -659,6 +676,303 @@ mod boot_tests {
             "one-shot approval leaked into a later call"
         );
         booted.runtime.shutdown().await;
+    }
+
+    struct ProbeAdmission;
+    impl Admission for ProbeAdmission {
+        fn admit(&self, _: &HeaderMap, _: &Method, _: &Uri) -> Result<PeerId, Rejection> {
+            Ok(PeerId::from("sandbox-probe-peer"))
+        }
+    }
+
+    fn probe_event(kind: &str, data: Value) -> SessionEventInput {
+        SessionEventInput {
+            kind: kind.into(),
+            data,
+            surface_op: None,
+            source_event_seqs: None,
+            ignorable: None,
+            time: None,
+        }
+    }
+
+    struct BashProbeEndpoint {
+        tools: Arc<ToolRegistry>,
+        workspace: std::path::PathBuf,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl RemoteEndpoint for BashProbeEndpoint {
+        async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+            let payload = payload.unwrap_or_else(|| json!({}));
+            let call_id = payload
+                .get("callId")
+                .and_then(Value::as_str)
+                .unwrap_or("host-probe")
+                .to_string();
+            let arguments = payload
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            let mut input = dsh_core_tools::units::u022b::ToolExecutionInput::root(
+                call_id.clone(),
+                "bash",
+                arguments,
+                dsh_core_tools::units::u022b::ToolSignal::new(),
+            );
+            if payload.get("agent").and_then(Value::as_bool) == Some(true)
+                || payload.get("sessionMode").is_some()
+            {
+                let id = format!("host-probe-{call_id}");
+                let agent = live_agent(&self.workspace, &id);
+                agent
+                    .session()
+                    .append(probe_event("turn/start", json!({"turn":1})))
+                    .map_err(|error| RemoteFailure {
+                        code: "PROBE_SESSION".into(),
+                        message: error.to_string(),
+                        details: Default::default(),
+                    })?;
+                if let Some(mode) = payload.get("sessionMode").and_then(Value::as_str) {
+                    agent
+                        .session()
+                        .append(probe_event("sandbox/mode", json!({"mode":mode})))
+                        .map_err(|error| RemoteFailure {
+                            code: "PROBE_SESSION".into(),
+                            message: error.to_string(),
+                            details: Default::default(),
+                        })?;
+                }
+                input.agent = Some(agent);
+            }
+            let result = self.tools.execute_input(input).await;
+            let value =
+                dsh_prelude::serde_json::to_value(result).map_err(|error| RemoteFailure {
+                    code: "PROBE_SERIALIZE".into(),
+                    message: error.to_string(),
+                    details: Default::default(),
+                })?;
+            Ok(Some(value))
+        }
+    }
+
+    fn probe_state(
+        endpoints: Vec<(&str, Arc<ToolRegistry>, std::path::PathBuf)>,
+    ) -> Arc<HostState> {
+        let mut router = RpcRouter::new(Arc::new(ProbeAdmission));
+        for (endpoint, tools, workspace) in endpoints {
+            router
+                .register(endpoint, Arc::new(BashProbeEndpoint { tools, workspace }))
+                .unwrap();
+        }
+        Arc::new(HostState::new(router))
+    }
+
+    async fn unary_probe(
+        state: Arc<HostState>,
+        endpoint: &str,
+        rpc_id: &str,
+        payload: Value,
+    ) -> Value {
+        let body =
+            json!({"type":"client-request","rpcId":rpc_id,"method":endpoint,"payload":payload});
+        let response = dsh_host::router(state)
+            .call(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(format!("/api/{endpoint}"))
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(dsh_prelude::serde_json::to_vec(&body).unwrap()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        let wire: Value = dsh_prelude::serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(wire["type"], "server-response");
+        assert_eq!(wire["result"]["ok"], true, "{wire}");
+        wire["result"]["value"].clone()
+    }
+
+    fn result_text(result: &Value) -> String {
+        result["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|block| block.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn host_unary_seatbelt_behavior_matrix_matches_oracle() {
+        let workspace = tempfile::tempdir().unwrap();
+        let approved = boot_shell_chain_inner(workspace.path(), "workspace-write", true).await;
+        let approval = approved
+            .runtime
+            .get::<UserApprovalService>("approval")
+            .expect("approval service");
+        let _answerer = approval.answerers().register(
+            None,
+            false,
+            immediate_answerer(ApprovalOutcome::AllowedOnce),
+        );
+        let no_approval = boot_shell_chain_inner(workspace.path(), "workspace-write", false).await;
+        let broken = boot_shell_chain_sandbox_inner(
+            workspace.path(), "workspace-write", false,
+            json!({"runnerCommand":["/definitely/missing-sandbox-runner"],"runnerFailureSignatures":["missing-runner"]}),
+        ).await;
+        let tools = approved.runtime.get::<ToolRegistry>("tools").unwrap();
+        let no_approval_tools = no_approval.runtime.get::<ToolRegistry>("tools").unwrap();
+        let broken_tools = broken.runtime.get::<ToolRegistry>("tools").unwrap();
+        let state = probe_state(vec![
+            ("sandbox/probe", tools, workspace.path().to_path_buf()),
+            (
+                "sandbox/probe-no-approval",
+                no_approval_tools,
+                workspace.path().to_path_buf(),
+            ),
+            (
+                "sandbox/probe-broken-runner",
+                broken_tools,
+                workspace.path().to_path_buf(),
+            ),
+        ]);
+
+        let inside_path = workspace.path().join("host-inside.txt");
+        let inside = unary_probe(state.clone(), "sandbox/probe", "matrix-inside", json!({
+            "callId":"matrix-inside",
+            "arguments":{"description":"write inside workspace","command":format!("printf oracle-ok > {}",shell_quote(&inside_path)),"timeoutMs":5000}
+        })).await;
+        assert_eq!(inside["isError"], false, "{inside}");
+        assert_eq!(inside["value"]["exitCode"], 0);
+        assert_eq!(inside["value"]["sandbox"]["mode"], "workspace-write");
+        assert_eq!(inside["value"]["sandbox"]["denied"], false);
+        assert_eq!(inside["value"]["sandbox"]["enforcement"], "full");
+        assert_eq!(std::fs::read_to_string(&inside_path).unwrap(), "oracle-ok");
+
+        let same_mode = unary_probe(state.clone(), "sandbox/probe", "matrix-same-mode", json!({
+            "callId":"matrix-same-mode","agent":true,
+            "arguments":{"description":"same mode is not escalation","command":"printf same-mode","timeoutMs":5000,"sandbox_permissions":"workspace-write"}
+        })).await;
+        assert_eq!(same_mode["isError"], false, "{same_mode}");
+        assert_eq!(same_mode["value"]["exitCode"], 0, "{same_mode}");
+        assert_eq!(same_mode["value"]["sandbox"]["mode"], "workspace-write");
+        assert_eq!(same_mode["value"]["sandbox"]["denied"], false);
+
+        let outside = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let outside_path = outside.path().join("host-denied.txt");
+        let denied = unary_probe(state.clone(), "sandbox/probe", "matrix-workspace-denial", json!({
+            "callId":"matrix-workspace-denial","agent":true,
+            "arguments":{"description":"write outside workspace","command":format!("printf nope > {}",shell_quote(&outside_path)),"timeoutMs":5000}
+        })).await;
+        assert_eq!(denied["isError"], false, "{denied}");
+        assert_ne!(denied["value"]["exitCode"], 0);
+        assert_eq!(denied["value"]["sandbox"]["denied"], true);
+        assert_eq!(denied["value"]["sandbox"]["enforcement"], "full");
+        assert!(
+            result_text(&denied).contains("file access denied under"),
+            "{denied}"
+        );
+        assert!(!outside_path.exists());
+
+        let readonly_path = workspace.path().join("readonly-denied.txt");
+        let readonly = unary_probe(state.clone(), "sandbox/probe", "matrix-readonly-denial", json!({
+            "callId":"matrix-readonly-denial","agent":true,"sessionMode":"read-only",
+            "arguments":{"description":"write while read only","command":format!("printf nope > {}",shell_quote(&readonly_path)),"timeoutMs":5000}
+        })).await;
+        assert_eq!(readonly["isError"], false, "{readonly}");
+        assert_ne!(readonly["value"]["exitCode"], 0);
+        assert_eq!(readonly["value"]["sandbox"]["mode"], "read-only");
+        assert_eq!(readonly["value"]["sandbox"]["denied"], true);
+        assert!(
+            result_text(&readonly).contains("file access denied under"),
+            "{readonly}"
+        );
+        assert!(!readonly_path.exists());
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let _ = listener.accept();
+        });
+        let network = unary_probe(state.clone(), "sandbox/probe", "matrix-network", json!({
+            "callId":"matrix-network",
+            "arguments":{"description":"connect to loopback service","command":format!("nc -z 127.0.0.1 {port}"),"timeoutMs":5000}
+        })).await;
+        assert_eq!(network["isError"], false, "{network}");
+        assert_eq!(network["value"]["exitCode"], 0, "{network}");
+        assert_eq!(network["value"]["sandbox"]["denied"], false);
+
+        let approved_path = outside.path().join("host-approved.txt");
+        let approved_result = unary_probe(state.clone(), "sandbox/probe", "matrix-approved-escalation", json!({
+            "callId":"matrix-approved-escalation","agent":true,
+            "arguments":{"description":"write outside with approval","command":format!("printf approved > {}",shell_quote(&approved_path)),"timeoutMs":5000,"sandbox_permissions":"danger-full-access","justification":"matrix proof"}
+        })).await;
+        assert_eq!(approved_result["isError"], false, "{approved_result}");
+        assert_eq!(approved_result["value"]["exitCode"], 0, "{approved_result}");
+        assert_eq!(
+            approved_result["value"]["sandbox"]["mode"],
+            "danger-full-access"
+        );
+        assert_eq!(approved_result["value"]["sandbox"]["denied"], false);
+        assert_eq!(std::fs::read_to_string(&approved_path).unwrap(), "approved");
+
+        let leak_path = outside.path().join("host-escalation-leak.txt");
+        let leak = unary_probe(state.clone(), "sandbox/probe", "matrix-one-shot", json!({
+            "callId":"matrix-one-shot","agent":true,
+            "arguments":{"description":"write outside without approval","command":format!("printf leak > {}",shell_quote(&leak_path)),"timeoutMs":5000}
+        })).await;
+        assert_eq!(leak["isError"], false, "{leak}");
+        assert_ne!(leak["value"]["exitCode"], 0);
+        assert_eq!(leak["value"]["sandbox"]["mode"], "workspace-write");
+        assert_eq!(leak["value"]["sandbox"]["denied"], true);
+        assert!(!leak_path.exists());
+
+        let no_approval_path = outside.path().join("host-no-approval.txt");
+        let no_approval_result = unary_probe(state.clone(), "sandbox/probe-no-approval", "matrix-no-approval", json!({
+            "callId":"matrix-no-approval","agent":true,
+            "arguments":{"description":"write outside with approval","command":format!("printf nope > {}",shell_quote(&no_approval_path)),"timeoutMs":5000,"sandbox_permissions":"danger-full-access","justification":"matrix proof"}
+        })).await;
+        assert_eq!(no_approval_result["isError"], true, "{no_approval_result}");
+        assert_eq!(
+            no_approval_result["error"]["info"]["code"],
+            "SANDBOX_ESCALATION_UNAVAILABLE"
+        );
+        assert!(
+            no_approval_result["error"]["message"]
+                .as_str()
+                .unwrap()
+                .contains("no approval service is composed")
+        );
+        assert!(!no_approval_path.exists());
+
+        let broken_result = unary_probe(state, "sandbox/probe-broken-runner", "matrix-broken-runner", json!({
+            "callId":"matrix-broken-runner",
+            "arguments":{"description":"run through missing runner","command":"printf unreachable > /tmp/host-broken-runner.txt","timeoutMs":5000}
+        })).await;
+        assert_eq!(broken_result["isError"], true, "{broken_result}");
+        assert_eq!(
+            broken_result["error"]["info"]["code"],
+            "SANDBOX_UNAVAILABLE"
+        );
+        let broken_message = broken_result["error"]["message"].as_str().unwrap();
+        assert_eq!(
+            broken_result["error"]["info"]["name"],
+            "SandboxUnavailableError"
+        );
+        assert!(
+            broken_message
+                .contains("Runner failure: spawn /definitely/missing-sandbox-runner ENOENT"),
+            "{broken_result}"
+        );
+        assert!(!std::path::Path::new("/tmp/host-broken-runner.txt").exists());
+
+        approved.runtime.shutdown().await;
+        no_approval.runtime.shutdown().await;
+        broken.runtime.shutdown().await;
     }
 
     #[tokio::test]

@@ -74,3 +74,6 @@ tokio-util = "0.7"
 [dev-dependencies]
 tempfile = "3"
 tokio = { workspace = true }
+dsh-host = { path = "../../host" }
+axum = { workspace = true }
+tower = { workspace = true }

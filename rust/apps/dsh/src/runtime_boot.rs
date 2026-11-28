@@ -20,6 +20,8 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
 };
+use dsh_core_agent::LiveAgentRegistry;
+use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
@@ -733,9 +735,11 @@ fn write_resolution_loader(
         r#"import {{ createRequire }} from 'node:module';
 import {{ pathToFileURL }} from 'node:url';
 import {{ join }} from 'node:path';
+import {{ existsSync, readFileSync }} from 'node:fs';
 
 const packages = new Map(Object.entries({packages_json}));
 const requires = new Map();
+const manifests = new Map();
 
 function packageRoot(specifier) {{
   if (specifier.startsWith('@')) {{
@@ -755,10 +759,73 @@ function isBare(specifier) {{
     && !/^[A-Za-z]:[\\/]/.test(specifier);
 }}
 
+function manifest(dir) {{
+  let value = manifests.get(dir);
+  if (!value) {{
+    value = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    manifests.set(dir, value);
+  }}
+  return value;
+}}
+
+function conditionalTarget(value) {{
+  if (typeof value === 'string') return value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  for (const key of Object.keys(value)) {{
+    if (key === 'types') continue;
+    if (key === 'node' || key === 'import' || key === 'default') {{
+      const nested = conditionalTarget(value[key]);
+      if (nested) return nested;
+    }}
+  }}
+  return undefined;
+}}
+
+function exportTarget(exportsField, subpath) {{
+  if (!exportsField || typeof exportsField !== 'object' || Array.isArray(exportsField)) return undefined;
+  if (!Object.keys(exportsField).some((key) => key.startsWith('.'))) {{
+    return subpath === '.' ? conditionalTarget(exportsField) : undefined;
+  }}
+  const exact = conditionalTarget(exportsField[subpath]);
+  if (exact) return exact;
+  for (const [pattern, replacement] of Object.entries(exportsField)) {{
+    if (!pattern.includes('*')) continue;
+    const [prefix, suffix] = pattern.split('*');
+    if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
+    const star = subpath.slice(prefix.length, subpath.length - suffix.length);
+    const target = conditionalTarget(replacement);
+    if (typeof target === 'string') return target.replaceAll('*', star);
+  }}
+  return undefined;
+}}
+
+function resolveAsEsm(specifier, dir) {{
+  const root = packageRoot(specifier);
+  const subpath = specifier === root ? '.' : `.${{specifier.slice(root.length)}}`;
+  const packageManifest = manifest(dir);
+  let target = exportTarget(packageManifest.exports, subpath);
+  if (!target && subpath === '.') target = packageManifest.main;
+  if (typeof target === 'string' && target.startsWith('./')) {{
+    const file = join(dir, target.slice(2));
+    if (existsSync(file)) return file;
+  }}
+  if (!packageManifest.exports && subpath !== '.') {{
+    const file = join(dir, subpath.slice(2));
+    for (const candidate of [file, `${{file}}.js`, `${{file}}.mjs`, join(file, 'index.js'), join(file, 'index.mjs')]) {{
+      if (existsSync(candidate)) return candidate;
+    }}
+  }}
+  return undefined;
+}}
+
 export async function resolve(specifier, context, nextResolve) {{
   if (!isBare(specifier)) return nextResolve(specifier, context);
   const dir = packages.get(packageRoot(specifier));
   if (dir) {{
+    try {{
+      const resolved = resolveAsEsm(specifier, dir);
+      if (resolved) return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
+    }} catch {{}}
     try {{
       let req = requires.get(dir);
       if (!req) {{
@@ -766,7 +833,7 @@ export async function resolve(specifier, context, nextResolve) {{
         requires.set(dir, req);
       }}
       const resolved = req.resolve(specifier);
-      return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
+      if (existsSync(resolved)) return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
     }} catch {{}}
   }}
   return nextResolve(specifier, context);
@@ -802,7 +869,13 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         !options.profile_name.is_empty(),
         "profile boot requires a profile name"
     );
+    tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
     let composition = compose(&options)?;
+    tracing::info!(
+        profile = %options.profile_name,
+        entries = composition.tree.entries.len(),
+        "profile boot: composition settled"
+    );
     let (environment, mut warnings) = launch_environment(&options)?;
     let scope = EvalScope {
         env: environment.values(),
@@ -833,8 +906,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     let mut legacy_entry_names = BTreeSet::new();
     collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
     let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    tracing::info!(
+        legacy_entries = legacy_entries.len(),
+        "profile boot: materializing legacy payload"
+    );
     let materialized =
         materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+    tracing::info!(
+        packages = materialized.as_ref().map_or(0, Vec::len),
+        "profile boot: legacy payload settled"
+    );
 
     let install_anchor = install_anchor(&options.install_directory);
     let resolution_profile = app_boot::profile::load_profile_directory(
@@ -864,7 +945,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
         .collect();
     let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
-    let bridge: Arc<dyn JsBridge> = bridge_with_loader(Some(&resolution_loader));
+    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
@@ -912,6 +994,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
         },
     };
+    tracing::info!(
+        required_entries = required.len(),
+        "profile boot: activation started"
+    );
     let booted = boot_with(
         composition,
         &registry,
@@ -924,8 +1010,16 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     )
     .await;
     let booted = match booted {
-        Ok(booted) => booted,
+        Ok(booted) => {
+            tracing::info!(
+                active = booted.active.len(),
+                warnings = booted.warnings.len(),
+                "profile boot: activation settled"
+            );
+            booted
+        }
         Err(error) => {
+            tracing::error!(error = %error, "profile boot: activation failed");
             ready.settle(false);
             return Err(error);
         }
@@ -949,6 +1043,15 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         "first-party production rows resolved through Node without an explicit compatibility admission: {}",
         unadmitted_legacy.join(", ")
     );
+    if let (Some(approval), Some(agents)) = (
+        booted.runtime.get::<ApprovalService>("approval"),
+        booted.runtime.get::<LiveAgentRegistry>("agents"),
+    ) {
+        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+            approval,
+            (*agents).clone(),
+        ))));
+    }
     warnings.extend(
         booted
             .warnings
@@ -1055,7 +1158,8 @@ mod tests {
         cwd: &Path,
         home: &Path,
     ) -> PermissionPresetComposition {
-        let bridge: Arc<dyn JsBridge> = bridge();
+        let node_bridge = bridge();
+        let bridge: Arc<dyn JsBridge> = node_bridge.clone();
         permission_preset_composition(
             composition,
             &JsCompatFacade::new(bridge),
