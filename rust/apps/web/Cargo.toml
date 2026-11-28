@@ -14,6 +14,8 @@ dsh-client-connection = { path = "../../crates/client/connection" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-client-web = { path = "../../crates/client/web" }
+dsh-client-ui-settings = { path = "../../crates/client/ui-settings" }
+dsh-settings-settings = { path = "../../crates/settings/settings" }
 dsh-host = { path = "../../crates/host" }
 dsh-host-authentication-token = { path = "../../crates/host/authentication-token" }
 dsh-host-directory-picker-auto = { path = "../../crates/host/directory-picker-auto" }

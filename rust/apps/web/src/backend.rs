@@ -603,6 +603,405 @@ fn encode(value: impl Serialize) -> Result<Value, RemoteFailure> {
         .map_err(|error| internal(format!("result serialization failed: {error}")))
 }
 
+const SETTINGS_CATALOG_JSON: &str = include_str!("settings_catalog.json");
+
+fn settings_catalog() -> &'static Value {
+    static CATALOG: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    CATALOG.get_or_init(|| {
+        serde_json::from_str(SETTINGS_CATALOG_JSON)
+            .expect("embedded oracle settings catalog parses")
+    })
+}
+
+fn settings_catalog_entry(ns: &str) -> Option<&'static Value> {
+    settings_catalog().get(ns)
+}
+
+/// Serialized schemastery form exactly as the TypeScript oracle's
+/// `volatileForm(Config).toJSON()` exposes it for this namespace.
+fn settings_namespace_schema(ns: &str) -> Value {
+    settings_catalog_entry(ns)
+        .and_then(|entry| entry.get("schema"))
+        .cloned()
+        .unwrap_or_else(|| json!({"type":"object","meta":{"default":{}},"dict":{}}))
+}
+
+fn settings_schema_node(
+    ns: &str,
+) -> Result<dsh_settings_settings::units::u041a::SchemaNode, RemoteFailure> {
+    dsh_settings_settings::units::u041a::SchemaNode::from_json_value(settings_namespace_schema(ns))
+        .map_err(|error| {
+            internal(format!(
+                "invalid embedded settings schema for {ns}: {error}"
+            ))
+        })
+}
+
+/// Resolved composition base of the volatile form. The catalog JSON is
+/// generated from the oracle by validating each shipped Config and projecting
+/// its volatile form, so schema defaults live here rather than being repeated
+/// in the user layer.
+fn settings_base_value(ns: &str) -> Value {
+    settings_catalog_entry(ns)
+        .and_then(|entry| entry.get("defaultValue"))
+        .cloned()
+        .unwrap_or_else(|| json!({}))
+}
+
+fn settings_access_tree(ns: &str) -> Option<&'static Value> {
+    settings_catalog_entry(ns).and_then(|entry| entry.get("volatileAccess"))
+}
+
+fn access_path_allowed(access: &Value, path: &[&str]) -> bool {
+    if access.as_bool().unwrap_or(false) {
+        return true;
+    }
+    let Some(first) = path.first() else {
+        return false;
+    };
+    access
+        .get("dict")
+        .and_then(|dict| dict.get(*first))
+        .is_some_and(|child| access_path_allowed(child, &path[1..]))
+}
+
+/// Port of the oracle's recursive `validatePaths`: a key beneath a wholly
+/// volatile node is free-form, while a partially volatile object admits only
+/// paths that continue toward a volatile descendant.
+fn validate_access_paths(
+    value: &Value,
+    access: &Value,
+    path: &mut Vec<String>,
+) -> Result<(), RemoteFailure> {
+    if access.as_bool().unwrap_or(false) {
+        return Ok(());
+    }
+    let Some(object) = value.as_object() else {
+        return Ok(());
+    };
+    for (key, child) in object {
+        path.push(key.clone());
+        let child_access = access.get("dict").and_then(|dict| dict.get(key));
+        let allowed = match child_access {
+            Some(child_access) if child_access.as_bool().unwrap_or(false) => true,
+            Some(child_access) if child.is_object() => {
+                validate_access_paths(child, child_access, path)?;
+                true
+            }
+            _ => false,
+        };
+        if !allowed {
+            return Err(bad_request(format!(
+                "Config field \"{}\" is not volatile",
+                path.join(".")
+            )));
+        }
+        path.pop();
+    }
+    Ok(())
+}
+
+fn settings_auto_generate(ns: &str) -> bool {
+    !matches!(
+        ns,
+        "agent-default-model"
+            | "llm-deepseek"
+            | "llm-deepseek-account"
+            | "product-analytics"
+            | "ui-settings-general"
+            | "ui-settings-account"
+            | "ui-chat"
+            | "ui-conversation"
+            | "ui-settings"
+            | "locale"
+            | "ui-theme"
+            | "permission"
+            | "agent-preset-registry"
+            | "llm-pi-ai"
+    )
+}
+
+fn project_settings_form(ns: &str, value: &Value) -> Result<Value, RemoteFailure> {
+    let schema = settings_schema_node(ns)?;
+    Ok(dsh_settings_settings::units::u041a::project_form(
+        &schema, value,
+    ))
+}
+
+/// Validate one sparse volatile user section against the oracle schema.
+/// Ordinary configuration keys are rejected through the oracle-equivalent
+/// recursive volatile-path walk before the non-strict schemastery walk;
+/// content beneath a volatile root is then type-checked by the ported schema
+/// walker.
+fn validate_settings_access(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
+    if !value.is_object() {
+        return Err(bad_request("Config root must be a plain object"));
+    }
+    let access = settings_access_tree(ns)
+        .ok_or_else(|| internal(format!("missing volatile access metadata for {ns}")))?;
+    validate_access_paths(value, access, &mut Vec::new())
+}
+
+fn validate_settings_type(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
+    let service = dsh_client_ui_settings::units::u155a::SettingsSchemaService::default();
+    let schema = service
+        .rehydrate(&settings_namespace_schema(ns))
+        .map_err(|error| {
+            internal(format!(
+                "invalid embedded settings schema for {ns}: {error}"
+            ))
+        })?;
+    service
+        .validate(&schema, value)
+        .map_err(|error| bad_request(error))
+}
+
+#[cfg(test)]
+fn validate_settings_user_section(ns: &str, value: &Value) -> Result<(), RemoteFailure> {
+    validate_settings_access(ns, value)?;
+    validate_settings_type(ns, value)
+}
+
+fn json_member<'a>(node: Option<&'a Value>, key: &str) -> Option<&'a Value> {
+    match node? {
+        Value::Object(object) => object.get(key),
+        Value::Array(array) => key.parse::<usize>().ok().and_then(|index| array.get(index)),
+        _ => None,
+    }
+}
+
+fn json_path<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    path.iter()
+        .fold(Some(root), |node, key| json_member(node, key))
+}
+
+#[cfg(test)]
+mod settings_catalog_tests {
+    use super::*;
+
+    fn schema_node(ns: &str, key: &str) -> Value {
+        let schema = settings_namespace_schema(ns);
+        let refs = schema
+            .get("refs")
+            .expect("schema refs")
+            .as_object()
+            .expect("refs object");
+        let root = refs[schema["uid"]
+            .as_u64()
+            .expect("numeric uid")
+            .to_string()
+            .as_str()]
+        .clone();
+        let reference = root["dict"][key]
+            .as_u64()
+            .expect("field reference")
+            .to_string();
+        refs[reference.as_str()].clone()
+    }
+
+    #[test]
+    fn catalog_is_the_oracle_schemastery_envelope_not_json_schema() {
+        let schema = settings_namespace_schema("ui-theme");
+        assert!(schema.get("uid").is_some());
+        assert!(schema.get("refs").is_some());
+        assert!(schema.get("properties").is_none());
+        let preference = schema_node("ui-theme", "preference");
+        assert_eq!(preference["type"], "union");
+        assert_eq!(preference["meta"]["default"], "system");
+        assert!(preference["meta"].get("writable").is_none());
+    }
+
+    #[test]
+    fn oracle_defaults_include_chat_upload_and_account_scalar_usage() {
+        assert_eq!(settings_base_value("ui-conversation")["busyEnter"], "queue");
+        assert_eq!(
+            settings_base_value("ui-conversation")["maxConcurrentFileUploads"],
+            2
+        );
+        assert_eq!(
+            settings_base_value("ui-settings-account")["usage"],
+            "compact"
+        );
+        assert_eq!(
+            settings_base_value("ui-settings-account")["developerTools"],
+            false
+        );
+        assert_eq!(settings_base_value("ui-theme")["fontSize"], 14);
+        assert_eq!(settings_base_value("permission"), json!({}));
+    }
+
+    #[test]
+    fn validation_rejects_wrong_type_enum_and_nonvolatile_key() {
+        for (ns, value) in [
+            ("ui-theme", json!({"fontSize": 9})),
+            ("ui-chat", json!({"performanceUsage": "verbose"})),
+            ("ui-settings", json!({"enabled": "yes"})),
+            ("permission", json!({"presets": {}})),
+        ] {
+            assert!(
+                validate_settings_user_section(ns, &value).is_err(),
+                "{ns} accepted invalid write {value}"
+            );
+        }
+        assert!(validate_settings_user_section("ui-theme", &json!({"fontSize": 15})).is_ok());
+        assert!(
+            validate_settings_user_section("ui-chat", &json!({"performanceUsage": "compact"}))
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn catalog_covers_chat_and_model_settings_namespaces() {
+        for ns in [
+            "agent-default-model",
+            "ui-chat",
+            "ui-conversation",
+            "ui-theme",
+            "locale",
+            "shortcuts",
+            "connection",
+            "ui-settings-models",
+            "llm-deepseek",
+            "llm-deepseek-account",
+            "llm-pi-ai",
+        ] {
+            let entry = settings_catalog_entry(ns).unwrap_or_else(|| panic!("missing {ns}"));
+            assert!(entry["schema"].is_object(), "{ns} schema");
+            assert!(entry["defaultValue"].is_object(), "{ns} defaults");
+            assert!(
+                entry.get("volatileAccess").is_some(),
+                "{ns} access metadata"
+            );
+        }
+        assert_eq!(
+            settings_base_value("agent-default-model"),
+            json!({"provider":"deepseek-official","model":"deepseek-flash"})
+        );
+        assert_eq!(settings_base_value("shortcuts")["stopSequenceMs"], 500);
+        assert!(!settings_auto_generate("agent-default-model"));
+        assert!(!settings_auto_generate("llm-deepseek"));
+        assert!(settings_auto_generate("ui-settings-models"));
+    }
+
+    #[test]
+    fn legacy_effective_values_diff_back_to_sparse_user_layers() {
+        let base = json!({"a":1,"nested":{"keep":true,"change":"base"},"same":[1]});
+        let effective = json!({"a":1,"nested":{"keep":true,"change":"user"},"same":[1],"added":2});
+        assert_eq!(
+            sparse_user_diff(&effective, &base),
+            json!({"nested":{"change":"user"},"added":2})
+        );
+    }
+
+    #[tokio::test]
+    async fn writes_layer_persist_conflict_and_mutate_object_forms() {
+        let root = std::env::temp_dir().join(format!(
+            "dsh-settings-backend-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("clock")
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&root).expect("temp root");
+        let backend = SettingsBackend::open(&root).await.expect("open settings");
+        let described = backend.describe().expect("describe");
+        let chat = described["namespaces"]
+            .as_array()
+            .expect("namespaces")
+            .iter()
+            .find(|row| row["ns"] == "ui-chat")
+            .expect("ui-chat namespace");
+        assert_eq!(chat["value"]["performanceUsage"], "detailed");
+        assert_eq!(chat["base"]["linkOpening"], "sidebar");
+        assert!(chat.get("user").is_none());
+
+        let updated = backend
+            .update(
+                "ui-chat".into(),
+                json!({"performanceUsage":"compact"}),
+                Some(0),
+            )
+            .await
+            .expect("update");
+        assert_eq!(updated["revision"], 1);
+        assert_eq!(updated["user"], json!({"performanceUsage":"compact"}));
+        assert_eq!(updated["value"]["performanceUsage"], "compact");
+        assert_eq!(updated["value"]["linkOpening"], "sidebar");
+
+        let conflict = backend
+            .update(
+                "ui-chat".into(),
+                json!({"performanceUsage":"detailed"}),
+                Some(0),
+            )
+            .await
+            .expect_err("stale revision");
+        assert_eq!(conflict.code, "settings/conflict");
+
+        let mutated = backend
+            .mutate(
+                "llm-pi-ai".into(),
+                json!([
+                    {"op":"set","path":["providers","custom"],"value":{"api":"openai-completions","baseURL":"https://example.test/v1","models":[{"id":"x"}]}},
+                    {"op":"set","path":["providers","custom","models",0,"id"],"value":"y"}
+                ]),
+                Some(0),
+            )
+            .await
+            .expect("object-form mutate");
+        assert_eq!(
+            mutated["user"]["providers"]["custom"]["models"][0]["id"],
+            "y"
+        );
+        assert_eq!(
+            mutated["value"]["providers"]["custom"]["api"],
+            "openai-completions"
+        );
+
+        let invalid = backend
+            .update("ui-theme".into(), json!({"fontSize":9}), None)
+            .await
+            .expect_err("schema type/range rejection");
+        assert_eq!(invalid.code, "settings/rejected");
+
+        drop(backend);
+        let reopened = SettingsBackend::open(&root).await.expect("reopen settings");
+        let described = reopened.describe().expect("describe reopened");
+        let chat = described["namespaces"]
+            .as_array()
+            .expect("namespaces")
+            .iter()
+            .find(|row| row["ns"] == "ui-chat")
+            .expect("ui-chat namespace");
+        assert_eq!(chat["user"]["performanceUsage"], "compact");
+        let pi = described["namespaces"]
+            .as_array()
+            .expect("namespaces")
+            .iter()
+            .find(|row| row["ns"] == "llm-pi-ai")
+            .expect("llm-pi-ai namespace");
+        assert_eq!(pi["user"]["providers"]["custom"]["models"][0]["id"], "y");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn nested_object_form_sections_validate_and_unknown_top_level_is_rejected() {
+        assert!(
+            validate_settings_user_section(
+                "llm-pi-ai",
+                &json!({"providers":{"custom":{"api":"openai-completions","baseURL":"https://example.test/v1","models":[{"id":"x"}]}}})
+            )
+            .is_ok()
+        );
+        assert!(
+            validate_settings_user_section("llm-pi-ai", &json!({"providers":{"custom":{"api":7}}}))
+                .is_err()
+        );
+        assert!(validate_settings_user_section("llm-pi-ai", &json!({"unknown":{}})).is_err());
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct SettingsBackend {
     file: Arc<PathBuf>,
@@ -610,196 +1009,33 @@ pub(crate) struct SettingsBackend {
     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
 }
 
-fn settings_defaults() -> Value {
-    json!({
-        "ui-settings-general": {"welcomeNoticeVersion": null},
-        "ui-settings-models": {"credentialOnboarding": null},
-        "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": {"transcriptView": "compact", "performanceUsage": "compact"}, "developerTools": false},
-        "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
-        "ui-conversation": {"busyEnter": "queue"},
-        "ui-settings": {"enabled": true},
-        "locale": {"preference": null},
-        "ui-theme": {"preference": "system", "fontSize": 14, "codeFontSize": 11, "terminalFontSize": 13, "textFontFamily": "", "codeFontFamily": "", "terminalFontFamily": ""},
-        "permission": {"defaultPreset": null},
-        "action-cards": {"enabled": true},
-        "session-log-deepseek": {"enabled": false},
-        "llm": {"providers": {}},
-    })
-}
-
-/// Boolean property schema carrying the oracle default.
-fn bool_field(default: bool) -> Value {
-    json!({"type": "boolean", "default": default, "writable": true})
-}
-
-/// Enumerated string property schema carrying every oracle-accepted value.
-fn enum_field(values: &[&str], default: Option<&str>) -> Value {
-    match default {
-        Some(default) => json!({"type": "string", "enum": values, "default": default, "writable": true}),
-        None => json!({"type": "string", "enum": values, "writable": true}),
-    }
-}
-
-/// Integer pixel property schema carrying the oracle range and default.
-fn integer_field(min: u32, max: u32, default: u32) -> Value {
-    json!({"type": "integer", "minimum": min, "maximum": max, "default": default, "writable": true})
-}
-
-/// Free-form string property schema carrying the oracle default.
-fn string_field(default: &str) -> Value {
-    json!({"type": "string", "default": default, "writable": true})
-}
-
-/// Nullable string property schema for volatile oracle fields without a default.
-fn optional_string_field() -> Value {
-    json!({"type": ["string", "null"], "writable": true})
-}
-
-/// Oracle-derived object schema for one settings namespace.
-///
-/// Every entry mirrors the TypeScript oracle's volatile Config fields for the
-/// plugin owning the namespace: `ui-theme` from
-/// `packages/client/ui-theme/src/theme-settings.ts`, `ui-chat` from
-/// `packages/client/ui-chat/src/chat-settings.ts`, `ui-conversation` from
-/// `packages/client/ui-conversation/src/submission-settings.ts`,
-/// `ui-settings` from `packages/client/ui-settings/src/developer-tools-settings.ts`,
-/// `ui-settings-models` from `packages/client/ui-settings-models/src/index.ts`,
-/// and the volatile string preferences of `ui-settings-general` and `locale`.
-/// Namespaces without a mechanically derived oracle schema fall back to an
-/// unconstrained object schema.
-fn settings_namespace_schema(ns: &str) -> Value {
-    let properties = match ns {
-        "ui-settings-general" => json!({
-            "welcomeNoticeVersion": optional_string_field(),
-        }),
-        "ui-settings-models" => json!({
-            "credentialOnboarding": bool_field(true),
-        }),
-        "ui-chat" => json!({
-            "transcriptView": enum_field(
-                &["compact", "standard", "detailed", "verbose", "normal", "expanded"],
-                None,
-            ),
-            "collapseTiming": enum_field(&["completion", "next-input"], Some("completion")),
-            "foldedReplies": enum_field(&["all", "final"], Some("all")),
-            "performanceUsage": enum_field(&["compact", "detailed"], Some("detailed")),
-            "linkOpening": enum_field(&["sidebar", "new-tab"], Some("sidebar")),
-        }),
-        "ui-conversation" => json!({
-            "busyEnter": enum_field(&["queue", "steer"], Some("queue")),
-        }),
-        "ui-settings" => json!({
-            "enabled": bool_field(true),
-        }),
-        "locale" => json!({
-            "preference": optional_string_field(),
-        }),
-        "ui-theme" => json!({
-            "preference": enum_field(&["light", "dark", "system"], Some("system")),
-            "fontSize": integer_field(10, 22, 14),
-            "codeFontSize": integer_field(10, 16, 11),
-            "terminalFontSize": integer_field(10, 20, 13),
-            "textFontFamily": string_field(""),
-            "codeFontFamily": string_field(""),
-            "terminalFontFamily": string_field(""),
-        }),
-        "permission" => json!({
-            "defaultPreset": optional_string_field(),
-        }),
-        "action-cards" => json!({
-            "enabled": bool_field(true),
-        }),
-        "session-log-deepseek" => json!({
-            "enabled": bool_field(false),
-        }),
-        _ => return json!({"type": "object"}),
+/// Recover the sparse override whose merge over `base` reproduces a legacy
+/// effective value. Objects recurse because `mergeLayers` merges objects;
+/// scalars and arrays compare wholesale.
+fn sparse_user_diff(effective: &Value, base: &Value) -> Value {
+    let (Some(effective), Some(base)) = (effective.as_object(), base.as_object()) else {
+        return if effective == base {
+            json!({})
+        } else {
+            effective.clone()
+        };
     };
-    json!({"type": "object", "properties": properties})
-}
-
-#[cfg(test)]
-mod settings_catalog_tests {
-    use super::*;
-
-    #[test]
-    fn ui_theme_schema_matches_the_oracle_font_and_preference_contract() {
-        let schema = settings_namespace_schema("ui-theme");
-        let properties = schema.get("properties").expect("theme properties");
-        assert_eq!(
-            properties["preference"]["enum"],
-            json!(["light", "dark", "system"])
-        );
-        assert_eq!(properties["preference"]["default"], json!("system"));
-        assert_eq!(properties["fontSize"]["minimum"], json!(10));
-        assert_eq!(properties["fontSize"]["maximum"], json!(22));
-        assert_eq!(properties["fontSize"]["default"], json!(14));
-        assert_eq!(properties["codeFontSize"]["maximum"], json!(16));
-        assert_eq!(properties["codeFontSize"]["default"], json!(11));
-        assert_eq!(properties["terminalFontSize"]["maximum"], json!(20));
-        assert_eq!(properties["terminalFontSize"]["default"], json!(13));
-        for field in ["textFontFamily", "codeFontFamily", "terminalFontFamily"] {
-            assert_eq!(properties[field]["type"], json!("string"));
-            assert_eq!(properties[field]["default"], json!(""));
-        }
-    }
-
-    #[test]
-    fn ui_chat_schema_matches_the_oracle_transcript_contract() {
-        let schema = settings_namespace_schema("ui-chat");
-        let properties = schema.get("properties").expect("chat properties");
-        assert_eq!(
-            properties["transcriptView"]["enum"],
-            json!(["compact", "standard", "detailed", "verbose", "normal", "expanded"])
-        );
-        assert!(properties["transcriptView"].get("default").is_none());
-        assert_eq!(
-            properties["collapseTiming"]["enum"],
-            json!(["completion", "next-input"])
-        );
-        assert_eq!(properties["collapseTiming"]["default"], json!("completion"));
-        assert_eq!(properties["foldedReplies"]["default"], json!("all"));
-        assert_eq!(properties["performanceUsage"]["default"], json!("detailed"));
-        assert_eq!(properties["linkOpening"]["default"], json!("sidebar"));
-    }
-
-    #[test]
-    fn every_catalog_default_exposes_schema_properties_for_each_key() {
-        let defaults = settings_defaults();
-        for (ns, value) in defaults.as_object().expect("defaults object") {
-            let schema = settings_namespace_schema(ns);
-            let Some(properties) = schema.get("properties").and_then(Value::as_object) else {
-                continue;
-            };
-            for key in value.as_object().expect("namespace object").keys() {
-                assert!(
-                    properties.contains_key(key),
-                    "namespace {ns} key {key} is missing from the exposed schema"
-                );
+    let mut out = serde_json::Map::new();
+    for (key, value) in effective {
+        match base.get(key) {
+            Some(base_value) if base_value == value => {}
+            Some(base_value) if value.is_object() && base_value.is_object() => {
+                let child = sparse_user_diff(value, base_value);
+                if child.as_object().is_some_and(|child| !child.is_empty()) {
+                    out.insert(key.clone(), child);
+                }
+            }
+            _ => {
+                out.insert(key.clone(), value.clone());
             }
         }
     }
-
-    #[test]
-    fn oracle_defaulted_namespaces_carry_effective_defaults() {
-        let defaults = settings_defaults();
-        assert_eq!(defaults["ui-theme"]["fontSize"], json!(14));
-        assert_eq!(defaults["ui-theme"]["codeFontSize"], json!(11));
-        assert_eq!(defaults["ui-theme"]["terminalFontSize"], json!(13));
-        assert_eq!(defaults["ui-settings"]["enabled"], json!(true));
-        assert_eq!(defaults["ui-conversation"]["busyEnter"], json!("queue"));
-        assert_eq!(defaults["action-cards"]["enabled"], json!(true));
-    }
-}
-
-fn merge_json(target: &mut Value, patch: Value) {
-    match (target, patch) {
-        (Value::Object(target), Value::Object(patch)) => {
-            for (key, value) in patch {
-                merge_json(target.entry(key).or_insert(Value::Null), value);
-            }
-        }
-        (target, patch) => *target = patch,
-    }
+    Value::Object(out)
 }
 
 impl SettingsBackend {
@@ -814,11 +1050,41 @@ impl SettingsBackend {
         if !rows.is_object() {
             return Err("invalid settings store: root must be an object".into());
         }
-        for (ns, value) in settings_defaults().as_object().expect("defaults object") {
+        let catalog_names = settings_catalog()
+            .as_object()
+            .expect("catalog object")
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        rows.as_object_mut()
+            .expect("settings object")
+            .retain(|ns, _| catalog_names.iter().any(|known| known == ns));
+        for ns in &catalog_names {
             rows.as_object_mut()
                 .expect("settings object")
                 .entry(ns.clone())
-                .or_insert_with(|| json!({"value": value, "revision": 0}));
+                .or_insert_with(|| {
+                    json!({
+                        "base": settings_base_value(ns),
+                        "revision": 0,
+                    })
+                });
+        }
+        // Wave-17 stores held one effective `value`. Interpret it once as the
+        // sparse user layer whose overlay reproduces that effective value, while
+        // the catalog-owned base is refreshed on every launch.
+        for (ns, row) in rows.as_object_mut().expect("settings object").iter_mut() {
+            let Some(object) = row.as_object_mut() else {
+                return Err("invalid settings store: namespace rows must be objects".into());
+            };
+            let base = settings_base_value(ns);
+            if !object.contains_key("user")
+                && let Some(value) = object.remove("value")
+                && value.is_object()
+            {
+                object.insert("user".into(), sparse_user_diff(&value, &base));
+            }
+            object.insert("base".into(), base);
         }
         let backend = Self {
             file: Arc::new(file),
@@ -829,18 +1095,71 @@ impl SettingsBackend {
         Ok(backend)
     }
 
-    fn namespace_row(ns: &str, value: &Value, revision: u64) -> Value {
-        json!({
+    fn layer(row: &Value, name: &str, ns: &str) -> Value {
+        row.get(name).cloned().unwrap_or_else(|| {
+            if name == "base" {
+                settings_base_value(ns)
+            } else {
+                json!({})
+            }
+        })
+    }
+
+    fn effective_value(ns: &str, row: &Value) -> Value {
+        let base = Self::layer(row, "base", ns);
+        if let Some(user) = row.get("user") {
+            dsh_settings_settings::units::u041a::merge_layers(&base, user)
+        } else {
+            base
+        }
+    }
+
+    fn namespace_row(ns: &str, row: &Value) -> Value {
+        let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
+        let mut value = Self::effective_value(ns, row);
+        let mut base = Self::layer(row, "base", ns);
+        let mut user = row.get("user").filter(|user| user.is_object()).cloned();
+        let mut secrets = Vec::new();
+        if let Ok(schema) = settings_schema_node(ns) {
+            let redacted =
+                dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&value));
+            if let Some(redacted_value) = redacted.value {
+                value = redacted_value;
+            }
+            secrets = redacted
+                .secrets
+                .into_iter()
+                .map(|secret| json!({"path": secret.path, "set": secret.set}))
+                .collect();
+            if let Some(redacted_base) =
+                dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&base)).value
+            {
+                base = redacted_base;
+            }
+            if let Some(raw_user) = user.clone()
+                && let Some(redacted_user) =
+                    dsh_settings_settings::units::u041a::redact_secrets(&schema, Some(&raw_user))
+                        .value
+            {
+                user = Some(redacted_user);
+            }
+        }
+        let mut view = json!({
             "ns": ns,
-            "autoGenerate": false,
+            "autoGenerate": settings_auto_generate(ns),
             "schema": settings_namespace_schema(ns),
             "value": value,
-            "base": value,
-            "user": value,
-            "revision": revision,
+            "base": base,
             "applies": "live",
-            "secrets": []
-        })
+            "secrets": secrets,
+            "revision": revision,
+        });
+        if let Some(user) = user {
+            view.as_object_mut()
+                .expect("namespace object")
+                .insert("user".into(), user);
+        }
+        view
     }
 
     fn describe(&self) -> Result<Value, RemoteFailure> {
@@ -850,11 +1169,20 @@ impl SettingsBackend {
             .map(|rows| {
                 rows.iter()
                     .map(|(ns, row)| {
-                        Self::namespace_row(
-                            ns,
-                            row.get("value").unwrap_or(&Value::Null),
-                            row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-                        )
+                        let projected = {
+                            let mut projected = row.clone();
+                            if let Some(object) = projected.as_object_mut() {
+                                for layer in ["base", "user"] {
+                                    if let Some(value) = object.get(layer).cloned()
+                                        && let Ok(form) = project_settings_form(ns, &value)
+                                    {
+                                        object.insert(layer.into(), form);
+                                    }
+                                }
+                            }
+                            projected
+                        };
+                        Self::namespace_row(ns, &projected)
                     })
                     .collect::<Vec<_>>()
             })
@@ -888,35 +1216,46 @@ impl SettingsBackend {
         &self,
         ns: String,
         expected: Option<u64>,
-        change: impl FnOnce(&mut Value) -> Result<(), RemoteFailure>,
+        change: impl FnOnce(Value, Value) -> Result<Value, RemoteFailure>,
     ) -> Result<Value, RemoteFailure> {
+        if settings_catalog_entry(&ns).is_none() {
+            return Err(RemoteFailure::with_details(
+                "settings/rejected",
+                format!("No configurable plugin entry \"{ns}\""),
+                json!({"ns": ns})
+                    .as_object()
+                    .expect("details object")
+                    .clone(),
+            ));
+        }
         let namespace = ns.clone();
         {
             let mut rows = self.state.lock().expect("settings state poisoned");
             let row = rows
                 .as_object_mut()
                 .ok_or_else(|| internal("invalid settings store"))?
-                .entry(ns.clone())
-                .or_insert_with(|| json!({"value": {}, "revision": 0}));
-            let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
-            if let Some(expected) = expected {
-                if expected != revision {
-                    return Err(RemoteFailure::with_details(
-                        "settings/conflict",
-                        format!(
-                            "settings revision conflict: expected {expected}, actual {revision}"
-                        ),
-                        json!({"ns": ns, "expected": expected, "actual": revision})
-                            .as_object()
-                            .expect("details object")
-                            .clone(),
-                    ));
-                }
-            }
-            let value = row
-                .get_mut("value")
+                .get_mut(&ns)
                 .ok_or_else(|| internal("invalid settings namespace"))?;
-            change(value).map_err(|error| {
+            let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
+            if let Some(expected) = expected
+                && expected != revision
+            {
+                return Err(RemoteFailure::with_details(
+                    "settings/conflict",
+                    format!(
+                        "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {revision})"
+                    ),
+                    json!({"ns": ns, "expected": expected, "actual": revision})
+                        .as_object()
+                        .expect("details object")
+                        .clone(),
+                ));
+            }
+            let current_raw = row.get("user").cloned().unwrap_or_else(|| json!({}));
+            let current = project_settings_form(&ns, &current_raw)?;
+            let base = project_settings_form(&ns, &Self::layer(row, "base", &ns))?;
+            let change_base = base.clone();
+            let next = change(current, change_base).map_err(|error| {
                 RemoteFailure::with_details(
                     if error.code == "settings/conflict" {
                         "settings/conflict"
@@ -927,19 +1266,26 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
+            validate_settings_access(&ns, &next).map_err(|error| {
+                RemoteFailure::with_details("settings/rejected", error.message, error.details)
+            })?;
+            let effective = dsh_settings_settings::units::u041a::merge_layers(&base, &next);
+            validate_settings_type(&ns, &effective).map_err(|error| {
+                RemoteFailure::with_details("settings/rejected", error.message, error.details)
+            })?;
+            row.as_object_mut()
+                .expect("namespace object")
+                .insert("user".into(), next);
             row["revision"] = json!(revision + 1);
         }
         self.persist().await?;
-        let (value, revision) = {
+        let row = {
             let rows = self.state.lock().expect("settings state poisoned");
-            let row = rows
-                .get(&namespace)
-                .ok_or_else(|| internal("invalid settings namespace"))?;
-            (
-                row.get("value").cloned().unwrap_or_else(|| json!({})),
-                row.get("revision").and_then(Value::as_u64).unwrap_or(0),
-            )
+            rows.get(&namespace)
+                .cloned()
+                .ok_or_else(|| internal("invalid settings namespace"))?
         };
+        let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
         if let Some(broker) = self
             .events
             .lock()
@@ -951,7 +1297,7 @@ impl SettingsBackend {
                 vec![json!(namespace), json!(revision)],
             );
         }
-        Ok(Self::namespace_row(&namespace, &value, revision))
+        Ok(Self::namespace_row(&namespace, &row))
     }
 
     pub(crate) async fn update(
@@ -960,12 +1306,13 @@ impl SettingsBackend {
         patch: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |value| {
+        self.write(ns, expected, move |current, _base| {
             if !patch.is_object() {
-                return Err(bad_request("settings patch must be an object"));
+                return Err(bad_request("Config $ contains a non-plain root"));
             }
-            merge_json(value, patch);
-            Ok(())
+            Ok(dsh_settings_settings::units::u041a::merge_layers(
+                &current, &patch,
+            ))
         })
         .await
     }
@@ -976,12 +1323,14 @@ impl SettingsBackend {
         replacement: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |value| {
+        self.write(ns, expected, move |_current, base| {
             if !replacement.is_object() {
-                return Err(bad_request("settings section must be an object"));
+                return Err(bad_request("Config $ contains a non-plain root"));
             }
-            *value = replacement;
-            Ok(())
+            Ok(dsh_settings_settings::units::u041a::merge_layers(
+                &base,
+                &replacement,
+            ))
         })
         .await
     }
@@ -992,47 +1341,64 @@ impl SettingsBackend {
         ops: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
-        self.write(ns, expected, move |value| {
+        let schema = settings_schema_node(&ns)?;
+        let access = settings_access_tree(&ns)
+            .cloned()
+            .ok_or_else(|| internal(format!("missing volatile access metadata for {ns}")))?;
+        self.write(ns, expected, move |current, base| {
             let Some(ops) = ops.as_array() else {
                 return Err(bad_request("settings ops must be an array"));
             };
+            let mut value = current;
             for op in ops {
                 let path = op
                     .get("path")
                     .and_then(Value::as_array)
                     .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
                     .ok_or_else(|| bad_request("invalid settings path"))?;
-                if path.is_empty() || path.len() > 32 {
+                if path.len() > 32 {
                     return Err(bad_request("invalid settings path"));
                 }
-                let mut node = &mut *value;
-                for key in &path[..path.len() - 1] {
-                    if !node.is_object() {
-                        *node = json!({});
-                    }
-                    node = node
-                        .as_object_mut()
-                        .and_then(|object| object.get_mut(*key))
-                        .ok_or_else(|| bad_request("invalid settings path"))?;
+                if !path.is_empty() && !access_path_allowed(&access, &path) {
+                    return Err(bad_request(format!(
+                        "Config field \"{}\" is not volatile",
+                        path.join(".")
+                    )));
                 }
-                let object = node
-                    .as_object_mut()
-                    .ok_or_else(|| bad_request("invalid settings target"))?;
-                let last = *path.last().expect("nonempty path");
-                match op.get("op").and_then(Value::as_str) {
+                let operation = match op.get("op").and_then(Value::as_str) {
                     Some("set") => {
-                        object.insert(
-                            last.to_owned(),
-                            op.get("value").cloned().unwrap_or(Value::Null),
-                        );
+                        let Some(value) = op.get("value").cloned() else {
+                            return Err(bad_request("invalid settings value"));
+                        };
+                        dsh_settings_settings::units::u041a::SettingsPathOp::Set {
+                            path: path.iter().map(|part| (*part).to_owned()).collect(),
+                            value,
+                        }
                     }
                     Some("unset") => {
-                        object.remove(last);
+                        let parent = path[..path.len().saturating_sub(1)]
+                            .iter()
+                            .fold(Some(&value), |node, key| json_member(node, key));
+                        let inherited = json_path(&base, &path).cloned();
+                        if inherited.is_some() && !matches!(parent, Some(Value::Array(_))) {
+                            dsh_settings_settings::units::u041a::SettingsPathOp::Set {
+                                path: path.iter().map(|part| (*part).to_owned()).collect(),
+                                value: inherited.expect("checked inherited"),
+                            }
+                        } else {
+                            dsh_settings_settings::units::u041a::SettingsPathOp::Unset {
+                                path: path.iter().map(|part| (*part).to_owned()).collect(),
+                            }
+                        }
                     }
                     _ => return Err(bad_request("invalid settings operation")),
-                }
+                };
+                value = Value::Object(
+                    dsh_settings_settings::units::u041a::apply_path_op(&value, &operation, &schema)
+                        .map_err(bad_request)?,
+                );
             }
-            Ok(())
+            Ok(value)
         })
         .await
     }
