@@ -710,12 +710,89 @@ fn launch_environment(options: &RuntimeBootOptions) -> Result<(LaunchEnvironment
     Ok((environment, warnings))
 }
 
-fn bridge() -> Arc<NodeJsBridge> {
+/// Generate the Node ESM resolution hook for the immutable runtime package
+/// table. Node cannot intercept ancestor `node_modules` lookup from inside the
+/// worker itself, so the worker is launched with this loader; oracle runtime
+/// interception then applies to nested bare imports as well as entrypoints.
+fn write_resolution_loader(
+    home: &Path,
+    resolution: &app_boot::RuntimeResolution,
+) -> Result<PathBuf> {
+    let packages = resolution
+        .entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.name.clone(),
+                entry.package_dir.to_string_lossy().into_owned(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    let packages_json = serde_json::to_string(&packages)?;
+    let source = format!(
+        r#"import {{ createRequire }} from 'node:module';
+import {{ pathToFileURL }} from 'node:url';
+import {{ join }} from 'node:path';
+
+const packages = new Map(Object.entries({packages_json}));
+const requires = new Map();
+
+function packageRoot(specifier) {{
+  if (specifier.startsWith('@')) {{
+    const parts = specifier.split('/');
+    return parts.length >= 2 ? parts.slice(0, 2).join('/') : specifier;
+  }}
+  return specifier.split('/')[0];
+}}
+
+function isBare(specifier) {{
+  return !specifier.startsWith('node:')
+    && !specifier.startsWith('file:')
+    && !specifier.startsWith('./')
+    && !specifier.startsWith('../')
+    && !specifier.startsWith('/')
+    && !specifier.startsWith('#')
+    && !/^[A-Za-z]:[\\/]/.test(specifier);
+}}
+
+export async function resolve(specifier, context, nextResolve) {{
+  if (!isBare(specifier)) return nextResolve(specifier, context);
+  const dir = packages.get(packageRoot(specifier));
+  if (dir) {{
+    try {{
+      let req = requires.get(dir);
+      if (!req) {{
+        req = createRequire(join(dir, 'package.json'));
+        requires.set(dir, req);
+      }}
+      const resolved = req.resolve(specifier);
+      return {{ url: pathToFileURL(resolved).href, shortCircuit: true }};
+    }} catch {{}}
+  }}
+  return nextResolve(specifier, context);
+}}
+"#
+    );
+    let path = home.join("legacy-runtime-resolution-loader.mjs");
+    std::fs::write(&path, source).with_context(|| format!("write {}", path.display()))?;
+    Ok(path)
+}
+
+fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
     let mut config = NodeJsBridgeConfig::default();
     if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
         config.node_bin = PathBuf::from(node);
     }
+    if let Some(loader) = loader {
+        config.node_args.push("--experimental-loader".into());
+        config.node_args.push(loader.to_string_lossy().into_owned());
+    }
     Arc::new(NodeJsBridge::new(config))
+}
+
+#[cfg(test)]
+fn bridge() -> Arc<NodeJsBridge> {
+    bridge_with_loader(None)
 }
 
 /// Compose and activate one profile. Startup failure is loud and the partially
@@ -727,7 +804,6 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     let composition = compose(&options)?;
     let (environment, mut warnings) = launch_environment(&options)?;
-    let bridge: Arc<dyn JsBridge> = bridge();
     let scope = EvalScope {
         env: environment.values(),
         cwd: Some(options.cwd.clone()),
@@ -741,8 +817,6 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
             "dir": composition.directory.clone(),
         }),
     );
-    let facade = JsCompatFacade::new(bridge.clone());
-    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
     warnings.extend(composition.warnings.iter().cloned());
 
     let mut registry = Registry::default();
@@ -789,6 +863,10 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         .iter()
         .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
         .collect();
+    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+    let bridge: Arc<dyn JsBridge> = bridge_with_loader(Some(&resolution_loader));
+    let facade = JsCompatFacade::new(bridge.clone());
+    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
     let profile_directory = composition.directory.clone();
     registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {

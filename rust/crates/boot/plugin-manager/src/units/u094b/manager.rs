@@ -92,7 +92,7 @@ impl PluginManagerConfig {
             fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
             registry: None,
             version_list_limit: 20,
-            runtime_version: "0.0.0".into(),
+            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
             hmr: false,
             optional_bundles: BTreeSet::new(),
             protected_plugins: BTreeSet::new(),
@@ -1963,7 +1963,7 @@ impl Default for PluginManagerServiceConfig {
             registry: None,
             fallback_registries: vec![NPMMIRROR_REGISTRY.into()],
             version_list_limit: 20,
-            runtime_version: "0.0.0".into(),
+            runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
         }
     }
 }
