@@ -1,0 +1,59 @@
+{
+  "artifact": "wave11-final-index",
+  "generated_at": "2026-11-28T06:45:00Z",
+  "central_at_completion": "cba52164",
+  "workflow": "wfr-260a5a1fc9374cc3a94138747d515c8e",
+  "lanes": {
+    "stop-cancel-control-parity": {
+      "status": "complete",
+      "branch": "vm3rem11/stop-cancel-control-parity",
+      "head": "1bfda646",
+      "validation": "cargo check -p dsh-gpui passed independently with CARGO_INCREMENTAL=0; cargo check -p dsh-client-ui-conversation passed per lane; static oracle checks 0 failures",
+      "merge_probe": "clean with cba52164",
+      "notes": [
+        "exact square stop glyph in active native shell and converted input bar",
+        "double-Escape native routing and response.stop registration",
+        "promptError composer toast",
+        "known residuals recorded in evidence.json"
+      ]
+    },
+    "thinking-tool-activity-row-parity": {
+      "status": "partial_complete_local_commit",
+      "branch": "vm3rem11/thinking-tool-activity-row-parity",
+      "head": "4e66d75e",
+      "validation": "cargo check -p dsh-client-ui-chat passed after parent compile fix; focused ui-core activity test 1/1 passed",
+      "merge_probe": "clean with 34d13dc6 before browser running-control central advance; being forward-rebased in vm3rem12/thinking-tool-forward-rebase",
+      "notes": [
+        "native markdown/tool-row conversion fixes",
+        "major residuals recorded: reasoning rows, process-group use, disclosure actions, paused disconnected clock"
+      ]
+    },
+    "session-blank-reuse-contract": {
+      "status": "completed-local-commit",
+      "branch": "vm3rem11/session-blank-reuse-contract",
+      "head": "b385e8ce",
+      "validation": "focused backend::tests::create_ 8/8 passed; cargo check -p dsh-app-web --tests passed",
+      "merge_probe": "conflicts with central CSP-001 because central independently added basic reuse; residual rebase lane running as vm3rem12/session-blank-reuse-residual-rebase",
+      "notes": [
+        "stronger residual coverage: canonical cwd, writer ownership, concurrency, preset selected event",
+        "do not blind-merge obsolete e4bc branch over central CSP-001"
+      ]
+    },
+    "popover-icon-edge-state-inventory": {
+      "status": "completed",
+      "branch": "vm3rem11/popover-icon-edge-state-inventory",
+      "head": "e4bc48122c (evidence only)",
+      "validation": "58 curated rows; 913 oracle files; 3596 grouped feature entries; references resolved",
+      "notes": [
+        "17 missing, 14 behaviorally divergent, 12 hand-approximated curated rows",
+        "routing evidence for wave12+"
+      ]
+    }
+  },
+  "central_stop_comparison": "central-cad18-browser-stop-oracle-compare.json",
+  "integration_cautions": [
+    "do not blind-merge session branch after central bdff18ad",
+    "stop branch clean but active shell still lacks full input-machine blocked/sending model",
+    "thinking branch must consume central CSP-003 BrowserToolCall.call/call_time exactly"
+  ]
+}
