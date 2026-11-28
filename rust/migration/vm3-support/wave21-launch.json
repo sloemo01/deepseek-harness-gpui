@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-11-28T20:57:43.496430+00:00",
+  "workflow": "wfr-994eb5d5d0fd4553a4547d4783ea1126",
+  "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "central_at_launch": "b22f89a87",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "wave20_artifacts_commit": "e996c470e",
+  "lanes": [
+    "centralb22-merge-validation",
+    "native-shell-critical-defects",
+    "session-cancel-backend-contract",
+    "memory-growth-deep-dive",
+    "no-missing-ui-postcentral-inventory",
+    "wave21-integration-validation",
+    "runtime-live-acceptance-b22"
+  ],
+  "critical_inputs": [
+    "RTA269-D1 double-Escape does not cancel despite visible square Stop/running state",
+    "RTA269-D2 GPUI abort must call prepaint before paint",
+    "RTA269-D3 raw UUID conversation title",
+    "RTA269-D4 zero tool events remains vm4 composition absent",
+    "memory 167.4/190.2/191.5MiB"
+  ],
+  "constraints": [
+    "shared/free only",
+    "no PR",
+    "no force-push",
+    "no central direct edits",
+    "do not duplicate vm4/vm5/central-owned scopes"
+  ]
+}
