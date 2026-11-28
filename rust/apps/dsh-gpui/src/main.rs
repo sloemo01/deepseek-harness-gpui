@@ -250,7 +250,9 @@ use dsh_client_ui_workspace::units::u163a::{
 };
 use dsh_client_ui_workspace::units::u163b::contract::{
     RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,
+    WorkspaceActionKind, WorkspaceActionRequest,
 };
+use dsh_client_ui_workspace::units::u163b::{WorkspaceDialogEvent, WorkspaceDialogsView};
 use dsh_client_ui_workspace::units::u163c::{
     ArchiveConfirmEvent, SessionArchiveConfirmView, SessionRenameEvent, SessionRenameView,
     WorkspaceToastEvent, WorkspaceToastView,
@@ -1348,6 +1350,47 @@ fn project_browser_snapshot(
         };
     let workspace_phase_ready = workspace_snapshot
         .is_some_and(|snapshot| matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready));
+    // The GPUI shell is the owner principal of its Host. Publish explicit access
+    // snapshots rather than letting rows implicitly infer capability; viewer/principal
+    // denial can therefore be projected through the same map without changing rows.
+    let workspace_access = workspaces
+        .iter()
+        .map(|workspace| {
+            (
+                workspace.workspace_id.clone(),
+                [
+                    "session/create",
+                    "workspace/insertBefore",
+                    "workspace/rename",
+                    "workspace/delete",
+                ]
+                .into_iter()
+                .map(|endpoint| (endpoint.to_owned(), true))
+                .collect(),
+            )
+        })
+        .collect();
+    let session_access = session_list
+        .ids
+        .iter()
+        .map(|session_id| {
+            (
+                session_id.as_str().to_owned(),
+                [
+                    "workspace/pinSession",
+                    "workspace/unpinSession",
+                    "workspace/archiveSession",
+                    "workspace/unarchiveSession",
+                    "workspace/insertSessionBefore",
+                    "session/rename",
+                    "session/fork",
+                ]
+                .into_iter()
+                .map(|endpoint| (endpoint.to_owned(), true))
+                .collect(),
+            )
+        })
+        .collect();
     BrowserSnapshot {
         wide: true,
         panel_active: false,
@@ -1374,6 +1417,10 @@ fn project_browser_snapshot(
                     .ok()
                     .filter(|home| !home.is_empty())
             }),
+        workspace_access,
+        session_access,
+        file_manager_available: true,
+        finder_available: cfg!(target_os = "macos"),
         search_shortcut_keys: None,
         add_shortcut_keys: None,
     }
@@ -3080,6 +3127,15 @@ struct HarnessShell {
     composer_stats_dispatch: StatsPillDispatch,
     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
     command_catalog_loading: BTreeSet<String>,
+    command_menu_candidates: Rc<
+        RefCell<
+            Vec<(
+                NativeCommandDescriptor,
+                dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+            )>,
+        >,
+    >,
+    command_menu_highlight: usize,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -3097,6 +3153,7 @@ struct HarnessShell {
     workspace_notice_generation: u64,
     workspace_notice_timer: Option<Task<()>>,
     session_rename_dialog: Entity<SessionRenameView>,
+    workspace_dialogs: Entity<WorkspaceDialogsView>,
     archive_confirm_dialog: Entity<SessionArchiveConfirmView>,
     workspace_toast: Entity<WorkspaceToastView>,
     workspace_toast_seq: u64,
@@ -3447,7 +3504,10 @@ impl HarnessShell {
             &composer,
             window,
             |this, _input, event, window, cx| match event {
-                InputBarEvent::DraftChanged(_) => cx.notify(),
+                InputBarEvent::DraftChanged(_) => {
+                    this.command_menu_highlight = 0;
+                    cx.notify();
+                }
                 InputBarEvent::Submit { draft, mode, .. } => {
                     let trimmed = draft.trim();
                     let command = trimmed
@@ -3485,6 +3545,9 @@ impl HarnessShell {
                     let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
                     window.focus(&focus);
                     this.toggle_composer_command_menu(cx);
+                }
+                InputBarEvent::CommandMenuKey(key) => {
+                    this.handle_command_menu_key(key, cx);
                 }
                 InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
             },
@@ -3556,6 +3619,22 @@ impl HarnessShell {
                     this.session_rename_dialog
                         .update(cx, |dialog, cx| dialog.settle(cx));
                 }
+            }
+            cx.notify();
+        });
+        let workspace_dialogs = cx.new(|cx| WorkspaceDialogsView::new(overlay_copy, cx));
+        let workspace_dialog_events = cx.subscribe(&workspace_dialogs, |this, _, event, cx| {
+            match event {
+                WorkspaceDialogEvent::RenameRequested {
+                    workspace_id,
+                    title,
+                } => {
+                    this.confirm_workspace_rename(workspace_id, title, cx);
+                }
+                WorkspaceDialogEvent::DeleteRequested { workspace_id } => {
+                    this.confirm_workspace_delete(workspace_id, cx);
+                }
+                WorkspaceDialogEvent::Settled => {}
             }
             cx.notify();
         });
@@ -4397,6 +4476,8 @@ impl HarnessShell {
             composer_stats_dispatch,
             command_catalog: BTreeMap::new(),
             command_catalog_loading: BTreeSet::new(),
+            command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
+            command_menu_highlight: 0,
             context_meter: ContextMeterState::default(),
             context_meter_dispatch,
             running_clock_active: Cell::new(false),
@@ -4414,6 +4495,7 @@ impl HarnessShell {
             workspace_notice_generation: 0,
             workspace_notice_timer: None,
             session_rename_dialog,
+            workspace_dialogs,
             archive_confirm_dialog,
             workspace_toast,
             workspace_toast_seq: 0,
@@ -4519,6 +4601,7 @@ impl HarnessShell {
                 composer_events,
                 workspace_events,
                 session_rename_events,
+                workspace_dialog_events,
                 archive_confirm_events,
                 workspace_toast_events,
                 runtime_subscription,
@@ -8604,7 +8687,10 @@ impl HarnessShell {
             })
             .collect();
         if snapshot != self.workspace_snapshot {
+            let workspaces = snapshot.workspaces.clone();
             self.workspace_snapshot = snapshot;
+            self.workspace_dialogs
+                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
             self.publish_workspace_snapshot(cx);
         }
         self.rebind_file_workspace(
@@ -9257,6 +9343,62 @@ impl HarnessShell {
             WorkspaceBrowserEvent::UnpinSession(session_id) => {
                 self.pin_workspace_session(&session_id, false, cx);
             }
+            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+                workspace_id,
+                display_title,
+            } => {
+                let stored_title = self
+                    .workspace_snapshot
+                    .workspaces
+                    .iter()
+                    .find(|workspace| workspace.workspace_id == workspace_id)
+                    .map(|workspace| workspace.title.clone())
+                    .unwrap_or_else(|| display_title.clone());
+                self.workspace_dialogs.update(cx, |dialog, cx| {
+                    dialog.set_workspaces(self.workspace_snapshot.workspaces.clone(), cx);
+                    dialog.open(
+                        &WorkspaceActionRequest {
+                            action: WorkspaceActionKind::Rename,
+                            workspace_id,
+                            display_title,
+                            stored_title,
+                        },
+                        cx,
+                    );
+                });
+            }
+            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+                workspace_id,
+                display_title,
+            } => {
+                let stored_title = self
+                    .workspace_snapshot
+                    .workspaces
+                    .iter()
+                    .find(|workspace| workspace.workspace_id == workspace_id)
+                    .map(|workspace| workspace.title.clone())
+                    .unwrap_or_else(|| display_title.clone());
+                self.workspace_dialogs.update(cx, |dialog, cx| {
+                    dialog.set_workspaces(self.workspace_snapshot.workspaces.clone(), cx);
+                    dialog.open(
+                        &WorkspaceActionRequest {
+                            action: WorkspaceActionKind::Delete,
+                            workspace_id,
+                            display_title,
+                            stored_title,
+                        },
+                        cx,
+                    );
+                });
+            }
+            WorkspaceBrowserEvent::RevealWorkspace { path, .. } => {
+                let source = self.open_toast_source.clone();
+                cx.spawn(async move |_, _| {
+                    let outcome = open_target_path(&path, OpenTargetOperation::Reveal).await;
+                    source.report(outcome);
+                })
+                .detach();
+            }
             WorkspaceBrowserEvent::RenameSessionRequest {
                 session_id,
                 current_title,
@@ -9340,6 +9482,62 @@ impl HarnessShell {
                 eprintln!("workspace move failed: {}: {}", error.code, error.message);
             }
         });
+    }
+
+    fn confirm_workspace_rename(
+        &mut self,
+        workspace_id: &str,
+        title: &str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        let title = title.to_owned();
+        cx.spawn(async move |this, cx| {
+            let result = workspaces.rename(workspace_id, title).await;
+            let outcome = match result {
+                workspace_api::RemoteResult::Ok(_) => Ok(()),
+                workspace_api::RemoteResult::Err(error) => {
+                    Err(format!("{}: {}", error.code, error.message))
+                }
+            };
+            let _ = this.update(cx, |this, cx| match outcome {
+                Ok(()) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.rename_resolved(cx)),
+                Err(message) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.rename_rejected(message, cx)),
+            });
+        })
+        .detach();
+    }
+
+    fn confirm_workspace_delete(&mut self, workspace_id: &str, cx: &mut Context<Self>) {
+        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+            return;
+        };
+        let workspace_id = workspace_id.to_owned();
+        cx.spawn(async move |this, cx| {
+            let result = workspaces.delete(workspace_id).await;
+            let outcome = match result {
+                workspace_api::RemoteResult::Ok(_) => Ok(()),
+                workspace_api::RemoteResult::Err(error) => {
+                    Err(format!("{}: {}", error.code, error.message))
+                }
+            };
+            let _ = this.update(cx, |this, cx| match outcome {
+                Ok(()) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.delete_committed(cx)),
+                Err(message) => this
+                    .workspace_dialogs
+                    .update(cx, |dialog, cx| dialog.delete_rejected(message, cx)),
+            });
+        })
+        .detach();
     }
 
     fn rename_workspace_session(
@@ -9541,6 +9739,39 @@ impl HarnessShell {
         .detach();
     }
 
+    fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let candidates = self.command_menu_candidates.borrow().clone();
+        if candidates.is_empty() {
+            return;
+        }
+        match key {
+            "up" | "down" | "home" | "end" => {
+                let len = candidates.len();
+                let current = self.command_menu_highlight.min(len - 1);
+                self.command_menu_highlight = match key {
+                    "home" => 0,
+                    "end" => len - 1,
+                    "up" => (current + len - 1) % len,
+                    _ => (current + 1) % len,
+                };
+                cx.notify();
+            }
+            "enter" | "tab" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let (command, hit) = candidates[index].clone();
+                self.pick_command_candidate(command, hit, cx);
+                self.command_menu_highlight = 0;
+            }
+            "escape" => {
+                let index = self.command_menu_highlight.min(candidates.len() - 1);
+                let hit = candidates[index].1.clone();
+                self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+                self.command_menu_highlight = 0;
+            }
+            _ => {}
+        }
+    }
+
     fn pick_command_candidate(
         &mut self,
         command: NativeCommandDescriptor,
@@ -9631,6 +9862,15 @@ impl HarnessShell {
                 0
             }
         });
+        *self.command_menu_candidates.borrow_mut() = rows
+            .iter()
+            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+            .collect();
+        if self.command_menu_highlight >= rows.len() {
+            // Rendering is immutable here; the next key/render normalizes this
+            // value. Keeping the stored index monotonic mirrors the oracle's
+            // clamped active row without mutating during layout.
+        }
         let mut list = div()
             .flex()
             .flex_col()
@@ -9651,7 +9891,8 @@ impl HarnessShell {
                 );
             }
         }
-        for (command, label, description, section) in rows {
+        let active_index = self.command_menu_highlight;
+        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
             if section.is_some() && section != last_section {
                 let first = last_section.is_none();
                 last_section = section.clone();
@@ -9693,6 +9934,9 @@ impl HarnessShell {
                     .text_size(px(13.0))
                     .line_height(px(20.0))
                     .text_color(p.alias_label_primary)
+                    .when(row_index == active_index, |row| {
+                        row.bg(p.alias_interactive_bg_hover)
+                    })
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         cx.stop_propagation();
@@ -16033,6 +16277,7 @@ impl Render for HarnessShell {
         root = root.child(self.open_toast.clone());
         root = root.child(self.workspace_toast.clone());
         root = root.child(self.session_rename_dialog.clone());
+        root = root.child(self.workspace_dialogs.clone());
         root = root.child(self.archive_confirm_dialog.clone());
         if self.settings_state.open {
             let rows = self.settings_rows(cx);
