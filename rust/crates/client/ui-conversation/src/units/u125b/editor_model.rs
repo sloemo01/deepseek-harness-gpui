@@ -189,6 +189,15 @@ pub struct EditorProjection {
     pub command: Option<CommandChipNodeData>,
 }
 
+fn map_chip_release_offset(offset: usize, releases: &[(usize, usize)]) -> usize {
+    offset
+        + releases
+            .iter()
+            .filter(|(start, _)| offset > *start)
+            .map(|(_, expansion)| expansion)
+            .sum::<usize>()
+}
+
 /// Resolve one detect offset to a selection point using the oracle's ownership
 /// rule: first half-open segment containing the offset; atomic leaves resolve
 /// to the element point on their leading side; document end falls to the end
@@ -430,6 +439,13 @@ impl NativeComposerDocument {
             return false;
         }
         self.replace_selection_with_text(text);
+        let releases = self.normalize_command_chip_seat();
+        if let Some((anchor, focus)) = self.selection {
+            self.selection = Some((
+                map_chip_release_offset(anchor, &releases),
+                map_chip_release_offset(focus, &releases),
+            ));
+        }
         true
     }
 
@@ -447,8 +463,43 @@ impl NativeComposerDocument {
         self.delete_selection_range();
         let caret = start + nodes.iter().map(ComposerLeaf::detect_len).sum::<usize>();
         self.insert_leaves_at(start, nodes);
+        let releases = self.normalize_command_chip_seat();
+        let caret = map_chip_release_offset(caret, &releases);
         self.selection = Some((caret, caret));
         true
+    }
+
+    /// Keep command chips on the leading seat exactly as the oracle's Lexical
+    /// node transforms do. The flat facade's first leaf is the first child of
+    /// its first block; a command anywhere else becomes plain trimmed token
+    /// text, which releases the claim instead of leaving an unowned atom.
+    /// Return releases in pre-transform detect coordinates for selection remapping.
+    fn normalize_command_chip_seat(&mut self) -> Vec<(usize, usize)> {
+        let mut released = false;
+        let mut releases = Vec::new();
+        let mut normalized = Vec::with_capacity(self.leaves.len());
+        let mut cursor = 0usize;
+        for (index, leaf) in self.leaves.drain(..).enumerate() {
+            let detect_len = leaf.detect_len();
+            match leaf {
+                ComposerLeaf::Command(chip) if index != 0 => {
+                    released = true;
+                    let text = chip.text_content();
+                    releases.push((cursor, utf16_len(&text).saturating_sub(detect_len)));
+                    normalized.push(ComposerLeaf::Text {
+                        key: format!("{}.released", chip.key),
+                        text,
+                    });
+                }
+                _ => normalized.push(leaf),
+            }
+            cursor += detect_len;
+        }
+        self.leaves = normalized;
+        if released {
+            self.merge_adjacent_text();
+        }
+        releases
     }
 
     fn selection_range(&self) -> (usize, usize) {
@@ -802,6 +853,51 @@ mod tests {
             document.project(ids()).detect_text,
             format!("ask @{ATOMIC_CHAR}")
         );
+    }
+
+    #[test]
+    fn displaced_command_releases_to_plain_token_text() {
+        let command = ComposerLeaf::Command(CommandChipNodeData {
+            key: "cmd".into(),
+            name: "goal".into(),
+            token: "/goal ".into(),
+        });
+        let mut document = NativeComposerDocument::new();
+        assert!(document.replace_detect_span_with_leaves(0, 0, vec![command]));
+        assert!(document.replace_detect_span_with_text(1, 1, " "));
+        assert!(document.project(ids()).command.is_some());
+        assert!(document.replace_detect_span_with_text(0, 0, "x"));
+        let projection = document.project(ids());
+        assert_eq!(projection.detect_text, "x/goal ");
+        assert_eq!(projection.clipboard_text, "x/goal ");
+        assert!(projection.command.is_none());
+        assert_eq!(projection.caret, Some(1));
+        assert!(
+            document
+                .leaves()
+                .iter()
+                .all(|leaf| !matches!(leaf, ComposerLeaf::Command(_)))
+        );
+    }
+
+    #[test]
+    fn inline_command_release_moves_terminal_caret_across_expanded_token() {
+        let mut document = NativeComposerDocument::new();
+        assert!(document.replace_detect_span_with_text(0, 0, "say "));
+        let command = ComposerLeaf::Command(CommandChipNodeData {
+            key: "cmd".into(),
+            name: "goal".into(),
+            token: "/goal ".into(),
+        });
+        let separator = ComposerLeaf::Text {
+            key: "sep".into(),
+            text: " ".into(),
+        };
+        assert!(document.replace_detect_span_with_leaves(4, 4, vec![command, separator]));
+        let projection = document.project(ids());
+        assert_eq!(projection.detect_text, "say /goal ");
+        assert!(projection.command.is_none());
+        assert_eq!(projection.caret, Some(10));
     }
 
     #[test]
