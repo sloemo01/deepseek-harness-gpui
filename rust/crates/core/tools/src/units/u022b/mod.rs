@@ -6,6 +6,7 @@
 
 pub mod batch;
 pub mod contracts;
+pub mod executor;
 pub mod pipeline;
 pub mod presentation;
 pub mod schema;
@@ -13,6 +14,11 @@ pub mod schema;
 pub use batch::{
     ToolBatchError, ToolBatchExecutionError, ToolBatchInput, ToolBatchLog, ToolBatchResult,
     ToolCallResult, execute_tool_batch,
+};
+
+pub use executor::{
+    TOOL_EXECUTOR_UNAVAILABLE, ToolExecutor, ToolExecutorUnavailableError, ToolModelInput,
+    ToolPromptSection, ToolPromptSectionText,
 };
 pub use contracts::{
     APPROVAL_CANCELLED, APPROVAL_ERROR_NAME, APPROVAL_REJECTED, APPROVAL_UNAVAILABLE,
