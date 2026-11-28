@@ -25,7 +25,7 @@ use dsh_ui_prelude::{
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
-        Timer, Transformation, Visibility, Window, prelude::*, px, radians, relative, svg,
+        Timer, Transformation, Window, prelude::*, px, radians, relative, svg,
     },
     icon,
 };
@@ -41,6 +41,10 @@ use crate::units::u163a::tree::{
     ArchivedFilter, FLAT_SESSION_ORDER_KEY, GroupNode, SessionNode, SessionOrderBy,
     SessionRowState, TreeView, UNGROUPED_KEY, derive_flat, derive_groups, derive_search_results,
     session_search_index,
+};
+use crate::units::u163b::contract::{
+    ContextMenuButtonTarget, WorkspaceActionKind, WorkspaceActionRequest,
+    WorkspaceContextMenuTarget,
 };
 use crate::units::u163c::menus::{SessionMenuAction, SessionMenuContext, resolve_session_menu};
 use crate::units::u165c::browser_state::BrowserChrome;
@@ -195,6 +199,9 @@ pub enum WorkspaceBrowserEvent {
         session_id: SessionId,
         current_title: String,
     },
+    /// Open the workspace rename/delete dialog requested by that row's
+    /// context-menu contribution.
+    RequestWorkspaceAction(WorkspaceActionRequest),
     SetGroupBy(SessionGroupBy),
     SetOrderBy(SessionOrderBy),
     SetArchivedFilter(ArchivedFilter),
@@ -220,6 +227,16 @@ struct PendingWorkspaceDrag {
     origin_y: f32,
 }
 
+/// Row target construction in `Rows.tsx`; ungrouped rows and rows without a
+/// backing path have no Workspace menu target.
+fn workspace_context_menu_target(group: &GroupNode) -> Option<WorkspaceContextMenuTarget> {
+    Some(WorkspaceContextMenuTarget {
+        workspace_id: group.workspace_id.clone()?,
+        path: group.cwd.clone()?,
+        display_title: group.label.clone(),
+    })
+}
+
 /// The native browsing region. Data snapshots are immutable inputs; every
 /// mutation leaves as an intent event.
 pub struct WorkspaceBrowser {
@@ -234,6 +251,7 @@ pub struct WorkspaceBrowser {
     scroll: ScrollHandle,
     menu_open: bool,
     session_menu: Option<String>,
+    workspace_menu: Option<WorkspaceId>,
     drag: Option<DragState>,
     pending_drag: Option<PendingDrag>,
     workspace_drag: Option<WorkspaceDragState>,
@@ -246,6 +264,7 @@ pub struct WorkspaceBrowser {
     rename_armed: Option<SessionId>,
     window_active: bool,
     access: WorkspaceAccessResolvers,
+    session_focus: HashMap<SessionId, FocusHandle>,
     hover_target: Option<HoverTarget>,
     hover_open: bool,
     hover_warm: bool,
@@ -300,6 +319,7 @@ impl WorkspaceBrowser {
             scroll: ScrollHandle::new(),
             menu_open: false,
             session_menu: None,
+            workspace_menu: None,
             drag: None,
             pending_drag: None,
             workspace_drag: None,
@@ -312,6 +332,7 @@ impl WorkspaceBrowser {
             rename_armed: None,
             window_active: true,
             access: WorkspaceAccessResolvers::default(),
+            session_focus: HashMap::new(),
             hover_target: None,
             hover_open: false,
             hover_warm: false,
@@ -405,13 +426,25 @@ impl WorkspaceBrowser {
     }
 
     fn hover_disabled(&self) -> bool {
-        self.session_menu.is_some() || self.drag.is_some() || self.workspace_drag.is_some()
+        self.session_menu.is_some()
+            || self.workspace_menu.is_some()
+            || self.drag.is_some()
+            || self.workspace_drag.is_some()
     }
 
     /// Publish fresh controller/derived snapshots.
     pub fn replace_snapshot(&mut self, snapshot: BrowserSnapshot, cx: &mut Context<Self>) {
+        let live: HashSet<SessionId> = snapshot.list.by_id.keys().cloned().collect();
+        self.session_focus.retain(|id, _| live.contains(id));
         self.snapshot = snapshot;
         cx.notify();
+    }
+
+    fn focus_for_session(&mut self, session_id: &SessionId, cx: &mut Context<Self>) -> FocusHandle {
+        self.session_focus
+            .entry(session_id.clone())
+            .or_insert_with(|| cx.focus_handle().tab_index(0).tab_stop(true))
+            .clone()
     }
 
     /// Host content-search reply for an in-flight query.
@@ -1327,6 +1360,7 @@ impl WorkspaceBrowser {
         let menu_open = self.session_menu.as_deref() == Some(node.id.as_str());
         let keyboard_modality = matches!(InputModality::current(cx), InputModality::Keyboard);
         let id = node.id.clone();
+        let row_focus = self.focus_for_session(&node.id, cx);
         let title = if node.title.is_empty() {
             if node.blank {
                 copy.t("session.new")
@@ -1364,7 +1398,7 @@ impl WorkspaceBrowser {
                 p.alias_label_primary
             })
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-            .tab_index(0)
+            .track_focus(&row_focus)
             .focus_ring(cx);
         let session_hover_target = HoverTarget::Session(node.id.clone());
         let session_hover_leave = session_hover_target.clone();
@@ -1441,6 +1475,7 @@ impl WorkspaceBrowser {
             // time, then the non-interactive pinned marker. Hover/menu swaps the
             // whole strip for the row-action strip exactly as Rows.module.css does.
             let mut resting = div()
+                .track_focus(&row_focus)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -1477,6 +1512,7 @@ impl WorkspaceBrowser {
             row = row.child(resting);
 
             let mut actions = div()
+                .track_focus(&row_focus)
                 .id(SharedString::from(format!("session-actions:{}", node.id)))
                 .flex()
                 .flex_none()
@@ -1485,16 +1521,21 @@ impl WorkspaceBrowser {
                 .ml(px(1.0))
                 .when(!menu_open, |actions| {
                     actions.hidden().group_hover(row_group, |mut style| {
-                        style.visibility = Some(Visibility::Visible);
+                        style.display = Some(gpui::Display::Flex);
                         style
                     })
                 })
                 .when(keyboard_modality, |actions| {
                     actions.in_focus(|mut style| {
-                        style.visibility = Some(Visibility::Visible);
+                        style.display = Some(gpui::Display::Flex);
                         style
                     })
                 })
+                .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
+                    if plain_activation_key(event) {
+                        cx.stop_propagation();
+                    }
+                }))
                 .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()));
 
             // The shared context-menu trigger is the leading row action. In this
@@ -1507,6 +1548,7 @@ impl WorkspaceBrowser {
                         "session-menu-button:{}",
                         node.id
                     )))
+                    .tab_index(0)
                     .flex()
                     .flex_none()
                     .items_center()
@@ -1553,6 +1595,7 @@ impl WorkspaceBrowser {
                 actions = actions.child(
                     div()
                         .id(SharedString::from(format!("archive:{}", node.id)))
+                        .tab_index(0)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -1608,6 +1651,7 @@ impl WorkspaceBrowser {
                 actions = actions.child(
                     div()
                         .id(SharedString::from(format!("pin:{}", node.id)))
+                        .tab_index(0)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -1656,16 +1700,6 @@ impl WorkspaceBrowser {
             }
             this.guarded_open(&id, cx);
         }));
-        // Reveal: scroll into view once when this row is the reveal target.
-        if reveal == Some(&node.id) {
-            let reveal_id = node.id.clone();
-            row = row.on_mouse_move(cx.listener(move |this, _, _, _cx| {
-                // Painted rows of the reveal target acknowledge once; the cheap
-                // mouse-move hook doubles as the post-mount signal because a
-                // revealed row is always painted under the pointer flow.
-                this.chrome.acknowledge_reveal(&reveal_id);
-            }));
-        }
         // Context menu: secondary click opens the structured Session menu
         // for this row; entries dispatch as plain intents.
         if !node.blank {
@@ -1859,6 +1893,8 @@ impl WorkspaceBrowser {
                 .flex_col()
                 .relative()
                 .mt(px(if depth == 0 { 4.0 } else { ROW_GAP }));
+        let mut direct_child_count = 0usize;
+        let mut reveal_child_index = None;
         // Workspace header row.
         section = section.child(self.render_workspace_row(
             group,
@@ -1867,6 +1903,7 @@ impl WorkspaceBrowser {
             current_ancestors.contains(&group.key),
             cx,
         ));
+        direct_child_count += 1;
         // Workspace insertion zones across the whole section (header +
         // descendants + sessions), matching the web drop target.
         if let Some(active) = self.workspace_drag.clone() {
@@ -1880,11 +1917,9 @@ impl WorkspaceBrowser {
                     .as_ref()
                     .filter(|over| over.id == workspace_id)
                     .map(|over| over.half);
-                section = section.children(self.drop_zones(
-                    marker,
-                    DropZoneTarget::Workspace { workspace_id },
-                    cx,
-                ));
+                let zones = self.drop_zones(marker, DropZoneTarget::Workspace { workspace_id }, cx);
+                direct_child_count += zones.len();
+                section = section.children(zones);
             }
         }
         if group.expanded {
@@ -1909,16 +1944,23 @@ impl WorkspaceBrowser {
                     ));
                 }
                 section = section.child(children_frame);
+                direct_child_count += 1;
             }
             for node in &visible.rows {
+                let row_reveal =
+                    reveal.filter(|id| reveal_group == Some(group.key.as_str()) && *id == &node.id);
+                if row_reveal.is_some() {
+                    reveal_child_index = Some(direct_child_count);
+                }
                 section = section.child(self.render_session_row(
                     node,
                     depth + 1,
                     current,
-                    reveal.filter(|id| reveal_group == Some(group.key.as_str()) && *id == &node.id),
+                    row_reveal,
                     &group.key,
                     cx,
                 ));
+                direct_child_count += 1;
             }
             if collapsed.hidden_count > 0 {
                 let label = if sessions_expanded {
@@ -1960,6 +2002,26 @@ impl WorkspaceBrowser {
                         }))
                         .child(label),
                 );
+            }
+        }
+        if let Some(index) = reveal_child_index {
+            if let Some(reveal_id) = reveal.filter(|id| reveal_group == Some(group.key.as_str())) {
+                let weak = cx.weak_entity();
+                let scroll = self.scroll.clone();
+                let reveal_id = reveal_id.clone();
+                section = section.on_children_prepainted(move |bounds, window, cx| {
+                    let Some(child_bounds) = bounds.get(index).copied() else {
+                        return;
+                    };
+                    scroll_child_nearest(&scroll, child_bounds);
+                    let weak = weak.clone();
+                    let reveal_id = reveal_id.clone();
+                    window.defer(cx, move |_, cx| {
+                        let _ = weak.update(cx, |this, _cx| {
+                            this.chrome.acknowledge_reveal(&reveal_id);
+                        });
+                    });
+                });
             }
         }
         let _ = p;
@@ -2059,7 +2121,7 @@ impl WorkspaceBrowser {
                         .hidden()
                         .text_color(p.alias_label_caption)
                         .group_hover(row_group, |mut style| {
-                            style.visibility = Some(Visibility::Visible);
+                            style.display = Some(gpui::Display::Flex);
                             style
                         })
                         .child(
@@ -2072,7 +2134,7 @@ impl WorkspaceBrowser {
                         ),
                 ),
         );
-        row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
+        row = row.child(dsh_ui_prelude::components::truncated(title.clone()).flex_1());
         // Workspace drag start.
         if let Some(workspace_id) = group.workspace_id.clone() {
             if group.created_at.is_some() {
@@ -2087,6 +2149,18 @@ impl WorkspaceBrowser {
                         this.hover_leave(&workspace_hover_leave, cx);
                     }
                 }));
+            }
+            let menu_target = workspace_context_menu_target(group);
+            if menu_target.is_some() {
+                let menu_workspace = workspace_id.clone();
+                row = row.on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, _, _, cx| {
+                        this.workspace_menu = Some(menu_workspace.clone());
+                        cx.stop_propagation();
+                        cx.notify();
+                    }),
+                );
             }
             let can_reorder = self
                 .access
@@ -2113,25 +2187,76 @@ impl WorkspaceBrowser {
                     }),
                 );
             }
-            // Row actions are hover-owned; the workspace context-menu trigger is
-            // a shell factory seat, while New Session is the workspace row's own
-            // access-gated action in the oracle.
+            // Row actions are hover-owned. The built-in fallback carries the
+            // exact target/factory request data a shared `contextMenu.button`
+            // would receive; shells can replace this native presentation at
+            // their composition seam without changing row ownership.
             let wid = group.workspace_id.clone().unwrap_or_default();
             let new_label = self.copy.t("actions.newSession");
-            let actions = div()
+            let menu_open = self.workspace_menu.as_ref() == Some(&wid);
+            let mut actions = div()
                 .flex_none()
                 .h(px(20.0))
                 .flex()
                 .items_center()
                 .gap(px(12.0))
-                .hidden()
-                .group_hover(row_group, |mut style| {
-                    style.visibility = Some(Visibility::Visible);
-                    style
+                .when(!menu_open, |actions| {
+                    actions.hidden().group_hover(row_group, |mut style| {
+                        style.display = Some(gpui::Display::Flex);
+                        style
+                    })
                 })
-                .child(
+                .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
+                    if plain_activation_key(event) {
+                        cx.stop_propagation();
+                    }
+                }));
+            if let Some(target) = menu_target.clone() {
+                let menu_workspace = wid.clone();
+                let aria = self.copy.t_with(
+                    "actions.workspace.aria",
+                    &[("name", target.display_title.as_str())],
+                );
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!(
+                            "workspace-menu-button:{}",
+                            group.key
+                        )))
+                        .tab_index(0)
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .tooltip(Self::tooltip_text(aria))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.workspace_menu =
+                                if this.workspace_menu.as_ref() == Some(&menu_workspace) {
+                                    None
+                                } else {
+                                    Some(menu_workspace.clone())
+                                };
+                            cx.notify();
+                        }))
+                        .child(icon("ellipsis-outline").size(14.0)),
+                );
+            }
+            if can_create {
+                actions = actions.child(
                     div()
                         .id(SharedString::from(format!("new-in:{}", group.key)))
+                        .tab_index(0)
                         .flex()
                         .flex_none()
                         .items_center()
@@ -2157,8 +2282,13 @@ impl WorkspaceBrowser {
                         }))
                         .child(icon("new-chat-outline").size(14.0)),
                 );
-            if can_create {
+            }
+            if menu_target.is_some() || can_create {
                 row = row.child(actions);
+            }
+            if menu_open {
+                row = row.bg(p.alias_interactive_bg_hover);
+                row = row.child(self.render_workspace_menu(group, cx));
             }
         }
         if self.hover_open
@@ -2176,6 +2306,141 @@ impl WorkspaceBrowser {
         }
         let _ = tree;
         row.into_any_element()
+    }
+
+    /// Workspace context menu fallback with the oracle's contribution ordering:
+    /// rename at order 100, delete at order 300 with a separator and danger
+    /// styling. Shells with the shared context-menu factory consume
+    /// [`ContextMenuButtonRequest`] instead of this native fallback.
+    fn render_workspace_menu(&self, group: &GroupNode, cx: &mut Context<Self>) -> AnyElement {
+        let p = cx.theme().palette;
+        let copy = self.copy;
+        let Some(target) = workspace_context_menu_target(group) else {
+            return div().into_any_element();
+        };
+        let workspace_id = target.workspace_id.clone();
+        let stored_title = self
+            .snapshot
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.workspace_id == target.workspace_id)
+            .map_or_else(
+                || target.display_title.clone(),
+                |workspace| workspace.title.clone(),
+            );
+        let can_rename = self
+            .access
+            .workspace_allowed(workspace_id.as_str(), "workspace/rename");
+        let can_delete = self
+            .access
+            .workspace_allowed(workspace_id.as_str(), "workspace/delete");
+        let mut list = div()
+            .id(SharedString::from(format!(
+                "workspace-menu:{}",
+                target.workspace_id
+            )))
+            .flex()
+            .flex_col()
+            .min_w(px(180.0))
+            .py(px(4.0))
+            .rounded(px(radius::MD))
+            .bg(p.alias_bg_layer_2)
+            .border(px(0.5))
+            .border_color(p.alias_border_l3)
+            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+            );
+        let entries = [
+            (
+                "rename",
+                copy.t("rename"),
+                "edit-outline",
+                WorkspaceActionKind::Rename,
+                can_rename,
+                false,
+                false,
+            ),
+            (
+                "delete",
+                copy.t("delete.workspace"),
+                "trash-outline",
+                WorkspaceActionKind::Delete,
+                can_delete,
+                true,
+                true,
+            ),
+        ];
+        for (id, label, glyph, action, enabled, separator_before, danger) in entries {
+            if !enabled {
+                continue;
+            }
+            if separator_before {
+                list = list.child(
+                    div()
+                        .h(px(1.0))
+                        .mx(px(8.0))
+                        .my(px(4.0))
+                        .bg(p.alias_border_l3),
+                );
+            }
+            let target = target.clone();
+            let stored_title = stored_title.clone();
+            let hover = p.alias_interactive_bg_hover;
+            list = list.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "workspace-menu-{}-{}",
+                        target.workspace_id, id
+                    )))
+                    .tab_index(0)
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .h(px(28.0))
+                    .px(px(12.0))
+                    .cursor_pointer()
+                    .text_size(px(13.0))
+                    .line_height(px(18.0))
+                    .text_color(if danger {
+                        p.alias_state_error_primary
+                    } else {
+                        p.alias_label_primary
+                    })
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.workspace_menu = None;
+                        cx.emit(WorkspaceBrowserEvent::RequestWorkspaceAction(
+                            WorkspaceActionRequest {
+                                action,
+                                workspace_id: target.workspace_id.clone(),
+                                display_title: target.display_title.clone(),
+                                stored_title: stored_title.clone(),
+                            },
+                        ));
+                        cx.notify();
+                    }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(16.0))
+                            .child(icon(glyph).size(14.0).color(if danger {
+                                p.alias_state_error_primary
+                            } else {
+                                p.alias_label_secondary
+                            })),
+                    )
+                    .child(div().flex_1().min_w_0().child(label)),
+            );
+        }
+        gpui::deferred(
+            gpui::anchored()
+                .offset(gpui::point(px(0.0), px(16.0)))
+                .child(list),
+        )
+        .into_any_element()
     }
 
     /// The structured Session context menu of `session-actions/context-menus.tsx`,
@@ -2454,18 +2719,43 @@ impl WorkspaceBrowser {
         let current = self.current_session();
         let reveal = self.chrome.reveal_session_id().cloned();
         let mut list = div().flex().flex_col().flex_1().min_h_0().pb(px(16.0));
+        let mut direct_child_count = 0usize;
+        let mut reveal_child_index = None;
         if rows.is_empty() {
             list = list.child(self.render_empty_state(cx));
+            direct_child_count += 1;
         }
         for node in rows {
+            let row_reveal = reveal.as_ref().filter(|id| **id == node.id);
+            if row_reveal.is_some() {
+                reveal_child_index = Some(direct_child_count);
+            }
             list = list.child(self.render_session_row(
                 &node,
                 0,
                 current.as_ref(),
-                reveal.as_ref().filter(|id| **id == node.id),
+                row_reveal,
                 FLAT_SESSION_ORDER_KEY,
                 cx,
             ));
+            direct_child_count += 1;
+        }
+        if let (Some(index), Some(reveal_id)) = (reveal_child_index, reveal) {
+            let weak = cx.weak_entity();
+            let scroll = self.scroll.clone();
+            list = list.on_children_prepainted(move |bounds, window, cx| {
+                let Some(child_bounds) = bounds.get(index).copied() else {
+                    return;
+                };
+                scroll_child_nearest(&scroll, child_bounds);
+                let weak = weak.clone();
+                let reveal_id = reveal_id.clone();
+                window.defer(cx, move |_, cx| {
+                    let _ = weak.update(cx, |this, _cx| {
+                        this.chrome.acknowledge_reveal(&reveal_id);
+                    });
+                });
+            });
         }
         list.into_any_element()
     }
@@ -2623,7 +2913,7 @@ impl WorkspaceBrowser {
                     .flex_none()
                     .hidden()
                     .group_hover(row_group, |mut style| {
-                        style.visibility = Some(Visibility::Visible);
+                        style.display = Some(gpui::Display::Flex);
                         style
                     })
                     .child(
@@ -2771,6 +3061,33 @@ fn created_text(created_at: i64, copy: WorkspaceCopy) -> SharedString {
         .to_string();
     let time = format!("{date} {}", date_time.format("%H:%M"));
     copy.t_with("hover.created", &[("time", time.as_str())])
+}
+
+/// Enter/Space without modifiers is GPUI's keyboard-click activation pair.
+/// Row-action strips consume the keydown bubble so the row-level open gesture
+/// observes the same `event.target === event.currentTarget` guard as Rows.tsx;
+/// the focused button's GPUI keyup click still performs its own action.
+fn plain_activation_key(event: &gpui::KeyDownEvent) -> bool {
+    !event.is_held
+        && !event.keystroke.modifiers.modified()
+        && matches!(event.keystroke.key.as_str(), "enter" | "space")
+}
+
+/// Scroll one measured child the minimum amount needed for full visibility,
+/// the native equivalent of `scrollIntoView({ block: 'nearest' })` and GPUI's
+/// own first-visible scroll strategy.
+fn scroll_child_nearest(scroll: &ScrollHandle, child: gpui::Bounds<gpui::Pixels>) {
+    let viewport = scroll.bounds();
+    let offset = scroll.offset();
+    let mut y = offset.y;
+    if child.top() + y < viewport.top() {
+        y = viewport.top() - child.top();
+    } else if child.bottom() + y > viewport.bottom() {
+        y = viewport.bottom() - child.bottom();
+    }
+    if y != offset.y {
+        scroll.set_offset(gpui::point(offset.x, y));
+    }
 }
 
 #[derive(Clone)]
@@ -3214,7 +3531,7 @@ impl Render for WorkspaceBrowser {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    if this.session_menu.take().is_some() {
+                    if this.session_menu.take().is_some() || this.workspace_menu.take().is_some() {
                         cx.notify();
                     }
                 }),
@@ -3222,7 +3539,7 @@ impl Render for WorkspaceBrowser {
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, _, _, cx| {
-                    if this.session_menu.take().is_some() {
+                    if this.session_menu.take().is_some() || this.workspace_menu.take().is_some() {
                         cx.notify();
                     }
                 }),
@@ -3253,6 +3570,13 @@ impl Render for WorkspaceBrowser {
             // width-constrained by the sidebar seat, so no horizontal overflow
             // is produced by the row chrome itself.
             .id("workspace-list-area")
+            // WorkspaceBrowser.module.css expanded list geometry:
+            // margin-left -4, margin-right calc(2px - 8px inline padding),
+            // padding-left 4, padding-right calc(8px - 5px scrollbar - 2px).
+            .ml(px(-4.0))
+            .mr(px(-6.0))
+            .pl(px(4.0))
+            .pr(px(1.0))
             .overflow_y_scroll()
             .on_mouse_down(
                 MouseButton::Left,

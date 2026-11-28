@@ -333,6 +333,35 @@ impl SessionMembership {
     }
 }
 
+/// The exact `ContextMenuTargetMap.workspace` payload declared by the oracle:
+/// the registered Workspace id, canonical row path, and display title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkspaceContextMenuTarget {
+    pub workspace_id: WorkspaceId,
+    pub path: String,
+    pub display_title: String,
+}
+
+/// The shared `contextMenu.button` factory invocation target. GPUI shells that
+/// provide the shared menu overlay consume this target rather than a crate's
+/// built-in fallback menu.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ContextMenuButtonTarget {
+    Session {
+        session_id: SessionId,
+        display_title: String,
+    },
+    Workspace(WorkspaceContextMenuTarget),
+}
+
+/// Factory request passed to `contextMenu.button` for a row's leading menu
+/// action. `label` is the localized aria label of the button occurrence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ContextMenuButtonRequest {
+    pub target: ContextMenuButtonTarget,
+    pub label: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

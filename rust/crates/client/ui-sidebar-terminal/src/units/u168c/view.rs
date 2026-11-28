@@ -351,7 +351,17 @@ impl Render for TerminalBodyView {
                 row = row.child(
                     Self::button(
                         "terminal-reconnect",
-                        terminal_copy(cx, "reconnect", &[]),
+                        terminal_copy(
+                            cx,
+                            if state.phase == super::model::TerminalPhase::Failed
+                                && state.process_state.is_none()
+                            {
+                                "retry"
+                            } else {
+                                "reconnect"
+                            },
+                            &[],
+                        ),
                         false,
                         cx,
                     )
@@ -416,11 +426,15 @@ impl Render for TerminalBodyView {
                         .collect::<Vec<_>>()
                 }),
         );
-        let error = state.error.clone().or_else(|| {
-            state
-                .issue
-                .map(|issue| terminal_copy(cx, issue.locale_key(), &[]).to_string())
-        });
+        // Oracle precedence: disconnected suppresses detail, otherwise the
+        // localized terminal issue wins over both direct and process errors.
+        let error = if state.phase == super::model::TerminalPhase::Disconnected {
+            None
+        } else if let Some(issue) = state.issue {
+            Some(terminal_copy(cx, issue.locale_key(), &[]).to_string())
+        } else {
+            state.error.clone()
+        };
         if let Some(error) = error {
             root = root.child(
                 div()
