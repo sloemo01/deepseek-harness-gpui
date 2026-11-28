@@ -5073,6 +5073,7 @@ dependencies = [
  "async-stream",
  "async-trait",
  "base64 0.22.1",
+ "bytes",
  "dsh-cordis",
  "dsh-credentials-authorization",
  "dsh-credentials-credentials",
