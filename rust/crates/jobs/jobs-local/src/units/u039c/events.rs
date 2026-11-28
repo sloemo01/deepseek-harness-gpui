@@ -2,22 +2,22 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use super::types::SessionId;
 
 use super::types::{JobEvent, JobEventFilter};
 
-/// An opaque, identity-compared scope key. This mirrors the core scope lane's
-/// routing primitive while keeping this independently owned unit compilable.
+/// An opaque, identity-compared scope key. Internally minted keys use the
+/// core scope package's process-wide allocator so they cannot collide with
+/// externally adopted agent or preset identities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ScopeKey(u64);
 
 impl ScopeKey {
     pub fn new() -> Self {
-        static NEXT_SCOPE_KEY: AtomicU64 = AtomicU64::new(1);
-        Self(NEXT_SCOPE_KEY.fetch_add(1, Ordering::Relaxed))
+        Self(dsh_core_scope::units::u041a::ScopeKey::new().id())
     }
 
     /// Adopt an externally allocated scope identity. This is the composition
@@ -38,11 +38,32 @@ impl Default for ScopeKey {
     }
 }
 
+/// Resolves the current semantic parent of a dynamically bound scope. The
+/// resolver is read on every chain walk, matching a rebindable oracle scope
+/// link rather than snapshotting the parent at registration time. It must
+/// preserve the graph's acyclicity invariant.
+pub type ScopeParentResolver = Arc<dyn Fn() -> Option<ScopeKey> + Send + Sync>;
+
+#[derive(Clone)]
+enum ScopeParent {
+    Fixed(ScopeKey),
+    Dynamic(ScopeParentResolver),
+}
+
+impl std::fmt::Debug for ScopeParent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Fixed(parent) => f.debug_tuple("Fixed").field(parent).finish(),
+            Self::Dynamic(_) => f.write_str("Dynamic"),
+        }
+    }
+}
+
 /// Owned scope-parent graph. The chain is nearest-first internally and is
 /// reversed by registry reads that need farthest-ancestor-first ordering.
 #[derive(Debug, Default, Clone)]
 pub struct ScopeGraph {
-    parents: Arc<Mutex<HashMap<ScopeKey, ScopeKey>>>,
+    parents: Arc<Mutex<HashMap<ScopeKey, ScopeParent>>>,
 }
 
 impl ScopeGraph {
@@ -50,11 +71,32 @@ impl ScopeGraph {
         Self::default()
     }
 
+    fn resolve(parent: &ScopeParent) -> Option<ScopeKey> {
+        match parent {
+            ScopeParent::Fixed(parent) => Some(*parent),
+            ScopeParent::Dynamic(resolve) => resolve(),
+        }
+    }
+
+    fn linked_parent(&self, key: ScopeKey) -> Option<ScopeKey> {
+        let parent = self
+            .parents
+            .lock()
+            .expect("scope graph lock poisoned")
+            .get(&key)
+            .cloned()?;
+        Self::resolve(&parent)
+    }
+
     /// Bind `parent` as `key`'s enclosing scope. Rebinding or cycles are
     /// rejected loudly because either would corrupt routing.
     pub fn bind_scope_parent(&self, key: ScopeKey, parent: ScopeKey) -> Result<(), String> {
-        let mut parents = self.parents.lock().expect("scope graph lock poisoned");
-        if parents.contains_key(&key) {
+        if self
+            .parents
+            .lock()
+            .expect("scope graph lock poisoned")
+            .contains_key(&key)
+        {
             return Err(
                 "dsh-scope: scope key is already bound to a parent; re-linking requires the binding returned by the original bind"
                     .to_owned(),
@@ -65,43 +107,72 @@ impl ScopeGraph {
             if current == key {
                 return Err("dsh-scope: scope parent link would form a cycle".to_owned());
             }
-            cursor = parents.get(&current).copied();
+            cursor = self.linked_parent(current);
         }
-        parents.insert(key, parent);
+        self.parents
+            .lock()
+            .expect("scope graph lock poisoned")
+            .insert(key, ScopeParent::Fixed(parent));
         Ok(())
+    }
+
+    /// Bind a resolver as `key`'s current enclosing scope. Unlike a fixed
+    /// rebind, every chain read asks the resolver again, so semantic
+    /// recomposition is reflected in routing without copying registry state.
+    pub fn bind_dynamic_scope_parent(
+        &self,
+        key: ScopeKey,
+        resolve: ScopeParentResolver,
+    ) -> Result<(), String> {
+        let mut parents = self.parents.lock().expect("scope graph lock poisoned");
+        if parents.contains_key(&key) {
+            return Err(
+                "dsh-scope: scope key is already bound to a parent; re-linking requires the binding returned by the original bind"
+                    .to_owned(),
+            );
+        }
+        parents.insert(key, ScopeParent::Dynamic(resolve));
+        Ok(())
+    }
+
+    /// Remove one scope-parent link at owner teardown. Dynamic scope keys are
+    /// identity-unique, so removal cannot affect a later owner of the same key.
+    pub fn unbind_scope_parent(&self, key: ScopeKey) -> bool {
+        self.parents
+            .lock()
+            .expect("scope graph lock poisoned")
+            .remove(&key)
+            .is_some()
     }
 
     /// Re-link an already bound key after cycle checking. This is the binding
     /// operation the core scope package exposes through its privileged handle.
     pub fn rebind_scope_parent(&self, key: ScopeKey, parent: ScopeKey) -> Result<(), String> {
-        let mut parents = self.parents.lock().expect("scope graph lock poisoned");
         let mut cursor = Some(parent);
         while let Some(current) = cursor {
             if current == key {
                 return Err("dsh-scope: scope parent link would form a cycle".to_owned());
             }
-            cursor = parents.get(&current).copied();
+            cursor = self.linked_parent(current);
         }
-        parents.insert(key, parent);
+        self.parents
+            .lock()
+            .expect("scope graph lock poisoned")
+            .insert(key, ScopeParent::Fixed(parent));
         Ok(())
     }
 
     pub fn scope_parent_of(&self, key: ScopeKey) -> Option<ScopeKey> {
-        self.parents
-            .lock()
-            .expect("scope graph lock poisoned")
-            .get(&key)
-            .copied()
+        self.linked_parent(key)
     }
 
     /// Nearest-first chain `[key, parent, grandparent, ...]`.
     pub fn scope_chain_of(&self, scope: Option<ScopeKey>) -> Vec<ScopeKey> {
-        let parents = self.parents.lock().expect("scope graph lock poisoned");
         let mut chain = Vec::new();
         let mut cursor = scope;
         while let Some(current) = cursor {
             chain.push(current);
-            cursor = parents.get(&current).copied();
+            cursor = self.linked_parent(current);
         }
         chain
     }
