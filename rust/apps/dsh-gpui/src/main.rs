@@ -16,6 +16,7 @@ use std::time::Duration;
 use dsh_api_session_controller::units::u003::{
     self as api, BeginSubmissionInput, ClientSessions, PromptMode, SessionReference, SessionTarget,
 };
+use dsh_api_session_controller::units::u010b::select_session_directory;
 use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
 use dsh_api_terminal_controller::units::u004b::types::{
     TerminalParty as HostTerminalParty, TerminalProcessState as HostTerminalProcessState,
@@ -3178,29 +3179,34 @@ impl HarnessShell {
             self.workspace_snapshot = browser_snapshot;
             self.publish_workspace_snapshot(cx);
         }
-        if let Some(workspace_snapshot) = workspace_snapshot {
-            self.rebind_file_workspace(&workspace_snapshot, &list, active_session_id.as_ref());
-        }
+        self.rebind_file_workspace(&list, active_session_id.as_ref(), cx);
     }
 
+    /// Bind the file browser to the active Session's current directory. The
+    /// oracle uses the projected `workingDirectory` before the header cwd;
+    /// workspace ownership groups sessions, but it is not the file root.
     fn rebind_file_workspace(
         &mut self,
-        workspace_snapshot: &workspace_api::WorkspaceSnapshot,
         sessions: &api::SessionListState,
         active_session_id: Option<&api::SessionId>,
+        cx: &mut Context<Self>,
     ) {
-        let location = active_session_id.and_then(|session_id| {
-            workspace_location_for_session(workspace_snapshot, sessions, session_id)
-        });
-        let Some((workspace_id, path)) = location else {
+        let Some(session_id) = active_session_id else {
             return;
         };
-        let key = format!("workspace:{workspace_id}");
+        let Some(path) = select_session_directory(sessions, session_id) else {
+            return;
+        };
+        // Selection and preview state are Session-scoped even when two Sessions
+        // momentarily share a directory, and the root changes with the live
+        // working-directory projection. Both facts therefore belong to the key.
+        let key = format!("session:{}:{path}", session_id.as_str());
         if self.file_workspace_key.as_deref() == Some(key.as_str()) {
             return;
         }
         match WorkspaceBackend::for_root(&path) {
             Ok(backend) => {
+                let root_open_path = backend.root().display().to_string();
                 self.file_workspace_generation = self.file_workspace_generation.wrapping_add(1);
                 self.scan_generation = self.scan_generation.wrapping_add(1);
                 self.document_generation = self.document_generation.wrapping_add(1);
@@ -3210,11 +3216,22 @@ impl HarnessShell {
                 self.workspace_error = None;
                 self.base_entries.clear();
                 self.loaded_dirs.clear();
-                self.loaded_dirs.insert(String::new());
                 self.files_query.clear();
                 self.selected_file = None;
                 self.operation = None;
                 self.active_preview_id = None;
+                self.preview_tab = TextTabState::default();
+                self.preview_zoom = ZoomPreference::default();
+                *self.open_path_cell.borrow_mut() = Some(root_open_path);
+                self.files_navigator.update(cx, |view, cx| {
+                    view.controller.replace_entries(Vec::new());
+                    view.controller.clear_selection();
+                    view.controller.set_query("");
+                    cx.notify();
+                });
+                self.update_open_target(cx);
+                self.update_document_snapshot(cx);
+                self.refresh_workspace(cx);
             }
             Err(error) => {
                 self.workspace_error = Some(error);

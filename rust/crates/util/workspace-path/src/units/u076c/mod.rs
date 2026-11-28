@@ -70,8 +70,16 @@ pub fn abbreviate_home_path(path: &str, home: Option<&str>) -> String {
 }
 
 /// Read the final non-empty segment of a Workspace path for display.
+///
+/// Unlike [`path_parts_of`], a separator-only path has no final segment; the
+/// oracle's workspace labels display an empty title for filesystem roots.
 pub fn workspace_title_of(path: &str) -> String {
-    path_parts_of(path).name
+    let trimmed = path.trim_end_matches(['/', '\\']);
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let cut = trimmed.rfind(['/', '\\']).map_or(0, |index| index + 1);
+    trimmed[cut..].to_string()
 }
 
 /// Split a path for display into its directory prefix and final segment.
@@ -353,6 +361,7 @@ mod tests {
     fn display_parts_match_separator_behavior() {
         assert_eq!(workspace_title_of("/a/b/"), "b");
         assert_eq!(workspace_title_of("C:\\x\\y\\"), "y");
+        assert_eq!(workspace_title_of("/"), "");
         assert_eq!(
             path_parts_of("a/b.txt"),
             PathParts {

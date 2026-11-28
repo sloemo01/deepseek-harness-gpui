@@ -204,6 +204,9 @@ pub fn cut_page_text(
             if line_number >= offset {
                 if !lines.is_empty() {
                     bytes += 1;
+                    if bytes > max_bytes {
+                        return Err(WorkspaceFileError::too_large(path, max_bytes, offset, last));
+                    }
                 }
                 lines.push(std::mem::take(&mut current));
             }
@@ -222,17 +225,15 @@ pub fn cut_page_text(
             // EOF below finalizes the current line after the loop.
         }
     }
-    if line_number <= last
-        && (!current.is_empty() || input.is_empty() || input.ends_with('\n') == false)
-    {
-        if line_number >= offset {
-            if !lines.is_empty() {
-                bytes += 1;
+    if line_number <= last && !current.is_empty() && line_number >= offset {
+        if !lines.is_empty() {
+            bytes += 1;
+            if bytes > max_bytes {
+                return Err(WorkspaceFileError::too_large(path, max_bytes, offset, last));
             }
-            lines.push(current);
         }
+        lines.push(current);
     }
-    let _ = bytes;
     Ok((lines.join("\n"), lines.len() as u64, true))
 }
 
@@ -285,6 +286,31 @@ pub fn workspace_path_of(root_url: &str, target_url: &str) -> String {
             .unwrap_or(value)
             .trim_end_matches('/')
     }
+    fn hex(byte: u8) -> Option<u8> {
+        match byte {
+            b'0'..=b'9' => Some(byte - b'0'),
+            b'a'..=b'f' => Some(byte - b'a' + 10),
+            b'A'..=b'F' => Some(byte - b'A' + 10),
+            _ => None,
+        }
+    }
+    fn decode_uri_component(component: &str) -> String {
+        let bytes = component.as_bytes();
+        let mut out = Vec::with_capacity(bytes.len());
+        let mut index = 0;
+        while index < bytes.len() {
+            if bytes[index] == b'%' && index + 2 < bytes.len() {
+                if let (Some(high), Some(low)) = (hex(bytes[index + 1]), hex(bytes[index + 2])) {
+                    out.push(high * 16 + low);
+                    index += 3;
+                    continue;
+                }
+            }
+            out.push(bytes[index]);
+            index += 1;
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    }
     let root = strip(root_url);
     let target = strip(target_url);
     if target == root {
@@ -293,7 +319,10 @@ pub fn workspace_path_of(root_url: &str, target_url: &str) -> String {
     target
         .strip_prefix(&format!("{root}/"))
         .unwrap_or(target)
-        .replace('%', "%")
+        .split('/')
+        .map(decode_uri_component)
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// Resolve a workspace-relative path lexically and reject escape outside root.
@@ -485,5 +514,33 @@ mod tests {
     fn search_infers_directories_shallow_first() {
         let result = search_listed_files(vec!["src/deep/file.rs".into()], "src", &[], 10, 10);
         assert_eq!(result.matches[0].path, "src");
+    }
+
+    #[test]
+    fn empty_file_has_no_lines() {
+        let (text, lines, eof) = cut_page_text("", 1, 10, 100, "empty.txt").unwrap();
+        assert_eq!((text.as_str(), lines, eof), ("", 0, true));
+    }
+
+    #[test]
+    fn newlines_between_page_lines_count_against_cap() {
+        let input = format!("{}\n{}", "x".repeat(31), "y".repeat(32));
+        assert!(cut_page_text(&input, 1, 2, 64, "exact.txt").is_ok());
+        let error = cut_page_text(&input, 1, 2, 63, "exact.txt").unwrap_err();
+        assert_eq!(error.code, "workspace-file/too-large");
+    }
+
+    #[test]
+    fn trailing_empty_line_is_a_line() {
+        let (text, lines, eof) = cut_page_text("a\nb\n\n", 3, 10, 100, "three.txt").unwrap();
+        assert_eq!((text.as_str(), lines, eof), ("", 1, true));
+    }
+
+    #[test]
+    fn workspace_path_decodes_file_url_segments() {
+        assert_eq!(
+            workspace_path_of("file:///w", "file:///w/a%20dir/%E2%80%94%20file.txt",),
+            "a dir/— file.txt"
+        );
     }
 }

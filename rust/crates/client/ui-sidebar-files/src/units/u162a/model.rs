@@ -256,6 +256,13 @@ pub fn tree_rows(
 ) -> Vec<TreeRow> {
     let mut by_parent: BTreeMap<String, Vec<&WorkspaceEntry>> = BTreeMap::new();
     for entry in entries {
+        // The oracle's eye is closed by default: dot entries stay loaded in
+        // the Host-backed levels but are not drawn in the ordinary tree or in
+        // search results until the reader opts in. The GPUI face has no eye
+        // preference yet, so its row projection applies the default here.
+        if entry.name.starts_with('.') {
+            continue;
+        }
         let parent = entry
             .path
             .rsplit_once('/')
@@ -274,10 +281,11 @@ pub fn tree_rows(
     let roots: Vec<_> = entries
         .iter()
         .filter(|entry| {
-            entry
-                .path
-                .rsplit_once('/')
-                .is_none_or(|(parent, _)| parent.is_empty())
+            !entry.name.starts_with('.')
+                && entry
+                    .path
+                    .rsplit_once('/')
+                    .is_none_or(|(parent, _)| parent.is_empty())
         })
         .collect();
     let mut out = Vec::new();
@@ -442,5 +450,28 @@ mod tests {
         assert!(wide.side_by_side);
         assert_eq!(wide.preview_width, 620.0);
         assert!(!navigator_geometry(300.0, 260.0).side_by_side);
+    }
+
+    #[test]
+    fn hidden_entries_are_not_projected_by_default() {
+        let entries = vec![
+            WorkspaceEntry {
+                path: ".env".into(),
+                name: ".env".into(),
+                kind: EntryKind::File,
+            },
+            WorkspaceEntry {
+                path: "src".into(),
+                name: "src".into(),
+                kind: EntryKind::Directory,
+            },
+        ];
+        let rows = tree_rows(&entries, &BTreeSet::new(), None);
+        assert_eq!(
+            rows.iter()
+                .map(|row| row.entry.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["src"]
+        );
     }
 }
