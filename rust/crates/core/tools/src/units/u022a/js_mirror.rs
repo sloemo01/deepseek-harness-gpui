@@ -355,6 +355,7 @@ mod tests {
             // The worker installs its capture projection when the scope
             // service names include `tools`/`systemPrompt`; presence on the
             // native context is what the inject gate consumes.
+            ctx.provide("loader", Arc::new(0_u8))?;
             ctx.provide("tools", Arc::new(0_u8))?;
             ctx.provide("systemPrompt", Arc::new(0_u8))?;
             // Composition fixture: the oracle composition mounts
@@ -362,6 +363,37 @@ mod tests {
             // Composition presence marker; the execution-time behavior is
             // projected by the bridge and backed by the native mirror host.
             ctx.provide("workingDirectory", Arc::new(0_u8))?;
+            Ok(())
+        }
+    }
+
+    struct NativeWebServerPresence;
+
+    #[async_trait]
+    impl Plugin for NativeWebServerPresence {
+        fn name(&self) -> &'static str {
+            "native-webserver-presence"
+        }
+
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            ctx.provide("webServer", Arc::new(0_u8))?;
+            Ok(())
+        }
+    }
+
+    struct NativeProfileContext(Value);
+
+    #[async_trait]
+    impl Plugin for NativeProfileContext {
+        fn name(&self) -> &'static str {
+            "native-profile-context"
+        }
+
+        async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+            ctx.provide_dynamic(
+                "profileContext",
+                Arc::new(dsh_cordis::js_bridge::JsServiceValue(self.0.clone())),
+            )?;
             Ok(())
         }
     }
@@ -794,6 +826,121 @@ export function apply(ctx) {
 
         runtime.shutdown().await;
         let _ = fs_cleanup(&work);
+    }
+
+    /// Activate the oracle settings/web services and the registry
+    /// `dsh-free-search` plugin in one worker, then execute its real
+    /// `advanced_search` tool through the native mirror. Requires
+    /// `DSH_TEST_LEGACY_PAYLOAD`, `DSH_TEST_FREE_SEARCH`, and
+    /// `DSH_TEST_PROFILE_DIR` for the oracle profile context.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires a materialized legacy payload and registry dsh-free-search install"]
+    async fn oracle_free_search_activates_and_executes_through_mirror() {
+        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD").expect("payload root");
+        let free_search = std::env::var("DSH_TEST_FREE_SEARCH").expect("free-search entry");
+        let profile_dir =
+            PathBuf::from(std::env::var("DSH_TEST_PROFILE_DIR").expect("profile dir"));
+        let home = profile_dir
+            .parent()
+            .and_then(|path| path.parent())
+            .expect("profile home")
+            .to_path_buf();
+
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime.mount(&NativeWebServerPresence).await.unwrap();
+        runtime
+            .mount(&NativeProfileContext(json!({
+                "name": "web",
+                "dir": profile_dir,
+                "patchPath": profile_dir.join("cordis.patch.yml"),
+                "installAnchor": payload.clone(),
+                "startedBundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"],
+                "cwd": profile_dir,
+                "home": home,
+                "overlayPaths": [],
+                "telemetryDisabledEnv": "1",
+            })))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        for (id, specifier, config) in [
+            (
+                "config-editor",
+                "@deepseek-ai/dsh-config-editor".to_owned(),
+                json!({}),
+            ),
+            (
+                "settings",
+                "@deepseek-ai/dsh-settings".to_owned(),
+                json!({}),
+            ),
+            ("web", "@deepseek-ai/dsh-web".to_owned(), json!({})),
+        ] {
+            runtime
+                .mount(&JsBridgePlugin::new(
+                    JsPluginSpec::new(id, specifier)
+                        .with_base_url(payload.clone())
+                        .with_config(config),
+                ))
+                .await
+                .unwrap_or_else(|error| panic!("{id} activates: {error:?}"));
+        }
+        runtime
+            .mount(&JsBridgePlugin::new(
+                JsPluginSpec::new("web-search-free", free_search).with_base_url(payload),
+            ))
+            .await
+            .expect("free-search activates");
+
+        let names = registry
+            .definitions(None)
+            .iter()
+            .map(|definition| definition.name.clone())
+            .collect::<Vec<_>>();
+        assert!(
+            names.contains(&"advanced_search".to_owned()),
+            "advanced_search mirrored: {names:?}"
+        );
+        let tool = registry
+            .get("advanced_search", None)
+            .expect("advanced_search tool");
+        let args = json!({
+            "query": "DeepSeek Harness",
+            "maxResults": 2,
+            "engine": "ddg"
+        });
+        let input = crate::units::u022b::ToolExecutionInput::root(
+            "free-search-validation",
+            "advanced_search",
+            args.clone(),
+            crate::units::u022b::ToolSignal::new(),
+        );
+        let token = crate::units::u022b::contracts::create_execution_token();
+        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+        let value = (tool.execute)(args, exec)
+            .await
+            .expect("advanced_search executes");
+        assert!(
+            value["sources"]
+                .as_array()
+                .is_some_and(|sources| !sources.is_empty()),
+            "advanced_search returned no sources: {value}"
+        );
+        runtime.shutdown().await;
     }
 
     /// Link (a) of the live tool chain without a worker: a capture carrying

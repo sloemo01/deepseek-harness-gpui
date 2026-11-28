@@ -93,6 +93,13 @@ pub trait MountedPreset: Send + Sync {
     fn bind(&self, agent: &Context) -> Result<()>;
     async fn dispose(&self);
 
+    /// Stable semantic routing key of this mounted revision's scope. Loader
+    /// mounts mint one process-unique key and publish it inside the rooted
+    /// runtime; non-scoped test mounts may omit it and use registry order.
+    fn routing_key(&self) -> Option<u64> {
+        None
+    }
+
     /// Type-erased service lookup inside this revision's scoped realm.
     /// Production loader mounts override this; simple test mounts may not
     /// publish inspectable services.
@@ -371,7 +378,9 @@ impl AgentPresetRegistry {
             Ok(mount) => {
                 let leaked = mount.leaked_services();
                 if leaked.is_empty() {
-                    let key = self.next_generation.fetch_add(1, Ordering::Relaxed);
+                    let key = mount
+                        .routing_key()
+                        .unwrap_or_else(|| self.next_generation.fetch_add(1, Ordering::Relaxed));
                     let revision = Arc::new(Revision {
                         key,
                         preset_id: id.clone(),

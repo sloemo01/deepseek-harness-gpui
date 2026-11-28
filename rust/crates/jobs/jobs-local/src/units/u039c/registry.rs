@@ -1520,6 +1520,58 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn dynamic_scope_parent_routes_controllers_and_events_after_recomposition() {
+        let registry = LocalJobRegistry::new(Config::default()).unwrap();
+        let generation_one = ScopeKey::new();
+        let generation_two = ScopeKey::new();
+        let owner_scope = ScopeKey::new();
+        let current = Arc::new(Mutex::new(Some(generation_one)));
+        let resolve_current = current.clone();
+        registry
+            .scope_graph()
+            .bind_dynamic_scope_parent(
+                owner_scope,
+                Arc::new(move || *resolve_current.lock().unwrap()),
+            )
+            .unwrap();
+        let heard_one = Arc::new(Mutex::new(0usize));
+        let heard_two = Arc::new(Mutex::new(0usize));
+        let write_one = heard_one.clone();
+        let write_two = heard_two.clone();
+        let _one = registry.subscribe(
+            Some(generation_one),
+            JobEventFilter::OwnersScope,
+            Arc::new(move |_| *write_one.lock().unwrap() += 1),
+        );
+        let _two = registry.subscribe(
+            Some(generation_two),
+            JobEventFilter::OwnersScope,
+            Arc::new(move |_| *write_two.lock().unwrap() += 1),
+        );
+        registry.attach_controller(Some(generation_one), "preset-one");
+        let (owner, _) = register_owner(&registry, "alice", Some(owner_scope));
+        let mut first = producer();
+        first.spec.owner = Some(owner.id().clone());
+        registry.start(first.spec).unwrap();
+        assert_eq!(*heard_one.lock().unwrap(), 1);
+        assert_eq!(*heard_two.lock().unwrap(), 0);
+
+        *current.lock().unwrap() = Some(generation_two);
+        let mut refused = producer();
+        refused.spec.owner = Some(owner.id().clone());
+        assert_eq!(
+            registry.start(refused.spec).unwrap_err().code,
+            Some(JobErrorCode::ControllerUnavailable)
+        );
+        registry.attach_controller(Some(generation_two), "preset-two");
+        let mut second = producer();
+        second.spec.owner = Some(owner.id().clone());
+        registry.start(second.spec).unwrap();
+        assert_eq!(*heard_one.lock().unwrap(), 1);
+        assert_eq!(*heard_two.lock().unwrap(), 1);
+    }
+
+    #[tokio::test]
     async fn kill_merges_reason_only_into_killed_settlement() {
         let registry = harness(Config::default());
         let (events, _subscription) = collect_events(&registry);
