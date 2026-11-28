@@ -827,10 +827,11 @@ pub fn modal(
             .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM);
         if props.tone == ModalTone::Warning {
             title = title.child(
-                icon("warning-outline")
-                    .size(18.0)
-                    .color(p.alias_state_warn_primary)
-                    .mt(px(3.0)),
+                div().mt(px(3.0)).child(
+                    icon("warning-outline")
+                        .size(18.0)
+                        .color(p.alias_state_warn_primary),
+                ),
             );
         }
         title = title.child(props.title.clone());

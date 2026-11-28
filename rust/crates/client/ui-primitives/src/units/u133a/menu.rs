@@ -516,11 +516,10 @@ fn row_element(
             callback(&id, window, cx);
         }
     });
-    let mut element = div().w_full().child(row);
     if let Some(activate) = activate.filter(|_| !item.disabled) {
-        element = element.on_click(activate);
+        row = row.on_click(activate);
     }
-    element.into_any_element()
+    row.into_any_element()
 }
 
 fn entries_elements(
@@ -923,7 +922,12 @@ impl RenderOnce for Menu {
                 }
             }
         }
-        let mut viewport = div().flex().flex_col().min_h_0().children(rows);
+        let mut viewport = div()
+            .id("menu-items-viewport")
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .children(rows);
         if max_height.is_finite() {
             viewport = viewport.max_h(px(max_height));
         }
