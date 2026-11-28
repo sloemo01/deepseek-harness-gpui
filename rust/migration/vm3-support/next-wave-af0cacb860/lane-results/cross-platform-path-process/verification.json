@@ -1,0 +1,115 @@
+{
+  "lane": "cross-platform-path-process",
+  "laneIds": [
+    "TS2RUST-FE4A6A311B-008",
+    "WTB-006"
+  ],
+  "status": "fixed-local-commit",
+  "baseline": {
+    "centralMainCheckout": "/Users/devin/dsh-main-af0c",
+    "centralMainCommit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+    "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+    "canonicalCheckout": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "worktree": "/Users/devin/dsh4-lane-cross-platform-path-process",
+  "branch": "vm3rem4/cross-platform-path-process",
+  "commit": "06d2ccbe336c8b913f03216dca221c95cdb6ad30",
+  "defectsConfirmed": [
+    {
+      "id": "WTB-006-residual-stale-file-workspace-binding",
+      "confidence": "high",
+      "evidence": [
+        "Baseline /Users/devin/dsh-main-af0c/rust/apps/dsh-gpui/src/main.rs:3057-3094 rebound WorkspaceBackend but did not clear the visible FilesNavigator rows or query, did not reset DocumentPreview state, did not rewrite open_path_cell, and did not start a fresh scan.",
+        "Baseline /Users/devin/dsh-main-af0c/rust/apps/dsh-gpui/src/main.rs:2490-2493 and 2556-2559 show open_path_cell is the path used by Open in app; without rebinding it continued to point at the prior workspace root/file.",
+        "The remediation for WTB-006 in vm3-support/integrated-head-fe4a6a311b/workspace-terminal-branching/README.md:123-141 requires workspace-identity rebinding plus atomic invalidation of stale scans/previews/operations."
+      ],
+      "fix": "rust/apps/dsh-gpui/src/main.rs:3057-3113 now invalidates scan/search/document generations, clears navigator entries/query/selection and shell file state, resets preview content while preserving wrap/auto-refresh preferences, points open_path_cell at the new canonical workspace root, updates document/open-target projections, and immediately calls refresh_workspace."
+    },
+    {
+      "id": "PATH-windows-absolute-reference-misclassified",
+      "confidence": "high",
+      "evidence": [
+        "Baseline /Users/devin/dsh-main-af0c/rust/apps/dsh-gpui/src/workspace_files.rs:167-175 replaced every backslash before testing only starts_with('/'). A Windows absolute path such as C:\\root\\child became C:/root/child, failed the slash test, and was treated as a workspace-relative child instead of an absolute path beneath the workspace."
+      ],
+      "fix": "rust/apps/dsh-gpui/src/workspace_files.rs:167-179 now uses native Path::is_absolute before interpreting backslashes as portable workspace separators, then canonicalizes absolute candidates beneath the workspace and normalizes their relative display to `/`."
+    },
+    {
+      "id": "PATH-file-url-percent-decoding-missing",
+      "confidence": "high",
+      "evidence": [
+        "Oracle packages/api/workspace-files/src/index.ts:198-202 parses file: URLs, slices the encoded pathname, then decodeURIComponent-decodes every segment.",
+        "Baseline /Users/devin/dsh-main-af0c/rust/crates/api/workspace-files/src/units/u008b/mod.rs:281-297 merely stripped file:// and contained the no-op replace('%', \"%\"), so a workspace child named `child x` remained `child%20x`."
+      ],
+      "oracleProbe": "node reproduction printed `child x/\u20ac%` for root file:///tmp/root%20space/ and target file:///tmp/root%20space/child%20x/%E2%82%AC%25",
+      "fix": "rust/crates/api/workspace-files/src/units/u008b/mod.rs:283-305 now parses URLs with the maintained url crate and percent-decodes each relative segment with percent-encoding; regression test at lines 495-509."
+    }
+  ],
+  "ts2rustFe4a6a311b008Verification": {
+    "result": "no isolated defect confirmed in the af0cacb860 Win32 unit inspected here",
+    "evidence": [
+      "rust/crates/subprocess/win32-process/src/units/u114b/mod.rs now exposes allocation/decoding helpers, error helpers, quote/environment/CRT encoding helpers, spawn/poll/wait/job operations, and 21 host-independent contract tests.",
+      "rust/crates/subprocess/win32-process/src/units/u114b/windows.rs provides the cfg(windows) system binding table for CreateProcessW/CreateProcessAsUserW, pipes, jobs, stdio, and handle operations.",
+      "Focused cargo validation passed all 21 dsh-subprocess-win32-process tests on macOS using mocked binding-table contracts; no native Windows host was available for FFI execution."
+    ],
+    "residual": "Native Windows FFI/job behavior remains unproven on this VM because it requires a Windows validation host."
+  },
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-cross-platform-path-process-target cargo test -p dsh-api-workspace-files --lib",
+      "workdir": "/Users/devin/dsh4-lane-cross-platform-path-process/rust",
+      "result": "passed: 3 passed, 0 failed, including workspace_paths_decode_file_url_path_segments"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-cross-platform-path-process-target cargo test -p dsh-subprocess-win32-process -p dsh-subprocess-subprocess-local -p dsh-util-home-paths -p dsh-fs-fs-local --lib",
+      "workdir": "/Users/devin/dsh4-lane-cross-platform-path-process/rust",
+      "result": "passed: fs-fs-local 9/9, subprocess-local 48/48, win32-process 21/21, util-home-paths 4/4"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/workspace_files.rs rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+      "workdir": "/Users/devin/dsh4-lane-cross-platform-path-process",
+      "result": "passed with no diff after rustfmt"
+    },
+    {
+      "command": "git diff --check",
+      "workdir": "/Users/devin/dsh4-lane-cross-platform-path-process",
+      "result": "passed before commit"
+    },
+    {
+      "command": "rm -rf /tmp/dsh4-cross-platform-path-process-target",
+      "result": "temporary Cargo target deleted; df /tmp recovered to about 2.1Gi available at deletion time"
+    }
+  ],
+  "notRun": [
+    {
+      "command": "cargo check -p dsh-gpui --bin dsh-gpui",
+      "reason": "The shared VM had only about 1-2 GiB free because multiple lane target directories were present. A GPUI dependency build was too broad/risky under the lane disk constraint. Syntax and formatting of the edited files were verified with rustfmt; focused package tests were run instead."
+    },
+    {
+      "command": "native Windows process/job launch probes",
+      "reason": "This macOS shared VM cannot execute Win32 CreateProcess/Job Object APIs."
+    }
+  ],
+  "filesChanged": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh-gpui/src/workspace_files.rs",
+    "rust/crates/api/workspace-files/Cargo.toml",
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+    "rust/Cargo.lock"
+  ],
+  "uiEvidence": {
+    "type": "launch-blocking-static-evidence",
+    "note": "This is a behavior/path lane rather than a visual pixel lane. No screenshot was produced because the defect is stale cross-workspace process/filesystem authority; exact oracle/Rust file paths and state flow are cited above."
+  },
+  "f8938518b0Recheck": {
+    "baselineCommit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "method": "read-only git show inspection in /Users/devin/repos/deepseek-harness-gpui; no central/canonical files edited and no vm4 integration duplicated",
+    "result": "all three lane defects still exist on f8938518b0",
+    "evidence": [
+      "rust/apps/dsh-gpui/src/workspace_files.rs workspace_relative at f8938518b0 still replaces all backslashes before checking starts_with(/), so Windows absolute spellings are misclassified",
+      "rust/apps/dsh-gpui/src/main.rs rebind_file_workspace at f8938518b0 lines 3186-3223 still lacks cx, visible navigator invalidation, preview reset, open_path_cell rebinding, update_open_target/update_document_snapshot, and refresh_workspace",
+      "rust/crates/api/workspace-files/src/units/u008b/mod.rs workspace_path_of at f8938518b0 lines 281-297 still contains the no-op replace(%,\"%\") and no decodeURIComponent-equivalent decoding"
+    ],
+    "integrationNote": "The lane branch remains based on af0cacb860 as directed; these are portable isolated fixes for orchestrator integration rather than a duplicate of vm4 backend/service composition.",
+    "vm4P0Composition": "Not implemented or duplicated here. The reported desktop-disconnected P0 composition target (agents/sessions/tools/systemPrompt/sessionProjections, loader, webServer) is owned by vm4."
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "summary": "Fixed and validated JSONL migration verifier oracle gaps and historical migration fixture coverage. verify_current_generation now performs installed current Session log validation (including image/offload projection replay) and embedded assistant-stream expansion/assembly consistency checks in oracle order. Added end-to-end v0/v1/v2 historical JSONL write-open fixtures proving migration to v4 and immutable source retention. Focused format/catalog/persistence tests pass.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/persistence-wire-migration-fixtures",
+  "status": "fixed-and-validated",
+  "defects_confirmed": [
+    "Current-generation migration verification accepted a v4 log whose image/offload targeted a nonexistent image index because it omitted oracle validateSessionLog projection validation and assertCurrentAssistantStreams; reproduction initially returned Ok with digest 1b30ee62abe798dcb36c4c537930b2128dc997d4ddacc8299626e425f918199e."
+  ],
+  "fixes_made": [
+    "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs:273 and :312 add installed artifact and assistant-stream validation; invocation at :462-463 after id/count validation.",
+    "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs:670 and :746 add invalid projection and assistant-stream consistency regressions.",
+    "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:3396 adds end-to-end v0/v1/v2 migration fixture coverage.",
+    "rust/crates/session/session-persistence-jsonl/Cargo.toml:13 and rust/Cargo.lock add dsh-llm-llm dependency for the mechanically ported stream implementation."
+  ],
+  "branch": "vm3rem4/persistence-wire-migration-fixtures",
+  "commit": "d9f02ae394309bc4ec43b0e17f3c852d6c4c123f",
+  "validation": [
+    "CARGO_TARGET_DIR=/tmp/dsh4-persistence-wire-migration-fixtures-target cargo test -p dsh-session-session-format -p dsh-session-session-format-v0-to-v1 -p dsh-session-session-format-v1-to-v2 -p dsh-session-session-format-v2-to-v3 -p dsh-session-session-format-v3-to-v4 -p dsh-session-session-format-catalog -p dsh-session-session-persistence-jsonl --lib => exit 0; dsh-session-session-persistence-jsonl 39 passed, 0 failed; log copied to validation.log.",
+    "cargo fmt --all => exit 0.",
+    "git diff --check => exit 0 before commit.",
+    "/tmp/dsh4-persistence-wire-migration-fixtures-target deleted after validation."
+  ],
+  "blockers": []
+}

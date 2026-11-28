@@ -1,0 +1,27 @@
+{
+  "summary": "Re-audited u115a conversation conversion against oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 and Rust baseline af0cacb8601f8c28673c0b7deee0ba4a57e9cebc. Stats pills and the virtualized turn navigator now have substantial orphan Rust implementations, but both remain absent from the production GPUI shell; u115a/u116b assistant fragmentation and hand-approximated rail behavior remain confirmed. Committed one isolated pipeline fix: ts2rust-extract.mjs now fails loudly before writing IR when TypeScript parse diagnostics exist. Machine-readable evidence is in audit-report.json and reference-scan.json; no screenshots were captured because zero production references are exact launch-blocking evidence that the UI cannot render.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/ts2rust-conversation-conversion-reaudit",
+  "status": "completed_defects_confirmed_tooling_fix_committed",
+  "defects_confirmed": [
+    "TS2RUST-FE4A6A311B-006: production stats pills remain absent. Rust implementations are at rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:299,367,607,682, but reference scan found render_stats_pills only in its defining file and no rust/apps references; production composer rust/apps/dsh-gpui/src/main.rs:5776-5873 renders only input/add/send controls.",
+    "TS2RUST-FE4A6A311B-007: original unbounded-static-list form is partially remediated by virtual_turn_marks at rust/crates/client/ui-chat/src/units/u115a/turn_navigator.rs:148 and controller logic at :252, but render_turn_navigator at view.rs:1562 has no production references and production conversation uses browser_rows_tail_within at rust/apps/dsh-gpui/src/main.rs:6032 with no rail.",
+    "TS2RUST-FE4A6A311B-007 focus/state mismatch: ChatGesture::FocusTurn is declared at rust/crates/client/ui-chat/src/units/u115a/view.rs:48 but has zero construction/use sites, while oracle TurnNavigator.tsx:75-76 wires onFocus/onBlur.",
+    "TS2RUST-FE4A6A311B-010: u115a/assistant.rs and u116b/assistant.rs remain parallel implementations with 0.929773 line similarity and 9 common function names; u115a hand-rolls workspace path behavior at lines 31/91/111 while u116b reexports dsh_util_workspace_path at line 21.",
+    "TS2RUST-CONVERSATION-HAND-APPROX-001: even the orphan GPUI adapter does not mechanically preserve oracle rail placement/style/state: oracle CSS TurnNavigator.module.css:34 uses left:12px and line 208 hides below 900px, while rust view.rs:1895-1896 places the rail as a right-side in-flow flex sibling and lacks the responsive hide/focus ring/accessibility semantics."
+  ],
+  "fixes_made": [
+    "Commit 148d5707aaed3a332fc1ba5baf0317a785938b6f on vm3rem4/ts2rust-conversation-conversion-reaudit: rust/tools/ts2rust-extract.mjs now collects all file parseDiagnostics, prints up to 20 file:line:column TS diagnostics, exits 1, and does not write IR when syntax parsing fails.",
+    "Wrote validation artifacts under the lane artifact directory: audit-report.json, reference-scan.json, validation.log, fix-commit.patch, README.md."
+  ],
+  "branch": "vm3rem4/ts2rust-conversation-conversion-reaudit",
+  "commit": "148d5707aaed3a332fc1ba5baf0317a785938b6f",
+  "validation": [
+    "Baseline reproduction: node /Users/devin/dsh-main-af0c/rust/tools/ts2rust-extract.mjs with a malformed .ts fixture exited 0 and wrote IR containing parseDiagnostics [{line:1,character:27,code:1005,message:\"'>' expected.\"}]; recorded in validation.log.",
+    "Fixed validation: same malformed fixture using /Users/devin/dsh4-lane-ts2rust-conversation-conversion-reaudit/rust/tools/ts2rust-extract.mjs exited 1, printed the diagnostic, and wrote no IR output.",
+    "Valid extraction: six oracle u115a TSX files extracted successfully with exit 0, 0 parse diagnostics, and 40 JSX roots.",
+    "Regression extraction: packages/shell/tool-bash-persistent/src/index.ts and packages/shell/tool-pwsh-persistent/src/index.ts extracted successfully with exit 0 and 0 parse diagnostics, covering the prior generic-arrow/TSX heuristic risk.",
+    "Static production-reference scan over rust/apps and rust/crates excluding migration: render_stats_pills/render_turn_navigator/render_chat have no external production references; ChatGesture::FocusTurn has zero construction sites. Exact output in reference-scan.json.",
+    "git diff --check af0cacb8601f8c28673c0b7deee0ba4a57e9cebc..HEAD exited 0; worktree is clean. No cargo build was run and no CARGO_TARGET_DIR was created."
+  ],
+  "blockers": []
+}

@@ -1,0 +1,55 @@
+{
+  "lane": "persistence-wire-migration-fixtures",
+  "status": "fixed-and-validated",
+  "base": "af0cacb860",
+  "branch": "vm3rem4/persistence-wire-migration-fixtures",
+  "commit": "d9f02ae394309bc4ec43b0e17f3c852d6c4c123f",
+  "defects_confirmed": [
+    {
+      "id": "PWMF-001",
+      "summary": "verify_current_generation omitted the oracle's installed Session log validation and embedded assistant-stream consistency validation, so a physically/logically well-formed current v4 generation with an invalid image/offload projection was accepted.",
+      "oracle": "packages/session/session-persistence-jsonl/src/generation.ts: validateStoredEvents, expected id/count, validateSessionLog(..., currentSessionMessageProjections), assertCurrentAssistantStreams",
+      "rust_before": "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs contained a stale comment saying projection APIs were unavailable and returned success after stored-event/id/count checks.",
+      "reproduction": "A regression test constructing user/message content=[] followed by image/offload targeting image index 0 initially failed because verify_current_generation returned Ok(JsonlVerifiedGeneration { digest: \"1b30ee62abe798dcb36c4c537930b2128dc997d4ddacc8299626e425f918199e\", ... }) instead of rejecting the invalid projection."
+    }
+  ],
+  "fixes_made": [
+    "migration_verifier.rs now converts the decoded current generation into the installed artifact shape and invokes validate_installed_current_session_artifact, including surface replay and image/offload projection validation.",
+    "migration_verifier.rs now expands and assembles embedded assistant/message and assistant/attempt streams using the existing mechanically ported u085a AssistantStreamRecord, expand_assistant_stream, and BlockAssembler implementation, and compares message content, usage, and replay state in oracle order.",
+    "Validation ordering now matches the oracle: stored-event validation, exact session id, exact event count, installed Session log replay, then assistant-stream consistency.",
+    "Added focused verifier regressions for invalid image/offload projection and assistant stream content mismatch/valid acceptance.",
+    "Added end-to-end historical v0, v1, and v2 JSONL fixture coverage: write-open migration preserves feedback/record, publishes v4, and leaves the immutable source bytes unchanged."
+  ],
+  "files_changed": [
+    "rust/crates/session/session-persistence-jsonl/src/units/u020c/migration_verifier.rs",
+    "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+    "rust/crates/session/session-persistence-jsonl/Cargo.toml",
+    "rust/Cargo.lock"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-persistence-wire-migration-fixtures-target cargo test -p dsh-session-session-format -p dsh-session-session-format-v0-to-v1 -p dsh-session-session-format-v1-to-v2 -p dsh-session-session-format-v2-to-v3 -p dsh-session-session-format-v3-to-v4 -p dsh-session-session-format-catalog -p dsh-session-session-persistence-jsonl --lib",
+      "exit": 0,
+      "results": "session-format catalog/core/v0-v4 suites passed; dsh-session-session-persistence-jsonl 39 passed, 0 failed. See validation.log."
+    },
+    {
+      "command": "cargo fmt --all",
+      "exit": 0
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  ],
+  "fixture_coverage": "Existing v3 migration, compressed append/roundtrip, torn-tail repair, and exact worker request parsing tests pass. Added v0/v1/v2 write-open migration fixtures. Wire request parsing is covered by parses_exact_worker_request_shape; normal worker response constructors use oracle-shaped ok/result and ok/message/stack payloads.",
+  "residual_risks": [
+    "No broad workspace build was run by design. The focused package graph compiled during tests.",
+    "Pre-existing warning remains: unused import decode_header_line at rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:38.",
+    "The duplicate alternative format-catalog facade in session-format-catalog/u030c/format.rs/generated.rs remains an architectural concern, but production assembly uses canonical u034a traits and focused migration tests pass; it was not a concrete fixture failure in this lane."
+  ],
+  "artifacts": {
+    "validation_log": "validation.log",
+    "patch": "fix-commit.patch",
+    "report": "report.json"
+  }
+}

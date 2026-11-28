@@ -1,0 +1,47 @@
+{
+  "summary": "Verified WEB-UI-011 against the TypeScript oracle, confirmed 11 concrete settings/account defects at af0cacb860, and implemented isolated fixes in vm3rem4/web-settings-account. The fixes mount the account launcher and shell overlay, synchronize Settings open state, publish sign-in visibility, implement contact/theme/open-origin URL behavior, hide signed-out account navigation, and restore key signed-out/signed-in visual metrics. Localization, assets, and balance formatting were verified exact and needed no changes. Central f8938518b0 could not be rechecked because that object is absent locally; af0cacb860 findings are exact but f8938518b0 status is stale-risk.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/web-settings-account",
+  "status": "partial_success_fixes_committed_with_residual_integration_gaps",
+  "defects_confirmed": [
+    "af0cacb860: AccountUi::render_menu had no shell call site, so the account/settings launcher and menu were absent (baseline evidence: git grep HEAD found only the definition in rust/crates/client/ui-settings-account/src/units/u152b/account.rs)",
+    "af0cacb860: AccountUi::render_shell_overlay had no root call site, so sign-in/sign-out/onboarding/quota/platform overlay layers were unreachable",
+    "af0cacb860: AccountUi::set_settings_open had no call site, so Settings open-edge account refresh/release behavior never ran",
+    "af0cacb860: Pending::Start did not publish login_visible=true or clear login_failed before starting authorization",
+    "af0cacb860: authorization open/copy ignored the command dark flag and omitted the oracle theme query mutation",
+    "af0cacb860: AccountCommand::Contact was grouped into the explicit no-op arm instead of opening the safe contact URL",
+    "af0cacb860: the account settings navigation row remained present while signed out despite oracle conditional registration only in credential-stored state",
+    "af0cacb860: account-info URL used literal strip_suffix(\"/usage\") rather than oracle new URL(\"/\", usageUrl).href URL canonicalization",
+    "af0cacb860: signed-out settings layout flattened the oracle signedOut/signedOutContent structure and omitted key min-height/padding/compensation constraints",
+    "af0cacb860: signed-in menu reused signed-out metrics; oracle default Menu is 34px/13px/6px-gap/8px-padding/144..360px while signed-out override is 40px/14px/8px-gap/10px-padding/124..280px",
+    "af0cacb860: account-info inline link inherited a 36px padded hover-filled ghost button instead of oracle inline text-link treatment",
+    "f8938518b0: not verified; commit object unavailable locally, so central-baseline recurrence is stale-risk and orchestrator integration must re-check"
+  ],
+  "fixes_made": [
+    "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs: render_trigger accepts an optional feature launcher and uses it in place of only the fallback trigger while retaining connection/update pills",
+    "rust/apps/dsh-gpui/src/main.rs: mounts AccountUi::render_menu in the settings trigger launcher seat and mounts AccountUi::render_shell_overlay as the final root child",
+    "rust/apps/dsh-gpui/src/main.rs: sync_account_shell passes locale, wide mode, settings shortcut, and settings_open into AccountUi",
+    "rust/crates/client/ui-settings-account/src/units/u152b/mod.rs: Pending::Start publishes login visibility and clears stale login failure before Command::Start",
+    "rust/apps/dsh-gpui/src/main.rs: uses authorize_url_with_theme for authorization open/copy and preserves the original URL identity for attempt validation",
+    "rust/apps/dsh-gpui/src/main.rs: implements Contact using the existing contact_url helper and safe public UID/version fields",
+    "rust/apps/dsh-gpui/src/main.rs: hides the account settings row unless signed in and canonicalizes account-info URL with parsed URL origin/root",
+    "rust/crates/client/ui-settings-account/src/units/u152b/account.rs: restores oracle signed-out structural containers and signed-state-dependent menu metrics; adds action wrapping and inline account-info treatment"
+  ],
+  "branch": "vm3rem4/web-settings-account",
+  "commit": "3d0aac85c805bf4c30051e337a3c10a7e23d5610",
+  "validation": [
+    "cargo check -p dsh-gpui with CARGO_TARGET_DIR=/tmp/dsh4-web-settings-account-target: exit 0; evidence artifact cargo-check-dsh-gpui.log and cargo-check-exit.txt",
+    "cargo test -p dsh-client-ui-settings-account: exit 0, 13 passed/0 failed; evidence artifact cargo-test-ui-settings-account.log and cargo-test-exit.txt",
+    "rustfmt --edition 2024 on edited account.rs: exit 0; rustfmt.log empty because no output/errors",
+    "git diff --check before commit and fix.patch format check: clean",
+    "locale parity artifact locale-parity-baseline.json: 8 locales x 93 keys exact, no differences",
+    "asset parity artifact asset-parity-baseline.json: 14/14 onboarding assets byte-for-byte SHA-256 exact",
+    "balance formatting oracle fuzz artifact balance-format-oracle-fuzz.json: 1260 cases, 0 mismatches",
+    "static exact launch-blocking evidence in launch-blocking-evidence.md and parity-report.json; /tmp/dsh4-web-settings-account-target deleted after validation"
+  ],
+  "blockers": [
+    "No runtime screenshot/recording: the lane intentionally did not produce a launchable application build because broad full-repo/app builds were prohibited and cargo check does not produce visual evidence; exact launch-blocking evidence was supplied instead.",
+    "f8938518b0 was announced after isolation but is absent from local object stores, so defects could not be rechecked on that commit and are marked af0cacb860-exact/stale-risk.",
+    "Residual unintegrated behavior remains: account/watch streaming, desktop onboarding persistence adapter/effect correlation, settings.notice card stack, native platform/quota command behavior, screen-size/device-info contact sampling, and live expiry/model sign-in events.",
+    "GPUI cannot exactly express every CSS construct in current adapter; backdrop/material blur and min-height calc(100% + 16px) remain approximation-risk despite structural fixes."
+  ]
+}

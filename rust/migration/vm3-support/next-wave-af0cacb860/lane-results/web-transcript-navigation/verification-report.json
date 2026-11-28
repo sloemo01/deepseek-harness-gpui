@@ -1,0 +1,201 @@
+{
+  "schema": "web-transcript-navigation-verification/v1",
+  "generated_at": "2026-11-28T10:50:38Z",
+  "branch": "vm3rem4/web-transcript-navigation",
+  "worktree": "/Users/devin/dsh4-lane-web-transcript-navigation",
+  "commit": "eab13d235a5aea2aa1539615ba3f5ef6e80b9043",
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "read_only": true
+  },
+  "rust_central_checkout": "/Users/devin/dsh-main-af0c",
+  "scope": [
+    "transcript rows",
+    "turn navigation preview generation",
+    "reader input and scroll ownership",
+    "jump settlement/repage behavior",
+    "bottom-follow threshold",
+    "deep-link/open-state/loading-error-empty-state audit"
+  ],
+  "oracle_references": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/conversation-nodes/turn-navigation.ts",
+      "lines": "19-40",
+      "fact": "preview uses JavaScript string.length/slice UTF-16 code units and exact ECMAScript /\\s+/ normalization/trim semantics"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+      "lines": "75-85",
+      "fact": "readerInteracted clears the jump task and busy turn without clearing accepted history intent"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+      "lines": "214-217",
+      "fact": "readerSampled interrupts only a landed jump after movedByReader"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+      "lines": "272-284",
+      "fact": "async load settlement is accepted only when this.jump is still the exact captured jump object"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+      "lines": "7,159-169,272-278",
+      "fact": "FOLLOW_THRESHOLD is 24 and useScrollFollow receives FOLLOW_THRESHOLD + 1, so the bottom-follow edge is 25px; native follow animation progress is not reader movement"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": "248-268",
+      "fact": "oracle transcript chrome includes open loading/error surfaces and hasMore/historyWasPartial load-older states"
+    }
+  ],
+  "confirmed_defects": [
+    {
+      "id": "WTN-001",
+      "status": "fixed",
+      "title": "turn-navigation previews used Rust Unicode whitespace rather than ECMAScript whitespace",
+      "evidence": "Oracle turn-navigation.ts:38 uses /\\s+/ and trim(); JavaScript /\\s/ includes U+FEFF and excludes U+0085, unlike Rust char::is_whitespace. Node probe output recorded U+0085=false, U+FEFF=true, U+00A0=true, U+2028=true, U+200B=false.",
+      "fix_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/navigation_text.rs:30-72",
+        "rust/crates/client/ui-chat/src/units/u116c/turn_navigation.rs:43-49",
+        "rust/crates/client/ui-chat/src/units/u122c/navigation.rs:47-50"
+      ]
+    },
+    {
+      "id": "WTN-002",
+      "status": "fixed",
+      "title": "UTF-16 preview truncation was lossy and could replace half an astral scalar with U+FFFD",
+      "evidence": "Oracle turn-navigation.ts:39 slices by UTF-16 code units. The pre-fix Rust helper encoded a prefix to bytes/chars and used from_utf8_lossy, so a boundary through an astral scalar produced U+FFFD in user-visible rail previews.",
+      "fix_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/navigation_text.rs:10-28",
+        "rust/crates/client/ui-chat/src/units/u116c/turn_navigation.rs:15-18,43-49",
+        "rust/crates/client/ui-chat/src/units/u122c/navigation.rs:18-20,47-50"
+      ]
+    },
+    {
+      "id": "WTN-003",
+      "status": "fixed",
+      "title": "a stale same-turn load completion could settle a replacement jump",
+      "evidence": "Oracle use-chat-navigation.ts:274-276 compares object identity (`this.jump !== jump`) before settlement. The pre-fix Rust state had only the turn number, so two jumps for the same turn were indistinguishable when the older promise completed later.",
+      "fix_paths": [
+        "rust/crates/client/ui-core/src/scroll/mod.rs:347-349,360-368,395-410,451-462",
+        "rust/crates/client/ui-core/src/scroll/mod.rs:590-602"
+      ]
+    },
+    {
+      "id": "WTN-004",
+      "status": "fixed",
+      "title": "reader interaction semantics conflated immediate task release with settled movement and falsely paused tail following",
+      "evidence": "Oracle readerInteracted (use-chat-navigation.ts:75-85) clears the task immediately; readerSampled (214-217) marks only landed jumps interrupted after movedByReader. use-chat-scroll/use-chat-reading interrupt outstanding motion but do not decide tail-follow state until sampling.",
+      "fix_paths": [
+        "rust/crates/client/ui-core/src/scroll/mod.rs:412-431,604-632",
+        "rust/crates/client/ui-chat/src/units/u115b/scroll.rs:146-159,211-232"
+      ]
+    },
+    {
+      "id": "WTN-005",
+      "status": "fixed",
+      "title": "Leptos bottom-follow threshold was 64px instead of the oracle 25px edge",
+      "evidence": "Oracle use-chat-reading.ts:7 defines FOLLOW_THRESHOLD=24 and line 277 passes FOLLOW_THRESHOLD+1 to useScrollFollow. The Rust Leptos transcript previously used FOLLOW_BOTTOM_PX=64.",
+      "fix_paths": [
+        "rust/crates/client/ui-leptos/src/conversation/mod.rs:159-163,199-203"
+      ]
+    },
+    {
+      "id": "WTN-006",
+      "status": "confirmed-not-fixed",
+      "title": "the browser transcript is not mechanically converted oracle ChatView chrome",
+      "evidence": "The live Rust Leptos transcript at rust/crates/client/ui-leptos/src/conversation/mod.rs:138-152 renders generic article/header/Markdown rows rather than oracle turn/row components. It exposes only an invented empty string at lines 212-215 and an invented row-window button at lines 205-209; oracle ChatView.tsx:252-268 owns localized loading/error and history load state chrome.",
+      "reason_not_fixed": "Replacing the entire transcript DOM/model is broad feature conversion, not an isolated high-confidence lane fix."
+    },
+    {
+      "id": "WTN-007",
+      "status": "confirmed-not-fixed",
+      "title": "no runnable browser visual parity surface currently mounts the Leptos transcript",
+      "evidence": "rust/crates/client/web/Cargo.toml:37-45 declares dsh-client-ui-leptos only for wasm32, but recursive grep of rust/crates/client/web/src for dsh_client_ui_leptos, ConversationTranscript, WorkspaceNavigator, or AppFrame returned 0 matches. See launch-blocking-evidence.json.",
+      "reason_not_fixed": "Browser composition/mount ownership is outside this lane's isolated transcript/navigation conversion fixes."
+    }
+  ],
+  "changes": [
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/navigation_text.rs",
+      "summary": "new shared JavaScript-compatible UTF-16 length/atomic truncation and exact ECMAScript whitespace helpers with focused tests"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "summary": "exports navigation_text"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u116c/turn_navigation.rs",
+      "summary": "uses exact JS text semantics in loaded-turn previews; adds FEFF/NEL and astral-scalar regression tests"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u122c/navigation.rs",
+      "summary": "uses same exact JS text semantics in alternate turn-navigation port"
+    },
+    {
+      "path": "rust/crates/client/ui-core/src/scroll/mod.rs",
+      "summary": "adds monotonic jump generation/stale settlement exclusion, exact readerInteracted/readerSampled behavior, interrupted-jump cancellation, and regression tests"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115b/scroll.rs",
+      "summary": "reader input now interrupts outstanding motion without prematurely pausing follow ownership; regression test added"
+    },
+    {
+      "path": "rust/crates/client/ui-leptos/src/conversation/mod.rs",
+      "summary": "bottom-follow threshold corrected from 64px to oracle-derived 25px"
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-web-transcript-navigation-target cargo test -p dsh-client-ui-core navigation --lib",
+      "exit_code": 0,
+      "log": "validation/cargo-test-ui-core-navigation.log",
+      "result": "2 passed; 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-web-transcript-navigation-target cargo test -p dsh-client-ui-chat preview_ --lib",
+      "exit_code": 0,
+      "log": "validation/cargo-test-ui-chat-preview.log",
+      "result": "5 passed; 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-web-transcript-navigation-target cargo test -p dsh-client-ui-chat reader_interaction_interrupts --lib",
+      "exit_code": 0,
+      "log": "validation/cargo-test-ui-chat-reader-interaction.log",
+      "result": "1 passed; 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-web-transcript-navigation-target cargo check -p dsh-client-ui-leptos",
+      "exit_code": 0,
+      "log": "validation/cargo-check-ui-leptos.log",
+      "result": "finished dev profile"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "no whitespace errors before commit"
+    },
+    {
+      "command": "node -e whitespace probe",
+      "exit_code": 0,
+      "result": "U+0085 false, U+FEFF true, U+00A0 true, U+2028 true, U+200B false for JavaScript /\\s/; normalization probe '\\uFEFFa\\uFEFF\\u0085b ' => 'a \\u0085b'"
+    }
+  ],
+  "visual_evidence": {
+    "kind": "exact-launch-blocking-evidence",
+    "path": "launch-blocking-evidence.json",
+    "intended_oracle_viewport_px": {
+      "width": 1440,
+      "height": 900
+    },
+    "actual_visual_run": "not executable from the current Rust browser composition because the Leptos transcript is not mounted/referenced by rust/crates/client/web/src",
+    "mismatch_notes": [
+      "oracle loading/error/history chrome exists at ChatView.tsx:252-268",
+      "Rust generic transcript rows and invented empty/history-window chrome exist at ui-leptos/src/conversation/mod.rs:138-152,205-215",
+      "no screenshot can honestly establish parity while the composition does not mount the transcript"
+    ]
+  }
+}

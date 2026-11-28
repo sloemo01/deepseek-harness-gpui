@@ -1,0 +1,135 @@
+{
+  "schema": "dsh-vm3-ts2rust-settings-conversion-reaudit-v1",
+  "baselines": {
+    "central": "/Users/devin/dsh-main-af0c@af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+    "oracle": "/Users/devin/repos/deepseek-harness@4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "branchWorktree": "/Users/devin/dsh4-lane-ts2rust-settings-conversion-reaudit"
+  },
+  "settingsFormsStaticAudit": {
+    "status": "no scoped production Rust behavior defect confirmed by static oracle comparison; existing Rust unit coverage mirrors lifecycle/enumeration/import/persistence cases",
+    "oracle": {
+      "service": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:223",
+      "reexports": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:15-17",
+      "constructorLifecycle": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:230-236",
+      "legacyImport": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:241-258",
+      "enumerationDescribe": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:302-340",
+      "persistenceWrite": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:378-424",
+      "defaultExport": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:432"
+    },
+    "rust": {
+      "service": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:1337",
+      "installLifecycle": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:1384-1419",
+      "enumerationDescribe": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:1514-1644",
+      "persistenceWrite": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:1748-1844",
+      "legacyImport": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:1848-1905",
+      "tests": "/Users/devin/dsh-main-af0c/rust/crates/settings/settings/src/units/u041a/mod.rs:2399-3096"
+    },
+    "notes": [
+      "Rust makes Loader/editor facts explicit SettingsRuntimeCatalog and SettingsConfigEditor boundaries rather than reading live TS fibers directly.",
+      "Cargo behavior tests were not run because the shared VM had 6.9 GiB free and no pre-existing target for this lane; validation used focused runnable extraction checks plus static behavior comparison."
+    ]
+  },
+  "pipelineDefectsConfirmed": [
+    {
+      "id": "TS2RUST-EXPORT-ENUM-001",
+      "severity": "blocking for mechanical API-surface conversion",
+      "baselineEvidence": "baseline/ts2rust-ir.json packages/settings/settings/src/index.ts exports omitted redactSecrets, RedactedSecret, RedactedValue, SettingsNamespace, and default; export type/re-export declarations were marked exported=false",
+      "oracleEvidence": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:15-17,432",
+      "toolEvidence": "/Users/devin/dsh-main-af0c/rust/tools/ts2rust-extract.mjs:232-240,264",
+      "fixedIn": "rust/tools/ts2rust-extract.mjs"
+    },
+    {
+      "id": "TS2RUST-IMPORT-TYPEONLY-001",
+      "severity": "mechanical import boundary loss",
+      "baselineEvidence": "inline `type Fiber` and `type Entry` specifiers had no typeOnly marker in baseline IR",
+      "oracleEvidence": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:6,8",
+      "fixedIn": "rust/tools/ts2rust-extract.mjs"
+    },
+    {
+      "id": "TS2RUST-PARAM-PROPERTY-001",
+      "severity": "lifecycle/state ownership loss",
+      "baselineEvidence": "constructor parameter `private readonly ownerContext: Context` extracted without modifiers or parameterProperty; generated struct omitted owner_context",
+      "oracleEvidence": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:230",
+      "fixedIn": "rust/tools/ts2rust-extract.mjs and rust/tools/ts2rust-skeleton.mjs"
+    },
+    {
+      "id": "TS2RUST-STATIC-PROPERTY-001",
+      "severity": " fabricated instance state",
+      "baselineEvidence": "baseline types.generated.rs placed static `inject` inside `pub struct SettingsForms` as an instance field",
+      "oracleEvidence": "/Users/devin/repos/deepseek-harness/packages/settings/settings/src/index.ts:224",
+      "fixedIn": "rust/tools/ts2rust-skeleton.mjs"
+    }
+  ],
+  "uiExtractionAudit": {
+    "lane": "D02-general-settings-core-controls",
+    "oracleCommit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "sample": "packages/client/locale/src/client/LanguageRow.tsx",
+    "positiveEvidence": {
+      "jsxSources": 14,
+      "sampleHasOneJsxRoot": true,
+      "classNameExpressionsPreserved": [
+        "css.row",
+        "css.rowText",
+        "css.title",
+        "css.selector",
+        "css.chevron"
+      ],
+      "localeCallExpressionsPreserved": [
+        "t('language.title')"
+      ],
+      "nestedAnchorJsxPreserved": true,
+      "functionBodyContainsUseState": true
+    },
+    "remainingGap": {
+      "status": "confirmed-not-fixed-in-this-lane",
+      "details": "The lane IR records the CSS import specifier and exact function body text, and the jsxmap records class/locale expressions, but neither the lane bundle nor jsxmap resolves/copies stylesheet declarations, locale catalog entries, or asset bytes/paths into a self-contained mechanical-conversion input. The broader vm3rem2 ts2rust JSX/style/state/locale/asset branches exist locally but are not ancestors of af0cacb860; integration is owned by the orchestrator.",
+      "cssImport": {
+        "module": "./LanguageRow.module.css",
+        "clause": {
+          "default": "css",
+          "namespace": null,
+          "named": []
+        },
+        "typeOnly": false
+      },
+      "irFileKeys": [
+        "bytes",
+        "declarations",
+        "exportDetails",
+        "exports",
+        "imports",
+        "jsxRoots",
+        "lines",
+        "parseDiagnostics",
+        "path"
+      ],
+      "jsxmapKeys": [
+        "schema",
+        "sources"
+      ]
+    }
+  },
+  "artifacts": {
+    "baselineIr": "baseline/ts2rust-ir.json",
+    "baselineSkeleton": "baseline/skeleton/types.generated.rs",
+    "patchedIr": "patched/ts2rust-ir.json",
+    "patchedSkeleton": "patched/skeleton/types.generated.rs",
+    "validationLog": "validation.txt"
+  },
+  "baselineAdvanceNote": {
+    "requestedRecheck": "f8938518b0",
+    "result": "not locally available in /Users/devin/repos/deepseek-harness-gpui and /Users/devin/dsh-main-af0c remains af0cacb860; no integration duplicated. Treat extraction findings as verified at af0cacb860 and stale-risk for f8938518b0 until orchestrator makes that object available."
+  },
+  "fix": {
+    "branch": "vm3rem4/ts2rust-settings-conversion-reaudit",
+    "commit": "af5b18e8a60b9ad12c4a1628e7fe79c6e5fbb284",
+    "worktree": "/Users/devin/dsh4-lane-ts2rust-settings-conversion-reaudit",
+    "files": [
+      "rust/tools/ts2rust-extract.mjs",
+      "rust/tools/ts2rust-skeleton.mjs",
+      "rust/tools/TS2RUST.md"
+    ],
+    "pushed": false,
+    "prOpened": false
+  }
+}

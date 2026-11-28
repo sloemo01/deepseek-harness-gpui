@@ -1,0 +1,178 @@
+{
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh4-lane-web-settings-account",
+  "checks": [
+    {
+      "id": "launcher-unmounted",
+      "oracle": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx:505",
+      "evidence": "oracle composes settings.launcher in trigger row; baseline Rust render_menu had zero call sites outside its definition",
+      "baseline_pattern": "pub fn render_menu",
+      "fixed_pattern": "ui.render_menu(window, cx)",
+      "verified_statically": true
+    },
+    {
+      "id": "overlay-unmounted",
+      "oracle": "packages/client/ui-settings-account/src/client/AccountMenu.tsx:100-103 and AccountOnboarding/DesktopOnboarding",
+      "evidence": "baseline render_shell_overlay had zero call sites, making sign-in/sign-out/onboarding layers unreachable",
+      "baseline_pattern": "pub fn render_shell_overlay",
+      "fixed_pattern": "ui.render_shell_overlay(window, cx)",
+      "verified_statically": false
+    },
+    {
+      "id": "settings-edge-not-synchronized",
+      "oracle": "packages/client/ui-settings-account/src/client/AccountMenu.tsx:38-42",
+      "evidence": "oracle refreshes account once on each closed-to-open Settings edge; baseline never called set_settings_open",
+      "baseline_pattern": "pub fn set_settings_open",
+      "fixed_pattern": "ui.set_settings_open(settings_open, cx)",
+      "verified_statically": true
+    },
+    {
+      "id": "signin-start-invisible",
+      "oracle": "packages/client/ui-settings-account/src/client/index.ts:228-230",
+      "evidence": "oracle publishes loginVisible true and clears loginFailed before starting; baseline Rust only emitted Command::Start",
+      "baseline_pattern": "Pending::Start => Command::Start { request }",
+      "fixed_pattern": "self.snapshot.login_visible = true;",
+      "verified_statically": true
+    },
+    {
+      "id": "authorization-theme-dropped",
+      "oracle": "packages/client/ui-settings-account/src/client/authorize-url.ts:10-14",
+      "evidence": "oracle copies/opens authorization URLs with theme=light|dark; baseline ignored the command dark flag",
+      "baseline_pattern": "OpenExternal(url) | AccountCommand::OpenAuthorization { url, .. }",
+      "fixed_pattern": "authorize_url_with_theme(",
+      "verified_statically": true
+    },
+    {
+      "id": "contact-noop",
+      "oracle": "packages/client/ui-settings-account/src/client/index.ts:187-214",
+      "evidence": "oracle builds and opens the safe contact questionnaire; baseline Contact was in the no-op arm",
+      "baseline_pattern": "| AccountCommand::Contact",
+      "fixed_pattern": "AccountCommand::Contact =>",
+      "verified_statically": true
+    },
+    {
+      "id": "account-row-visible-signed-out",
+      "oracle": "packages/client/ui-settings-account/src/client/index.ts:322-337",
+      "evidence": "oracle registers settings.section account only while credential-stored; baseline static row always appeared",
+      "baseline_pattern": "if snapshot.view?.status === 'credential-stored'",
+      "fixed_pattern": "if section.id == \"account\" && !self.account_ui.read(cx).signed_in()",
+      "verified_statically": false
+    },
+    {
+      "id": "account-info-wrong-origin",
+      "oracle": "packages/client/ui-settings-account/src/client/AccountSection.tsx:155",
+      "evidence": "oracle uses new URL(\"/\", usageUrl).href; baseline stripped only the literal /usage suffix",
+      "baseline_pattern": "strip_suffix(\"/usage\")",
+      "fixed_pattern": "fn account_url_origin",
+      "verified_statically": true
+    },
+    {
+      "id": "signedout-layout-not-oracle",
+      "oracle": "packages/client/ui-settings-account/src/client/AccountSection.module.css:160-190",
+      "evidence": "oracle has an outer full-height signedOut shell plus a min-height/padded signedOutContent shell; baseline flattened both into one gap-20 column",
+      "baseline_pattern": ".size_full()",
+      "fixed_pattern": ".min_h(px(60.0))",
+      "verified_statically": true
+    },
+    {
+      "id": "signedin-menu-metrics-not-oracle",
+      "oracle": "packages/client/ui-primitives/src/Menu.module.css:19-31,203-218",
+      "evidence": "signed-in oracle Menu uses 34px rows, 13/20 type, 6px gaps, 8px horizontal padding and 144..360px card bounds; baseline used signed-out metrics for every state",
+      "baseline_pattern": "min_w(px(124.0))",
+      "fixed_pattern": "if signed { 34.0 } else { 40.0 }",
+      "verified_statically": true
+    }
+  ],
+  "oracle_line_index": {
+    "settings_root": {
+      "renderSlot('settings.launcher'": 234,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": null,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": null
+    },
+    "account_index": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": 229,
+      "authorizeUrlWithTheme": 18,
+      "contactUrl(config": 197,
+      "name: 'settings.section', id: 'account'": 327,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": null
+    },
+    "account_menu": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": null,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": null
+    },
+    "account_section": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": 12,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": 167,
+      ".signedOutContent": 143,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": null
+    },
+    "authorize": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": 10,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": null
+    },
+    "section_css": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": null,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": 168,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": 72
+    },
+    "menu_css": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": null,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": null,
+      "min-height: 40px": 24
+    },
+    "primitive_menu_css": {
+      "renderSlot('settings.launcher'": null,
+      "loginVisible: true": null,
+      "authorizeUrlWithTheme": null,
+      "contactUrl(config": null,
+      "name: 'settings.section', id: 'account'": null,
+      "new URL('/', state.links.usageUrl).href": null,
+      ".signedOutContent": null,
+      "--dsh-menu-row-height: 34px": 25,
+      "min-height: 40px": null
+    }
+  },
+  "all_static_fix_patterns_present": false
+}

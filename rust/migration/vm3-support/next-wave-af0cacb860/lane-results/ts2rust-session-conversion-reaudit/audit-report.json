@@ -1,0 +1,177 @@
+{
+  "lane": "ts2rust-session-conversion-reaudit",
+  "status": "completed-local-fix-branch",
+  "generated_at_utc": "2026-11-28T10:59:58Z",
+  "base_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "branch": "vm3rem4/ts2rust-session-conversion-reaudit",
+  "commit": "29573dae70407bedbe943b0ff5fd1162f86a83c1",
+  "worktree": "/Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/ts2rust-session-conversion-reaudit",
+  "scope_note": "Shared-VM verify-and-fix lane from af0cacb860. No central/oracle/canonical checkout was edited; nothing was pushed; no PR was opened.",
+  "baseline_advance_note": "A system notice reported central baseline f8938518b0 during the lane, but that object is not present in the accessible canonical repository (/Users/devin/repos/deepseek-harness-gpui currently resolves to 57a22bc1c9747bb065bf72aa8a7435697f503641), so these fixes are verified against af0cacb860 and marked af0cacb860/stale-risk for the new baseline. The accessible canonical tree's core/session u023b is still a placeholder, so direct re-checking there is not meaningful.",
+  "oracle_references": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/tool-history.ts",
+      "line": 34,
+      "fact": "tool redeclaration compares JSON.stringify(before) with JSON.stringify(tool), so object insertion order and raw durable object shape are significant"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/surface.ts",
+      "line": 166,
+      "fact": "validateSessionEventData performs local invariant checks and explicitly does not validate complete event payloads"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/types.ts",
+      "line": 216,
+      "fact": "TurnEndReasonMap is declaration-merge extensible"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/types.ts",
+      "line": 248,
+      "fact": "TurnEndReason is the union over the extensible map"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/index.ts",
+      "line": 409,
+      "fact": "Session constructor accepts projection definitions and constructs SurfaceManager with them"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/core/session/src/index.ts",
+      "line": 291,
+      "fact": "append event construction calls Date.now() per event"
+    }
+  ],
+  "defects": [
+    {
+      "id": "TS2RUST-SESSION-001",
+      "title": "Surface validation closed merge-extensible event payloads",
+      "status": "fixed",
+      "before": "validate_session_event_data decoded every payload through SessionEventPayload::from_value, rejecting valid plugin-extended nested payloads even though the oracle validates only local invariants.",
+      "fix": "Removed that complete-payload decode from validate_session_event_data and left owner/plugin payload interpretation outside the surface validator.",
+      "files": [
+        "rust/crates/core/session/src/units/u023b/surface.rs:200"
+      ],
+      "regression_tests": [
+        "rust/crates/core/session/src/units/u023b/surface.rs:1290 validation_does_not_close_merge_extensible_turn_end_reasons"
+      ]
+    },
+    {
+      "id": "TS2RUST-SESSION-002",
+      "title": "TurnEndReason was a closed Rust enum unlike the oracle's merge-extensible union",
+      "status": "fixed",
+      "before": "Serde decoding could not represent plugin-added turn-end variants; this both lost raw JSON and motivated the non-oracle validation rejection.",
+      "fix": "TurnEndReason now has core variants plus Extension(Value), with custom serde preserving unknown object kinds losslessly while retaining typed decoding for core variants.",
+      "files": [
+        "rust/crates/core/session/src/units/u023b/types.rs:329",
+        "rust/crates/core/session/src/units/u023b/types.rs:343",
+        "rust/crates/core/session/src/units/u023b/types.rs:356",
+        "rust/crates/core/session/src/units/u023b/types.rs:397"
+      ],
+      "regression_tests": [
+        "rust/crates/core/session/src/units/u023b/types.rs:1139 turn_end_reason_retains_plugin_extension_variants"
+      ]
+    },
+    {
+      "id": "TS2RUST-SESSION-003",
+      "title": "Tool-history redeclaration comparison normalized away JavaScript JSON.stringify identity",
+      "status": "fixed",
+      "before": "Tool schemas were decoded into typed ToolSchema values and re-serialized for comparison, dropping object insertion-order distinctions and foreign keys that JSON.stringify observes in the oracle.",
+      "fix": "ToolHistoryProjection now retains raw tool-schema JSON for historical headers and retained declarations; redeclaration compares canonicalized copies of those original objects. Addition resolution stages raw mutations until all referenced definitions resolve, preserving oracle atomicity.",
+      "files": [
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:60",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:64",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:96",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:100",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:159",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:178"
+      ],
+      "regression_tests": [
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:316 redeclaration_comparison_preserves_javascript_property_order",
+        "rust/crates/core/session/src/units/u023b/tool_history.rs:344 failed_addition_resolution_does_not_mutate_retained_declarations"
+      ],
+      "independent_js_evidence": "oracle-json-stringify-check.txt"
+    },
+    {
+      "id": "TS2RUST-SESSION-004",
+      "title": "LiveSession had no projection-bearing construction path and always folded without message projections",
+      "status": "fixed",
+      "before": "LiveSession::new, append validation, derive_messages, and fork reconstruction called the no-projection compatibility fold. A valid image/offload event therefore always failed with 'requires a message projection', even when the caller owned a projection implementation.",
+      "fix": "Added LiveSession::new_with_projections and a live shared registry field; seed folding, append candidate validation, message derivation, and fork reconstruction use the registered projections.",
+      "files": [
+        "rust/crates/core/session/src/units/u023a/mod.rs:398",
+        "rust/crates/core/session/src/units/u023a/mod.rs:445",
+        "rust/crates/core/session/src/units/u023a/mod.rs:462",
+        "rust/crates/core/session/src/units/u023a/mod.rs:632",
+        "rust/crates/core/session/src/units/u023a/mod.rs:665",
+        "rust/crates/core/session/src/units/u023a/mod.rs:735"
+      ],
+      "regression_tests": [
+        "rust/crates/core/session/src/units/u023a/mod.rs:926 live_session_uses_registered_message_projections_for_append_and_derivation"
+      ]
+    },
+    {
+      "id": "TS2RUST-SESSION-005",
+      "title": "Batch append assigned one timestamp to all generated events",
+      "status": "fixed",
+      "before": "append_many captured Utc::now once before looping, while the oracle constructs each event with its own Date.now() call.",
+      "fix": "Timestamp fallback is now evaluated independently for each staged input.",
+      "files": [
+        "rust/crates/core/session/src/units/u023a/mod.rs:622"
+      ],
+      "regression_tests": [
+        "covered indirectly by existing append tests; no deterministic clock injection exists in this API"
+      ]
+    }
+  ],
+  "residual_findings": [
+    {
+      "id": "RESIDUAL-001",
+      "severity": "integration",
+      "status": "not-fixed-in-this-lane",
+      "finding": "SessionStore still lacks the oracle's registerMessageProjection/store-owned creation propagation. LiveSession now has the conversion-correct projection-bearing constructor, but composition must wire plugin registrations into it.",
+      "evidence": [
+        "rust/crates/core/session/src/units/u023a/mod.rs SessionStore implementation",
+        "/Users/devin/repos/deepseek-harness/packages/core/session/src/index.ts registerMessageProjection"
+      ]
+    },
+    {
+      "id": "RESIDUAL-002",
+      "severity": "audit-risk",
+      "status": "not-fixed-in-this-lane",
+      "finding": "Two SessionHeader representations remain: dsh_core::session_header::SessionHeader denies unknown fields, while u023b::types::SessionHeader preserves extras/raw. Physical oracle persistence uses strict physical schemas, so this is a divergence/duplication risk rather than a confirmed runtime loss in this lane.",
+      "evidence": [
+        "rust/crates/core/src/session_header.rs:34",
+        "rust/crates/core/session/src/units/u023b/types.rs:191"
+      ]
+    },
+    {
+      "id": "RESIDUAL-003",
+      "severity": "integration",
+      "status": "not-fixed-in-this-lane",
+      "finding": "System notice identifies the current P0 desktop disconnect as missing composition of agents/sessions/tools/systemPrompt/sessionProjections, loader, and webServer. vm4 owns that implementation; this lane intentionally did not duplicate it."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-ts2rust-session-conversion-reaudit-target cargo test -p dsh-core-session --lib",
+      "cwd": "/Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit/rust",
+      "exit_code": 0,
+      "result": "33 passed; 0 failed",
+      "log": "cargo-test-dsh-core-session.log"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit",
+      "exit_code": 0,
+      "result": "no whitespace errors"
+    },
+    {
+      "command": "node oracle-json-stringify-check",
+      "exit_code": 0,
+      "result": "property-order variants stringify differently",
+      "log": "oracle-json-stringify-check.txt"
+    }
+  ],
+  "non_visual_lane_note": "No screenshots or recordings were produced because this lane audits session conversion semantics, not rendered UI; exact failing semantic evidence and focused executable tests are included."
+}

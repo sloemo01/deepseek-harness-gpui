@@ -1,0 +1,73 @@
+{
+  "lane": "web-settings-account",
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "requested_recheck_commit": "f8938518b0",
+  "recheck_commit_availableLocally": false,
+  "recheck_note": "f8938518b0 was announced after the lane was already isolated, but that commit object is not present in /Users/devin/repos/deepseek-harness-gpui or the read-only central checkout (still af0cacb860). All defect results are therefore exact for af0cacb860 and must be treated as stale-risk against f8938518b0 until the orchestrator supplies that object.",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh4-lane-web-settings-account",
+  "viewport": "not run; static exact launch-blocking evidence, 1440x900 target unavailable without a built app artifact",
+  "oracle_paths": {
+    "settings_launcher": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx:234 and packages/client/ui-settings-account/src/client/index.ts:315-320",
+    "signin_start": "packages/client/ui-settings-account/src/client/index.ts:228-230",
+    "contact": "packages/client/ui-settings-account/src/client/index.ts:187-214",
+    "conditional_account_section": "packages/client/ui-settings-account/src/client/index.ts:322-337",
+    "account_info_url": "packages/client/ui-settings-account/src/client/AccountSection.tsx:167",
+    "signedout_css": "packages/client/ui-settings-account/src/client/AccountSection.module.css:160-216",
+    "signedin_menu_css": "packages/client/ui-primitives/src/Menu.module.css:19-31 and 203-218; account signed-out override packages/client/ui-settings-account/src/client/AccountMenu.module.css:38-57"
+  },
+  "launch_blocking_evidence": [
+    {
+      "defect": "account launcher unreachable",
+      "baseline_evidence": "git grep HEAD render_menu finds only rust/crates/client/ui-settings-account/src/units/u152b/account.rs:185 definition; no shell call site",
+      "oracle_requirement": "SettingsRoot.tsx renders settings.launcher in the trigger row"
+    },
+    {
+      "defect": "account shell overlay unreachable",
+      "baseline_evidence": "git grep HEAD render_shell_overlay finds only README mention and rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs:56 definition; no root mount",
+      "impact": "sign-in, sign-out, quota, platform and onboarding layers cannot appear"
+    },
+    {
+      "defect": "Settings open edge never reaches AccountUi",
+      "baseline_evidence": "git grep HEAD set_settings_open finds only rust/crates/client/ui-settings-account/src/units/u152b/mod.rs:168 definition",
+      "oracle_requirement": "AccountMenu.tsx lines 38-42 refreshes on false-to-true settingsOpen edge"
+    }
+  ],
+  "defects_confirmed": [
+    "af0cacb860: render_menu had no call site, so the oracle account/More launcher and its settings/contact/sign-in/sign-out menu were absent",
+    "af0cacb860: render_shell_overlay had no call site, so account dialogs/onboarding/quota layers were unreachable",
+    "af0cacb860: AccountUi.set_settings_open had no call site, so account refresh/release behavior on Settings open/close could not run",
+    "af0cacb860: Pending::Start did not publish login_visible=true or clear login_failed before Command::Start",
+    "af0cacb860: OpenAuthorization/CopyAuthorization ignored the command dark flag and used the raw authorize URL rather than the oracle theme-mutated URL",
+    "af0cacb860: AccountCommand::Contact was explicitly grouped into the no-op arm",
+    "af0cacb860: the static account settings navigation row remained present while signed out, contrary to oracle conditional registration",
+    "af0cacb860: account-info URL was derived by strip_suffix(\"/usage\") rather than oracle new URL(\"/\", usageUrl).href",
+    "af0cacb860: signed-out settings layout flattened oracle signedOut/signedOutContent structure and dropped 60px min-height, 12px vertical padding, bottom compensation, and width constraints",
+    "af0cacb860: signed-in account menu reused signed-out menu metrics: oracle default Menu is 34px rows, 13/20 type, 6px gaps, 8px horizontal padding, 144..360px card bounds; signed-out override is 40px rows, 14/22 type, 8px gaps, 10px padding, 124..280px",
+    "af0cacb860: account-info inline link inherited a 36px/min-width/padded ghost button with hover fill, unlike the oracle inline text link"
+  ],
+  "verified_no_defect": {
+    "localization": "locale-parity-baseline.json: all 8 locales x 93 oracle keys present with exact values and no extras",
+    "assets": "asset-parity-baseline.json: all 14 oracle onboarding assets byte-for-byte SHA-256 exact in rust/crates/ui-prelude/assets/ui-settings-account",
+    "balance_format": "balance-format-oracle-fuzz.json: 1260 generated decimal/exponent/sign/grouping cases, zero mismatches against big.js oracle algorithm",
+    "settings_navigation_order": "static composition rows account=-10, general=0, models=10 match oracle registration orders; defect was conditional account visibility, not order"
+  },
+  "fixes": [
+    "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs render_trigger accepts an optional feature launcher replacing only fallback trigger while preserving connection/update indicators",
+    "rust/apps/dsh-gpui/src/main.rs mounts AccountUi::render_menu in that launcher seat",
+    "rust/apps/dsh-gpui/src/main.rs mounts AccountUi::render_shell_overlay as final root overlay",
+    "rust/apps/dsh-gpui/src/main.rs syncs locale, wide mode, shortcut and settings_open into AccountUi every shell render",
+    "rust/crates/client/ui-settings-account/src/units/u152b/mod.rs publishes login visibility on start",
+    "rust/apps/dsh-gpui/src/main.rs applies authorize_url_with_theme for open/copy and implements Contact through contact_url",
+    "rust/apps/dsh-gpui/src/main.rs filters account navigation row unless signed in and canonicalizes account URL to the usage URL origin root",
+    "rust/crates/client/ui-settings-account/src/units/u152b/account.rs restores signed-out layout structure, state-dependent menu metrics, actions wrapping, and inline account-info treatment"
+  ],
+  "validation": [],
+  "residual_parity_gaps": [
+    "No runtime screenshot/recording: the lane used exact launch-blocking static evidence because a broad application build was prohibited and cargo check alone does not produce a launchable artifact.",
+    "account/watch streaming, native platform overlay service, desktop onboarding persistence adapter, notification card-stack integration, model onboarding routing, and live expiry/model-sign-in events remain unintegrated in this af0cacb860 shell.",
+    "Contact URL now opens with safe UID/version fields, but screen dimensions/pixel ratio/native device_info remain absent because the command handler has no screen/native device adapter.",
+    "Menu material/backdrop blur and exact CSS calc(100% + 16px) behavior are GPUI approximations; structural and numeric conversions were fixed but pixel comparison remains required.",
+    "f8938518b0 could not be inspected because the commit is absent locally; every fix may overlap vm4 integration and must be reconciled by the orchestrator."
+  ]
+}

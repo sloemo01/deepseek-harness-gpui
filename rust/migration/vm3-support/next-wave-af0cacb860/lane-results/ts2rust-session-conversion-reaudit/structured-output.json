@@ -1,0 +1,32 @@
+{
+  "summary": "Completed the af0cacb860 session-conversion verify-and-fix lane. Confirmed and fixed five isolated conversion-fidelity defects in the local branch: non-oracle closed payload validation, closed/non-lossless TurnEndReason serde conversion, tool-history redeclaration comparisons losing JavaScript JSON.stringify identity, missing LiveSession message-projection plumbing, and one-timestamp-per-batch append behavior. Added focused regression coverage and machine-readable artifacts. The branch is committed locally only; no push or PR. Artifact details are in audit-report.json and validation.json. Residual integration findings (not duplicated here): SessionStore still lacks oracle-style registerMessageProjection propagation, duplicate SessionHeader representations remain an audit risk, and vm4 owns the separate desktop composition disconnect.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/ts2rust-session-conversion-reaudit",
+  "status": "completed-local-fix-branch",
+  "defects_confirmed": [
+    "TS2RUST-SESSION-001 fixed: validate_session_event_data decoded complete typed payloads and rejected oracle-valid merge-extensible nested data; fixed at rust/crates/core/session/src/units/u023b/surface.rs:200 with regression at line 1290.",
+    "TS2RUST-SESSION-002 fixed: TurnEndReason was a closed enum although oracle types.ts:216/248 define a declaration-merge-extensible union; fixed with lossless Extension(Value) at rust/crates/core/session/src/units/u023b/types.rs:329-397 with regression at line 1139.",
+    "TS2RUST-SESSION-003 fixed: ToolHistoryProjection compared typed/reserialized ToolSchema values, losing JSON.stringify object insertion-order/raw-shape identity required by oracle tool-history.ts:34; fixed with raw header/declaration JSON at rust/crates/core/session/src/units/u023b/tool_history.rs:60-179 with regressions at lines 316 and 344.",
+    "TS2RUST-SESSION-004 fixed: LiveSession always folded seeds/candidates/derived messages without message projections, so even caller-supplied image/offload interpreters could not be used; fixed through new_with_projections and registry-aware folds at rust/crates/core/session/src/units/u023a/mod.rs:398,445,462,632,665,735 with regression at line 926.",
+    "TS2RUST-SESSION-005 fixed: append_many captured one timestamp for all generated batch events while oracle event construction evaluates Date.now() per event; fixed at rust/crates/core/session/src/units/u023a/mod.rs:622."
+  ],
+  "fixes_made": [
+    "rust/crates/core/session/src/units/u023b/surface.rs: removed non-oracle complete SessionEventPayload validation and added merge-extensible turn/end validation regression.",
+    "rust/crates/core/session/src/units/u023b/types.rs: split private core turn-end serde representation from public extensible TurnEndReason; unknown object kinds round-trip losslessly as Extension(Value).",
+    "rust/crates/core/session/src/units/u023b/tool_history.rs: preserved raw tool-schema JSON for redeclaration identity and series state; staged raw declaration mutations atomically during addition resolution.",
+    "rust/crates/core/session/src/units/u023a/mod.rs: added LiveSession::new_with_projections, stored shared projection registry, used it for seed validation, append candidate validation, derive_messages, and forks; added projection regression test.",
+    "rust/crates/core/session/src/units/u023a/mod.rs: timestamp fallback is evaluated per staged batch event instead of once per batch."
+  ],
+  "branch": "vm3rem4/ts2rust-session-conversion-reaudit",
+  "commit": "29573dae70407bedbe943b0ff5fd1162f86a83c1",
+  "validation": [
+    "cd /Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit/rust && CARGO_TARGET_DIR=/tmp/dsh4-ts2rust-session-conversion-reaudit-target cargo test -p dsh-core-session --lib => exit 0, 33 passed / 0 failed; full log artifact cargo-test-dsh-core-session.log.",
+    "cd /Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit && git diff --check => exit 0 before commit.",
+    "node JSON.stringify insertion-order check => stringifiesEqual=false; artifact oracle-json-stringify-check.txt.",
+    "python3 -m json.tool audit-report.json and validation.json => both valid JSON.",
+    "rm -rf /tmp/dsh4-ts2rust-session-conversion-reaudit-target completed; verified path absent after validation."
+  ],
+  "blockers": [
+    "Could not re-check against newly announced central baseline f8938518b0 because that object is not present in the accessible canonical repository; results are verified against af0cacb860 and marked af0cacb860/stale-risk in audit-report.json.",
+    "Residual integration blocker outside this isolated lane: SessionStore does not yet propagate oracle-style registered projections into all store-created sessions; vm4/backend composition remains owned by vm4."
+  ]
+}

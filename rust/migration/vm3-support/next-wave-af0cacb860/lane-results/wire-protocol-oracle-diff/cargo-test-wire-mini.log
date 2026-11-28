@@ -1,0 +1,27 @@
+   Compiling dsh4-wire-mini v0.0.0 (/tmp/dsh4-wire-mini)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.82s
+     Running unittests src/lib.rs (/tmp/dsh4-wire-protocol-oracle-diff-target/debug/deps/dsh4_wire_mini-eec3a608bf23cce6)
+
+running 19 tests
+test units::u139b::random_uuid::tests::mints_lowercase_v4_uuid ... ok
+test browser_wire::tests::stream_error_rejects_extra_failure_keys ... ok
+test browser_wire::tests::target_validation_rejects_traversal_and_bad_channels ... ok
+test browser_wire::tests::unary_request_uses_canonical_shape_and_field_order ... ok
+test units::u139a::recovery::tests::offline_suspends_automatic_retries_but_manual_reconnect_replaces_in_place ... ok
+test units::u139a::recovery::tests::timeout_warns_once_and_waits_for_quiescence_before_retry ... ok
+test browser_wire::tests::stream_frames_round_trip_exact_text ... ok
+test browser_wire::tests::multipart_rejects_non_js_safe_array_indexes ... ok
+test browser_wire::tests::unary_response_validation_is_strict_about_result_shape ... ok
+test browser_wire::tests::multipart_rejects_wrong_placeholder_and_unknown_fields ... ok
+test browser_wire::tests::multipart_replaces_typed_bytes_at_validated_paths ... ok
+test units::u139b::rpc::tests::binary_response_rejects_truncated_multipart_without_panicking ... ok
+test units::u139b::rpc::tests::binary_response_rejects_non_js_safe_array_indexes ... ok
+test units::u139b::rpc::tests::binary_response_reconstructs_bytes_at_placeholder ... ok
+test units::u139b::rpc::tests::rejects_non_object_failure_details ... ok
+test units::u139b::rpc::tests::parses_success_and_failure_envelopes_strictly ... ok
+test units::u139b::rpc::tests::validates_targets_with_exact_edge_cases ... ok
+test units::u139b::signal::tests::first_reason_wins_and_any_propagates ... ok
+test units::u139b::rpc::tests::rpc_call_posts_exact_envelope_and_returns_business_result ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

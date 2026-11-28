@@ -1,0 +1,40 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running unittests src/lib.rs (/tmp/dsh4-ts2rust-session-conversion-reaudit-target/debug/deps/dsh_core_session-34adcfb0e6b084a3)
+
+running 33 tests
+test units::u023a::request_header::tests::tool_schema_equality_uses_javascript_numeric_semantics ... ok
+test units::u023a::tests::preparation_release_is_synchronous_idempotent_and_publication_can_consume_it ... ok
+test units::u023a::surface::tests::canonical_tool_result_rewrite_rules_apply ... ok
+test units::u023a::request_header::tests::malformed_header_rows_fail_loudly ... ok
+test units::u023a::repair::tests::recovers_started_and_not_started_calls_before_boundaries ... ok
+test units::u023a::surface::tests::compatibility_fold_delegates_to_the_canonical_surface ... ok
+test units::u023b::surface::tests::empty_batch_on_empty_log_uses_session_seq_constructor_error ... ok
+test units::u023a::tool_history::tests::compatibility_projection_is_the_canonical_projection ... ok
+test units::u023b::surface::tests::folds_replacements_with_exact_shadowing ... ok
+test units::u023a::tests::live_session_uses_registered_message_projections_for_append_and_derivation ... ok
+test units::u023b::surface::tests::rejects_tool_result_rewrite_outside_content ... ok
+test units::u023b::surface::tests::tool_result_rewrite_compares_numbers_as_javascript_numbers ... ok
+test units::u023b::surface::tests::validation_does_not_close_merge_extensible_turn_end_reasons ... ok
+test units::u023b::surface::tests::applies_projections_atomically_and_replays_detached_folds ... ok
+test units::u023a::tests::append_validates_surface_and_derives_with_compaction_replace ... ok
+test units::u023b::surface::tests::validates_next_before_commit_and_processes_delta ... ok
+test units::u023b::surface::tests::uncommitted_projection_is_not_retained_but_committed_pending_is_required ... ok
+test units::u023b::tool_history::tests::rejects_missing_referenced_definition ... ok
+test units::u023b::types::tests::canonical_json_string_matches_javascript_number_and_key_ordering ... ok
+test units::u023b::types::tests::precise_event_roundtrips_core_payload_and_surface_metadata ... ok
+test units::u023b::tool_history::tests::redeclaration_comparison_preserves_javascript_property_order ... ok
+test units::u023c::validation::tests::envelope_rejects_foreign_keys_before_shape_validation ... ok
+test units::u023c::validation::tests::header_validation_rejects_seed_length_and_relative_cwd_with_exact_text ... ok
+test units::u023b::types::tests::turn_end_reason_retains_plugin_extension_variants ... ok
+test units::u023b::tool_history::tests::failed_addition_resolution_does_not_mutate_retained_declarations ... ok
+test units::u023c::validation::tests::inherited_cut_requires_marker_rules ... ok
+test units::u023b::tool_history::tests::numeric_json_spellings_do_not_redeclare_tools ... ok
+test units::u023a::request_header::tests::canonicalizes_and_folds_precise_headers ... ok
+test units::u023c::validation::tests::valid_seed_event_is_contiguous_and_materialized ... ok
+test units::u023b::tool_history::tests::folds_series_updates_and_falls_back_without_matching_update ... ok
+test units::u023c::validation::tests::projection_failures_are_wrapped_at_the_seed_event_boundary ... ok
+test units::u023c::validation::tests::validation_orders_events_before_snapshot_header_but_after_restored_header ... ok
+test units::u023a::tests::fork_closes_open_turn_and_repair_closes_unanswered_calls ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,39 @@
+{
+  "summary": "Re-audited SettingsForms conversion at af0cacb860. Static oracle comparison found the production Rust SettingsForms implementation already mirrors the scoped lifecycle/describe-enumeration/legacy-import/persistence-write boundaries closely, with explicit native runtime/editor seams at rust/crates/settings/settings/src/units/u041a/mod.rs:1337-1905; no scoped production behavior defect was confirmed. The ts2rust extraction pipeline did confirm four concrete mechanical-conversion defects: re-exports/default exports were omitted, inline type-only imports were lost, constructor parameter properties were lost, and static class metadata was fabricated as instance state. Fixed those isolated pipeline defects in rust/tools/ts2rust-extract.mjs:41,140,244,300 and rust/tools/ts2rust-skeleton.mjs:318, documented the contract in rust/tools/TS2RUST.md:14, and committed locally as af5b18e8a60b9ad12c4a1628e7fe79c6e5fbb284. UI extraction still is not a self-contained style/locale/asset oracle in af0cacb860; broader unmerged vm3rem2 lanes own that integration. f8938518b0 was not present locally, so recheck against the advanced baseline is marked stale-risk rather than verified.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/ts2rust-settings-conversion-reaudit",
+  "status": "completed_fix_committed_residual_extraction_gap",
+  "defects_confirmed": [
+    "TS2RUST-EXPORT-ENUM-001: baseline extractor dropped SettingsForms re-exports and default export (oracle packages/settings/settings/src/index.ts:15-17,432; baseline exports evidence in artifact baseline/ts2rust-ir.json); fixed.",
+    "TS2RUST-IMPORT-TYPEONLY-001: baseline extractor erased inline type-only import specifiers such as `type Fiber` and `type Entry` (oracle packages/settings/settings/src/index.ts:6,8); fixed.",
+    "TS2RUST-PARAM-PROPERTY-001: baseline extractor dropped `private readonly ownerContext` constructor parameter-property state (oracle packages/settings/settings/src/index.ts:230), so skeleton omitted owner_context; fixed.",
+    "TS2RUST-STATIC-PROPERTY-001: baseline skeleton put static `inject` into the SettingsForms instance struct as fabricated state (oracle packages/settings/settings/src/index.ts:224); fixed.",
+    "UI extraction residual at af0cacb860: D02 jsxmap preserves JSX structure, className expressions, locale call expressions, nested anchor JSX, and exact function body text, but lane bundles do not resolve/copy stylesheet declarations, locale catalog entries, or asset bytes/paths into self-contained mechanical-conversion input; not fixed here because overlapping vm3rem2 extraction lanes are unmerged and orchestrator-owned."
+  ],
+  "fixes_made": [
+    "rust/tools/ts2rust-extract.mjs:41-54 now records per-specifier inline typeOnly import metadata.",
+    "rust/tools/ts2rust-extract.mjs:140-162 now records parameter modifiers/decorators and identifies TypeScript constructor parameter properties.",
+    "rust/tools/ts2rust-extract.mjs:244-287 now enumerates named, namespace, star, and default re-exports with local/module/typeOnly details, and marks ExportDeclaration/ExportAssignment exported.",
+    "rust/tools/ts2rust-skeleton.mjs:318-356 now materializes constructor parameter properties as struct fields and excludes static class properties from instance state with an explicit associated-metadata comment.",
+    "rust/tools/TS2RUST.md:14 now documents inline type-only imports, re-export forms, and constructor parameter properties as preserved IR contract surface.",
+    "Local commit created: af5b18e8a60b9ad12c4a1628e7fe79c6e5fbb284 on vm3rem4/ts2rust-settings-conversion-reaudit; not pushed, no PR opened."
+  ],
+  "branch": "vm3rem4/ts2rust-settings-conversion-reaudit",
+  "commit": "af5b18e8a60b9ad12c4a1628e7fe79c6e5fbb284",
+  "validation": [
+    "PASS baseline extraction reproduction: `node /Users/devin/dsh-main-af0c/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness ...` generated artifact baseline/ts2rust-ir.json showing exports only [SettingsDescriptor, SettingsDescribeOptions, SettingsConflictError, SettingsPathOp, SettingsForms].",
+    "PASS patched extraction: same four settings files generated artifact patched/ts2rust-ir.json with exports [redactSecrets, RedactedSecret, RedactedValue, SettingsNamespace, ..., SettingsForms, default] and zero parse diagnostics.",
+    "PASS patched skeleton generation: `node rust/tools/ts2rust-skeleton.mjs --ir patched/ts2rust-ir.json --out patched/skeleton`; SettingsForms struct includes owner_context and omits instance inject.",
+    "PASS focused assertion script recorded in validation.txt: all 9 baseline/patched extraction assertions passed.",
+    "PASS `node --check` for rust/tools/ts2rust-extract.mjs and rust/tools/ts2rust-skeleton.mjs.",
+    "PASS synthetic fixture for aliased/type-only imports, named/namespace/star/default exports, and parameter properties (validation.txt).",
+    "PASS deterministic extraction: repeated patched IR byte-identical (validation.txt).",
+    "PASS `git diff --check` clean before commit.",
+    "Artifact machine-readable files: audit.json, commands.json, validation.txt, baseline/patched IR and skeleton outputs under artifact_dir."
+  ],
+  "blockers": [
+    "f8938518b0 is not available in /Users/devin/repos/deepseek-harness-gpui, and /Users/devin/dsh-main-af0c still resolves to af0cacb860; could not re-check whether the defects were already fixed there. Findings are verified at af0cacb860 and stale-risk for f8938518b0.",
+    "Cargo behavior tests were not run because shared VM disk had only about 6.9 GiB free and no target existed for this lane; per instruction, validation favored static inspection plus focused runnable extraction checks. No cargo target was created.",
+    "Self-contained UI style/locale/asset extraction remains a broader unresolved integration gap at af0cacb860; vm3rem2 ts2rust JSX/style/state/locale/asset branches are not ancestors of af0cacb860 and were not reused.",
+    "The new P0 desktop composition target (agents/sessions/tools/systemPrompt/sessionProjections, loader, webServer uncomposed) was not assessed or implemented here; vm4 owns that implementation."
+  ]
+}

@@ -1,0 +1,435 @@
+From 3d0aac85c805bf4c30051e337a3c10a7e23d5610 Mon Sep 17 00:00:00 2001
+From: Nehal K <sloemodzn@gmail.com>
+Date: Sat, 28 Nov 2026 02:59:20 -0800
+Subject: [PATCH] Integrate account settings shell composition
+
+Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/apps/dsh-gpui/src/main.rs                | 111 ++++++++++++++++--
+ .../src/units/u152b/account.rs                |  62 ++++++----
+ .../src/units/u152b/mod.rs                    |   5 +
+ .../src/units/u158a/mod.rs                    |  11 +-
+ 4 files changed, 153 insertions(+), 36 deletions(-)
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 50456706..fdffcecc 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -72,6 +72,9 @@ use dsh_client_ui_settings_account::units::u152b::{
+     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
+     Query as AccountQuery, SignOutImpact, Snapshot as AccountSnapshotUi, Wallet as AccountWalletUi,
+ };
++use dsh_client_ui_settings_account::units::u152c::links::{
++    ContactConfig, ContactContext, authorize_url_with_theme, contact_url,
++};
+ use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
+ use dsh_client_ui_settings_general::units::u158a::{
+     self as settings_shell, ConnectionIndicatorState, DesktopUpdateView, SettingsDocumentState,
+@@ -727,6 +730,16 @@ async fn host_origin(
+     Ok(url.origin().ascii_serialization())
+ }
+ 
++fn account_url_origin(usage_url: &str) -> String {
++    let Ok(mut url) = dsh_ui_prelude::gpui::http_client::Url::parse(usage_url) else {
++        return usage_url.to_owned();
++    };
++    url.set_path("/");
++    url.set_query(None);
++    url.set_fragment(None);
++    url.to_string()
++}
++
+ async fn host_rpc(
+     backend: &Arc<BackendController<ProcessBackend>>,
+     method: &str,
+@@ -1695,7 +1708,7 @@ impl HarnessShell {
+             .and_then(Value::as_str)
+             .unwrap_or_default()
+             .to_owned();
+-        let account_url = usage.strip_suffix("/usage").unwrap_or(&usage).to_owned();
++        let account_url = account_url_origin(&usage);
+         let signed_in = state.get("status").and_then(Value::as_str) == Some("credential-stored");
+         let attempt = state.get("attempt").and_then(|attempt| {
+             if attempt.is_null() {
+@@ -1810,6 +1823,40 @@ impl HarnessShell {
+             .spawn_rpc(method, args, self.host_events.clone());
+     }
+ 
++    fn themed_authorization_url(url: &SharedString, dark: bool) -> String {
++        authorize_url_with_theme(
++            url,
++            if dark {
++                Appearance::Dark
++            } else {
++                Appearance::Light
++            },
++        )
++        .unwrap_or_else(|_| url.to_string())
++    }
++
++    fn account_contact_url(&self, cx: &App) -> String {
++        let profile = self.account_ui.read(cx).profile().cloned();
++        let config = ContactConfig::default();
++        contact_url(
++            &config,
++            ContactContext {
++                uid: profile
++                    .as_ref()
++                    .and_then(|profile| profile.id.as_ref())
++                    .map(SharedString::as_str),
++                version: option_env!("DSH_CLIENT_VERSION")
++                    .filter(|version| !version.is_empty())
++                    .or(Some(env!("CARGO_PKG_VERSION"))),
++                device_info: "",
++                width: 0.0,
++                height: 0.0,
++                pixel_ratio: 1.0,
++            },
++        )
++        .unwrap_or_else(|_| config.contact_form_url)
++    }
++
+     fn handle_account_command(&mut self, command: AccountCommand, cx: &mut Context<Self>) {
+         match command {
+             AccountCommand::RefreshAccount | AccountCommand::RefreshDetails => {
+@@ -1861,22 +1908,31 @@ impl HarnessShell {
+                     self.refresh_account_data(cx);
+                 }
+             }
+-            AccountCommand::OpenExternal(url) | AccountCommand::OpenAuthorization { url, .. } => {
++            AccountCommand::OpenExternal(url) => {
+                 cx.open_url(&url);
+             }
+-            AccountCommand::CopyAuthorization { attempt, url, .. } => {
+-                cx.write_to_clipboard(ClipboardItem::new_string(url.to_string()));
++            AccountCommand::OpenAuthorization { url, dark } => {
++                cx.open_url(&Self::themed_authorization_url(&url, dark));
++            }
++            AccountCommand::CopyAuthorization {
++                attempt, url, dark, ..
++            } => {
++                let clipboard = Self::themed_authorization_url(&url, dark);
++                cx.write_to_clipboard(ClipboardItem::new_string(clipboard));
+                 self.account_ui.update(cx, |ui, cx| {
+                     ui.clipboard_result(&attempt, &url, true, cx);
+                 });
+             }
++            AccountCommand::Contact => {
++                let url = self.account_contact_url(cx);
++                cx.open_url(&url);
++            }
+             AccountCommand::UseApiKey { .. } => {
+                 self.settings_state.open();
+                 self.settings_state.select("models".to_owned());
+             }
+             AccountCommand::SetLoginVisible(_) => {}
+             AccountCommand::AvatarFailed { .. }
+-            | AccountCommand::Contact
+             | AccountCommand::SetModelOnboarding(_)
+             | AccountCommand::CompleteModelOnboarding
+             | AccountCommand::Onboarding(_)
+@@ -4196,7 +4252,24 @@ impl HarnessShell {
+         list
+     }
+ 
+-    fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
++    fn sync_account_shell(&mut self, cx: &mut Context<Self>) {
++        let locale = cx.global::<Catalog>().locale();
++        let wide = self.sidebar_open;
++        let settings_open = self.settings_state.open;
++        let shortcut = match cx.theme().platform {
++            Platform::MacOs => "⌘,",
++            Platform::Windows | Platform::Linux => "Ctrl+,",
++        };
++        self.account_ui.update(cx, |ui, cx| {
++            ui.set_shell(locale, wide, Some(SharedString::from(shortcut)), false, cx);
++            ui.set_settings_open(settings_open, cx);
++        });
++    }
++
++    fn settings_trigger(&mut self, wide: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
++        let launcher = self
++            .account_ui
++            .update(cx, |ui, cx| ui.render_menu(window, cx));
+         settings_shell::render_trigger(
+             wide,
+             self.settings_state.open,
+@@ -4204,11 +4277,18 @@ impl HarnessShell {
+             &self.settings_desktop_update,
+             cx.global::<Catalog>().locale(),
+             &self.settings_dispatch,
++            Some(launcher),
+             cx,
+         )
+     }
+ 
+-    fn sidebar(&self, width: f32, drawer: bool, cx: &mut Context<Self>) -> impl IntoElement {
++    fn sidebar(
++        &mut self,
++        width: f32,
++        drawer: bool,
++        window: &mut Window,
++        cx: &mut Context<Self>,
++    ) -> impl IntoElement {
+         let theme = cx.theme();
+         let p = theme.palette;
+         let platform = theme.platform;
+@@ -4315,7 +4395,7 @@ impl HarnessShell {
+                                 .child(self.workspace_browser.clone()),
+                         ),
+                 )
+-                .child(self.settings_trigger(true, cx))
++                .child(self.settings_trigger(true, window, cx))
+         } else {
+             div()
+                 .flex()
+@@ -4336,7 +4416,7 @@ impl HarnessShell {
+                 .child(self.new_session_button(false, cx))
+                 .child(self.panel_navigation(false, cx))
+                 .child(div().flex_1())
+-                .child(self.settings_trigger(false, cx))
++                .child(self.settings_trigger(false, window, cx))
+         };
+         root.child(content)
+     }
+@@ -4904,6 +4984,9 @@ impl HarnessShell {
+                 else {
+                     continue;
+                 };
++                if section.id == "account" && !self.account_ui.read(cx).signed_in() {
++                    continue;
++                }
+                 let label = match section.id.as_str() {
+                     "account" => account_copy(locale, "nav").unwrap_or("Account").into(),
+                     "general" => settings_shell::copy(locale, "general.nav").into(),
+@@ -6224,6 +6307,7 @@ impl Render for HarnessShell {
+                 browser.replace_snapshot(snapshot, cx);
+             });
+         }
++        self.sync_account_shell(cx);
+         let (runtime_revision, central_events, remote_session_id) = {
+             let runtime = self.runtime.read(cx);
+             (
+@@ -6327,7 +6411,7 @@ impl Render for HarnessShell {
+             }))
+             .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()));
+         if columns.sidebar > 0.0 {
+-            root = root.child(self.sidebar(columns.sidebar, false, cx));
++            root = root.child(self.sidebar(columns.sidebar, false, window, cx));
+         }
+         root = root.child(self.conversation(columns.center, window, cx));
+         if right_sidebar_width > 0.0 {
+@@ -6384,10 +6468,13 @@ impl Render for HarnessShell {
+                         .left_0()
+                         .h_full()
+                         .shadow(cx.theme().elevation_prominent(p.alias_border_l2))
+-                        .child(self.sidebar(width, true, cx)),
++                        .child(self.sidebar(width, true, window, cx)),
+                 );
+         }
+-        root
++        let account_overlay = self
++            .account_ui
++            .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
++        root.child(account_overlay)
+     }
+ }
+ 
+diff --git a/rust/crates/client/ui-settings-account/src/units/u152b/account.rs b/rust/crates/client/ui-settings-account/src/units/u152b/account.rs
+index 5844dba7..ebb1d6d1 100644
+--- a/rust/crates/client/ui-settings-account/src/units/u152b/account.rs
++++ b/rust/crates/client/ui-settings-account/src/units/u152b/account.rs
+@@ -16,6 +16,7 @@ pub(super) enum Treatment {
+     Outline,
+     Primary,
+     Link,
++    Inline,
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -88,7 +89,7 @@ impl AccountUi {
+                     .rounded(px(4.0))
+                     .underline();
+             }
+-            Treatment::Ghost => {}
++            Treatment::Ghost | Treatment::Inline => {}
+         }
+         if disabled {
+             return control.opacity(0.45);
+@@ -258,8 +259,8 @@ impl AccountUi {
+                 .left_0()
+                 .mb(px(4.0))
+                 .p(px(4.0))
+-                .min_w(px(124.0))
+-                .max_w(px(280.0))
++                .min_w(px(if signed { 144.0 } else { 124.0 }))
++                .max_w(px(if signed { 360.0 } else { 280.0 }))
+                 .rounded(px(16.0))
+                 .border(px(0.5))
+                 .border_color(palette.alias_border_l2)
+@@ -333,7 +334,7 @@ impl AccountUi {
+                     icon(glyph).size(14.0).into_any_element()
+                 };
+                 let content = row()
+-                    .gap(px(8.0))
++                    .gap(px(if signed { 6.0 } else { 8.0 }))
+                     .w_full()
+                     .child(artwork)
+                     .child(div().truncate().child(self.t(label)))
+@@ -342,7 +343,9 @@ impl AccountUi {
+                             div()
+                                 .ml_auto()
+                                 .px(px(4.0))
+-                                .text_color(palette.alias_label_tertiary)
++                                .text_size(px(11.0))
++                                .line_height(px(16.0))
++                                .text_color(palette.alias_label_caption)
+                                 .child(text.clone())
+                         })
+                     } else {
+@@ -370,8 +373,10 @@ impl AccountUi {
+                     )
+                     .min_w_0()
+                     .w_full()
+-                    .px(px(10.0))
+-                    .h(px(40.0))
++                    .px(px(if signed { 8.0 } else { 10.0 }))
++                    .h(px(if signed { 34.0 } else { 40.0 }))
++                    .text_size(px(if signed { 13.0 } else { 14.0 }))
++                    .line_height(px(if signed { 20.0 } else { 22.0 }))
+                     .justify_start(),
+                 );
+             }
+@@ -426,25 +431,37 @@ impl AccountUi {
+                 )
+                 .min_w(px(72.0));
+             return column()
+-                .size_full()
++                .w_full()
++                .min_h_full()
++                .mb(px(-16.0))
++                .pb(px(8.0))
+                 .justify_center()
+                 .items_center()
+-                .gap(px(20.0))
+                 .text_color(p.alias_label_primary)
+                 .child(
+                     column()
+-                        .gap(px(4.0))
+-                        .text_center()
+-                        .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
++                        .w_full()
++                        .min_h(px(60.0))
++                        .py(px(12.0))
++                        .justify_center()
++                        .items_center()
++                        .gap(px(20.0))
+                         .child(
+-                            div()
+-                                .text_size(px(12.0))
+-                                .line_height(px(18.0))
+-                                .text_color(p.alias_label_tertiary)
+-                                .child(description),
+-                        ),
++                            column()
++                                .w_full()
++                                .gap(px(4.0))
++                                .text_center()
++                                .child(div().text_size(px(14.0)).line_height(px(22.0)).child(title))
++                                .child(
++                                    div()
++                                        .text_size(px(12.0))
++                                        .line_height(px(18.0))
++                                        .text_color(p.alias_label_tertiary)
++                                        .child(description),
++                                ),
++                        )
++                        .child(button),
+                 )
+-                .child(button)
+                 .into_any_element();
+         }
+ 
+@@ -519,14 +536,17 @@ impl AccountUi {
+                 self.control(
+                     "account-information",
+                     label,
+-                    Treatment::Ghost,
++                    Treatment::Inline,
+                     false,
+                     move |_, _, cx| {
+                         cx.emit(Command::OpenExternal(url.clone()));
+                     },
+                     cx,
+                 )
++                .min_w_0()
++                .h_auto()
+                 .px_0()
++                .rounded(px(4.0))
+                 .text_size(px(13.0)),
+             );
+         }
+@@ -539,7 +559,7 @@ impl AccountUi {
+             .line_height(px(22.0))
+             .child(identity);
+         if let Some(phase) = phase.filter(|phase| phase.active()) {
+-            let mut actions = row().justify_end().gap(px(10.0));
++            let mut actions = row().justify_end().flex_wrap().gap(px(10.0));
+             if let Some(url) = self
+                 .snapshot
+                 .attempt()
+diff --git a/rust/crates/client/ui-settings-account/src/units/u152b/mod.rs b/rust/crates/client/ui-settings-account/src/units/u152b/mod.rs
+index c9c31ccf..ff06cd10 100644
+--- a/rust/crates/client/ui-settings-account/src/units/u152b/mod.rs
++++ b/rust/crates/client/ui-settings-account/src/units/u152b/mod.rs
+@@ -543,6 +543,11 @@ impl AccountUi {
+         };
+         self.pending = Some((request, op));
+         self.failed = false;
++        if op == Pending::Start {
++            self.snapshot.login_visible = true;
++            self.snapshot.login_failed = false;
++            cx.emit(Command::SetLoginVisible(true));
++        }
+         cx.emit(command);
+         cx.notify();
+     }
+diff --git a/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs b/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs
+index e5f8141a..bfc754dd 100644
+--- a/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs
++++ b/rust/crates/client/ui-settings-general/src/units/u158a/mod.rs
+@@ -109,7 +109,8 @@ fn interactive_row(
+         })
+ }
+ 
+-/// Render the sidebar-foot settings trigger button (wide row or 36×36 rail icon).
++/// Render the sidebar-foot settings trigger row. A feature launcher replaces
++/// only the fallback trigger; connection and update indicators remain row-owned.
+ pub fn render_trigger(
+     wide: bool,
+     open: bool,
+@@ -117,6 +118,7 @@ pub fn render_trigger(
+     desktop_update: &DesktopUpdateView,
+     locale: Locale,
+     dispatch: &Dispatch,
++    launcher: Option<AnyElement>,
+     cx: &App,
+ ) -> Div {
+     let p = cx.theme().palette;
+@@ -185,8 +187,11 @@ pub fn render_trigger(
+         .when(wide, |d| d.w_full().my(px(4.0)))
+         .when(!wide, |d| {
+             d.w(px(TRIGGER_SIZE_RAIL)).mt(px(8.0)).mb(px(10.0))
+-        })
+-        .child(trigger_el);
++        });
++    row = row.child(match launcher {
++        Some(launcher) => launcher,
++        None => trigger_el.into_any_element(),
++    });
+ 
+     if wide {
+         if let Some(conn) = connection_indicator {
+-- 
+2.50.1 (Apple Git-155)
+

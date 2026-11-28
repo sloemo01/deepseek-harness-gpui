@@ -1,0 +1,56 @@
+{
+  "baseline": "af0cacb860",
+  "workflow": "wfr-3f97fe5050cb452896d102e33004cde0",
+  "complete": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "web-transcript-navigation",
+      "status": "completed-isolated-fixes-with-launch-blocking-visual-parity-gap",
+      "branch": "vm3rem4/web-transcript-navigation",
+      "headShort": "eab13d23"
+    },
+    {
+      "lane": "web-settings-account",
+      "status": "partial_success_fixes_committed_with_residual_integration_gaps",
+      "branch": "vm3rem4/web-settings-account",
+      "headShort": "3d0aac85"
+    },
+    {
+      "lane": "wire-protocol-oracle-diff",
+      "status": "completed-fixes-with-residual-composition-gaps",
+      "branch": "vm3rem4/wire-protocol-oracle-diff",
+      "headShort": "ef07c39a"
+    },
+    {
+      "lane": "persistence-wire-migration-fixtures",
+      "status": "fixed-and-validated",
+      "branch": "vm3rem4/persistence-wire-migration-fixtures",
+      "headShort": "d9f02ae3"
+    },
+    {
+      "lane": "cross-platform-path-process",
+      "status": "fixed-local-commit",
+      "branch": "vm3rem4/cross-platform-path-process",
+      "headShort": "06d2ccbe"
+    },
+    {
+      "lane": "ts2rust-session-conversion-reaudit",
+      "status": "completed-local-fix-branch",
+      "branch": "vm3rem4/ts2rust-session-conversion-reaudit",
+      "headShort": "29573dae"
+    },
+    {
+      "lane": "ts2rust-settings-conversion-reaudit",
+      "status": "completed_fix_committed_residual_extraction_gap",
+      "branch": "vm3rem4/ts2rust-settings-conversion-reaudit",
+      "headShort": "af5b18e8"
+    },
+    {
+      "lane": "ts2rust-conversation-conversion-reaudit",
+      "status": "completed_defects_confirmed_tooling_fix_committed",
+      "branch": "vm3rem4/ts2rust-conversation-conversion-reaudit",
+      "headShort": "148d5707"
+    }
+  ]
+}

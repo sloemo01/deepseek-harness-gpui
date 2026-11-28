@@ -1,0 +1,62 @@
+{
+  "schema": "web-transcript-navigation-launch-blocker/v1",
+  "generated_at": "2026-11-28T10:50:38Z",
+  "branch": "vm3rem4/web-transcript-navigation",
+  "commit": "eab13d235a5aea2aa1539615ba3f5ef6e80b9043",
+  "baseline_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "viewport": {
+    "intended_oracle_comparison_width_px": 1440,
+    "intended_oracle_comparison_height_px": 900,
+    "actual_capture": null,
+    "capture_not_possible_reason": "The current Rust browser composition does not mount/reference the Leptos transcript, so a screenshot would not exercise the transcript implementation being compared."
+  },
+  "oracle_paths": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx",
+      "lines": "248-268",
+      "relevant_fact": "localized loading/error/open-state and load-older/history status chrome are rendered by oracle ChatView"
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+      "lines": "7,159-169,272-278",
+      "relevant_fact": "oracle reading state distinguishes native follow animation progress from reader movement and uses a 25px bottom-follow edge"
+    }
+  ],
+  "rust_paths": [
+    {
+      "path": "/Users/devin/dsh4-lane-web-transcript-navigation/rust/crates/client/ui-leptos/src/conversation/mod.rs",
+      "lines": "138-152,194-220",
+      "relevant_fact": "transcript rows are generic article/header/Markdown blocks; empty copy and row-window control are local inventions rather than mechanical ChatView conversion"
+    },
+    {
+      "path": "/Users/devin/dsh4-lane-web-transcript-navigation/rust/crates/client/web/Cargo.toml",
+      "lines": "37-45",
+      "relevant_fact": "dsh-client-ui-leptos is declared only as a wasm32 dependency"
+    },
+    {
+      "path": "/Users/devin/dsh4-lane-web-transcript-navigation/rust/crates/client/web/src",
+      "lines": "recursive search",
+      "relevant_fact": "zero references to dsh_client_ui_leptos, ConversationTranscript, WorkspaceNavigator, or AppFrame"
+    }
+  ],
+  "commands": [
+    {
+      "command": "grep -R \"dsh_client_ui_leptos\\|dsh-client-ui-leptos\\|ConversationTranscript\\|WorkspaceNavigator\\|AppFrame\" -n /Users/devin/dsh4-lane-web-transcript-navigation/rust/crates/client/web/src | wc -l",
+      "output": "0",
+      "exit_code": 0
+    },
+    {
+      "command": "nl -ba /Users/devin/dsh4-lane-web-transcript-navigation/rust/crates/client/web/Cargo.toml | sed -n '32,45p'",
+      "output_excerpt": "37 [target.'cfg(target_arch = \"wasm32\")'.dependencies]; 38 dsh-client-ui-core; 39 dsh-client-ui-leptos; 44 leptos",
+      "exit_code": 0
+    }
+  ],
+  "mismatch_notes": [
+    "Transcript rows: Rust generic rows are not a mechanical conversion of oracle ChatView turn rows.",
+    "Loading/error states: oracle localized openState loading/error chrome at ChatView.tsx:252-257 has no equivalent in ConversationTranscript.",
+    "History states: oracle hasMore/historyWasPartial chrome at ChatView.tsx:258-268 is not equivalent to Rust's local Show earlier rows row-window control at conversation/mod.rs:205-209.",
+    "Empty state: Rust hardcodes \"Start a conversation below.\" at conversation/mod.rs:212-215; no oracle-derived localized empty transcript surface was identified.",
+    "Deep links/restoration: static boot and composition machinery exists, but end-to-end browser behavior cannot be exercised until the Rust composition mounts the transcript surface."
+  ],
+  "classification": "launch-blocking for visual parity claims, not necessarily launch-blocking for all host boot smoke tests"
+}

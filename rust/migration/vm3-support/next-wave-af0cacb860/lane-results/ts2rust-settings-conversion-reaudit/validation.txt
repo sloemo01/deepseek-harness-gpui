@@ -1,0 +1,16 @@
+PASS baseline dropped re-exports/default: baseline exports=['SettingsDescriptor', 'SettingsDescribeOptions', 'SettingsConflictError', 'SettingsPathOp', 'SettingsForms']
+PASS patched enumerates re-exports/default: patched exports=['redactSecrets', 'RedactedSecret', 'RedactedValue', 'SettingsNamespace', 'SettingsDescriptor', 'SettingsDescribeOptions', 'SettingsConflictError', 'SettingsPathOp', 'SettingsForms', 'default']
+PASS patched default binding identifies SettingsForms: {'name': 'default', 'local': 'SettingsForms', 'kind': 'ExportAssignment', 'default': True}
+PASS baseline dropped constructor parameter-property state: {'name': 'ownerContext', 'type': 'Context', 'optional': False, 'variadic': False, 'default': None}
+PASS patched preserves constructor parameter-property state: {'name': 'ownerContext', 'type': 'Context', 'optional': False, 'variadic': False, 'default': None, 'modifiers': ['PrivateKeyword', 'ReadonlyKeyword'], 'decorators': [], 'parameterProperty': True}
+PASS patched preserves inline type-only imports: before={'imported': 'Fiber', 'local': 'Fiber'} after={'imported': 'Fiber', 'local': 'Fiber', 'typeOnly': True}
+PASS baseline skeleton fabricated static inject as instance state:     pub inject: serde_json::Value,;     pub revisions: serde_json::Value,;     pub closed: serde_json::Value,;     pub scheduled: serde_json::Value,;     pub presentations: serde_json::Value,
+PASS patched skeleton preserves owner state and excludes static inject:     pub owner_context: Context,;     pub revisions: serde_json::Value,;     pub closed: serde_json::Value,;     pub scheduled: serde_json::Value,;     pub presentations: serde_json::Value,
+PASS no parse diagnostics in focused settings extraction: [0, 0, 0, 0]
+## syntax
+PASS ts2rust-extract syntax
+PASS ts2rust-skeleton syntax
+## synthetic export/import/parameter fixture
+PASS synthetic export/import/parameter fixture ['renamedValue', 'TypeOnly', 'namespaceTypes', '*', 'Example', 'default']
+## determinism
+PASS deterministic extraction

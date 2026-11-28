@@ -1,0 +1,29 @@
+{
+  "schema": "dsh-vm3-lane-commands-v1",
+  "commands": [
+    {
+      "command": "node /Users/devin/dsh-main-af0c/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out <artifact>/baseline/ts2rust-ir.json packages/settings/settings/src/index.ts packages/settings/settings/src/redact.ts packages/settings/settings/src/schema.ts packages/settings/settings/src/types.ts",
+      "result": "exit 0; baseline evidence generated"
+    },
+    {
+      "command": "node <worktree>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out <artifact>/patched/ts2rust-ir.json packages/settings/settings/src/index.ts packages/settings/settings/src/redact.ts packages/settings/settings/src/schema.ts packages/settings/settings/src/types.ts",
+      "result": "exit 0; patched evidence generated"
+    },
+    {
+      "command": "node <worktree>/rust/tools/ts2rust-skeleton.mjs --ir <artifact>/patched/ts2rust-ir.json --out <artifact>/patched/skeleton",
+      "result": "exit 0; patched skeleton generated"
+    },
+    {
+      "command": "node --check <worktree>/rust/tools/ts2rust-extract.mjs && node --check <worktree>/rust/tools/ts2rust-skeleton.mjs",
+      "result": "PASS"
+    },
+    {
+      "command": "python3 focused assertions (see validation.txt)",
+      "result": "all PASS"
+    },
+    {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t f8938518b0",
+      "result": "object unavailable locally; f8938518b0 recheck could not be performed, so baseline findings are marked af0cacb860/stale-risk where applicable"
+    }
+  ]
+}

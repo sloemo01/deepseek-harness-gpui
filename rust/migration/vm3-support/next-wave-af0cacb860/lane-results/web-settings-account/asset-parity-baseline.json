@@ -1,0 +1,133 @@
+{
+  "oracle_dir": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-account/src/client/assets",
+  "rust_dir": "/Users/devin/dsh4-lane-web-settings-account/rust/crates/ui-prelude/assets/ui-settings-account",
+  "all_exact": true,
+  "rows": [
+    {
+      "asset": "onboarding-back.svg",
+      "oracle_sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7",
+      "oracle_bytes": 335,
+      "rust_exists": true,
+      "rust_sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7",
+      "rust_bytes": 335,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-code.svg",
+      "oracle_sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d",
+      "oracle_bytes": 476,
+      "rust_exists": true,
+      "rust_sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d",
+      "rust_bytes": 476,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-compact.svg",
+      "oracle_sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6",
+      "oracle_bytes": 527,
+      "rust_exists": true,
+      "rust_sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6",
+      "rust_bytes": 527,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-detailed.svg",
+      "oracle_sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43",
+      "oracle_bytes": 640,
+      "rust_exists": true,
+      "rust_sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43",
+      "rust_bytes": 640,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-office.svg",
+      "oracle_sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8",
+      "oracle_bytes": 872,
+      "rust_exists": true,
+      "rust_sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8",
+      "rust_bytes": 872,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-recharge-dark.webp",
+      "oracle_sha256": "4f15ead19e6dd0ab11e0c18e714100d93165e918bc5dff295768df990b867906",
+      "oracle_bytes": 206786,
+      "rust_exists": true,
+      "rust_sha256": "4f15ead19e6dd0ab11e0c18e714100d93165e918bc5dff295768df990b867906",
+      "rust_bytes": 206786,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-recharge-zh-dark.webp",
+      "oracle_sha256": "d478f72fd6164dfdf1b5b6075de13da8d9a4c25c1ebe93a6551cf9f3dedb6e3e",
+      "oracle_bytes": 224762,
+      "rust_exists": true,
+      "rust_sha256": "d478f72fd6164dfdf1b5b6075de13da8d9a4c25c1ebe93a6551cf9f3dedb6e3e",
+      "rust_bytes": 224762,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-recharge-zh.webp",
+      "oracle_sha256": "a0b69c96f77d2fa17ce389138ff8f81440a763276797ded26a00f25b9225a46f",
+      "oracle_bytes": 180360,
+      "rust_exists": true,
+      "rust_sha256": "a0b69c96f77d2fa17ce389138ff8f81440a763276797ded26a00f25b9225a46f",
+      "rust_bytes": 180360,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-recharge.webp",
+      "oracle_sha256": "daf860072838c7a523fe9fa26d38410704dc77b256710044a8911f43233f73b0",
+      "oracle_bytes": 182360,
+      "rust_exists": true,
+      "rust_sha256": "daf860072838c7a523fe9fa26d38410704dc77b256710044a8911f43233f73b0",
+      "rust_bytes": 182360,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-standard.svg",
+      "oracle_sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f",
+      "oracle_bytes": 871,
+      "rust_exists": true,
+      "rust_sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f",
+      "rust_bytes": 871,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-welcome-dark.webp",
+      "oracle_sha256": "de8464ad8be38ad86fcf216d349feae85631595d51771adec6925e2372316f5c",
+      "oracle_bytes": 408088,
+      "rust_exists": true,
+      "rust_sha256": "de8464ad8be38ad86fcf216d349feae85631595d51771adec6925e2372316f5c",
+      "rust_bytes": 408088,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-welcome-zh-dark.webp",
+      "oracle_sha256": "1e255fc10c7266954b462aef7dc40d9bc46c77aba1cb66dfd104426ef89e7504",
+      "oracle_bytes": 390100,
+      "rust_exists": true,
+      "rust_sha256": "1e255fc10c7266954b462aef7dc40d9bc46c77aba1cb66dfd104426ef89e7504",
+      "rust_bytes": 390100,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-welcome-zh.webp",
+      "oracle_sha256": "1c9c7a7f6c05c24130d68659bd6d94e244a8463f71acc19c3343ab77e25ca56b",
+      "oracle_bytes": 392680,
+      "rust_exists": true,
+      "rust_sha256": "1c9c7a7f6c05c24130d68659bd6d94e244a8463f71acc19c3343ab77e25ca56b",
+      "rust_bytes": 392680,
+      "exact": true
+    },
+    {
+      "asset": "onboarding-welcome.webp",
+      "oracle_sha256": "dab00cd6076c7b59461977d95a41fcb3fe4862351bf628bbd362364d32dd048c",
+      "oracle_bytes": 415118,
+      "rust_exists": true,
+      "rust_sha256": "dab00cd6076c7b59461977d95a41fcb3fe4862351bf628bbd362364d32dd048c",
+      "rust_bytes": 415118,
+      "exact": true
+    }
+  ]
+}

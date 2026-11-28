@@ -1,0 +1,585 @@
+{
+  "schema": "vm3-ts2rust-conversation-conversion-reaudit-v1",
+  "lane": "ts2rust-conversation-conversion-reaudit",
+  "baseline": {
+    "rust_main_checkout": "/Users/devin/dsh-main-af0c",
+    "rust_commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "fixed_branch": {
+    "worktree": "/Users/devin/dsh4-lane-ts2rust-conversation-conversion-reaudit",
+    "branch": "vm3rem4/ts2rust-conversation-conversion-reaudit",
+    "commit": "148d5707aaed3a332fc1ba5baf0317a785938b6f"
+  },
+  "visual_evidence_policy": {
+    "kind": "exact-launch-blocking-static-evidence",
+    "viewport": "not applicable: the audited GPUI composer/conversation cannot instantiate these components because there are zero production references; oracle CSS viewport breakpoint 900px is recorded for the navigator mismatch",
+    "screenshot": "not captured; static orphan/integration scan is stronger than a screenshot for absent UI"
+  },
+  "oracle_evidence": {
+    "stats": {
+      "export function deriveStats": [
+        {
+          "line": 53,
+          "text": "export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats {"
+        }
+      ],
+      "function PlainPill": [
+        {
+          "line": 182,
+          "text": "function PlainPill({ stat, icon, label, text }: PillContent) {"
+        }
+      ],
+      "function DialogPill": [
+        {
+          "line": 201,
+          "text": "function DialogPill({ stat, icon, label, text, title, titleValue, children }: PillContent & {"
+        }
+      ],
+      "export const ActivityPill": [
+        {
+          "line": 251,
+          "text": "export const ActivityPill = memo(function ActivityPill({ useChat, useProjection, usePerformanceUsage, t }: StatPillProps) {"
+        }
+      ],
+      "export const UsagePill": [
+        {
+          "line": 297,
+          "text": "export const UsagePill = memo(function UsagePill({ useProjection, usePerformanceUsage, t }: StatPillProps) {"
+        }
+      ]
+    },
+    "navigator": {
+      "export interface TurnNavigatorHandle": [
+        {
+          "line": 21,
+          "text": "export interface TurnNavigatorHandle {"
+        }
+      ],
+      "useVirtualizer": [
+        {
+          "line": 6,
+          "text": "import { defaultRangeExtractor, elementScroll, observeElementOffset, useVirtualizer, type Range } from '@tanstack/react-virtual'"
+        },
+        {
+          "line": 110,
+          "text": "const virtualizer = useVirtualizer<HTMLDivElement, HTMLButtonElement>({"
+        }
+      ],
+      "rangeExtractor": [
+        {
+          "line": 166,
+          "text": "rangeExtractor: useCallback((range: Range) => {"
+        }
+      ],
+      "onFocus={()": [
+        {
+          "line": 75,
+          "text": "onFocus={() => { onFocusChange(item.turn) }}"
+        }
+      ],
+      "onBlur={()": [
+        {
+          "line": 76,
+          "text": "onBlur={() => { onFocusChange(null) }}"
+        }
+      ],
+      "aria-label": [
+        {
+          "line": 66,
+          "text": "aria-label={t("
+        },
+        {
+          "line": 237,
+          "text": "aria-label={t('chat.turnNavigation.label')}"
+        }
+      ]
+    },
+    "navigator_css": {
+      ".frame {": [
+        {
+          "line": 21,
+          "text": ".frame {"
+        },
+        {
+          "line": 209,
+          "text": ".frame {"
+        }
+      ],
+      "left: 12px": [
+        {
+          "line": 34,
+          "text": "left: 12px;"
+        }
+      ],
+      "max-height: min": [
+        {
+          "line": 39,
+          "text": "max-height: min("
+        }
+      ],
+      "@container (max-width: 900px)": [
+        {
+          "line": 208,
+          "text": "@container (max-width: 900px) {"
+        }
+      ]
+    },
+    "stats_css": {
+      ".pill {": [
+        {
+          "line": 13,
+          "text": ".pill {"
+        },
+        {
+          "line": 38,
+          "text": "button.pill {"
+        }
+      ],
+      "button.pill[aria-expanded": [
+        {
+          "line": 42,
+          "text": "button.pill[aria-expanded='true'] {"
+        }
+      ]
+    },
+    "workspace_path": {
+      "export function fileMediaUrl": [
+        {
+          "line": 116,
+          "text": "export function fileMediaUrl(base: string, path: string): string | undefined {"
+        }
+      ]
+    }
+  },
+  "rust_evidence": {
+    "stats_pills": {
+      "pub fn derive_stats": [
+        {
+          "line": 65,
+          "text": "pub fn derive_stats<'a>(nodes: impl IntoIterator<Item = &'a ChatNode>) -> WindowStats {"
+        },
+        {
+          "line": 110,
+          "text": "pub fn derive_stats_from_conversation_nodes(nodes: &[ConversationNode]) -> WindowStats {"
+        }
+      ],
+      "pub fn activity_pill_model": [
+        {
+          "line": 299,
+          "text": "pub fn activity_pill_model("
+        }
+      ],
+      "pub fn usage_pill_model": [
+        {
+          "line": 367,
+          "text": "pub fn usage_pill_model("
+        }
+      ],
+      "pub fn render_stat_pill": [
+        {
+          "line": 607,
+          "text": "pub fn render_stat_pill("
+        }
+      ],
+      "pub fn render_stats_pills": [
+        {
+          "line": 682,
+          "text": "pub fn render_stats_pills("
+        }
+      ]
+    },
+    "turn_navigator": {
+      "pub fn merge_turn_rail_items": [
+        {
+          "line": 84,
+          "text": "pub fn merge_turn_rail_items(loaded: &[TurnNavigationItem], outline: &Value) -> Vec<TurnRailItem> {"
+        }
+      ],
+      "pub fn virtual_turn_marks": [
+        {
+          "line": 148,
+          "text": "pub fn virtual_turn_marks("
+        }
+      ],
+      "pub struct TurnNavigatorController": [
+        {
+          "line": 252,
+          "text": "pub struct TurnNavigatorController {"
+        }
+      ],
+      "pub trait TurnNavigatorHandle": [
+        {
+          "line": 240,
+          "text": "pub trait TurnNavigatorHandle {"
+        }
+      ]
+    },
+    "view": {
+      "fn turn_mark": [
+        {
+          "line": 1496,
+          "text": "fn turn_mark("
+        }
+      ],
+      "pub fn render_turn_navigator": [
+        {
+          "line": 1562,
+          "text": "pub fn render_turn_navigator("
+        }
+      ],
+      "fn navigator_impl": [
+        {
+          "line": 1572,
+          "text": "fn navigator_impl("
+        }
+      ],
+      "pub fn render_chat": [
+        {
+          "line": 1375,
+          "text": "pub fn render_chat_node_with_state("
+        },
+        {
+          "line": 1407,
+          "text": "pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {"
+        },
+        {
+          "line": 1772,
+          "text": "pub fn render_chat("
+        }
+      ],
+      "ChatGesture::NavigateTurn": [
+        {
+          "line": 1544,
+          "text": "ChatGesture::NavigateTurn(item.turn),"
+        }
+      ],
+      "ChatGesture::PreviewTurn": [
+        {
+          "line": 1550,
+          "text": "ChatGesture::PreviewTurn(if *hovered { Some(hover_turn) } else { None }),"
+        },
+        {
+          "line": 1648,
+          "text": "pointer_dispatch(ChatGesture::PreviewTurn(None), window, cx);"
+        }
+      ],
+      ".pr(px(8.0))": [
+        {
+          "line": 1895,
+          "text": ".pr(px(8.0))"
+        }
+      ],
+      ".child(navigator_impl": [
+        {
+          "line": 1896,
+          "text": ".child(navigator_impl("
+        }
+      ]
+    },
+    "u115a_assistant": {
+      "pub fn is_absolute_workspace_path": [
+        {
+          "line": 31,
+          "text": "pub fn is_absolute_workspace_path(path: &str) -> bool {"
+        }
+      ],
+      "pub fn file_media_url": [
+        {
+          "line": 91,
+          "text": "pub fn file_media_url(base: &str, path: &str) -> Option<String> {"
+        }
+      ],
+      "pub fn local_path_media_url": [
+        {
+          "line": 111,
+          "text": "pub fn local_path_media_url(base: &str, value: &str) -> Option<String> {"
+        }
+      ]
+    },
+    "u116b_assistant": {
+      "pub use dsh_util_workspace_path": [
+        {
+          "line": 21,
+          "text": "pub use dsh_util_workspace_path::{file_media_url, is_absolute_workspace_path};"
+        }
+      ],
+      "pub fn local_path_media_url": [
+        {
+          "line": 46,
+          "text": "pub fn local_path_media_url(base: &str, value: &str) -> Option<String> {"
+        }
+      ]
+    },
+    "gpui_shell": {
+      "fn composer(": [
+        {
+          "line": 5776,
+          "text": "fn composer("
+        }
+      ],
+      "composer-send": [
+        {
+          "line": 5818,
+          "text": "\"composer-send\","
+        }
+      ],
+      "composer-add": [
+        {
+          "line": 5857,
+          "text": "\"composer-add\","
+        }
+      ],
+      "fn conversation(": [
+        {
+          "line": 5888,
+          "text": "fn conversation("
+        }
+      ],
+      "browser_rows_tail_within": [
+        {
+          "line": 45,
+          "text": "Row, TurnTailInteraction, browser_rows_tail_within, merge_turn_tail_rows, render_row,"
+        },
+        {
+          "line": 6032,
+          "text": "let browser_rows = browser_rows_tail_within("
+        }
+      ]
+    },
+    "workspace_path": {
+      "pub fn is_absolute_workspace_path": [
+        {
+          "line": 14,
+          "text": "pub fn is_absolute_workspace_path(path: &str) -> bool {"
+        }
+      ],
+      "pub fn file_media_url": [
+        {
+          "line": 314,
+          "text": "pub fn file_media_url(base: &str, path: &str) -> Option<String> {"
+        }
+      ]
+    }
+  },
+  "reference_scan": {
+    "render_stats_pills": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 682,
+            "text": "pub fn render_stats_pills("
+          }
+        ]
+      }
+    ],
+    "activity_pill_model": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 299,
+            "text": "pub fn activity_pill_model("
+          },
+          {
+            "line": 735,
+            "text": "activity_pill_model(stats, PerformanceUsageMode::Compact, Locale::En).unwrap();"
+          },
+          {
+            "line": 739,
+            "text": "activity_pill_model(stats, PerformanceUsageMode::Detailed, Locale::En).unwrap();"
+          }
+        ]
+      }
+    ],
+    "usage_pill_model": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 367,
+            "text": "pub fn usage_pill_model("
+          },
+          {
+            "line": 714,
+            "text": "let model = usage_pill_model(Some(&usage()), PerformanceUsageMode::Detailed, Locale::En)"
+          }
+        ]
+      }
+    ],
+    "render_turn_navigator": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "hits": [
+          {
+            "line": 1562,
+            "text": "pub fn render_turn_navigator("
+          }
+        ]
+      }
+    ],
+    "render_chat(": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "hits": [
+          {
+            "line": 1772,
+            "text": "pub fn render_chat("
+          }
+        ]
+      }
+    ],
+    "ChatGesture::FocusTurn": []
+  },
+  "fragmentation_measurements": {
+    "u115a_lines": 538,
+    "u116b_lines": 473,
+    "line_similarity": 0.929773,
+    "common_function_names": [
+      "assistant_markdown_flags",
+      "assistant_markdown_items",
+      "decode_uri_component",
+      "derive_assistant_node",
+      "file_trigger_target",
+      "interrupted_marker_visible",
+      "local_path_media_url",
+      "rc_reasoning_toggle",
+      "render_assistant_markdown"
+    ]
+  },
+  "findings": [
+    {
+      "id": "TS2RUST-FE4A6A311B-006",
+      "status": "confirmed-user-visible-defect-remains",
+      "severity": "high",
+      "title": "Stats pill conversion is still orphan code and is not rendered by the production GPUI composer",
+      "oracle_paths": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "packages/client/ui-chat/src/client/chat/StatsPills.module.css",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css"
+      ],
+      "rust_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "evidence": [
+        "Rust now contains detailed model/render functions at stats_pills.rs:299,367,607,682, so the original total-absence form is partially remediated.",
+        "Reference scan finds render_stats_pills only inside its defining file; activity_pill_model and usage_pill_model have only tests/definitions. No rust/apps reference exists.",
+        "Production composer at rust/apps/dsh-gpui/src/main.rs:5776-5873 builds only the input, composer-add, and composer-send controls; no gauge/database stats entries can be instantiated."
+      ],
+      "mismatch_notes": [
+        "The oracle ActivityPill/UsagePill are live composer dock entries at StatsPills.tsx:251 and :297. In the Rust production shell the affordance is absent even though an unused GPUI approximation exists."
+      ]
+    },
+    {
+      "id": "TS2RUST-FE4A6A311B-007",
+      "status": "partially-remediated-but-confirmed-user-visible-defect-remains",
+      "severity": "high",
+      "title": "Turn navigator virtualization exists only in a dead adapter; production has no integrated rail and the adapter preserves neither placement nor focus behavior",
+      "oracle_paths": [
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css"
+      ],
+      "rust_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/turn_navigator.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "rust/apps/dsh-gpui/src/main.rs"
+      ],
+      "evidence": [
+        "Fixed-pitch bounded virtualization now exists at turn_navigator.rs:148 and controller logic at :252, so the original unbounded-static-list form is not reproduced in u115a.",
+        "render_turn_navigator has zero references outside view.rs, and production conversation rendering uses browser_rows_tail_within at main.rs:6032 without any turn-rail integration.",
+        "ChatGesture::FocusTurn is declared but reference scan finds no dispatch/use anywhere; oracle buttons wire onFocus/onBlur at TurnNavigator.tsx:75-76.",
+        "Oracle CSS positions .frame at left: 12px and hides it below a 900px container width; u115a/view.rs:1895-1896 instead places navigator_impl in a right-side in-flow flex sibling with .pr(px(8.0))."
+      ],
+      "mismatch_notes": [
+        "Even if the dead u115a adapter were launched, its right-side layout participation differs from the oracle left overlay, and keyboard focus/preview state cannot be produced."
+      ]
+    },
+    {
+      "id": "TS2RUST-FE4A6A311B-010",
+      "status": "confirmed",
+      "severity": "medium",
+      "title": "u115a ownership remains fragmented through duplicated assistant implementations and compatibility modules",
+      "oracle_paths": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "packages/util/workspace-path/src/index.ts"
+      ],
+      "rust_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/assistant.rs",
+        "rust/crates/client/ui-chat/src/units/u116b/assistant.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/format.rs",
+        "rust/crates/util/workspace-path/src/units/u076c/mod.rs"
+      ],
+      "evidence": [
+        "u115a/assistant.rs claims to be canonical and says u116b keeps compatibility exports, but u116b/assistant.rs is still a second implementation; line similarity is 0.929773 with 9 common function names.",
+        "u116b reexports dsh_util_workspace_path at line 21, while u115a hand-rolls is_absolute_workspace_path/file_media_url/local_path_media_url at lines 31,91,111.",
+        "The oracle imports fileMediaUrl from @deepseek-ai/dsh-util-workspace-path; the canonical Rust utility implementation is at ui-core workspace-path mod.rs:314.",
+        "The hand-rolled u115a implementation rejects only // and \\\\ network-share prefixes, unlike the oracle/shared utility regex ^[/\\\\]{2}; mixed prefixes such as /\\ or \\/ diverge."
+      ],
+      "mismatch_notes": [
+        "This is a mechanical-conversion fidelity defect: behavior was hand-duplicated instead of preserving the oracle utility dependency and one owner."
+      ]
+    },
+    {
+      "id": "TS2RUST-CONVERSATION-HAND-APPROX-001",
+      "status": "confirmed",
+      "severity": "medium",
+      "title": "Hand-approximated turn-rail visuals/state are not mechanically equivalent even inside the orphan GPUI adapter",
+      "oracle_paths": [
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css"
+      ],
+      "rust_paths": [
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs"
+      ],
+      "evidence": [
+        "Oracle uses real buttons with aria-label/aria-current/aria-busy, focus-visible ring, keyboard focus range retention, pointermove preview, and CSS mask/compositing behavior.",
+        "Rust uses clickable divs with hard-coded widths/opacity, no focus dispatch, no accessibility semantic equivalent, and approximate overlay gradients.",
+        "Rust preview width is fixed at 300px while oracle clamps to width min(300px, calc(100cqw - 120px)); frame hiding below 900px is absent."
+      ],
+      "mismatch_notes": [
+        "Because a TS/React oracle exists, these hand approximations are defects rather than acceptable native reinterpretation."
+      ]
+    }
+  ],
+  "pipeline_fix": {
+    "commit": "148d5707aaed3a332fc1ba5baf0317a785938b6f",
+    "file": "rust/tools/ts2rust-extract.mjs",
+    "defect": "Extractor recorded TypeScript parseDiagnostics but still exited 0 and wrote apparently valid IR, allowing incomplete JSX/state extraction to be consumed as trustworthy conversion input.",
+    "fix": "Extraction now fails loudly before writing IR when any parse diagnostic exists, printing up to 20 file/line/code diagnostics."
+  },
+  "validation": [
+    {
+      "command": "node <baseline>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-reaudit-ir.json /tmp/ts2rust-reaudit-fixture/broken.ts",
+      "exit_code": 0,
+      "evidence": "wrote /tmp/ts2rust-reaudit-ir.json: 1 files; parseDiagnostics=[{\"line\": 1, \"character\": 27, \"code\": 1005, \"message\": \"'>' expected.\"}]; output_sha256=bf8b0ca24e2ce4539691dcb5f06e2f1ac1c8c06a9c80dccbabb9b6c4e782059a",
+      "result": "baseline reproduction: malformed fixture exited 0 and wrote IR despite a syntax diagnostic"
+    },
+    {
+      "command": "node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-reaudit-fixed-ir.json /tmp/ts2rust-reaudit-fixture/broken.ts",
+      "exit_code": 1,
+      "evidence": "ts2rust extraction failed: 1 TypeScript parse diagnostic\n/tmp/ts2rust-reaudit-fixture/broken.ts:1:27 TS1005: '>' expected.",
+      "result": "invalid fixture fails and no IR output is written"
+    },
+    {
+      "command": "node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-valid-u115a-ir.json <six u115a TSX files>",
+      "exit_code": 0,
+      "evidence": "wrote /tmp/ts2rust-valid-u115a-ir.json: 6 files; diagnostics=0; jsxRoots=40",
+      "result": "valid oracle u115a extraction succeeds"
+    },
+    {
+      "command": "node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-shell-ir.json packages/shell/tool-bash-persistent/src/index.ts packages/shell/tool-pwsh-persistent/src/index.ts",
+      "exit_code": 0,
+      "evidence": "wrote /tmp/ts2rust-shell-ir.json: 2 files; diagnostics=0",
+      "result": "plain TS generic-arrow regression case succeeds"
+    },
+    {
+      "command": "python3 static reference scan over rust/apps and rust/crates excluding migration",
+      "exit_code": 0,
+      "evidence": "render_stats_pills, render_turn_navigator, and render_chat have no production external references; ChatGesture::FocusTurn has zero construction sites",
+      "result": "launch-blocking orphan/UI-absence evidence reproduced"
+    }
+  ]
+}

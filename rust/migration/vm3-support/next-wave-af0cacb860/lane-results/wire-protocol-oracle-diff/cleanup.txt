@@ -1,0 +1,3 @@
+target_deleted:0
+mini_deleted:0
+/dev/disk4s5   123Gi   100Gi   2.3Gi    98%    3.8M   24M   14%   /System/Volumes/Data

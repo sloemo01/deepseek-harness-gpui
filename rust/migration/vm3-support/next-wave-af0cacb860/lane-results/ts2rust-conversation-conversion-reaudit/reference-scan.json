@@ -1,0 +1,75 @@
+{
+  "schema": "vm3-reference-scan-v1",
+  "commit": "af0cacb8601f8c28673c0b7deee0ba4a57e9cebc",
+  "scan_root": "/Users/devin/dsh-main-af0c",
+  "references": {
+    "render_stats_pills": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 682,
+            "text": "pub fn render_stats_pills("
+          }
+        ]
+      }
+    ],
+    "activity_pill_model": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 299,
+            "text": "pub fn activity_pill_model("
+          },
+          {
+            "line": 735,
+            "text": "activity_pill_model(stats, PerformanceUsageMode::Compact, Locale::En).unwrap();"
+          },
+          {
+            "line": 739,
+            "text": "activity_pill_model(stats, PerformanceUsageMode::Detailed, Locale::En).unwrap();"
+          }
+        ]
+      }
+    ],
+    "usage_pill_model": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "hits": [
+          {
+            "line": 367,
+            "text": "pub fn usage_pill_model("
+          },
+          {
+            "line": 714,
+            "text": "let model = usage_pill_model(Some(&usage()), PerformanceUsageMode::Detailed, Locale::En)"
+          }
+        ]
+      }
+    ],
+    "render_turn_navigator": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "hits": [
+          {
+            "line": 1562,
+            "text": "pub fn render_turn_navigator("
+          }
+        ]
+      }
+    ],
+    "render_chat(": [
+      {
+        "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "hits": [
+          {
+            "line": 1772,
+            "text": "pub fn render_chat("
+          }
+        ]
+      }
+    ],
+    "ChatGesture::FocusTurn": []
+  }
+}

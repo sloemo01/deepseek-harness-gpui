@@ -1,0 +1,66 @@
+{
+  "en": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "zh": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "ja": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "es": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "fr": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "de": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "ru": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  },
+  "pt": {
+    "oracleCount": 93,
+    "rustCount": 93,
+    "missing": [],
+    "extra": [],
+    "mismatchCount": 0,
+    "mismatch": []
+  }
+}

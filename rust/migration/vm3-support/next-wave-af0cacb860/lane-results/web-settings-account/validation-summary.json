@@ -1,0 +1,40 @@
+{
+  "commands": [
+    {
+      "cmd": "rustfmt --edition 2024 rust/crates/client/ui-settings-account/src/units/u152b/account.rs",
+      "exit": 0,
+      "evidence": "rustfmt.log is empty because formatting succeeded silently"
+    },
+    {
+      "cmd": "git diff --check",
+      "exit": 0,
+      "evidence": "no whitespace errors before commit and fix.patch format check clean"
+    },
+    {
+      "cmd": "cd rust && CARGO_TARGET_DIR=/tmp/dsh4-web-settings-account-target cargo check -p dsh-gpui --message-format short",
+      "exit": 0,
+      "evidence": "cargo-check-dsh-gpui.log; first incremental run passed and final post-visual-fix run passed",
+      "tail": "apps/dsh-gpui/src/main.rs:6506:27: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6507:35: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6509:30: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6514:32: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6515:37: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6517:32: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6519:21: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/main.rs:6519:52: warning: unexpected `cfg` condition value: `cargo-clippy`\napps/dsh-gpui/src/remote.rs:740:9: warning: variable does not need to be mutable\napps/dsh-gpui/src/main.rs:5643:9: warning: unused variable: `window`: help: if this is intentional, prefix it with an underscore: `_window`\napps/dsh-gpui/src/main.rs:903:5: warning: field `sidebar_scroll` is never read\napps/dsh-gpui/src/main.rs:2117:12: warning: associated items `apply_session_events`, `open_reference`, and `file_mentions` are never used\napps/dsh-gpui/src/remote.rs:309:16: warning: struct `CommandRequest` is never constructed\napps/dsh-gpui/src/remote.rs:317:16: warning: struct `Positional` is never constructed\napps/dsh-gpui/src/remote.rs:545:5: warning: variant `Stopped` is never constructed\napps/dsh-gpui/src/remote.rs:673:5: warning: field `failed` is never read\napps/dsh-gpui/src/remote.rs:698:8: warning: method `websocket_url` is never used\napps/dsh-gpui/src/resilience.rs:30:8: warning: struct `Entry` is never constructed\napps/dsh-gpui/src/resilience.rs:38:12: warning: struct `EvictionStats` is never constructed\napps/dsh-gpui/src/resilience.rs:46:12: warning: struct `BoundedResidentHistory` is never constructed\napps/dsh-gpui/src/resilience.rs:54:12: warning: multiple associated items are never used\napps/dsh-gpui/src/resilience.rs:124:8: warning: function `append_limited` is never used\napps/dsh-gpui/src/terminal.rs:28:11: warning: constant `MAX_COLS` is never used\napps/dsh-gpui/src/terminal.rs:30:11: warning: constant `MAX_ROWS` is never used\napps/dsh-gpui/src/terminal.rs:356:12: warning: method `cursor` is never used\napps/dsh-gpui/src/workspace_files.rs:167:12: warning: methods `workspace_relative` and `exists` are never used\nwarning: `dsh-gpui` (bin \"dsh-gpui\") generated 30 warnings (run `cargo fix --bin \"dsh-gpui\" -p dsh-gpui` to apply 4 suggestions)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.26s\nwarning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n"
+    },
+    {
+      "cmd": "cd rust && CARGO_TARGET_DIR=/tmp/dsh4-web-settings-account-target cargo test -p dsh-client-ui-settings-account --message-format short",
+      "exit": 0,
+      "evidence": "cargo-test-ui-settings-account.log",
+      "tail": "   Compiling dsh-ui-prelude v0.0.0 (/Users/devin/dsh4-lane-web-settings-account/rust/crates/ui-prelude)\n   Compiling dsh-client-ui-settings-account v0.0.0 (/Users/devin/dsh4-lane-web-settings-account/rust/crates/client/ui-settings-account)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 41.84s\nwarning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1\nnote: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`\n     Running unittests src/lib.rs (/tmp/dsh4-web-settings-account-target/debug/deps/dsh_client_ui_settings_account-aacb402a9ad4534b)\n\nrunning 13 tests\ntest units::u152a::tests::contact_validation_matches_the_https_authority_and_path_shape ... ok\ntest units::u152b::model::tests::choices_toggle_independently_and_process_wraps ... ok\ntest units::u152a::tests::defaults_round_trip_the_durable_onboarding_shape ... ok\ntest units::u152c::balance::tests::matches_platform_at_sub_cent_and_rounding_boundaries ... ok\ntest units::u152b::model::tests::balances_preserve_subcent_display_and_negative_rounding ... ok\ntest units::u152c::onboarding::tests::writes_completion_only_after_confirmed_chat_and_tools ... ok\ntest units::u152a::tests::entry_configures_settings_and_projects_only_public_contact_values ... ok\ntest units::u152c::onboarding::tests::saves_the_latest_preview_in_order_and_reverts_on_last_refusal ... ok\ntest units::u152c::platform::tests::superseded_lease_cannot_close_the_new_page ... ok\ntest units::u152c::platform::tests::modality_restores_the_original_state_only_after_the_last_release ... ok\ntest units::u152c::tests::revocation_drops_old_reads_frames_and_avatar_completions ... ok\ntest units::u152c::links::tests::replaces_theme_once_in_place ... ok\ntest units::u152c::links::tests::contact_preserves_form_options_and_encodes_sampled_environment ... ok\n\ntest result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests dsh_client_ui_settings_account\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"
+    },
+    {
+      "cmd": "node /tmp/fuzz_balance.mjs",
+      "exit": 0,
+      "evidence": "balance-format-oracle-fuzz.json"
+    },
+    {
+      "cmd": "static oracle/Rust asset and locale comparison scripts",
+      "exit": 0,
+      "evidence": "asset-parity-baseline.json and locale-parity-baseline.json"
+    }
+  ],
+  "runtime_visual_status": "No screenshot/recording. Exact launch-blocking evidence is in launch-blocking-evidence.md and parity-report.json. Building a launchable app was intentionally avoided because full app builds were prohibited; cargo check produces no visual artifact.",
+  "target_cleanup": "/tmp/dsh4-web-settings-account-target removed after validation",
+  "commit": "3d0aac85c805bf4c30051e337a3c10a7e23d5610",
+  "branch": "vm3rem4/web-settings-account"
+}

@@ -1,0 +1,69 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/settings/settings/src/index.ts",
+      "lines": 433,
+      "bytes": 20973,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/redact.ts",
+      "lines": 117,
+      "bytes": 4482,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/schema.ts",
+      "lines": 80,
+      "bytes": 3335,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/settings/settings/src/types.ts",
+      "lines": 78,
+      "bytes": 3065,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "SettingsDescriptor",
+    "SettingsDescribeOptions",
+    "SchemaNode",
+    "RedactedSecret",
+    "RedactedValue",
+    "SettingsSecretView",
+    "SettingsNamespaceView",
+    "SettingsDescribeValue"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "SettingsPathOp",
+    "SettingsNamespace",
+    "SettingsPathOpView"
+  ],
+  "classes": [
+    "SettingsConflictError",
+    "SettingsForms"
+  ],
+  "functions": [
+    "isPlainObject",
+    "applyPathOp",
+    "describeRejected",
+    "cloneJsonShaped",
+    "mergeLayers",
+    "member",
+    "inheritedConfig",
+    "isRecord",
+    "walk",
+    "redactSecrets",
+    "plainConfig",
+    "plainSchema",
+    "volatileForm",
+    "isExpression",
+    "projectForm",
+    "isVolatilePath"
+  ],
+  "jsxRoots": 0,
+  "typeConversionNotes": 10
+}

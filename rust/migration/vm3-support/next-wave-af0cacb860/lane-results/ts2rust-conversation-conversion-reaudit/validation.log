@@ -1,0 +1,25 @@
+$ node <baseline>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-reaudit-ir.json /tmp/ts2rust-reaudit-fixture/broken.ts
+exit=0
+wrote /tmp/ts2rust-reaudit-ir.json: 1 files; parseDiagnostics=[{"line": 1, "character": 27, "code": 1005, "message": "'>' expected."}]; output_sha256=bf8b0ca24e2ce4539691dcb5f06e2f1ac1c8c06a9c80dccbabb9b6c4e782059a
+result=baseline reproduction: malformed fixture exited 0 and wrote IR despite a syntax diagnostic
+
+$ node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-reaudit-fixed-ir.json /tmp/ts2rust-reaudit-fixture/broken.ts
+exit=1
+ts2rust extraction failed: 1 TypeScript parse diagnostic
+/tmp/ts2rust-reaudit-fixture/broken.ts:1:27 TS1005: '>' expected.
+result=invalid fixture fails and no IR output is written
+
+$ node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-valid-u115a-ir.json <six u115a TSX files>
+exit=0
+wrote /tmp/ts2rust-valid-u115a-ir.json: 6 files; diagnostics=0; jsxRoots=40
+result=valid oracle u115a extraction succeeds
+
+$ node <fixed>/rust/tools/ts2rust-extract.mjs --root /Users/devin/repos/deepseek-harness --out /tmp/ts2rust-shell-ir.json packages/shell/tool-bash-persistent/src/index.ts packages/shell/tool-pwsh-persistent/src/index.ts
+exit=0
+wrote /tmp/ts2rust-shell-ir.json: 2 files; diagnostics=0
+result=plain TS generic-arrow regression case succeeds
+
+$ python3 static reference scan over rust/apps and rust/crates excluding migration
+exit=0
+render_stats_pills, render_turn_navigator, and render_chat have no production external references; ChatGesture::FocusTurn has zero construction sites
+result=launch-blocking orphan/UI-absence evidence reproduced

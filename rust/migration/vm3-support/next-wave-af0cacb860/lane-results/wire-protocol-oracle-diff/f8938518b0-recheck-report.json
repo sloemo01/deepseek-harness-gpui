@@ -1,0 +1,670 @@
+{
+  "endpoint_coverage": {
+    "client_surface": {
+      "native_workspace_remote_impl": {
+        "covered": [
+          "archiveSession",
+          "create",
+          "delete",
+          "initializeDefault",
+          "insertBefore",
+          "insertSessionBefore",
+          "pinSession",
+          "rename",
+          "unarchiveSession",
+          "unpinSession"
+        ],
+        "file": "rust/apps/dsh-gpui/src/remote.rs",
+        "missing": []
+      },
+      "session_namespace_trait": {
+        "covered": [
+          "attachment",
+          "cancel",
+          "create",
+          "fork",
+          "list",
+          "projections",
+          "prompt",
+          "rename",
+          "search",
+          "updateQueue"
+        ],
+        "file": "rust/crates/api/session-controller/src/units/u003/remote.rs",
+        "missing": [
+          "modelCatalog",
+          "openWorkspacePath",
+          "page",
+          "selectModel",
+          "workspacePathApplications"
+        ]
+      },
+      "workspace_remote_trait": {
+        "covered": [
+          "archiveSession",
+          "create",
+          "delete",
+          "initializeDefault",
+          "insertBefore",
+          "insertSessionBefore",
+          "pinSession",
+          "rename",
+          "unarchiveSession",
+          "unpinSession"
+        ],
+        "file": "rust/crates/api/workspace-controller/src/units/u005a/model.rs",
+        "missing": []
+      }
+    },
+    "extra_registrations": [],
+    "missing": [
+      "session/search",
+      "session/selectModel",
+      "session/modelCatalog",
+      "session/openWorkspacePath",
+      "session/workspacePathApplications",
+      "session/fork",
+      "session/attachment",
+      "session/updateQueue",
+      "session/page",
+      "session/observeEvent",
+      "session/observeProjections",
+      "session/observeState",
+      "workspace/delete",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore",
+      "directoryPicker/pick",
+      "directoryPicker/list",
+      "directoryPicker/createDirectory"
+    ],
+    "missing_count": 18,
+    "mode_mismatch_count": 0,
+    "mode_mismatches": [],
+    "oracle_count": 34,
+    "registered_count": 16,
+    "rows": [
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 254
+        },
+        "oracle_mode": "unary",
+        "route": "session/list",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1337,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 268
+        },
+        "oracle_mode": "unary",
+        "route": "session/search",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 279
+        },
+        "oracle_mode": "unary",
+        "route": "session/create",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1344,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 289
+        },
+        "oracle_mode": "unary",
+        "route": "session/selectModel",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 317
+        },
+        "oracle_mode": "unary",
+        "route": "session/modelCatalog",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 347
+        },
+        "oracle_mode": "unary",
+        "route": "session/openWorkspacePath",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 377
+        },
+        "oracle_mode": "unary",
+        "route": "session/workspacePathApplications",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 410
+        },
+        "oracle_mode": "unary",
+        "route": "session/rename",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1354,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 422
+        },
+        "oracle_mode": "unary",
+        "route": "session/fork",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 441
+        },
+        "oracle_mode": "unary",
+        "route": "session/prompt",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1364,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 473
+        },
+        "oracle_mode": "unary",
+        "route": "session/attachment",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 483
+        },
+        "oracle_mode": "unary",
+        "route": "session/updateQueue",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 493
+        },
+        "oracle_mode": "unary",
+        "route": "session/cancel",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1374,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 505
+        },
+        "oracle_mode": "unary",
+        "route": "session/page",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 527
+        },
+        "oracle_mode": "stream",
+        "route": "session/observeEvent",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 538
+        },
+        "oracle_mode": "stream",
+        "route": "session/observeProjections",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 560
+        },
+        "oracle_mode": "stream",
+        "route": "session/observeState",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 583
+        },
+        "oracle_mode": "stream",
+        "route": "session/follow",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1387,
+          "mode": "stream"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 594
+        },
+        "oracle_mode": "unary",
+        "route": "session/projections",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1397,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/session-controller/src/index.ts",
+          "line": 604
+        },
+        "oracle_mode": "stream",
+        "route": "session/control",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1413,
+          "mode": "stream"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 90
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/create",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1245,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 103
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/initializeDefault",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1238,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 119
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/rename",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1255,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 129
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/delete",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 139
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/insertBefore",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 149
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/insertSessionBefore",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 159
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/archiveSession",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1265,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 169
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/unarchiveSession",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1281,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 179
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/pinSession",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1297,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 189
+        },
+        "oracle_mode": "unary",
+        "route": "workspace/unpinSession",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1313,
+          "mode": "unary"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/index.ts",
+          "line": 205
+        },
+        "oracle_mode": "stream",
+        "route": "workspace/follow",
+        "rust_registration": {
+          "file": "rust/apps/web/src/backend.rs",
+          "line": 1329,
+          "mode": "stream"
+        },
+        "status": "registered"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/directory-picker.ts",
+          "line": 54
+        },
+        "oracle_mode": "unary",
+        "route": "directoryPicker/pick",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/directory-picker.ts",
+          "line": 71
+        },
+        "oracle_mode": "unary",
+        "route": "directoryPicker/list",
+        "rust_registration": null,
+        "status": "missing"
+      },
+      {
+        "oracle": {
+          "file": "packages/api/workspace-controller/src/directory-picker.ts",
+          "line": 87
+        },
+        "oracle_mode": "unary",
+        "route": "directoryPicker/createDirectory",
+        "rust_registration": null,
+        "status": "missing"
+      }
+    ]
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+  "rust_root": "/private/tmp/dsh4-f893-check",
+  "schema_version": 1,
+  "status": "gaps",
+  "transport_checks": [
+    {
+      "detail": "constant must remain byte-identical to packages/api/gateway/src/stream-protocol.ts",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/api/gateway/src/units/u001/protocol.rs",
+      "id": "canonical-mux-path",
+      "line": 14,
+      "status": "pass",
+      "title": "canonical gateway mux uses the oracle /api/remote.mux route"
+    },
+    {
+      "detail": "oracle parseRemoteStreamServerMessage uses exactKeys(value.error, ['code','message','details'])",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/api/gateway/src/units/u001/protocol.rs",
+      "id": "canonical-stream-error-exact-keys",
+      "line": 384,
+      "status": "pass",
+      "title": "canonical stream parser rejects extra keys in Host error objects"
+    },
+    {
+      "detail": "the browser duplicate parser must enforce the same exact-key boundary as the oracle",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/web/src/webclient/transport/wire.rs",
+      "id": "browser-stream-error-exact-keys",
+      "line": null,
+      "status": "defect",
+      "title": "browser stream parser rejects extra keys in Host error objects"
+    },
+    {
+      "detail": "oracle requires Number.isSafeInteger before accepting an array path segment",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/web/src/webclient/transport/wire.rs",
+      "id": "browser-multipart-safe-index",
+      "line": null,
+      "status": "defect",
+      "title": "browser multipart attachment indexes reject non-JS-safe integers"
+    },
+    {
+      "detail": "oracle requires Number.isSafeInteger before accepting an array path segment",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139b/rpc.rs",
+      "id": "connection-multipart-safe-index",
+      "line": null,
+      "status": "defect",
+      "title": "connection multipart attachment indexes reject non-JS-safe integers"
+    },
+    {
+      "detail": "truncated multipart input is hostile wire input and must not panic",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139b/rpc.rs",
+      "id": "connection-multipart-no-panicking-slices",
+      "line": 509,
+      "status": "defect",
+      "title": "connection multipart parser returns wire errors instead of panicking on truncation"
+    },
+    {
+      "detail": "oracle Session/Workspace request parameters have no question token, so missing wire fields must fail exact-argument validation",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-required-parameters",
+      "line": null,
+      "status": "defect",
+      "title": "composed web Remote descriptors do not mark required request objects optional"
+    },
+    {
+      "detail": "WorkspaceCommands maps typed domain errors to session/not-found, workspace/session-active, workspace/move-invalid, and workspace/not-found",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-oracle-failure-mapping",
+      "line": null,
+      "status": "defect",
+      "title": "composed workspace mutations preserve oracle Remote failure codes"
+    },
+    {
+      "detail": "oracle initializeDefault returns {workspace} or undefined; created exists only on workspace/create",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-initialize-shape",
+      "line": 835,
+      "status": "defect",
+      "title": "workspace/initializeDefault returns the oracle WorkspaceValue shape rather than create's created flag"
+    },
+    {
+      "detail": "oracle behavior is represented as explicit State/Start/Connected/SlowReadiness/Cancel effects",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "id": "pure-recovery-controller",
+      "line": 112,
+      "status": "pass",
+      "title": "typed recovery state machine exists and is shared by browser drivers"
+    },
+    {
+      "detail": "packages/client/connection/src/recovery-config.ts supplies the same schema defaults",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "id": "recovery-oracle-defaults",
+      "line": 19,
+      "status": "pass",
+      "title": "typed recovery uses oracle timing defaults 500/2/10000/3000/15000"
+    },
+    {
+      "detail": "oracle backoffDelay is cap / 2 + Math.random() * (cap / 2)",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "id": "recovery-half-jitter-backoff",
+      "line": 49,
+      "status": "pass",
+      "title": "typed recovery delay is 50-100% of the exponential cap like the oracle"
+    },
+    {
+      "detail": "oracle setNetworkAvailable(false) suspends automatic retries while reconnect() remains immediate",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "id": "recovery-offline-manual-reconnect-test",
+      "line": 362,
+      "status": "pass",
+      "title": "typed recovery has executable coverage for offline suspension and manual reconnect replacement"
+    },
+    {
+      "detail": "oracle waitForReady warns then aborts a generation at its readiness deadline",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139a/recovery.rs",
+      "id": "recovery-readiness-deadline",
+      "line": 13,
+      "status": "pass",
+      "title": "typed recovery implements the oracle slow-readiness warning and hard readiness timeout"
+    }
+  ],
+  "transport_defects": [
+    {
+      "detail": "the browser duplicate parser must enforce the same exact-key boundary as the oracle",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/web/src/webclient/transport/wire.rs",
+      "id": "browser-stream-error-exact-keys",
+      "line": null,
+      "status": "defect",
+      "title": "browser stream parser rejects extra keys in Host error objects"
+    },
+    {
+      "detail": "oracle requires Number.isSafeInteger before accepting an array path segment",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/web/src/webclient/transport/wire.rs",
+      "id": "browser-multipart-safe-index",
+      "line": null,
+      "status": "defect",
+      "title": "browser multipart attachment indexes reject non-JS-safe integers"
+    },
+    {
+      "detail": "oracle requires Number.isSafeInteger before accepting an array path segment",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139b/rpc.rs",
+      "id": "connection-multipart-safe-index",
+      "line": null,
+      "status": "defect",
+      "title": "connection multipart attachment indexes reject non-JS-safe integers"
+    },
+    {
+      "detail": "truncated multipart input is hostile wire input and must not panic",
+      "file": "/private/tmp/dsh4-f893-check/rust/crates/client/connection/src/units/u139b/rpc.rs",
+      "id": "connection-multipart-no-panicking-slices",
+      "line": 509,
+      "status": "defect",
+      "title": "connection multipart parser returns wire errors instead of panicking on truncation"
+    },
+    {
+      "detail": "oracle Session/Workspace request parameters have no question token, so missing wire fields must fail exact-argument validation",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-required-parameters",
+      "line": null,
+      "status": "defect",
+      "title": "composed web Remote descriptors do not mark required request objects optional"
+    },
+    {
+      "detail": "WorkspaceCommands maps typed domain errors to session/not-found, workspace/session-active, workspace/move-invalid, and workspace/not-found",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-oracle-failure-mapping",
+      "line": null,
+      "status": "defect",
+      "title": "composed workspace mutations preserve oracle Remote failure codes"
+    },
+    {
+      "detail": "oracle initializeDefault returns {workspace} or undefined; created exists only on workspace/create",
+      "file": "/private/tmp/dsh4-f893-check/rust/apps/web/src/backend.rs",
+      "id": "web-backend-initialize-shape",
+      "line": 835,
+      "status": "defect",
+      "title": "workspace/initializeDefault returns the oracle WorkspaceValue shape rather than create's created flag"
+    }
+  ]
+}

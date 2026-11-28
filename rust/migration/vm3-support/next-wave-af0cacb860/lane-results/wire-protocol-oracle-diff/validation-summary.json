@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "commit": "ef07c39a76867bc0c343dd7f385e70bf6ab8a9bd",
+  "baseline": {
+    "missing_count": 20,
+    "transport_defects": [
+      "browser-stream-error-exact-keys",
+      "browser-multipart-safe-index",
+      "connection-multipart-safe-index",
+      "connection-multipart-no-panicking-slices",
+      "web-backend-required-parameters",
+      "web-backend-oracle-failure-mapping",
+      "web-backend-initialize-shape"
+    ],
+    "registered_count": 14
+  },
+  "post_fix": {
+    "status": "gaps",
+    "registered_count": 17,
+    "missing_count": 17,
+    "missing": [
+      "session/search",
+      "session/selectModel",
+      "session/modelCatalog",
+      "session/openWorkspacePath",
+      "session/workspacePathApplications",
+      "session/fork",
+      "session/attachment",
+      "session/updateQueue",
+      "session/page",
+      "session/observeEvent",
+      "session/observeProjections",
+      "session/observeState",
+      "session/projections",
+      "session/control",
+      "directoryPicker/pick",
+      "directoryPicker/list",
+      "directoryPicker/createDirectory"
+    ],
+    "transport_defects": []
+  },
+  "commands": [
+    {
+      "command": "python3 rust/migration/validation/wire_protocol_oracle.py --rust-root /Users/devin/dsh4-lane-wire-protocol-oracle-diff --oracle-root /Users/devin/repos/deepseek-harness --output <artifact>",
+      "exit": 0
+    },
+    {
+      "command": "python3 rust/migration/validation/wire_protocol_oracle.py --rust-root /Users/devin/dsh4-lane-wire-protocol-oracle-diff --oracle-root /Users/devin/repos/deepseek-harness --strict",
+      "exit": 1,
+      "meaning": "expected residual endpoint gaps remain"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh4-wire-protocol-oracle-diff-target cargo check --manifest-path rust/Cargo.toml -p dsh-app-web",
+      "exit": 0,
+      "log": "cargo-check-app-web.log"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh4-wire-protocol-oracle-diff-target cargo test --manifest-path /tmp/dsh4-wire-mini/Cargo.toml --lib",
+      "exit": 0,
+      "tests": "19 passed",
+      "log": "cargo-test-wire-mini.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/web/src/backend.rs rust/crates/client/connection/src/units/u139b/rpc.rs rust/crates/client/web/src/webclient/transport/wire.rs",
+      "exit": 0,
+      "log": "rustfmt-check.log"
+    }
+  ],
+  "notes": [
+    "The mini crate validates the exact production wire/recovery source files while avoiding unrelated GPUI dependency compilation; it copies only module inner-doc comments to outer comments because include! cannot contain inner documentation.",
+    "cargo check -p dsh-app-web type-checks the composed backend and production client wire modules on the host target.",
+    "workspace/initializeDefault still cannot represent a top-level JavaScript undefined result distinctly from JSON null because RemoteMethodHandler currently returns serde_json::Value rather than Option<Value>; the common present-workspace shape is now oracle-compatible, but the post-delete-default absent-result edge remains a dispatcher architecture limitation.",
+    "session/prompt is registered but deliberately fails with session/agent-unavailable because production agent-loop/model composition is absent."
+  ],
+  "f8938518b0_recheck": {
+    "commit": "f8938518b0aef7fad1ef40e23f1ceb00ab0d680c",
+    "status": "gaps",
+    "registered_count": 16,
+    "missing_count": 18,
+    "missing": [
+      "session/search",
+      "session/selectModel",
+      "session/modelCatalog",
+      "session/openWorkspacePath",
+      "session/workspacePathApplications",
+      "session/fork",
+      "session/attachment",
+      "session/updateQueue",
+      "session/page",
+      "session/observeEvent",
+      "session/observeProjections",
+      "session/observeState",
+      "workspace/delete",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore",
+      "directoryPicker/pick",
+      "directoryPicker/list",
+      "directoryPicker/createDirectory"
+    ],
+    "transport_defects": [
+      "browser-stream-error-exact-keys",
+      "browser-multipart-safe-index",
+      "connection-multipart-safe-index",
+      "connection-multipart-no-panicking-slices",
+      "web-backend-required-parameters",
+      "web-backend-oracle-failure-mapping",
+      "web-backend-initialize-shape"
+    ],
+    "interpretation": "all transport and backend-shape defects fixed by this lane still exist on f8938518b0; workspace/delete, insertBefore, and insertSessionBefore also remain unregistered there. The desktop disconnected P0 is vm4-owned integration evidence, not a defect this lane implements.",
+    "report": "f8938518b0-recheck-report.json"
+  }
+}

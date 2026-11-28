@@ -1,0 +1,43 @@
+commit 148d5707aaed3a332fc1ba5baf0317a785938b6f
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 02:46:22 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 02:46:22 2026 -0800
+
+    Fail ts2rust extraction on parse diagnostics
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/tools/ts2rust-extract.mjs | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/rust/tools/ts2rust-extract.mjs b/rust/tools/ts2rust-extract.mjs
+index f01e5198..f4060966 100755
+--- a/rust/tools/ts2rust-extract.mjs
++++ b/rust/tools/ts2rust-extract.mjs
+@@ -306,11 +306,24 @@ function extractFile(relative) {
+   return file
+ }
+ 
++const extractedFiles = files.map(extractFile)
++const parseFailures = extractedFiles.flatMap(file =>
++  file.parseDiagnostics.map(diagnostic => ({ file: file.path, ...diagnostic })),
++)
++if (parseFailures.length > 0) {
++  console.error(`ts2rust extraction failed: ${parseFailures.length} TypeScript parse diagnostic${parseFailures.length === 1 ? '' : 's'}`)
++  for (const failure of parseFailures.slice(0, 20)) {
++    console.error(`${failure.file}:${failure.line}:${failure.character} TS${failure.code}: ${failure.message}`)
++  }
++  if (parseFailures.length > 20) console.error(`... ${parseFailures.length - 20} more parse diagnostics`)
++  process.exit(1)
++}
++
+ const ir = {
+   schema: 'dsh-ts2rust-ir-v2',
+   root,
+   fileCount: files.length,
+-  files: files.map(extractFile),
++  files: extractedFiles,
+ }
+ const output = JSON.stringify(ir, null, 2) + '\n'
+ if (out === '-' || out === process.cwd() + '/-') process.stdout.write(output)

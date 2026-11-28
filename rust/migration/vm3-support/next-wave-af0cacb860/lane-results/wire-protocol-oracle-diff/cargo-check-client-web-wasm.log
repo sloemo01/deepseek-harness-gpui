@@ -1,0 +1,575 @@
+ Downloading crates ...
+  Downloaded gloo-timers v0.4.1
+  Downloaded gloo-utils v0.3.1
+  Downloaded gloo-net v0.8.0
+  Downloaded console_error_panic_hook v0.1.7
+   Compiling proc-macro2 v1.0.107
+   Compiling serde_core v1.0.229
+    Checking memchr v2.8.3
+    Checking pin-project-lite v0.2.18
+    Checking futures-core v0.3.34
+    Checking futures-io v0.3.34
+   Compiling autocfg v1.5.1
+   Compiling libm v0.2.16
+    Checking slab v0.4.12
+   Compiling wasm-bindgen v0.2.130
+    Checking futures-sink v0.3.34
+    Checking futures-task v0.3.34
+   Compiling thiserror v2.0.21
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+    Checking futures-channel v0.3.34
+    Checking hashbrown v0.17.2
+    Checking equivalent v1.0.3
+   Compiling version_check v0.9.5
+    Checking smallvec v1.16.6
+   Compiling anyhow v1.0.105
+    Checking foldhash v0.2.0
+    Checking stable_deref_trait v1.2.1
+    Checking bytes v1.12.2
+    Checking once_cell v1.21.4
+   Compiling num-traits v0.2.19
+   Compiling typeid v1.0.3
+   Compiling erased-serde v0.4.11
+   Compiling crossbeam-utils v0.8.23
+    Checking scopeguard v1.2.0
+   Compiling zerocopy v0.8.66
+   Compiling parking_lot_core v0.9.12
+   Compiling libc v0.2.191
+    Checking foldhash v0.1.5
+    Checking lock_api v0.4.14
+   Compiling quote v1.0.47
+    Checking writeable v0.6.4
+    Checking utf_types v1.0.0
+    Checking hashbrown v0.15.5
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+    Checking parking_lot v0.12.5
+   Compiling cfg-if v1.0.5
+    Checking litemap v0.8.3
+    Checking utf8_iter v1.1.0
+    Checking tracing-core v0.1.36
+   Compiling encoding_rs v0.8.44
+    Checking sha1_smol v1.0.1
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling multiversion_no_op v1.0.0
+    Checking arrayvec v0.7.8
+    Checking mio v1.2.5
+   Compiling unicase v2.10.0
+    Checking hashlink v0.10.0
+error: This wasm target is unsupported by mio (only the WASI and Emscripten wasm targets are supported). If using Tokio, disable the net feature.
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/lib.rs:47:1
+   |
+47 | compile_error!("This wasm target is unsupported by mio (only the WASI and Emscripten wasm targets are supported). If using Tokio, disable the net feature.");
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+    Checking indexmap v2.14.2
+error[E0432]: unresolved import `crate::sys::IoSourceState`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:14:5
+   |
+14 | use crate::sys::IoSourceState;
+   |     ^^^^^^^^^^^^-------------
+   |                 |
+   |                 no `IoSourceState` in `sys`
+
+error[E0432]: unresolved import `crate::sys::tcp`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:23:17
+   |
+23 | use crate::sys::tcp::{bind, listen, new_for_addr};
+   |                 ^^^ could not find `tcp` in `sys`
+
+error[E0432]: unresolved import `crate::sys::tcp`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:17:17
+   |
+17 | use crate::sys::tcp::{connect, new_for_addr};
+   |                 ^^^ could not find `tcp` in `sys`
+
+error[E0433]: cannot find `Selector` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/poll.rs:322:18
+    |
+322 |             sys::Selector::new().map(|selector| Poll {
+    |                  ^^^^^^^^ could not find `Selector` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:24:14
+   |
+24 |         sys::event::token(&self.inner)
+   |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:38:14
+   |
+38 |         sys::event::is_readable(&self.inner)
+   |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:43:14
+   |
+43 |         sys::event::is_writable(&self.inner)
+   |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:68:14
+   |
+68 |         sys::event::is_error(&self.inner)
+   |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:99:14
+   |
+99 |         sys::event::is_read_closed(&self.inner)
+   |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:129:14
+    |
+129 |         sys::event::is_write_closed(&self.inner)
+    |              ^^^^^ could not find `event` in `sys`
+
+    Checking serde_fmt v1.1.0
+error[E0433]: cannot find `event` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:151:14
+    |
+151 |         sys::event::is_priority(&self.inner)
+    |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:173:14
+    |
+173 |         sys::event::is_aio(&self.inner)
+    |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:183:14
+    |
+183 |         sys::event::is_lio(&self.inner)
+    |              ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `event` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:221:26
+    |
+221 |                     sys::event::debug_details(f, self.0)
+    |                          ^^^^^ could not find `event` in `sys`
+
+error[E0433]: cannot find `tcp` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:120:18
+    |
+120 |             sys::tcp::accept(inner).map(|(stream, addr)| (TcpStream::from_std(stream), addr))
+    |                  ^^^ could not find `tcp` in `sys`
+
+error[E0433]: cannot find `udp` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:126:14
+    |
+126 |         sys::udp::bind(addr).map(UdpSocket::from_std)
+    |              ^^^ could not find `udp` in `sys`
+
+error[E0433]: cannot find `udp` in `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:555:14
+    |
+555 |         sys::udp::only_v6(&self.inner)
+    |              ^^^ could not find `udp` in `sys`
+
+error[E0425]: cannot find type `Selector` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/poll.rs:277:20
+    |
+277 |     selector: sys::Selector,
+    |                    ^^^^^^^^ not found in `sys`
+
+error[E0425]: cannot find type `Selector` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/poll.rs:736:44
+    |
+736 |     pub(crate) fn selector(&self) -> &sys::Selector {
+    |                                            ^^^^^^^^ not found in `sys`
+
+error[E0425]: cannot find type `Waker` in module `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/waker.rs:79:17
+   |
+79 |     inner: sys::Waker,
+   |                 ^^^^^ not found in `sys`
+   |
+help: consider importing one of these structs
+   |
+ 1 + use crate::Waker;
+   |
+ 1 + use std::task::Waker;
+   |
+help: if you import `Waker`, refer to it directly
+   |
+79 -     inner: sys::Waker,
+79 +     inner: Waker,
+   |
+
+error[E0433]: cannot find `Waker` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/waker.rs:87:14
+   |
+87 |         sys::Waker::new(registry.selector(), token).map(|inner| Waker { inner })
+   |              ^^^^^ could not find `Waker` in `sys`
+   |
+help: consider importing one of these structs
+   |
+ 1 + use crate::Waker;
+   |
+ 1 + use std::task::Waker;
+   |
+help: if you import `Waker`, refer to it directly
+   |
+87 -         sys::Waker::new(registry.selector(), token).map(|inner| Waker { inner })
+87 +         Waker::new(registry.selector(), token).map(|inner| Waker { inner })
+   |
+
+error[E0425]: cannot find type `Event` in module `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:18:17
+   |
+18 |     inner: sys::Event,
+   |                 ^^^^^ not found in `sys`
+   |
+help: consider importing this struct through its public re-export
+   |
+ 1 + use crate::event::Event;
+   |
+help: if you import `Event`, refer to it directly
+   |
+18 -     inner: sys::Event,
+18 +     inner: Event,
+   |
+
+error[E0425]: cannot find type `Event` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:187:55
+    |
+187 |     pub(crate) fn from_sys_event_ref(sys_event: &sys::Event) -> &Event {
+    |                                                       ^^^^^ not found in `sys`
+    |
+help: consider importing this struct through its public re-export
+    |
+  1 + use crate::event::Event;
+    |
+help: if you import `Event`, refer to it directly
+    |
+187 -     pub(crate) fn from_sys_event_ref(sys_event: &sys::Event) -> &Event {
+187 +     pub(crate) fn from_sys_event_ref(sys_event: &Event) -> &Event {
+    |
+
+error[E0425]: cannot find type `Event` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:191:41
+    |
+191 |             &*(sys_event as *const sys::Event as *const Event)
+    |                                         ^^^^^ not found in `sys`
+    |
+help: consider importing this struct through its public re-export
+    |
+  1 + use crate::event::Event;
+    |
+help: if you import `Event`, refer to it directly
+    |
+191 -             &*(sys_event as *const sys::Event as *const Event)
+191 +             &*(sys_event as *const Event as *const Event)
+    |
+
+error[E0425]: cannot find type `Event` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/event.rs:217:46
+    |
+217 |             struct EventDetails<'a>(&'a sys::Event);
+    |                                              ^^^^^ not found in `sys`
+    |
+help: consider importing this struct through its public re-export
+    |
+  1 + use crate::event::Event;
+    |
+help: if you import `Event`, refer to it directly
+    |
+217 -             struct EventDetails<'a>(&'a sys::Event);
+217 +             struct EventDetails<'a>(&'a Event);
+    |
+
+error[E0425]: cannot find type `Events` in module `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/events.rs:43:17
+   |
+43 |     inner: sys::Events,
+   |                 ^^^^^^ not found in `sys`
+   |
+help: consider importing this struct through its public re-export
+   |
+ 1 + use crate::Events;
+   |
+help: if you import `Events`, refer to it directly
+   |
+43 -     inner: sys::Events,
+43 +     inner: Events,
+   |
+
+error[E0433]: cannot find `Events` in `sys`
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/events.rs:94:25
+   |
+94 |             inner: sys::Events::with_capacity(capacity),
+   |                         ^^^^^^ could not find `Events` in `sys`
+   |
+help: consider importing this struct through its public re-export
+   |
+ 1 + use crate::Events;
+   |
+help: if you import `Events`, refer to it directly
+   |
+94 -             inner: sys::Events::with_capacity(capacity),
+94 +             inner: Events::with_capacity(capacity),
+   |
+
+error[E0425]: cannot find type `Events` in module `sys`
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/events.rs:189:47
+    |
+189 |     pub(crate) fn sys(&mut self) -> &mut sys::Events {
+    |                                               ^^^^^^ not found in `sys`
+    |
+help: consider importing this struct through its public re-export
+    |
+  1 + use crate::Events;
+    |
+help: if you import `Events`, refer to it directly
+    |
+189 -     pub(crate) fn sys(&mut self) -> &mut sys::Events {
+189 +     pub(crate) fn sys(&mut self) -> &mut Events {
+    |
+
+error[E0425]: cannot find value `listener` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:82:24
+   |
+82 |         set_reuseaddr(&listener.inner, true)?;
+   |                        ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `listener` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:84:15
+   |
+84 |         bind(&listener.inner, addr)?;
+   |               ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `listener` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:94:17
+   |
+94 |         listen(&listener.inner, backlog)?;
+   |                 ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `listener` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:95:12
+   |
+95 |         Ok(listener)
+   |            ^^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `stream` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:97:18
+   |
+97 |         connect(&stream.inner, addr)?;
+   |                  ^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `stream` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:98:12
+   |
+98 |         Ok(stream)
+   |            ^^^^^^ not found in this scope
+
+    Checking aho-corasick v1.1.5
+error[E0425]: cannot find function `set_reuseaddr` in this scope
+  --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:82:9
+   |
+82 |         set_reuseaddr(&listener.inner, true)?;
+   |         ^^^^^^^^^^^^^ not found in this scope
+
+error[E0599]: no method named `register` found for struct `IoSource<std::net::TcpListener>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:163:20
+    |
+163 |         self.inner.register(registry, token, interests)
+    |                    ^^^^^^^^ method not found in `IoSource<std::net::TcpListener>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `register` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `register`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `reregister` found for struct `IoSource<std::net::TcpListener>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:172:20
+    |
+172 |         self.inner.reregister(registry, token, interests)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::TcpListener>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `reregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `reregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `deregister` found for struct `IoSource<std::net::TcpListener>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:176:20
+    |
+176 |         self.inner.deregister(registry)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::TcpListener>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `deregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `deregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/listener.rs:299:9
+    |
+299 | /         unsafe {
+300 | |             #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
+301 | |             {
+302 | |                 net::TcpListener::from_raw_fd(listener.into_raw_fd())
+...   |
+308 | |         }
+    | |_________^ expected `TcpListener`, found `()`
+
+error[E0599]: no method named `register` found for struct `IoSource<std::net::TcpStream>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:334:20
+    |
+334 |         self.inner.register(registry, token, interests)
+    |                    ^^^^^^^^ method not found in `IoSource<std::net::TcpStream>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `register` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `register`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `reregister` found for struct `IoSource<std::net::TcpStream>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:343:20
+    |
+343 |         self.inner.reregister(registry, token, interests)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::TcpStream>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `reregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `reregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `deregister` found for struct `IoSource<std::net::TcpStream>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:347:20
+    |
+347 |         self.inner.deregister(registry)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::TcpStream>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `deregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `deregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/tcp/stream.rs:470:9
+    |
+470 | /         unsafe {
+471 | |             #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
+472 | |             {
+473 | |                 net::TcpStream::from_raw_fd(stream.into_raw_fd())
+...   |
+479 | |         }
+    | |_________^ expected `TcpStream`, found `()`
+
+    Checking arraydeque v0.5.1
+error[E0599]: no method named `register` found for struct `IoSource<std::net::UdpSocket>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:633:20
+    |
+633 |         self.inner.register(registry, token, interests)
+    |                    ^^^^^^^^ method not found in `IoSource<std::net::UdpSocket>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `register` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `register`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `reregister` found for struct `IoSource<std::net::UdpSocket>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:642:20
+    |
+642 |         self.inner.reregister(registry, token, interests)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::UdpSocket>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `reregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `reregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0599]: no method named `deregister` found for struct `IoSource<std::net::UdpSocket>` in the current scope
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:646:20
+    |
+646 |         self.inner.deregister(registry)
+    |                    ^^^^^^^^^^ method not found in `IoSource<std::net::UdpSocket>`
+    |
+   ::: /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/io_source.rs:37:1
+    |
+ 37 | pub struct IoSource<T> {
+    | ---------------------- method `deregister` not found for this struct
+    |
+    = help: items from traits can only be used if the trait is implemented and in scope
+note: `Source` defines an item `deregister`, perhaps you need to implement it
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/event/source.rs:75:1
+    |
+ 75 | pub trait Source {
+    | ^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/mio-1.2.5/src/net/udp.rs:769:9
+    |
+769 | /         unsafe {
+770 | |             #[cfg(any(unix, target_os = "hermit", target_os = "wasi"))]
+771 | |             {
+772 | |                 net::UdpSocket::from_raw_fd(socket.into_raw_fd())
+...   |
+778 | |         }
+    | |_________^ expected `UdpSocket`, found `()`
+
+Some errors have detailed explanations: E0308, E0425, E0432, E0433, E0599.
+For more information about an error, try `rustc --explain E0308`.
+error: could not compile `mio` (lib) due to 48 previous errors
+warning: build failed, waiting for other jobs to finish...

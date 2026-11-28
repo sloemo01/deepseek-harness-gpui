@@ -1,0 +1,31 @@
+{
+  "summary": "Verified the TypeScript oracle against the Rust conversion and fixed three isolated cross-platform path/workspace defects in local commit 06d2ccbe336c8b913f03216dca221c95cdb6ad30. The Win32 process contract surface was revalidated through host-independent binding-table tests; no isolated Win32 unit defect was confirmed at the inspected baseline. Read-only recheck of f8938518b0 shows all three path/workspace defects still exist there, so they are not af0cacb860-only. No push or PR; no vm4 integration duplicated.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/cross-platform-path-process",
+  "status": "fixed-local-commit",
+  "defects_confirmed": [
+    "WTB-006 residual: baseline rust/apps/dsh-gpui/src/main.rs rebind_file_workspace rebound WorkspaceBackend but left visible FilesNavigator state, document preview content, and open_path_cell authority stale; still present on f8938518b0 lines 3186-3223.",
+    "Path normalization: baseline rust/apps/dsh-gpui/src/workspace_files.rs workspace_relative replaced all backslashes before absolute-path recognition, misclassifying Windows drive/UNC absolute paths; still present on f8938518b0.",
+    "File URL normalization: baseline rust/crates/api/workspace-files/src/units/u008b/mod.rs workspace_path_of had the no-op replace('%', \"%\") rather than oracle decodeURIComponent behavior; still present on f8938518b0 lines 281-297."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: rebind_file_workspace now clears navigator entries/query/selection, shell file state and operation state, resets document preview contents while preserving wrap/auto-refresh preferences, rewrites open_path_cell to the new canonical workspace root, updates document/open-target projections, refreshes the workspace scan, and notifies GPUI.",
+    "rust/apps/dsh-gpui/src/workspace_files.rs: workspace_relative now recognizes native absolute paths before treating backslashes as portable separators, canonicalizes absolute children beneath the workspace, and returns slash-normalized workspace-relative paths.",
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs plus Cargo.toml/Cargo.lock: workspace_path_of now parses file URLs using url and percent-decodes each relative segment using percent-encoding, with regression coverage for spaces, euro sign, and percent characters."
+  ],
+  "branch": "vm3rem4/cross-platform-path-process",
+  "commit": "06d2ccbe336c8b913f03216dca221c95cdb6ad30",
+  "validation": [
+    "CARGO_TARGET_DIR=/tmp/dsh4-cross-platform-path-process-target cargo test -p dsh-api-workspace-files --lib: passed 3/3 including workspace_paths_decode_file_url_path_segments.",
+    "CARGO_TARGET_DIR=/tmp/dsh4-cross-platform-path-process-target cargo test -p dsh-subprocess-win32-process -p dsh-subprocess-subprocess-local -p dsh-util-home-paths -p dsh-fs-fs-local --lib: passed fs-fs-local 9/9, subprocess-local 48/48, win32-process 21/21, util-home-paths 4/4.",
+    "rustfmt --edition 2024 --check on the three edited Rust files: passed after formatting.",
+    "git diff --check: passed before commit.",
+    "Node oracle probe for packages/api/workspace-files/src/index.ts workspacePathOf printed child x/€% for encoded file URL input, matching the new Rust regression expectation.",
+    "Read-only git show inspection of f8938518b0 in /Users/devin/repos/deepseek-harness-gpui confirmed the three defects remain present there; central/canonical checkouts were not edited.",
+    "/tmp/dsh4-cross-platform-path-process-target was deleted before completion; lane worktree is clean on vm3rem4/cross-platform-path-process."
+  ],
+  "blockers": [
+    "No GPUI binary cargo check was run because shared VM free disk fell to roughly 1-2 GiB from parallel lane target directories and the lane forbade broad full-repo builds; edited Rust files were rustfmt-checked and focused package tests passed.",
+    "Native Windows CreateProcess/Job Object FFI execution could not be validated on this macOS shared VM; Win32 validation used the crate's host-independent binding-table contract tests.",
+    "Broader vm4 desktop backend/service composition (agents/sessions/tools/systemPrompt/sessionProjections, loader, webServer) remains vm4-owned and was intentionally not duplicated."
+  ]
+}

@@ -1,0 +1,130 @@
+   Compiling dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh4-lane-persistence-wire-migration-fixtures/rust/crates/session/session-persistence-jsonl)
+warning: unused import: `decode_header_line`
+  --> crates/session/session-persistence-jsonl/src/units/u020b/mod.rs:38:65
+   |
+38 |     JsonlCompression, JsonlPhysicalIdentity, SessionLogScanner, decode_header_line,
+   |                                                                 ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-session-session-persistence-jsonl` (lib test) generated 1 warning (run `cargo fix --lib -p dsh-session-session-persistence-jsonl --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.25s
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format-41eb529a43e992d3)
+
+running 5 tests
+test filename::tests::formats_and_parses_canonical_generation_filenames ... ok
+test generation::tests::rejects_gaps_duplicates_and_non_adjacent_steps ... ok
+test generation::tests::compiles_adjacent_chain_and_plans_upgrades ... ok
+test units::u034a::tests::validates_counts_versions_and_headers ... ok
+test units::u034a::tests::chains_headers_events_and_inherited_cut ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format_catalog-f8c909e0786c4598)
+
+running 7 tests
+test units::u030c::assembly::tests::unbound_v3_to_v4_edge_refuses_body_restoration ... ok
+test units::u030c::format::tests::classifies_newer_headers_as_unsupported ... ok
+test units::u030c::current::tests::offload_projection_marks_selected_images_without_changing_identity ... ok
+test units::u030c::format::tests::migrates_headers_and_streams_rows_to_current ... ok
+test units::u030c::current::tests::rejects_foreign_current_version_with_installed_error ... ok
+test units::u030c::current::tests::validates_an_empty_unseeded_current_artifact ... ok
+test units::u030c::assembly::tests::first_party_catalog_compiles_the_complete_chain ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format_v0_to_v1-f4cf8aa245c4fadb)
+
+running 18 tests
+test units::u025b::tests::canonical_instant_shape ... ok
+test units::u025b::tests::dispositions_cover_inventory ... ok
+test units::u025c::tests::coordinates_reject_non_dense_seq ... ok
+test units::u025c::tests::coordinates_accept_ignorable_unknown_v1_type ... ok
+test units::u025c::tests::coordinates_refuse_unknown_historical_even_when_ignorable ... ok
+test units::u025b::tests::keys_enforce_exact_membership ... ok
+test units::u025a::tests::decodes_packed_run_as_run ... ok
+test units::u025a::tests::normalizes_legacy_steering_and_compaction_names ... ok
+test units::u025c::tests::coordinates_reject_unknown_v1_type ... ok
+test units::u025c::tests::header_validation_rejects_wrong_version ... ok
+test units::u025c::tests::relationships_require_matching_turn ... ok
+test units::u025b::tests::validates_turn_start_and_rejects_bad_turn ... ok
+test units::u025b::tests::user_message_requires_user_source_role ... ok
+test units::u025c::tests::relationships_track_tool_lifecycle ... ok
+test units::u025b::tests::tool_result_requires_single_tool_result_block ... ok
+test units::u025b::tests::validates_schedule_every_minimum ... ok
+test units::u025b::tests::descriptor_pairing_strict_for_v3 ... ok
+test units::u025b::tests::validates_retry_normal_mode_bounds ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format_v1_to_v2-3bfd3bc1bc7eabb7)
+
+running 3 tests
+test units::u042c::tests::seq_ranges_round_trip_compact_form ... ok
+test units::u042c::tests::accumulator_packs_adjacent_deltas_and_raw_finish ... ok
+test units::u042c::tests::migration_embeds_chunks_in_attempt_and_message ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format_v2_to_v3-8651863e63866b04)
+
+running 3 tests
+test units::u027a::tests::header_migration_renames_code_preset ... ok
+test units::u027a::tests::canonicalization_rewrites_replacement_coordinates ... ok
+test units::u027a::tests::request_prompt_is_promoted_after_step_start ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_format_v3_to_v4-4ffe66c29476cddb)
+
+running 2 tests
+test units::u034b::tests::rewrites_plugin_sources_and_lifts_tool_results ... ok
+test units::u034b::tests::migration_appends_historical_child_fact ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/tmp/dsh4-persistence-wire-migration-fixtures-target/debug/deps/dsh_session_session_persistence_jsonl-8513c76d68ab026e)
+
+running 39 tests
+test codec::tests::parses_generation_filenames_for_compression_modes ... ok
+test paths::tests::builds_project_key_and_session_dir ... ok
+test paths::tests::encodes_segments_with_utf16_surrogates_and_traversal_guards ... ok
+test generation::tests::selects_highest_canonical_generation_ignoring_non_canonical_entries ... ok
+test codec::tests::refuses_future_version_before_shape_validation ... ok
+test units::u020b::tests::sha256_hex_matches_the_reference_digest ... ok
+test units::u020b::tests::scans_and_roundtrips_concatenated_zstd_frames ... ok
+test codec::tests::encodes_and_scans_v4_log_with_seq_ranges_and_torn_tail ... ok
+test units::tests::u020b_is_the_sole_production_service_implementation ... ok
+test units::u020b::tests::future_generation_still_refuses_fail_closed ... ok
+test units::u020c::cancellation::tests::cancellation_is_one_way_and_wakes_waiters ... ok
+test units::u020c::lease::tests::posix_lease_excludes_second_holder_and_release_readmits ... ok
+test units::u020c::lease::tests::posix_lease_detects_orphaned_inode ... ok
+test units::u020c::migration_verifier::tests::parses_exact_worker_request_shape ... ok
+test units::u020c::migration_verifier::tests::accepts_and_rejects_assistant_streams_by_exact_oracle_consistency ... ok
+test units::u020c::migration_verifier::tests::verifies_none_generation_and_prefix_digest ... ok
+test units::u020c::migration_verifier::tests::rejects_a_current_generation_that_fails_installed_log_validation ... ok
+test units::u020c::sha256::tests::sha256_matches_standard_vectors ... ok
+test units::u020b::tests::zstd_append_uses_independent_frames_and_decodes_events ... ok
+test units::u020b::tests::historical_v3_events_pass_through_the_migration_chain ... ok
+test units::u020c::migration_verifier::tests::verifies_zstd_generation_in_isolated_scheduler ... ok
+test units::u020c::storage::tests::empty_session_materializes_only_on_flush ... ok
+test units::u020c::storage::tests::event_lines_remain_valid_test_fixtures ... ok
+test units::u020c::win32::tests::errno_mapping_matches_oracle ... ok
+test units::u020c::win32::tests::error_shape_matches_node_errno_exception ... ok
+test units::u020c::storage::tests::tracker_enforces_write_claims_and_tracks_pending ... ok
+test units::u020c::win32::tests::namespaced_paths_cover_drive_and_unc_forms ... ok
+test units::u020c::storage::tests::append_flush_read_and_close_follow_handle_contract ... ok
+test units::u020c::win32::tests::sha256_lowercase_hex_shape_is_stable ... ok
+test units::u020c::zstd::tests::structural_scan_distinguishes_torn_and_invalid ... ok
+test units::u020b::tests::write_ownership_excludes_a_second_writer_until_close ... ok
+test units::u020c::zstd::tests::checksum_corruption_uses_frame_context ... ok
+test units::u020c::zstd::tests::scans_concatenated_checksum_frames_and_decodes_both_ways ... ok
+test units::u020b::tests::service_flush_materializes_a_lazy_empty_session ... ok
+test units::u020b::tests::lazy_create_flush_append_read_and_reopen_uncompressed ... ok
+test units::u020b::tests::write_open_repairs_an_uncompressed_torn_tail_before_appending ... ok
+test units::u020b::tests::zstd_write_open_rewrites_recovered_tail_events ... ok
+test units::u020b::tests::historical_v3_generation_migrates_on_read_and_publishes_on_write ... ok
+test units::u020b::tests::historical_v0_v1_and_v2_generations_migrate_on_write_and_keep_source_immutable ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

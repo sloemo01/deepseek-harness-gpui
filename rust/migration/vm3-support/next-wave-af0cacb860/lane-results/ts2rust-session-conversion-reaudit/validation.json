@@ -1,0 +1,37 @@
+{
+  "schema": "ts2rust-session-conversion-reaudit-validation-v1",
+  "commit": "29573dae70407bedbe943b0ff5fd1162f86a83c1",
+  "branch": "vm3rem4/ts2rust-session-conversion-reaudit",
+  "checks": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh4-ts2rust-session-conversion-reaudit-target cargo test -p dsh-core-session --lib",
+      "cwd": "/Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit/rust",
+      "exit_code": 0,
+      "result": "33 passed; 0 failed",
+      "log": "cargo-test-dsh-core-session.log"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh4-lane-ts2rust-session-conversion-reaudit",
+      "exit_code": 0,
+      "result": "no whitespace errors"
+    },
+    {
+      "command": "node oracle-json-stringify-check",
+      "exit_code": 0,
+      "result": "property-order variants stringify differently",
+      "log": "oracle-json-stringify-check.txt"
+    }
+  ],
+  "changed_files": [
+    "rust/crates/core/session/src/units/u023a/mod.rs",
+    "rust/crates/core/session/src/units/u023b/surface.rs",
+    "rust/crates/core/session/src/units/u023b/tool_history.rs",
+    "rust/crates/core/session/src/units/u023b/types.rs"
+  ],
+  "test_count": {
+    "passed": 33,
+    "failed": 0,
+    "ignored": 0
+  }
+}
