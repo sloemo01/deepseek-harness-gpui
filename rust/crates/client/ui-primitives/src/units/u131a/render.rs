@@ -751,7 +751,7 @@ pub fn menu_surface(children: Vec<AnyElement>, compact: bool, phase: MenuPhase, 
         .bg(cx.theme().palette.menu_surface_fill)
         .shadow(
             cx.theme()
-                .elevation_soft(cx.theme().palette.alias_border_l3),
+                .elevation_prominent(cx.theme().palette.alias_border_l1),
         )
         .text_color(cx.theme().palette.alias_label_primary)
         .children(children);
@@ -799,6 +799,7 @@ pub fn modal(
         .w(px(props.width.unwrap_or(380.0)))
         .max_w_full()
         .max_h_full()
+        .overflow_hidden()
         .gap(px(20.0))
         .pb(px(24.0))
         .rounded(px(radius::PANEL))
@@ -813,7 +814,12 @@ pub fn modal(
         let mut title = div()
             .flex()
             .flex_row()
-            .items_center()
+            .when(props.tone == ModalTone::Warning, |title| {
+                title.items_start()
+            })
+            .when(props.tone != ModalTone::Warning, |title| {
+                title.items_center()
+            })
             .gap(px(8.0))
             .flex_1()
             .text_size(px(16.0))
@@ -821,9 +827,11 @@ pub fn modal(
             .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM);
         if props.tone == ModalTone::Warning {
             title = title.child(
-                icon("warning-outline")
-                    .size(18.0)
-                    .color(p.alias_state_warn_primary),
+                div().mt(px(3.0)).child(
+                    icon("warning-outline")
+                        .size(18.0)
+                        .color(p.alias_state_warn_primary),
+                ),
             );
         }
         title = title.child(props.title.clone());
@@ -876,11 +884,15 @@ pub fn modal(
                     .flex()
                     .flex_col()
                     .min_w_0()
-                    .mt(px(if props.tone == ModalTone::Warning {
-                        0.0
-                    } else {
-                        8.0
-                    }))
+                    .mt(px(
+                        if props.description.as_deref().is_some_and(|d| !d.is_empty()) {
+                            20.0
+                        } else if props.tone == ModalTone::Warning {
+                            0.0
+                        } else {
+                            8.0
+                        },
+                    ))
                     .px(px(24.0))
                     .child(children),
             );

@@ -588,6 +588,7 @@ pub struct HoverCardView {
     copy_generation: u64,
     focus_handle: Option<FocusHandle>,
     card_size: Rc<Cell<Option<(f32, f32)>>>,
+    reduced_motion: bool,
 }
 
 impl HoverCardView {
@@ -608,7 +609,15 @@ impl HoverCardView {
             copy_generation: 0,
             focus_handle: None,
             card_size: Rc::new(Cell::new(None)),
+            reduced_motion: false,
         }
+    }
+
+    /// Supply the platform reduced-motion preference. The preview stylesheet
+    /// removes its opacity transition while retaining the same close lifecycle.
+    pub fn reduced_motion(mut self, reduced_motion: bool) -> Self {
+        self.reduced_motion = reduced_motion;
+        self
     }
 
     pub fn variant(mut self, variant: HoverCardVariant) -> Self {
@@ -784,8 +793,8 @@ impl HoverCardView {
         cx.write_to_clipboard(ClipboardItem::new_string(text));
         // GPUI clipboard writes are synchronous and do not expose the web clipboard
         // permission result; reaching this point is the native accepted-write path.
-        self.model
-            .finish_copy(epoch, true, self.model.copy_feedback_min_height());
+        let measured_height = self.card_size.get().map(|(_, height)| height);
+        self.model.finish_copy(epoch, true, measured_height);
         self.copy_generation = self.copy_generation.wrapping_add(1);
         let generation = self.copy_generation;
         cx.spawn(async move |view, cx| {
@@ -854,7 +863,11 @@ impl Render for HoverCardView {
             .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" && this.escape(cx) {
-                    cx.stop_propagation();
+                    // Inline cards capture and stop Escape; preview cards only
+                    // dismiss and otherwise let the browser/event owner continue.
+                    if this.model.variant == HoverCardVariant::Inline {
+                        cx.stop_propagation();
+                    }
                 }
             }));
 
@@ -937,7 +950,8 @@ impl Render for HoverCardView {
             } else {
                 card = card.on_click(|_, _, cx| cx.stop_propagation());
             }
-            let card_element = if model.variant == HoverCardVariant::Preview {
+            let card_element = if model.variant == HoverCardVariant::Preview && !self.reduced_motion
+            {
                 let closing = model.closing();
                 let base_id: ElementId = ("hover-preview", owner).into();
                 let animation_id: ElementId =
@@ -948,6 +962,10 @@ impl Render for HoverCardView {
                     move |card, delta| card.opacity(if closing { 1.0 - delta } else { delta }),
                 )
                 .into_any_element()
+            } else if model.variant == HoverCardVariant::Preview && model.closing() {
+                // `transition: none` under reduced motion means the retained
+                // closing copy is already at opacity zero.
+                card.opacity(0.0).into_any_element()
             } else {
                 card.into_any_element()
             };
