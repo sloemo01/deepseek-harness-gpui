@@ -8,9 +8,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use dsh_llm_llm::units::u085a::{
-    ModelModality, RetryPolicyOptions, ToolUpdate, resolve_retry_policy,
-};
+use dsh_llm_llm::units::u085a::{ModelModality, ToolUpdate};
 
 use super::listing_config::MAX_TIMER_DELAY_MS;
 use super::request_pricing::{
@@ -163,7 +161,7 @@ pub struct DeepSeekOptions {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_quota_cleanup_batch: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub retry_policy: Option<RetryPolicyOptions>,
+    pub retry_policy: Option<dsh_llm_llm::units::u085b::retry_policy::RetryPolicyConfig>,
     /// Presence detection only: the oracle rejects `protocol` by key, whatever its value.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub protocol: Option<Value>,
@@ -554,8 +552,11 @@ pub fn resolve_adapter_options(
     {
         return Err(invalid_base_url_message());
     }
-    let retry_policy = resolve_retry_policy(config.retry_policy.as_ref())
-        .map_err(|error| format!("llm-deepseek: retryPolicy {}", error.failure.message))?;
+    let retry_policy = dsh_llm_llm::units::u085b::retry_policy::resolve_retry_policy(
+        config.retry_policy.as_ref(),
+        "retryPolicy",
+    )
+    .map_err(|error| format!("llm-deepseek: retryPolicy {}", error.0))?;
     Ok(DeepSeekConnectionOptions {
         base_url,
         defaults: RequestDefaults {

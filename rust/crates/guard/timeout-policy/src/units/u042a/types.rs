@@ -1,32 +1,15 @@
 //! Tool-result vocabulary needed by the timeout replacement.
 //!
-//! Cross-lane facade: `dsh-core-tools` is still a migration placeholder. These
-//! types copy the externally visible `ToolExecutionResult` shape narrowly enough
-//! for this policy; integration should substitute the canonical tools types when
-//! that crate lands.
+//! `ToolErrorInfo` and `ToolFailure` are the canonical `dsh-core-tools`
+//! wire types re-exported, not copied. The success/failure envelope remains a
+//! narrow serde projection because this policy only ever substitutes a failure
+//! and otherwise passes the owning pipeline's result through opaquely.
 
-use dsh_llm_llm::units::u085a::ContentBlock;
+use dsh_llm_llm::units::u085b::ContentBlock;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Structured error metadata for a failed tool call.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolErrorInfo {
-    pub name: String,
-    pub code: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-}
-
-/// Canonical failure detail; internal routing information remains optional.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolFailure {
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub info: Option<ToolErrorInfo>,
-}
+pub use dsh_core_tools::units::u022b::{ToolErrorInfo, ToolFailure};
 
 /// Successful canonical tool execution. `additionalContexts` and `meta` remain
 /// lossless JSON because their owning crates are outside this migration unit.

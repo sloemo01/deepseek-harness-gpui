@@ -45,6 +45,7 @@ pub fn sidebar_copy(
 pub struct SidebarRightView {
     pub controller: SidebarRightController,
     pub render_body: Option<fn(&SidebarPaneState, &mut Context<Self>) -> SharedString>,
+    rendered_width: Option<f32>,
 }
 
 impl SidebarRightView {
@@ -52,7 +53,12 @@ impl SidebarRightView {
         Self {
             controller,
             render_body: None,
+            rendered_width: None,
         }
+    }
+
+    pub fn set_rendered_width(&mut self, width: Option<f32>) {
+        self.rendered_width = width;
     }
 
     fn strip_control(
@@ -368,7 +374,7 @@ impl Render for SidebarRightView {
         let width = if fullscreen {
             viewport_width + 1.0
         } else {
-            self.controller.layout.width
+            self.rendered_width.unwrap_or(self.controller.layout.width)
         };
         let mut root = div()
             .relative()

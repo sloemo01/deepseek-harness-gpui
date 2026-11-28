@@ -11,7 +11,10 @@ use dsh_prelude::{
 };
 use std::{
     collections::VecDeque,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -243,6 +246,18 @@ impl Fixture {
             self.clone(),
             adapter.clone(),
             adapter,
+        ))
+    }
+
+    fn driver_with_hooks(self: &Arc<Self>, hooks: Arc<dyn TurnHooks>) -> Arc<AgentLoop> {
+        let adapter = Arc::new(Adapter(self.clone()));
+        Arc::new(AgentLoop::new_with_hooks(
+            "fixture".into(),
+            0,
+            self.clone(),
+            adapter.clone(),
+            adapter,
+            hooks,
         ))
     }
 
@@ -806,5 +821,102 @@ fn max_tokens_omits_tool_calls_and_prunes_aligned_replay_metadata() {
                 if message.blocks == [ContentBlock::Text { text: "answer".into() }]
                 && message.replay_state.as_ref().unwrap().blocks == Some(vec![json!(1)])
         )));
+    });
+}
+
+struct RejectHooks;
+
+#[async_trait]
+impl TurnHooks for RejectHooks {
+    async fn pre_step(
+        &self,
+        _input: PreStepHookInput,
+        _fallback_messages: Vec<Message>,
+    ) -> Result<PreStepDecision, Failure> {
+        Ok(PreStepDecision::Reject)
+    }
+}
+
+#[test]
+fn pre_step_rejection_blocks_before_step_or_model_request() {
+    run(async {
+        let fixture = Arc::new(Fixture::default());
+        fixture.queue([StreamChunk::Finish {
+            reason: FinishReason::Stop,
+            replay_state: None,
+        }]);
+        let driver = fixture.driver_with_hooks(Arc::new(RejectHooks));
+        let result = driver.run_turn(input()).await.unwrap();
+        assert_eq!(result, TurnEndReason::Blocked);
+        let observed = fixture.observed.lock().unwrap();
+        assert!(!observed.iter().any(|entry| matches!(
+            entry,
+            Observed::Event(TurnEvent::StepStart(_)) | Observed::ModelRequest(_)
+        )));
+        assert!(
+            observed
+                .iter()
+                .any(|entry| matches!(entry, Observed::ToolDisposal))
+        );
+    });
+}
+
+struct RetryOnceHooks {
+    calls: AtomicUsize,
+}
+
+#[async_trait]
+impl TurnHooks for RetryOnceHooks {
+    async fn request_error(
+        &self,
+        _input: RequestErrorHookInput,
+    ) -> Result<Option<RequestErrorAction>, Failure> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(Some(RequestErrorAction::Retry))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
+#[test]
+fn request_error_retry_reprepares_without_duplicating_step_input() {
+    run(async {
+        let fixture = Arc::new(Fixture::default());
+        fixture.queue([StreamChunk::Finish {
+            reason: FinishReason::Error {
+                failure: Failure::new("SERVER", "temporary"),
+            },
+            replay_state: None,
+        }]);
+        fixture.queue([StreamChunk::Finish {
+            reason: FinishReason::Stop,
+            replay_state: None,
+        }]);
+        let driver = fixture.driver_with_hooks(Arc::new(RetryOnceHooks {
+            calls: AtomicUsize::new(0),
+        }));
+        let result = driver.run_turn(input()).await.unwrap();
+        assert_eq!(result, TurnEndReason::Completed);
+        let observed = fixture.observed.lock().unwrap();
+        assert_eq!(
+            observed
+                .iter()
+                .filter(|entry| matches!(entry, Observed::ModelRequest(_)))
+                .count(),
+            2
+        );
+        assert_eq!(
+            observed
+                .iter()
+                .filter(|entry| matches!(entry, Observed::Event(TurnEvent::Input { .. })))
+                .count(),
+            1
+        );
+        assert!(
+            observed
+                .iter()
+                .any(|entry| matches!(entry, Observed::Event(TurnEvent::AssistantAttempt { .. })))
+        );
     });
 }

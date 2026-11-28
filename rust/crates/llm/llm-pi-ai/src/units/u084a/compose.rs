@@ -145,7 +145,7 @@ fn legacy_generate_options(
                 && value >= 0.0
                 && value <= u64::MAX as f64 =>
         {
-            Some(value as u64)
+            Some(value)
         }
         Some(_) => {
             return Err(canonical_runtime::LlmError::new(

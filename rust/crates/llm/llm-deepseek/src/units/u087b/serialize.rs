@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value};
 
 use dsh_llm_llm::units::u085a::{
-    ContentBlock, GenerateOptions, ImageAttachmentRef, LlmError, Message, RequestMessage,
-    extract_text_content, request_image_handle_text,
+    ContentBlock, ExtractTextOptions, GenerateOptions, ImageAttachmentRef, LlmError, Message,
+    RequestMessage, extract_text_content, request_image_handle_text,
 };
 
 use super::replay::read_replay;
@@ -42,11 +42,11 @@ fn assistant_blocks(
     let mut out = Vec::new();
     for (index, block) in message.content().iter().enumerate() {
         match block {
-            ContentBlock::Text { text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireBlock::Text { text: text.clone() });
             }
             ContentBlock::Text { .. } => {}
-            ContentBlock::Reasoning { text } => out.push(WireBlock::Thinking {
+            ContentBlock::Reasoning { extra: _, text } => out.push(WireBlock::Thinking {
                 thinking: text.clone(),
                 signature: replay
                     .as_ref()
@@ -54,6 +54,7 @@ fn assistant_blocks(
                     .and_then(|block| block.signature.clone()),
             }),
             ContentBlock::ToolCall {
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -77,15 +78,16 @@ fn assistant_blocks_without_replay(content: &[ContentBlock]) -> Result<Vec<WireB
     let mut out = Vec::new();
     for block in content {
         match block {
-            ContentBlock::Text { text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireBlock::Text { text: text.clone() });
             }
             ContentBlock::Text { .. } => {}
-            ContentBlock::Reasoning { text } => out.push(WireBlock::Thinking {
+            ContentBlock::Reasoning { extra: _, text } => out.push(WireBlock::Thinking {
                 thinking: text.clone(),
                 signature: None,
             }),
             ContentBlock::ToolCall {
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -118,7 +120,7 @@ fn input_blocks(
     let mut out = Vec::new();
     for block in blocks {
         match block {
-            ContentBlock::Text { text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireInput::Text { text: text.clone() });
             }
             ContentBlock::Text { .. }
@@ -225,16 +227,22 @@ pub fn serialize(
             let mut content = Vec::new();
             for block in message.content() {
                 match block {
-                    ContentBlock::Text { text } if !text.is_empty() => {
+                    ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                         content.push(WireBlock::Text { text: text.clone() });
                     }
                     ContentBlock::Text { .. } => {}
-                    ContentBlock::ToolAddition { tool_name } => {
+                    ContentBlock::ToolAddition {
+                        extra: _,
+                        tool_name,
+                    } => {
                         content.push(WireBlock::ToolAddition {
                             tool: WireToolReference::new(tool_name),
                         });
                     }
-                    ContentBlock::ToolRemoval { tool_name } => {
+                    ContentBlock::ToolRemoval {
+                        extra: _,
+                        tool_name,
+                    } => {
                         content.push(WireBlock::ToolRemoval {
                             tool: WireToolReference::new(tool_name),
                         });
@@ -268,7 +276,13 @@ pub fn serialize(
             {
                 return Err(unsupported("non-text system message"));
             }
-            let text = extract_text_content(message.content(), "\n\n", true);
+            let text = extract_text_content(
+                message.content(),
+                ExtractTextOptions {
+                    separator: "\n\n",
+                    trim: true,
+                },
+            );
             if text.is_empty() {
                 continue;
             }
@@ -433,6 +447,7 @@ pub fn serialize(
         stream: true,
         max_tokens: options
             .max_tokens
+            .map(|value| value as u64)
             .or_else(|| model.and_then(|entry| entry.max_tokens))
             .unwrap_or(connection.max_tokens),
         messages,
@@ -499,9 +514,10 @@ mod tests {
     use super::*;
     use crate::units::u087b::types::{DeepSeekFilePolicy, RequestDefaults};
     use dsh_llm_llm::units::u085a::{
-        Message, MessageSource, RequestUserInput, ResolvedRetryPolicy, RetryMode,
-        create_assistant_message, create_tool_result_message,
+        Message, MessageSource, RequestUserInput, create_assistant_message,
+        create_tool_result_message,
     };
+    use dsh_llm_llm::units::u085b::retry_policy::ResolvedRetryPolicy;
 
     fn connection() -> DeepSeekConnectionOptions {
         DeepSeekConnectionOptions {
@@ -527,13 +543,12 @@ mod tests {
                 upload_max_retries: 1,
                 upload_retry_delay_ms: 1,
             },
-            retry_policy: ResolvedRetryPolicy {
-                max_retries: 1,
-                initial_delay_ms: 1,
-                max_delay_ms: 1,
+            retry_policy: ResolvedRetryPolicy::Normal {
+                max_retries: 1.0,
+                initial_delay_ms: 1.0,
+                max_delay_ms: 1.0,
                 jitter_ratio: 0.0,
                 retryable_codes: vec![],
-                mode: RetryMode::Normal,
             },
         }
     }

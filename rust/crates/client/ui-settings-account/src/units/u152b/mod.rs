@@ -187,6 +187,13 @@ impl AccountUi {
         cx.emit(Command::OpenSettings { account: true });
     }
 
+    pub fn set_login_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        if self.snapshot.login_visible != visible {
+            self.snapshot.login_visible = visible;
+            cx.notify();
+        }
+    }
+
     pub fn set_snapshot(&mut self, snapshot: Snapshot, cx: &mut Context<Self>) {
         let previous = self.snapshot.attempt().map(|a| (&a.id, &a.authorize_url));
         let current = snapshot.attempt().map(|a| (&a.id, &a.authorize_url));

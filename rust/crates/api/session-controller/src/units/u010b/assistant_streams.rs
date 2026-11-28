@@ -5,9 +5,11 @@ use crate::units::u002::assistant_stream::{
 };
 use crate::units::u003::remote::CancelToken;
 use crate::units::u003::wire::{
-    LlmAttemptId, RemoteFailure, SessionAssistantStreamAttempt, SessionAssistantStreamBaseline,
-    SessionAssistantStreamFrame, SessionId,
+    AssistantCommitEventType, AssistantStreamOutcome, LlmAttemptId, RemoteFailure,
+    SessionAssistantStreamAttempt, SessionAssistantStreamBaseline, SessionAssistantStreamFrame,
+    SessionId,
 };
+use dsh_core_agent_loop::{AssistantEventType, AssistantFrame, AssistantSettlement};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -128,6 +130,65 @@ fn frame_revision(frame: &SessionAssistantStreamFrame) -> u64 {
     }
 }
 
+/// Exact browser wire form of one process-local Agent-loop frame, mirroring
+/// the oracle listener's conversion (`chunk` serializes as the raw stream
+/// chunk object; `startedAfterSeq` is the durable cursor observed at
+/// notification time). `None` only when a chunk payload cannot serialize,
+/// which the in-memory chunk model never exhibits.
+fn wire_frame(frame: &AssistantFrame, durable_cursor: i64) -> Option<SessionAssistantStreamFrame> {
+    match frame {
+        AssistantFrame::Start {
+            attempt_id,
+            revision,
+            position,
+        } => Some(SessionAssistantStreamFrame::Start {
+            attempt_id: LlmAttemptId::new(attempt_id.as_str()),
+            revision: *revision,
+            started_after_seq: durable_cursor,
+            turn: position.turn as u32,
+            step: position.step as u32,
+        }),
+        AssistantFrame::Chunk {
+            attempt_id,
+            revision,
+            index,
+            time,
+            chunk,
+        } => Some(SessionAssistantStreamFrame::Chunk {
+            attempt_id: LlmAttemptId::new(attempt_id.as_str()),
+            revision: *revision,
+            index: *index as u64,
+            time: *time,
+            chunk: serde_json::to_value(chunk).ok()?,
+        }),
+        AssistantFrame::End {
+            attempt_id,
+            revision,
+            index,
+            outcome,
+        } => {
+            let outcome = match outcome {
+                AssistantSettlement::Committed { event_type, seq } => {
+                    AssistantStreamOutcome::Committed {
+                        event_type: match event_type {
+                            AssistantEventType::Message => AssistantCommitEventType::Message,
+                            AssistantEventType::Attempt => AssistantCommitEventType::Attempt,
+                        },
+                        seq: seq.get() as i64,
+                    }
+                }
+                AssistantSettlement::Abandoned => AssistantStreamOutcome::Abandoned,
+            };
+            Some(SessionAssistantStreamFrame::End {
+                attempt_id: LlmAttemptId::new(attempt_id.as_str()),
+                revision: *revision,
+                index: *index as u64,
+                outcome,
+            })
+        }
+    }
+}
+
 /// An assistant notification emitted to one Web follower.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "assistant-stream")]
@@ -187,14 +248,17 @@ impl SessionAssistantStreamsListener {
             .expect("assistant stream hub lock poisoned")
     }
 
-    /// Fold one Agent frame into the Session accumulator and fan it out to bound listeners.
+    /// Fold one live Agent-loop frame into the Session accumulator and fan it
+    /// out to bound listeners.
     ///
-    /// `session_seq` is the live Session's current durable sequence. The wire
-    /// `startedAfterSeq` is `seq - 1`, or `-1` when the Session is still empty.
+    /// `session_seq` is the live Session's current durable sequence (its log
+    /// length, the oracle's `session.seq`). The wire `startedAfterSeq` is
+    /// `seq - 1`, or `-1` when the Session is still empty, exactly as the
+    /// oracle listener computes it at notification time.
     pub fn accept_agent_frame(
         &self,
         session_id: &SessionId,
-        frame: &SessionAssistantStreamFrame,
+        frame: &AssistantFrame,
         session_seq: i64,
     ) {
         let durable_cursor = if session_seq == 0 {
@@ -202,37 +266,22 @@ impl SessionAssistantStreamsListener {
         } else {
             session_seq - 1
         };
+        let Some(wire) = wire_frame(frame, durable_cursor) else {
+            return;
+        };
         let listeners = {
             let mut inner = self.lock();
             inner
                 .streams
                 .entry(session_id.clone())
                 .or_default()
-                .accept(frame, durable_cursor);
+                .accept(&wire, durable_cursor);
             inner
                 .listeners
                 .values()
                 .filter(|listener| listener.session_id == *session_id)
                 .cloned()
                 .collect::<Vec<_>>()
-        };
-        let wire = match frame {
-            SessionAssistantStreamFrame::Start {
-                attempt_id,
-                revision,
-                turn,
-                step,
-                ..
-            } => SessionAssistantStreamFrame::Start {
-                attempt_id: attempt_id.clone(),
-                revision: *revision,
-                started_after_seq: durable_cursor,
-                turn: *turn,
-                step: *step,
-            },
-            SessionAssistantStreamFrame::Chunk { .. } | SessionAssistantStreamFrame::End { .. } => {
-                frame.clone()
-            }
         };
         for listener in listeners {
             if listener.disposed.load(Ordering::SeqCst) {

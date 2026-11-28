@@ -13,7 +13,7 @@ use super::replay::{ReplayBlock, object_or_malformed, replay_state};
 
 #[derive(Clone, Debug)]
 struct BlockState {
-    index: usize,
+    index: f64,
     content: ContentBlock,
     replay: ReplayBlock,
     closed: bool,
@@ -97,24 +97,22 @@ fn update_usage(usage: &mut TokenUsage, raw: &Value) -> Result<(), LlmError> {
             return Err(malformed(format!("invalid {wire}")));
         };
         match local {
-            "input" => usage.input_tokens = number,
-            "output" => usage.output_tokens = number,
-            "cache-read" => usage.cache_read_tokens = Some(number),
-            _ => usage.cache_write_tokens = Some(number),
+            "input" => usage.input_tokens = number as f64,
+            "output" => usage.output_tokens = number as f64,
+            "cache-read" => usage.cache_read_tokens = Some(number as f64),
+            _ => usage.cache_write_tokens = Some(number as f64),
         }
     }
     Ok(())
 }
 
-fn start_block(
-    event: &serde_json::Map<String, Value>,
-    index: usize,
-) -> Result<BlockState, LlmError> {
+fn start_block(event: &serde_json::Map<String, Value>, index: f64) -> Result<BlockState, LlmError> {
     let native = object_or_malformed(event.get("content_block").unwrap_or(&Value::Null))?;
     let kind = native.get("type").and_then(Value::as_str);
     let (content, replay) = match kind {
         Some("text") => (
             ContentBlock::Text {
+                extra: Default::default(),
                 text: string(native.get("text").unwrap_or(&Value::Null))?,
             },
             ReplayBlock::new("text"),
@@ -126,6 +124,7 @@ fn start_block(
                 .transpose()?;
             (
                 ContentBlock::Reasoning {
+                    extra: Default::default(),
                     text: string(native.get("thinking").unwrap_or(&Value::Null))?,
                 },
                 ReplayBlock {
@@ -143,6 +142,7 @@ fn start_block(
             let input = object_or_malformed(native.get("input").unwrap_or(&Value::Null))?;
             (
                 ContentBlock::ToolCall {
+                    extra: Default::default(),
                     id,
                     name,
                     arguments: serde_json::to_string(&input).unwrap_or_else(|_| "{}".into()),
@@ -173,7 +173,7 @@ fn delta_chunk(block: &mut BlockState, raw: &Value) -> Result<Option<StreamChunk
     let delta = object_or_malformed(raw)?;
     let kind = delta.get("type").and_then(Value::as_str);
     match (kind, &mut block.content) {
-        (Some("text_delta"), ContentBlock::Text { text }) => {
+        (Some("text_delta"), ContentBlock::Text { extra: _, text }) => {
             let delta_text = string(delta.get("text").unwrap_or(&Value::Null))?;
             text.push_str(&delta_text);
             Ok(Some(StreamChunk::TextDelta {
@@ -181,7 +181,7 @@ fn delta_chunk(block: &mut BlockState, raw: &Value) -> Result<Option<StreamChunk
                 text: delta_text,
             }))
         }
-        (Some("thinking_delta"), ContentBlock::Reasoning { text }) => {
+        (Some("thinking_delta"), ContentBlock::Reasoning { extra: _, text }) => {
             let delta_text = string(delta.get("thinking").unwrap_or(&Value::Null))?;
             text.push_str(&delta_text);
             Ok(Some(StreamChunk::ReasoningDelta {
@@ -329,20 +329,20 @@ impl DeepSeekMessagesTranslator {
                         "block starts after settlement or repeats an index",
                     ));
                 }
-                let block = start_block(&event, self.order.len())?;
+                let block = start_block(&event, self.order.len() as f64)?;
                 let canonical = block.index;
                 let mut chunks = vec![StreamChunk::BlockStart {
                     index: canonical,
                     block_type: block.content.block_type().into(),
                 }];
                 match &block.content {
-                    ContentBlock::Text { text } if !text.is_empty() => {
+                    ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                         chunks.push(StreamChunk::TextDelta {
                             index: canonical,
                             text: text.clone(),
                         });
                     }
-                    ContentBlock::Reasoning { text } if !text.is_empty() => {
+                    ContentBlock::Reasoning { extra: _, text } if !text.is_empty() => {
                         chunks.push(StreamChunk::ReasoningDelta {
                             index: canonical,
                             text: text.clone(),

@@ -28,6 +28,10 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
+use dsh_session_session_persistence_jsonl::units::u020b::{
+    Config as JsonlConfig, JsonlSessionPersistence,
+};
+
 use crate::{
     FrameCompression, ZstdFrameCodec, decode_event_json, decode_frame, decode_header_json,
     encode_event_json, encode_frame, encode_header_json, init_or_verify_schema,
@@ -2467,7 +2471,7 @@ pub struct Config {
     pub frame_events: Option<usize>,
 }
 
-fn publish_routing_marker(
+pub(crate) fn publish_routing_marker(
     directory: &Path,
     database: &Path,
     id: SessionId,
@@ -2520,7 +2524,9 @@ impl SqliteSessionPersistencePlugin {
         serde_json::from_value(config).map(Self::new)
     }
 
-    fn store(&self) -> Result<SqliteStore, SessionPersistenceError> {
+    fn store(
+        &self,
+    ) -> Result<super::legacy::LegacyMigratingSqlitePersistence, SessionPersistenceError> {
         let root = absolute_root(&self.config.root)?;
         let directory = root.join(".segments");
         let database = directory.join("sessions.sqlite");
@@ -2529,7 +2535,7 @@ impl SqliteSessionPersistencePlugin {
         let lease_root = root.clone();
         let store = SqliteStore::new(SqliteStoreOptions {
             path: database,
-            legacy_root: root,
+            legacy_root: root.clone(),
             compression: self.config.compression.unwrap_or(FrameCompression::Zstd),
             frame_events: self
                 .config
@@ -2549,7 +2555,14 @@ impl SqliteSessionPersistencePlugin {
             }),
             report: Arc::new(|_, _| {}),
         });
-        Ok(store)
+        let jsonl = JsonlSessionPersistence::new(JsonlConfig {
+            root: root.to_string_lossy().into_owned(),
+            compression: None,
+            list_concurrency: self.config.list_concurrency,
+        })?;
+        Ok(super::legacy::LegacyMigratingSqlitePersistence::new(
+            store, jsonl, root,
+        ))
     }
 }
 
@@ -2562,6 +2575,10 @@ impl dsh_cordis::Plugin for SqliteSessionPersistencePlugin {
     async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
         let store = self.store()?;
         store.start().await?;
+        let migration = store.clone();
+        ctx.effect(move || async move {
+            migration.close_migration().await;
+        })?;
         dsh_session_session_persistence::runtime::install_in_context(ctx, Arc::new(store))?;
         Ok(())
     }

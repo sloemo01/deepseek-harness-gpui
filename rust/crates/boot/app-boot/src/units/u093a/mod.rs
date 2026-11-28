@@ -159,6 +159,7 @@ pub async fn boot_with(
     register_core_factories(&mut registry);
     register_host_factories(&mut registry);
     dsh_bundle_acp_app::units::u103a::register_acp_startup(&mut registry);
+    dsh_bundle_headless::units::u103a::startup::register_headless_startup(&mut registry);
     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(&mut registry);
     dsh_bundle_web_app::units::u099c::register_web_startup(&mut registry);
     let event_plane = EventPlaneProvider::new(Arc::new(EventPlane::new()));

@@ -19,21 +19,24 @@ pub enum AssistantStreamRecord {
     #[serde(rename = "text-chunks")]
     TextChunks {
         time0: i64,
-        index: usize,
+        #[serde(serialize_with = "crate::units::u085b::types::serialize_ts_number")]
+        index: f64,
         dt: Vec<i64>,
         texts: Vec<String>,
     },
     #[serde(rename = "reasoning-chunks")]
     ReasoningChunks {
         time0: i64,
-        index: usize,
+        #[serde(serialize_with = "crate::units::u085b::types::serialize_ts_number")]
+        index: f64,
         dt: Vec<i64>,
         texts: Vec<String>,
     },
     #[serde(rename = "tool-call-chunks")]
     ToolCallChunks {
         time0: i64,
-        index: usize,
+        #[serde(serialize_with = "crate::units::u085b::types::serialize_ts_number")]
+        index: f64,
         dt: Vec<i64>,
         id: ToolCallId,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -48,21 +51,21 @@ pub enum AssistantStreamRecord {
 enum MutableRecord {
     Text {
         time0: i64,
-        index: usize,
+        index: f64,
         dt: Vec<i64>,
         texts: Vec<String>,
         last_time: i64,
     },
     Reasoning {
         time0: i64,
-        index: usize,
+        index: f64,
         dt: Vec<i64>,
         texts: Vec<String>,
         last_time: i64,
     },
     Tool {
         time0: i64,
-        index: usize,
+        index: f64,
         dt: Vec<i64>,
         id: String,
         name: Option<String>,
@@ -404,7 +407,9 @@ fn has_non_whitespace(text: &str) -> bool {
 fn block_is_visible(block: &ContentBlock) -> bool {
     match block {
         ContentBlock::ToolCall { .. } => false,
-        ContentBlock::Text { text } | ContentBlock::Reasoning { text } => has_non_whitespace(text),
+        ContentBlock::Text { text, .. } | ContentBlock::Reasoning { text, .. } => {
+            has_non_whitespace(text)
+        }
         _ => true,
     }
 }
@@ -443,7 +448,7 @@ pub fn chunk_has_visible_text(chunk: &StreamChunk) -> bool {
     match chunk {
         StreamChunk::TextDelta { text, .. } => has_non_whitespace(text),
         StreamChunk::BlockEnd {
-            block: ContentBlock::Text { text },
+            block: ContentBlock::Text { text, .. },
             ..
         } => has_non_whitespace(text),
         _ => false,

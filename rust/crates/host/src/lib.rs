@@ -177,6 +177,73 @@ mod server {
         Json(json!({ "ok": true, "booted": state.is_ready() }))
     }
 
+    /// Resolve an oracle bind literal — one concrete IPv4 or IPv6 address with
+    /// an optional `%zone` interface selector — into the socket address the
+    /// listener binds. Oracle: `parseIpLiteral` in
+    /// packages/host/webserver/src/index.ts; the value handed to `listen`
+    /// keeps its zone. DNS names are not bind addresses: the oracle rejects
+    /// them at config load, and so does this resolution.
+    pub fn resolve_bind_address(host: &str, port: u16) -> io::Result<SocketAddr> {
+        use std::net::IpAddr;
+        let not_literal = || {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "webserver: host {} is not a concrete IPv4 or IPv6 address literal",
+                    dsh_prelude::serde_json::to_string(host).unwrap_or_else(|_| host.to_owned())
+                ),
+            )
+        };
+        let (address, zone) = match host.split_once('%') {
+            Some((address, zone)) => (address, Some(zone)),
+            None => (host, None),
+        };
+        if zone.is_some_and(|zone| zone.is_empty() || zone.contains('%')) {
+            return Err(not_literal());
+        }
+        let ip: IpAddr = address.parse().map_err(|_| not_literal())?;
+        match (ip, zone) {
+            (IpAddr::V4(v4), None) => Ok(SocketAddr::new(IpAddr::V4(v4), port)),
+            (IpAddr::V4(_), Some(_)) => Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "webserver: host {host:?} carries an interface zone id, which only scoped IPv6 literals support"
+                ),
+            )),
+            (IpAddr::V6(v6), zone) => {
+                let scope = match zone {
+                    None => 0,
+                    Some(zone) => resolve_zone_id(zone).ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::InvalidInput,
+                            format!("webserver: host {host:?} names an interface zone this host cannot resolve"),
+                        )
+                    })?,
+                };
+                Ok(SocketAddr::V6(std::net::SocketAddrV6::new(
+                    v6, port, 0, scope,
+                )))
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    fn resolve_zone_id(zone: &str) -> Option<u32> {
+        if zone.bytes().all(|byte| byte.is_ascii_digit()) {
+            return zone.parse().ok();
+        }
+        let name = std::ffi::CString::new(zone).ok()?;
+        let index = unsafe { libc::if_nametoindex(name.as_ptr()) };
+        (index != 0).then_some(index)
+    }
+
+    #[cfg(not(unix))]
+    fn resolve_zone_id(zone: &str) -> Option<u32> {
+        zone.bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| zone.parse().ok())?
+    }
+
     pub async fn serve(options: HostOptions, state: Arc<HostState>) -> io::Result<()> {
         serve_until(options, state, std::future::pending()).await
     }

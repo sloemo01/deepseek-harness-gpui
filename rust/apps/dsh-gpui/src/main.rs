@@ -566,6 +566,7 @@ struct ChatRuntime {
     session: Option<std::sync::Arc<api::Session>>,
     sessions: Option<std::sync::Arc<ClientSessions>>,
     session_client: Option<remote::HostUnaryClient>,
+    host_runtime: Option<tokio::runtime::Handle>,
     workspaces: Option<Arc<ClientWorkspaceModel>>,
     workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
     session_control: Option<remote::NativeSessionControl>,
@@ -2112,9 +2113,22 @@ async fn host_rpc_named(
 async fn host_ready_metadata(
     backend: &Arc<BackendController<ProcessBackend>>,
 ) -> Result<(String, String), HostRpcError> {
-    let (_, process_backend) = backend
-        .host()
-        .ok_or_else(|| HostRpcError::transport("desktop backend is not ready"))?;
+    // Startup races the supervised Host child: the shell issues its first
+    // reads before the backend reaches Ready, and an instant failure here was
+    // the red Disconnected indicator that only a manual reconnect cleared.
+    // Await the attempt for a bounded window instead of failing the first
+    // call of every cold launch.
+    let mut attempts = 0_u32;
+    let (_, process_backend) = loop {
+        if let Some(host) = backend.host() {
+            break host;
+        }
+        attempts += 1;
+        if attempts > 300 {
+            return Err(HostRpcError::transport("desktop backend is not ready"));
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    };
     let process = process_backend
         .process()
         .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
@@ -3088,6 +3102,15 @@ impl Drop for HarnessShell {
         self.settings_desktop_channel.dispose();
         self.desktop_update_source.dispose();
     }
+}
+
+fn scaled_right_panel_widths(requested: [f32; 3], solved: f32) -> [f32; 3] {
+    let total = requested.iter().sum::<f32>();
+    if solved <= 0.0 || total <= 0.0 {
+        return [0.0; 3];
+    }
+    let scale = solved / total;
+    requested.map(|width| width * scale)
 }
 
 impl HarnessShell {
@@ -5037,6 +5060,49 @@ impl HarnessShell {
         {
             self.session_log_upload = enabled;
         }
+        if let Some(progress) = self.settings_values.get("ui-settings-account") {
+            use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+            let value = progress.get("value").cloned().unwrap_or_else(|| json!({}));
+            let step = match value.get("step").and_then(Value::as_str) {
+                Some("credit") => account_ui_model::Step::Credit,
+                Some("purpose") => account_ui_model::Step::Purpose,
+                Some("process") => account_ui_model::Step::Process,
+                Some("done") => account_ui_model::Step::Done,
+                _ => account_ui_model::Step::Welcome,
+            };
+            let purpose = match value.get("purpose").and_then(Value::as_str) {
+                Some("office") => Some(account_ui_model::Purpose::Office),
+                Some("development") => Some(account_ui_model::Purpose::Development),
+                Some("both") => Some(account_ui_model::Purpose::Both),
+                _ => None,
+            };
+            let process = match value.get("process").and_then(Value::as_str) {
+                Some("standard") => Some(account_ui_model::Process::Standard),
+                Some("detailed") => Some(account_ui_model::Process::Detailed),
+                Some("compact") => Some(account_ui_model::Process::Compact),
+                _ => None,
+            };
+            let signed_in = self
+                .account_state
+                .as_ref()
+                .and_then(|state| state.get("status"))
+                .and_then(Value::as_str)
+                == Some("credential-stored");
+            self.account_ui.update(cx, |ui, cx| {
+                ui.set_onboarding(
+                    account_ui_model::Onboarding {
+                        visible: signed_in && step != account_ui_model::Step::Done,
+                        status: account_ui_model::Status::Ready,
+                        settings_error: false,
+                        step,
+                        purpose,
+                        process,
+                        credit_funded: false,
+                    },
+                    cx,
+                );
+            });
+        }
         if let Some(enabled) = self
             .setting("action-cards", "enabled")
             .and_then(Value::as_bool)
@@ -5754,10 +5820,58 @@ impl HarnessShell {
                     cx.open_url(&url);
                 }
             }
-            AccountCommand::SetLoginVisible(_) => {}
+            AccountCommand::SetLoginVisible(visible) => {
+                self.account_ui.update(cx, |ui, cx| {
+                    ui.set_login_visible(visible, cx);
+                });
+            }
+            AccountCommand::Onboarding(change) => {
+                use dsh_client_ui_settings_account::units::u152b as account_ui_model;
+                let patch = match change {
+                    account_ui_model::OnboardingChange::Step(step) => json!({"step": match step {
+                        account_ui_model::Step::Welcome => "welcome",
+                        account_ui_model::Step::Credit => "credit",
+                        account_ui_model::Step::Purpose => "purpose",
+                        account_ui_model::Step::Process => "process",
+                        account_ui_model::Step::Done => "done",
+                    }}),
+                    account_ui_model::OnboardingChange::Purpose(purpose) => {
+                        json!({"purpose": purpose.map(|purpose| match purpose {
+                            account_ui_model::Purpose::Office => "office",
+                            account_ui_model::Purpose::Development => "development",
+                            account_ui_model::Purpose::Both => "both",
+                        })})
+                    }
+                    account_ui_model::OnboardingChange::Process(process) => {
+                        json!({"process": match process {
+                            account_ui_model::Process::Compact => "compact",
+                            account_ui_model::Process::Standard => "standard",
+                            account_ui_model::Process::Detailed => "detailed",
+                        }})
+                    }
+                    account_ui_model::OnboardingChange::Complete => {
+                        json!({"step":"done","completion":{"outcome":"completed","time":0}})
+                    }
+                    account_ui_model::OnboardingChange::Skip => {
+                        json!({"step":"done","completion":{"outcome":"skipped","time":0}})
+                    }
+                    account_ui_model::OnboardingChange::Retry => json!({}),
+                };
+                let revision = self
+                    .settings_values
+                    .get("ui-settings-account")
+                    .and_then(|row| row.get("revision"))
+                    .and_then(Value::as_u64);
+                let mut args = json!({ "ns": "ui-settings-account", "patch": patch });
+                if let Some(revision) = revision {
+                    args["expectedRevision"] = json!(revision);
+                }
+                self.host_bridge
+                    .spawn_rpc_named("settings/update", args, self.host_events.clone());
+                self.request_settings_describe(cx);
+            }
             AccountCommand::AvatarFailed { .. }
             | AccountCommand::SetModelOnboarding(_)
-            | AccountCommand::Onboarding(_)
             | AccountCommand::OnboardingVisible(_)
             | AccountCommand::OnboardingWindowActive(_)
             | AccountCommand::OpenPlatform { .. }
@@ -5768,6 +5882,7 @@ impl HarnessShell {
             | AccountCommand::DismissQuota
             | AccountCommand::Track { .. } => {}
             AccountCommand::CompleteModelOnboarding => {
+                self.persist_setting("ui-settings-account", "modelOnboarding", json!(false));
                 if self
                     .onboarding_mount
                     .as_ref()
@@ -10194,7 +10309,21 @@ impl HarnessShell {
                                 .child(self.workspace_browser.clone()),
                         ),
                 )
-                .child(self.settings_trigger(true, cx))
+                .child(self.account_ui.read(cx).render_notices())
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(
+                            div().flex().flex_1().min_w_0().child(
+                                self.account_ui
+                                    .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                            ),
+                        )
+                        .child(self.settings_trigger(true, cx)),
+                )
         } else {
             div()
                 .flex()
@@ -10215,6 +10344,11 @@ impl HarnessShell {
                 .child(self.new_session_button(false, cx))
                 .child(self.panel_navigation(false, window, cx))
                 .child(div().flex_1())
+                .child(self.account_ui.read(cx).render_notices())
+                .child(
+                    self.account_ui
+                        .update(cx, |ui, cx| ui.render_menu(window, cx)),
+                )
                 .child(self.settings_trigger(false, cx))
         };
         root.child(content)
@@ -13454,6 +13588,8 @@ impl HarnessShell {
         let shadow = theme.elevation_soft(p.alias_border_l2);
         let empty = self.composer.read(cx).draft().text().is_empty();
         let input = div()
+            .id("composer-input-surface")
+            .debug_selector(|| "composer-input-surface".into())
             .relative()
             .min_h(px(if hero {
                 cm::INPUT_MIN_HERO
@@ -13503,6 +13639,7 @@ impl HarnessShell {
         }
         let card = div()
             .id("composer-card")
+            .debug_selector(|| "composer-card".into())
             .flex()
             .flex_col()
             .gap(px(cm::CARD_GAP))
@@ -14222,11 +14359,13 @@ impl HarnessShell {
         div()
             .flex()
             .flex_col()
-            .flex_1()
+            .flex_none()
+            .w(px(column))
             .min_w_0()
             .h_full()
             .bg(p.alias_bg_base)
             .font_family(typography.text_family.clone())
+            .debug_selector(|| "conversation-column".into())
             .child(header)
             .child(body)
     }
@@ -14292,7 +14431,7 @@ impl Render for HarnessShell {
             layout::SIDEBAR_COLLAPSED
         };
         let session_present = self.runtime.read(cx).active_session_id.is_some();
-        let (right_sidebar_width, right_fullscreen) = {
+        let (right_sidebar_requested, right_fullscreen) = {
             let controller = &self.right_sidebar.read(cx).controller;
             let expanded = session_present && controller.is_expanded();
             (
@@ -14306,18 +14445,27 @@ impl Render for HarnessShell {
         };
         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
         let terminal_fullscreen = terminal_expanded && self.terminal_sidebar.layout.fullscreen;
-        let terminal_track_width = if terminal_expanded {
+        let terminal_requested = if terminal_expanded {
             self.terminal_sidebar.layout.width
         } else {
             0.0
         };
+        // Workspace files are hosted in the unified right dock, so they do not
+        // allocate a separate right-panel track here.
+        let rightbar = right_sidebar_requested + terminal_requested;
+        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+            [right_sidebar_requested, terminal_requested, 0.0],
+            columns.rightbar,
+        );
         let terminal_draw_width = if terminal_fullscreen {
             viewport + 1.0
         } else {
-            terminal_track_width
+            terminal_width
         };
-        let rightbar = right_sidebar_width + terminal_track_width;
-        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+        self.right_sidebar.update(cx, |view, _| {
+            view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+        });
         let theme = cx.theme();
         let p = theme.palette;
         let background = theme.window_background();
@@ -14643,6 +14791,10 @@ impl Render for HarnessShell {
                 }
             }
         }
+        root = root.child(
+            self.account_ui
+                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+        );
         if drawer && self.sidebar_open {
             let width = layout::SIDEBAR_DEFAULT.min(viewport);
             root = root
@@ -15104,6 +15256,7 @@ fn main() {
                                             terminals,
                                             client,
                                             hint,
+                                            tokio::runtime::Handle::current(),
                                         ))
                                     }
                                     .await;
@@ -15129,6 +15282,7 @@ fn main() {
                                     terminals,
                                     client,
                                     hint,
+                                    host_runtime,
                                 )) => {
                                     let mut workspace_invalidations = workspaces.invalidations();
                                     let (session_list_tx, mut session_list_invalidations) =
@@ -15146,6 +15300,7 @@ fn main() {
                                         runtime.session_control = Some(session_control);
                                         runtime.workspace_subscription = Some(workspace_subscription);
                                         runtime.session_client = Some(client);
+                                        runtime.host_runtime = Some(host_runtime);
                                         runtime.sessions = Some(sessions_for_runtime);
                                         runtime.terminals = Some(terminals_for_runtime);
                                         runtime.session_list_subscription = Some(session_list_subscription);
@@ -15349,6 +15504,79 @@ mod permission_settings_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui::test]
+    async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+        let host_bridge = HostBridge {
+            backend: None,
+            backend_error: None,
+            runtime: tokio_runtime.handle().clone(),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+        });
+        view.update(cx, |this, cx| {
+            // The right dock intentionally only opens against a live session,
+            // so the harness binds one before applying right-panel pressure.
+            this.runtime.update(cx, |runtime, _| {
+                runtime.active_session_id = Some(api::SessionId::new("test-session"));
+            });
+            this.composer.update(cx, |input, cx| {
+                input.set_draft(
+                    Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                    cx,
+                );
+            });
+            this.right_sidebar.update(cx, |view, _| {
+                if !view.controller.is_expanded() {
+                    view.controller.toggle_expanded();
+                }
+            });
+        });
+        cx.run_until_parked();
+        let mut mismatches = Vec::new();
+        for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+            cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+            cx.run_until_parked();
+            let card = cx
+                .debug_bounds("composer-card")
+                .expect("composer card bounds");
+            let input = cx
+                .debug_bounds("composer-input-surface")
+                .expect("composer input bounds");
+            let card_width = f32::from(card.size.width);
+            let input_width = f32::from(input.size.width);
+            let input_height = f32::from(input.size.height);
+            let column_width = cx
+                .debug_bounds("conversation-column")
+                .map(|bounds| f32::from(bounds.size.width))
+                .expect("conversation column bounds");
+            let expected_card = (column_width - 2.0 * (conv::HERO_PADDING_X + cm::SIDE_CLEARANCE))
+                .min(cm::card_max_width(column_width));
+            if (card_width - expected_card).abs() > 1.0 {
+                mismatches.push(format!(
+                    "viewport {width}: card {card_width} expected {expected_card} column {column_width}"
+                ));
+            }
+            assert!(
+                input_width >= card_width - cm::SCROLL_MARGIN_RIGHT - 1.0
+                    && input_width <= card_width,
+                "viewport {width}: input width {input_width} should fill card width {card_width}"
+            );
+            assert!(
+                input_height < 180.0,
+                "viewport {width}: horizontal wrapping should avoid a single-character column, got height {input_height} at width {input_width}"
+            );
+        }
+        assert!(
+            mismatches.is_empty(),
+            "composer card width should track the conversation column: {}",
+            mismatches.join("; ")
+        );
+    }
 
     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
         api::SubagentAddress {

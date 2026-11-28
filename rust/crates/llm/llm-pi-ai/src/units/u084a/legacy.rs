@@ -140,12 +140,15 @@ pub fn translate_usage(value: &Value) -> Option<TokenUsage> {
         .and_then(|details| details.get("reasoning_tokens"))
         .and_then(Value::as_u64);
     Some(TokenUsage {
-        input_tokens: input.saturating_sub(cache_read.unwrap_or(0)),
-        output_tokens: output,
-        total_tokens: object.get("total_tokens").and_then(Value::as_u64),
-        cache_read_tokens: cache_read,
+        input_tokens: input.saturating_sub(cache_read.unwrap_or(0)) as f64,
+        output_tokens: output as f64,
+        total_tokens: object
+            .get("total_tokens")
+            .and_then(Value::as_u64)
+            .map(|v| v as f64),
+        cache_read_tokens: cache_read.map(|v| v as f64),
         cache_write_tokens: None,
-        reasoning_tokens: reasoning,
+        reasoning_tokens: reasoning.map(|v| v as f64),
     })
 }
 
@@ -168,7 +171,7 @@ pub fn translate_event(api: PiAiApi, event: &Value) -> Vec<StreamChunk> {
         PiAiApi::OpenaiCompletions | PiAiApi::OpenaiResponses => {
             if let Some(choices) = event.get("choices").and_then(Value::as_array) {
                 for choice in choices {
-                    let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                    let index = choice.get("index").and_then(Value::as_u64).unwrap_or(0) as f64;
                     if let Some(delta) = choice.get("delta") {
                         if let Some(text) = delta
                             .get("content")
@@ -229,7 +232,7 @@ pub fn translate_event(api: PiAiApi, event: &Value) -> Vec<StreamChunk> {
         }
         PiAiApi::AnthropicMessages => match event.get("type").and_then(Value::as_str) {
             Some("content_block_start") => {
-                let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as f64;
                 let kind = event
                     .get("content_block")
                     .and_then(|block| block.get("type"))
@@ -246,7 +249,7 @@ pub fn translate_event(api: PiAiApi, event: &Value) -> Vec<StreamChunk> {
                 });
             }
             Some("content_block_delta") => {
-                let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as usize;
+                let index = event.get("index").and_then(Value::as_u64).unwrap_or(0) as f64;
                 let delta = event.get("delta").cloned().unwrap_or(Value::Null);
                 match delta.get("type").and_then(Value::as_str) {
                     Some("text_delta") => {
@@ -304,7 +307,7 @@ pub fn translate_event(api: PiAiApi, event: &Value) -> Vec<StreamChunk> {
                         .filter(|text| !text.is_empty())
                     {
                         out.push(StreamChunk::TextDelta {
-                            index,
+                            index: index as f64,
                             text: text.into(),
                         })
                     }

@@ -8,8 +8,8 @@ use dsh_prelude::serde_json::{Value, json};
 
 use super::facade::{
     AgentHandle, AskUserQuestionAnswer, AskUserQuestionAnswerItem, AskUserQuestionRequest,
-    CancellationToken, TimedUserQuestionResult, ToolCallId, ToolDefinition, ToolError,
-    ToolExecution, ToolRegistry, UserQuestions,
+    CancellationToken, TimedUserQuestionResult, ToolCallId, ToolDefinition, ToolExecution,
+    ToolRegistry, UserQuestions,
 };
 use super::schema::{PENDING_NOTICE, SKIPPED_ANSWER_GUIDANCE};
 use super::{Config, Mode, apply};
@@ -373,12 +373,9 @@ async fn timed_execute_requires_agent_for_finite_timeout() {
     let error = (tool.execute)(args(one_question()), &exec)
         .await
         .expect_err("must fail");
-    match error {
-        ToolError::ContextUnavailable(inner) => {
-            assert_eq!(inner.0, "timed questions require a live agent");
-        }
-        other => panic!("expected context-unavailable error, got {other}"),
-    }
+    assert_eq!(error.name.as_deref(), Some("ToolContextUnavailableError"));
+    assert_eq!(error.code.as_deref(), Some("TOOL_CONTEXT_UNAVAILABLE"));
+    assert_eq!(error.message, "timed questions require a live agent");
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -413,15 +410,12 @@ async fn timed_execute_rejects_duplicate_question_ids() {
     let error = (tool.execute)(arguments, &exec)
         .await
         .expect_err("must fail");
-    match error {
-        ToolError::Args(inner) => {
-            assert_eq!(
-                inner.0,
-                vec!["question id \"dup\" must be unique within this call".to_string()]
-            );
-        }
-        other => panic!("expected args error, got {other}"),
-    }
+    assert_eq!(error.name.as_deref(), Some("ToolArgsError"));
+    assert_eq!(error.code.as_deref(), Some("INVALID_ARGS"));
+    assert_eq!(
+        error.message,
+        "invalid arguments: question id \"dup\" must be unique within this call"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -435,24 +429,26 @@ async fn timed_execute_rejects_invalid_timeout_argument() {
         let error = (tool.execute)(arguments, &exec)
             .await
             .expect_err("must fail");
-        match error {
-            ToolError::Args(inner) => assert_eq!(
-                inner.0,
-                vec!["timeout must be -1 or a positive integer up to 2147483 seconds".to_string()],
-                "timeout {bad}"
-            ),
-            other => panic!("expected args error, got {other}"),
-        }
+        assert_eq!(
+            error.name.as_deref(),
+            Some("ToolArgsError"),
+            "timeout {bad}"
+        );
+        assert_eq!(
+            error.message,
+            "invalid arguments: timeout must be -1 or a positive integer up to 2147483 seconds",
+            "timeout {bad}"
+        );
     }
 }
 
 #[test]
 fn facade_error_messages_match_core_tool_contract() {
-    let args_error = super::facade::ToolArgsError(vec!["first".into(), "second".into()]);
+    let args_error = super::facade::ToolArgsError::new(vec!["first".into(), "second".into()]);
     assert_eq!(args_error.to_string(), "invalid arguments: first; second");
 
     let context_error =
-        super::facade::ToolContextUnavailableError("timed questions require a live agent".into());
+        super::facade::ToolContextUnavailableError::new("timed questions require a live agent");
     assert_eq!(
         context_error.to_string(),
         "timed questions require a live agent"
