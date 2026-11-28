@@ -267,6 +267,20 @@ pub trait RemoteMethodHandler: Send + Sync {
         invocation: Arc<GatewayInvocation>,
     ) -> Result<Value, RemoteFailure>;
 
+    /// Invoke a unary method with detached byte results already extracted.
+    ///
+    /// `serde_json::Value` cannot carry bytes, so byte-capable method owners
+    /// override this additive hook and return the metadata shape with `null`
+    /// placeholders plus their canonical attachment paths/bytes. Ordinary JSON
+    /// methods inherit the byteless behavior unchanged.
+    async fn invoke_binary(
+        &self,
+        args: Vec<Value>,
+        invocation: Arc<GatewayInvocation>,
+    ) -> Result<(Value, Vec<crate::unary::RpcAttachment>), RemoteFailure> {
+        Ok((self.invoke(args, invocation).await?, Vec::new()))
+    }
+
     /// Open a stream method. Implementations return a stream of either business
     /// values or stable Remote failures. The default is the signature failure
     /// used when a stream-capable transport reaches a unary implementation.
@@ -367,6 +381,29 @@ impl TypertGatewayDispatcher {
         &self,
         request: InvokeRemoteRequest,
     ) -> Result<(Value, crate::units::u001::types::TypertCodec), RemoteFailure> {
+        let (value, attachments, codec) = self.invoke_binary_with_result_codec(request).await?;
+        if attachments.is_empty() {
+            Ok((value, codec))
+        } else {
+            Err(RemoteFailure::new(
+                "gateway/internal",
+                "binary Remote results require a byte-capable carrier",
+            ))
+        }
+    }
+
+    /// Invoke one unary method while retaining byte attachments and result codec.
+    pub async fn invoke_binary_with_result_codec(
+        &self,
+        request: InvokeRemoteRequest,
+    ) -> Result<
+        (
+            Value,
+            Vec<crate::unary::RpcAttachment>,
+            crate::units::u001::types::TypertCodec,
+        ),
+        RemoteFailure,
+    > {
         let prepared = self.prepare(request, None).await?;
         if prepared.descriptor.mode.is_some() {
             return Err(gateway_error(
@@ -380,11 +417,11 @@ impl TypertGatewayDispatcher {
         let result = prepared
             .method
             .handler
-            .invoke(prepared.args, Arc::clone(&invocation))
+            .invoke_binary(prepared.args, Arc::clone(&invocation))
             .await;
         invocation.close();
         match result {
-            Ok(value) => Ok((value, codec)),
+            Ok((value, attachments)) => Ok((value, attachments, codec)),
             Err(_error) if invocation.signal.is_cancelled() => Err(remote_cancelled(
                 &prepared.endpoint,
                 invocation.signal.reason().as_deref(),

@@ -216,6 +216,40 @@ impl PathSegment {
     }
 }
 
+/// Validate that every detached-byte attachment path terminates at an exact
+/// `null` placeholder in the encoded result metadata.
+pub fn validate_attachment_placeholders(
+    value: &Value,
+    attachments: &[RpcAttachment],
+) -> Result<(), String> {
+    for attachment in attachments {
+        if attachment.path.is_empty() {
+            return Err("connection: binary attachment path is empty".to_owned());
+        }
+        let mut current = value;
+        for segment in &attachment.path {
+            current = match segment {
+                PathSegment::Key(key) => current
+                    .as_object()
+                    .and_then(|object| object.get(key))
+                    .ok_or_else(|| {
+                        "connection: binary attachment path does not exist".to_owned()
+                    })?,
+                PathSegment::Index(index) => current
+                    .as_array()
+                    .and_then(|array| array.get(*index))
+                    .ok_or_else(|| {
+                        "connection: binary attachment path does not exist".to_owned()
+                    })?,
+            };
+        }
+        if !current.is_null() {
+            return Err("connection: binary attachment path is not a null placeholder".to_owned());
+        }
+    }
+    Ok(())
+}
+
 /// Handler result ready for Connection framing.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RpcResult {

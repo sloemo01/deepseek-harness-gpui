@@ -372,7 +372,7 @@ mod tests {
     use super::*;
     #[test]
     fn truncation_bounds_complete_text() {
-        assert_eq!(bound_result("abcdefghij", 5), "abcde".len(), 5);
+        assert_eq!(bound_result("abcdefghij", 5).chars().count(), 5);
         assert!(bound_result("abcdefghij", 8).chars().count() <= 8);
     }
 }

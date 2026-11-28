@@ -10,13 +10,11 @@ use crate::runtime_boot::{
 use dsh_bundle_web_app::units::u099c::{
     WEB_STARTUP_SERVICE, WebAppConfig, WebServerFacts, WebStartup, validate_web_mount,
 };
+use dsh_client_connection_trust::assert_trusted_authority;
 use dsh_cordis::js_bridge::JsServiceValue;
 use dsh_host::{
-    HostOptions, HostState,
-    fence::TrustFence,
-    resolve_bind_address, serve_until,
+    HostOptions, HostState, resolve_bind_address, serve_until,
     shutdown::{Exit, PROCESS_SHUTDOWN_TIMEOUT, Trigger, shutdown},
-    tls::TlsFiles,
 };
 use std::{io, path::PathBuf, process::ExitCode, sync::Arc};
 use tokio::sync::oneshot;
@@ -60,11 +58,10 @@ async fn settle_interrupted_boot(
     Ok(ExitCode::from(code))
 }
 
-/// Listener facts the fence, the mount validation, and the socket owner share.
+/// Listener facts the mount validation and the socket owner share.
 #[derive(Debug)]
 struct WebListen {
     options: HostOptions,
-    fence: TrustFence,
     /// Plain-HTTP non-loopback exposure warning, printed once the launcher owns
     /// the listener. Oracle: the web-app glue plugin's `console.warn`.
     exposure_warning: Option<String>,
@@ -78,21 +75,20 @@ struct WebListen {
 /// the oracle's `listen` accepts them; DNS names are rejected as non-literals.
 fn web_listen(startup: Option<WebStartup>) -> anyhow::Result<WebListen> {
     let mut options = HostOptions::default();
-    let mut trusted_hosts: Vec<String> = Vec::new();
     let mut public_url: Option<String> = None;
     // The configured bind text keeps its zone for validation and fence facts,
     // as the oracle's `listen` receives the zoned literal.
     let mut host_text = options.bind.ip().to_string();
     if let Some(startup) = startup {
         for entry in &startup.trusted_hosts {
-            dsh_host::fence::assert_trusted_authority(entry).map_err(anyhow::Error::msg)?;
+            assert_trusted_authority(entry).map_err(anyhow::Error::msg)?;
         }
-        trusted_hosts = startup.trusted_hosts;
+        options.trusted_hosts = startup.trusted_hosts;
         public_url = startup.public_url;
         if let Some(tls) = startup.tls {
-            options.tls = Some(TlsFiles {
-                cert_file: PathBuf::from(tls.cert_file),
-                key_file: PathBuf::from(tls.key_file),
+            options.tls = Some(dsh_host::TlsConfig {
+                cert_file: tls.cert_file,
+                key_file: tls.key_file,
             });
         }
         let mut port = options.bind.port();
@@ -120,7 +116,6 @@ fn web_listen(startup: Option<WebStartup>) -> anyhow::Result<WebListen> {
     // plain HTTP off loopback warns. packages/bundle/web-app/src/index.ts.
     let exposure_warning = validate_web_mount(&app, &facts).map_err(anyhow::Error::msg)?;
     Ok(WebListen {
-        fence: TrustFence::for_listener(&host_text, tls, trusted_hosts),
         options,
         exposure_warning,
     })
@@ -172,7 +167,7 @@ async fn serve_web(
     }
 
     let (stop, stopped) = oneshot::channel::<()>();
-    let state = Arc::new(HostState::default().with_fence(listen.fence));
+    let state = Arc::new(HostState::default());
     let options = listen.options;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {
@@ -262,9 +257,8 @@ mod tests {
         });
         let listen = web_listen(startup(values)).unwrap();
         let tls = listen.options.tls.expect("tls material is wired");
-        assert_eq!(tls.cert_file, PathBuf::from("server-chain.pem"));
-        assert_eq!(tls.key_file, PathBuf::from("server-key.pem"));
-        assert_eq!(listen.fence.protocol, "https:");
+        assert_eq!(tls.cert_file, "server-chain.pem");
+        assert_eq!(tls.key_file, "server-key.pem");
     }
 
     #[test]
@@ -276,7 +270,7 @@ mod tests {
         let listen = web_listen(startup(values)).unwrap();
         assert_eq!(listen.options.bind, "10.0.0.7:3080".parse().unwrap());
         assert_eq!(
-            listen.fence.trusted_hosts,
+            listen.options.trusted_hosts,
             ["app.example", "local.example:8080"]
         );
         // The oracle warns on plain-HTTP non-loopback binds even when an HTTPS

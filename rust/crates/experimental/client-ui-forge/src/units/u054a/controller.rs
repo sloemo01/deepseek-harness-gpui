@@ -37,6 +37,7 @@ pub fn change_request_key(reference: &ChangeRequestRef) -> ChangeRequestKey {
 }
 
 /// A change request a read or action addresses, with its latest polling result.
+#[derive(Debug)]
 pub struct ChangeRequestTarget {
     pub reference: ChangeRequestRef,
     pub update: Option<ChangeRequestUpdate>,

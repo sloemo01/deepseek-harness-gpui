@@ -847,12 +847,35 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
             0,
             TranscriptRowContent::TurnStarted,
         )],
-        "turn/end" => vec![TranscriptRow::durable(
-            TranscriptRowKind::Notice,
-            event.seq,
-            0,
-            TranscriptRowContent::TurnFinished,
-        )],
+        "turn/end" => {
+            if data.pointer("/reason/kind").and_then(Value::as_str) == Some("error") {
+                let mut row = TranscriptRow::durable(
+                    TranscriptRowKind::Error,
+                    event.seq,
+                    0,
+                    TranscriptRowContent::AgentError {
+                        message: Some(
+                            data.pointer("/reason/error/message")
+                                .and_then(Value::as_str)
+                                .unwrap_or("Turn failed")
+                                .to_owned(),
+                        ),
+                    },
+                );
+                row.detail = data
+                    .pointer("/reason/error/code")
+                    .and_then(Value::as_str)
+                    .map(|code| TranscriptRowDetail::Note(code.to_owned()));
+                vec![row]
+            } else {
+                vec![TranscriptRow::durable(
+                    TranscriptRowKind::Notice,
+                    event.seq,
+                    0,
+                    TranscriptRowContent::TurnFinished,
+                )]
+            }
+        }
         "command/run" => vec![TranscriptRow::durable(
             TranscriptRowKind::Process,
             event.seq,
@@ -999,6 +1022,29 @@ mod tests {
         projection.append_event(&event);
         projection.append_event(&event);
         assert_eq!(projection.rows.len(), 1);
+    }
+
+    #[test]
+    fn failed_turn_end_projects_visible_error() {
+        let rows = project_event(&SessionWireEvent {
+            event_type: "turn/end".into(),
+            seq: 9,
+            time: 0,
+            data: json!({"turn":1,"reason":{"kind":"error","error":{"code":"PROVIDER_AUTH","message":"provider credential rejected","status":401}}}),
+            ignorable: None,
+        });
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].kind, TranscriptRowKind::Error);
+        assert_eq!(
+            rows[0].content,
+            TranscriptRowContent::AgentError {
+                message: Some("provider credential rejected".into())
+            }
+        );
+        assert_eq!(
+            rows[0].detail,
+            Some(TranscriptRowDetail::Note("PROVIDER_AUTH".into()))
+        );
     }
 
     #[test]

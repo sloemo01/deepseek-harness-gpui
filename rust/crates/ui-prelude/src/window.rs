@@ -10,6 +10,47 @@ use crate::icons::icon;
 use crate::metrics::window as m;
 use crate::theme::{ActiveTheme, Platform};
 
+/// Unsigned development fallback from the TypeScript packaging environment.
+const DEFAULT_DESKTOP_APP_ID: &str = "com.deepseek.harness";
+const PACKAGED_DESKTOP_APP_ID: Option<&str> = option_env!("DSH_DESKTOP_APP_ID");
+
+const fn reverse_dns_app_id(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.is_empty() {
+        return false;
+    }
+    let mut labels = 1;
+    let mut label_bytes = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'.' {
+            if label_bytes == 0 {
+                return false;
+            }
+            labels += 1;
+            label_bytes = 0;
+        } else if byte.is_ascii_alphanumeric() || byte == b'-' {
+            label_bytes += 1;
+        } else {
+            return false;
+        }
+        index += 1;
+    }
+    labels > 1 && label_bytes > 0
+}
+
+const DESKTOP_APP_ID: &str = match PACKAGED_DESKTOP_APP_ID {
+    Some(value) => {
+        assert!(
+            reverse_dns_app_id(value),
+            "DSH_DESKTOP_APP_ID must be a reverse-DNS application identifier"
+        );
+        value
+    }
+    None => DEFAULT_DESKTOP_APP_ID,
+};
+
 /// Primary window options: 1280×820 centred, 520×600 minimum, macOS `hiddenInset`
 /// with traffic lights at (16, 18) over sidebar vibrancy, Windows hidden titlebar.
 pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) -> WindowOptions {
@@ -28,7 +69,7 @@ pub fn main_window_options(cx: &App, platform: Platform, title: SharedString) ->
         } else {
             WindowBackgroundAppearance::Opaque
         },
-        app_id: Some("ai.deepseek.harness".into()),
+        app_id: Some(DESKTOP_APP_ID.into()),
         focus: true,
         show: true,
         ..Default::default()

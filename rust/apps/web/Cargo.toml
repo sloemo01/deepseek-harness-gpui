@@ -11,9 +11,14 @@ dsh-ui-prelude = { path = "../../crates/ui-prelude" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-client-connection = { path = "../../crates/client/connection" }
+dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
+dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-client-web = { path = "../../crates/client/web" }
 dsh-host = { path = "../../crates/host" }
 dsh-host-authentication-token = { path = "../../crates/host/authentication-token" }
+dsh-host-directory-picker-auto = { path = "../../crates/host/directory-picker-auto" }
+dsh-host-directory-picker-browse = { path = "../../crates/host/directory-picker-browse" }
+dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-native" }
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-core = { path = "../../crates/core" }
@@ -22,6 +27,7 @@ dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
+dsh-core-agent-loop = { path = "../../crates/core/agent-loop" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
 dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
@@ -29,6 +35,7 @@ dsh-credentials-credentials-local = { path = "../../crates/credentials/credentia
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
+dsh-util-native-command = { path = "../../crates/util/native-command" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
 dsh-client-file-upload = { path = "../../crates/client/file-upload" }
 dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
@@ -48,6 +55,7 @@ tracing-subscriber = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
 url = "2.5.9"
+reqwest = { workspace = true }
 uuid = { workspace = true }
 rand = "0.8"
 base64 = "0.22"

@@ -7,8 +7,12 @@ publish = false
 
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
+dsh-settings-settings = { path = "../../settings/settings" }
 serde.workspace = true
 serde_json.workspace = true
 async-trait.workspace = true
 tokio.workspace = true
 futures.workspace = true
+
+[dev-dependencies]
+dsh-boot-config-editor = { path = "../../boot/config-editor" }

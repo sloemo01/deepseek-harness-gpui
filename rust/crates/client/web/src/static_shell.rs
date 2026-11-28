@@ -956,8 +956,8 @@ mod tests {
                 running: false,
                 continuation_of: None,
             }],
-            archived_session_ids: vec![],
-            pinned_session_ids: vec![],
+            archived_session_ids: Vec::new(),
+            pinned_session_ids: Vec::new(),
         });
         let input = BrowserRendererInput {
             slot: "shell.sidebar".into(),

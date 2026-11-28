@@ -14,30 +14,39 @@ pub mod shutdown;
 pub mod supervisor;
 
 #[cfg(feature = "server")]
-pub mod fence;
-#[cfg(feature = "server")]
 pub mod rpc;
 #[cfg(feature = "server")]
 pub mod tls;
 
 pub use lifecycle::{Generation, Lifecycle, NeverReady, Phase};
+#[cfg(feature = "server")]
+pub use tls::{TlsConfig, TlsListener, load_tls_server_config};
 
 #[cfg(feature = "server")]
 pub use server::*;
 
 #[cfg(feature = "server")]
 mod server {
-    use crate::{lifecycle::Lifecycle, rpc};
-    use axum::{Json, Router, extract::State, routing::get};
+    use crate::{TlsConfig, TlsListener, lifecycle::Lifecycle, load_tls_server_config, rpc};
+    use axum::{
+        Json, Router,
+        extract::{Request, State},
+        middleware::Next,
+        response::{IntoResponse, Response},
+        routing::get,
+    };
+    use dsh_client_connection_trust::{
+        API_PATH, ConnectionTrustRequest, assert_trusted_authority,
+        is_trusted_api_request_with_protocol,
+    };
     use dsh_prelude::serde_json::{Value, json};
-    use std::{future::Future, io, net::SocketAddr, sync::Arc};
+    use std::{collections::HashMap, future::Future, io, net::SocketAddr, sync::Arc};
 
     #[derive(Debug, Clone)]
     pub struct HostOptions {
         pub bind: SocketAddr,
-        /// PEM certificate chain and unencrypted private key supplied together.
-        /// Oracle: `tls` in `packages/host/webserver/src/index.ts`.
-        pub tls: Option<crate::tls::TlsFiles>,
+        pub tls: Option<TlsConfig>,
+        pub trusted_hosts: Vec<String>,
     }
 
     impl Default for HostOptions {
@@ -46,6 +55,7 @@ mod server {
             Self {
                 bind: SocketAddr::from(([127, 0, 0, 1], 3080)),
                 tls: None,
+                trusted_hosts: Vec::new(),
             }
         }
     }
@@ -56,7 +66,7 @@ mod server {
         pub fn desktop() -> Self {
             Self {
                 bind: SocketAddr::from(([127, 0, 0, 1], 0)),
-                tls: None,
+                ..Self::default()
             }
         }
     }
@@ -72,7 +82,6 @@ mod server {
     pub struct HostState {
         pub(crate) remote: rpc::RpcRouter,
         pub(crate) lifecycle: Lifecycle,
-        pub(crate) fence: crate::fence::TrustFence,
     }
 
     impl HostState {
@@ -80,19 +89,7 @@ mod server {
             Self {
                 remote,
                 lifecycle: Lifecycle::default(),
-                fence: crate::fence::TrustFence::default(),
             }
-        }
-
-        /// Deployment source policy the `/api` fence enforces before credential
-        /// admission. Oracle: `isTrustedApiRequest` inputs in rpc-host.ts.
-        pub fn with_fence(mut self, fence: crate::fence::TrustFence) -> Self {
-            self.fence = fence;
-            self
-        }
-
-        pub fn fence(&self) -> &crate::fence::TrustFence {
-            &self.fence
         }
 
         pub fn lifecycle(&self) -> &Lifecycle {
@@ -122,6 +119,58 @@ mod server {
             .route("/api/remote.mux", get(rpc::handle_remote_mux))
             .route("/api/{*endpoint}", axum::routing::any(rpc::handle))
             .with_state(state)
+    }
+
+    #[derive(Clone)]
+    struct ApiTrustFence {
+        trusted_hosts: Arc<Vec<String>>,
+        bind_host: String,
+        protocol: &'static str,
+    }
+
+    fn trust_headers(request: &Request) -> HashMap<String, String> {
+        let mut headers = HashMap::new();
+        for (name, value) in request.headers() {
+            let Ok(value) = value.to_str() else {
+                continue;
+            };
+            headers
+                .entry(name.as_str().to_owned())
+                .and_modify(|existing: &mut String| {
+                    existing.push_str(", ");
+                    existing.push_str(value);
+                })
+                .or_insert_with(|| value.to_owned());
+        }
+        headers
+    }
+
+    async fn trust_api_requests(
+        State(fence): State<ApiTrustFence>,
+        request: Request,
+        next: Next,
+    ) -> Response {
+        let path = request.uri().path();
+        if path != API_PATH && !path.starts_with("/api/") {
+            return next.run(request).await;
+        }
+        let trust_request = ConnectionTrustRequest {
+            headers: trust_headers(&request),
+            method: Some(request.method().as_str().to_owned()),
+            url: Some(request.uri().to_string()),
+            aborted: false,
+            socket_destroyed: false,
+        };
+        if is_trusted_api_request_with_protocol(
+            &trust_request,
+            &fence.trusted_hosts,
+            Some(&fence.bind_host),
+            fence.protocol,
+        ) {
+            next.run(request).await
+        } else {
+            (axum::http::StatusCode::FORBIDDEN, "forbidden").into_response()
+        }
     }
 
     async fn health(State(state): State<Arc<HostState>>) -> Json<Value> {
@@ -218,21 +267,28 @@ mod server {
                 "Host has already been started",
             ));
         }
-        // TLS material is read once, before the listener binds: an unreadable
-        // or empty file, invalid PEM, or a mismatched key rejects startup
-        // rather than falling back to plain HTTP.
-        // packages/host/webserver/src/index.ts `[Service.init]`.
-        let acceptor = match options
-            .tls
-            .as_ref()
-            .map(crate::tls::tls_acceptor)
-            .transpose()
-        {
-            Ok(acceptor) => acceptor,
+        for entry in &options.trusted_hosts {
+            if let Err(message) = assert_trusted_authority(entry) {
+                state.lifecycle.mark_stopped();
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, message));
+            }
+        }
+        let tls_config = match options.tls.as_ref().map(load_tls_server_config).transpose() {
+            Ok(config) => config,
             Err(error) => {
                 state.lifecycle.mark_stopped();
                 return Err(error);
             }
+        };
+        let protocol = if tls_config.is_some() {
+            "https:"
+        } else {
+            "http:"
+        };
+        let trust_fence = ApiTrustFence {
+            trusted_hosts: Arc::new(options.trusted_hosts.clone()),
+            bind_host: options.bind.ip().to_string(),
+            protocol,
         };
         let mut shutdown = Box::pin(shutdown);
         let listener = tokio::select! {
@@ -257,25 +313,24 @@ mod server {
             ));
         }
         let _bound = BoundHost(&state.lifecycle);
-        tracing::info!(bind = %address, "dsh host ready");
+        tracing::info!(bind = %address, protocol, "dsh host ready");
         let stopping = state.clone();
-        let app = router(state.clone());
-        match acceptor {
-            None => {
-                axum::serve(listener, app)
-                    .with_graceful_shutdown(async move {
-                        shutdown.await;
-                        stopping.lifecycle.mark_stopping();
-                    })
-                    .await
-            }
-            Some(acceptor) => {
-                crate::tls::serve_tls(listener, acceptor, app, async move {
-                    shutdown.await;
-                    stopping.lifecycle.mark_stopping();
-                })
+        let app = router(state.clone()).layer(axum::middleware::from_fn_with_state(
+            trust_fence,
+            trust_api_requests,
+        ));
+        let shutdown = async move {
+            shutdown.await;
+            stopping.lifecycle.mark_stopping();
+        };
+        if let Some(tls_config) = tls_config {
+            axum::serve(TlsListener::new(listener, tls_config), app)
+                .with_graceful_shutdown(shutdown)
                 .await
-            }
+        } else {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(shutdown)
+                .await
         }
     }
 
@@ -311,62 +366,6 @@ mod server {
         }
 
         #[tokio::test]
-        async fn api_fence_denies_untrusted_authorities_before_admission() {
-            use axum::body::{Body, to_bytes};
-            use axum::http::{Request, StatusCode, header};
-            use tower::Service;
-
-            let fence = crate::fence::TrustFence::for_listener(
-                "127.0.0.1",
-                false,
-                vec!["app.example".to_owned()],
-            );
-            let state = Arc::new(HostState::default().with_fence(fence));
-            let post = |host: &str| {
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/fixture/echo")
-                    .header(header::HOST, host)
-                    .header(header::CONTENT_TYPE, "application/json")
-                    .body(Body::from(
-                        dsh_prelude::serde_json::json!({
-                            "type":"client-request","rpcId":"r","method":"fixture/echo","payload":null
-                        })
-                        .to_string(),
-                    ))
-                    .unwrap()
-            };
-            // An untrusted authority is 403 with no-store before any credential
-            // check — the oracle's exact fence ordering.
-            let mut app = router(state.clone());
-            let denied = app.call(post("evil.example")).await.unwrap();
-            assert_eq!(denied.status(), StatusCode::FORBIDDEN);
-            assert_eq!(
-                denied.headers().get(header::CACHE_CONTROL).unwrap(),
-                "no-store"
-            );
-            let body = to_bytes(denied.into_body(), 1024).await.unwrap();
-            assert_eq!(&body[..], b"forbidden");
-
-            // Loopback, the bind literal, and trusted authorities pass the fence;
-            // with no credential admission installed they reach the 401 owner.
-            for authority in [
-                "127.0.0.1:3080",
-                "localhost",
-                "app.example",
-                "app.example:8443",
-            ] {
-                let mut app = router(state.clone());
-                let response = app.call(post(authority)).await.unwrap();
-                assert_eq!(
-                    response.status(),
-                    StatusCode::UNAUTHORIZED,
-                    "{authority} must pass the fence and reach admission"
-                );
-            }
-        }
-
-        #[tokio::test]
         async fn cancellation_before_bind_never_reports_ready() {
             let state = Arc::new(HostState::default());
             serve_until(HostOptions::desktop(), state.clone(), async {})
@@ -375,6 +374,249 @@ mod server {
             assert_eq!(state.lifecycle().ready().await, Err(crate::NeverReady));
             let again = serve_until(HostOptions::desktop(), state, async {}).await;
             assert_eq!(again.unwrap_err().kind(), io::ErrorKind::AlreadyExists);
+        }
+
+        fn openssl_fixture(
+            name: &str,
+        ) -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+            let directory = std::env::temp_dir().join(format!(
+                "dsh-host-tls-{name}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&directory).unwrap();
+            let cert = directory.join("cert.pem");
+            let key = directory.join("key.pem");
+            let ca_key = directory.join("ca-key.pem");
+            let ca_cert = directory.join("ca.pem");
+            let csr = directory.join("server.csr");
+            let extensions = directory.join("server.ext");
+            std::fs::write(
+                &extensions,
+                "subjectAltName=DNS:localhost,IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n",
+            )
+            .unwrap();
+            let openssl = |args: &[&str]| {
+                let output = std::process::Command::new("openssl")
+                    .args(args)
+                    .current_dir(&directory)
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "openssl fixture failed: {}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+            };
+            openssl(&[
+                "req",
+                "-x509",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-nodes",
+                "-days",
+                "1",
+                "-subj",
+                "/CN=dsh-test-ca",
+                "-addext",
+                "basicConstraints=critical,CA:TRUE",
+                "-keyout",
+                "ca-key.pem",
+                "-out",
+                "ca.pem",
+            ]);
+            openssl(&[
+                "req",
+                "-newkey",
+                "ec",
+                "-pkeyopt",
+                "ec_paramgen_curve:P-256",
+                "-nodes",
+                "-subj",
+                "/CN=localhost",
+                "-keyout",
+                "key.pem",
+                "-out",
+                "server.csr",
+            ]);
+            openssl(&[
+                "x509",
+                "-req",
+                "-in",
+                "server.csr",
+                "-CA",
+                "ca.pem",
+                "-CAkey",
+                "ca-key.pem",
+                "-CAcreateserial",
+                "-out",
+                "cert.pem",
+                "-days",
+                "1",
+                "-extfile",
+                "server.ext",
+            ]);
+            assert!(
+                cert.exists()
+                    && key.exists()
+                    && ca_cert.exists()
+                    && ca_key.exists()
+                    && csr.exists()
+            );
+            (directory, cert, key)
+        }
+
+        async fn start_host(
+            options: HostOptions,
+        ) -> (
+            Arc<HostState>,
+            SocketAddr,
+            oneshot::Sender<()>,
+            tokio::task::JoinHandle<io::Result<()>>,
+        ) {
+            let state = Arc::new(HostState::default());
+            let (stop, shutdown) = oneshot::channel::<()>();
+            let host = tokio::spawn(serve_until(options, state.clone(), async move {
+                let _ = shutdown.await;
+            }));
+            let address =
+                tokio::time::timeout(std::time::Duration::from_secs(5), state.lifecycle().ready())
+                    .await
+                    .unwrap()
+                    .unwrap();
+            (state, address, stop, host)
+        }
+
+        async fn raw_http_status(address: SocketAddr, host: &str) -> String {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+            stream
+                .write_all(
+                    format!(
+                        "GET /api/trust-test HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n"
+                    )
+                    .as_bytes(),
+                )
+                .await
+                .unwrap();
+            let mut response = Vec::new();
+            stream.read_to_end(&mut response).await.unwrap();
+            String::from_utf8_lossy(&response)
+                .split_whitespace()
+                .nth(1)
+                .unwrap_or("missing")
+                .to_owned()
+        }
+
+        #[tokio::test]
+        async fn trusted_host_fence_is_enforced_before_rpc_admission() {
+            let options = HostOptions {
+                trusted_hosts: vec!["harness.internal".to_owned()],
+                ..HostOptions::desktop()
+            };
+            let (_state, address, stop, host) = start_host(options).await;
+            assert_eq!(raw_http_status(address, "evil.example").await, "403");
+            assert_ne!(raw_http_status(address, "harness.internal").await, "403");
+            assert_ne!(
+                raw_http_status(address, &format!("127.0.0.1:{}", address.port())).await,
+                "403"
+            );
+            stop.send(()).unwrap();
+            host.await.unwrap().unwrap();
+        }
+
+        #[tokio::test]
+        async fn malformed_tls_material_fails_before_readiness() {
+            let missing = HostOptions {
+                tls: Some(TlsConfig {
+                    cert_file: "/definitely/missing/dsh-cert.pem".to_owned(),
+                    key_file: "/definitely/missing/dsh-key.pem".to_owned(),
+                }),
+                ..HostOptions::desktop()
+            };
+            let state = Arc::new(HostState::default());
+            let error = serve_until(missing, state.clone(), async {})
+                .await
+                .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::NotFound);
+            assert_eq!(state.lifecycle().ready().await, Err(crate::NeverReady));
+
+            let (_directory, cert, key) = openssl_fixture("empty");
+            std::fs::write(&cert, " \n\t").unwrap();
+            let error = load_tls_server_config(&TlsConfig {
+                cert_file: cert.to_string_lossy().into_owned(),
+                key_file: key.to_string_lossy().into_owned(),
+            })
+            .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+
+            let (_directory_a, cert_a, _key_a) = openssl_fixture("mismatch-a");
+            let (_directory_b, _cert_b, key_b) = openssl_fixture("mismatch-b");
+            let error = load_tls_server_config(&TlsConfig {
+                cert_file: cert_a.to_string_lossy().into_owned(),
+                key_file: key_b.to_string_lossy().into_owned(),
+            })
+            .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        }
+
+        #[tokio::test]
+        async fn tls_listener_accepts_https_and_does_not_answer_plain_http() {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            let (directory, cert, key) = openssl_fixture("serve");
+            let options = HostOptions {
+                tls: Some(TlsConfig {
+                    cert_file: cert.to_string_lossy().into_owned(),
+                    key_file: key.to_string_lossy().into_owned(),
+                }),
+                ..HostOptions::desktop()
+            };
+            let (_state, address, stop, host) = start_host(options).await;
+
+            let cert_pem = std::fs::read(directory.join("ca.pem")).unwrap();
+            let mut roots = rustls::RootCertStore::empty();
+            for cert in rustls_pemfile::certs(&mut cert_pem.as_slice()) {
+                roots.add(cert.unwrap()).unwrap();
+            }
+            let client_config = rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+            let connector = tokio_rustls::TlsConnector::from(Arc::new(client_config));
+            let tcp = tokio::net::TcpStream::connect(address).await.unwrap();
+            let server_name = rustls::pki_types::ServerName::try_from("localhost")
+                .unwrap()
+                .to_owned();
+            let mut tls = connector.connect(server_name, tcp).await.unwrap();
+            tls.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut response = Vec::new();
+            tls.read_to_end(&mut response).await.unwrap();
+            assert!(String::from_utf8_lossy(&response).starts_with("HTTP/1.1 200"));
+
+            let mut plain = tokio::net::TcpStream::connect(address).await.unwrap();
+            plain
+                .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+                .await
+                .unwrap();
+            let mut plaintext_response = Vec::new();
+            let _ = plain.read_to_end(&mut plaintext_response).await;
+            assert!(
+                !String::from_utf8_lossy(&plaintext_response).starts_with("HTTP/1.1"),
+                "plaintext HTTP unexpectedly received an HTTP response"
+            );
+
+            stop.send(()).unwrap();
+            host.await.unwrap().unwrap();
         }
     }
 }

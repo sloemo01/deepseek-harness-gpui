@@ -17,13 +17,17 @@ dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" 
 dsh-llm-llm = { path = "../../crates/llm/llm" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
+dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
+dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
 dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
+dsh-settings-settings = { path = "../../crates/settings/settings" }
+dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 tokio = { workspace = true }
