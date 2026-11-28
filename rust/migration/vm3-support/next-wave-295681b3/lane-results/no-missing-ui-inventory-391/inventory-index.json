@@ -1,0 +1,417 @@
+{
+  "schema": "no-missing-ui-inventory/v1",
+  "baseline": {
+    "branch": "devin/vm3-central6eebbc-ui-validation",
+    "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+    "includes": "central 391cc53a7 plus wave17 integrations per task statement"
+  },
+  "summary": {
+    "item_count": 56,
+    "classification_counts": {
+      "central-owned": 7,
+      "still-missing": 24,
+      "vm5-owned": 11,
+      "fixed": 11,
+      "vm4-owned": 3
+    },
+    "fixed_count": 11,
+    "still_missing_count": 24,
+    "central_owned_count": 7,
+    "vm5_owned_count": 11,
+    "vm4_owned_count": 3
+  },
+  "items": [
+    {
+      "id": "CTRL-STOP-SQUARE-BUTTON",
+      "surface": "composer stop/cancel",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "Baseline fixed the oracle 16px/10px/r3 square and primary/independent stop rendering in GPUI; WASM also has the square. Neither target consumes session/cancel access to omit/disable Stop exactly, and browser stop/cancel remains explicitly central-owned."
+    },
+    {
+      "id": "CTRL-DOUBLE-ESCAPE",
+      "surface": "composer stop/cancel keyboard",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI now has a mechanically ported generation/session/turn/region-invalidated double-Escape state machine and fixed 500ms default. Residuals: Host-configured stopSequenceMs is not exposed to main; no DOM-target/defaultPrevented/pending-human-input chain exists; production WASM has no double-Escape path."
+    },
+    {
+      "id": "CTRL-ATTACHMENTS",
+      "surface": "composer attachments/uploads",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Oracle supports picker/paste/drop, file/image chips, upload progress, retry/remove, image limits, upload-held send, and localized failures. GPUI plus button is inert and its attachment state is fixed empty; production WASM browser_app has no attachment UI despite an orphaned ui-leptos implementation."
+    },
+    {
+      "id": "CTRL-COMMANDS-SLASH",
+      "surface": "composer command menu/slash claims",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "The plus control is rendered in both targets, but there is no oracle command-list popover, slash adjudication/claim chip, blocked-command face, lexicon completion, or command keyboard workflow."
+    },
+    {
+      "id": "CTRL-QUEUE-STEER",
+      "surface": "composer queue dock/steering",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Queue mode is only a submit-mode scalar. There is no visible queued-message dock, per-row edit/cancel/steer, accelerated empty-Enter whole-queue steering, next-turn inbox projection, or queue admission error UI in either production shell."
+    },
+    {
+      "id": "CTRL-INPUT-MACHINE",
+      "surface": "composer input machine phases/notices",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Both shells approximate the input lifecycle with a draft string plus sending/running booleans. Inert/adjudicating/submitting/sending phases, machine notices, restoration, history browsing, references/quotes/chips, upload gates, and prompt-error toast identity/repetition are incomplete."
+    },
+    {
+      "id": "CTRL-COMPOSER-ACCESS-MODEL",
+      "surface": "composer permission/model/plan slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "WASM has permission/model/preset menus, although not slot-composed. GPUI production composer row still contains only plus/stop/send; permission, model, plan, left/right extension slots, and locked-model semantics are absent. Agent preset appears in the hero row but is not the oracle input.mode slot family."
+    },
+    {
+      "id": "CTRL-PLAN-GOAL-BLOCKS",
+      "surface": "composer plan/goal/blocked/hints",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Plan-mode placeholder/chip, active-goal command hint, conversation-block reason with live model seat, and per-command hint localization remain missing from production render trees."
+    },
+    {
+      "id": "CTRL-ENTER-BEHAVIOR-ROW",
+      "surface": "settings/composer behavior",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "The converted EnterBehaviorRow exists but is not mounted in GPUI General settings; behavior is read for submit policy only. Browser production has no Settings modal/row at all."
+    },
+    {
+      "id": "TRX-TYPED-REASONING",
+      "surface": "transcript thinking/reasoning rows",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "Baseline/central typed transcript rows now exist and are mounted in GPUI; no raw reasoning JSON is printed. WASM has a simplified details/summary rendering rather than the full slot/registry interaction surface, so full web fidelity remains part of the typed-transcript central ownership even though the lane-level “thinking rows missing” blocker is fixed."
+    },
+    {
+      "id": "TRX-TOOL-STATES",
+      "surface": "transcript tool cards/states",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI has typed running/preparing/success/error/stopped tool row models and renderers in the central transcript. Production WASM drops every event except user/message and assistant/message, so tool calls/results are invisible there. Any residual browser/tool-card fidelity is central-owned typed transcript work."
+    },
+    {
+      "id": "TRX-RAW-JSON-REMOVED",
+      "surface": "transcript raw diagnostic/metadata regression",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "The wave17 raw metadata/attachment dump paths remain absent in the current tree; transcript rows are typed. This verifies the prior “raw transcript JSON” runtime defect as fixed at source level."
+    },
+    {
+      "id": "TRX-TURN-STATUS-ELAPSED",
+      "surface": "transcript turn footer/status",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI now projects stopped/failed/worked/took rows and detailed usage through typed turn tails. WASM only prints a compact input/output/total/completed seconds line on assistant messages and lacks the full action/usage disclosure and exact oracle turn-process grouping."
+    },
+    {
+      "id": "TRX-STATS-PILLS",
+      "surface": "composer StatsPills/usage",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI now mounts activity/usage pills driven by session projections or row-derived fallback. WASM keeps an empty .ibactivity/.dsh-displayContents seat and only prints per-message totals, so browser turn-usage presentation remains incomplete and central-owned."
+    },
+    {
+      "id": "TRX-RUNNING-SHIMMER",
+      "surface": "transcript running/loading status",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "WASM has a shimmer-like DOM/CSS treatment. GPUI still renders the raster whale plus plain label rather than exact TextShimmer/mask/APNG/reduced-motion semantics; prior animation fidelity defect remains."
+    },
+    {
+      "id": "TRX-TURN-NAVIGATOR",
+      "surface": "transcript navigation",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "A converted virtualized turn navigator exists in a chat crate but has no production GPUI mount; WASM has no equivalent rail/navigation rows or focus/keyboard semantics."
+    },
+    {
+      "id": "TRX-MESSAGE-ACTIONS",
+      "surface": "transcript assistant actions/copy/branch/feedback",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "GPUI turn tails now include copy/branch/usage toggles, but oracle icon-action details and message feedback dialog/actions are incomplete. WASM transcript rows have no copy, branch, feedback, or request-inspection controls."
+    },
+    {
+      "id": "TRX-COMPACTION",
+      "surface": "transcript compaction rows/interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI has typed compaction rows, cancellation, identity invalidation, and summary opening. WASM event projection ignores compaction entirely."
+    },
+    {
+      "id": "TRX-WORKFLOW-APPROVALS",
+      "surface": "transcript workflow/approval/question interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "residual_gap": "GPUI mounts central workflow panels beside transcript rows; the WASM production monolith bypasses the slot composition and has no approval, plan-review, user-question, or interaction cards."
+    },
+    {
+      "id": "SHELL-HERO-COMPOSITION",
+      "surface": "empty hero/workspace/mode composition",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "The prior empty-Hero structural defect is substantially fixed in both shells: workspace chip/picker and agent-preset seat are present. Remaining exact-animation and options-slot fidelity is split into separate defects instead of counting the whole composition as missing."
+    },
+    {
+      "id": "SHELL-HERO-FISH-ANIMATION",
+      "surface": "empty hero artwork/motion",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Both targets show the fish/brand mark, but neither reproduces the oracle hover hitbox, SMIL path morph swim animation, or reduced-motion gate."
+    },
+    {
+      "id": "SHELL-WORKSPACE-ROWS",
+      "surface": "workspace/session sidebar rows",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "Wave17 row structure, grouping, session context menu, rename/archive dialogs, trailing status, search and many interactions are now integrated in GPUI. Browser rows are still simplified but exist. Fine-grained residual fidelity is itemized separately rather than treating the whole sidebar as absent."
+    },
+    {
+      "id": "SHELL-WORKSPACE-HOVER-MARQUEE",
+      "surface": "workspace/session row details",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Session/workspace hover cards, long-title marquee, exact reveal/scrollIntoView behavior, full keyboard modality/focus restoration, and ARIA tree semantics remain incomplete in both targets."
+    },
+    {
+      "id": "SHELL-WORKSPACE-CONTEXT-TRIGGER",
+      "surface": "workspace row context menu/access slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Session context menu now exists, but the workspace-row context-menu trigger/factory seat and oracle access/slot composition (leading/trailing/quick-action/hover-content) remain absent or hardcoded in GPUI; browser only has simple menus."
+    },
+    {
+      "id": "SHELL-DRAG-DROP",
+      "surface": "workspace/session drag-and-drop",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "GPUI has a pending workspace-drag gesture, but HTML5 effect/preview/external-drop semantics and complete session/workspace drag behavior remain missing; browser has no equivalent."
+    },
+    {
+      "id": "SHELL-MORE-PLUGINS-PANELS",
+      "surface": "sidebar panels/More menu",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "GPUI has sidebar entry customization/more-menu machinery and plugin/settings sections, but browser production renders inert plugins/automation/more rows and an empty settings area. Exact panel entries, badges, overflow ordering, focus restoration, and account launcher integration remain incomplete."
+    },
+    {
+      "id": "SET-SETTINGS-MUTATIONS",
+      "surface": "settings backend mutation/live update",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "Central/wave17 live mutation persistence, revision conflict, and document-updated plumbing is present; GPUI feature rows call persist_setting. This verifies the prior settings-mutation blocker. Web production mostly reads settings because it lacks the settings UI."
+    },
+    {
+      "id": "SET-GENERAL-ROWS",
+      "surface": "settings General rows affecting chat",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI General settings are substantially integrated: language, appearance, fonts, transcript view/collapse, developer tools, shortcuts, link opening, performance, permission, action-cards/session-log, desktop channel/version. Missing composer-enter is separately itemized. Browser WebUI has no settings panel at all. Remaining exact control/focus/copy/validation defects are vm5-owned."
+    },
+    {
+      "id": "SET-RIGHT-SIDEBAR",
+      "surface": "right sidebar implementation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI mounts a terminal-capable right sidebar; browser production leaves .af-rightbarCol empty. Any right-sidebar visual/behavioral residuals belong to vm5."
+    },
+    {
+      "id": "SET-REMOTE-CONNECTION",
+      "surface": "settings remote connection section",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI now adds a remote-connection settings row/section when available. WebUI does not expose it. Detailed pairing/QR/trust interactions remain vm5/remote settings surface."
+    },
+    {
+      "id": "SET-SCHEMA-VALIDATION",
+      "surface": "settings schema/write validation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "Browser/client payloads are bounded and validated, but backend settings/mutate still does not enforce oracle schemastery type/enum/range constraints against the exposed schema; writes can be accepted that shipped controls would never produce."
+    },
+    {
+      "id": "POP-MENUS-TOOLTIPS",
+      "surface": "popovers/menus/tooltips",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Both targets implement some menus/tooltips, but coverage is uneven: command menu absent, settings/preference menus are hand-composed, browser has menus but little/no tooltip system, outside-dismiss/Escape/focus-loop/typeahead/portal placement are incomplete relative to ui-primitives Menu/Tooltip."
+    },
+    {
+      "id": "POP-MODALS-DIALOGS",
+      "surface": "modals/dialogs",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "GPUI production now mounts Settings, rename/archive confirmation, onboarding welcome/deepseek, account overlay, remote pairing, file operation, and directory picker dialogs. Browser has directory/risk modals but not the full settings/onboarding/account family; exact modality/focus/inert semantics remain residual."
+    },
+    {
+      "id": "POP-ONBOARDING-ACCOUNT",
+      "surface": "account/onboarding launcher overlays",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "The prior GPUI orphan defect is fixed: welcome/deepseek onboarding entities and the account shell overlay are mounted. Browser production still lacks the account launcher/onboarding surfaces; detailed sequencing/credit/purpose/resume behavior requires runtime validation."
+    },
+    {
+      "id": "POP-SHORTCUTS-EDITOR",
+      "surface": "keyboard shortcuts editor",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "The prior orphan defect is fixed in GPUI: the shortcut reference/editor is mounted through General settings and synchronized. Residual oracle capture retry/stale/failed semantics, fixed response.stop registry integration, and customizable stop interval remain incomplete. Browser has no editor."
+    },
+    {
+      "id": "TERM-RIGHT-SIDEBAR-TERMINAL",
+      "surface": "terminal surface",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI has shell discovery, tabs/roster, virtualized styled rows, cursor/focus, key input, reconnect, empty shell guide, and error rows. Browser production has no terminal. Detailed xterm parity, selection, scrollback semantics, resize, links, and exact tab layout remain vm5-owned."
+    },
+    {
+      "id": "FILES-WORKSPACE-FILES",
+      "surface": "workspace files/document preview",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "GPUI integrates files navigator, operations, document preview, and open-in-app toast, but exact tree/file actions/drop/preview parity is not proven. Browser only has the directory picker; no workspace file tree or document preview surface."
+    },
+    {
+      "id": "XPLAT-PATHS",
+      "surface": "workspace path/file URL handling",
+      "classification": "still-missing",
+      "severity": "correctness",
+      "residual_gap": "Cross-platform defects persist in source: GPUI replaces backslashes before Windows drive/UNC absolute recognition, and the workspace file URL normalization contains the literal no-op `.replace('%', \"%\")` instead of decodeURIComponent-equivalent behavior."
+    },
+    {
+      "id": "STATE-EMPTY",
+      "surface": "empty states",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Some empty states exist (hero, terminal shell guide, empty model list), but oracle inert/no-workspace composer posture, empty editor guidance, sidebar empty states, plugin/panel empty states, and extension-owned empty slots are incomplete. Browser has only a few static empty labels."
+    },
+    {
+      "id": "STATE-LOADING",
+      "surface": "loading states",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Loading/sending/running indications exist, but workspace/session/model/settings loading skeletons, exact minimum-visible timing, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated in both targets."
+    },
+    {
+      "id": "STATE-ERROR",
+      "surface": "error states/toasts",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Errors are visible in several places, but they are mostly plain text banners/rows. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, feature-specific retry/recovery actions, and localized structured failures remain incomplete."
+    },
+    {
+      "id": "STATE-OFFLINE-DISCONNECTED",
+      "surface": "offline/disconnected/reconnect states",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI settings trigger implements connecting/disconnected/recovered pills and reconnect action. Browser production emits a passive unavailable banner without reconnect, minimum-visible connecting hold, recovery fade, or host-release prompt. Residual shell exactness is vm5-owned."
+    },
+    {
+      "id": "ASSETS-FONTS",
+      "surface": "icons/fonts/brand assets",
+      "classification": "still-missing",
+      "severity": "visual",
+      "residual_gap": "Core fonts and brand/running assets are present, but asset parity is not complete: onboarding webp/svg artwork files are not packaged as independent Rust assets, icon rendering is locally hand-assembled in browser_app, hero/running motion semantics differ, and no mechanical asset-by-asset runtime verification exists."
+    },
+    {
+      "id": "HOST-WELCOME-WINDOW",
+      "surface": "native host welcome/window lifecycle",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "residual_gap": "Settings onboarding modal is mounted, but the separate pre-workspace native Welcome window and hidden initial-window lifecycle remain absent. This is general host composition owned by vm4, not a lane fix."
+    },
+    {
+      "id": "HOST-MENUS-TRAY-UPDATER",
+      "surface": "native menus/tray/updater/window chrome",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "residual_gap": "Windows tray/background notice, native/caption menus, cancellable quit confirmation, updater coordination, deep-link/single-instance completeness, packaging/signing behavior, and platform window chrome remain outside the UI feature layer and are vm4-owned host-composition gaps."
+    },
+    {
+      "id": "HOST-COMPOSITION-SLOTS",
+      "surface": "general host/browser slot composition",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "residual_gap": "A native slot-composition kernel declares many oracle slots, but production WASM browser_app is a monolithic hand-composed Leptos tree that does not consume those slots or the ui-leptos composer. GPUI also hard-composes most features in main.rs. General host composition and slot mounting are vm4-owned; feature absences are separately itemized."
+    },
+    {
+      "id": "HOST-WASM-DEPENDENCY-ISOLATION",
+      "surface": "WASM dependency isolation invariant",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "No production changes were made. The baseline still uses a wasm32-only browser app/build path; this audit found no evidence of violating the previously preserved WASM dependency isolation, but no cargo-tree validation was rerun because broad builds are forbidden."
+    },
+    {
+      "id": "HOST-LIVE-STREAMING",
+      "surface": "live streaming/cancellation/memory invariants",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "Baseline retains central/wave17 bounded-channel and transcript-memory mechanisms plus browser live streaming/cancel endpoints. This audit did not regress or reimplement them; runtime memory proof was not rerun under shared-VM disk constraints."
+    },
+    {
+      "id": "FEAT-VOICE-INPUT",
+      "surface": "voice input",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Voice-input capture remains an experimental orphan: neither production GPUI nor browser_app mounts a composer microphone button/platform capture/transcription path."
+    },
+    {
+      "id": "FEAT-CONTEXT-METER",
+      "surface": "composer context meter/activity extension",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "GPUI imports/render context-meter machinery and stats pills, but exact activity slot composition/expanded control-row behavior is unproven. Browser leaves the activity seat empty."
+    },
+    {
+      "id": "FEAT-MESSAGE-IMAGES",
+      "surface": "message attachments/images/files",
+      "classification": "still-missing",
+      "severity": "major",
+      "residual_gap": "Because composer/file attachment intake is absent and transcript projection ignores attachment parts in browser, user/message image/file rendering, preview, retry, and historical image behavior are also missing or unproven."
+    },
+    {
+      "id": "FEAT-SEARCH",
+      "surface": "sidebar/session/workspace search",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "GPUI now wires cancellable session search and browser-state search chrome. Browser renders the search icon but does not implement the interactive search surface. Overall lane blocker “workspace/session rows absent” is fixed only for GPUI; web remains partial."
+    },
+    {
+      "id": "FEAT-PLUGIN-MANAGER",
+      "surface": "plugin manager/settings detail",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI has a plugin manager module/section, but browser sidebar plugins row is inert and there is no browser plugin manager UI. Exact plugin marketplace, install source, enable/disable, error, and settings detail fidelity is vm5/settings composition residual."
+    },
+    {
+      "id": "FEAT-MODELS-SETTINGS",
+      "surface": "models settings/providers/credentials",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI uses the native Models section rather than the prior local hand approximation and loads provider/catalog state. Browser only uses model catalog for the composer picker and has no Models settings section. Exact provider card/footer/credential/onboarding behavior remains vm5-owned."
+    },
+    {
+      "id": "FEAT-AGENT-PRESETS",
+      "surface": "agent preset seat/settings",
+      "classification": "fixed",
+      "severity": "major",
+      "residual_gap": "Both production shells now expose an agent-preset seat/menu in the hero, and GPUI integrates creator flow/settings sections. Detailed config-form validation/error and exact slot ordering remain residual but the baseline missing-mode-seat item is fixed."
+    },
+    {
+      "id": "FEAT-REMOTE-PAIRING",
+      "surface": "remote connection pairing/QR/trust UI",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "residual_gap": "GPUI has remote pairing/QR/trust components wired into settings. Browser only handles token query bootstrap and lacks pairing management UI. Residual exact state machine/focus/error presentation is vm5-owned settings surface."
+    }
+  ]
+}

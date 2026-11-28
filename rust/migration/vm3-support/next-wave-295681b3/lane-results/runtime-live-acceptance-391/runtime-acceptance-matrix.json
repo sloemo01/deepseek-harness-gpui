@@ -1,0 +1,445 @@
+{
+  "actions_file": "actions.jsonl",
+  "artifact_files": [
+    "01-initial-connecting.png",
+    "02-connected-hero.png",
+    "02b-preview-dismissed-connected-hero.png",
+    "02c-onboarding-dismissed-connected-hero.png",
+    "03-running-stop-visible.png",
+    "04-running-streaming-second-view.png",
+    "05-after-double-escape-800ms.png",
+    "06-stopped-state.png",
+    "06b-first-turn-complete-after-failed-cancel.png",
+    "07-second-turn-running.png",
+    "08-second-turn-complete-stats.png",
+    "09-terminal-created.png",
+    "10-terminal-input-output.png",
+    "10b-terminal-closed.png",
+    "11-settings-general-before.png",
+    "12-settings-dark-mutation.png",
+    "12b-settings-dark-mutation-corrected.png",
+    "13-settings-system-roundtrip.png",
+    "13b-settings-system-roundtrip-corrected.png",
+    "14-settings-closed-after-roundtrip.png",
+    "15-sidebar-more-menu.png",
+    "16-workspace-files-right-panel.png",
+    "16b-workspace-files-right-panel-after-terminal-close.png",
+    "17-composer-tooltip.png",
+    "18-final-screen-after-quit.png",
+    "18-turn-usage-panel-click-token-pill.png",
+    "18b-turn-usage-panel-click-stats.png",
+    "actions.jsonl",
+    "built-binary-sha256.txt",
+    "disk-monitor.pid",
+    "disk-usage.log",
+    "dsh-gpui.stderr.log",
+    "dsh-gpui.stdout.log",
+    "harness-screen-test.png",
+    "macgui.py",
+    "macmouse",
+    "macmouse.swift",
+    "memory-after-first-turn.json",
+    "memory-base.json",
+    "memory-final.json",
+    "runtime-state.json",
+    "runtime_driver.py",
+    "screenshot-index.json",
+    "seed-settings.json",
+    "session-summary.json",
+    "session.v4.jsonl",
+    "test-after-osaclick.png",
+    "test-after-swiftclick.png"
+  ],
+  "branch": "vm3rem18/runtime-live-acceptance-391",
+  "build": {
+    "binary_hashes": {
+      "dsh": "0c044c6207c3b3df824163a0f67211bee680d10cddf59586e9122167a32b781c",
+      "dsh-gpui": "963fb2c5615152df51469e2fa64fe9f4396197b3a1c0e50904ba5bc506b33bbf"
+    },
+    "binary_hashes_file": "built-binary-sha256.txt",
+    "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo build -j2 -p dsh -p dsh-gpui",
+    "result": "Finished dev profile [unoptimized] target(s) in 2m 34s; exit 0; warnings only",
+    "status": "pass"
+  },
+  "defects": [
+    {
+      "code_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:154",
+        "rust/apps/dsh-gpui/src/main.rs:12456-12500"
+      ],
+      "evidence": [
+        "03-running-stop-visible.png",
+        "04-running-streaming-second-view.png"
+      ],
+      "id": "RTA-001",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx: primaryStops and 16x16 rect x/y=3 size=10 rx=3",
+      "severity": "critical",
+      "title": "Running composer does not show oracle square Stop control"
+    },
+    {
+      "code_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6544-6618",
+        "rust/apps/dsh-gpui/src/main.rs:8735-8758",
+        "rust/apps/dsh-gpui/src/stop_sequence.rs"
+      ],
+      "evidence": [
+        "actions.jsonl key events at 1795888377.513 and 1795888377.878",
+        "05-after-double-escape-800ms.png",
+        "06-stopped-state.png",
+        "session-summary.json no cancel events and turn/end completed"
+      ],
+      "id": "RTA-002",
+      "severity": "critical",
+      "title": "Double-Escape does not cancel live generation"
+    },
+    {
+      "code_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:3320",
+        "rust/crates/client/ui-core/src/chat/locale_data.rs:507"
+      ],
+      "evidence": [
+        "03-running-stop-visible.png"
+      ],
+      "id": "RTA-003",
+      "severity": "major",
+      "title": "Unknown surface event row leaks for system/message"
+    },
+    {
+      "code_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:804",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:1224"
+      ],
+      "evidence": [
+        "18-turn-usage-panel-click-token-pill.png",
+        "18b-turn-usage-panel-click-stats.png"
+      ],
+      "id": "RTA-004",
+      "severity": "major",
+      "title": "TurnUsagePanel/stat usage details do not open on click"
+    },
+    {
+      "evidence": [
+        "07-second-turn-running.png",
+        "08-second-turn-complete-stats.png identical sha256",
+        "session-summary.json assistant text OK completed"
+      ],
+      "id": "RTA-005",
+      "severity": "major",
+      "title": "Second completed assistant response is not visibly rendered/auto-scrolled"
+    },
+    {
+      "code_refs": [
+        "rust/apps/web/src/backend.rs:1474-1477"
+      ],
+      "evidence": [
+        "session-summary.json no tool events",
+        "static source"
+      ],
+      "id": "RTA-006",
+      "severity": "major",
+      "title": "Desktop live composition appears to pass an empty ToolRegistry, so oracle tool/process rows are unavailable"
+    },
+    {
+      "code_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:6719",
+        "rust/apps/dsh-gpui/src/main.rs:13861"
+      ],
+      "evidence": [
+        "16-workspace-files-right-panel.png",
+        "16b-workspace-files-right-panel-after-terminal-close.png"
+      ],
+      "id": "RTA-007",
+      "severity": "minor",
+      "title": "Cmd+shift+F workspace files panel did not open in runtime evidence"
+    }
+  ],
+  "disk": {
+    "controlled_target": "/tmp/dsh18-runtime-live-acceptance-target",
+    "deleted_after_evidence": true,
+    "final_pre_delete_target_mb": 4379,
+    "monitor_minimum_available_mb": 116,
+    "monitor_peak_target_mb": 6866,
+    "note": "The 6866 MB peak was the failed full-debuginfo attempt; the corrected low-debuginfo successful target reached 4379 MB before deletion.",
+    "post_delete_available_mb": 7727
+  },
+  "generated_at_epoch": 1795889014.444433,
+  "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+  "lane": "runtime-live-acceptance-391",
+  "matrix": [
+    {
+      "detail": "stderr advanced backend Starting -> backend Ready; initial shell showed Reconnecting, then connected hero/workspace.",
+      "evidence": [
+        "dsh-gpui.stderr.log",
+        "01-initial-connecting.png",
+        "02-connected-hero.png"
+      ],
+      "id": "backend-readiness",
+      "status": "pass"
+    },
+    {
+      "detail": "Native shell window existed at 1280x820; sidebar, hero, composer, terminal launcher visible.",
+      "evidence": [
+        "02-connected-hero.png"
+      ],
+      "id": "gpui-shell-launch",
+      "status": "pass"
+    },
+    {
+      "detail": "01 shows Reconnecting at bottom-left; 02 shows resolved default workspace/session chrome.",
+      "evidence": [
+        "01-initial-connecting.png",
+        "02-connected-hero.png"
+      ],
+      "id": "disconnected-connected-state",
+      "status": "pass"
+    },
+    {
+      "detail": "Prompt submitted through composer. NVIDIA response streamed progressively (numbers 80-105 visible across shots); v4 log includes reasoning-chunks/text-chunks, model provider nvidia-nim, model nvidia/nemotron-3-ultra-550b-a55b, usage.",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "04-running-streaming-second-view.png",
+        "session-summary.json"
+      ],
+      "id": "composer-submission-real-streaming",
+      "status": "pass"
+    },
+    {
+      "detail": "During active streaming the composer primary remained a blue up/send arrow, not the oracle 16x16 rounded square Stop control.",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "04-running-streaming-second-view.png"
+      ],
+      "id": "visible-square-stop-while-running",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "detail": "Escape key code 53 sent twice 365 ms apart during generation. Streaming continued from ~102 to 105+ in later shots; session log has no cancellation event and ends turn 1 completed after 13s.",
+      "evidence": [
+        "actions.jsonl",
+        "05-after-double-escape-800ms.png",
+        "06-stopped-state.png",
+        "06b-first-turn-complete-after-failed-cancel.png",
+        "session-summary.json"
+      ],
+      "id": "double-escape-cancellation",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "detail": "No stopped/interrupted state or copy appeared because cancellation did not occur; final copy is Completed in 13s.",
+      "evidence": [
+        "06-stopped-state.png",
+        "session-summary.json"
+      ],
+      "id": "stopped-copy-state",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "detail": "No serialized raw JSON payload was shown, but a user-visible fallback row \"Unknown surface event: system/message\" appeared during the first turn.",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "06b-first-turn-complete-after-failed-cancel.png"
+      ],
+      "id": "transcript-no-raw-json",
+      "status": "pass-with-defect"
+    },
+    {
+      "detail": "UI showed \"Analyzing the request \u00b7 The user wants...\"; session content includes reasoning text and reasoning-chunks.",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "session-summary.json"
+      ],
+      "id": "reasoning-thinking-rows",
+      "status": "pass"
+    },
+    {
+      "detail": "No tool calls occurred in either live turn. Static composition passes Arc::new(ToolRegistry::new()) with no local registration evidence in apps/web/src/backend.rs, so desktop live turns appear unable to expose oracle shell/file tool rows until tool composition is owned/fixed.",
+      "evidence": [
+        "session-summary.json"
+      ],
+      "id": "oracle-tool-rows-process-rows",
+      "severity": "major",
+      "status": "not-exercised-product-gap"
+    },
+    {
+      "detail": "Bottom pills visibly updated from 1 turns/1 steps/58 tok/s/754 tok/cache hit 0% to 2 turns/2 steps/59 tok/s/1.5K tok.",
+      "evidence": [
+        "06b-first-turn-complete-after-failed-cancel.png",
+        "08-second-turn-complete-stats.png"
+      ],
+      "id": "stats-pills",
+      "status": "pass"
+    },
+    {
+      "detail": "Clicking the visible usage/stat pill area did not open any usage dialog/panel in either attempt.",
+      "evidence": [
+        "18-turn-usage-panel-click-token-pill.png",
+        "18b-turn-usage-panel-click-stats.png"
+      ],
+      "id": "turn-usage-panel",
+      "severity": "major",
+      "status": "fail"
+    },
+    {
+      "detail": "Completed elapsed copy showed 13s. Running elapsed and stopped/paused clock behavior could not be validated because running state did not expose stop/cancel semantics.",
+      "evidence": [
+        "06b-first-turn-complete-after-failed-cancel.png"
+      ],
+      "id": "elapsed-running-paused-stopped-clocks",
+      "status": "partial"
+    },
+    {
+      "detail": "Cmd+comma opened catalog; corrected dark click switched app chrome dark; system click restored light/system. settings.json ui-theme revision=2 preference=system.",
+      "evidence": [
+        "11-settings-general-before.png",
+        "12b-settings-dark-mutation-corrected.png",
+        "13b-settings-system-roundtrip-corrected.png",
+        "isolated-home/profiles/desktop/desktop-backend/settings.json"
+      ],
+      "id": "settings-catalog-mutation-roundtrip",
+      "status": "pass"
+    },
+    {
+      "detail": "zsh shell created/attached, echo TERM_OK input produced TERM_OK output, close returned panel to shell launcher; final memory included a defunct child shell.",
+      "evidence": [
+        "09-terminal-created.png",
+        "10-terminal-input-output.png",
+        "10b-terminal-closed.png"
+      ],
+      "id": "terminal-shell-create-attach-input-output-close",
+      "status": "pass"
+    },
+    {
+      "detail": "Terminal right sidebar shell passed. Workspace left shell/workspace row visible. Cmd+shift+F did not open a files panel in runtime evidence.",
+      "evidence": [
+        "09-terminal-created.png",
+        "10-terminal-input-output.png",
+        "16-workspace-files-right-panel.png"
+      ],
+      "id": "right-sidebar-workspace-shell-surfaces",
+      "status": "partial"
+    },
+    {
+      "detail": "Sidebar More click selected More but showed no menu/popover; composer hover coordinates produced no tooltip. Harness coordinate validity is uncertain, so this is not charged as a definite product defect.",
+      "evidence": [
+        "15-sidebar-more-menu.png",
+        "17-composer-tooltip.png"
+      ],
+      "id": "menus-popovers-tooltips",
+      "status": "unproven"
+    },
+    {
+      "detail": "Total process-tree RSS: base 205.031 MiB; after first turn 179.891 MiB; final after second turn/terminal/settings 192.5 MiB. No runaway growth observed.",
+      "evidence": [
+        "memory-base.json",
+        "memory-after-first-turn.json",
+        "memory-final.json"
+      ],
+      "id": "memory-rss-base-after-first-final",
+      "status": "pass"
+    },
+    {
+      "detail": "Session log proves turn 2 assistant text OK completed in <1s, but identical 1s/5s screenshots show only the user bubble near the lower edge and no rendered assistant OK row; stats updated to 2 turns.",
+      "evidence": [
+        "07-second-turn-running.png",
+        "08-second-turn-complete-stats.png",
+        "session-summary.json"
+      ],
+      "id": "second-turn-rendering",
+      "severity": "major",
+      "status": "fail"
+    }
+  ],
+  "memory_rss": {
+    "after-first-turn": {
+      "processes": [
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27097,
+          "rss_kib": 120576
+        },
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27101,
+          "rss_kib": 63632
+        }
+      ],
+      "total_rss_mib": 179.891
+    },
+    "base": {
+      "processes": [
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27097,
+          "rss_kib": 105920
+        },
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27101,
+          "rss_kib": 59456
+        },
+        {
+          "comm": "node",
+          "pid": 27142,
+          "rss_kib": 44576
+        }
+      ],
+      "total_rss_mib": 205.031
+    },
+    "final": {
+      "processes": [
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27097,
+          "rss_kib": 130720
+        },
+        {
+          "comm": "/tmp/dsh18-runti",
+          "pid": 27101,
+          "rss_kib": 66400
+        },
+        {
+          "comm": "<defunct>",
+          "pid": 32521,
+          "rss_kib": 0
+        }
+      ],
+      "total_rss_mib": 192.5
+    }
+  },
+  "overall_status": "fail-critical-runtime-defects",
+  "runtime": {
+    "automation_caveat": "CGEvent mouse injection worked; the unbundled process did not become macOS-frontmost in the menu bar, but composer text, Cmd+comma, terminal input, and settings clicks demonstrably reached the app.",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "onboarding_harness_override": "After the first unmodified launch showed the preview notice and then the DeepSeek sign-in blocker, the harness seeded welcomeNoticeVersion=2026-09-28.1 and credentialOnboarding=false before the measured launch. No secrets were written to files.",
+    "pid": 27097,
+    "provider": "nvidia-nim",
+    "stderr": "dsh-gpui: backend Starting\ndsh-gpui: backend Ready\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake\n",
+    "window": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "schema": "runtime-live-acceptance-matrix/v1",
+  "screenshot_index_file": "screenshot-index.json",
+  "session_summary_file": "session-summary.json",
+  "settings_evidence": {
+    "final_theme_namespace": {
+      "revision": 2,
+      "value": {
+        "codeFontFamily": "",
+        "codeFontSize": 11,
+        "fontSize": 14,
+        "preference": "system",
+        "terminalFontFamily": "",
+        "terminalFontSize": 13,
+        "textFontFamily": ""
+      }
+    },
+    "roundtrip": "dark click visually switched the app chrome dark in 12b; system click restored light/system in 13b; final ui-theme revision=2 preference=system"
+  }
+}

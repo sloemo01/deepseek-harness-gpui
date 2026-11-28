@@ -1,0 +1,89 @@
+{
+  "lane": "transcript-tool-residual-391",
+  "generatedAt": "2026-11-28T17:55:32Z",
+  "baseline": "origin/devin/vm3-central6eebbc-ui-validation (295681b304d7a26c98ad675610fe9ecbbc4b4c73)",
+  "branch": "vm3rem18/transcript-tool-residual-391",
+  "oracleContractFiles": [
+    "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+    "packages/client/ui-chat/src/client/presentation-policy.ts",
+    "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+    "packages/client/ui-primitives/src/markdown/MarkdownText.tsx",
+    "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+    "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+    "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+    "packages/client/ui-tool/src/client/tool/components/QuestionToolRow.tsx",
+    "packages/client/ui-primitives/src/DisclosureRow.tsx"
+  ],
+  "changes": [
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+      "behavior": "Assistant/reasoning markdown now delegates block geometry, URL policy, raw-HTML policy, footnotes, code chrome, tables, images, and compact/body variants to the oracle-derived ui-primitives MarkdownText migration instead of the prior hand-flattened local renderer."
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "behavior": "Active browser transcript reasoning rows now use the shared reasoning_row_model/render_reasoning_row implementation rather than a second divergent disclosure implementation; process-group scroll containers now have stable per-group element identity and persistent scroll handles, and opening a live group requests bottom initial scroll while settled groups open at top."
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+      "behavior": "Reasoning disclosure now uses chevron-up while open, keeps the Think glyph while closed, renders compact oracle Markdown in the body, and uses the shared TextShimmer primitive for running title/preview text."
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs",
+      "behavior": "Turn-process footer closed/open chevrons now match the oracle visual states (down closed, rotated/up open), footer element identity includes turn/answer step, and Enter/Space activate the footer toggle."
+    },
+    {
+      "file": "rust/crates/client/ui-tool/src/units/u127a/render.rs; rust/crates/client/ui-tool/Cargo.toml; rust/Cargo.lock",
+      "behavior": "Running/preparing tool row title and plain summary now use the shared TextShimmer primitive instead of static text."
+    }
+  ],
+  "verifiedAlreadyCorrect": [
+    "Central typed transcript suppression of raw transport JSON and assistant metadata remains intact; no central-owned projection was rewritten.",
+    "Nested tool subcall structure and spacing already matched ToolCallTree.tsx (4px gap, 4px top margin, 2px bottom margin, 22px left margin, 8px left padding, 0.5px border).",
+    "Ask-question pure state machine in u127a/ask.rs already implements cancelled/interrupted/waiting/pending/closed/answered pairing semantics substantially matching ask-question-row.tsx.",
+    "Compaction marker behavior in u115a/compaction_preview.rs already carries oracle labels, counts/fallback summary, open action state, tooltip, and failure row; the remaining hover-icon substitution is explicitly documented in code."
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check <five modified Rust files>",
+      "result": "PASS (rustfmt-targeted-ok)"
+    },
+    {
+      "command": "git diff --check",
+      "result": "PASS (no whitespace errors)"
+    },
+    {
+      "command": "cd rust && cargo metadata --format-version 1 --no-deps >/tmp/dsh18-metadata.json",
+      "result": "PASS (metadata-ok), confirms new ui-tool -> ui-primitives manifest edge resolves"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-transcript-target CARGO_BUILD_JOBS=2 RUSTFLAGS=\"-C debuginfo=0\" cargo check -p dsh-client-ui-chat -p dsh-client-ui-tool",
+      "result": "FAILED environmentally before crate checking: rustc/cargo could not write fontdb/naga metadata because the shared VM disk filled (No space left on device, os error 28). Target directory was deleted immediately."
+    },
+    {
+      "command": "CARGO_BUILD_JOBS=2 RUSTFLAGS=\"-C debuginfo=0\" cargo check -p dsh-client-ui-chat -p dsh-client-ui-tool",
+      "result": "INTENTIONALLY STOPPED after orchestrator disk-critical instruction; no broad build completed. Lane rust/target and external target were deleted. Disk after cleanup approximately 5.5GiB free."
+    }
+  ],
+  "runtimeEvidence": "No screenshot/recording captured: the GPUI app could not be rebuilt on the shared VM without exceeding disk constraints. Evidence is source-diff and oracle comparison based.",
+  "residualDefects": [
+    "No completed cargo check/test signal for the edited crates because the shared VM ran out of disk; compile validation must be rerun by parent/CI.",
+    "Reasoning and tool disclosure closed-state hover replacement of the activity icon by chevron-down is still not mechanically reproduced; GPUI retained styling has no descendant/group-hover selector in this pure render path. Open chevron-up and closed activity glyph are correct.",
+    "Reasoning settled-preview policy remains fixed to Standard behavior in the active transcript adapter because transcriptView policy plumbing is owned by main/settings composition and main.rs was not editable in this lane; Compact mode policy is not honored in this row path.",
+    "Process group body cap remains fixed at 400px rather than min(400px, 50vh); no scroll-edge fade masks or live 150ms title stabilization are wired in the active browser transcript path, although exact constants/helpers exist in u116b/process_group.rs.",
+    "Tool row disclosure chrome remains a simplified always-visible activity/open glyph rather than exact hover overlay chevron; row element identity is still derived from tool/title rather than stable call_id, and link/file-target summaries do not shimmer as one unified oracle TextShimmer span.",
+    "Ask-user rows still cannot represent queued-but-unadmitted inbox replies because BrowserTranscriptSnapshot does not carry that input; the pure model supports queued replies when inputs are supplied.",
+    "Assistant streaming Markdown is rendered through the settled primitive path rather than a persistent StreamingMarkdownRenderer keyed by message identity; settled typography/raw HTML/code geometry is improved, but streaming frozen-block identity is still residual.",
+    "Assistant file mentions/path image resolution and text-interaction source identity are not fully supplied by the active transcript adapter.",
+    "Compaction/progress rows still use simplified native chrome for progress and lack exact hover substitution of context icon with open chevron; core labels/count/action/failure semantics are present.",
+    "No dedicated Rust unit tests were added for the new integration because crate compilation could not be completed within disk constraints."
+  ],
+  "cleanup": [
+    "/Users/devin/dsh18-lane-transcript-target removed",
+    "/Users/devin/dsh18-lane-transcript-tool-residual-391/rust/target removed"
+  ],
+  "head": "0fe24b3b9f9cdfc153b6110946355207770b0ee9",
+  "commits": [
+    "0fe24b3b9 Fix transcript and tool residual presentation"
+  ],
+  "worktreeStatusAfterCommit": "clean for tracked production files"
+}

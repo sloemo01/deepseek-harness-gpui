@@ -1,0 +1,18 @@
+{
+  "lane": "runtime-live-acceptance-391",
+  "status": "completed-runtime-acceptance-failed-critical-defects",
+  "branch": "vm3rem18/runtime-live-acceptance-391",
+  "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+  "commits": [],
+  "validation": "Targeted controlled build passed: CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo build -j2 -p dsh -p dsh-gpui -> Finished dev profile in 2m34s, exit 0, warnings only. Runtime launch reached backend Ready; live NVIDIA streaming, reasoning rows, StatsPills, settings roundtrip, terminal create/input/output/close, memory bounds, and connected/disconnected shell evidence were captured. Acceptance overall fails because stop/cancel and several transcript/panel behaviors are defective. Full matrix JSON is runtime-acceptance-matrix.json. Controlled external target was deleted; monitor peak target 6866 MB (failed full-debuginfo attempt), successful corrected target 4379 MB before deletion, minimum observed free disk 116 MB during build, post-delete free disk about 9.6 GB.",
+  "defects": [
+    "RTA-001 critical: running composer shows blue send/up arrow instead of oracle square Stop during real streaming (03/04 screenshots).",
+    "RTA-002 critical: double Escape sent 365 ms apart during generation did not cancel; streaming continued, no cancel event exists, turn ended completed after 13s.",
+    "RTA-003 major: transcript visibly renders fallback row 'Unknown surface event: system/message' during first turn.",
+    "RTA-004 major: clicking visible usage/stat pill area did not open TurnUsagePanel/details in either attempt.",
+    "RTA-005 major: turn 2 assistant 'OK' is proven complete in session log but no assistant row is visibly rendered/auto-scrolled; 1s and 5s screenshots are byte-identical while stats update.",
+    "RTA-006 major/static-runtime gap: no tool events occurred; desktop composition passes Arc::new(ToolRegistry::new()) with no evidence of shell/file tool registration, so oracle tool/process rows appear unavailable.",
+    "RTA-007 minor/unproven product defect: Cmd+shift+F did not open workspace files panel in runtime evidence; sidebar More/menu and tooltip evidence remained unproven due uncertain GUI-automation coordinates."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-295681b3/lane-results/runtime-live-acceptance-391/ (runtime-acceptance-matrix.json, session-summary.json, screenshot-index.json, actions.jsonl, memory-*.json, session.v4.jsonl, numbered PNG screenshots, settings evidence, stderr/stdout logs). Branch/worktree clean; no production commits or production-file modifications."
+}

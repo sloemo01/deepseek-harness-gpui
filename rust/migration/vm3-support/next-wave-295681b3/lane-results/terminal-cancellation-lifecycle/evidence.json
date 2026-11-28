@@ -1,0 +1,66 @@
+{
+  "lane": "terminal-cancellation-lifecycle",
+  "status": "completed-with-validation-gap",
+  "branch": "vm3rem18/terminal-cancellation-lifecycle",
+  "base": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+  "head": "b3ef8bd1e7164b650d2b7840e38e0949af097fcd",
+  "commits": [
+    "b3ef8bd1e Fix terminal allocation cancellation cleanup"
+  ],
+  "oracle": {
+    "controller": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:536-568",
+    "close": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:353-370",
+    "dispose": "/Users/devin/repos/deepseek-harness/packages/api/terminal-controller/src/index.ts:386-403",
+    "terminateRetry": "/Users/devin/repos/deepseek-harness/packages/subprocess/subprocess-local/src/terminal.ts:222-233"
+  },
+  "changes": [
+    {
+      "path": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs",
+      "lines": "167-250, 570-631, 727-802, 876-1045",
+      "summary": "Added retained TerminalAllocation records owning TerminalRetention cleanup; fanned caller/controller/owner cancellation into spawn; post-spawn cancellation now publishes state=failed with the caller reason, terminates through retention, runs launch release after successful termination, removes the allocation only after cleanup succeeds, and propagates cleanup failure while retaining the allocation. Close now joins pending creation and closes allocation cleanup instead of dropping metadata. Owner disposal waits for pending allocations, disposes allocation cleanups, and retains the owner on cleanup failure for retry. Agent capacity accounting includes allocation metadata."
+    },
+    {
+      "path": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs",
+      "lines": "1873-2058",
+      "summary": "Added oracle-derived tests for post-spawn cancellation termination, failed-allocation publication and close retry, failed owner disposal retention/retry, and agent launch release after retry."
+    },
+    {
+      "path": "rust/apps/web/src/terminal.rs",
+      "lines": "229-235, 300-306, 509-541",
+      "summary": "Changed local PTY termination from a one-shot flag to serialized retryable termination: successful termination is idempotent, failed termination can be retried, and the SIGKILL path awaits the root process outcome before claiming cleanup success."
+    }
+  ],
+  "validation": [
+    {
+      "command": "cargo test --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml -p dsh-api-terminal-controller --lib",
+      "result": "PASS: 24 passed, 0 failed; includes post_spawn_cancellation_terminates_committed_process_before_rejecting, failed_allocation_remains_published_until_close_retries_cleanup, failed_allocation_survives_failed_session_disposal_for_retry, failed_agent_allocation_releases_launch_resources_after_retry, and close_waits_for_pending_user_create_and_closes_the_result"
+    },
+    {
+      "command": "cargo fmt --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml --package dsh-api-terminal-controller && git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/apps/web/src/terminal.rs && git diff --check",
+      "result": "PASS"
+    },
+    {
+      "command": "cargo test --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml -p dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close -- --nocapture",
+      "result": "NOT COMPLETED: first attempt failed while compiling the dependency graph with No space left on device; after cleanup, a reduced-debug retry was terminated when shared disk fell to 137 MiB free. No test assertion failure was observed."
+    },
+    {
+      "command": "disk cleanup verification",
+      "result": "rust/target deleted after validation; df showed 6.0 GiB free afterward"
+    }
+  ],
+  "preserved": [
+    "No endpoint namespace, route composition, wildcard-bind logic, CSP/browser code, WASM dependency isolation, TLS/transport, streaming, Settings/right-sidebar, transcript, memory, or general host composition files were modified.",
+    "rust/apps/web/src/backend.rs was momentarily reformatted by cargo fmt during the attempt but restored byte-for-byte before commit; final diff contains only terminal.rs and controller.rs."
+  ],
+  "residualDefects": [
+    "dsh-app-web endpoint smoke for shells/create/list/attach/input/output/close remains unvalidated in this lane because the shared VM cannot hold the dependency build; rust/apps/web/src/terminal.rs therefore has rustfmt/diff-check validation but not a fresh typecheck/test build."
+  ],
+  "artifacts": {
+    "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-295681b3/lane-results/terminal-cancellation-lifecycle/evidence.json",
+    "screenshots": []
+  }
+}

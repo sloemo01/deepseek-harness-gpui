@@ -1,0 +1,52 @@
+{
+  "assistant_text_lengths": [
+    691,
+    2
+  ],
+  "assistant_text_tail": [
+    "\n181\n182\n183\n184\n185\n186\n187\n188\n189\n190\n191\n192\n193\n194\n195\n196\n197\n198\n199\n200",
+    "OK"
+  ],
+  "assistant_usage": [],
+  "cancel_events_present": false,
+  "decompressed_copy": "session.v4.jsonl",
+  "event_count": 19,
+  "event_counts": {
+    "agent/inbox/spliced": 4,
+    "assistant/message": 2,
+    "request/header": 1,
+    "session": 1,
+    "step/end": 2,
+    "step/start": 2,
+    "system/message": 1,
+    "turn/end": 2,
+    "turn/start": 2,
+    "user/message": 2
+  },
+  "reasoning_texts": [
+    "The user wants a simple list of numbers from 1 to 200, one per line, with no extra text.",
+    "The user wants me to say \"OK\"."
+  ],
+  "request_headers": [
+    {
+      "header": {
+        "config": {
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "provider": "nvidia-nim"
+        }
+      },
+      "reason": "initial"
+    }
+  ],
+  "source": "isolated-home/profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-459748bd-6c8b-4d92-afa1-07de9f55a219/session.v4.jsonl.zstd",
+  "stream_chunk_event_count": 8,
+  "system_message_surface_events": 1,
+  "turn_end_reasons": [
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    }
+  ]
+}

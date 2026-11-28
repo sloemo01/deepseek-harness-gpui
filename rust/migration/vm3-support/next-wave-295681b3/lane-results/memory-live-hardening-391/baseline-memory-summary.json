@@ -1,0 +1,97 @@
+{
+  "measurement": "debug baseline controlled runtime-lane binaries, before this lane patch; custom process-tree probe using ps -axo pid,ppid,rss,comm every second",
+  "shellBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+  "hostBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+  "peak": {
+    "elapsedMs": 6155,
+    "totalRssMiB": 204.3,
+    "processCount": 3,
+    "processes": [
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+        "rssMiB": 103.4
+      },
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+        "rssMiB": 58.4
+      },
+      {
+        "command": "node",
+        "rssMiB": 42.6
+      }
+    ]
+  },
+  "atFiveSeconds": {
+    "elapsedMs": 6155,
+    "totalRssMiB": 204.3,
+    "processCount": 3,
+    "processes": [
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+        "rssMiB": 103.4
+      },
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+        "rssMiB": 58.4
+      },
+      {
+        "command": "node",
+        "rssMiB": 42.6
+      }
+    ]
+  },
+  "firstPostWarmupWithoutNode": {
+    "elapsedMs": 18928,
+    "totalRssMiB": 161.8,
+    "processCount": 2,
+    "processes": [
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+        "rssMiB": 103.5
+      },
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+        "rssMiB": 58.3
+      }
+    ]
+  },
+  "last": {
+    "elapsedMs": 37040,
+    "totalRssMiB": 162.2,
+    "processCount": 2,
+    "processes": [
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+        "rssMiB": 103.7
+      },
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+        "rssMiB": 58.4
+      }
+    ]
+  },
+  "nodeWorkerObservation": {
+    "sampleCountWithNode": 13,
+    "firstElapsedMs": 2399,
+    "lastElapsedMs": 17833,
+    "maxNodeRssMiB": 42.6,
+    "interpretation": "Node worker appears only transiently and disappears in the central 15-second idle-reap window; no live legacy activation is resident in this validation launch."
+  },
+  "vmmapAtEightSeconds": {
+    "shell": {
+      "physicalFootprint": "47.8M",
+      "mallocSmallVirtualResident": [
+        "31.9M",
+        "16.1M"
+      ]
+    },
+    "host": {
+      "physicalFootprint": "23.6M",
+      "mallocSmallVirtualResident": [
+        "32.0M",
+        "18.9M"
+      ]
+    },
+    "note": "ps RSS used by the harness includes shared library pages in each process; vmmap physical footprint is lower and is corroborating composition evidence, not a replacement gate."
+  }
+}

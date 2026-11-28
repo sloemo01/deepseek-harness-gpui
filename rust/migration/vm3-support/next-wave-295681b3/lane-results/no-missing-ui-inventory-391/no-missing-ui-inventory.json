@@ -1,0 +1,3166 @@
+{
+  "schema": "no-missing-ui-inventory/v1",
+  "lane": "no-missing-ui-inventory-391",
+  "generated_at": "2026-11-28T17:38:59.518018+00:00",
+  "baseline": {
+    "branch": "devin/vm3-central6eebbc-ui-validation",
+    "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+    "includes": "central 391cc53a7 plus wave17 integrations per task statement"
+  },
+  "worktree": "/Users/devin/dsh18-lane-no-missing-ui-inventory-391",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "method": "evidence-only static mechanical oracle-to-Rust audit. Exact source line references were collected programmatically. No production files were edited. Runtime screenshots were not captured because this is a static inventory lane and shared-VM instructions prohibit broad builds; absence/presence claims are backed by source probes.",
+  "validation": {
+    "commands": [
+      {
+        "cmd": "python3 -m json.tool lane-results/no-missing-ui-inventory-391/no-missing-ui-inventory.json >/dev/null",
+        "result": "PASS"
+      },
+      {
+        "cmd": "python3 /tmp/fix_inventory_refs.py && python3 /tmp/validate_inventory_refs.py",
+        "result": "PASS after oracle path correction; remaining null lines are explicit negative probes"
+      },
+      {
+        "cmd": "git -C /Users/devin/dsh18-lane-no-missing-ui-inventory-391 rev-parse HEAD && git -C /Users/devin/dsh18-lane-no-missing-ui-inventory-391 status --short --untracked-files=no",
+        "result": "PASS: 295681b304d7a26c98ad675610fe9ecbbc4b4c73; no tracked or untracked in-worktree modifications shown"
+      },
+      {
+        "cmd": "rm -rf /tmp/dsh18-stopcheck-target; mkdir -p /tmp/dsh18-stopcheck-target; rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh18-stopcheck-target/stop_sequence_test && /tmp/dsh18-stopcheck-target/stop_sequence_test; rm -rf /tmp/dsh18-stopcheck-target",
+        "result": "PASS: 3 passed; 0 failed in 0.03s; external target directory deleted afterward"
+      }
+    ],
+    "limitations": [
+      "No cargo/pnpm builds run under shared-VM broad-build constraint.",
+      "No fresh screenshots: no runtime launched; source-level evidence only."
+    ]
+  },
+  "summary": {
+    "item_count": 56,
+    "classification_counts": {
+      "central-owned": 7,
+      "still-missing": 24,
+      "vm5-owned": 11,
+      "fixed": 11,
+      "vm4-owned": 3
+    },
+    "fixed_count": 11,
+    "still_missing_count": 24,
+    "central_owned_count": 7,
+    "vm5_owned_count": 11,
+    "vm4_owned_count": 3
+  },
+  "key_probes": {
+    "gpui_composer_add_has_on_click_nearby": false,
+    "browser_mentions_tool_events_in_parse": false,
+    "browser_rightbar_col_empty_static": true,
+    "settings_general_has_composer_enter": false,
+    "gpui_uses_slot_composition_in_browser_app": false,
+    "gpui_stop_geometry_exact": true,
+    "double_escape_default_500": true,
+    "typed_reasoning_mounted": true
+  },
+  "items": [
+    {
+      "id": "CTRL-STOP-SQUARE-BUTTON",
+      "surface": "composer stop/cancel",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 376,
+          "match": "const primaryStops",
+          "text": "const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 559,
+          "match": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\"",
+          "text": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 64,
+          "match": "useAccess('session/cancel')",
+          "text": "const cancelDenied = useAccess('session/cancel') === false"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12456,
+          "match": "let stop_visual",
+          "text": "let stop_visual = |color| {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12460,
+          "match": ".left(px(3.0))",
+          "text": ".left(px(3.0))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12495,
+          "match": "composer-stop-primary",
+          "text": "\"composer-stop-primary\","
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4413,
+          "match": "cancel_active_session(generation",
+          "text": "self.cancel_active_session(generation, cx);"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 78,
+          "match": "fn stop_icon",
+          "text": "fn stop_icon(size: u32) -> impl IntoView {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1652,
+          "match": "cancel_turn(state)",
+          "text": "<button type=\"button\" class=\"ib-primary\" aria-label=move || copy_value(&locale.get(), \"conversation:input.stop\") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 79,
+          "match": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\"",
+          "text": "view! { <svg width=size height=size viewBox=\"0 0 16 16\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\"></rect></svg> }"
+        }
+      ],
+      "residual_gap": "Baseline fixed the oracle 16px/10px/r3 square and primary/independent stop rendering in GPUI; WASM also has the square. Neither target consumes session/cancel access to omit/disable Stop exactly, and browser stop/cancel remains explicitly central-owned.",
+      "owner_note": "central-owned browser stop/cancel presentation"
+    },
+    {
+      "id": "CTRL-DOUBLE-ESCAPE",
+      "surface": "composer stop/cancel keyboard",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/stop-sequence.ts",
+          "line": 5,
+          "match": "export",
+          "text": "export interface StopTarget {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 50,
+          "match": "useStopShortcut",
+          "text": "renderSlot, renderSlotChain, useBusyEnter, useFileUploads, useNotices, useLexicon, useMenuLauncher, useStopShortcut,"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/stop_sequence.rs",
+          "line": 30,
+          "match": "pub struct StopSequence",
+          "text": "pub struct StopSequence {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6544,
+          "match": "fn escape_key_down",
+          "text": "fn escape_key_down("
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6607,
+          "match": "stop_sequence.press",
+          "text": "self.stop_sequence.press(stop_sequence::StopTarget {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 3855,
+          "match": "Arc::new(|| 500)",
+          "text": "stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1338,
+          "match": "Escape",
+          "text": "if event.key() == \"Escape\" {",
+          "note": "no stop-sequence implementation found in production browser_app.rs"
+        }
+      ],
+      "residual_gap": "GPUI now has a mechanically ported generation/session/turn/region-invalidated double-Escape state machine and fixed 500ms default. Residuals: Host-configured stopSequenceMs is not exposed to main; no DOM-target/defaultPrevented/pending-human-input chain exists; production WASM has no double-Escape path.",
+      "owner_note": "central-owned browser stop/cancel behavior"
+    },
+    {
+      "id": "CTRL-ATTACHMENTS",
+      "surface": "composer attachments/uploads",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 471,
+          "match": "renderSlot('conversation.input.attachments'",
+          "text": "{renderSlot('conversation.input.attachments', {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 102,
+          "match": "uploadsPending",
+          "text": "const uploadsPending = attachments.some(attachment => attachment.kind === 'file'"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 247,
+          "match": "intakeFiles",
+          "text": "const intakeFiles = useCallback((files: readonly File[], directories?: ReadonlySet<File>): void => {"
+        },
+        {
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "line": 24,
+          "match": "export",
+          "text": "export interface ComposerAttachmentsInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12594,
+          "match": "\"composer-add\"",
+          "text": "\"composer-add\","
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 777,
+          "match": "attachments: Vec::new()",
+          "text": "attachments: Vec::new(),",
+          "note": "composer runtime keeps an empty vector; no picker/upload/chip production wiring"
+        },
+        {
+          "path": "scan ui-attachment references from dsh-gpui",
+          "result": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "attachment",
+          "note": "no production matches in browser_app.rs",
+          "evidence_kind": "negative_probe"
+        },
+        {
+          "path": "rust/crates/client/ui-leptos/src/composer/mod.rs",
+          "line": 69,
+          "match": "AttachmentChip",
+          "text": "fn AttachmentChip(",
+          "note": "implemented but orphan; browser_app does not mount ui-leptos ComposerPanel"
+        }
+      ],
+      "residual_gap": "Oracle supports picker/paste/drop, file/image chips, upload progress, retry/remove, image limits, upload-held send, and localized failures. GPUI plus button is inert and its attachment state is fixed empty; production WASM browser_app has no attachment UI despite an orphaned ui-leptos implementation.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-COMMANDS-SLASH",
+      "surface": "composer command menu/slash claims",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 49,
+          "match": "toggleCommandMenu",
+          "text": "toggleCommandMenu, stop, retry, t,"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 68,
+          "match": "commandMenuOpen",
+          "text": "const commandMenuOpen = useMenuLauncher(source => source === 'command')"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 412,
+          "match": "claimActive",
+          "text": "const claimActive = (input?.phase === 'claimed' || input?.phase === 'submitting')"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "line": 139,
+          "match": "adjudicating",
+          "text": "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12594,
+          "match": "\"composer-add\"",
+          "text": "\"composer-add\","
+        },
+        {
+          "path": "scan command menu symbols in dsh-gpui main",
+          "command_menu_open_count": 0,
+          "toggle_command_count": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1609,
+          "match": "aria-haspopup=\"listbox\"",
+          "text": "<div class=\"ib-tools\"><button type=\"button\" class=\"ib-add\" aria-label=move || copy_value(&locale.get(), \"conversation:input.commands\") aria-haspopup=\"listbox\">{plus_icon(14)}</button><div class=\"ib-modes\"><span class=\"dsh-menuAnchor\" data-m"
+        },
+        {
+          "path": "scan on click for command button",
+          "note": "browser_app command plus button has aria listbox but no on:click or menu body in adjacent composer block; no command menu state exists"
+        }
+      ],
+      "residual_gap": "The plus control is rendered in both targets, but there is no oracle command-list popover, slash adjudication/claim chip, blocked-command face, lexicon completion, or command keyboard workflow.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-QUEUE-STEER",
+      "surface": "composer queue dock/steering",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 173,
+          "match": "canSteerQueue",
+          "text": "const canSteerQueue = !locked && !machineBusy && !commandMenuOpen && empty && running && steeringAvailable"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 434,
+          "match": "placeholder.steerQueue",
+          "text": "? t('placeholder.steerQueue')"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 31,
+          "match": "export",
+          "text": "export interface QueueDockInjected {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+          "line": 135,
+          "match": "EMPTY_QUEUE",
+          "text": "const EMPTY_QUEUE: InboxState['next-turn'] = []"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 8705,
+          "match": "queue_len: 0",
+          "text": "queue_len: 0,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 14457,
+          "match": "busy_enter_setting_defaults_to_queue",
+          "text": "fn busy_enter_setting_defaults_to_queue() {"
+        },
+        {
+          "path": "production QueueDock scan",
+          "matches": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1187,
+          "match": "\"mode\": \"queue\"",
+          "text": "\"mode\": \"queue\","
+        },
+        {
+          "path": "production queue UI scan",
+          "queue_dock_matches": 0,
+          "queue_rows_matches": 0
+        }
+      ],
+      "residual_gap": "Queue mode is only a submit-mode scalar. There is no visible queued-message dock, per-row edit/cancel/steer, accelerated empty-Enter whole-queue steering, next-turn inbox projection, or queue admission error UI in either production shell.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-INPUT-MACHINE",
+      "surface": "composer input machine phases/notices",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "line": 139,
+          "match": "adjudicating",
+          "text": "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 162,
+          "match": "machineBusy",
+          "text": "const machineBusy = input?.phase === 'adjudicating' || input?.phase === 'submitting' || input?.phase === 'sending'"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 7,
+          "match": "promptError",
+          "text": "* (running/removed/promptError) are self-selected via useSession."
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 20,
+          "match": "Toast",
+          "text": "focusWithoutRing, IconPlusOutlineMedium, IconTriangleRightFillRegular, IconWarningOutlineRegular, isMobileDevice, Toast, Tooltip,"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 8707,
+          "match": "InputPhase::",
+          "text": "InputPhase::Sending"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 8705,
+          "match": "queue_len: 0",
+          "text": "queue_len: 0,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "attachment_count",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1180,
+          "match": "state.sending",
+          "text": "if text.is_empty() || state.sending.get_untracked() {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1208,
+          "match": "Prompt failed",
+          "text": "Err(error) => state.notice.set(Some(format!(\"Prompt failed: {error}\"))),"
+        }
+      ],
+      "residual_gap": "Both shells approximate the input lifecycle with a draft string plus sending/running booleans. Inert/adjudicating/submitting/sending phases, machine notices, restoration, history browsing, references/quotes/chips, upload gates, and prompt-error toast identity/repetition are incomplete.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-COMPOSER-ACCESS-MODEL",
+      "surface": "composer permission/model/plan slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 531,
+          "match": "renderSlot('conversation.input.permission'",
+          "text": "{sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 543,
+          "match": "renderSlot('conversation.input.model'",
+          "text": "{sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })}"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 532,
+          "match": "renderSlot('conversation.input.plan'",
+          "text": "{sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 161,
+          "match": "modelSeatLocked",
+          "text": "const modelSeatLocked = removed || inert || !live"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12594,
+          "match": "\"composer-add\"",
+          "text": "\"composer-add\","
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12599,
+          "match": ".when_some(independent_stop",
+          "text": ".when_some(independent_stop, |row, stop| row.child(stop))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12980,
+          "match": "self.agent_preset_seat.clone()",
+          "text": ".child(self.agent_preset_seat.clone())"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1610,
+          "match": "dsh-menuComposerPermission",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"permission\")><div class=\"dsh-workspace-menu dsh-menuComposerPermission\" data-menu=\"permission\" role=\"menu\" on:keydown=menu_keydown>"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1627,
+          "match": "dsh-menuComposerModel",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"model\")><div class=\"dsh-workspace-menu dsh-menuComposerModel\" data-menu=\"model\" role=\"menu\" on:keydown=menu_keydown>"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1723,
+          "match": "dsh-menuPreset",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"preset\")><div class=\"dsh-workspace-menu dsh-menuPreset\" data-menu=\"preset\" role=\"menu\" on:keydown=menu_keydown>"
+        }
+      ],
+      "residual_gap": "WASM has permission/model/preset menus, although not slot-composed. GPUI production composer row still contains only plus/stop/send; permission, model, plan, left/right extension slots, and locked-model semantics are absent. Agent preset appears in the hero row but is not the oracle input.mode slot family.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-PLAN-GOAL-BLOCKS",
+      "surface": "composer plan/goal/blocked/hints",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 85,
+          "match": "planActive",
+          "text": "const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 87,
+          "match": "hasGoal",
+          "text": "const hasGoal = useProjection('goal', goal => goal != null)"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 52,
+          "match": "blocked",
+          "text": "useProjection, sessionId, variant, occurrence, disabled: inert = false, blocked,"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 421,
+          "match": "hintKey",
+          "text": "const hintKey = `hint.${commandName === 'goal' && hasGoal ? 'goal.active' : commandName}`"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "plan_active",
+          "note": "no production plan_active fact found",
+          "evidence_kind": "negative_probe"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "has_goal",
+          "note": "no production has_goal fact found",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "plan",
+          "note": "no plan-mode UI evidence in production browser_app",
+          "evidence_kind": "negative_probe"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "goal",
+          "note": "no goal hint UI evidence in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "Plan-mode placeholder/chip, active-goal command hint, conversation-block reason with live model seat, and per-command hint localization remain missing from production render trees.",
+      "owner_note": ""
+    },
+    {
+      "id": "CTRL-ENTER-BEHAVIOR-ROW",
+      "surface": "settings/composer behavior",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line": 39,
+          "match": "export function EnterBehaviorRow",
+          "text": "export function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t }: EnterBehaviorRowProps) {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "line": 197,
+          "match": "id: 'composer-enter'",
+          "text": "id: 'composer-enter',"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 58,
+          "match": "busyEnter",
+          "text": "const busyEnter = useBusyEnter(s => s)"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 314,
+          "match": "busy_enter_preference",
+          "text": "fn busy_enter_preference(value: Option<&Value>) -> InputSubmitMode {"
+        },
+        {
+          "path": "general settings body probe",
+          "enter_row_matches": 0,
+          "composer_enter_matches": 0
+        },
+        {
+          "path": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs",
+          "line": 34,
+          "match": "pub struct EnterBehaviorRow",
+          "text": "pub struct EnterBehaviorRow {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "busyEnter",
+          "note": "no user-visible busy-enter settings row in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "The converted EnterBehaviorRow exists but is not mounted in GPUI General settings; behavior is read for submit policy only. Browser production has no Settings modal/row at all.",
+      "owner_note": "vm5-owned Settings implementation surface"
+    },
+    {
+      "id": "TRX-TYPED-REASONING",
+      "surface": "transcript thinking/reasoning rows",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+          "line": 49,
+          "match": "export",
+          "text": "export const ReasoningRow = memo(function ReasoningRow({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "line": null,
+          "match": "reasoning",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 75,
+          "match": "Reasoning {",
+          "text": "Reasoning {"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 249,
+          "match": "AssistantBlock::Reasoning",
+          "text": "AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+          "line": 97,
+          "match": "ReasoningRowModel",
+          "text": "pub struct ReasoningRowModel {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 93,
+          "match": "render_row_with_interactions",
+          "text": "merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 180,
+          "match": "reasoning: Option<String>",
+          "text": "reasoning: Option<String>,"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1943,
+          "match": "tm-reasoning",
+          "text": "<details class=\"tm-reasoning\" data-variant=\"think\" data-state=\"ok\">"
+        }
+      ],
+      "residual_gap": "Baseline/central typed transcript rows now exist and are mounted in GPUI; no raw reasoning JSON is printed. WASM has a simplified details/summary rendering rather than the full slot/registry interaction surface, so full web fidelity remains part of the typed-transcript central ownership even though the lane-level “thinking rows missing” blocker is fixed.",
+      "owner_note": "central typed transcript rows",
+      "fixed_scope": "GPUI row presence and production mounting; web remains simplified"
+    },
+    {
+      "id": "TRX-TOOL-STATES",
+      "surface": "transcript tool cards/states",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx",
+          "line": 29,
+          "match": "export",
+          "text": "export type GenericToolCardProps = ToolCallOwnerProps & {"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "line": null,
+          "match": "tool",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-tool/src/units/u127a/types.rs",
+          "line": 604,
+          "match": "pub enum ToolCallBlock",
+          "text": "pub enum ToolCallBlock {"
+        },
+        {
+          "path": "rust/crates/client/ui-tool/src/units/u127a/row.rs",
+          "line": 649,
+          "match": "ToolRowState::Running",
+          "text": "crate::units::u127a::types::RunningPhase::Start => ToolRowState::Running,"
+        },
+        {
+          "path": "rust/crates/client/ui-tool/src/units/u127a/render.rs",
+          "line": 79,
+          "match": "ToolRowState::Error",
+          "text": "ToolRowState::Error => Some(tr(t, \"row.failed\")),"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 13,
+          "match": "Tool",
+          "text": "AssistantBlock, CompactionProgress, ConversationNode, ToolCallBlock, content_text,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1609,
+          "match": "tool",
+          "text": "<div class=\"ib-tools\"><button type=\"button\" class=\"ib-add\" aria-label=move || copy_value(&locale.get(), \"conversation:input.commands\") aria-haspopup=\"listbox\">{plus_icon(14)}</button><div class=\"ib-modes\"><span class=\"dsh-menuAnchor\" data-m",
+          "note": "only no meaningful production tool-row evidence; parse_transcript accepts user/message and assistant/message only"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 832,
+          "match": "\"assistant/message\" => \"assistant\"",
+          "text": "\"assistant/message\" => \"assistant\","
+        }
+      ],
+      "residual_gap": "GPUI has typed running/preparing/success/error/stopped tool row models and renderers in the central transcript. Production WASM drops every event except user/message and assistant/message, so tool calls/results are invisible there. Any residual browser/tool-card fidelity is central-owned typed transcript work.",
+      "owner_note": ""
+    },
+    {
+      "id": "TRX-RAW-JSON-REMOVED",
+      "surface": "transcript raw diagnostic/metadata regression",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "line": 15,
+          "match": "MessageItem",
+          "text": "import css from './MessageItem.module.css'"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 2163,
+          "match": "render_row_with_interactions",
+          "text": "pub fn render_row_with_interactions("
+        },
+        {
+          "path": "negative static probe",
+          "assistant_metadata_matches": 1,
+          "surface_display_text_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 782,
+          "match": "parse_transcript",
+          "text": "fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {"
+        }
+      ],
+      "residual_gap": "The wave17 raw metadata/attachment dump paths remain absent in the current tree; transcript rows are typed. This verifies the prior “raw transcript JSON” runtime defect as fixed at source level.",
+      "owner_note": "",
+      "fixed_scope": "static source verification; no live screenshot"
+    },
+    {
+      "id": "TRX-TURN-STATUS-ELAPSED",
+      "surface": "transcript turn footer/status",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+          "line": 10,
+          "match": "export",
+          "text": "export const TurnProcessNodeView = memo(function TurnProcessNodeView({"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "line": 28,
+          "match": "export",
+          "text": "export const TurnTailNodeView = memo(function TurnTailNodeView({"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 573,
+          "match": "completed_turn_rows",
+          "text": "fn completed_turn_rows(turns: &[CompletedTurnEvidence], locale: Locale) -> Vec<Row> {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 597,
+          "match": "message.turnProcess.took",
+          "text": "chat_t(locale, \"message.turnProcess.took\")"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 93,
+          "match": "merge_turn_tail_rows",
+          "text": "merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13123,
+          "match": "detailed_usage",
+          "text": "let detailed_usage = self"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 184,
+          "match": "duration_ms",
+          "text": "duration_ms: Option<u64>,"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1953,
+          "match": "tm-turnStats",
+          "text": "<div class=\"tm-turnStats\">{format!(\"{} in · {} out · {} total · Completed in {}s\", input, output, total, message.duration_ms.unwrap_or(1000).max(1000) / 1000)}</div>"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1949,
+          "match": "message.stopped",
+          "text": "{message.interrupted.then(|| view! { <span class=\"tm-stopped\">{copy_value(&state.locale.get(), \"chat:message.stopped\")}</span> })}"
+        }
+      ],
+      "residual_gap": "GPUI now projects stopped/failed/worked/took rows and detailed usage through typed turn tails. WASM only prints a compact input/output/total/completed seconds line on assistant messages and lacks the full action/usage disclosure and exact oracle turn-process grouping.",
+      "owner_note": "central-owned browser turn-usage presentation"
+    },
+    {
+      "id": "TRX-STATS-PILLS",
+      "surface": "composer StatsPills/usage",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line": 53,
+          "match": "export",
+          "text": "export function deriveStats(nodes: ChatSnapshot['legacy']['nodes']): WindowStats {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 546,
+          "match": "conversation.input.activity",
+          "text": "{renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 88,
+          "match": "render_stats_pills",
+          "text": "derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, render_stats_pills,"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+          "line": 792,
+          "match": "pub fn render_stats_pills",
+          "text": "pub fn render_stats_pills("
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2693,
+          "match": "composer_stats_open",
+          "text": "composer_stats_open: ComposerStatsOpen,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1650,
+          "match": "ib-activity",
+          "text": "</div></div><div class=\"ib-activity\"><div class=\"dsh-displayContents\"></div></div>"
+        },
+        {
+          "path": "negative web probe",
+          "render_stats_pills_matches": 0,
+          "token_usage_matches": 0
+        }
+      ],
+      "residual_gap": "GPUI now mounts activity/usage pills driven by session projections or row-derived fallback. WASM keeps an empty .ibactivity/.dsh-displayContents seat and only prints per-message totals, so browser turn-usage presentation remains incomplete and central-owned.",
+      "owner_note": "central-owned CSP/browser turn-usage presentation"
+    },
+    {
+      "id": "TRX-RUNNING-SHIMMER",
+      "surface": "transcript running/loading status",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "line": 3,
+          "match": "TextShimmer",
+          "text": "import { TextShimmer } from '@deepseek-ai/dsh-client-ui-primitives'"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "line": null,
+          "match": "prefers-reduced-motion",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line": 10,
+          "match": "RUNNING_WHALE_ASSET",
+          "text": "pub const RUNNING_WHALE_ASSET: &str = \"assets/ui-chat/running-whale@2x.png\";"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line": 41,
+          "match": "render_running_status",
+          "text": "pub fn render_running_status("
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line": 81,
+          "match": ".child(div().min_w_0().child(label))",
+          "text": ".child(div().min_w_0().child(label)),"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1981,
+          "match": "tm-shimmerRoot",
+          "text": "<span class=\"tm-shimmerRoot tm-runningText\" data-shimmer=(!holding).then_some(\"\")>"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1980,
+          "match": "tm-runningWhaleAnimated",
+          "text": "<span class=\"tm-runningIcon\" aria-hidden=\"true\"><span class=\"tm-runningWhaleAnimated\"></span><svg class=\"tm-runningWhaleStill\" width=\"100%\" height=\"100%\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.6"
+        }
+      ],
+      "residual_gap": "WASM has a shimmer-like DOM/CSS treatment. GPUI still renders the raster whale plus plain label rather than exact TextShimmer/mask/APNG/reduced-motion semantics; prior animation fidelity defect remains.",
+      "owner_note": ""
+    },
+    {
+      "id": "TRX-TURN-NAVIGATOR",
+      "surface": "transcript navigation",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line": 21,
+          "match": "export",
+          "text": "export interface TurnNavigatorHandle {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+          "line": 1631,
+          "match": "render_turn_navigator",
+          "text": "pub fn render_turn_navigator("
+        },
+        {
+          "path": "production reference scan",
+          "matches": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "production reference scan",
+          "matches": 0
+        }
+      ],
+      "residual_gap": "A converted virtualized turn navigator exists in a chat crate but has no production GPUI mount; WASM has no equivalent rail/navigation rows or focus/keyboard semantics.",
+      "owner_note": ""
+    },
+    {
+      "id": "TRX-MESSAGE-ACTIONS",
+      "surface": "transcript assistant actions/copy/branch/feedback",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "line": 13,
+          "match": "export",
+          "text": "export interface MessageIconActionsProps {"
+        },
+        {
+          "path": "packages/client/ui-message-feedback/src/client/MessageFeedbackActions.tsx",
+          "line": 26,
+          "match": "export",
+          "text": "export function MessageFeedbackActions(props: MessageFeedbackActionProps) {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13165,
+          "match": "copy_action",
+          "text": "let copy_action = {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13210,
+          "match": "branch_action",
+          "text": "let branch_action = {"
+        },
+        {
+          "path": "feedback production scan",
+          "matches": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3,
+          "match": "copy",
+          "text": "//! The DOM structure, class geometry, artwork, copy, and stylesheet inputs in",
+          "note": "no assistant copy/branch/feedback action controls in browser_app transcript rows"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1948,
+          "match": "tm-assistantText",
+          "text": "<div class=\"tm-assistantText\">{message.text.clone()}</div>"
+        }
+      ],
+      "residual_gap": "GPUI turn tails now include copy/branch/usage toggles, but oracle icon-action details and message feedback dialog/actions are incomplete. WASM transcript rows have no copy, branch, feedback, or request-inspection controls.",
+      "owner_note": ""
+    },
+    {
+      "id": "TRX-COMPACTION",
+      "surface": "transcript compaction rows/interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+          "line": 16,
+          "match": "export",
+          "text": "export interface CompactionRowInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 76,
+          "match": "CompactionInteractionState",
+          "text": "CompactionInteractionState, CompactionPreviewBackend, CompactionSessionAddress,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 77,
+          "match": "open_compaction_summary",
+          "text": "SubagentSessionAddress, open_compaction_summary,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13040,
+          "match": "compaction_bindings",
+          "text": "let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "compaction",
+          "note": "no compaction row handling in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "GPUI has typed compaction rows, cancellation, identity invalidation, and summary opening. WASM event projection ignores compaction entirely.",
+      "owner_note": "central typed transcript rows"
+    },
+    {
+      "id": "TRX-WORKFLOW-APPROVALS",
+      "surface": "transcript workflow/approval/question interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 14,
+          "match": "export",
+          "text": "export function ApprovalCard(props: FactoryComponentPropsOf<'conversation.approval.card'>) {"
+        },
+        {
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "line": 45,
+          "match": "export",
+          "text": "export function parseRecommendedLabel(label: string): { label: string; recommended: boolean } {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6657,
+          "match": "sync_workflow_panels",
+          "text": "self.sync_workflow_panels(window, cx);"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13110,
+          "match": "workflow_rows",
+          "text": "let workflow_rows: Vec<_> = workflow_nodes"
+        },
+        {
+          "path": "rust/crates/client/web/src/webclient/composition.rs",
+          "line": 927,
+          "match": "conversation.approval.detail",
+          "text": "/// passed only to the declared `conversation.approval.detail` child slot."
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "approval",
+          "note": "no approval/question rendering in production browser_app",
+          "evidence_kind": "negative_probe"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "question",
+          "note": "no question composer rendering in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "GPUI mounts central workflow panels beside transcript rows; the WASM production monolith bypasses the slot composition and has no approval, plan-review, user-question, or interaction cards.",
+      "owner_note": "central workflow/typed transcript seam"
+    },
+    {
+      "id": "SHELL-HERO-COMPOSITION",
+      "surface": "empty hero/workspace/mode composition",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 134,
+          "match": "export function HeroShell",
+          "text": "export function HeroShell({ t, renderSlot, headline, children }: HeroShellProps) {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 123,
+          "match": "heroWorkspaceRow",
+          "text": "const heroWorkspaceRow = ("
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 145,
+          "match": "conversation.hero.agentPreset",
+          "text": "{renderSlot('conversation.hero.agentPreset', {})}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 115,
+          "match": "render_workspace_chip",
+          "text": "ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12980,
+          "match": "self.agent_preset_seat.clone()",
+          "text": ".child(self.agent_preset_seat.clone())"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12959,
+          "match": "hero.preview",
+          "text": ".child(cx.t(ns::CONVERSATION, \"hero.preview\")),"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1697,
+          "match": "hs-workspace",
+          "text": "<button type=\"button\" class=\"hs-workspace\" aria-label=move || copy_value(&locale.get(), \"conversation:hero.chooseWorkspace\") aria-haspopup=\"menu\" aria-expanded=move || (state.active_menu.get() == Some(\"workspace\")).to_string() on:click=move"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1719,
+          "match": "ap-seat",
+          "text": "<span class=\"ap-menuAnchor\" data-menu-root><button type=\"button\" class=\"ap-seat\" aria-haspopup=\"menu\" aria-expanded=move || (state.active_menu.get() == Some(\"preset\")).to_string() title=move || state.selected_preset.get() on:click=move |_| "
+        }
+      ],
+      "residual_gap": "The prior empty-Hero structural defect is substantially fixed in both shells: workspace chip/picker and agent-preset seat are present. Remaining exact-animation and options-slot fidelity is split into separate defects instead of counting the whole composition as missing.",
+      "owner_note": "",
+      "fixed_scope": "static structural verification"
+    },
+    {
+      "id": "SHELL-HERO-FISH-ANIMATION",
+      "surface": "empty hero artwork/motion",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 86,
+          "match": "HERO_SWIM_UP_PATH",
+          "text": "const HERO_SWIM_UP_PATH ="
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 145,
+          "match": "prefers-reduced-motion",
+          "text": "&& window.matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 121,
+          "match": "repeatCount=\"indefinite\"",
+          "text": "repeatCount=\"indefinite\""
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12937,
+          "match": "FishLogo::new(34.0)",
+          "text": ".child(FishLogo::new(34.0))"
+        },
+        {
+          "path": "motion probe",
+          "swim_matches": 0,
+          "reduced_motion_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 85,
+          "match": "fn fish",
+          "text": "fn fish(size: u32, class: &'static str) -> impl IntoView {"
+        },
+        {
+          "path": "motion probe",
+          "animate_matches": 0,
+          "swim_matches": 0
+        }
+      ],
+      "residual_gap": "Both targets show the fish/brand mark, but neither reproduces the oracle hover hitbox, SMIL path morph swim animation, or reduced-motion gate.",
+      "owner_note": ""
+    },
+    {
+      "id": "SHELL-WORKSPACE-ROWS",
+      "surface": "workspace/session sidebar rows",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 906,
+          "match": "export",
+          "text": "export function WorkspaceBrowser({"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+          "line": 22,
+          "match": "export",
+          "text": "export function registerSessionMenus(ctx: Context, actions: Actions): void {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1287,
+          "match": "render_session_menu",
+          "text": "row = row.child(self.render_session_menu(node, cx));"
+        },
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1066,
+          "match": "WorkspaceBrowserEvent::RenameSessionRequest",
+          "text": "cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {"
+        },
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1092,
+          "match": "session_trailing_label",
+          "text": ".child(session_trailing_label(node, copy)),"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 8491,
+          "match": "WorkspaceBrowserEvent::RenameSessionRequest",
+          "text": "WorkspaceBrowserEvent::RenameSessionRequest {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1433,
+          "match": "fn Sidebar",
+          "text": "fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 498,
+          "match": "session_matches_workspace",
+          "text": "fn session_matches_workspace(row: &SessionRow, workspace: &WorkspaceRow) -> bool {"
+        }
+      ],
+      "residual_gap": "Wave17 row structure, grouping, session context menu, rename/archive dialogs, trailing status, search and many interactions are now integrated in GPUI. Browser rows are still simplified but exist. Fine-grained residual fidelity is itemized separately rather than treating the whole sidebar as absent.",
+      "owner_note": "",
+      "fixed_scope": "GPUI structural integration; web partial"
+    },
+    {
+      "id": "SHELL-WORKSPACE-HOVER-MARQUEE",
+      "surface": "workspace/session row details",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 11,
+          "match": "hover",
+          "text": "* \"...\" menu and hover buttons are the `sidebar.workspaces.session.menu.item`"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": null,
+          "match": "marquee",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": null,
+          "match": "scrollIntoView",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "ui-workspace negative probes",
+          "hover_card_matches": 0,
+          "marquee_matches": 0,
+          "scroll_into_view_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "browser negative probes",
+          "hover_card_matches": 0,
+          "marquee_matches": 0
+        }
+      ],
+      "residual_gap": "Session/workspace hover cards, long-title marquee, exact reveal/scrollIntoView behavior, full keyboard modality/focus restoration, and ARIA tree semantics remain incomplete in both targets.",
+      "owner_note": ""
+    },
+    {
+      "id": "SHELL-WORKSPACE-CONTEXT-TRIGGER",
+      "surface": "workspace row context menu/access slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": null,
+          "match": "contextMenu",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": null,
+          "match": "quick-action",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+          "line": 22,
+          "match": "export",
+          "text": "export function registerSessionMenus(ctx: Context, actions: Actions): void {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1687,
+          "match": "workspace context-menu trigger is",
+          "text": "// Row actions are hover-owned; the workspace context-menu trigger is"
+        },
+        {
+          "path": "factory/access probes",
+          "context_menu_button_matches": 0,
+          "use_workspace_access_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1704,
+          "match": "dsh-menuWorkspace",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"workspace\")><div class=\"dsh-workspace-menu dsh-menuWorkspace\" data-menu=\"workspace\" role=\"menu\" on:keydown=menu_keydown>"
+        }
+      ],
+      "residual_gap": "Session context menu now exists, but the workspace-row context-menu trigger/factory seat and oracle access/slot composition (leading/trailing/quick-action/hover-content) remain absent or hardcoded in GPUI; browser only has simple menus.",
+      "owner_note": ""
+    },
+    {
+      "id": "SHELL-DRAG-DROP",
+      "surface": "workspace/session drag-and-drop",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 120,
+          "match": "drag",
+          "text": "* Accept the native drag at document level while a row drag is active: row"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 129,
+          "match": "dropEffect",
+          "text": "if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'move'"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 186,
+          "match": "pending_workspace_drag",
+          "text": "pending_workspace_drag: Option<PendingWorkspaceDrag>,"
+        },
+        {
+          "path": "html5 semantics probe",
+          "drop_effect_matches": 0,
+          "external_drop_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1437,
+          "match": "drag",
+          "text": "<div class=\"sb-logoRow\" data-window-drag>",
+          "note": "no production drag/drop evidence"
+        }
+      ],
+      "residual_gap": "GPUI has a pending workspace-drag gesture, but HTML5 effect/preview/external-drop semantics and complete session/workspace drag behavior remain missing; browser has no equivalent.",
+      "owner_note": ""
+    },
+    {
+      "id": "SHELL-MORE-PLUGINS-PANELS",
+      "surface": "sidebar panels/More menu",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line": 406,
+          "match": "panels.more",
+          "text": "label={t('panels.more')}"
+        },
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx",
+          "line": 8,
+          "match": "export",
+          "text": "export interface PluginsSettingsLinkInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 124,
+          "match": "SidebarMenuEntry",
+          "text": "self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5974,
+          "match": "DismissMoreMenu",
+          "text": "SidebarAction::DismissMoreMenu => {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "render_plugin_manager",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1453,
+          "match": "sidebar:panels.more",
+          "text": "<div class=\"sb-panelEntry sb-panelEntryWide\"><button type=\"button\" class=\"sb-panelRow\" aria-label=move || copy_value(&locale.get(), \"sidebar:panels.more\") aria-haspopup=\"menu\"><span class=\"sb-panelGlyph\">{apps_add_icon(16)}</span><span clas"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1462,
+          "match": "sb-settingsArea",
+          "text": "<div class=\"sb-footArea\"><div class=\"sb-footerActions\"><button type=\"button\" class=\"sb-panelRow\" aria-label=move || copy_value(&locale.get(), \"sidebar:panels.more\")><span class=\"sb-panelGlyph\">{more_icon(16)}</span><span class=\"sb-panelTitl"
+        }
+      ],
+      "residual_gap": "GPUI has sidebar entry customization/more-menu machinery and plugin/settings sections, but browser production renders inert plugins/automation/more rows and an empty settings area. Exact panel entries, badges, overflow ordering, focus restoration, and account launcher integration remain incomplete.",
+      "owner_note": ""
+    },
+    {
+      "id": "SET-SETTINGS-MUTATIONS",
+      "surface": "settings backend mutation/live update",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/settings-document-store.ts",
+          "line": null,
+          "match": "settings.mutate",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/index.ts",
+          "line": 21,
+          "match": "configForms",
+          "text": "// Type-only: the settings slot declarations plus the ctx.configForms Context"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/web/src/backend.rs",
+          "line": null,
+          "match": "settings/mutate",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "rust/apps/web/src/backend.rs",
+          "line": 950,
+          "match": "settings/document-updated",
+          "text": "\"settings/document-updated\","
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4891,
+          "match": "persist_setting",
+          "text": "fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1852,
+          "match": "settings/describe",
+          "text": "if let Ok(value) = unary_call(\"settings/describe\", json!({})).await {"
+        },
+        {
+          "path": "browser mutate probe",
+          "settings_mutate_matches": 0
+        }
+      ],
+      "residual_gap": "Central/wave17 live mutation persistence, revision conflict, and document-updated plumbing is present; GPUI feature rows call persist_setting. This verifies the prior settings-mutation blocker. Web production mostly reads settings because it lacks the settings UI.",
+      "owner_note": "",
+      "fixed_scope": "backend/GPUI write path static verification"
+    },
+    {
+      "id": "SET-GENERAL-ROWS",
+      "surface": "settings General rows affecting chat",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/index.ts",
+          "line": 87,
+          "match": "id: 'developer-tools'",
+          "text": "name: 'settings.general.item', id: 'developer-tools', order: 15, locale: NS,"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/index.ts",
+          "line": 103,
+          "match": "id: 'current-version'",
+          "text": "name: 'settings.general.item', id: 'current-version', order: 100, locale: NS,"
+        },
+        {
+          "path": "packages/client/locale/src/client/index.ts",
+          "line": 624,
+          "match": "id: 'language'",
+          "text": "id: 'language',"
+        },
+        {
+          "path": "packages/client/ui-theme/src/client/index.ts",
+          "line": 632,
+          "match": "id: 'appearance'",
+          "text": "id: 'appearance',"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/apply.ts",
+          "line": 214,
+          "match": "id: 'transcript-view'",
+          "text": "id: 'transcript-view',"
+        },
+        {
+          "path": "packages/client/ui-action-cards/src/client/mount.ts",
+          "line": 60,
+          "match": "id: 'action-cards'",
+          "text": "name: 'settings.general.item', id: 'action-cards', order: 40, locale: 'actionCards',"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11728,
+          "match": "self.appearance_row.clone()",
+          "text": ".child(self.appearance_row.clone())"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11729,
+          "match": "self.font_settings_group.clone()",
+          "text": ".child(self.font_settings_group.clone())"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11730,
+          "match": "self.transcript_preferences.clone()",
+          "text": ".child(self.transcript_preferences.clone());"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11906,
+          "match": "settings-action-cards",
+          "text": ".id(\"settings-action-cards\")"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11995,
+          "match": "render_current_version_row",
+          "text": "col = col.child(desktop_shell::views::render_current_version_row("
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1852,
+          "match": "settings/describe",
+          "text": "if let Ok(value) = unary_call(\"settings/describe\", json!({})).await {"
+        },
+        {
+          "path": "browser settings modal probe",
+          "settings_dialog_matches": 0,
+          "note": "only directory/risk dialogs exist; no Settings modal rendering"
+        }
+      ],
+      "residual_gap": "GPUI General settings are substantially integrated: language, appearance, fonts, transcript view/collapse, developer tools, shortcuts, link opening, performance, permission, action-cards/session-log, desktop channel/version. Missing composer-enter is separately itemized. Browser WebUI has no settings panel at all. Remaining exact control/focus/copy/validation defects are vm5-owned.",
+      "owner_note": "vm5-owned Settings implementation"
+    },
+    {
+      "id": "SET-RIGHT-SIDEBAR",
+      "surface": "right sidebar implementation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/RightbarRoot.tsx",
+          "line": 10,
+          "match": "export",
+          "text": "export interface RightbarRootInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10072,
+          "match": "terminal_sidebar(",
+          "text": "fn terminal_sidebar("
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12881,
+          "match": "expand-right-sidebar",
+          "text": "icon_button(\"expand-right-sidebar\", \"panel-left-outline\", 16.0, cx).on_click("
+        },
+        {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/model.rs",
+          "line": 33,
+          "match": "pub struct",
+          "text": "pub struct SidebarTabState {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1996,
+          "match": "af-rightbarCol",
+          "text": "<div class=\"af-rightbarCol\"></div>"
+        },
+        {
+          "path": "browser rightbar content probe",
+          "rightbar_inner_html_empty": true,
+          "terminal_matches": 4
+        }
+      ],
+      "residual_gap": "GPUI mounts a terminal-capable right sidebar; browser production leaves .af-rightbarCol empty. Any right-sidebar visual/behavioral residuals belong to vm5.",
+      "owner_note": "vm5-owned right-sidebar implementation"
+    },
+    {
+      "id": "SET-REMOTE-CONNECTION",
+      "surface": "settings remote connection section",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+          "line": 16,
+          "match": "export",
+          "text": "export function RemoteConnectionSettings({ close, renderSlot, onLeave }: Props) {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6199,
+          "match": "remote-connection",
+          "text": "if self.settings_state.active_id.as_deref() == Some(\"remote-connection\") {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 44,
+          "match": "RemoteConnectionComposition",
+          "text": "self as remote_connection, ConnectionNoticeModel, RemoteConnectionComposition,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "remote connection",
+          "note": "no remote settings UI",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "GPUI now adds a remote-connection settings row/section when available. WebUI does not expose it. Detailed pairing/QR/trust interactions remain vm5/remote settings surface.",
+      "owner_note": "vm5-owned Settings implementation"
+    },
+    {
+      "id": "SET-SCHEMA-VALIDATION",
+      "surface": "settings schema/write validation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/settings/settings/src/schema.ts",
+          "line": 3,
+          "match": "schemastery",
+          "text": "import z from '@deepseek-ai/schemastery'"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/web/src/backend.rs",
+          "line": null,
+          "match": "settings/mutate",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "static shape probe",
+          "schema_validate_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/webclient/settings.rs",
+          "line": 343,
+          "match": "validate_settings_describe",
+          "text": "pub fn validate_settings_describe(value: &SettingsDescribeValue) -> Result<(), SettingsPanelError> {"
+        }
+      ],
+      "residual_gap": "Browser/client payloads are bounded and validated, but backend settings/mutate still does not enforce oracle schemastery type/enum/range constraints against the exposed schema; writes can be accepted that shipped controls would never produce.",
+      "owner_note": "vm5/central settings backend seam"
+    },
+    {
+      "id": "POP-MENUS-TOOLTIPS",
+      "surface": "popovers/menus/tooltips",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 508,
+          "match": "<Tooltip label={t('input.commands')}",
+          "text": "<Tooltip label={t('input.commands')} side=\"top\" delayMs={500} portal>"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 514,
+          "match": "aria-expanded",
+          "text": "aria-expanded={commandMenuOpen}"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Tooltip.tsx",
+          "line": 14,
+          "match": "export",
+          "text": "export type { TooltipSide } from './tooltip-placement.ts'"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 11788,
+          "match": "ShortcutTooltip",
+          "text": "cx.new(|_| ShortcutTooltip {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2619,
+          "match": "language_menu_open",
+          "text": "language_menu_open: bool,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2702,
+          "match": "workspace_picker_open",
+          "text": "workspace_picker_open: bool,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1537,
+          "match": "install_menu_lifecycle",
+          "text": "fn install_menu_lifecycle(state: ShellState) {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1610,
+          "match": "role=\"menu\"",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"permission\")><div class=\"dsh-workspace-menu dsh-menuComposerPermission\" data-menu=\"permission\" role=\"menu\" on:keydown=menu_keydown>"
+        },
+        {
+          "path": "tooltip probe",
+          "tooltip_matches": 0
+        }
+      ],
+      "residual_gap": "Both targets implement some menus/tooltips, but coverage is uneven: command menu absent, settings/preference menus are hand-composed, browser has menus but little/no tooltip system, outside-dismiss/Escape/focus-loop/typeahead/portal placement are incomplete relative to ui-primitives Menu/Tooltip.",
+      "owner_note": ""
+    },
+    {
+      "id": "POP-MODALS-DIALOGS",
+      "surface": "modals/dialogs",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 75,
+          "match": "role=\"dialog\"",
+          "text": "<div ref={panel} tabIndex={-1} data-shortcut-modal=\"settings\" className={css.panel} role=\"dialog\" aria-modal=\"true\" aria-labelledby={titleId}>"
+        },
+        {
+          "path": "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx",
+          "line": 21,
+          "match": "DeepSeekOnboarding",
+          "text": "import styles from './DeepSeekOnboardingDialog.module.css'"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/RenameSession.tsx",
+          "line": 18,
+          "match": "export",
+          "text": "export function SessionRenameDialog({ useRenameRequest, settleSessionRename, renameSession, t }: SessionRenameDialogProps) {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 179,
+          "match": "render_settings_panel",
+          "text": "views::{SettingsPanelFocus, render_settings_panel},"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13555,
+          "match": "session_rename_dialog.clone()",
+          "text": "root = root.child(self.session_rename_dialog.clone());"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13556,
+          "match": "archive_confirm_dialog.clone()",
+          "text": "root = root.child(self.archive_confirm_dialog.clone());"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5634,
+          "match": "SettingsOnboardingMount::Welcome",
+          "text": "Some(SettingsOnboardingMount::Welcome {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1316,
+          "match": "DirectoryBrowserDialog",
+          "text": "fn DirectoryBrowserDialog("
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1663,
+          "match": "dsh-riskModal",
+          "text": "<Show when=move || permission_confirmation.get().is_some()><div class=\"dsh-riskBackdrop\"><div class=\"dsh-riskModal\" role=\"dialog\" aria-modal=\"true\">"
+        }
+      ],
+      "residual_gap": "GPUI production now mounts Settings, rename/archive confirmation, onboarding welcome/deepseek, account overlay, remote pairing, file operation, and directory picker dialogs. Browser has directory/risk modals but not the full settings/onboarding/account family; exact modality/focus/inert semantics remain residual.",
+      "owner_note": "",
+      "fixed_scope": "GPUI modal presence; web partial"
+    },
+    {
+      "id": "POP-ONBOARDING-ACCOUNT",
+      "surface": "account/onboarding launcher overlays",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-models/src/client/DeepSeekOnboardingDialog.tsx",
+          "line": 21,
+          "match": "DeepSeekOnboarding",
+          "text": "import styles from './DeepSeekOnboardingDialog.module.css'"
+        },
+        {
+          "path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx",
+          "line": null,
+          "match": "render_menu",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2442,
+          "match": "render_shell_overlay",
+          "text": ".update(cx, |ui, cx| ui.render_shell_overlay(window, cx))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5617,
+          "match": "mount_settings_onboarding",
+          "text": "fn mount_settings_onboarding("
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 3442,
+          "match": "ui.set_notifications",
+          "text": "ui.set_notifications("
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "account",
+          "note": "no account/onboarding UI in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "The prior GPUI orphan defect is fixed: welcome/deepseek onboarding entities and the account shell overlay are mounted. Browser production still lacks the account launcher/onboarding surfaces; detailed sequencing/credit/purpose/resume behavior requires runtime validation.",
+      "owner_note": "",
+      "fixed_scope": "GPUI static mount verification"
+    },
+    {
+      "id": "POP-SHORTCUTS-EDITOR",
+      "surface": "keyboard shortcuts editor",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-shortcuts/src/client/Editor.tsx",
+          "line": 25,
+          "match": "export",
+          "text": "export function ShortcutEditor({ target, onClose, onSaved, onError, useCatalog, useConfig, useFixedCatalog,"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6459,
+          "match": "open_shortcut_reference",
+          "text": "fn open_shortcut_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6502,
+          "match": "sync_shortcut_reference",
+          "text": "fn sync_shortcut_reference(&mut self, window: &mut Window, cx: &mut Context<Self>) {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/shortcuts.rs",
+          "line": 27,
+          "match": "pub",
+          "text": "pub struct ShortcutSystem {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": null,
+          "match": "shortcut",
+          "note": "no shortcuts editor in production browser_app",
+          "evidence_kind": "negative_probe"
+        }
+      ],
+      "residual_gap": "The prior orphan defect is fixed in GPUI: the shortcut reference/editor is mounted through General settings and synchronized. Residual oracle capture retry/stale/failed semantics, fixed response.stop registry integration, and customizable stop interval remain incomplete. Browser has no editor.",
+      "owner_note": "vm5-owned Settings/shortcuts surface"
+    },
+    {
+      "id": "TERM-RIGHT-SIDEBAR-TERMINAL",
+      "surface": "terminal surface",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/Terminal.tsx",
+          "line": 17,
+          "match": "export",
+          "text": "export type TerminalBodyProps = PropsRuntime<'sidebar.right.pane.tab'> & PropsLocale<'sidebarTerminal'> & InjectFace<TerminalBodyInjected>"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 220,
+          "match": "terminal_visible_rows",
+          "text": "terminal_visible_rows,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 219,
+          "match": "terminal_row_styled_text",
+          "text": "terminal_copy, terminal_cursor_colors, terminal_row_styled_text, terminal_status,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10552,
+          "match": "terminal-shell-",
+          "text": ".id(SharedString::from(format!(\"terminal-shell-{}\", shell.name)))"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 9105,
+          "match": "terminal_key",
+          "text": "fn terminal_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 322,
+          "match": "terminal",
+          "text": "(\"terminalFontSize\", \"--dsh-terminal-font-size\", 13.0),",
+          "note": "no terminal UI in production browser_app beyond font settings constants"
+        }
+      ],
+      "residual_gap": "GPUI has shell discovery, tabs/roster, virtualized styled rows, cursor/focus, key input, reconnect, empty shell guide, and error rows. Browser production has no terminal. Detailed xterm parity, selection, scrollback semantics, resize, links, and exact tab layout remain vm5-owned.",
+      "owner_note": "vm5-owned right-sidebar/terminal implementation"
+    },
+    {
+      "id": "FILES-WORKSPACE-FILES",
+      "surface": "workspace files/document preview",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "line": 22,
+          "match": "export",
+          "text": "export type TreeEntryKind = 'file' | 'directory' | 'other'"
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/face.ts",
+          "line": 29,
+          "match": "export",
+          "text": "export interface TextInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 211,
+          "match": "FilesNavigatorView",
+          "text": "EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 200,
+          "match": "DocumentPreview",
+          "text": "DocumentLoadMode, DocumentPreviewDefinition, builtin_document_previews,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7271,
+          "match": "begin_file_operation",
+          "text": "fn begin_file_operation("
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1316,
+          "match": "DirectoryBrowserDialog",
+          "text": "fn DirectoryBrowserDialog("
+        },
+        {
+          "path": "files/document preview probe",
+          "files_nav_matches": 0,
+          "document_preview_matches": 0
+        }
+      ],
+      "residual_gap": "GPUI integrates files navigator, operations, document preview, and open-in-app toast, but exact tree/file actions/drop/preview parity is not proven. Browser only has the directory picker; no workspace file tree or document preview surface.",
+      "owner_note": ""
+    },
+    {
+      "id": "XPLAT-PATHS",
+      "surface": "workspace path/file URL handling",
+      "classification": "still-missing",
+      "severity": "correctness",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/path-suffix.ts",
+          "line": null,
+          "match": "decodeURIComponent",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+          "line": 168,
+          "match": "let path = path.replace",
+          "text": "let path = path.replace('\\\\', \"/\");"
+        },
+        {
+          "path": "rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+          "line": 296,
+          "match": ".replace('%', \"%\")",
+          "text": ".replace('%', \"%\")"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 23,
+          "match": "path",
+          "text": "view! { <svg width=size height=size viewBox=\"0 0 16 16\" fill=\"none\" stroke-width=\"1\" aria-hidden=\"true\"><path vector-effect=\"non-scaling-stroke\" d=\"M13.5 1.5H2.5C1.94772 1.5 1.5 1.94772 1.5 2.5V13.5C1.5 14.0523 1.94772 14.5 2.5 14.5H13.5C14"
+        }
+      ],
+      "residual_gap": "Cross-platform defects persist in source: GPUI replaces backslashes before Windows drive/UNC absolute recognition, and the workspace file URL normalization contains the literal no-op `.replace('%', \"%\")` instead of decodeURIComponent-equivalent behavior.",
+      "owner_note": ""
+    },
+    {
+      "id": "STATE-EMPTY",
+      "surface": "empty states",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/contract/conversation.ts",
+          "line": 289,
+          "match": "empty",
+          "text": "readonly empty: Snapshot"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 153,
+          "match": "inert",
+          "text": "// bar is ONE session-maybe slot rendered unconditionally — inert is a prop,"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": null,
+          "match": "placeholder.workspace",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12771,
+          "match": "snapshot.rows.is_empty()",
+          "text": "snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10540,
+          "match": "shellEmpty",
+          "text": ".child(terminal_copy(cx, \"shellEmpty\", &[])),"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7641,
+          "match": "no workspace is available",
+          "text": "runtime.error = Some(\"no workspace is available for a new session\".into());"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1648,
+          "match": "ms-empty",
+          "text": "<Show when=move || state.models.get().is_empty()><div class=\"ms-empty\">{move || copy_value(&locale.get(), \"model:empty.models\")}</div></Show>"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1595,
+          "match": "placeholder.hero",
+          "text": "<div class=\"ib-input\" contenteditable=move || (!state.sending.get()).to_string() role=\"textbox\" aria-multiline=\"true\" aria-label=move || copy_value(&locale.get(), \"conversation:placeholder.hero\") data-composer-input data-placeholder=move ||"
+        }
+      ],
+      "residual_gap": "Some empty states exist (hero, terminal shell guide, empty model list), but oracle inert/no-workspace composer posture, empty editor guidance, sidebar empty states, plugin/panel empty states, and extension-owned empty slots are incomplete. Browser has only a few static empty labels.",
+      "owner_note": ""
+    },
+    {
+      "id": "STATE-LOADING",
+      "surface": "loading states",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": null,
+          "match": "Loading",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 581,
+          "match": "sendingSpinner",
+          "text": "<svg className={css.sendingSpinner} viewBox=\"0 0 16 16\" width=\"16\" height=\"16\" aria-hidden>"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "line": 10,
+          "match": "RunningStatus",
+          "text": "interface RunningStatusProps {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2614,
+          "match": "settings_loading",
+          "text": "settings_loading: bool,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12510,
+          "match": "loading-outline",
+          "text": "\"loading-outline\""
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13004,
+          "match": "Row::RunningStatus",
+          "text": "transcript_rows.push(Row::RunningStatus {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 82,
+          "match": "sending_icon",
+          "text": "fn sending_icon(size: u32) -> impl IntoView {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1976,
+          "match": "tm-running",
+          "text": "<div class=\"tm-running\" data-chat-running data-holding=holding.then_some(\"\") data-divider=show_divider.then_some(\"\") aria-hidden=holding.then_some(\"true\")>"
+        }
+      ],
+      "residual_gap": "Loading/sending/running indications exist, but workspace/session/model/settings loading skeletons, exact minimum-visible timing, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated in both targets.",
+      "owner_note": ""
+    },
+    {
+      "id": "STATE-ERROR",
+      "surface": "error states/toasts",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 7,
+          "match": "promptError",
+          "text": "* (running/removed/promptError) are self-selected via useSession."
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 38,
+          "match": "attachmentErrorText",
+          "text": "import { attachmentErrorText, imageSizeText } from '../image-labels.ts'"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 253,
+          "match": "connection.error",
+          "text": "disconnectedLabel={t('connection.error')}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 13104,
+          "match": "Row::Error",
+          "text": "transcript_rows.push(Row::Error {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2618,
+          "match": "settings_error",
+          "text": "settings_error: Option<String>,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2736,
+          "match": "terminal_error",
+          "text": "terminal_error: Option<String>,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 238,
+          "match": "RowToast",
+          "text": "RowToast, SessionArchiveConfirmRequest, SessionRenameTarget, ToastActionId,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 236,
+          "match": "connection_error",
+          "text": "connection_error: RwSignal<Option<String>>,"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1208,
+          "match": "Prompt failed",
+          "text": "Err(error) => state.notice.set(Some(format!(\"Prompt failed: {error}\"))),"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1383,
+          "match": "dp-error",
+          "text": "{move || browse_error.get().map(|error| view! { <div class=\"dp-error\" role=\"alert\">{error}</div> })}"
+        }
+      ],
+      "residual_gap": "Errors are visible in several places, but they are mostly plain text banners/rows. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, feature-specific retry/recovery actions, and localized structured failures remain incomplete.",
+      "owner_note": ""
+    },
+    {
+      "id": "STATE-OFFLINE-DISCONNECTED",
+      "surface": "offline/disconnected/reconnect states",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 191,
+          "match": "connectionState === 'connecting'",
+          "text": "if (connectionState === 'connecting') {"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 32,
+          "match": "CONNECTING_MIN_VISIBLE_MS",
+          "text": "const CONNECTING_MIN_VISIBLE_MS = 800"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 258,
+          "match": "onReconnect",
+          "text": "onReconnect={reconnect}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4119,
+          "match": "ConnectionIndicatorState::Disconnected",
+          "text": "self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);"
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158a/mod.rs",
+          "line": 331,
+          "match": "settings-reconnect",
+          "text": "\"settings-reconnect\","
+        },
+        {
+          "path": "rust/crates/client/ui-settings-general/src/units/u158b/shell_runtime.rs",
+          "line": 7,
+          "match": "CONNECTION_RECOVERY_FADE_MS",
+          "text": "use super::super::u158a::{CONNECTION_RECOVERY_FADE_MS, ConnectionIndicatorState, ConnectionState};"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1999,
+          "match": "Host connection is unavailable",
+          "text": "{move || state.connection_error.get().map(|error| view! { <div class=\"dsh-connection-banner\" role=\"status\">{format!(\"Host connection is unavailable: {error}\")}</div> })}"
+        },
+        {
+          "path": "browser reconnect probe",
+          "reconnect_button_matches": 2
+        }
+      ],
+      "residual_gap": "GPUI settings trigger implements connecting/disconnected/recovered pills and reconnect action. Browser production emits a passive unavailable banner without reconnect, minimum-visible connecting hold, recovery fade, or host-release prompt. Residual shell exactness is vm5-owned.",
+      "owner_note": "vm5-owned Settings/connection presentation"
+    },
+    {
+      "id": "ASSETS-FONTS",
+      "surface": "icons/fonts/brand assets",
+      "classification": "still-missing",
+      "severity": "visual",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+          "line": 1,
+          "match": "",
+          "text": "wOF2\u0000\u0001\u0000\u0000\u0000\u0000�8\u0000\u0012\u0000\u0000\u0000\u0002Č\u0000\u0000��\u0000\t\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u001a�",
+          "note": "oracle font asset exists"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+          "line": 1,
+          "match": "",
+          "text": "�PNG",
+          "note": "oracle running whale asset exists"
+        },
+        {
+          "path": "packages/client/ui-brand-official/src/client/assets/breach-atlas.webp",
+          "line": 1,
+          "match": "",
+          "text": "RIFF\u0010�\u0002\u0000WEBPVP8L\u0003�\u0002\u0000/��C\u0001?�D��0�L",
+          "note": "oracle official atlas asset exists"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/ui-core/assets/theme/montserrat-regular.woff2",
+          "line": 1,
+          "match": "",
+          "text": "wOF2\u0000\u0001\u0000\u0000\u0000\u0000�8\u0000\u0012\u0000\u0000\u0000\u0002Č\u0000\u0000��\u0000\t\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u001a�",
+          "note": "embedded Montserrat regular exists"
+        },
+        {
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line": 10,
+          "match": "RUNNING_WHALE_ASSET",
+          "text": "pub const RUNNING_WHALE_ASSET: &str = \"assets/ui-chat/running-whale@2x.png\";"
+        },
+        {
+          "path": "rust/crates/client/ui-brand-official/src/units/u144a/artwork.rs",
+          "line": 87,
+          "match": "embedded_breach_atlas",
+          "text": "pub fn embedded_breach_atlas() -> &'static [u8] {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/ui-leptos/src/fonts/montserrat-regular.woff2",
+          "line": 1,
+          "match": "",
+          "text": "wOF2\u0000\u0001\u0000\u0000\u0000\u0000�8\u0000\u0012\u0000\u0000\u0000\u0002Č\u0000\u0000��\u0000\t\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u001a�",
+          "note": "WASM font asset exists"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1980,
+          "match": "tm-runningWhaleAnimated",
+          "text": "<span class=\"tm-runningIcon\" aria-hidden=\"true\"><span class=\"tm-runningWhaleAnimated\"></span><svg class=\"tm-runningWhaleStill\" width=\"100%\" height=\"100%\" viewBox=\"0 0 16 16\" fill=\"none\"><path d=\"M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.6"
+        }
+      ],
+      "residual_gap": "Core fonts and brand/running assets are present, but asset parity is not complete: onboarding webp/svg artwork files are not packaged as independent Rust assets, icon rendering is locally hand-assembled in browser_app, hero/running motion semantics differ, and no mechanical asset-by-asset runtime verification exists.",
+      "owner_note": ""
+    },
+    {
+      "id": "HOST-WELCOME-WINDOW",
+      "surface": "native host welcome/window lifecycle",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "apps/desktop/src/client/WelcomePage.tsx",
+          "line": null,
+          "match": "WelcomePage",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "apps/desktop/src/client/welcome.tsx",
+          "line": 1,
+          "match": "welcome",
+          "text": "/** Mount the local React renderer before Electron reveals the welcome window. */"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "show: true",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "welcome window probe",
+          "welcome_window_options_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "browser target",
+          "note": "not applicable to native window lifecycle"
+        }
+      ],
+      "residual_gap": "Settings onboarding modal is mounted, but the separate pre-workspace native Welcome window and hidden initial-window lifecycle remain absent. This is general host composition owned by vm4, not a lane fix.",
+      "owner_note": "vm4-owned host composition"
+    },
+    {
+      "id": "HOST-MENUS-TRAY-UPDATER",
+      "surface": "native menus/tray/updater/window chrome",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "apps/desktop/src/background-notice.ts",
+          "line": 45,
+          "match": "background",
+          "text": "message: messages.backgroundNoticeBody, buttons: [messages.backgroundNoticeConfirm], defaultId: 0, cancelId: -1 })"
+        },
+        {
+          "path": "apps/desktop/src/command-manager-entry.ts",
+          "line": 1,
+          "match": "command",
+          "text": "/** Private command-management worker; macOS mutation targets are fixed before elevation. */"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "gpui host probes",
+          "set_menus_matches": 0,
+          "tray_matches": 0,
+          "quit_confirmation_matches": 0,
+          "update_coordinator_matches": 0
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "browser target",
+          "note": "not applicable except update badge/settings rows"
+        }
+      ],
+      "residual_gap": "Windows tray/background notice, native/caption menus, cancellable quit confirmation, updater coordination, deep-link/single-instance completeness, packaging/signing behavior, and platform window chrome remain outside the UI feature layer and are vm4-owned host-composition gaps.",
+      "owner_note": "vm4-owned host composition"
+    },
+    {
+      "id": "HOST-COMPOSITION-SLOTS",
+      "surface": "general host/browser slot composition",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "line": 684,
+          "match": "inputBarChildren",
+          "text": "export const inputBarChildren = {"
+        },
+        {
+          "path": "docs/subsystems/slots.md",
+          "line": 3,
+          "match": "slots",
+          "text": "English | [中文](slots.zh.md)"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/webclient/composition.rs",
+          "line": 785,
+          "match": "conversation.input.dock",
+          "text": "\"conversation.input.dock\","
+        },
+        {
+          "path": "rust/crates/client/web/src/webclient/composition.rs",
+          "line": 780,
+          "match": "conversation.composer",
+          "text": "\"conversation.composer.dock\","
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1584,
+          "match": "fn Composer",
+          "text": "fn Composer(state: ShellState) -> impl IntoView {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1584,
+          "match": "fn Composer",
+          "text": "fn Composer(state: ShellState) -> impl IntoView {"
+        },
+        {
+          "path": "composition use probe",
+          "browser_app_imports_composition": false,
+          "browser_app_imports_leptos_composer": false
+        }
+      ],
+      "residual_gap": "A native slot-composition kernel declares many oracle slots, but production WASM browser_app is a monolithic hand-composed Leptos tree that does not consume those slots or the ui-leptos composer. GPUI also hard-composes most features in main.rs. General host composition and slot mounting are vm4-owned; feature absences are separately itemized.",
+      "owner_note": "vm4-owned host composition"
+    },
+    {
+      "id": "HOST-WASM-DEPENDENCY-ISOLATION",
+      "surface": "WASM dependency isolation invariant",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "docs/architecture.md",
+          "line": null,
+          "match": "WASM",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "declared isolation evidence",
+          "browser_app_cfg": {
+            "path": "rust/crates/client/web/src/browser_app.rs",
+            "line": 10,
+            "match": "cfg(target_arch = \"wasm32\")",
+            "text": "#![cfg(target_arch = \"wasm32\")]"
+          },
+          "web_build_target": {
+            "path": "rust/apps/web/src/bin/dsh-web-build.rs",
+            "line": 23,
+            "match": "wasm32-unknown-unknown",
+            "text": "Requirements: the wasm32-unknown-unknown Rust target and a wasm-bindgen CLI\\n\\"
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "same wasm evidence",
+          "note": "WASM-only browser_app target; no production mutation performed"
+        }
+      ],
+      "residual_gap": "No production changes were made. The baseline still uses a wasm32-only browser app/build path; this audit found no evidence of violating the previously preserved WASM dependency isolation, but no cargo-tree validation was rerun because broad builds are forbidden.",
+      "owner_note": "",
+      "fixed_scope": "static invariant spot-check"
+    },
+    {
+      "id": "HOST-LIVE-STREAMING",
+      "surface": "live streaming/cancellation/memory invariants",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+          "line": 5,
+          "match": "submit",
+          "text": "* scoped-event application verbs, the submit transaction plumbing"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 613,
+          "match": "pending_central_events",
+          "text": "pending_central_events: Option<Vec<CentralEvent>>,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 292,
+          "match": "MAX_RESIDENT_TURN_TAILS",
+          "text": "const MAX_RESIDENT_TURN_TAILS: usize = 256;"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 93,
+          "match": "retain_rows_tail_within",
+          "text": "merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "capacity-one coalescing channel",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 966,
+          "match": "append_live_stream_text",
+          "text": "fn append_live_stream_text(live_text: &mut String, chunk: &Value) {"
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 162,
+          "match": "MAX_TRANSCRIPT_MESSAGES",
+          "text": "const MAX_TRANSCRIPT_MESSAGES: usize = 128;"
+        }
+      ],
+      "residual_gap": "Baseline retains central/wave17 bounded-channel and transcript-memory mechanisms plus browser live streaming/cancel endpoints. This audit did not regress or reimplement them; runtime memory proof was not rerun under shared-VM disk constraints.",
+      "owner_note": "",
+      "fixed_scope": "static invariant verification only"
+    },
+    {
+      "id": "FEAT-VOICE-INPUT",
+      "surface": "voice input",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/experimental/client-ui-voice-input/src/client/VoiceInput.tsx",
+          "line": 19,
+          "match": "export",
+          "text": "export interface VoiceInputActions {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/crates/experimental/client-ui-voice-input/src/units/u077a/mount.rs",
+          "line": 1,
+          "match": "mount",
+          "text": "//! Transactional mounting semantics for the optional voice-input contribution."
+        },
+        {
+          "path": "production apps scan",
+          "matches": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "production browser scan",
+          "matches": 0
+        }
+      ],
+      "residual_gap": "Voice-input capture remains an experimental orphan: neither production GPUI nor browser_app mounts a composer microphone button/platform capture/transcription path.",
+      "owner_note": ""
+    },
+    {
+      "id": "FEAT-CONTEXT-METER",
+      "surface": "composer context meter/activity extension",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+          "line": 56,
+          "match": "export function ContextMeter",
+          "text": "export function ContextMeter({ useProjection, t }: ContextMeterProps) {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 546,
+          "match": "conversation.input.activity",
+          "text": "{renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 115,
+          "match": "render_context_meter",
+          "text": "ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 120,
+          "match": "decode_context_pressure",
+          "text": "CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1650,
+          "match": "ib-activity",
+          "text": "</div></div><div class=\"ib-activity\"><div class=\"dsh-displayContents\"></div></div>"
+        },
+        {
+          "path": "browser context meter probe",
+          "matches": 0
+        }
+      ],
+      "residual_gap": "GPUI imports/render context-meter machinery and stats pills, but exact activity slot composition/expanded control-row behavior is unproven. Browser leaves the activity seat empty.",
+      "owner_note": ""
+    },
+    {
+      "id": "FEAT-MESSAGE-IMAGES",
+      "surface": "message attachments/images/files",
+      "classification": "still-missing",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-attachment/src/client/MessageImages.tsx",
+          "line": 15,
+          "match": "export",
+          "text": "export function MessageImagesContent({ images, loadImage, align, compact = false, thumbnail = false, labels, t, fileDrag, useContextMenu }:"
+        },
+        {
+          "path": "packages/client/ui-attachment/src/MessageImage.tsx",
+          "line": 8,
+          "match": "export",
+          "text": "export type { MessageImageLabels } from '@deepseek-ai/dsh-client-ui-conversation/client'"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "GPUI production scan",
+          "message_image_matches": {
+            "count": 0,
+            "files": []
+          }
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 782,
+          "match": "parse_transcript",
+          "text": "fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {"
+        },
+        {
+          "path": "browser image scan",
+          "image_matches": 0
+        }
+      ],
+      "residual_gap": "Because composer/file attachment intake is absent and transcript projection ignores attachment parts in browser, user/message image/file rendering, preview, retry, and historical image behavior are also missing or unproven.",
+      "owner_note": ""
+    },
+    {
+      "id": "FEAT-SEARCH",
+      "surface": "sidebar/session/workspace search",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 4,
+          "match": "search",
+          "text": "* workspace), search, the grouped tree or flat list, and the workspace"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 2718,
+          "match": "workspace_search_cancel",
+          "text": "workspace_search_cancel: Option<api::CancelToken>,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7817,
+          "match": "sessions.search",
+          "text": "sessions.search_result_limit,"
+        },
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/browser_state.rs",
+          "line": 147,
+          "match": "outside_click",
+          "text": "pub fn outside_click(&mut self, wide: bool) -> ChromeEffects {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1456,
+          "match": "sidebar:session.search",
+          "text": "<div class=\"wbb-sectionHeader\"><span class=\"wbb-sectionLabel\">{move || copy_value(&locale.get(), \"sidebar:workspaces\")}</span><div class=\"wbb-searchSlot\"><button type=\"button\" class=\"wbb-iconButton\" aria-label=move || copy_value(&locale.get"
+        },
+        {
+          "path": "browser behavior probe",
+          "note": "button rendered, but no activated search input/state in production browser_app"
+        }
+      ],
+      "residual_gap": "GPUI now wires cancellable session search and browser-state search chrome. Browser renders the search icon but does not implement the interactive search surface. Overall lane blocker “workspace/session rows absent” is fixed only for GPUI; web remains partial.",
+      "owner_note": "",
+      "fixed_scope": "GPUI search wiring static verification"
+    },
+    {
+      "id": "FEAT-PLUGIN-MANAGER",
+      "surface": "plugin manager/settings detail",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+          "line": 46,
+          "match": "export",
+          "text": "export type PluginManagerPageProps ="
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": null,
+          "match": "render_plugin_manager",
+          "evidence_kind": "negative_probe",
+          "note": "needle intentionally absent; null line is the evidence"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+          "line": 118,
+          "match": "pub",
+          "text": "pub struct PluginManagerSurface {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1451,
+          "match": "sidebar:panels.plugins",
+          "text": "<div class=\"sb-panelEntry sb-panelEntryWide\"><button type=\"button\" class=\"sb-panelRow\" aria-label=move || copy_value(&locale.get(), \"sidebar:panels.plugins\")><span class=\"sb-panelGlyph\">{plugin_icon(16)}</span><span class=\"sb-panelTitle sb-"
+        },
+        {
+          "path": "browser behavior probe",
+          "plugin_manager_matches": 0
+        }
+      ],
+      "residual_gap": "GPUI has a plugin manager module/section, but browser sidebar plugins row is inert and there is no browser plugin manager UI. Exact plugin marketplace, install source, enable/disable, error, and settings detail fidelity is vm5/settings composition residual.",
+      "owner_note": "vm5-owned Settings implementation"
+    },
+    {
+      "id": "FEAT-MODELS-SETTINGS",
+      "surface": "models settings/providers/credentials",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+          "line": 41,
+          "match": "export",
+          "text": "export interface ModelsSectionInjected {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 278,
+          "match": "NativeModelsSection",
+          "text": "use models_settings::NativeModelsSection;"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/models_settings.rs",
+          "line": 2070,
+          "match": "pub",
+          "text": "pub(crate) struct NativeModelsSection {"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5856,
+          "match": "ensure_models_loaded",
+          "text": "fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1886,
+          "match": "session/modelCatalog",
+          "text": "if let Ok(value) = unary_call(\"session/modelCatalog\", json!({})).await {"
+        },
+        {
+          "path": "browser settings UI probe",
+          "models_settings_matches": 0
+        }
+      ],
+      "residual_gap": "GPUI uses the native Models section rather than the prior local hand approximation and loads provider/catalog state. Browser only uses model catalog for the composer picker and has no Models settings section. Exact provider card/footer/credential/onboarding behavior remains vm5-owned.",
+      "owner_note": "vm5-owned Settings implementation"
+    },
+    {
+      "id": "FEAT-AGENT-PRESETS",
+      "surface": "agent preset seat/settings",
+      "classification": "fixed",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+          "line": 29,
+          "match": "export",
+          "text": "export interface AgentPresetSeatInjected {"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 145,
+          "match": "conversation.hero.agentPreset",
+          "text": "{renderSlot('conversation.hero.agentPreset', {})}"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 61,
+          "match": "AgentPresetSeatView",
+          "text": "AgentPresetCopy, AgentPresetSeatView, AgentPresetSectionView, SeatActions, SectionActions,"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12980,
+          "match": "self.agent_preset_seat.clone()",
+          "text": ".child(self.agent_preset_seat.clone())"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 3201,
+          "match": "start_creator_session",
+          "text": "this.start_creator_session(cx);"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1719,
+          "match": "ap-seat",
+          "text": "<span class=\"ap-menuAnchor\" data-menu-root><button type=\"button\" class=\"ap-seat\" aria-haspopup=\"menu\" aria-expanded=move || (state.active_menu.get() == Some(\"preset\")).to_string() title=move || state.selected_preset.get() on:click=move |_| "
+        },
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1723,
+          "match": "dsh-menuPreset",
+          "text": "<Show when=move || state.active_menu.get() == Some(\"preset\")><div class=\"dsh-workspace-menu dsh-menuPreset\" data-menu=\"preset\" role=\"menu\" on:keydown=menu_keydown>"
+        }
+      ],
+      "residual_gap": "Both production shells now expose an agent-preset seat/menu in the hero, and GPUI integrates creator flow/settings sections. Detailed config-form validation/error and exact slot ordering remain residual but the baseline missing-mode-seat item is fixed.",
+      "owner_note": "",
+      "fixed_scope": "static structural verification"
+    },
+    {
+      "id": "FEAT-REMOTE-PAIRING",
+      "surface": "remote connection pairing/QR/trust UI",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "oracle_refs": [
+        {
+          "path": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx",
+          "line": 16,
+          "match": "export",
+          "text": "export function RemoteConnectionSettings({ close, renderSlot, onLeave }: Props) {"
+        }
+      ],
+      "gpui_evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 42,
+          "match": "PairingDecision",
+          "text": "use dsh_client_remote_connection::units::u134a::{PairingDecision, PairingRequestsValue};"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 6,
+          "match": "qr",
+          "text": "mod qr;"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/qr.rs",
+          "line": 377,
+          "match": "pub",
+          "text": "pub(crate) fn encode_qr_modules(text: &str) -> Option<Vec<Vec<bool>>> {"
+        }
+      ],
+      "webui_evidence": [
+        {
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1825,
+          "match": "token=",
+          "text": ".strip_prefix(\"?token=\")"
+        }
+      ],
+      "residual_gap": "GPUI has remote pairing/QR/trust components wired into settings. Browser only handles token query bootstrap and lacks pairing management UI. Residual exact state machine/focus/error presentation is vm5-owned settings surface.",
+      "owner_note": "vm5-owned Settings implementation"
+    }
+  ],
+  "not_run": [
+    "cargo check/test/build (known compile pass on baseline; broad workspace builds forbidden on shared VM)",
+    "live GPUI/WASM runtime screenshots (evidence-only static inventory; no controlled target/runtime build retained)",
+    "real API streaming/memory rerun (preserve-invariant audit only)"
+  ],
+  "screenshot_policy": "Screenshots are omitted deliberately: no fresh runtime was launched and stale pre-wave17 screenshots would not be evidence for this baseline. Machine-readable source evidence is the deliverable."
+}

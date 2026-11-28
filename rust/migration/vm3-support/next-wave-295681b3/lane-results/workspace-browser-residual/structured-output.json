@@ -1,0 +1,21 @@
+{
+  "lane": "workspace-browser-residual",
+  "status": "completed-local-commit-validation-passed-residuals-documented",
+  "branch": "vm3rem18/workspace-browser-residual",
+  "head": "6e029d5c6f1f65c5fa87f119361ab535d9f78823",
+  "commits": [
+    "6e029d5c6f1f65c5fa87f119361ab535d9f78823 workspace: close browser row parity residuals"
+  ],
+  "validation": "PASS: rustfmt exit 0; CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace --lib exit 0; cargo check -p dsh-client-ui-workspace --tests exit 0; cargo check -p dsh-client-ui-workspace -p dsh-client-ui-sidebar -p dsh-client-ui-sidebar-files -p dsh-client-ui-sidebar-browser --lib exit 0; git diff --check exit 0. cargo test execution was attempted but exit 101 before lane tests because linking test artifacts required dependency rlibs and the shared VM ran out of disk; it was not retried after the critical-disk instruction. Runtime screenshots were not attempted because launching/building dsh-gpui would be a broad build on the shared VM.",
+  "defects": [
+    "True scrollIntoView reveal remains incomplete: reveal still acknowledges through a mouse-move/post-paint hook rather than scrolling the exact session row into view; grouped/nested rows are not direct ScrollHandle children.",
+    "Workspace context-menu trigger/menu remains absent. Oracle workspace rename/delete actions need shell integration/events or contextMenu.button factory wiring in main.rs, which this lane may not edit.",
+    "Access gating is crate-complete but shell-unwired; default WorkspaceAccessResolvers remains permissive until main.rs installs resource-aware probes.",
+    "Hover-card positioning/interaction is not exact primitive parity: fixed 252px right offset rather than private ExactHoverAnchored positioning, no copy-text/copy-feedback affordance, no touch/no-hover suppression, and card hit-hover grace depends on GPUI deferred hit behavior.",
+    "Slot/factory composition remains absent for sidebar.workspaces.session.row.action, sidebar.session.row.leading/trailing/hover, and contextMenu.button; rows expose canonical built-ins only.",
+    "Drag-and-drop remains custom mouse reorder: no HTML5 external session-copy payload/application-x-dsh-session, preview, effectAllowed, copy-vs-move drop effect, or external drop interoperability.",
+    "ARIA/tree accessibility roles, aria-expanded, screen-reader status text, document-wide focus restoration nuances, and complete focus-within semantics remain native GPUI approximations.",
+    "Shell ordering defect outside lane ownership: apps/dsh-gpui/src/main.rs SetOrderBy/SetSessionOrder handlers use persisted session_order_by_account rather than active_browser_session_orders/activeSessionOrders; main.rs was not edited."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-295681b3/lane-results/workspace-browser-residual/evidence.json plus cargo-check-owned-crates.log, cargo-check-ui-workspace.log, and cargo-check-ui-workspace-tests.log in the same directory. /tmp/dsh18-workspace-target was deleted; the pre-existing controlled shared runtime target was not deleted."
+}

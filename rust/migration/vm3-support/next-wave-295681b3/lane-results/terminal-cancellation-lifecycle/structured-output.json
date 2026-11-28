@@ -1,0 +1,14 @@
+{
+  "lane": "terminal-cancellation-lifecycle",
+  "status": "completed-with-validation-gap",
+  "branch": "vm3rem18/terminal-cancellation-lifecycle",
+  "head": "b3ef8bd1e7164b650d2b7840e38e0949af097fcd",
+  "commits": [
+    "b3ef8bd1e Fix terminal allocation cancellation cleanup"
+  ],
+  "validation": "PASS cargo test --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml -p dsh-api-terminal-controller --lib: 24 passed, 0 failed, including post-spawn cancellation, failed allocation close retry, failed owner disposal retry, agent release-after-retry, and pending close tests. PASS cargo fmt for dsh-api-terminal-controller, rustfmt for rust/apps/web/src/terminal.rs, and git diff --check. dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close was attempted but not completed: first dependency build hit No space left on device; reduced-debug retry was killed when shared disk reached 137 MiB free. No endpoint assertion failure observed. rust/target was deleted afterward; final evidence JSON parses.",
+  "defects": [
+    "Validation gap: API endpoint smoke for shells/create/list/attach/input/output/close remains unrun because the shared VM could not hold the dsh-app-web dependency build; rust/apps/web/src/terminal.rs has rustfmt/diff-check validation but no fresh typecheck/test build in this lane."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-295681b3/lane-results/terminal-cancellation-lifecycle/evidence.json"
+}

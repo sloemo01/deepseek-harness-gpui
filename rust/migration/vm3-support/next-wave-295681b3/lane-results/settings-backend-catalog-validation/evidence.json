@@ -1,0 +1,141 @@
+{
+  "lane": "settings-backend-catalog-validation",
+  "generatedAt": "2026-11-28T18:05:30Z",
+  "catalog": {
+    "path": "rust/apps/web/src/settings_catalog.json",
+    "sha256": "dcebb374a40f66c8d9491d014943a979ca57f8e580937a2bdebde192bdb2b0bb",
+    "bytes": 90487,
+    "namespaceCount": 30,
+    "namespaces": [
+      "action-cards",
+      "agent-default-model",
+      "agent-loop",
+      "agent-preset-registry",
+      "connection",
+      "llm-deepseek",
+      "llm-deepseek-account",
+      "llm-pi-ai",
+      "locale",
+      "mcp-manager",
+      "permission",
+      "product-analytics",
+      "session-log-deepseek",
+      "shortcuts",
+      "subagent",
+      "subagent-model-selection-settings",
+      "ui-account-notifications",
+      "ui-chat",
+      "ui-context-menu",
+      "ui-conversation",
+      "ui-settings",
+      "ui-settings-account",
+      "ui-settings-general",
+      "ui-settings-models",
+      "ui-sidebar-documentpreview",
+      "ui-theme",
+      "ui-workspace",
+      "web",
+      "web-deepseek-api",
+      "web-search-deepseek"
+    ],
+    "matchesFreshOracleExtraction": true,
+    "format": "Schemastery {uid,refs} volatileForm envelopes plus oracle projected defaultValue and volatileAccess metadata",
+    "chatUiContract": {
+      "ui-chat": {
+        "collapseTiming": "completion",
+        "foldedReplies": "all",
+        "performanceUsage": "detailed",
+        "linkOpening": "sidebar"
+      },
+      "ui-conversation": {
+        "busyEnter": "queue",
+        "maxConcurrentFileUploads": 2
+      },
+      "ui-theme": {
+        "preference": "system",
+        "fontSize": 14,
+        "codeFontSize": 11,
+        "terminalFontSize": 13,
+        "textFontFamily": "",
+        "codeFontFamily": "",
+        "terminalFontFamily": ""
+      },
+      "shortcuts": {
+        "stopSequenceMs": 500
+      },
+      "agent-default-model": {
+        "provider": "deepseek-official",
+        "model": "deepseek-flash"
+      },
+      "enumValues": {
+        "ui-chat.transcriptView": [
+          "compact",
+          "standard",
+          "detailed",
+          "verbose",
+          "normal",
+          "expanded"
+        ],
+        "ui-chat.collapseTiming": [
+          "completion",
+          "next-input"
+        ],
+        "ui-chat.foldedReplies": [
+          "all",
+          "final"
+        ],
+        "ui-chat.performanceUsage": [
+          "compact",
+          "detailed"
+        ],
+        "ui-chat.linkOpening": [
+          "sidebar",
+          "new-tab"
+        ],
+        "ui-conversation.busyEnter": [
+          "queue",
+          "steer"
+        ],
+        "ui-theme.preference": [
+          "light",
+          "dark",
+          "system"
+        ]
+      }
+    }
+  },
+  "backendContracts": {
+    "describe": "returns writable:true, hasDocument:true, sorted namespaces; each row exposes ns, autoGenerate, exact schema envelope, effective value, composition base, sparse user when present, applies:live, redacted secrets metadata, revision",
+    "update": "sparse recursive merge into user layer; rejects unknown/nonvolatile paths, type/range/enum-invalid effective values, and stale expectedRevision with settings/conflict; persists and emits settings/document-updated",
+    "replace": "oracle semantics mergeLayers(base,input), preserving inherited values explicitly in the stored user layer",
+    "mutate": "ordered set/unset path ops; creates missing objects; supports empty root path; numeric array paths; unsetting non-array fields materializes inherited base values while array unset removes elements; object-form values such as llm-pi-ai.providers.<name> validate as complete provider objects",
+    "persistence": "settings.json stores catalog namespaces with refreshed base, sparse user, revision; wave17 effective value migrates to sparse_user_diff(value,base); unknown obsolete namespaces such as llm are dropped"
+  },
+  "validation": [
+    {
+      "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh-settings-check-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib",
+      "result": "PASS (0 errors; pre-existing warnings only); temporary target deleted",
+      "log": "/tmp/dsh-settings-check-final.log"
+    },
+    {
+      "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh-settings-test-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib settings_catalog_tests",
+      "result": "BLOCKED by pre-existing lib-test compile drift outside settings tests: missing AgentCompositionRequest/AgentHostFacade imports, stale CarrierUnaryResult pattern, stale session_prompt arity; no settings_catalog_tests errors were emitted before compilation stopped",
+      "log": "/tmp/dsh-settings-test2.log"
+    },
+    {
+      "command": "cd /Users/devin/repos/deepseek-harness && node --import tsx/esm extract-settings-catalog.oracle.mjs",
+      "result": "PASS; generated catalog byte-identical to embedded settings_catalog.json"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/apps/web/src/backend.rs",
+      "result": "PASS"
+    }
+  ],
+  "uiIntegrationContracts": [
+    "Visual Settings UI must consume settings/describe rows rather than hardcode defaults; user may be absent until first write and must not be treated as effective value.",
+    "Chat UI reads effective value for ui-chat/ui-conversation/ui-theme/shortcuts; base and user are layering metadata for editors only.",
+    "After writes UI must use the returned redacted namespace row or redescribe on settings/document-updated(ns,revision); stale writes surface settings/conflict details {ns,expected,actual}.",
+    "No backend residual visual mismatch is known; right-sidebar rendering/copy remains vm5-owned."
+  ],
+  "screenshots": "not applicable: backend/catalog-only lane; no visual surface changed"
+}

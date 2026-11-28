@@ -1,0 +1,670 @@
+{
+  "shellBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+  "hostBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+  "instanceDir": "/tmp/dsh-memory-live-probe-instance",
+  "samples": [
+    {
+      "elapsedMs": 49,
+      "totalRssKib": 320,
+      "processCount": 1,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 320,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 1160,
+      "totalRssKib": 84736,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 67632,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 17104,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 2399,
+      "totalRssKib": 134400,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 86272,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 47680,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17139,
+          "ppid": 16803,
+          "rssKib": 448,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 3654,
+      "totalRssKib": 208848,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105664,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59584,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 4908,
+      "totalRssKib": 209232,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105872,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59760,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 6155,
+      "totalRssKib": 209248,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105888,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59760,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 7636,
+      "totalRssKib": 209200,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105888,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59712,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 8982,
+      "totalRssKib": 209168,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105856,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59712,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 10072,
+      "totalRssKib": 209168,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105856,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59712,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 11193,
+      "totalRssKib": 209168,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105856,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59712,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 12453,
+      "totalRssKib": 209216,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105904,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59712,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 13567,
+      "totalRssKib": 209200,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105904,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 14954,
+      "totalRssKib": 209200,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105904,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 16012,
+      "totalRssKib": 209216,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105920,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 43600,
+          "command": "node"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 17833,
+      "totalRssKib": 165648,
+      "processCount": 3,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105952,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        },
+        {
+          "pid": 17207,
+          "ppid": 16803,
+          "rssKib": 0,
+          "command": "(node)"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 18928,
+      "totalRssKib": 165648,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105952,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 20067,
+      "totalRssKib": 165664,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105968,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 21315,
+      "totalRssKib": 165664,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105968,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 22473,
+      "totalRssKib": 165664,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105968,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 23595,
+      "totalRssKib": 165680,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105984,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 24677,
+      "totalRssKib": 165632,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105936,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 25852,
+      "totalRssKib": 165632,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105936,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 27070,
+      "totalRssKib": 165632,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 105936,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 28327,
+      "totalRssKib": 165840,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106144,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 29427,
+      "totalRssKib": 165840,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106144,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 30747,
+      "totalRssKib": 165856,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106160,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 32063,
+      "totalRssKib": 165856,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106160,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 33169,
+      "totalRssKib": 165888,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106192,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59696,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 34334,
+      "totalRssKib": 166048,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106208,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59840,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 35546,
+      "totalRssKib": 166048,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106208,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59840,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    },
+    {
+      "elapsedMs": 37040,
+      "totalRssKib": 166048,
+      "processCount": 2,
+      "processes": [
+        {
+          "pid": 16785,
+          "ppid": 16768,
+          "rssKib": 106208,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui"
+        },
+        {
+          "pid": 16803,
+          "ppid": 16785,
+          "rssKib": 59840,
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh"
+        }
+      ]
+    }
+  ],
+  "finalObservedProcesses": [],
+  "stderrPath": "/tmp/dsh-memory-live-probe-instance/shell.stderr"
+}

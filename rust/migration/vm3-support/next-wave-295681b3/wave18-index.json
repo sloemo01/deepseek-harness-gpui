@@ -1,0 +1,311 @@
+{
+  "generated_at": "2026-11-28T18:09:30.781153+00:00",
+  "workflow": "wfr-73b000d687df47ccbaeb4b1f9f0a1b2c",
+  "validation_branch_before_central79": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head_before_central79": "ec3c2e7fb",
+  "compile_before_central79": "pass: cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+  "lanes": {
+    "composer-input-machine-residual": {
+      "lane": "composer-input-machine-residual",
+      "status": "implemented-validated-compile-pass",
+      "branch": "vm3rem18/composer-input-machine-residual",
+      "head": "90287475ca69ad0274ed9cdf6b43f720f29ad7c8",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src/composer_view.rs && git diff --check",
+          "result": "pass",
+          "notes": "run after the final compile fixes and before amend"
+        },
+        {
+          "command": "rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh-stop-sequence-test && /tmp/dsh-stop-sequence-test",
+          "result": "pass",
+          "details": "3 passed, 0 failed: requires_two_independent_presses_inside_interval; expires_first_press_and_rereads_interval; does_not_combine_across_target_identity_changes",
+          "cleanup": "temporary test binary deleted"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo check -p dsh-ui-prelude",
+          "result": "pass",
+          "duration": "3m 58s",
+          "notes": "validated the modified ComposerInput crate; only future-incompatibility dependency notes"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo check -p dsh-gpui",
+          "result": "initially failed, then pass after lane fixes",
+          "initial_errors": [
+            "E0308 at main.rs:428: projections.get(\"plan\") returns Option<Value>, not Option<&Value>",
+            "E0515 at main.rs:465: chained queue projection extraction borrowed an owned inbox value"
+          ],
+          "final_result": "pass",
+          "final_duration": "3.50s incremental after dependency compilation",
+          "warnings": "70 warnings emitted, all in pre-existing/central code or nonfatal dead-code/style categories; no lane errors remain"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo test -p dsh-gpui --bin dsh-gpui composer_ --no-fail-fast",
+          "result": "terminated before test execution",
+          "reason": "the test profile started recompiling the full dependency graph as object code on the shared disk-constrained VM; it was intentionally stopped rather than risking disk exhaustion",
+          "consequence": "the newly added pure main.rs tests were neither executed nor type-checked under cfg(test)"
+        },
+        {
+          "command": "rm -rf /Users/devin/dsh18-lane-target && test ! -e /Users/devin/dsh18-lane-target",
+          "result": "pass",
+          "notes": "external target directory deleted immediately after validation as required"
+        },
+        {
+          "command": "git status --short --untracked-files=no",
+          "result": "clean"
+        }
+      ],
+      "residual_defects": [
+        "prompt/cancel/upload denial booleans remain defaults in the native shell because the production HarnessShell does not yet expose the oracle useAccess/session resource contract; experimental liveshare access policy code exists but is not wired into this shell",
+        "attachment intake state, draft attachment ids, upload status gating, paste/file-picker routing, image-limit prechecks, and attachment serialization remain unimplemented in main.rs; begin_text_submission still sends attachments: Vec::new()",
+        "slash-command claims/adjudication, command-menu-open state, command hints, command settlement, and plugin-owned composer blocks are not integrated; without inputTriggers the oracle treats a slash line as an ordinary message, but native has no per-session trigger pipeline or blocked-composer store",
+        "the native shell still collapses visible submit-machine state to Plain/Sending through composer_submitting rather than owning the full per-session SubmitMachine lifecycle and retained per-session input state",
+        "stop-shortcut pendingInteractions suppression is not wired because HarnessShell does not consume ui-session PendingInteractionDomain state; running/removed/non-continuable-subagent suppression is present and was validated indirectly by inspection",
+        "queue steering failure is surfaced through runtime.error rather than the oracle InputHub shell.notify error channel because the native composer notice/toast channel is absent",
+        "workspace-trigger owner placeholder/keyboard behavior and plugin composer-block reason placeholders are not implemented; plan/steer/default/unavailable/hero precedence is implemented only for states currently represented",
+        "focus restoration and selection reveal are compile-validated and unit-covered only for pure viewport arithmetic; no live GPUI focus/scroll screenshot or runtime recording validates platform behavior",
+        "new pure tests in main.rs were neither executed nor type-checked under cfg(test) because cargo check does not enable test code and cargo test required a full test-profile dependency rebuild on the constrained shared VM"
+      ]
+    },
+    "memory-live-hardening-391": {
+      "lane": "memory-live-hardening-391",
+      "branch": "vm3rem18/memory-live-hardening-391",
+      "head": "ed70a016d0a6220bfd35d1ccee1295d667ce77c4",
+      "residualDefects": [
+        "Post-patch whole-app RSS/release measurement remains unproven because shared-VM disk policy stopped the targeted host build; baseline debug shell+host alone settles around 162 MiB ps RSS after the transient Node worker exits, so <150 MiB is still not demonstrated on this debug baseline.",
+        "The 150 MiB product budget is documented for release builds; no release binaries exist on this VM, so release compliance remains unknown.",
+        "crates/api/gateway/src/units/u001/host_events.rs still uses per-client tokio mpsc unbounded queues. The downstream websocket outbox is byte-accounted, but while its writer acknowledgement/backpressure is stalled a fast event producer can accumulate in the broker queue. A correct fix needs explicit overload semantics rather than silent event loss and was not implemented in this lane.",
+        "activation log retention is now bounded per activation (256 entries, 4096 chars/message, 65536 chars total), but there is no global byte budget across many simultaneous legacy activations.",
+        "interactive light-use RSS and multi-hour idle growth remain unmeasured; evidence is boot/quiescent plus focused source/unit validation."
+      ]
+    },
+    "no-missing-ui-inventory-391": {
+      "lane": "no-missing-ui-inventory-391",
+      "status": "complete-evidence-only-no-production-changes",
+      "branch": "vm3rem18/no-missing-ui-inventory-391",
+      "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+      "validation": "PASS: python3 -m json.tool no-missing-ui-inventory.json; custom reference validator (342 line-bearing refs, 0 unannotated nulls, 0 bad file paths); git rev-parse HEAD = 295681b304d7a26c98ad675610fe9ecbbc4b4c73 and in-worktree git status empty; rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs in /tmp/dsh18-stopcheck-target => 3 passed/0 failed in 0.03s; temporary target deleted. No cargo/pnpm builds or live runtime screenshots were run due the explicit shared-VM/broad-build constraint.",
+      "defects": [
+        "CTRL-STOP-SQUARE-BUTTON [central-owned/major]: Baseline fixed the oracle 16px/10px/r3 square and primary/independent stop rendering in GPUI; WASM also has the square. Neither target consumes session/cancel access to omit/disable Stop exactly, and browser stop/cancel remains explicitly central-owned.",
+        "CTRL-DOUBLE-ESCAPE [central-owned/major]: GPUI now has a mechanically ported generation/session/turn/region-invalidated double-Escape state machine and fixed 500ms default. Residuals: Host-configured stopSequenceMs is not exposed to main; no DOM-target/defaultPrevented/pending-human-input chain exists; production WASM has no double-Escape path.",
+        "CTRL-ATTACHMENTS [still-missing/major]: Oracle supports picker/paste/drop, file/image chips, upload progress, retry/remove, image limits, upload-held send, and localized failures. GPUI plus button is inert and its attachment state is fixed empty; production WASM browser_app has no attachment UI despite an orphaned ui-leptos implementation.",
+        "CTRL-COMMANDS-SLASH [still-missing/major]: The plus control is rendered in both targets, but there is no oracle command-list popover, slash adjudication/claim chip, blocked-command face, lexicon completion, or command keyboard workflow.",
+        "CTRL-QUEUE-STEER [still-missing/major]: Queue mode is only a submit-mode scalar. There is no visible queued-message dock, per-row edit/cancel/steer, accelerated empty-Enter whole-queue steering, next-turn inbox projection, or queue admission error UI in either production shell.",
+        "CTRL-INPUT-MACHINE [still-missing/major]: Both shells approximate the input lifecycle with a draft string plus sending/running booleans. Inert/adjudicating/submitting/sending phases, machine notices, restoration, history browsing, references/quotes/chips, upload gates, and prompt-error toast identity/repetition are incomplete.",
+        "CTRL-COMPOSER-ACCESS-MODEL [still-missing/major]: WASM has permission/model/preset menus, although not slot-composed. GPUI production composer row still contains only plus/stop/send; permission, model, plan, left/right extension slots, and locked-model semantics are absent. Agent preset appears in the hero row but is not the oracle input.mode slot family.",
+        "CTRL-PLAN-GOAL-BLOCKS [still-missing/major]: Plan-mode placeholder/chip, active-goal command hint, conversation-block reason with live model seat, and per-command hint localization remain missing from production render trees.",
+        "CTRL-ENTER-BEHAVIOR-ROW [vm5-owned/major]: The converted EnterBehaviorRow exists but is not mounted in GPUI General settings; behavior is read for submit policy only. Browser production has no Settings modal/row at all.",
+        "TRX-TOOL-STATES [central-owned/major]: GPUI has typed running/preparing/success/error/stopped tool row models and renderers in the central transcript. Production WASM drops every event except user/message and assistant/message, so tool calls/results are invisible there. Any residual browser/tool-card fidelity is central-owned typed transcript work.",
+        "TRX-TURN-STATUS-ELAPSED [central-owned/major]: GPUI now projects stopped/failed/worked/took rows and detailed usage through typed turn tails. WASM only prints a compact input/output/total/completed seconds line on assistant messages and lacks the full action/usage disclosure and exact oracle turn-process grouping.",
+        "TRX-STATS-PILLS [central-owned/major]: GPUI now mounts activity/usage pills driven by session projections or row-derived fallback. WASM keeps an empty .ibactivity/.dsh-displayContents seat and only prints per-message totals, so browser turn-usage presentation remains incomplete and central-owned.",
+        "TRX-RUNNING-SHIMMER [still-missing/major]: WASM has a shimmer-like DOM/CSS treatment. GPUI still renders the raster whale plus plain label rather than exact TextShimmer/mask/APNG/reduced-motion semantics; prior animation fidelity defect remains.",
+        "TRX-TURN-NAVIGATOR [still-missing/major]: A converted virtualized turn navigator exists in a chat crate but has no production GPUI mount; WASM has no equivalent rail/navigation rows or focus/keyboard semantics.",
+        "TRX-MESSAGE-ACTIONS [still-missing/major]: GPUI turn tails now include copy/branch/usage toggles, but oracle icon-action details and message feedback dialog/actions are incomplete. WASM transcript rows have no copy, branch, feedback, or request-inspection controls.",
+        "TRX-COMPACTION [central-owned/major]: GPUI has typed compaction rows, cancellation, identity invalidation, and summary opening. WASM event projection ignores compaction entirely.",
+        "TRX-WORKFLOW-APPROVALS [central-owned/major]: GPUI mounts central workflow panels beside transcript rows; the WASM production monolith bypasses the slot composition and has no approval, plan-review, user-question, or interaction cards.",
+        "SHELL-HERO-FISH-ANIMATION [still-missing/major]: Both targets show the fish/brand mark, but neither reproduces the oracle hover hitbox, SMIL path morph swim animation, or reduced-motion gate.",
+        "SHELL-WORKSPACE-HOVER-MARQUEE [still-missing/major]: Session/workspace hover cards, long-title marquee, exact reveal/scrollIntoView behavior, full keyboard modality/focus restoration, and ARIA tree semantics remain incomplete in both targets.",
+        "SHELL-WORKSPACE-CONTEXT-TRIGGER [still-missing/major]: Session context menu now exists, but the workspace-row context-menu trigger/factory seat and oracle access/slot composition (leading/trailing/quick-action/hover-content) remain absent or hardcoded in GPUI; browser only has simple menus.",
+        "SHELL-DRAG-DROP [still-missing/major]: GPUI has a pending workspace-drag gesture, but HTML5 effect/preview/external-drop semantics and complete session/workspace drag behavior remain missing; browser has no equivalent.",
+        "SHELL-MORE-PLUGINS-PANELS [still-missing/major]: GPUI has sidebar entry customization/more-menu machinery and plugin/settings sections, but browser production renders inert plugins/automation/more rows and an empty settings area. Exact panel entries, badges, overflow ordering, focus restoration, and account launcher integration remain incomplete.",
+        "SET-GENERAL-ROWS [vm5-owned/major]: GPUI General settings are substantially integrated: language, appearance, fonts, transcript view/collapse, developer tools, shortcuts, link opening, performance, permission, action-cards/session-log, desktop channel/version. Missing composer-enter is separately itemized. Browser WebUI has no settings panel at all. Remaining exact control/focus/copy/validation defects are vm5-owned.",
+        "SET-RIGHT-SIDEBAR [vm5-owned/major]: GPUI mounts a terminal-capable right sidebar; browser production leaves .af-rightbarCol empty. Any right-sidebar visual/behavioral residuals belong to vm5.",
+        "SET-REMOTE-CONNECTION [vm5-owned/major]: GPUI now adds a remote-connection settings row/section when available. WebUI does not expose it. Detailed pairing/QR/trust interactions remain vm5/remote settings surface.",
+        "SET-SCHEMA-VALIDATION [vm5-owned/major]: Browser/client payloads are bounded and validated, but backend settings/mutate still does not enforce oracle schemastery type/enum/range constraints against the exposed schema; writes can be accepted that shipped controls would never produce.",
+        "POP-MENUS-TOOLTIPS [still-missing/major]: Both targets implement some menus/tooltips, but coverage is uneven: command menu absent, settings/preference menus are hand-composed, browser has menus but little/no tooltip system, outside-dismiss/Escape/focus-loop/typeahead/portal placement are incomplete relative to ui-primitives Menu/Tooltip.",
+        "POP-SHORTCUTS-EDITOR [vm5-owned/major]: The prior orphan defect is fixed in GPUI: the shortcut reference/editor is mounted through General settings and synchronized. Residual oracle capture retry/stale/failed semantics, fixed response.stop registry integration, and customizable stop interval remain incomplete. Browser has no editor.",
+        "TERM-RIGHT-SIDEBAR-TERMINAL [vm5-owned/major]: GPUI has shell discovery, tabs/roster, virtualized styled rows, cursor/focus, key input, reconnect, empty shell guide, and error rows. Browser production has no terminal. Detailed xterm parity, selection, scrollback semantics, resize, links, and exact tab layout remain vm5-owned.",
+        "FILES-WORKSPACE-FILES [still-missing/major]: GPUI integrates files navigator, operations, document preview, and open-in-app toast, but exact tree/file actions/drop/preview parity is not proven. Browser only has the directory picker; no workspace file tree or document preview surface.",
+        "XPLAT-PATHS [still-missing/correctness]: Cross-platform defects persist in source: GPUI replaces backslashes before Windows drive/UNC absolute recognition, and the workspace file URL normalization contains the literal no-op `.replace('%', \"%\")` instead of decodeURIComponent-equivalent behavior.",
+        "STATE-EMPTY [still-missing/major]: Some empty states exist (hero, terminal shell guide, empty model list), but oracle inert/no-workspace composer posture, empty editor guidance, sidebar empty states, plugin/panel empty states, and extension-owned empty slots are incomplete. Browser has only a few static empty labels.",
+        "STATE-LOADING [still-missing/major]: Loading/sending/running indications exist, but workspace/session/model/settings loading skeletons, exact minimum-visible timing, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated in both targets.",
+        "STATE-ERROR [still-missing/major]: Errors are visible in several places, but they are mostly plain text banners/rows. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, feature-specific retry/recovery actions, and localized structured failures remain incomplete.",
+        "STATE-OFFLINE-DISCONNECTED [vm5-owned/major]: GPUI settings trigger implements connecting/disconnected/recovered pills and reconnect action. Browser production emits a passive unavailable banner without reconnect, minimum-visible connecting hold, recovery fade, or host-release prompt. Residual shell exactness is vm5-owned.",
+        "ASSETS-FONTS [still-missing/visual]: Core fonts and brand/running assets are present, but asset parity is not complete: onboarding webp/svg artwork files are not packaged as independent Rust assets, icon rendering is locally hand-assembled in browser_app, hero/running motion semantics differ, and no mechanical asset-by-asset runtime verification exists.",
+        "HOST-WELCOME-WINDOW [vm4-owned/major]: Settings onboarding modal is mounted, but the separate pre-workspace native Welcome window and hidden initial-window lifecycle remain absent. This is general host composition owned by vm4, not a lane fix.",
+        "HOST-MENUS-TRAY-UPDATER [vm4-owned/major]: Windows tray/background notice, native/caption menus, cancellable quit confirmation, updater coordination, deep-link/single-instance completeness, packaging/signing behavior, and platform window chrome remain outside the UI feature layer and are vm4-owned host-composition gaps.",
+        "HOST-COMPOSITION-SLOTS [vm4-owned/major]: A native slot-composition kernel declares many oracle slots, but production WASM browser_app is a monolithic hand-composed Leptos tree that does not consume those slots or the ui-leptos composer. GPUI also hard-composes most features in main.rs. General host composition and slot mounting are vm4-owned; feature absences are separately itemized.",
+        "FEAT-VOICE-INPUT [still-missing/major]: Voice-input capture remains an experimental orphan: neither production GPUI nor browser_app mounts a composer microphone button/platform capture/transcription path.",
+        "FEAT-CONTEXT-METER [still-missing/major]: GPUI imports/render context-meter machinery and stats pills, but exact activity slot composition/expanded control-row behavior is unproven. Browser leaves the activity seat empty.",
+        "FEAT-MESSAGE-IMAGES [still-missing/major]: Because composer/file attachment intake is absent and transcript projection ignores attachment parts in browser, user/message image/file rendering, preview, retry, and historical image behavior are also missing or unproven.",
+        "FEAT-PLUGIN-MANAGER [vm5-owned/major]: GPUI has a plugin manager module/section, but browser sidebar plugins row is inert and there is no browser plugin manager UI. Exact plugin marketplace, install source, enable/disable, error, and settings detail fidelity is vm5/settings composition residual.",
+        "FEAT-MODELS-SETTINGS [vm5-owned/major]: GPUI uses the native Models section rather than the prior local hand approximation and loads provider/catalog state. Browser only uses model catalog for the composer picker and has no Models settings section. Exact provider card/footer/credential/onboarding behavior remains vm5-owned.",
+        "FEAT-REMOTE-PAIRING [vm5-owned/major]: GPUI has remote pairing/QR/trust components wired into settings. Browser only handles token query bootstrap and lacks pairing management UI. Residual exact state machine/focus/error presentation is vm5-owned settings surface."
+      ]
+    },
+    "runtime-live-acceptance-391": {
+      "lane": "runtime-live-acceptance-391",
+      "status": "completed-runtime-acceptance-failed-critical-defects",
+      "branch": "vm3rem18/runtime-live-acceptance-391",
+      "head": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+      "validation": "Targeted controlled build passed: CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo build -j2 -p dsh -p dsh-gpui -> Finished dev profile in 2m34s, exit 0, warnings only. Runtime launch reached backend Ready; live NVIDIA streaming, reasoning rows, StatsPills, settings roundtrip, terminal create/input/output/close, memory bounds, and connected/disconnected shell evidence were captured. Acceptance overall fails because stop/cancel and several transcript/panel behaviors are defective. Full matrix JSON is runtime-acceptance-matrix.json. Controlled external target was deleted; monitor peak target 6866 MB (failed full-debuginfo attempt), successful corrected target 4379 MB before deletion, minimum observed free disk 116 MB during build, post-delete free disk about 9.6 GB.",
+      "defects": [
+        "RTA-001 critical: running composer shows blue send/up arrow instead of oracle square Stop during real streaming (03/04 screenshots).",
+        "RTA-002 critical: double Escape sent 365 ms apart during generation did not cancel; streaming continued, no cancel event exists, turn ended completed after 13s.",
+        "RTA-003 major: transcript visibly renders fallback row 'Unknown surface event: system/message' during first turn.",
+        "RTA-004 major: clicking visible usage/stat pill area did not open TurnUsagePanel/details in either attempt.",
+        "RTA-005 major: turn 2 assistant 'OK' is proven complete in session log but no assistant row is visibly rendered/auto-scrolled; 1s and 5s screenshots are byte-identical while stats update.",
+        "RTA-006 major/static-runtime gap: no tool events occurred; desktop composition passes Arc::new(ToolRegistry::new()) with no evidence of shell/file tool registration, so oracle tool/process rows appear unavailable.",
+        "RTA-007 minor/unproven product defect: Cmd+shift+F did not open workspace files panel in runtime evidence; sidebar More/menu and tooltip evidence remained unproven due uncertain GUI-automation coordinates."
+      ]
+    },
+    "settings-backend-catalog-validation": {
+      "lane": "settings-backend-catalog-validation",
+      "validation": [
+        {
+          "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh-settings-check-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib",
+          "result": "PASS (0 errors; pre-existing warnings only); temporary target deleted",
+          "log": "/tmp/dsh-settings-check-final.log"
+        },
+        {
+          "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh-settings-test-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib settings_catalog_tests",
+          "result": "BLOCKED by pre-existing lib-test compile drift outside settings tests: missing AgentCompositionRequest/AgentHostFacade imports, stale CarrierUnaryResult pattern, stale session_prompt arity; no settings_catalog_tests errors were emitted before compilation stopped",
+          "log": "/tmp/dsh-settings-test2.log"
+        },
+        {
+          "command": "cd /Users/devin/repos/deepseek-harness && node --import tsx/esm extract-settings-catalog.oracle.mjs",
+          "result": "PASS; generated catalog byte-identical to embedded settings_catalog.json"
+        },
+        {
+          "command": "rustfmt --edition 2024 rust/apps/web/src/backend.rs",
+          "result": "PASS"
+        }
+      ]
+    },
+    "terminal-cancellation-lifecycle": {
+      "lane": "terminal-cancellation-lifecycle",
+      "status": "completed-with-validation-gap",
+      "branch": "vm3rem18/terminal-cancellation-lifecycle",
+      "head": "b3ef8bd1e7164b650d2b7840e38e0949af097fcd",
+      "validation": [
+        {
+          "command": "cargo test --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml -p dsh-api-terminal-controller --lib",
+          "result": "PASS: 24 passed, 0 failed; includes post_spawn_cancellation_terminates_committed_process_before_rejecting, failed_allocation_remains_published_until_close_retries_cleanup, failed_allocation_survives_failed_session_disposal_for_retry, failed_agent_allocation_releases_launch_resources_after_retry, and close_waits_for_pending_user_create_and_closes_the_result"
+        },
+        {
+          "command": "cargo fmt --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml --package dsh-api-terminal-controller && git diff --check",
+          "result": "PASS"
+        },
+        {
+          "command": "rustfmt --edition 2024 rust/apps/web/src/terminal.rs && git diff --check",
+          "result": "PASS"
+        },
+        {
+          "command": "cargo test --manifest-path /Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/Cargo.toml -p dsh-app-web terminal_dispatcher_supports_shells_create_attach_input_and_close -- --nocapture",
+          "result": "NOT COMPLETED: first attempt failed while compiling the dependency graph with No space left on device; after cleanup, a reduced-debug retry was terminated when shared disk fell to 137 MiB free. No test assertion failure was observed."
+        },
+        {
+          "command": "disk cleanup verification",
+          "result": "rust/target deleted after validation; df showed 6.0 GiB free afterward"
+        }
+      ],
+      "residualDefects": [
+        "dsh-app-web endpoint smoke for shells/create/list/attach/input/output/close remains unvalidated in this lane because the shared VM cannot hold the dependency build; rust/apps/web/src/terminal.rs therefore has rustfmt/diff-check validation but not a fresh typecheck/test build."
+      ]
+    },
+    "transcript-tool-residual-391": {
+      "lane": "transcript-tool-residual-391",
+      "branch": "vm3rem18/transcript-tool-residual-391",
+      "head": "0fe24b3b9f9cdfc153b6110946355207770b0ee9",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 --check <five modified Rust files>",
+          "result": "PASS (rustfmt-targeted-ok)"
+        },
+        {
+          "command": "git diff --check",
+          "result": "PASS (no whitespace errors)"
+        },
+        {
+          "command": "cd rust && cargo metadata --format-version 1 --no-deps >/tmp/dsh18-metadata.json",
+          "result": "PASS (metadata-ok), confirms new ui-tool -> ui-primitives manifest edge resolves"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-transcript-target CARGO_BUILD_JOBS=2 RUSTFLAGS=\"-C debuginfo=0\" cargo check -p dsh-client-ui-chat -p dsh-client-ui-tool",
+          "result": "FAILED environmentally before crate checking: rustc/cargo could not write fontdb/naga metadata because the shared VM disk filled (No space left on device, os error 28). Target directory was deleted immediately."
+        },
+        {
+          "command": "CARGO_BUILD_JOBS=2 RUSTFLAGS=\"-C debuginfo=0\" cargo check -p dsh-client-ui-chat -p dsh-client-ui-tool",
+          "result": "INTENTIONALLY STOPPED after orchestrator disk-critical instruction; no broad build completed. Lane rust/target and external target were deleted. Disk after cleanup approximately 5.5GiB free."
+        }
+      ],
+      "residualDefects": [
+        "No completed cargo check/test signal for the edited crates because the shared VM ran out of disk; compile validation must be rerun by parent/CI.",
+        "Reasoning and tool disclosure closed-state hover replacement of the activity icon by chevron-down is still not mechanically reproduced; GPUI retained styling has no descendant/group-hover selector in this pure render path. Open chevron-up and closed activity glyph are correct.",
+        "Reasoning settled-preview policy remains fixed to Standard behavior in the active transcript adapter because transcriptView policy plumbing is owned by main/settings composition and main.rs was not editable in this lane; Compact mode policy is not honored in this row path.",
+        "Process group body cap remains fixed at 400px rather than min(400px, 50vh); no scroll-edge fade masks or live 150ms title stabilization are wired in the active browser transcript path, although exact constants/helpers exist in u116b/process_group.rs.",
+        "Tool row disclosure chrome remains a simplified always-visible activity/open glyph rather than exact hover overlay chevron; row element identity is still derived from tool/title rather than stable call_id, and link/file-target summaries do not shimmer as one unified oracle TextShimmer span.",
+        "Ask-user rows still cannot represent queued-but-unadmitted inbox replies because BrowserTranscriptSnapshot does not carry that input; the pure model supports queued replies when inputs are supplied.",
+        "Assistant streaming Markdown is rendered through the settled primitive path rather than a persistent StreamingMarkdownRenderer keyed by message identity; settled typography/raw HTML/code geometry is improved, but streaming frozen-block identity is still residual.",
+        "Assistant file mentions/path image resolution and text-interaction source identity are not fully supplied by the active transcript adapter.",
+        "Compaction/progress rows still use simplified native chrome for progress and lack exact hover substitution of context icon with open chevron; core labels/count/action/failure semantics are present.",
+        "No dedicated Rust unit tests were added for the new integration because crate compilation could not be completed within disk constraints."
+      ]
+    },
+    "workspace-browser-residual": {
+      "lane": "workspace-browser-residual",
+      "status": "committed-local-validation-passed-with-runtime-evidence-deferred",
+      "branch": "vm3rem18/workspace-browser-residual",
+      "head": "6e029d5c6f1f65c5fa87f119361ab535d9f78823",
+      "validation": {
+        "commands": [
+          {
+            "command": "rustfmt --edition 2024 rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+            "result": "exit 0"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace -p dsh-client-ui-sidebar -p dsh-client-ui-sidebar-files -p dsh-client-ui-sidebar-browser --lib",
+            "result": "exit 0; owned crates typechecked; only pre-existing warnings in other crates/files",
+            "log": "cargo-check-owned-crates.log",
+            "note": "run before the final u165c-only hover/scrolling refinement; final u165c state was rechecked by the two commands below"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace --lib",
+            "result": "exit 0",
+            "log": "cargo-check-ui-workspace.log"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace --tests",
+            "result": "exit 0; test code typechecks",
+            "log": "cargo-check-ui-workspace-tests.log"
+          },
+          {
+            "command": "git diff --check",
+            "result": "exit 0 before commit"
+          }
+        ],
+        "notRun": [
+          {
+            "command": "cargo test -p dsh-client-ui-workspace --lib u165c",
+            "result": "attempted earlier but exit 101 before lane tests because linking test artifacts required dependency rlibs and the shared VM ran out of disk; not retried after the explicit critical-disk instruction. cargo check --tests passes."
+          },
+          {
+            "command": "runtime screenshot/recording",
+            "result": "not run; launching/building dsh-gpui would be a broad build on a critically full shared VM. No runtime visual claim is made."
+          }
+        ],
+        "externalTargetCleanup": "/tmp/dsh18-workspace-target was deleted after the first disk failure. /tmp/dsh18-runtime-live-acceptance-target pre-existed as a controlled shared runtime target and was not deleted; it was used only for narrow checks to avoid a fresh multi-GB dependency build."
+      },
+      "residualDefects": [
+        "True scrollIntoView reveal remains incomplete: reveal still acknowledges through a mouse-move/post-paint hook rather than scrolling the exact session row into view. The list is now scrollable, but grouped/nested rows are not direct ScrollHandle children, so exact block:nearest behavior needs a structural list/scroll implementation.",
+        "Workspace context-menu trigger/menu is still absent. The oracle target requires workspaceId/path/displayTitle and workspace rename/delete menu actions; adding new WorkspaceBrowserEvent variants or dialogs would require shell integration in main.rs, which this lane is forbidden to edit. Shell contract: publish workspace context-menu target/factory or events plus workspace rename/delete action handling.",
+        "Access gating is crate-complete but shell-unwired. The default resolver remains permissive, so runtime behavior is unchanged until main.rs installs resource-aware useSessionAccess/useWorkspaceAccess probes through set_access_resolvers.",
+        "Hover-card positioning and interaction are not exact primitive parity: the card uses a fixed 252px right offset rather than the private ExactHoverAnchored compact positioning logic, lacks copy-text/copy-feedback affordance, does not model touch/no-hover suppression, and card hit-hover grace depends on GPUI deferred hit behavior.",
+        "Slot/factory composition remains absent for sidebar.workspaces.session.row.action, sidebar.session.row.leading/trailing/hover and contextMenu.button; rows expose canonical built-ins only.",
+        "Drag-and-drop remains a custom mouse reorder approximation. HTML5 external session-copy drag semantics, application/x-dsh-session payload, drag preview, effectAllowed copyMove/copy/move, copy-vs-move drop effect, and external drop interoperability are not implemented.",
+        "ARIA/tree accessibility roles, aria-expanded, screen-reader status text, document-wide focus restoration nuances, and complete focus-within semantics remain approximations in native GPUI.",
+        "Shell ordering defect outside this lane: apps/dsh-gpui/src/main.rs SetOrderBy/SetSessionOrder handlers use persisted session_order_by_account as initial orders instead of active_browser_session_orders; unused helpers nearby already compute the oracle activeSessionOrders value. main.rs was not edited per lane restriction."
+      ]
+    }
+  },
+  "runtime_critical_defects_on_pre_wave18_baseline": [
+    "RTA-001 running composer showed send/up arrow instead of square Stop",
+    "RTA-002 double Escape did not cancel",
+    "RTA-003 Unknown surface event system/message visible",
+    "RTA-004 usage details did not open",
+    "RTA-005 second assistant response not visibly rendered",
+    "RTA-006 empty ToolRegistry meant no tool events",
+    "RTA-007 workspace files shortcut unproven"
+  ],
+  "note": "Runtime acceptance ran on pre-wave18-integration baseline 295681b30; composer/memory/terminal/transcript/workspace/settings branches were integrated afterward and require fresh runtime validation against central 79f9f666 merge."
+}

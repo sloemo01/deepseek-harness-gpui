@@ -1,0 +1,22 @@
+{
+  "lane": "transcript-tool-residual-391",
+  "status": "completed_with_environmental_validation_gap",
+  "branch": "vm3rem18/transcript-tool-residual-391",
+  "head": "0fe24b3b9f9cdfc153b6110946355207770b0ee9",
+  "commits": [
+    "0fe24b3b9 Fix transcript and tool residual presentation"
+  ],
+  "validation": "PASS: git diff --check. PASS: rustfmt --edition 2024 --check on all five modified Rust source files. PASS: cargo metadata --format-version 1 --no-deps, resolving the new dsh-client-ui-tool -> dsh-client-ui-primitives edge. FAIL/BLOCKED environmentally: cargo check -p dsh-client-ui-chat -p dsh-client-ui-tool with CARGO_BUILD_JOBS=2 and RUSTFLAGS=-C debuginfo=0 did not reach crate checking because the shared VM filled while writing fontdb/naga metadata (No space left on device, os error 28); second attempt was stopped under disk-critical instruction. All temporary target dirs were removed. Machine evidence JSON validated with python3 -m json.tool.",
+  "defects": [
+    "No completed cargo check/test signal for edited crates because shared-VM disk exhaustion prevented dependency checking; parent/CI must rerun cargo check and focused tests.",
+    "Reasoning and tool disclosure closed-state hover replacement of activity icon by chevron-down is not mechanically reproduced in the pure GPUI render path; open chevron-up and closed activity glyph now match their static states.",
+    "Reasoning settled-preview policy remains fixed to Standard behavior in the active transcript adapter because transcriptView policy plumbing is owned by main/settings composition and main.rs could not be edited; Compact policy remains residual.",
+    "Process group body cap remains fixed at 400px rather than min(400px, 50vh); no scroll-edge fade masks or live 150ms title stabilization are wired in the active browser transcript path, although exact helpers exist in u116b/process_group.rs.",
+    "Tool row disclosure chrome remains simplified; row element identity is still derived from tool/title rather than stable call_id, and interactive link/file-target summaries do not shimmer as one unified oracle span.",
+    "Ask-user rows cannot represent queued-but-unadmitted inbox replies because BrowserTranscriptSnapshot lacks that input, although the pure ask model supports queued replies when supplied.",
+    "Assistant streaming Markdown is rendered through the settled primitive path rather than persistent StreamingMarkdownRenderer keyed by message identity; file mentions/path image resolution/text-interaction source are not fully supplied.",
+    "Compaction/progress rows retain simplified native chrome and no exact hover substitution of context icon by open chevron; core count/action/failure semantics are present.",
+    "No screenshot/recording could be produced because rebuilding/running the GPUI shell was blocked by disk constraints."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-295681b3/lane-results/transcript-tool-residual-391/evidence.json"
+}

@@ -1,0 +1,2 @@
+vmmap[25217]: vmmap cannot examine process 24128 (with name like '24128') because it no longer appears to be running.
+vmmap[25217]: [fatal] mach port for process 0 not valid

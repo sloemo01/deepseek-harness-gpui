@@ -1,0 +1,112 @@
+{
+  "files": [
+    "/Users/devin/dsh18-lane-memory-live-hardening-391/rust/crates/bundle/base/oracle/cordis.patch.yml",
+    "/Users/devin/dsh18-lane-memory-live-hardening-391/rust/crates/bundle/web-app/oracle/cordis.patch.yml"
+  ],
+  "uniqueExpressionCount": 25,
+  "occurrenceScan": "one-line !!js scalar forms in first-party base/web patch files; YAML double quotes decoded before exact comparison",
+  "recognizedCount": 25,
+  "missing": [],
+  "expressions": [
+    {
+      "expression": "!ctx.get('profileContext')",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "dshHomePath('sessions')",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "dshHomePath('storages')",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.env.DSH_PERMISSION_MODE ?? 'workspace-write'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.cwd()",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.platform === 'win32'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.platform !== 'win32'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.get('profileContext')?.name !== 'desktop'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.env.DSH_CLIENT_VERSION",
+      "recognition": "generic direct environment lookup"
+    },
+    {
+      "expression": "process.env.DSH_PRODUCT_ANALYTICS_OTLP_URL",
+      "recognition": "generic direct environment lookup"
+    },
+    {
+      "expression": "ctx.webStartup.host ?? '127.0.0.1'",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.webStartup.port ?? 3080",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.webStartup.tls",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.webStartup.publicUrl",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.webStartup.openBrowser",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.webStartup.trustedHosts",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "dshHomePath('office-kit', 'outputs')",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "process.env.DSH_PRIMARY_RUNTIME",
+      "recognition": "generic direct environment lookup"
+    },
+    {
+      "expression": "dshHomePath('dsh-runtimes', 'dsh-primary-runtime')",
+      "recognition": "exact literal"
+    },
+    {
+      "expression": "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'",
+      "recognition": "exact literal"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "lane": "memory-live-hardening-391",
+  "branch": "vm3rem18/memory-live-hardening-391",
+  "head": "ed70a016d0a6220bfd35d1ccee1295d667ce77c4",
+  "validationCommands": [
+    {
+      "command": "rustfmt --edition 2024 --check crates/cordis/src/js_bridge/native_eval.rs crates/cordis/src/js_bridge/node_worker.rs crates/cordis/src/js_bridge/mod.rs",
+      "cwd": "/Users/devin/dsh18-lane-memory-live-hardening-391/rust",
+      "result": "pass",
+      "output": "targeted-rustfmt-pass"
+    },
+    {
+      "command": "cargo test -p dsh-cordis first_party_fast_path_matches_node_worker_oracle --lib",
+      "cwd": "/Users/devin/dsh18-lane-memory-live-hardening-391/rust",
+      "result": "pass",
+      "output": "1 passed; 0 failed; compares every represented first-party expression with the real embedded Node worker RPC oracle"
+    },
+    {
+      "command": "cargo test -p dsh-cordis js_bridge --lib",
+      "cwd": "/Users/devin/dsh18-lane-memory-live-hardening-391/rust",
+      "result": "pass",
+      "output": "16 passed; 0 failed; 5 filtered out; includes native fast path, YAML dialect, worker idle reaping/respawn, live-activation protection, activation rollback, stdout isolation, and bounded chatty-plugin log retention tests"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/Users/devin/dsh18-lane-memory-live-hardening-391",
+      "result": "pass",
+      "output": "diff-check-pass"
+    },
+    {
+      "command": "static first-party expression scan (recorded in static-expression-coverage.json)",
+      "result": "pass",
+      "output": "25 unique base/web-app !!js expressions; 25 recognized; missing=[]"
+    }
+  ],
+  "runtimeMeasurements": {
+    "baselineBeforePatch": "baseline-memory-summary.json and baseline-process-tree.json",
+    "postPatchRuntime": "not measured: no patched dsh/dsh-gpui binary existed; a targeted cargo build -j1 -p dsh was started but explicitly stopped when the shared VM disk-critical instruction arrived; lane rust/target was deleted afterward",
+    "processTreeComposition": "debug baseline peak 204.3 MiB at 6.155 s: dsh-gpui 103.4 + supervised dsh 58.4 + node 42.6; after central idle reaping node disappeared and final two-process total was 162.2 MiB at 37.040 s",
+    "centralReapingValidation": "both source test and runtime composition validate wave17 idle reaping: eval-only worker is reaped and transparently respawns in unit test; runtime node existed 2.399-17.833 s then exited with no live activation"
+  },
+  "cleanup": {
+    "laneTargetRemoved": true,
+    "laneTargetPath": "/Users/devin/dsh18-lane-memory-live-hardening-391/rust/target",
+    "outsideLaneTargetsUntouched": [
+      "/tmp/dsh18-runtime-live-acceptance-target",
+      "/Users/devin/dsh18-lane-terminal-cancellation-lifecycle/rust/target"
+    ]
+  },
+  "changes": [
+    {
+      "path": "rust/crates/cordis/src/js_bridge/native_eval.rs",
+      "summary": "new exact native fast path for all 25 unique first-party base/web-app deployment !!js expressions; unrecognized expressions fall through to the Node worker unchanged"
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "summary": "eval_expression consults native fast path before lazily spawning worker; activation logs are drained after activation/dispose responses and bounded by count, per-message characters, and total characters"
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "summary": "module wiring only"
+    }
+  ],
+  "residualDefects": [
+    "Post-patch whole-app RSS/release measurement remains unproven because shared-VM disk policy stopped the targeted host build; baseline debug shell+host alone settles around 162 MiB ps RSS after the transient Node worker exits, so <150 MiB is still not demonstrated on this debug baseline.",
+    "The 150 MiB product budget is documented for release builds; no release binaries exist on this VM, so release compliance remains unknown.",
+    "crates/api/gateway/src/units/u001/host_events.rs still uses per-client tokio mpsc unbounded queues. The downstream websocket outbox is byte-accounted, but while its writer acknowledgement/backpressure is stalled a fast event producer can accumulate in the broker queue. A correct fix needs explicit overload semantics rather than silent event loss and was not implemented in this lane.",
+    "activation log retention is now bounded per activation (256 entries, 4096 chars/message, 65536 chars total), but there is no global byte budget across many simultaneous legacy activations.",
+    "interactive light-use RSS and multi-hour idle growth remain unmeasured; evidence is boot/quiescent plus focused source/unit validation."
+  ]
+}

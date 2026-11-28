@@ -1,0 +1,155 @@
+{
+  "lane": "workspace-browser-residual",
+  "status": "committed-local-validation-passed-with-runtime-evidence-deferred",
+  "branch": "vm3rem18/workspace-browser-residual",
+  "base": "origin/devin/vm3-central6eebbc-ui-validation",
+  "baseHead": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+  "head": "6e029d5c6f1f65c5fa87f119361ab535d9f78823",
+  "commits": [
+    {
+      "hash": "6e029d5c6f1f65c5fa87f119361ab535d9f78823",
+      "subject": "workspace: close browser row parity residuals"
+    }
+  ],
+  "worktree": "/Users/devin/dsh18-lane-workspace-browser-residual",
+  "ownedFilesChanged": [
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+  ],
+  "unownedFilesChanged": [],
+  "implemented": [
+    {
+      "item": "oracle access-gating seam",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          75,
+          330,
+          1532,
+          1590,
+          1701,
+          2093,
+          2185,
+          2617
+        ]
+      },
+      "detail": "Added WorkspaceAccessResolvers and set_access_resolvers, then routed session rename/reorder/pin/archive/unarchive/menu endpoints and workspace session/create plus workspace/insertBefore through the resolver. Missing shell integration intentionally defaults permissive, preserving prior behavior."
+    },
+    {
+      "item": "exact rename arming semantics",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          344,
+          1400,
+          1418,
+          3020
+        ]
+      },
+      "detail": "A detail-1 left press arms only that session title; the double-click emits RenameSessionRequest only when the same arm is still present; losing window activation clears the arm. Blank/unauthorized rows do not arm or emit."
+    },
+    {
+      "item": "workspace/session compact hover cards",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          357,
+          1113,
+          1224,
+          1280,
+          1369,
+          2079
+        ]
+      },
+      "detail": "Added grouped 800ms dwell, 150ms close grace, replacement warmth, menu/drag suppression, compact card chrome, workspace title/path/created lines, session title/path/relative time/status/archive lines, home abbreviation, localized date/time, and running-spinner status markers."
+    },
+    {
+      "item": "keyboard modality row-action visibility",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          1328,
+          1478,
+          1510,
+          1658
+        ]
+      },
+      "detail": "In InputModality::Keyboard, focused session rows swap the resting timestamp/pin strip for row actions, matching Rows.module.css focus-within behavior. Existing unmodified Enter/Space activation was verified in the integrated baseline."
+    },
+    {
+      "item": "list scrolling substrate",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          3256
+        ]
+      },
+      "detail": "The wide list area is now the vertical scroller required by WorkspaceBrowser.module.css instead of an overflow-hidden non-scrolling seat."
+    },
+    {
+      "item": "focused pure unit coverage",
+      "files": {
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs": [
+          2977
+        ]
+      },
+      "detail": "Added tests for exact access-probe resource/endpoint matching and POSIX/Windows home-abbreviation behavior."
+    }
+  ],
+  "oracleVerification": {
+    "verifiedAlreadyIntegrated": "Search sanitization/debounce/wide-rail expansion/clear behavior, grouping/workspace-tree/flat modes, manual/updated order menu state, archived filters, watermarks, guarded archived open, unmodified Enter/Space session activation, structured session context menu, internal manual reorder markers, and workspace/session tree ordering were already present in the wave17 integrated u165c implementation.",
+    "oracleFiles": [
+      "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+      "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+      "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+      "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+      "packages/client/ui-workspace/src/client/stores.ts",
+      "packages/client/ui-workspace/src/client/index.ts"
+    ]
+  },
+  "validation": {
+    "commands": [
+      {
+        "command": "rustfmt --edition 2024 rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+        "result": "exit 0"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace -p dsh-client-ui-sidebar -p dsh-client-ui-sidebar-files -p dsh-client-ui-sidebar-browser --lib",
+        "result": "exit 0; owned crates typechecked; only pre-existing warnings in other crates/files",
+        "log": "cargo-check-owned-crates.log",
+        "note": "run before the final u165c-only hover/scrolling refinement; final u165c state was rechecked by the two commands below"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace --lib",
+        "result": "exit 0",
+        "log": "cargo-check-ui-workspace.log"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh18-runtime-live-acceptance-target cargo check -p dsh-client-ui-workspace --tests",
+        "result": "exit 0; test code typechecks",
+        "log": "cargo-check-ui-workspace-tests.log"
+      },
+      {
+        "command": "git diff --check",
+        "result": "exit 0 before commit"
+      }
+    ],
+    "notRun": [
+      {
+        "command": "cargo test -p dsh-client-ui-workspace --lib u165c",
+        "result": "attempted earlier but exit 101 before lane tests because linking test artifacts required dependency rlibs and the shared VM ran out of disk; not retried after the explicit critical-disk instruction. cargo check --tests passes."
+      },
+      {
+        "command": "runtime screenshot/recording",
+        "result": "not run; launching/building dsh-gpui would be a broad build on a critically full shared VM. No runtime visual claim is made."
+      }
+    ],
+    "externalTargetCleanup": "/tmp/dsh18-workspace-target was deleted after the first disk failure. /tmp/dsh18-runtime-live-acceptance-target pre-existed as a controlled shared runtime target and was not deleted; it was used only for narrow checks to avoid a fresh multi-GB dependency build."
+  },
+  "residualDefects": [
+    "True scrollIntoView reveal remains incomplete: reveal still acknowledges through a mouse-move/post-paint hook rather than scrolling the exact session row into view. The list is now scrollable, but grouped/nested rows are not direct ScrollHandle children, so exact block:nearest behavior needs a structural list/scroll implementation.",
+    "Workspace context-menu trigger/menu is still absent. The oracle target requires workspaceId/path/displayTitle and workspace rename/delete menu actions; adding new WorkspaceBrowserEvent variants or dialogs would require shell integration in main.rs, which this lane is forbidden to edit. Shell contract: publish workspace context-menu target/factory or events plus workspace rename/delete action handling.",
+    "Access gating is crate-complete but shell-unwired. The default resolver remains permissive, so runtime behavior is unchanged until main.rs installs resource-aware useSessionAccess/useWorkspaceAccess probes through set_access_resolvers.",
+    "Hover-card positioning and interaction are not exact primitive parity: the card uses a fixed 252px right offset rather than the private ExactHoverAnchored compact positioning logic, lacks copy-text/copy-feedback affordance, does not model touch/no-hover suppression, and card hit-hover grace depends on GPUI deferred hit behavior.",
+    "Slot/factory composition remains absent for sidebar.workspaces.session.row.action, sidebar.session.row.leading/trailing/hover and contextMenu.button; rows expose canonical built-ins only.",
+    "Drag-and-drop remains a custom mouse reorder approximation. HTML5 external session-copy drag semantics, application/x-dsh-session payload, drag preview, effectAllowed copyMove/copy/move, copy-vs-move drop effect, and external drop interoperability are not implemented.",
+    "ARIA/tree accessibility roles, aria-expanded, screen-reader status text, document-wide focus restoration nuances, and complete focus-within semantics remain approximations in native GPUI.",
+    "Shell ordering defect outside this lane: apps/dsh-gpui/src/main.rs SetOrderBy/SetSessionOrder handlers use persisted session_order_by_account as initial orders instead of active_browser_session_orders; unused helpers nearby already compute the oracle activeSessionOrders value. main.rs was not edited per lane restriction."
+  ],
+  "screenshots": [],
+  "notes": "No main.rs or central-owned crates were modified. The lane worktree is clean after the local commit."
+}

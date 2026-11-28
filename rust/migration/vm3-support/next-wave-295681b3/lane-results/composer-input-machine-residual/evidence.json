@@ -1,0 +1,140 @@
+{
+  "lane": "composer-input-machine-residual",
+  "status": "implemented-validated-compile-pass",
+  "worktree": "/Users/devin/dsh18-lane-composer-input-machine-residual",
+  "branch": "vm3rem18/composer-input-machine-residual",
+  "baseline": {
+    "revision": "295681b304d7a26c98ad675610fe9ecbbc4b4c73",
+    "ref": "origin/devin/vm3-central6eebbc-ui-validation",
+    "merge_base_verified": true
+  },
+  "head": "90287475ca69ad0274ed9cdf6b43f720f29ad7c8",
+  "commit": {
+    "id": "90287475ca69ad0274ed9cdf6b43f720f29ad7c8",
+    "subject": "Derive composer queue steering and focus behavior",
+    "local_only": true,
+    "pushed": false,
+    "pr_created": false
+  },
+  "files_changed": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "key_lines": {
+        "projection_extraction": 391,
+        "queue_ids": 462,
+        "empty_enter_admission": 3070,
+        "input_bar_facts": 8889,
+        "submit_queue_steer_branch": 8966,
+        "queue_steering": 8977,
+        "selection_reveal": 8765,
+        "focus_restoration": 8801,
+        "placeholder_precedence": 8855,
+        "scrollport": 12663,
+        "focused_tests": 15149
+      }
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "key_lines": {
+        "caret_document_metrics": 72
+      }
+    }
+  ],
+  "oracle_derivations": [
+    {
+      "oracle": "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+      "behavior": "empty-draft accelerated Enter acts on the queue before normal empty-draft rejection",
+      "native": "HarnessShell::submit_composer branches to steer_composer_queue only when derive_input_bar(...).can_steer_queue is true; ComposerInput now admits the empty gesture so machine/host admission owns rejection"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/input/hub.ts",
+      "behavior": "steer every pending next-turn queue row in FIFO order; steer-unavailable and queue-item-not-found converge silently; other failures notify queue.steerFailed",
+      "native": "queued_message_ids reads inbox.next-turn ids in projection order and steer_composer_queue awaits Session::update_queue(id, QueueAction::Steer) row by row with the same two silent error codes"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 73-87 and 154-174",
+      "behavior": "conversationContinuation, inbox next-step user pending input, inbox next-turn queue length, plan pending-active inversion, and goal nullness feed pure InputBar decisions",
+      "native": "ComposerProjectionValues now stores bounded scalar/boolean facts rather than duplicating whole projections and passes them to derive_input_bar"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 192-229",
+      "behavior": "desktop focus on session/lock transitions, restore after machine-busy only when focus remains body/none, and reveal restored non-empty drafts",
+      "native": "sync_composer_focus_and_selection defers focus until after render, preserves user-moved focus on busy restoration, tracks exact draft emptiness, and reveals through the composer scrollport"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 183-189 and view-binding revealDraftSelection",
+      "behavior": "scroll the draft viewport the minimum amount that brings the selection focus/caret into view",
+      "native": "caret_document_metrics exposes document-space caret metrics; composer_reveal_scroll_top implements minimum clamped viewport arithmetic and is unit-tested in main.rs"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 428-435",
+      "behavior": "owner placeholder wins, then unavailable, steerQueue, plan, default",
+      "native": "composer_placeholder_key implements the same ordering for the native owner states that currently exist"
+    },
+    {
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts and stop-shortcut.ts",
+      "behavior": "exact double-Escape target identity/session/turn/generation/region sequencing and eligibility",
+      "native": "pre-existing stop_sequence.rs and integration were inspected and directly test-validated; no regression edits were needed"
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/main.rs rust/crates/ui-prelude/src/composer_view.rs && git diff --check",
+      "result": "pass",
+      "notes": "run after the final compile fixes and before amend"
+    },
+    {
+      "command": "rustc --edition 2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs -o /tmp/dsh-stop-sequence-test && /tmp/dsh-stop-sequence-test",
+      "result": "pass",
+      "details": "3 passed, 0 failed: requires_two_independent_presses_inside_interval; expires_first_press_and_rereads_interval; does_not_combine_across_target_identity_changes",
+      "cleanup": "temporary test binary deleted"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo check -p dsh-ui-prelude",
+      "result": "pass",
+      "duration": "3m 58s",
+      "notes": "validated the modified ComposerInput crate; only future-incompatibility dependency notes"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo check -p dsh-gpui",
+      "result": "initially failed, then pass after lane fixes",
+      "initial_errors": [
+        "E0308 at main.rs:428: projections.get(\"plan\") returns Option<Value>, not Option<&Value>",
+        "E0515 at main.rs:465: chained queue projection extraction borrowed an owned inbox value"
+      ],
+      "final_result": "pass",
+      "final_duration": "3.50s incremental after dependency compilation",
+      "warnings": "70 warnings emitted, all in pre-existing/central code or nonfatal dead-code/style categories; no lane errors remain"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh18-lane-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_BUILD_JOBS=1 cargo test -p dsh-gpui --bin dsh-gpui composer_ --no-fail-fast",
+      "result": "terminated before test execution",
+      "reason": "the test profile started recompiling the full dependency graph as object code on the shared disk-constrained VM; it was intentionally stopped rather than risking disk exhaustion",
+      "consequence": "the newly added pure main.rs tests were neither executed nor type-checked under cfg(test)"
+    },
+    {
+      "command": "rm -rf /Users/devin/dsh18-lane-target && test ! -e /Users/devin/dsh18-lane-target",
+      "result": "pass",
+      "notes": "external target directory deleted immediately after validation as required"
+    },
+    {
+      "command": "git status --short --untracked-files=no",
+      "result": "clean"
+    }
+  ],
+  "screenshots": {
+    "captured": false,
+    "reason": "changes are non-visual state-machine/projection/focus logic; no live host/session fixture was available in this lane and disk constraints prevented a full test-profile application run"
+  },
+  "residual_defects": [
+    "prompt/cancel/upload denial booleans remain defaults in the native shell because the production HarnessShell does not yet expose the oracle useAccess/session resource contract; experimental liveshare access policy code exists but is not wired into this shell",
+    "attachment intake state, draft attachment ids, upload status gating, paste/file-picker routing, image-limit prechecks, and attachment serialization remain unimplemented in main.rs; begin_text_submission still sends attachments: Vec::new()",
+    "slash-command claims/adjudication, command-menu-open state, command hints, command settlement, and plugin-owned composer blocks are not integrated; without inputTriggers the oracle treats a slash line as an ordinary message, but native has no per-session trigger pipeline or blocked-composer store",
+    "the native shell still collapses visible submit-machine state to Plain/Sending through composer_submitting rather than owning the full per-session SubmitMachine lifecycle and retained per-session input state",
+    "stop-shortcut pendingInteractions suppression is not wired because HarnessShell does not consume ui-session PendingInteractionDomain state; running/removed/non-continuable-subagent suppression is present and was validated indirectly by inspection",
+    "queue steering failure is surfaced through runtime.error rather than the oracle InputHub shell.notify error channel because the native composer notice/toast channel is absent",
+    "workspace-trigger owner placeholder/keyboard behavior and plugin composer-block reason placeholders are not implemented; plan/steer/default/unavailable/hero precedence is implemented only for states currently represented",
+    "focus restoration and selection reveal are compile-validated and unit-covered only for pure viewport arithmetic; no live GPUI focus/scroll screenshot or runtime recording validates platform behavior",
+    "new pure tests in main.rs were neither executed nor type-checked under cfg(test) because cargo check does not enable test code and cargo test required a full test-profile dependency rebuild on the constrained shared VM"
+  ]
+}

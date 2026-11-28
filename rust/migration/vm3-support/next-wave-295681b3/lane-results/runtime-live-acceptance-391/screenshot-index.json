@@ -1,0 +1,152 @@
+[
+  {
+    "bytes": 1470856,
+    "file": "01-initial-connecting.png",
+    "sha256": "40ee22a895a10908e381af4ba440dcbcb54bfbf8115e81375a78c71339d25b55"
+  },
+  {
+    "bytes": 1483339,
+    "file": "02-connected-hero.png",
+    "sha256": "d25e2267ab3f1e0d78350940151a874a8d4bdbfc05de5328a392973dacfb2b35"
+  },
+  {
+    "bytes": 1509408,
+    "file": "02b-preview-dismissed-connected-hero.png",
+    "sha256": "6dcd844e6d2fbd3c3da6dc83b285878f3150d04fec52fa2b60a6b0215e484458"
+  },
+  {
+    "bytes": 1503609,
+    "file": "02c-onboarding-dismissed-connected-hero.png",
+    "sha256": "066e54ab5a2ac62b8a073c1ef7e4f305b4bed07ae7270af74dc01d469d624549"
+  },
+  {
+    "bytes": 1495160,
+    "file": "03-running-stop-visible.png",
+    "sha256": "826462fae897906e566ad073b950ab7b46536e78e85722be4d1e2dc535cf17dd"
+  },
+  {
+    "bytes": 1493571,
+    "file": "04-running-streaming-second-view.png",
+    "sha256": "e03dff272c0127dee60aba604e40eb667d31b534b38973a0a883da1a228b5150"
+  },
+  {
+    "bytes": 1494350,
+    "file": "05-after-double-escape-800ms.png",
+    "sha256": "0e65070cc65ef3e1d73c6f624e2c1b8fbe398f6eea2d7edd068ad35d71ddf049"
+  },
+  {
+    "bytes": 1495145,
+    "file": "06-stopped-state.png",
+    "sha256": "e69063d3a6f63139bc4f4fc46c0dedf991221a4255c2f2674431c0a2e1450d9e"
+  },
+  {
+    "bytes": 1504966,
+    "file": "06b-first-turn-complete-after-failed-cancel.png",
+    "sha256": "2792c7a0b9db05371059c68fc3d82fea4f3247f21ea6ad096d47fe7c81706aab"
+  },
+  {
+    "bytes": 1456253,
+    "file": "07-second-turn-running.png",
+    "sha256": "be43f4fafc1d6099e571884bc702ebe62d53e2dc8ebf94b88a05c19937ed692d"
+  },
+  {
+    "bytes": 1456253,
+    "file": "08-second-turn-complete-stats.png",
+    "sha256": "be43f4fafc1d6099e571884bc702ebe62d53e2dc8ebf94b88a05c19937ed692d"
+  },
+  {
+    "bytes": 1504538,
+    "file": "09-terminal-created.png",
+    "sha256": "78de492af69ad7662683db6956539ca8d9b5019b801a04c1c3b64b446848e6a9"
+  },
+  {
+    "bytes": 1514677,
+    "file": "10-terminal-input-output.png",
+    "sha256": "8dcaeaf32f0d4b219bae7ed04815a34555b13a4a1c6e542f0876408311857038"
+  },
+  {
+    "bytes": 1458523,
+    "file": "10b-terminal-closed.png",
+    "sha256": "532e01e1a335fa7efea3322f57c3e0f5b1a4e68acb138e5a8c377fdabd52e4a9"
+  },
+  {
+    "bytes": 1506403,
+    "file": "11-settings-general-before.png",
+    "sha256": "bf20e3944b6a86b2a4595e7417a9cb455bbac2b829cc275f189955a07cf44516"
+  },
+  {
+    "bytes": 1506453,
+    "file": "12-settings-dark-mutation.png",
+    "sha256": "dd7d79a913911cafcc0b65355d207ce3a262f5c0fd47428855ad5bea73e5f43c"
+  },
+  {
+    "bytes": 1446596,
+    "file": "12b-settings-dark-mutation-corrected.png",
+    "sha256": "8c63aa8163d8284f94e45c7820b7982e5a0970a660570edb889d5cdd7686a2e8"
+  },
+  {
+    "bytes": 1506403,
+    "file": "13-settings-system-roundtrip.png",
+    "sha256": "bf20e3944b6a86b2a4595e7417a9cb455bbac2b829cc275f189955a07cf44516"
+  },
+  {
+    "bytes": 1505429,
+    "file": "13b-settings-system-roundtrip-corrected.png",
+    "sha256": "887f5640d1864badc7f1c050c093a0aaef864340be5e542a81f55866a957b1ae"
+  },
+  {
+    "bytes": 1514747,
+    "file": "14-settings-closed-after-roundtrip.png",
+    "sha256": "7d2b0b266cc300d18eccb60839d1572fc979780555cff7ee690e6a13b52143b6"
+  },
+  {
+    "bytes": 1515126,
+    "file": "15-sidebar-more-menu.png",
+    "sha256": "f9d90e11c0658dc6f695c924336a9db864a05aec997b23dbd3cb0fa095b8b1e6"
+  },
+  {
+    "bytes": 1515007,
+    "file": "16-workspace-files-right-panel.png",
+    "sha256": "e23dfcb1f45c108da75b6c950bd0ca31560400e175f411427183b9a6a60f97fd"
+  },
+  {
+    "bytes": 1458816,
+    "file": "16b-workspace-files-right-panel-after-terminal-close.png",
+    "sha256": "32496540f358f832597fd189e1fdcaf0a886ae5262e3458c52de1320096a49e7"
+  },
+  {
+    "bytes": 1515044,
+    "file": "17-composer-tooltip.png",
+    "sha256": "5f3c4f1f21c65d236744891c383791f0beb2b1cef317653ca150a869f882c35a"
+  },
+  {
+    "bytes": 2052352,
+    "file": "18-final-screen-after-quit.png",
+    "sha256": "ade250611d95e73e19927a0aa91084cae3aafcba42c4a7dcd49c241f79755998"
+  },
+  {
+    "bytes": 1458611,
+    "file": "18-turn-usage-panel-click-token-pill.png",
+    "sha256": "846556bca7d53ac176a54f70f4ce869676f8cb9cbd1fbd745fb350fc787258d4"
+  },
+  {
+    "bytes": 1458530,
+    "file": "18b-turn-usage-panel-click-stats.png",
+    "sha256": "b6786fdac72241392a1e348ab908e9a11ee31965eb136b2c73b42299b65f8d6f"
+  },
+  {
+    "bytes": 2684683,
+    "file": "harness-screen-test.png",
+    "sha256": "96e44413bfa2368a16be069649c442712485fc72e3858e4ac051240dba77b4f9"
+  },
+  {
+    "bytes": 1509242,
+    "file": "test-after-osaclick.png",
+    "sha256": "28ee3212140955f856d82dc6a2be996c843f1a2bde50fe78f8647aabd1628f18"
+  },
+  {
+    "bytes": 1406308,
+    "file": "test-after-swiftclick.png",
+    "sha256": "2ca431271f5a194faa795ec5d39d805aff1bb041951eca8f5f542e3702fded62"
+  }
+]
