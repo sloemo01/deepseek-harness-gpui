@@ -1417,20 +1417,6 @@ fn sidebar_right_body(
 }
 
 impl HostBridge {
-    fn spawn_rpc(&self, method: &'static str, args: Vec<Value>, events: mpsc::Sender<HostEvent>) {
-        let Some(backend) = self.backend.clone() else {
-            let _ = events.send(HostEvent {
-                method,
-                result: Err("desktop backend is unavailable".into()),
-            });
-            return;
-        };
-        self.runtime.spawn(async move {
-            let result = host_rpc(&backend, method, args).await;
-            let _ = events.send(HostEvent { method, result });
-        });
-    }
-
     fn spawn_rpc_named(&self, method: &'static str, args: Value, events: mpsc::Sender<HostEvent>) {
         let Some(backend) = self.backend.clone() else {
             let _ = events.send(HostEvent {
@@ -1443,28 +1429,6 @@ impl HostBridge {
             let result = host_rpc_named(&backend, method, args).await;
             let _ = events.send(HostEvent { method, result });
         });
-    }
-
-    /// Positional generated-Remote call bridged from the Host Tokio runtime
-    /// into a local future. GPUI feature controllers may await it without a
-    /// Tokio reactor in their own executor context.
-    pub(crate) fn rpc_local(
-        &self,
-        method: &'static str,
-        args: Vec<Value>,
-    ) -> LocalBoxFuture<'static, Result<Value, HostRpcError>> {
-        let Some(backend) = self.backend.clone() else {
-            return async move { Err(HostRpcError::transport("desktop backend is unavailable")) }
-                .boxed_local();
-        };
-        let task = self
-            .runtime
-            .spawn(async move { host_rpc_typed(&backend, method, args).await });
-        async move {
-            task.await
-                .map_err(|error| HostRpcError::transport(format!("Host task failed: {error}")))?
-        }
-        .boxed_local()
     }
 
     /// Generated-Remote call whose arguments already have their exact wire
@@ -1703,11 +1667,11 @@ fn parse_permission_catalog(value: Value) -> Result<permission_domain::Catalog, 
     Ok(catalog)
 }
 
-fn permission_mutation_args(mutation: &PermissionMutation) -> Vec<Value> {
+fn permission_mutation_args(mutation: &PermissionMutation) -> Value {
     let ops = json!([{ "op": "set", "path": ["defaultPreset"], "value": mutation.preset.clone() }]);
-    let mut args = vec![json!("permission"), ops];
+    let mut args = json!({ "ns": "permission", "ops": ops });
     if let Some(revision) = mutation.settings_revision {
-        args.push(json!(revision));
+        args["expectedRevision"] = json!(revision);
     }
     args
 }
@@ -1932,19 +1896,9 @@ async fn host_boot_release(
     Ok(host_release_from_index_html(&html))
 }
 
-async fn host_rpc(
-    backend: &Arc<BackendController<ProcessBackend>>,
-    method: &str,
-    args: Vec<Value>,
-) -> Result<Value, String> {
-    host_rpc_typed(backend, method, args)
-        .await
-        .map_err(|error| error.message)
-}
-
 /// Invoke a generated Remote endpoint with its required plain-object argument map.
-/// Account methods follow the public gateway contract rather than the legacy
-/// positional compatibility shape still used by older shell settings calls.
+/// The gateway contract admits no positional compatibility shape: `payload.args`
+/// must be the plain object keyed by the endpoint's wire parameter names.
 async fn host_rpc_named(
     backend: &Arc<BackendController<ProcessBackend>>,
     method: &str,
@@ -1973,14 +1927,6 @@ async fn host_ready_metadata(
         .expect("ready receiver settled")
         .map_err(|error| HostRpcError::transport(error.to_string()))?;
     Ok((ready.url, ready.authentication_cookie))
-}
-
-pub(crate) async fn host_rpc_typed(
-    backend: &Arc<BackendController<ProcessBackend>>,
-    method: &str,
-    args: Vec<Value>,
-) -> Result<Value, HostRpcError> {
-    host_rpc_args_typed(backend, method, json!(args)).await
 }
 
 /// Generated Typert unary call with its exact named-argument object.
@@ -2195,7 +2141,7 @@ struct NativeWelcomeNoticeHost {
 impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
     fn load(&self) {
         self.bridge
-            .spawn_rpc("settings/describe", Vec::new(), self.events.clone());
+            .spawn_rpc_named("settings/describe", json!({}), self.events.clone());
     }
 
     fn acknowledge(&self, namespace: &str, path: &str, version: &str) -> ModelsReply<bool> {
@@ -2210,7 +2156,7 @@ impl WelcomeNoticeHost for NativeWelcomeNoticeHost {
                 .collect::<Vec<_>>();
             let ops = json!([{ "op": "set", "path": segments, "value": version }]);
             let result = bridge
-                .rpc_local("settings/mutate", vec![json!(namespace), ops])
+                .rpc_local_object("settings/mutate", json!({ "ns": namespace, "ops": ops }))
                 .await;
             let Ok(value) = result else {
                 return false;
@@ -2248,7 +2194,10 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/set", vec![json!(reference), json!(value)])
+                .rpc_local_object(
+                    "credentials/set",
+                    json!({ "ref": reference, "value": value }),
+                )
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -2259,7 +2208,7 @@ impl CredentialOnboardingHost for NativeCredentialOnboardingHost {
         let bridge = self.bridge.clone();
         Box::pin(async move {
             bridge
-                .rpc_local("credentials/unset", vec![json!(reference)])
+                .rpc_local_object("credentials/unset", json!({ "ref": reference }))
                 .await
                 .map(|_| ())
                 .map_err(|error| error.message)
@@ -3792,7 +3741,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("settings/describe", Vec::new())
+                .rpc_local_object("settings/describe", json!({}))
                 .await
                 .map_err(|error| HarnessShell::bounded_text(&error.message, 4 * 1024));
             let _ = entity.update(cx, |this, cx| {
@@ -3878,7 +3827,7 @@ impl HarnessShell {
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
             let result = bridge
-                .rpc_local("permissionPresets/catalog", Vec::new())
+                .rpc_local_object("permissionPresets/catalog", json!({}))
                 .await
                 .map_err(|error| {
                     HarnessShell::bounded_text(
@@ -3971,7 +3920,7 @@ impl HarnessShell {
         let args = permission_mutation_args(&mutation);
         let bridge = self.host_bridge.clone();
         cx.spawn(async move |entity, cx| {
-            let result = bridge.rpc_local("settings/mutate", args).await;
+            let result = bridge.rpc_local_object("settings/mutate", args).await;
             let _ = entity.update(cx, |this, cx| {
                 this.permission_picker.update(cx, |picker, cx| {
                     picker.settle(&mutation, cx);
@@ -4532,12 +4481,12 @@ impl HarnessShell {
             .get(ns)
             .and_then(|namespace| namespace.get("revision"))
             .and_then(Value::as_u64);
-        let mut args = vec![json!(ns), Value::Array(ops)];
+        let mut args = json!({ "ns": ns, "ops": Value::Array(ops) });
         if let Some(revision) = revision {
-            args.push(json!(revision));
+            args["expectedRevision"] = json!(revision);
         }
         self.host_bridge
-            .spawn_rpc("settings/mutate", args, self.host_events.clone());
+            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
     }
 
     fn start_account_stream(&mut self, cx: &mut Context<Self>) {
@@ -5446,14 +5395,14 @@ impl HarnessShell {
         match section {
             "account" => self.refresh_account_data(cx),
             "models" => self.ensure_models_loaded(cx),
-            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc(
+            "agent-presets" if self.agent_presets.is_none() => self.host_bridge.spawn_rpc_named(
                 "agentPresets/list",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
-            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc(
+            "plugins" if self.plugin_bundles.is_none() => self.host_bridge.spawn_rpc_named(
                 "pluginManager/listBundles",
-                Vec::new(),
+                json!({}),
                 self.host_events.clone(),
             ),
             _ => {}
@@ -5472,7 +5421,12 @@ impl HarnessShell {
         self.host_bridge.runtime.spawn(async move {
             // Product analytics is deliberately fire-and-forget: transport failure
             // must never interrupt or backfill behind the user action.
-            let _ = host_rpc(&backend, "productAnalytics/report", vec![event]).await;
+            let _ = host_rpc_named(
+                &backend,
+                "productAnalytics/report",
+                json!({ "event": event }),
+            )
+            .await;
         });
     }
 
@@ -5821,9 +5775,9 @@ impl HarnessShell {
             }
             G::OpenSettingsDocument => {
                 if self.settings_document.begin_open() {
-                    self.host_bridge.spawn_rpc(
+                    self.host_bridge.spawn_rpc_named(
                         "settings/openSettingsDocument",
-                        Vec::new(),
+                        json!({}),
                         self.host_events.clone(),
                     );
                 }

@@ -629,7 +629,9 @@ impl<T: BrowserUnaryRemote> BrowserSettingsRemote<T> {
     ) -> Result<Value, SettingsPanelError> {
         self.decode(
             LLM_DISCOVER_MODELS_ENDPOINT,
-            json!({ "ns": ns, "request": request }),
+            // The generated wire key is the Host method's parameter name
+            // `settingsNs`; a `ns` field is rejected as unexpected.
+            json!({ "settingsNs": ns, "request": request }),
         )
         .await
     }
