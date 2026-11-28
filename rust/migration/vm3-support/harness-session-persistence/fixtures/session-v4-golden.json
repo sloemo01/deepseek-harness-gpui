@@ -1,0 +1,82 @@
+{
+  "description": "Golden logical v4 session prefix for the standalone persistence reference model. Header is the physical JSONL first-record shape; events are logical current-format envelopes before JSONL sourceEventSeqs range encoding.",
+  "header": {
+    "type": "session",
+    "version": 4,
+    "id": "session-persistence-diff-fixture",
+    "createdAt": 1725000000000,
+    "cwd": "/Users/devin/repos/deepseek-harness",
+    "isSeeded": false,
+    "delegationDepth": 0
+  },
+  "events": [
+    {
+      "type": "turn/start",
+      "seq": 0,
+      "time": 1725000000001,
+      "data": {"turn": 1}
+    },
+    {
+      "type": "user/message",
+      "seq": 1,
+      "time": 1725000000002,
+      "data": {
+        "message": {
+          "role": "user",
+          "content": [{"type": "text", "text": "hello"}]
+        }
+      },
+      "surfaceOp": "append",
+      "sourceEventSeqs": [0]
+    },
+    {
+      "type": "assistant/message",
+      "seq": 2,
+      "time": 1725000000003,
+      "data": {
+        "turn": 1,
+        "step": 0,
+        "stream": [],
+        "message": {
+          "role": "assistant",
+          "content": [{"type": "text", "text": "hi"}]
+        }
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "tool/call",
+      "seq": 3,
+      "time": 1725000000004,
+      "data": {
+        "turn": 1,
+        "step": 0,
+        "callId": "call-1",
+        "name": "example_tool",
+        "arguments": "{}"
+      }
+    },
+    {
+      "type": "tool/result",
+      "seq": 4,
+      "time": 1725000000005,
+      "data": {
+        "message": {
+          "role": "tool",
+          "content": [{"type": "text", "text": "ok"}]
+        }
+      },
+      "surfaceOp": "append",
+      "sourceEventSeqs": [0, 1, 2, 3]
+    },
+    {
+      "type": "turn/end",
+      "seq": 5,
+      "time": 1725000000006,
+      "data": {
+        "turn": 1,
+        "reason": {"kind": "completed"}
+      }
+    }
+  ]
+}

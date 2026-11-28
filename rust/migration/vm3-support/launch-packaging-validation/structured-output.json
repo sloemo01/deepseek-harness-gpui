@@ -1,0 +1,13 @@
+{
+  "lane": "launch-packaging-validation",
+  "status": "complete",
+  "summary": "Created a read-only launch/packaging validation pack for CLI, Web, and Desktop. It includes a concise evidence README, a self-contained static Python validator, a generated JSON validation report, and a 17-row smoke-test matrix with exact commands. No implementation scopes, manifests, ownership files, TypeScript oracle files, or git state were modified; no compilation or broad build was run. The validator was syntax-checked with python3 -m py_compile and executed read-only against /Users/devin/repos/deepseek-harness-gpui and /Users/devin/repos/deepseek-harness.",
+  "artifacts": [
+    "README.md",
+    "smoke-test-matrix.json",
+    "validate_launch_packaging.py",
+    "validation-report.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "Rust/GPUI is not launch- or package-releasable. Verified blockers: Rust dsh only supports web host/port/no-open and desktop-host (rust/apps/dsh/src/config.rs:4-73), missing oracle profiles and Web flags including public-url, trusted-host, TLS and browser opening (oracle packages/bundle/web-app/src/startup.ts:59-123); Rust Host serves only /health and /api/* while frontend-static remains a placeholder (rust/crates/host/src/lib.rs:95-104, rust/crates/host/frontend-static/src/lib.rs:1-7); desktop-host is Unix-only and errors on non-Unix (rust/apps/dsh/src/main.rs:21-27); no Rust packaging pipeline, bundle metadata, icons, entitlements, DMG/NSIS, updater feed, or release distribution metadata exists; app ID is hardcoded (rust/crates/ui-prelude/src/window.rs:31); close-hide, task-aware quit confirmation, tray/background notice, native menus, welcome window, and updater are absent. Partial positive facts: dsh and dsh-gpui binaries exist; Unix single-instance/deep-link filtering and supervised Host lifecycle are partially implemented (rust/crates/host/src/instance.rs:24-165, rust/apps/dsh-gpui/src/launch.rs:41-148, rust/apps/dsh/tests/desktop_host.rs:23-47). Inference-only risks: unguarded tokio::net::unix use in rust/crates/host/src/supervisor.rs:557 is expected to block Windows compilation, and raw WOFF2 brand font loading may fail natively (rust/crates/ui-prelude/src/assets.rs:13-27,218-225). Signing/notarization requirements and exact oracle artifact commands are documented in README.md and smoke-test-matrix.json. Existing platform-packaging harness probes are stale for single-instance/deep-link detection because they scan only dsh-gpui/src/main.rs while logic now lives in launch.rs and host/src/instance.rs."
+}

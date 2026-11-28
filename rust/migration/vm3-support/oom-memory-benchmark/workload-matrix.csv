@@ -1,0 +1,9 @@
+scenario,priority,long_session,large_transcript,tool_output,attachments,streaming,compaction,persistence,ui,process_tree,primary_memory_threshold,primary_semantic_gate
+long-session-soak,P0.1,yes,yes,yes,yes,mock requests,checkpoints,yes,no,no,host_peak_rss_mib<=768,cursor/provider/attachment/next-turn exact after eviction and reopen
+cold-corpus-rebuild,P0.2,no,no,no,no,no,no,yes,no,no,scratch_inflight_decode_mib<=64,healthy results exact and corrupt input quarantined
+gpui-transcript-media,P0.3/P1.2,yes,yes,yes,yes,bursty deltas,no,no,yes,no,ui_rss_growth_125k_to_250k_mib<=128,view failure recovery preserves cursor tail and draft anchor
+stream-backpressure,P0.4,no,no,no,no,yes,no,yes,no,no,queued_per_peer_mib<=2 and aggregate_queue_mib<=16,durable replay exact after detach/reconnect
+process-shutdown-recovery,P0.5,no,no,no,no,no,no,yes,no,yes,quit_deadline_ms<=5000,zero owned descendants and valid-prefix recovery
+compaction-cancel-resume,P0.1-derived,yes,yes,yes,no,mock provider,yes,yes,no,no,host_peak_rss_mib<=768,no silent model-input truncation and exact resume after failed compaction
+spill-terminal-attachments,P1.2-derived,no,no,yes,yes,no,no,yes,yes,no,terminal_retained_mib<=16,caps enforced without losing acknowledged spill data
+idle-pressure-observability,P1.1/P2.1,no,no,no,no,no,no,yes,yes,yes,quiescent_host_cpu_percent_of_one_core<=2,OOM/timeout/consumer-overflow diagnostics distinct and redacted

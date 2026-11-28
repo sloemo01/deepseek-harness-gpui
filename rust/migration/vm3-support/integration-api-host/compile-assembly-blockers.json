@@ -1,0 +1,191 @@
+{
+  "generated_at": "2026-11-28T03:14:17.973235+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "implementation_ref": "origin/devin/lane-api-model @ 6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+  "compilation": "not run; findings are static/read-only analysis",
+  "fact_labels": {
+    "verified": "directly observed in a cited file/ref",
+    "inference": "analysis derived from cited facts; needs owner decision or runtime test"
+  },
+  "rustc_status": "No cargo/rustc compile was run, per lane constraints. Items below are static compile-assembly or runtime-assembly blockers; none is represented as a rustc-verified error.",
+  "entries": [
+    {
+      "id": "ASSEMBLY-HOST-001",
+      "severity": "critical",
+      "classification": "verified",
+      "type": "missing-host-integration",
+      "finding": "The root host crate has no dependency on dsh-api-gateway and its router exposes only health plus unary /api wildcard handling.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/Cargo.toml",
+          "lines": "14-28"
+        },
+        {
+          "path": "rust/crates/host/src/lib.rs",
+          "lines": "95-99"
+        }
+      ],
+      "blocks": [
+        "mounting completed gateway u001",
+        "/api/remote.mux",
+        "host-mediated web/desktop parity"
+      ],
+      "unblock_condition": "host/webserver u007c plus an owner-approved host composition adapter exists; manifest dependency is added centrally."
+    },
+    {
+      "id": "ASSEMBLY-WEBSERVER-002",
+      "severity": "critical",
+      "classification": "verified",
+      "type": "unimplemented-owned-scope",
+      "finding": "host/webserver u007c is a placeholder owned by vm1-api-surface, while the TypeScript oracle webserver is the integration hub for route policy, authorization, waterfall request/upgrade interception, compression, fallback, and index injection.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/webserver/src/units/u007c/mod.rs",
+          "lines": "1-3"
+        },
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "lines": "42-95",
+          "symbols": [
+            "webserver/entry-url",
+            "webserver/authorize",
+            "webserver/request",
+            "webserver/upgrade",
+            "webserver/index-inject"
+          ]
+        }
+      ],
+      "blocks": [
+        "gateway HTTP admission",
+        "WebSocket upgrade",
+        "controller exposure",
+        "account browser callback flow",
+        "frontend static serving"
+      ],
+      "unblock_condition": "vm1-api-surface completes u007c and defines Cordis-equivalent service/event bindings."
+    },
+    {
+      "id": "RUNTIME-CRED-003",
+      "severity": "critical",
+      "classification": "verified",
+      "type": "cross-unit-runtime-contract-mismatch",
+      "finding": "authorization commit calls modify_record while credentials-local makes that exact method fail.",
+      "evidence": [
+        {
+          "path": "rust/crates/credentials/authorization/src/units/u005b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "464-466"
+        },
+        {
+          "path": "rust/crates/credentials/credentials-local/src/units/u005b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "1063-1080"
+        }
+      ],
+      "blocks": [
+        "authorization commit",
+        "deepseek-account login/registerFlow",
+        "settings credential flows that use authorization"
+      ],
+      "unblock_condition": "credentials owner/api-model resolves the object-safe mutation seam and validates a local-provider commit end to end."
+    },
+    {
+      "id": "ASSEMBLY-REMOTE-ACCESS-004",
+      "severity": "high",
+      "classification": "verified",
+      "type": "unimplemented-owned-scope",
+      "finding": "api/remote-access u009a remains a vm1-owned placeholder. Gateway documentation says missing remote-access admission is fail-closed for non-owner calls.",
+      "evidence": [
+        {
+          "path": "rust/crates/api/remote-access/src/units/u009a/mod.rs",
+          "lines": "1-3"
+        },
+        {
+          "path": "rust/crates/api/gateway/src/units/u001/README.md",
+          "lines": "26-28",
+          "symbols": [
+            "RemoteAccessAuthorizer"
+          ]
+        }
+      ],
+      "blocks": [
+        "safe exposure of remote calls to non-owner peers"
+      ],
+      "unblock_condition": "Implement u009a before enabling remote/public host access; local loop-only testing can proceed without it only if explicitly scoped."
+    },
+    {
+      "id": "ASSEMBLY-SDK-SERVER-005",
+      "severity": "high",
+      "classification": "verified",
+      "type": "unimplemented-owned-scope-and-missing-vocabulary",
+      "finding": "sdk/server u011c is still a placeholder and sdk/protocol lacks the session.query.completed notification required by the oracle map.",
+      "evidence": [
+        {
+          "path": "rust/crates/sdk/server/src/units/u011c/mod.rs",
+          "lines": "1-3"
+        },
+        {
+          "path": "packages/sdk/server/package.json",
+          "lines": "38-56",
+          "symbols": [
+            "dependencies",
+            "peerDependencies"
+          ]
+        },
+        {
+          "path": "packages/sdk/protocol/src/types.ts",
+          "lines": "199-213"
+        }
+      ],
+      "blocks": [
+        "SDK end-to-end initialize/prompt/query/shutdown behavior",
+        "SDK client integration testing"
+      ],
+      "unblock_condition": "Complete protocol vocabulary first, then implement server against already-bound agent/session/llm/permission/deepseek-auth facades."
+    },
+    {
+      "id": "ASSEMBLY-ACP-006",
+      "severity": "high",
+      "classification": "inference",
+      "type": "dependency-decision-required",
+      "finding": "ACP cannot be faithfully assembled until there is an explicit Rust representation of the external @agentclientprotocol/sdk schema and the core domain service facades exist.",
+      "evidence": [
+        {
+          "path": "rust/crates/acp/acp/Cargo.toml",
+          "lines": "8-9"
+        },
+        {
+          "path": "packages/acp/acp/package.json",
+          "lines": "34-48"
+        },
+        {
+          "path": "rust/crates/acp/acp/src/units/u006a/mod.rs",
+          "lines": "1-3"
+        }
+      ],
+      "blocks": [
+        "ACP implementation and interoperability testing"
+      ],
+      "unblock_condition": "Dependency decision plus core agent/session/llm/mcp/session-persistence/user-approval facades."
+    },
+    {
+      "id": "COMPILE-UNKNOWN-007",
+      "severity": "info",
+      "classification": "verified",
+      "type": "negative-result",
+      "finding": "No rustc-verified compile blocker is claimed by this lane.",
+      "evidence": [
+        {
+          "path": "rust/migration/vm3-support/integration-api-host/scan_integration_api_host.py",
+          "symbols": [
+            "compilation"
+          ],
+          "note": "scanner explicitly performs no compilation"
+        }
+      ],
+      "blocks": [],
+      "unblock_condition": "After ownership integration, run a narrow cargo check selected by the orchestrator; broad workspace compilation was intentionally outside this support lane."
+    }
+  ]
+}

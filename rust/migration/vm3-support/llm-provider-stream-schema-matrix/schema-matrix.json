@@ -1,0 +1,1656 @@
+{
+  "schema_version": 1,
+  "lane": "llm-provider-stream-schema-matrix",
+  "generated_by": "build_matrix.py in this directory; source evidence was read manually from the cited checkouts",
+  "scope": "Inventory of Harness canonical LLM schemas, direct DeepSeek Messages behavior, pi-ai/OpenAI-compatible behavior, NVIDIA/NIM facts, token usage, files/images, tools, errors, replay, and cancellation. No production code was modified and no builds were run.",
+  "verification_legend": {
+    "verified-source": "directly stated or implemented in a cited source file",
+    "inference": "derived from multiple cited facts; not a live-provider observation",
+    "unverified-live-provider": "catalog/config/source fact only; no live endpoint test performed"
+  },
+  "source_roots": {
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness",
+    "pi_ai_dependency": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai",
+    "rust_target_readonly": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "canonical_schema": {
+    "content_blocks": [
+      {
+        "type": "text",
+        "shape": {
+          "type": "literal 'text'",
+          "text": "string"
+        },
+        "notes": "Plain end-user-visible text.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "68-72",
+            "fact": "TextBlock is type/text plus text string"
+          }
+        ]
+      },
+      {
+        "type": "reasoning",
+        "shape": {
+          "type": "literal 'reasoning'",
+          "text": "string"
+        },
+        "notes": "Reasoning/thinking is distinct from visible text.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "74-78",
+            "fact": "ReasoningBlock stores reasoning in text"
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "shape": {
+          "type": "literal 'image'",
+          "attachment": "ImageAttachmentRef",
+          "offloaded": "optional true"
+        },
+        "notes": "Durable raster reference; user messages may carry images in current production adapters. An offloaded image projects to text.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "80-96",
+            "fact": "ImageBlock attachment and offloaded marker"
+          }
+        ]
+      },
+      {
+        "type": "file",
+        "shape": {
+          "type": "literal 'file'",
+          "attachment": "FileAttachmentRef"
+        },
+        "notes": "Files never reach providers natively; runtime projects each occurrence to deterministic handle text.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "98-109",
+            "fact": "FileBlock is durable user content and providers see projected text"
+          },
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+            "lines": "1082-1086",
+            "fact": "runtime projectFilesToText before dispatch"
+          }
+        ]
+      },
+      {
+        "type": "tool-call",
+        "shape": {
+          "type": "literal 'tool-call'",
+          "id": "ToolCallId",
+          "name": "string",
+          "arguments": "raw JSON string"
+        },
+        "notes": "Model-requested invocation; arguments remain the raw JSON string in the canonical stream/message model.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "111-119",
+            "fact": "ToolCallBlock fields"
+          }
+        ]
+      },
+      {
+        "type": "tool-addition",
+        "shape": {
+          "type": "literal 'tool-addition'",
+          "toolName": "string",
+          "tool": "never"
+        },
+        "notes": "Activates one historically declared tool; inline definitions are reserved against.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "121-131",
+            "fact": "ToolAdditionBlock fields"
+          }
+        ]
+      },
+      {
+        "type": "tool-removal",
+        "shape": {
+          "type": "literal 'tool-removal'",
+          "toolName": "string"
+        },
+        "notes": "Records dynamic removal of a session-local tool.",
+        "evidence": [
+          {
+            "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+            "lines": "133-137",
+            "fact": "ToolRemovalBlock fields"
+          }
+        ]
+      }
+    ],
+    "message_roles": {
+      "system": {
+        "content": "ContentBlock[]",
+        "source": "system-prompt source only"
+      },
+      "developer": {
+        "content": "incremental session changes, especially tool additions/removals"
+      },
+      "user": {
+        "content": "user input blocks including file/image references"
+      },
+      "assistant": {
+        "content": "model output blocks",
+        "source": "kind=model plus provider/model/replayState"
+      },
+      "tool": {
+        "content": "tool result blocks",
+        "toolCallId": "answers provider call id",
+        "isError": "optional boolean"
+      },
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/message.ts",
+          "lines": "163-221",
+          "fact": "shared message base plus five closed role specializations"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/message.ts",
+          "lines": "8-31",
+          "fact": "assistant model source and tool source metadata"
+        }
+      ]
+    },
+    "generate_options": {
+      "required": [
+        "provider",
+        "model",
+        "messages"
+      ],
+      "optional": [
+        "reasoningEffort",
+        "system",
+        "tools",
+        "toolHistory",
+        "temperature",
+        "maxTokens",
+        "stop",
+        "signal",
+        "sessionId",
+        "purpose"
+      ],
+      "notes": "Loop-built requests carry derived ordered history; hand-built one-shots may include identity-free user input and system text.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "560-606",
+          "fact": "GenerateOptions schema"
+        }
+      ]
+    },
+    "tool_schema": {
+      "required": [
+        "name",
+        "description",
+        "parameters"
+      ],
+      "optional": [
+        "deferLoading"
+      ],
+      "parameters_shape": "Record<string, unknown> JSON Schema object",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "510-528",
+          "fact": "ToolSchema shape"
+        }
+      ]
+    },
+    "stream_chunks": [
+      {
+        "type": "block-start",
+        "fields": [
+          "index",
+          "blockType"
+        ]
+      },
+      {
+        "type": "text-delta",
+        "fields": [
+          "index",
+          "text"
+        ]
+      },
+      {
+        "type": "reasoning-delta",
+        "fields": [
+          "index",
+          "text"
+        ]
+      },
+      {
+        "type": "tool-call-delta",
+        "fields": [
+          "index",
+          "id",
+          "optional name",
+          "argumentsDelta"
+        ]
+      },
+      {
+        "type": "block-end",
+        "fields": [
+          "index",
+          "block"
+        ]
+      },
+      {
+        "type": "usage",
+        "fields": [
+          "usage"
+        ]
+      },
+      {
+        "type": "finish",
+        "fields": [
+          "reason",
+          "optional replayState"
+        ]
+      }
+    ],
+    "stream_contract": "Block indexes correlate interleaved deltas; block-end carries the assembled block; usage precedes terminal finish and nothing follows it.",
+    "stream_evidence": [
+      {
+        "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+        "lines": "488-508",
+        "fact": "canonical StreamChunk union and ordering contract"
+      }
+    ],
+    "finish_reasons": [
+      {
+        "kind": "stop",
+        "extra": []
+      },
+      {
+        "kind": "tool-calls",
+        "extra": []
+      },
+      {
+        "kind": "max-tokens",
+        "extra": []
+      },
+      {
+        "kind": "aborted",
+        "extra": [
+          "failure"
+        ]
+      },
+      {
+        "kind": "error",
+        "extra": [
+          "failure"
+        ]
+      }
+    ],
+    "finish_evidence": [
+      {
+        "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+        "lines": "159-172",
+        "fact": "canonical FinishReason union"
+      }
+    ],
+    "token_usage": {
+      "required": [
+        "inputTokens",
+        "outputTokens"
+      ],
+      "optional": [
+        "totalTokens",
+        "cacheReadTokens",
+        "cacheWriteTokens",
+        "reasoningTokens"
+      ],
+      "counting_rule": "inputTokens is uncached input only; cached input is separate, so billed input is input+cacheRead+cacheWrite. Adapters whose provider folds cache hits into prompt tokens subtract them.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "174-196",
+          "fact": "TokenUsage disjoint-count rule"
+        }
+      ]
+    },
+    "failure": {
+      "required": [
+        "message",
+        "code"
+      ],
+      "optional": [
+        "status",
+        "providerRetryAfterMs",
+        "requestId",
+        "offloadImages"
+      ],
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "47-66",
+          "fact": "LlmFailure serializable shape"
+        }
+      ]
+    },
+    "failure_codes": {
+      "retry_choice_codes": [
+        "EMPTY_RESPONSE",
+        "MALFORMED_RESPONSE",
+        "QUOTA",
+        "RATE_LIMIT",
+        "SERVER",
+        "STREAM_CLOSED",
+        "TIMEOUT",
+        "TRANSPORT"
+      ],
+      "notable_nonretry_codes": [
+        "ABORTED",
+        "AUTH",
+        "CONTENT_REFUSED",
+        "CONTEXT_WINDOW_EXCEEDED",
+        "IMAGE_OFFLOAD_REQUIRED",
+        "INVALID_REQUEST",
+        "UNSUPPORTED_CONTENT",
+        "UNSUPPORTED_REASONING_EFFORT"
+      ],
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/error.ts",
+          "lines": "17-74",
+          "fact": "built-in failure-code registry and retry choices"
+        }
+      ]
+    },
+    "replay_envelope": {
+      "shape": {
+        "response": "adapter-private lossless JSON",
+        "blocks": "optional index-aligned adapter-private metadata array"
+      },
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "467-486",
+          "fact": "ReplayEnvelope split"
+        }
+      ]
+    },
+    "assembly_rules": [
+      "On max-tokens, all tool-call blocks are dropped because truncated calls cannot execute safely.",
+      "Interrupted streams retain only closed/open non-whitespace text and reasoning blocks; tool calls are omitted.",
+      "Replay block metadata is pruned in step with dropped blocks or discarded when lengths do not align."
+    ],
+    "assembly_evidence": [
+      {
+        "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/assembler.ts",
+        "lines": "130-179",
+        "fact": "BlockAssembler drop/interruption/replay pruning rules"
+      }
+    ]
+  },
+  "provider_schemas": {
+    "deepseek_messages_direct": {
+      "wire_family": "DeepSeek-supported subset of Anthropic Messages; not OpenAI Chat Completions",
+      "endpoint": "POST {messagesApiRoot(baseURL)}/messages; public default baseURL is https://api.deepseek.com/anthropic",
+      "request": {
+        "required": {
+          "model": "string",
+          "stream": "true",
+          "max_tokens": "number",
+          "messages": "WireMessage[]",
+          "thinking": "{type:'enabled'|'disabled'}"
+        },
+        "optional": {
+          "system": "string",
+          "output_config": "{effort:'low'|'high'|'max'}",
+          "temperature": "number",
+          "stop_sequences": "string[]",
+          "tools": "{name,description,input_schema,defer_loading?}[]"
+        },
+        "message_roles": [
+          "user",
+          "assistant",
+          "system"
+        ],
+        "content_blocks": [
+          "text {type,text}",
+          "image source base64 {media_type,data}",
+          "image source file {file_id}",
+          "tool_addition/tool_removal {tool:{type:'tool_reference',name}}",
+          "thinking {thinking,signature?}",
+          "tool_use {id,name,input object}",
+          "tool_result {tool_use_id,content WireInput[],is_error?}"
+        ]
+      },
+      "response_sse": {
+        "events_used": [
+          "message_start",
+          "content_block_start",
+          "content_block_delta",
+          "content_block_stop",
+          "message_delta",
+          "message_stop",
+          "error"
+        ],
+        "delta_types": [
+          "text_delta",
+          "thinking_delta",
+          "signature_delta",
+          "input_json_delta"
+        ],
+        "stop_reasons": {
+          "end_turn": "stop",
+          "stop_sequence": "stop",
+          "tool_use": "tool-calls",
+          "max_tokens": "max-tokens",
+          "refusal": "CONTENT_REFUSED error"
+        },
+        "usage_fields": [
+          "input_tokens",
+          "output_tokens",
+          "cache_read_input_tokens",
+          "cache_creation_input_tokens"
+        ]
+      },
+      "headers": [
+        "content-type: application/json",
+        "accept: text/event-stream",
+        "anthropic-version: 2023-06-01",
+        "anthropic-beta when files/tool changes used",
+        "x-api-key through DeepSeek auth",
+        "x-deepseek-harness-user-id",
+        "optional x-deepseek-harness-session-id",
+        "optional x-deepseek-harness-compact"
+      ],
+      "files_api": {
+        "upload": "POST /files multipart/form-data with expires_after[anchor]=created_at, expires_after[seconds], file",
+        "list": "GET /files?after_id&limit -> data,first_id,last_id,has_more",
+        "retrieve": "GET /files/{id} -> file object",
+        "delete": "DELETE /files/{id} -> {id,type:'file_deleted'}",
+        "object_wire_fields": [
+          "id",
+          "type='file'",
+          "mime_type",
+          "size_bytes",
+          "created_at",
+          "filename"
+        ],
+        "limits": {
+          "upload_bytes": 134217728,
+          "min_expiry_seconds": 3600,
+          "max_expiry_seconds": 2592000,
+          "stored_file_count": 10000,
+          "stored_file_bytes": 26843545600
+        }
+      },
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/wire-types.ts",
+          "lines": "1-41",
+          "fact": "direct Messages wire request/content schema"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/config.ts",
+          "lines": "124-128",
+          "fact": "public Anthropic-protocol base URL and trusted endpoint env"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "150-177",
+          "fact": "HTTP method, headers, and SSE dispatch"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/files-api.ts",
+          "lines": "11-20",
+          "fact": "Files API size/expiry/quota constants"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/files-api.ts",
+          "lines": "221-307",
+          "fact": "Files upload/list/retrieve/delete wire operations"
+        }
+      ]
+    },
+    "pi_ai_openai_completions": {
+      "wire_family": "OpenAI Chat Completions compatible SSE",
+      "request_built_by_pi_ai": {
+        "fixed": {
+          "model": "model id",
+          "messages": "converted messages",
+          "stream": true
+        },
+        "conditional": [
+          "stream_options.include_usage",
+          "store=false",
+          "max_tokens or max_completion_tokens",
+          "temperature",
+          "tools",
+          "tool_choice",
+          "prompt_cache_key/prompt_cache_retention",
+          "reasoning/thinking extensions",
+          "samplingParams"
+        ]
+      },
+      "message_projection": {
+        "system": "leading or replayed system updates become system or developer role text depending on compat",
+        "user": "string or content parts text/image_url(data URL)",
+        "assistant": "plain string content when possible, optional reasoning fields/reasoning_details, optional tool_calls function/custom entries",
+        "tool_result": "role tool with string content and tool_call_id, optional name; images in tool results become a following user message with image_url parts when model accepts images"
+      },
+      "stream_input_chunks": {
+        "choice_delta_fields": [
+          "content",
+          "reasoning_content",
+          "reasoning",
+          "reasoning_text",
+          "reasoning_details",
+          "tool_calls"
+        ],
+        "finish_reasons": [
+          "stop/end",
+          "length",
+          "tool_calls/function_call",
+          "content_filter",
+          "network_error",
+          "unknown"
+        ],
+        "usage_fields": [
+          "prompt_tokens",
+          "completion_tokens",
+          "prompt_tokens_details.cached_tokens",
+          "prompt_cache_hit_tokens",
+          "cached_tokens",
+          "prompt_tokens_details.cache_write_tokens",
+          "completion_tokens_details.reasoning_tokens"
+        ]
+      },
+      "tool_wire_shape": "function tools are {type:'function',function:{name,description,parameters,strict?}}; grammar-capable tools can be type custom with custom.format. Historical assistant function calls carry id/type/function{name,arguments JSON string}.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "572-615",
+          "fact": "OpenAI-compatible request envelope construction"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "875-1140",
+          "fact": "message/image/tool-result conversion"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "1141-1172",
+          "fact": "tool schema conversion"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "1173-1224",
+          "fact": "usage and finish-reason mapping"
+        }
+      ]
+    },
+    "nvidia_nim_openai_compatible": {
+      "provider_fact": "pi-ai catalog provider id nvidia uses openai-completions at https://integrate.api.nvidia.com/v1 with NVIDIA_API_KEY ambient auth.",
+      "deepseek_v41_flash_catalog_fact": {
+        "id": "deepseek-ai/deepseek-v4.1-flash",
+        "api": "openai-completions",
+        "provider": "nvidia",
+        "headers": {
+          "NVCF-POLL-SECONDS": "3600"
+        },
+        "reasoning": true,
+        "input": [
+          "text",
+          "image"
+        ],
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": false,
+          "maxTokensField": "max_tokens",
+          "supportsLongCacheRetention": false,
+          "supportsStrictMode": false,
+          "requiresReasoningContentOnAssistantMessages": true,
+          "thinkingFormat": "deepseek"
+        },
+        "contextWindow": 1000000,
+        "maxTokens": 384000,
+        "thinkingLevelMap": {
+          "minimal": null,
+          "low": null,
+          "medium": null,
+          "high": "high",
+          "max": "max"
+        },
+        "inputLimits.images.resize": {
+          "maxWidth": 2000,
+          "maxHeight": 2000,
+          "maxBytes": 4718592,
+          "jpegQuality": 80
+        }
+      },
+      "rust_note": "The Rust client documentation names NVIDIA_NIM_API_KEY and says the NIM route is a configuration seam, not a verified NIM route.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/nvidia.js",
+          "lines": "5-13",
+          "fact": "NVIDIA provider endpoint/auth/api"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "generated NVIDIA catalog including DeepSeek V4.1 Flash compat facts"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/provider-data.generated.ts",
+          "lines": "32",
+          "fact": "provider data endpoint and NVIDIA_API_KEY env"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "1-8",
+          "fact": "Rust NIM seam explicitly unverified"
+        }
+      ]
+    },
+    "rust_current_chat_completions": {
+      "input_shape": "caller-supplied serde_json::Map body; client forcibly inserts model, stream=true, n=1. No typed messages/tools/files/images schema exists in this client.",
+      "event_shape": [
+        "ReasoningDelta(String)",
+        "TextDelta(String)",
+        "ToolCallDelta{index,id?,name?,arguments?}",
+        "ToolCall{index,id,name,arguments}",
+        "Usage{input_tokens,output_tokens,total_tokens?}",
+        "Finish(Stop|Length|ToolCalls|ContentFilter|Other)"
+      ],
+      "error_shape": "Result<ChatEvent,ProviderError>; ProviderError has kind,status?,retry_after? and intentionally does not expose provider message text.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "115-159",
+          "fact": "Rust request insertion and HTTP open"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "10-50",
+          "fact": "Rust event/tool/finish/usage shapes"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/error.rs",
+          "lines": "6-40",
+          "fact": "Rust error kind and ProviderError shape"
+        }
+      ]
+    }
+  },
+  "rows": [
+    {
+      "id": "canonical-content-blocks",
+      "category": "canonical",
+      "feature": "content block vocabulary",
+      "oracle_behavior": "Seven core block types: text, reasoning, image, file, tool-call, tool-addition, tool-removal; merge-extensible by type.",
+      "deepseek_messages_wire": "Direct DeepSeek can represent text, reasoning as signed thinking, tool calls as tool_use, images as base64/file inputs, tool addition/removal references; file blocks are already text-projected.",
+      "pi_ai_openai_compatible_wire": "pi-ai represents text/thinking/toolCall and user/tool images; harness tool addition/removal becomes system messages with toolsAdded/toolsRemoved only when the route supports mid-conversation updates, otherwise runtime filters/rebases.",
+      "nvidia_nim_behavior": "NIM inherits the OpenAI-compatible projection; no direct support for canonical file blocks or addition/removal blocks on the wire.",
+      "rust_target_observed": "No canonical content-block Rust enum was found in the implemented client; it accepts untyped JSON request bodies.",
+      "rust_parity": "missing",
+      "migration_implication": "Implement canonical content/message types before provider serializers; otherwise file/image/tool-update behavior cannot be typechecked or projected.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "139-157",
+          "fact": "ContentBlockMap contains seven core entries"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/content.ts",
+          "lines": "352-437",
+          "fact": "route-aware tool-update projection"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "115-127",
+          "fact": "Rust body is a serde_json Map with only model/stream/n inserted"
+        }
+      ]
+    },
+    {
+      "id": "canonical-message-roles",
+      "category": "canonical",
+      "feature": "message roles and correlation",
+      "oracle_behavior": "Closed roles system, developer, user, assistant, tool; tool results carry toolCallId and optional isError; assistant source carries provider/model/replayState.",
+      "deepseek_messages_wire": "DeepSeek serializes tool results as user-role tool_result blocks and validates immediate matching against prior assistant tool_use ids.",
+      "pi_ai_openai_compatible_wire": "OpenAI projection uses system/developer, user, assistant, tool roles; tool results use tool_call_id.",
+      "nvidia_nim_behavior": "NIM uses the same OpenAI-compatible roles. Assistant content is deliberately a plain string because array content caused DeepSeek V3.2 via NVIDIA NIM to mirror structure recursively.",
+      "rust_target_observed": "No role serializer; caller can pass arbitrary messages JSON.",
+      "rust_parity": "missing",
+      "migration_implication": "A Rust serializer must own role conversion and tool-call/result adjacency validation rather than trusting caller JSON.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/message.ts",
+          "lines": "175-221",
+          "fact": "canonical role map"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "118-146",
+          "fact": "DeepSeek tool result ordering and matching validation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "998-1005",
+          "fact": "plain-string assistant content avoids NVIDIA NIM recursive content-block mirroring"
+        }
+      ]
+    },
+    {
+      "id": "canonical-generate-options",
+      "category": "canonical",
+      "feature": "model request envelope",
+      "oracle_behavior": "GenerateOptions requires provider/model/messages and optionally carries reasoningEffort, system, tools, toolHistory, temperature, maxTokens, stop, signal, sessionId, purpose.",
+      "deepseek_messages_wire": "Direct DeepSeek maps model, maxTokens, temperature, stop, tools, reasoning effort, system and messages into the Messages request; session/purpose become headers/extension inputs, not prompt content.",
+      "pi_ai_openai_compatible_wire": "pi-ai maps temperature/maxTokens/sessionId/reasoning and rejects GenerateOptions.stop as UNSUPPORTED_OPTION.",
+      "nvidia_nim_behavior": "NIM OpenAI-compatible catalog uses max_tokens and, for DeepSeek V4.1 Flash, thinkingFormat deepseek but supportsReasoningEffort=false.",
+      "rust_target_observed": "Rust config owns provider/model/key env; caller body can include arbitrary options; there is no typed stop/session/purpose/reasoning/toolHistory equivalent.",
+      "rust_parity": "partial",
+      "migration_implication": "Raw-map flexibility is useful for a transport spike but is not parity with the canonical request seam.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "564-606",
+          "fact": "GenerateOptions fields"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "412-414",
+          "fact": "pi-ai adapter rejects stop"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "147-168",
+          "fact": "DeepSeek request defaults and option mapping"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA DeepSeek V4.1 Flash max_tokens/deepseek-thinking compat facts"
+        }
+      ]
+    },
+    {
+      "id": "canonical-stream-events",
+      "category": "canonical",
+      "feature": "stream chunk protocol",
+      "oracle_behavior": "Canonical chunks are indexed block-start, text/reasoning/tool-call deltas, block-end, usage, finish; usage comes before terminal finish.",
+      "deepseek_messages_wire": "DeepSeek translator emits indexed block-start/end around text/reasoning/tool-call content, final usage, then finish with replay state.",
+      "pi_ai_openai_compatible_wire": "pi-ai adapter translates native start/end events into the same canonical chunk union, including usage before finish.",
+      "nvidia_nim_behavior": "NIM events enter through the same OpenAI-completions pi-ai normalization path in the TypeScript oracle.",
+      "rust_target_observed": "Rust emits unindexed ReasoningDelta/TextDelta, indexed ToolCallDelta, then completed ToolCall values after the stream ends, optional Usage, Finish. There are no block-start/block-end events and no replayState.",
+      "rust_parity": "partial",
+      "migration_implication": "The Rust decoder covers a useful delta subset but cannot reconstruct canonical interleaved block boundaries or replay metadata.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "488-508",
+          "fact": "canonical stream protocol and ordering"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "111-180",
+          "fact": "DeepSeek translation order and terminal usage/finish"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "153-254",
+          "fact": "pi-ai native event translation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "10-23",
+          "fact": "Rust ChatEvent variants"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "46-64",
+          "fact": "Rust completed tools precede usage and finish"
+        }
+      ]
+    },
+    {
+      "id": "canonical-finish-error",
+      "category": "canonical",
+      "feature": "finish and error terminal semantics",
+      "oracle_behavior": "Finish reasons are stop, tool-calls, max-tokens, aborted(failure), error(failure). Adapter throws are normalized by LlmRuntime into terminal error/aborted finish chunks.",
+      "deepseek_messages_wire": "DeepSeek refusal produces final usage then CONTENT_REFUSED; missing stop/settled blocks are malformed; empty successful responses are EMPTY_RESPONSE.",
+      "pi_ai_openai_compatible_wire": "pi-ai maps stop/length/toolUse to canonical success reasons, aborted to aborted, pending/deferred/error to error failures with classified codes.",
+      "nvidia_nim_behavior": "NIM network_error/content_filter become provider error outcomes in pi-ai; unknown finish reasons also become errors.",
+      "rust_target_observed": "Rust FinishReason has Stop, Length, ToolCalls, ContentFilter, Other; provider/stream failures are Err(ProviderError), not terminal canonical finish chunks. Empty successful stop is EmptyResponse error.",
+      "rust_parity": "partial",
+      "migration_implication": "Rust needs an adapter-boundary normalization layer that converts transport failure into canonical terminal failure chunks while preserving consumer-thrown errors separately.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "159-172",
+          "fact": "canonical finish reasons"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+          "lines": "1169-1178",
+          "fact": "adapter failure becomes error/aborted finish"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "91-104",
+          "fact": "DeepSeek refusal and stop mapping"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "88-136",
+          "fact": "pi-ai stop/error classification"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "34-41",
+          "fact": "Rust FinishReason enum"
+        }
+      ]
+    },
+    {
+      "id": "token-usage",
+      "category": "accounting",
+      "feature": "token usage shape and cache accounting",
+      "oracle_behavior": "Canonical usage has disjoint uncached input plus cacheRead/cacheWrite, output, optional total and reasoning tokens.",
+      "deepseek_messages_wire": "Direct DeepSeek reads input_tokens/output_tokens/cache_read_input_tokens/cache_creation_input_tokens and derives total as their sum.",
+      "pi_ai_openai_compatible_wire": "pi-ai parses OpenAI prompt/completion tokens, subtracts cached/read/write tokens from prompt_tokens, and computes total; the harness adapter currently copies input/output/total/cacheRead/cacheWrite but not pi-ai reasoning into reasoningTokens.",
+      "nvidia_nim_behavior": "NIM is OpenAI-compatible; actual emission of usage and cache detail depends on endpoint/model. Catalog facts do not prove live usage behavior.",
+      "rust_target_observed": "Rust parses only prompt_tokens, completion_tokens,total_tokens and renames them input/output/total; it does not parse cache details or reasoning tokens and does not subtract cache hits.",
+      "rust_parity": "partial",
+      "migration_implication": "Extend Rust Usage with nested/cache fields and implement the oracle's disjoint-count rule before using usage for cost or context decisions.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "174-196",
+          "fact": "canonical disjoint token accounting"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "35-44",
+          "fact": "DeepSeek usage wire field mapping"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "157-175",
+          "fact": "DeepSeek total derivation and usage emission"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "1173-1202",
+          "fact": "OpenAI-compatible cache subtraction and reasoning parse"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "18-32",
+          "fact": "pi-ai harness mapUsage omits reasoningTokens"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "43-50",
+          "fact": "Rust Usage fields"
+        }
+      ]
+    },
+    {
+      "id": "files-never-native",
+      "category": "multimodal",
+      "feature": "file attachments",
+      "oracle_behavior": "Canonical file blocks never reach providers; every route receives deterministic handle text naming the file, byte size, digest, and read-only saved path.",
+      "deepseek_messages_wire": "Direct DeepSeek receives that text only; separate DeepSeek Files API usage is for images, not canonical file blocks.",
+      "pi_ai_openai_compatible_wire": "pi-ai receives that text only.",
+      "nvidia_nim_behavior": "NIM receives that text only in the TypeScript design.",
+      "rust_target_observed": "No file projection exists in Rust chat_completions because no canonical file block or attachment reference type exists there.",
+      "rust_parity": "missing",
+      "migration_implication": "Implement attachment refs and unconditional projectFilesToText before any provider dispatch.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "98-109",
+          "fact": "file block contract"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/content.ts",
+          "lines": "146-161",
+          "fact": "deterministic file handle text"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+          "lines": "1082-1086",
+          "fact": "runtime projects files before dispatch"
+        }
+      ]
+    },
+    {
+      "id": "images-deepseek",
+      "category": "multimodal",
+      "feature": "DeepSeek image input and pricing",
+      "oracle_behavior": "Image blocks are durable references. Text-only routes get stable omission text; image-capable routes get preview handle text plus encoded image data or file reference. Offloaded images become placeholders.",
+      "deepseek_messages_wire": "Direct DeepSeek supports images only in user/tool-result content, uses deterministic request versions, tries Files API file references first and falls back to inline base64, and enforces raw/base64/count budgets with IMAGE_OFFLOAD_REQUIRED.",
+      "pi_ai_openai_compatible_wire": "pi-ai inlines image data as base64 ImageContent after attachment preparation and enforces base64/count budgets.",
+      "nvidia_nim_behavior": "NIM DeepSeek V4.1 Flash catalog declares text+image and per-image resize max 2000x2000, maxBytes 4,718,592, jpegQuality 80.",
+      "rust_target_observed": "Rust has no attachment/image type or serializer; a caller could hand-build image_url JSON but nothing validates modality, bounds, offload, or deterministic pricing.",
+      "rust_parity": "missing",
+      "migration_implication": "Port attachment reference, image target/resize, offload and pricing semantics as a seam before enabling image input in Rust.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/images.ts",
+          "lines": "44-64",
+          "fact": "DeepSeek image preparation and capability checks"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "66-80",
+          "fact": "DeepSeek handle text plus base64/file image serialization"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/request-pricing.ts",
+          "lines": "20-32",
+          "fact": "DeepSeek request image count/byte/dimension constants"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/context.ts",
+          "lines": "336-380",
+          "fact": "pi-ai image conversion and budget checks"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA DeepSeek V4.1 Flash image input/resize facts"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-files-api",
+      "category": "multimodal",
+      "feature": "DeepSeek Files API image references",
+      "oracle_behavior": "DeepSeek image transport uses the Files API to reuse deterministic request images, with upload expiry and quota recovery; failure can fall back to inline base64.",
+      "deepseek_messages_wire": "Files API operations are upload/list/retrieve/delete. Upload is multipart with expires_after anchor/seconds and file. Wire file objects carry id,type,mime_type,size_bytes,created_at,filename; the validated internal projection retains id,bytes,createdAt,filename plus upload-time expiry. Constants: 128 MiB upload cap, expiry 3600..2592000 seconds, 10k files, 25 GiB storage.",
+      "pi_ai_openai_compatible_wire": "Not applicable to pi-ai OpenAI-compatible routes; they inline data URLs.",
+      "nvidia_nim_behavior": "Not applicable to NIM OpenAI-compatible routes in the TypeScript oracle.",
+      "rust_target_observed": "No Rust Files API client or file-id image source support exists in chat_completions.",
+      "rust_parity": "missing",
+      "migration_implication": "Treat Files API as a separate provider capability, not as part of the generic OpenAI-compatible client.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/files-api.ts",
+          "lines": "11-20",
+          "fact": "Files API limits"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/files-api.ts",
+          "lines": "134-170",
+          "fact": "multipart upload encoding"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/files-api.ts",
+          "lines": "221-307",
+          "fact": "upload/list/retrieve/delete contracts"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "108-127",
+          "fact": "file-id preparation with inline fallback"
+        }
+      ]
+    },
+    {
+      "id": "tool-schema-and-calls",
+      "category": "tools",
+      "feature": "tool schema, streaming calls, and results",
+      "oracle_behavior": "Canonical ToolSchema is name/description/parameters plus optional deferLoading. ToolCallBlock arguments are raw JSON strings. Assembler drops all tool calls on max-tokens and omits them after interruption.",
+      "deepseek_messages_wire": "DeepSeek tools wire as name/description/input_schema/defer_loading; response tool_use input is an object on history replay but streams input_json_delta raw JSON. Results must immediately match prior calls.",
+      "pi_ai_openai_compatible_wire": "OpenAI-compatible tools wire as function or custom tools. pi-ai parses completed tool arguments to objects, then the harness serializes them back to raw JSON; malformed completed arguments cause MALFORMED_RESPONSE except truncated max-token output.",
+      "nvidia_nim_behavior": "NIM catalog DeepSeek sets supportsStrictMode=false; strict JSON-schema flags must not be assumed.",
+      "rust_target_observed": "Rust accumulates function.arguments strings per tool index, emits completed ToolCall only for Stop or ToolCalls finishes, requires nonempty id/name and a JSON object, skips completion on Length. No tool schema serializer or deferred tool-update support exists.",
+      "rust_parity": "partial",
+      "migration_implication": "Rust low-level tool delta handling is a useful subset, but canonical raw-string streaming, indexed content blocks, tool update projection, and execution-safety semantics remain missing.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "510-528",
+          "fact": "canonical ToolSchema"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/assembler.ts",
+          "lines": "130-179",
+          "fact": "assembler max-token/interrupted tool behavior"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "160-167",
+          "fact": "DeepSeek tool wire schema"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "207-224",
+          "fact": "pi-ai parsed arguments are serialized back to raw JSON"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA DeepSeek supportsStrictMode=false"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "194-207",
+          "fact": "Rust completed tool validation/emission"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "85-115",
+          "fact": "Rust length finish preserves partial tool without completion"
+        }
+      ]
+    },
+    {
+      "id": "tool-updates",
+      "category": "tools",
+      "feature": "mid-conversation tool additions/removals",
+      "oracle_behavior": "Runtime projects developer messages according to exact-route toolUpdate capability: absent sends current complete declarations and strips updates; in-history supports addition/removal; addition-only rebuilds on removals or additions to an empty set.",
+      "deepseek_messages_wire": "Direct DeepSeek built-in deepseek-flash declares toolUpdate addition-only; serializer emits tool_addition/tool_removal references in system-role updates and uses anthropic-beta tool changes header when present.",
+      "pi_ai_openai_compatible_wire": "pi-ai maps developer messages to system messages with toolsAdded/toolsRemoved, but actual use depends on pi-ai protocol capabilities; Anthropic all-deferred updates need a placeholder initial tool.",
+      "nvidia_nim_behavior": "OpenAI-compatible/NIM auto-detection sets supportsMidConvoSystemMessages=false and supportsMidConvoToolAdditions=false, so update blocks are not native mid-conversation wire state.",
+      "rust_target_observed": "No Rust support.",
+      "rust_parity": "missing",
+      "migration_implication": "Port projectToolUpdates exactly before supporting dynamic tools in Rust; do not leak unsupported developer blocks into provider JSON.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/content.ts",
+          "lines": "352-437",
+          "fact": "canonical tool update projection algorithm"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/models.ts",
+          "lines": "8-23",
+          "fact": "built-in DeepSeek catalog capabilities"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "91-102",
+          "fact": "DeepSeek developer block serialization"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "144-149",
+          "fact": "DeepSeek anthropic-beta files/tool-changes headers"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/context.ts",
+          "lines": "139-169",
+          "fact": "pi-ai developer system update conversion"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "1301-1305",
+          "fact": "OpenAI-compatible detected mid-conversation capability defaults false"
+        }
+      ]
+    },
+    {
+      "id": "system-updates",
+      "category": "conversation",
+      "feature": "system prompt updates in history",
+      "oracle_behavior": "Leading system messages form the system prompt. Later updates use exact-route systemPromptUpdate capability; unsupported routes use provider-specific reminder/projections.",
+      "deepseek_messages_wire": "Direct DeepSeek joins leading system text into the top-level system field; models declaring in-history receive later system updates after a preceding user/tool-result turn.",
+      "pi_ai_openai_compatible_wire": "pi-ai puts leading system text in systemPrompt; unsupported mid-conversation system messages become user-role <system-reminder> wrappers.",
+      "nvidia_nim_behavior": "NIM OpenAI-compatible auto-detection does not support native mid-conversation system messages, so reminder projection applies in the TypeScript pi-ai design.",
+      "rust_target_observed": "No Rust system-message projection exists; caller JSON decides roles.",
+      "rust_parity": "missing",
+      "migration_implication": "Port splitSystemPrompt and route-capability-aware projection before adding multi-turn system updates.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "81-117",
+          "fact": "DeepSeek system update placement"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/context.ts",
+          "lines": "108-137",
+          "fact": "pi-ai system prompt split/context envelope"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/context.ts",
+          "lines": "199-207",
+          "fact": "unsupported mid-conversation system becomes system-reminder user text"
+        }
+      ]
+    },
+    {
+      "id": "reasoning",
+      "category": "reasoning",
+      "feature": "reasoning effort and reasoning content",
+      "oracle_behavior": "Canonical reasoning content is separate from visible text; exact model metadata lists supported effort ids and adapter defaults.",
+      "deepseek_messages_wire": "Direct DeepSeek supports off/low/high/max; thinking disabled forces off. Wire uses thinking.type enabled/disabled and output_config.effort for low/high/max. Signatures are replay metadata.",
+      "pi_ai_openai_compatible_wire": "pi-ai thinking levels map through model thinkingLevelMap and provider compat. OpenAI stream reasoning can arrive in reasoning_content, reasoning, reasoning_text, or reasoning_details.",
+      "nvidia_nim_behavior": "NIM DeepSeek V4.1 Flash supports only high/max non-null levels, thinkingFormat=deepseek, supportsReasoningEffort=false, requiresReasoningContentOnAssistantMessages=true.",
+      "rust_target_observed": "Rust decoder accepts reasoning_content/reasoning/reasoning_text deltas but has no effort selection, thinking replay signatures, reasoningDetails preservation, or assistant-history reasoning_content serializer.",
+      "rust_parity": "partial",
+      "migration_implication": "Delta decoding alone is insufficient; request construction and replay/history behavior drive NIM correctness.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/model-info.ts",
+          "lines": "7-32",
+          "fact": "DeepSeek off/low/high/max effort choices"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/serialize.ts",
+          "lines": "147-157",
+          "fact": "DeepSeek thinking/output_config request mapping"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "390-428",
+          "fact": "OpenAI-compatible reasoning delta fields/details"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA DeepSeek thinking compatibility facts"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "67-74",
+          "fact": "Rust reasoning delta fields"
+        }
+      ]
+    },
+    {
+      "id": "replay-state",
+      "category": "persistence",
+      "feature": "provider-native replay metadata",
+      "oracle_behavior": "Successful finish may carry ReplayEnvelope response plus index-aligned block metadata; assembler prunes it with dropped blocks.",
+      "deepseek_messages_wire": "Direct DeepSeek replay is {kind:'deepseek-messages',version:1,model} plus per-block text/reasoning/tool-call entries where reasoning may carry signature.",
+      "pi_ai_openai_compatible_wire": "pi-ai replay is {kind:'pi-ai',version:2,api,provider,model,stopReason,...} plus per-block textSignature/thinkingSignature/redacted/thoughtSignature/namespace metadata.",
+      "nvidia_nim_behavior": "NIM reasoning details/signatures therefore matter when replaying assistant history through pi-ai/OpenAI-compatible endpoints.",
+      "rust_target_observed": "Rust has no replayState in ChatEvent or assistant persistence model.",
+      "rust_parity": "missing",
+      "migration_implication": "Do not attempt multi-turn reasoning continuity in Rust until replay envelope validation and projection exist.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "467-486",
+          "fact": "canonical ReplayEnvelope"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/replay.ts",
+          "lines": "24-31",
+          "fact": "DeepSeek replay envelope construction"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/replay.ts",
+          "lines": "16-44",
+          "fact": "pi-ai replay schema"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/replay.ts",
+          "lines": "72-116",
+          "fact": "pi-ai replay construction"
+        }
+      ]
+    },
+    {
+      "id": "error-shape",
+      "category": "errors",
+      "feature": "failure taxonomy and facts",
+      "oracle_behavior": "Canonical LlmFailure requires message/code and may include HTTP status, provider retry delay, request id, and image offload count. Built-in codes include AUTH, RATE_LIMIT, QUOTA, CONTEXT_WINDOW_EXCEEDED, EMPTY_RESPONSE, MALFORMED_RESPONSE, TRANSPORT, TIMEOUT, SERVER, CONTENT_REFUSED, IMAGE_OFFLOAD_REQUIRED and others.",
+      "deepseek_messages_wire": "DeepSeek HTTP/in-band errors classify auth/quota/rate/context/invalid/server/HTTP_n and retain Retry-After plus request-id headers.",
+      "pi_ai_openai_compatible_wire": "pi-ai terminal errors are text-classified into AUTH/QUOTA/RATE_LIMIT/INVALID_REQUEST/SERVER/TIMEOUT/TRANSPORT/PI_AI_ERROR, with stream truncation treated as TRANSPORT.",
+      "nvidia_nim_behavior": "NIM uses the pi-ai OpenAI-compatible behavior in the TypeScript oracle; no live NIM error corpus was present in the inspected sources.",
+      "rust_target_observed": "Rust ProviderErrorKind is smaller: Configuration/Auth/Quota/RateLimit/ContextLength/InvalidRequest/Server/Network/Timeout/Parse/EmptyResponse/Cancelled. It preserves status/retry_after but intentionally omits provider message text and has no request id/offload count.",
+      "rust_parity": "partial",
+      "migration_implication": "Either map Rust error kinds losslessly into canonical failures at an adapter boundary or extend the Rust taxonomy; current shape cannot represent canonical diagnostics.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "47-66",
+          "fact": "canonical failure shape"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/error.ts",
+          "lines": "17-74",
+          "fact": "failure code taxonomy"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/transport.ts",
+          "lines": "34-55",
+          "fact": "DeepSeek provider error classification/request id/retry-after"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "34-76",
+          "fact": "pi-ai error text classification"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/error.rs",
+          "lines": "6-40",
+          "fact": "Rust error enum and struct"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "144-145",
+          "fact": "Rust test verifies provider message is not exposed"
+        }
+      ]
+    },
+    {
+      "id": "cancellation",
+      "category": "lifecycle",
+      "feature": "caller cancellation and stream teardown",
+      "oracle_behavior": "GenerateOptions.signal is caller cancellation. LlmRuntime converts adapter failure to terminal aborted finish when signal aborted; BlockAssembler interruptedBlocks retains only non-whitespace text/reasoning and no tool calls.",
+      "deepseek_messages_wire": "Direct DeepSeek merges caller cancellation, stream consumer abort, idle watchdog, and credential revocation; caller abort becomes LlmError ABORTED upstream and terminal aborted downstream.",
+      "pi_ai_openai_compatible_wire": "pi-ai merges caller and consumer abort signals, applies an idle watchdog, aborts SDK termination when consumption stops, and classifies caller abort as ABORTED.",
+      "nvidia_nim_behavior": "NIM cancellation follows the same pi-ai OpenAI-compatible signal path in TypeScript.",
+      "rust_target_observed": "Rust CancellationToken is selected during open, body streaming, and backoff; cancellation yields Err(Cancelled) and then stream termination. Dropping the stream releases the request without a background task.",
+      "rust_parity": "partial",
+      "migration_implication": "Rust cancellation transport is solid, but canonical terminal aborted finish and interrupted-message assembly semantics are not present.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+          "lines": "1169-1178",
+          "fact": "canonical aborted finish normalization"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/assembler.ts",
+          "lines": "162-179",
+          "fact": "interrupted blocks omit tool calls"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "70-94",
+          "fact": "DeepSeek caller/consumer/watchdog cancellation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "103-107",
+          "fact": "credential revocation merges into request signal"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "438-443",
+          "fact": "pi-ai caller/consumer/idle watchdog signals"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "492-510",
+          "fact": "pi-ai consumer-stop abort and caller-abort classification"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "115-123",
+          "fact": "drop stream releases request"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "210-232",
+          "fact": "Rust cancellation interrupts open/body/backoff"
+        }
+      ]
+    },
+    {
+      "id": "retry",
+      "category": "lifecycle",
+      "feature": "retry ownership",
+      "oracle_behavior": "Harness policy is provider-owned resolved retry policy; adapters do not independently retry ordinary model attempts. Retry-choice codes include EMPTY_RESPONSE, MALFORMED_RESPONSE, QUOTA, RATE_LIMIT, SERVER, STREAM_CLOSED, TIMEOUT, TRANSPORT.",
+      "deepseek_messages_wire": "Direct DeepSeek adapter has no ordinary response retry loop; Files upload has bounded recovery. Plugin config supplies retryPolicy.",
+      "pi_ai_openai_compatible_wire": "pi-ai adapter forces SDK maxRetries=0 because the agent recovery layer owns visible attempts.",
+      "nvidia_nim_behavior": "NIM through pi-ai inherits no SDK retry in the TypeScript adapter.",
+      "rust_target_observed": "Rust chat_completions itself retries transient errors up to five times but only before the first published event, with exponential backoff/jitter and Retry-After capped by max_delay.",
+      "rust_parity": "divergent",
+      "migration_implication": "Decide explicitly whether Rust transport retry is temporary. It conflicts with the oracle's visible recovery ownership if exposed as the final adapter behavior.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/error.ts",
+          "lines": "17-80",
+          "fact": "retry-choice failure codes"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "149-166",
+          "fact": "pi-ai adapter maxRetries=0 because recovery layer owns attempts"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/types.ts",
+          "lines": "83-85",
+          "fact": "DeepSeek connection carries resolved retry policy"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "35-64",
+          "fact": "Rust retry policy and backoff"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "156-208",
+          "fact": "Rust retries only before publication"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-route-shape",
+      "category": "providers",
+      "feature": "official DeepSeek direct route",
+      "oracle_behavior": "The first-party DeepSeek adapter is an Anthropic Messages subset route, not merely an OpenAI-compatible endpoint. It uses /messages, anthropic-version, optional beta headers, x-api-key auth, DeepSeek harness user/session headers, and DeepSeek-specific thinking/files/tool-change extensions.",
+      "deepseek_messages_wire": "Built-in advisory catalog: deepseek-flash (DeepSeek-V4.1-Flash, 1,048,576 context, text+image, in-history system updates, addition-only tool updates) and deepseek-v4-pro (text-only metadata in default catalog).",
+      "pi_ai_openai_compatible_wire": "A separate pi-ai catalog provider id deepseek uses OpenAI Chat Completions at https://api.deepseek.com with DEEPSEEK_API_KEY. These are distinct routes/behaviors.",
+      "nvidia_nim_behavior": "NIM DeepSeek V4.1 Flash is an NVIDIA-hosted OpenAI-completions model and must not be conflated with the official direct Messages route.",
+      "rust_target_observed": "Rust currently implements only generic OpenAI Chat Completions; no /anthropic/messages direct DeepSeek wire implementation exists.",
+      "rust_parity": "missing",
+      "migration_implication": "A Rust port must implement two separate provider paths or consciously scope one out; treating official DeepSeek as generic chat/completions would drop signed thinking replay, Files images, tool updates, and DeepSeek Messages errors.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/wire-types.ts",
+          "lines": "1-41",
+          "fact": "direct DeepSeek Messages subset"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/models.ts",
+          "lines": "8-23",
+          "fact": "built-in DeepSeek catalog"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek-api-key/src/index.ts",
+          "lines": "49-67",
+          "fact": "official API-key auth uses x-api-key and missing-credential diagnostics"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/deepseek.js",
+          "lines": "5-13",
+          "fact": "pi-ai DeepSeek provider is openai-completions"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "1-8",
+          "fact": "Rust client is OpenAI Chat Completions"
+        }
+      ]
+    },
+    {
+      "id": "nvidia-nim-seam",
+      "category": "providers",
+      "feature": "NVIDIA NIM/OpenAI-compatible route",
+      "oracle_behavior": "TypeScript pi-ai supports an nvidia catalog provider as OpenAI-completions. Provider data uses NVIDIA_API_KEY and endpoint https://integrate.api.nvidia.com/v1.",
+      "deepseek_messages_wire": "Not the direct DeepSeek Messages path.",
+      "pi_ai_openai_compatible_wire": "NIM is one OpenAI-compatible provider profile. DeepSeek V4.1 Flash has explicit compat: no store, no developer role, no reasoning effort, max_tokens, no long cache retention, no strict mode, reasoning_content required on assistant replay, deepseek thinking format.",
+      "nvidia_nim_behavior": "The same entry declares NVCF-POLL-SECONDS=3600, text+image input, contextWindow 1,000,000, maxTokens 384,000, and high/max thinking levels. These are catalog facts, not live endpoint verification.",
+      "rust_target_observed": "Rust comment/test show endpoint joining and NVIDIA_NIM_API_KEY configuration but explicitly call the seam unverified. The env var differs from the TypeScript catalog's NVIDIA_API_KEY.",
+      "rust_parity": "partial",
+      "migration_implication": "Resolve the credential-env discrepancy deliberately. Treat all live NIM behavior as unverified until real endpoint tests exist; port the explicit compat table rather than relying on generic OpenAI assumptions.",
+      "verification": "unverified-live-provider",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/provider-data.generated.ts",
+          "lines": "32",
+          "fact": "TypeScript provider data NVIDIA_API_KEY and endpoint"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/nvidia.js",
+          "lines": "5-13",
+          "fact": "pi-ai NVIDIA provider auth/api"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA DeepSeek V4.1 Flash generated catalog entry"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "1-8",
+          "fact": "Rust NIM seam unverified"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "251-265",
+          "fact": "Rust NIM endpoint join test uses NVIDIA_NIM_API_KEY"
+        }
+      ]
+    },
+    {
+      "id": "openai-compat-quirks",
+      "category": "providers",
+      "feature": "OpenAI-compatible compatibility switches",
+      "oracle_behavior": "pi-ai does not treat OpenAI-compatible as uniform: compat switches cover store, developer role, reasoning effort, streaming usage/finish reason, max token field, tool result name, assistant-after-tool, reasoning representation, strict mode, cache retention, mid-conversation system/tool updates, and provider-specific thinking formats.",
+      "deepseek_messages_wire": "DeepSeek direct does not use this OpenAI-compat layer.",
+      "pi_ai_openai_compatible_wire": "Auto-detection marks NVIDIA non-standard: no store, no developer role, no reasoning effort, max_tokens, no long cache retention; DeepSeek-specific endpoints use thinkingFormat=deepseek and reasoning_content replay. Model compat can override detection.",
+      "nvidia_nim_behavior": "NIM DeepSeek V4.1 Flash pins the key overrides in generated catalog data.",
+      "rust_target_observed": "Rust client has no compat profile model; it blindly accepts caller body and parses a fixed delta subset.",
+      "rust_parity": "missing",
+      "migration_implication": "Represent compat as data per provider/model before adding more OpenAI-compatible endpoints; otherwise gateway quirks will be invisible and untestable.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/config.ts",
+          "lines": "132-140",
+          "fact": "profile compat switches shape"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "1226-1314",
+          "fact": "OpenAI-compatible auto-detection quirks including NVIDIA"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/data/nvidia.json",
+          "lines": "1",
+          "fact": "NVIDIA catalog compat overrides"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "115-127",
+          "fact": "Rust accepts raw JSON body without compat schema"
+        }
+      ]
+    },
+    {
+      "id": "sse-framing",
+      "category": "streaming",
+      "feature": "SSE framing and malformed streams",
+      "oracle_behavior": "Canonical adapters must not treat unterminated tails as complete events; malformed JSON/type mismatches are MALFORMED_RESPONSE and provider error frames map into normalized failure.",
+      "deepseek_messages_wire": "DeepSeek uses eventsource-parser, pulses idle watchdog on events/comments, validates JSON object and frame/event type consistency, and throws providerError for error frames.",
+      "pi_ai_openai_compatible_wire": "pi-ai SDK normalizes OpenAI-compatible SSE into assistant events; missing finish_reason is an error unless compat says finish reasons unsupported.",
+      "nvidia_nim_behavior": "NIM follows OpenAI-compatible SSE behavior but live framing edge cases are not verified in sources.",
+      "rust_target_observed": "Rust uses eventsource-stream, ignores frames after [DONE] by breaking, treats truncated EOF before finish as Network, invalid complete JSON as Parse, and in-band error objects as classified provider errors.",
+      "rust_parity": "partial",
+      "migration_implication": "Rust low-level framing exists, but canonical error code mapping and watchdog/activity semantics are not equivalent.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/sse.ts",
+          "lines": "8-28",
+          "fact": "DeepSeek SSE parsing validation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+          "lines": "485-494",
+          "fact": "OpenAI-compatible missing finish_reason handling"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+          "lines": "100-213",
+          "fact": "Rust SSE decoding loop"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "67-83",
+          "fact": "Rust malformed/truncated/in-band error expectations"
+        }
+      ]
+    },
+    {
+      "id": "request-headers-auth",
+      "category": "transport",
+      "feature": "authentication and attribution headers",
+      "oracle_behavior": "Every provider HTTP request must include Harness attribution headers; adapters may add provider auth/session/user headers.",
+      "deepseek_messages_wire": "Official DeepSeek auth uses x-api-key for API-key credentials; requests include attribution, anthropic-version, optional beta, harness user id/session id, and compaction marker headers.",
+      "pi_ai_openai_compatible_wire": "pi-ai request-level apiKey override is highest priority; configured profile headers are merged then Harness attribution is enforced after contributor headers. NVIDIA catalog auth reads NVIDIA_API_KEY in TypeScript.",
+      "nvidia_nim_behavior": "NVIDIA/NIM bearer auth in pi-ai is NVIDIA_API_KEY; Rust seam currently reads the env named by ChatConfig.api_key_env and sends Authorization: Bearer.",
+      "rust_target_observed": "Rust sends Authorization Bearer and Accept text/event-stream. It does not send Harness attribution, user/session/purpose, provider-compat, or NVIDIA-specific catalog headers unless caller somehow supplies them outside the fixed header path; body cannot add headers.",
+      "rust_parity": "partial",
+      "migration_implication": "Add a header provider seam and attribution enforcement. Resolve NVIDIA_API_KEY vs NVIDIA_NIM_API_KEY intentionally.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/index.ts",
+          "lines": "184-189",
+          "fact": "every provider HTTP request must include attribution headers"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "150-161",
+          "fact": "DeepSeek direct headers"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek-api-key/src/index.ts",
+          "lines": "49-56",
+          "fact": "official API-key headers use x-api-key"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "249-276",
+          "fact": "pi-ai header preparation and attribution enforcement"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/node_modules/@earendil-works/pi-ai/dist/providers/nvidia.js",
+          "lines": "5-13",
+          "fact": "NVIDIA auth env in pi-ai"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "137-159",
+          "fact": "Rust fixed auth/accept/json request"
+        }
+      ]
+    },
+    {
+      "id": "model-metadata",
+      "category": "catalog",
+      "feature": "model/provider metadata",
+      "oracle_behavior": "Canonical metadata includes provider/id/name/description/inputModalities/badge, exact contextWindow, defaultMaxTokens, reasoning efforts, systemPromptUpdate, toolUpdate.",
+      "deepseek_messages_wire": "Direct DeepSeek resolves uncatalogued models as text-only and uses configured context/defaultMaxTokens plus reasoning efforts.",
+      "pi_ai_openai_compatible_wire": "pi-ai catalog/model profiles expose input modalities, contextWindow, maxTokens, compat and thinking maps.",
+      "nvidia_nim_behavior": "NVIDIA catalog supplies these facts for hosted models, including DeepSeek V4.1 Flash.",
+      "rust_target_observed": "Rust ChatConfig contains only base_url/model/api_key_env/retry/read_timeout. No catalog or capability metadata exists.",
+      "rust_parity": "missing",
+      "migration_implication": "Implement model catalog/capability resolution before admitting images, reasoning controls, or dynamic tools.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm/src/types.ts",
+          "lines": "368-465",
+          "fact": "canonical model metadata and capability fields"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-deepseek/src/model-info.ts",
+          "lines": "64-103",
+          "fact": "DeepSeek exact model resolution"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-pi-ai/src/config.ts",
+          "lines": "337-359",
+          "fact": "pi-ai model profile fields"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "25-33",
+          "fact": "Rust ChatConfig fields"
+        }
+      ]
+    },
+    {
+      "id": "target-unit-placeholders",
+      "category": "target-state",
+      "feature": "migration crate implementation state",
+      "oracle_behavior": "TypeScript oracle has complete core LLM, direct DeepSeek, and pi-ai adapter implementations.",
+      "deepseek_messages_wire": "Direct DeepSeek oracle implementation exists.",
+      "pi_ai_openai_compatible_wire": "pi-ai oracle implementation exists.",
+      "nvidia_nim_behavior": "NVIDIA/NIM oracle facts are catalog/config behavior, not live verification.",
+      "rust_target_observed": "In the target checkout, rust/crates/llm/llm/src/units/u085a,u085b,u085c and llm-deepseek/llm-pi-ai unit modules are placeholders saying to replace with implementation. The only substantive inspected LLM code is chat_completions.rs outside those unit directories.",
+      "rust_parity": "missing",
+      "migration_implication": "Do not mistake the generic transport spike for completion of the owned migration units.",
+      "verification": "verified-source",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/units/u085a/mod.rs",
+          "lines": "1-3",
+          "fact": "core llm unit placeholder"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+          "lines": "1-3",
+          "fact": "deepseek unit placeholder"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs",
+          "lines": "1-3",
+          "fact": "pi-ai unit placeholder"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/lib.rs",
+          "lines": "1-8",
+          "fact": "chat_completions module is separate from units"
+        }
+      ]
+    }
+  ],
+  "critical_findings": [
+    {
+      "severity": "high",
+      "finding": "Official direct DeepSeek is a DeepSeek subset of Anthropic Messages (/anthropic/messages), not the same wire protocol as pi-ai/OpenAI Chat Completions or NVIDIA NIM.",
+      "verification": "verified-source"
+    },
+    {
+      "severity": "high",
+      "finding": "The target Rust implementation is a raw-JSON OpenAI Chat Completions transport subset. It lacks canonical content/message types, provider/model catalogs, files/images, tool-update projection, replay metadata, canonical terminal error chunks, and the direct DeepSeek Messages protocol.",
+      "verification": "verified-source"
+    },
+    {
+      "severity": "high",
+      "finding": "Rust NIM support is explicitly documented as a configuration seam, not a verified NIM route; TypeScript catalog uses NVIDIA_API_KEY while the Rust seam test uses NVIDIA_NIM_API_KEY.",
+      "verification": "verified-source"
+    },
+    {
+      "severity": "medium",
+      "finding": "pi-ai/OpenAI-compatible behavior is compatibility-table driven. NVIDIA is non-standard in several respects, and DeepSeek V4.1 Flash on NVIDIA has explicit max_tokens/deepseek-thinking/reasoning_content replay constraints.",
+      "verification": "verified-source"
+    },
+    {
+      "severity": "medium",
+      "finding": "Canonical token accounting is disjoint uncached input plus cache-read/write. Rust currently parses only prompt/completion/total and cannot implement that accounting.",
+      "verification": "verified-source"
+    },
+    {
+      "severity": "medium",
+      "finding": "The TypeScript pi-ai adapter's mapUsage currently does not copy pi-ai's reasoning token breakdown into canonical reasoningTokens even though pi-ai parses it; output already includes reasoning tokens.",
+      "verification": "verified-source"
+    }
+  ]
+}

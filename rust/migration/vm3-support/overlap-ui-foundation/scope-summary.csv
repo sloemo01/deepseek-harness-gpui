@@ -1,0 +1,17 @@
+support_owner,scope,source_package,oracle_loc,oracle_file_count,lane_changed_file_count,lane_changed_rust_file_count,lane_rust_line_count,lane_test_function_count,lane_overlap_state
+support-ui-panels,rust/crates/client/ui-session-status/src/units/u145c,packages/client/ui-session-status,742,10,2,1,245,2,lane-modifies-support-owned-scope
+support-ui-toolkit,rust/crates/client/ui-commands/src/units/u144b,packages/client/ui-commands,2001,14,4,3,554,2,lane-modifies-support-owned-scope
+support-ui-toolkit,rust/crates/client/ui-input-trigger/src/units/u141b,packages/client/ui-input-trigger,2126,15,2,1,329,2,lane-modifies-support-owned-scope
+support-ui-toolkit,rust/crates/client/ui-model-selection/src/units/u142b,packages/client/ui-model-selection,2085,12,2,1,345,2,lane-modifies-support-owned-scope
+support-ui-toolkit,rust/crates/client/ui-slots/src/units/u143b,packages/client/ui-slots,2061,4,2,1,481,2,lane-modifies-support-owned-scope
+support-ui-toolkit,rust/crates/client/ui-tool/src/units/u127a,packages/client/ui-tool,6293,53,0,0,0,0,no-visible-lane-diff
+vm1-ui-connection-theme,rust/crates/client/connection/src/units/u139a,packages/client/connection,2315,20,3,2,831,5,lane-modifies-support-owned-scope
+vm1-ui-connection-theme,rust/crates/client/locale/src/units/u145a,packages/client/locale,1344,19,3,2,841,3,lane-modifies-support-owned-scope
+vm1-ui-connection-theme,rust/crates/client/modules/src/units/u137a,packages/client/modules,3464,15,2,1,366,2,lane-modifies-support-owned-scope
+vm1-ui-connection-theme,rust/crates/client/remote-connection/src/units/u134a,packages/client/remote-connection,3736,33,0,0,0,0,no-visible-lane-diff
+vm1-ui-connection-theme,rust/crates/client/shortcuts/src/units/u144a,packages/client/shortcuts,1262,14,3,2,832,4,lane-modifies-support-owned-scope
+vm1-ui-connection-theme,rust/crates/client/store/src/units/u139b,packages/client/store,399,3,1,1,254,2,lane-modifies-support-owned-scope
+vm1-ui-connection-theme,rust/crates/client/ui-theme/src/units/u138a,packages/client/ui-theme,2994,27,3,2,709,2,lane-modifies-support-owned-scope
+vm1-ui-primitives,rust/crates/client/ui-primitives/src/units/u129a,packages/client/ui-primitives,18997,161,2,1,261,1,lane-modifies-support-owned-scope
+vm1-ui-trajectory-dockkit,rust/crates/client/ui-dockkit/src/units/u128a,packages/client/ui-dockkit,5457,26,3,2,1134,5,lane-modifies-support-owned-scope
+vm1-ui-trajectory-dockkit,rust/crates/client/ui-trajectory/src/units/u132a,packages/client/ui-trajectory,13870,42,0,0,0,0,no-visible-lane-diff

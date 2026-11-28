@@ -1,0 +1,3113 @@
+{
+  "scope": "SVG files under packages, apps/web/public, apps/desktop resources/renderer, and website/public; node_modules and build output excluded",
+  "items": [
+    {
+      "path": "apps/desktop/renderer/assets/welcome-brand.svg",
+      "sha256": "182f040f9d3eccf25b20f5bbfc9d50a21296a88978b91b4dec7e64cbd16b4039",
+      "bytes": 15929,
+      "root_attributes": {
+        "width": "472",
+        "height": "40",
+        "viewBox": "0 0 472 40",
+        "fill": "none"
+      },
+      "width": "472",
+      "height": "40",
+      "viewBox": "0 0 472 40",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0f1115",
+          "#353638",
+          "#f9fafb",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": true
+      },
+      "category": "desktop_renderer_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/desktop/renderer/update-close.svg",
+      "sha256": "1a1931528c542a460d1db6fde84d82d1a03a06155485265d43634031273b20d5",
+      "bytes": 449,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "14",
+        "height": "14",
+        "viewBox": "0 0 14 14",
+        "fill": "none"
+      },
+      "width": "14",
+      "height": "14",
+      "viewBox": "0 0 14 14",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "desktop_renderer_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/desktop/resources/icon-macos.svg",
+      "sha256": "6ea87fbbb2daeb6aba30ed07ed1e9059e0c2a39a3778d98a475b0ab05034f091",
+      "bytes": 7354,
+      "root_attributes": {
+        "width": "1024",
+        "height": "1024",
+        "viewBox": "0 0 1024 1024",
+        "fill": "none"
+      },
+      "width": "1024",
+      "height": "1024",
+      "viewBox": "0 0 1024 1024",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115",
+          "#1C2434",
+          "#D4DBE9",
+          "#E1E6EE",
+          "#FBFBFB"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "desktop_shell_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/desktop/resources/icon-windows.svg",
+      "sha256": "0799d196151083f123a8ae28979471da2276f29664b21c562c82a4b789d2104e",
+      "bytes": 7365,
+      "root_attributes": {
+        "width": "1024",
+        "height": "1024",
+        "viewBox": "0 0 1024 1024",
+        "fill": "none"
+      },
+      "width": "1024",
+      "height": "1024",
+      "viewBox": "0 0 1024 1024",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115",
+          "#1C2434",
+          "#D4DBE9",
+          "#E1E6EE",
+          "#FBFBFB"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "desktop_shell_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/desktop/resources/icon.svg",
+      "sha256": "0458ed5e4825846a6560e90d3e4de767cd75842f7eb53539dc87a5db380d9146",
+      "bytes": 7281,
+      "root_attributes": {
+        "width": "1104",
+        "height": "1104",
+        "viewBox": "0 0 1104 1104",
+        "fill": "none"
+      },
+      "width": "1104",
+      "height": "1104",
+      "viewBox": "0 0 1104 1104",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115",
+          "#1C2434",
+          "#D4DBE9",
+          "#E1E6EE",
+          "#FBFBFB"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "desktop_shell_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/web/public/favicon-dark.svg",
+      "sha256": "dde7db781f41e7aeb4709ff5485af2bdcf7f4b4ea81b4500cfd5df44efdbd817",
+      "bytes": 3634,
+      "root_attributes": {
+        "width": "50.000000",
+        "height": "50.000000",
+        "viewBox": "0 0 50 50",
+        "fill": "none"
+      },
+      "width": "50.000000",
+      "height": "50.000000",
+      "viewBox": "0 0 50 50",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "web_shell_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "apps/web/public/favicon.svg",
+      "sha256": "9e983b4f649c25c6ca0623a50be1a6e705fd8f49f756638b980fa13b40575ab6",
+      "bytes": 3634,
+      "root_attributes": {
+        "width": "50.000000",
+        "height": "50.000000",
+        "viewBox": "0 0 50 50",
+        "fill": "none"
+      },
+      "width": "50.000000",
+      "height": "50.000000",
+      "viewBox": "0 0 50 50",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "web_shell_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-back.svg",
+      "sha256": "562dea9117caa889ee6a6000b7f81ea201f26cd92b7d4c2afa6a07dbb8aa63d7",
+      "bytes": 335,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "20.2792",
+        "height": "16.825",
+        "viewBox": "0 0 20.2792 16.825",
+        "fill": "none"
+      },
+      "width": "20.2792",
+      "height": "16.825",
+      "viewBox": "0 0 20.2792 16.825",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#81858C"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-code.svg",
+      "sha256": "be96f41f767e713afec0ef2c8d085ad490fcbf1cf9d6ffb2ad25437f290acb4d",
+      "bytes": 476,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "40",
+        "height": "40",
+        "viewBox": "0 0 40 40",
+        "fill": "none"
+      },
+      "width": "40",
+      "height": "40",
+      "viewBox": "0 0 40 40",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3B86FF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-compact.svg",
+      "sha256": "7f0f539ff66f504cf4f1e546a4d6f4ce7b6d33b2c3f5f3bdf5ad06d0b3f198b6",
+      "bytes": 527,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "40",
+        "height": "40",
+        "viewBox": "0 0 40 40",
+        "fill": "none"
+      },
+      "width": "40",
+      "height": "40",
+      "viewBox": "0 0 40 40",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#8370F1"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-detailed.svg",
+      "sha256": "b2a7183d59e52758bc05a993a51823d2b1b928d9b399d14987a2a6aa9f720c43",
+      "bytes": 640,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#00A4C9"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-office.svg",
+      "sha256": "a990a624188feb0f66e05fa2d31c46c50ce5769cc0a8d39be220f01f6fe531b8",
+      "bytes": 872,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "40",
+        "height": "40",
+        "viewBox": "0 0 40 40",
+        "fill": "none"
+      },
+      "width": "40",
+      "height": "40",
+      "viewBox": "0 0 40 40",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#8370F1"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/client/ui-settings-account/src/client/assets/onboarding-standard.svg",
+      "sha256": "e2bc52463af6a23c1fa8263703b284566a93538e7727ae6193cbc68ce737b22f",
+      "bytes": 871,
+      "root_attributes": {
+        "preserveAspectRatio": "none",
+        "overflow": "visible",
+        "style": "display: block;",
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3B86FF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "client_runtime_asset",
+      "gpui_relevance_inference": "core_candidate"
+    },
+    {
+      "path": "packages/connector/dingtalk/docs/preview.svg",
+      "sha256": "a3af457daca1dda29db9e7da71342af5f506a9d50e4f4ca4310368f50f483ff8",
+      "bytes": 155090,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#007FFF",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": true,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/dingtalk/docs/preview.zh.svg",
+      "sha256": "88fcfdd840013b7266ec2a92a0d75c3a53c1daca45102cdb5eb4aee3d0f19dd5",
+      "bytes": 87256,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#007FFF",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": true,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/dingtalk/icon.svg",
+      "sha256": "142f7d34f415fcd23ccb24175deffdb5d088053544a2dcc01955a05a76be7878",
+      "bytes": 1061,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#007FFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": true,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/feishu/docs/preview.svg",
+      "sha256": "470c55fb65b24aa1f6cac42a1f3f36cd4ff35db91cb5690fed1671ca60c17a20",
+      "bytes": 166548,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#00D6B9",
+          "#0F1115",
+          "#133C9A",
+          "#1F2A44",
+          "#22C55E",
+          "#3370FF",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/feishu/docs/preview.zh.svg",
+      "sha256": "0618dabc128a1a655e7ec0ae2ee1824ac18ed4bc05329a0a6c68f459d6b354e8",
+      "bytes": 107707,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#00D6B9",
+          "#0F1115",
+          "#133C9A",
+          "#1F2A44",
+          "#22C55E",
+          "#3370FF",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/feishu/icon.svg",
+      "sha256": "ee4915ebfdada2e0d2dfd5f0ba0c73ad5a1d2faa77848b3ec3cd4e87e5aa66c4",
+      "bytes": 5535,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#00D6B9",
+          "#133C9A",
+          "#3370FF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/linear/docs/preview.svg",
+      "sha256": "a95e4e040c7c6b855783b10c33fb79f064ff59b5a68d27febc4fab276c50338a",
+      "bytes": 167770,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1012",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#2D2E31",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#C5C5C5",
+          "#CCC",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/linear/docs/preview.zh.svg",
+      "sha256": "9405c65da4ebc709b47d0825121f80275cad1823e49da919cb835ce0f6ad4f65",
+      "bytes": 117902,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1012",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#2D2E31",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#C5C5C5",
+          "#CCC",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/linear/icon.svg",
+      "sha256": "1b0645c22cd852c85a5caee4da1b3a69479bc05b37bfd643a3f880ab1458484b",
+      "bytes": 7607,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1012",
+          "#2D2E31",
+          "#C5C5C5",
+          "#CCC",
+          "#fff"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/notion/docs/preview.svg",
+      "sha256": "942d9418544d7a1d396cb63be58a306121c4730ca29843b259e0d913eb7aaccb",
+      "bytes": 148210,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/notion/docs/preview.zh.svg",
+      "sha256": "88bcf64bfca1d32b25aacc458a4c9143033fe5d2e1b0f81fdee9a1d62e9ce345",
+      "bytes": 107200,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/notion/icon.svg",
+      "sha256": "1d2c1a7225903d7a5a851a5c659655b7a71b232e311a30c2d46f3a61694d06e4",
+      "bytes": 3303,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/tencent-docs/docs/preview.svg",
+      "sha256": "7e0e584a176c2d1c0eb689097023337f334f7bc2ac2b511a9cf75a731cf496fd",
+      "bytes": 170125,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115",
+          "#12ddf2",
+          "#1F2A44",
+          "#1e6fff",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/tencent-docs/docs/preview.zh.svg",
+      "sha256": "7cb101a1491326a1c51db13e574444b45d5cd4f5f2b94fda9ec340724e6ca7c4",
+      "bytes": 113184,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0F1115",
+          "#12ddf2",
+          "#1F2A44",
+          "#1e6fff",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/tencent-docs/icon.svg",
+      "sha256": "42806ac25af6e81dffa6f012ae9eecd3edf318ac31a565451bbf1e44a446fd93",
+      "bytes": 597,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#12ddf2",
+          "#1e6fff",
+          "#fff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/tencent-meeting/docs/preview.svg",
+      "sha256": "7b26555f7daf3c3fa2f7f85ce31ec7e39a463f5e35823092d64b0a8a118d5447",
+      "bytes": 175918,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0000B8",
+          "#0038FF",
+          "#004DFF",
+          "#043BFD",
+          "#045EFD",
+          "#0499FD",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/tencent-meeting/docs/preview.zh.svg",
+      "sha256": "299864508ebd2e6960aba224359d67564d4d328ffb5027a12a83f55f6b0c2fe4",
+      "bytes": 106898,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0000B8",
+          "#0038FF",
+          "#004DFF",
+          "#043BFD",
+          "#045EFD",
+          "#0499FD",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/tencent-meeting/icon.svg",
+      "sha256": "6ffc7d8c17ea1ead478cd209577b25d9e57555650e00fd7a104e132d495012a0",
+      "bytes": 1457,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0000B8",
+          "#0038FF",
+          "#004DFF",
+          "#043BFD",
+          "#045EFD",
+          "#0499FD"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/connector/wecom/docs/preview.svg",
+      "sha256": "b8e5b2c89392f5de19e45d7dca957c311e57b848b910b15e9b16f1a8e02cee42",
+      "bytes": 146451,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0082F0",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#2DBC00",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FB6500",
+          "#FC0",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/wecom/docs/preview.zh.svg",
+      "sha256": "9c80e839ed85750563c9f36f145e2ed2e64084842cb5993155abd8c9be4a8536",
+      "bytes": 103035,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0082F0",
+          "#0F1115",
+          "#1F2A44",
+          "#22C55E",
+          "#2DBC00",
+          "#61666B",
+          "#7A859E",
+          "#81858C",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E0E0E0",
+          "#E6E7EA",
+          "#EDF3FE",
+          "#F5F6FC",
+          "#FB6500",
+          "#FC0",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/connector/wecom/icon.svg",
+      "sha256": "f47c741fddc9415efb988ee915101be3eae8417dbdce579847c2912978113a36",
+      "bytes": 2452,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#0082F0",
+          "#2DBC00",
+          "#FB6500",
+          "#FC0"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/auto-review/docs/preview.svg",
+      "sha256": "bff905e6ca928f47f5e5e4f68c540144cd01a5485675bf6115b8da7812c38b08",
+      "bytes": 89627,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#B4621A",
+          "#DFE4EF",
+          "#E8892B",
+          "#E8EDFF",
+          "#F3D2AE",
+          "#F5F6FC",
+          "#FDF0E1",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/auto-review/docs/preview.zh.svg",
+      "sha256": "93ec08aeaa7e93609974031c71d8e2451c34583bd851bd85d1dd679d49975572",
+      "bytes": 59544,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#B4621A",
+          "#DFE4EF",
+          "#E8892B",
+          "#E8EDFF",
+          "#F3D2AE",
+          "#F5F6FC",
+          "#FDF0E1",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/auto-review/icon.svg",
+      "sha256": "e79258d0077992379f0a97a1eb38cd66a392e24fc5d3808043531da71b981a93",
+      "bytes": 650,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4A65E8",
+          "#7AC2FF",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/badge-skill-bundle/docs/preview.svg",
+      "sha256": "e9d85b848936cb813d262d9d9ab13fcf2e66783b9fb74944d495408f38d41a23",
+      "bytes": 86562,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300",
+        "fill": "none"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#263046",
+          "#293347",
+          "#667085",
+          "#6B86E7",
+          "#7A8494",
+          "#8FA5F1",
+          "#CAD5FB",
+          "#D3DCF0",
+          "#DEE6FF",
+          "#DFE4EE",
+          "#E2E8FC",
+          "#E6EAF1",
+          "#EBF0FC",
+          "#EEF2FF",
+          "#F3F6FC",
+          "#FFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/badge-skill-bundle/docs/preview.zh.svg",
+      "sha256": "1a3cceed4c77632e5b0291a9a4dc14fbbfcc8efc36f201b6f56b2641045fd2a0",
+      "bytes": 69193,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300",
+        "fill": "none"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#263046",
+          "#293347",
+          "#667085",
+          "#6B86E7",
+          "#7A8494",
+          "#8FA5F1",
+          "#CAD5FB",
+          "#D3DCF0",
+          "#DEE6FF",
+          "#DFE4EE",
+          "#E2E8FC",
+          "#E6EAF1",
+          "#EBF0FC",
+          "#EEF2FF",
+          "#F3F6FC",
+          "#FFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/badge-skill-bundle/icon.svg",
+      "sha256": "1810a8588d37f103e50e145582b2a8d3dec03da7558cbfabc1f72e9347ff058c",
+      "bytes": 647,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4D6BFE",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/cot-translation-bundle/docs/preview.svg",
+      "sha256": "e0e7c33ac3396efe67e2923afa5ccc277e45669a1a85a3dd3a264bed803d9e57",
+      "bytes": 103971,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/cot-translation-bundle/docs/preview.zh.svg",
+      "sha256": "193175f17949fbd0d5dc22be1af682a70e2f60e2940cf440379067cfca541d4f",
+      "bytes": 89701,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/cot-translation-bundle/icon.svg",
+      "sha256": "6ea3c8f4b6aaa39a137003693769a5b0a48f7b7a3b146c7a8aac3bbf763e44df",
+      "bytes": 1139,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#324DE2",
+          "#37A6B1",
+          "#69B9FF",
+          "#6AECB6",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/cua-bundle/docs/preview.svg",
+      "sha256": "98936c258e134834b7a6302d92d2a2d18885706352abc8badefd3f61537c917f",
+      "bytes": 128420,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#4D6BFE",
+          "#77829A",
+          "#8496D5",
+          "#95A5D4",
+          "#A6B0C4",
+          "#A9C9B4",
+          "#C2CADA",
+          "#DCE2EF",
+          "#E1E6F1",
+          "#E4ABAE",
+          "#E4CEA1",
+          "#E4E8F1",
+          "#E9ECF4",
+          "#E9EDFD",
+          "#EDF1FF",
+          "#F5F6FC",
+          "#F7F8FC",
+          "#F9FAFD",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/cua-bundle/docs/preview.zh.svg",
+      "sha256": "982ffaa7442b19fc6565e79caf17b416359cdc19d79a9f444f41a2b5e792444d",
+      "bytes": 59856,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#4D6BFE",
+          "#77829A",
+          "#8496D5",
+          "#95A5D4",
+          "#A6B0C4",
+          "#A9C9B4",
+          "#C2CADA",
+          "#DCE2EF",
+          "#E1E6F1",
+          "#E4ABAE",
+          "#E4CEA1",
+          "#E4E8F1",
+          "#E9ECF4",
+          "#E9EDFD",
+          "#EDF1FF",
+          "#F5F6FC",
+          "#F7F8FC",
+          "#F9FAFD",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/cua-bundle/icon.svg",
+      "sha256": "c4b43ba9716773be12adef694f727012988a84579adbb2faf54ffb71a002fb32",
+      "bytes": 2015,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#51CFDB",
+          "#5269E1",
+          "#86B8F5"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/cua-mcp/icon.svg",
+      "sha256": "92f14207fcf2c8f12b3196b84cf912cb7989803984c031f22f1ba61bcbf93b5c",
+      "bytes": 2489,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#51CFDB",
+          "#5269E1",
+          "#86B8F5",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/deepseek-chat-import/icon.svg",
+      "sha256": "88f617eeb5c17ff44e78a3da0c6261cb9403cdc463aa88c27e6e3811fd5d2c8b",
+      "bytes": 760,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#45D9E7",
+          "#4A65E8",
+          "#7AC2FF",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/forge-bundle/docs/preview.svg",
+      "sha256": "3740a6a7402870c3fb188787ea0667c2f4f084029dee3d22961f597085b29577",
+      "bytes": 143979,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#397359",
+          "#428466",
+          "#4D6BDE",
+          "#515F7B",
+          "#66738B",
+          "#6678B6",
+          "#7A859E",
+          "#8C754B",
+          "#8F5F66",
+          "#9CA9CC",
+          "#B99752",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EAF5EF",
+          "#EEF1FF",
+          "#F3F5FA",
+          "#F5F6FC",
+          "#FCF0F0",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/forge-bundle/docs/preview.zh.svg",
+      "sha256": "fadf93fd6409f14ab5fb4c9ea82b67fc26efd4060e47e21f0922fe325d13e115",
+      "bytes": 112474,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#397359",
+          "#428466",
+          "#4D6BDE",
+          "#515F7B",
+          "#66738B",
+          "#6678B6",
+          "#7A859E",
+          "#8C754B",
+          "#8F5F66",
+          "#9CA9CC",
+          "#B99752",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EAF5EF",
+          "#EEF1FF",
+          "#F3F5FA",
+          "#F5F6FC",
+          "#FCF0F0",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/forge-bundle/icon.svg",
+      "sha256": "dbef906b57745b0d3270ccaf215994bd8aa622fcc27fab67aef9700114fe1f82",
+      "bytes": 842,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#324DE2",
+          "#69B9FF",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/inspector-profile/docs/preview.svg",
+      "sha256": "818d76b265c3b7d883020acc2fde79f065297017d30ff44e986b10cbfb0a57f2",
+      "bytes": 142448,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#22A06B",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#E8EDFF",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#F8F9FD",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/inspector-profile/docs/preview.zh.svg",
+      "sha256": "bb918bd73a7c5e220da7fd6cdc3fac4875a9b74a77334fa753b560389ce70557",
+      "bytes": 133493,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#22A06B",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#E8EDFF",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#F8F9FD",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/inspector-profile/icon.svg",
+      "sha256": "10c05163a14544e0f8d87f4eefc4fa581441a84fbe8c7f7d17cdba8a2a54abaf",
+      "bytes": 1176,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000000",
+          "#3650DE",
+          "#45D9E7",
+          "#658EFF",
+          "#67C7FE",
+          "#6DB9FB",
+          "#7FB7FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": true,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/inspector/icon.svg",
+      "sha256": "10c05163a14544e0f8d87f4eefc4fa581441a84fbe8c7f7d17cdba8a2a54abaf",
+      "bytes": 1176,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#000000",
+          "#3650DE",
+          "#45D9E7",
+          "#658EFF",
+          "#67C7FE",
+          "#6DB9FB",
+          "#7FB7FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": true,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/liveshare/icon.svg",
+      "sha256": "13af8704c9b02b50b2d6530f10e8d6a0601de5920d60cb077129387db9fc86b2",
+      "bytes": 617,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#145AF3",
+          "#45D9E7",
+          "#7CB7FF",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/plugin-market-bundle/docs/preview.svg",
+      "sha256": "9860a8a09d89f2a44b6d8c8d42519ec355200925d1f284b76f6c7e61f005ada6",
+      "bytes": 170802,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2433",
+          "#4D6BFE",
+          "#5B6275",
+          "#6B7185",
+          "#9AA3BF",
+          "#A9AEBE",
+          "#C9CEDD",
+          "#DADDE6",
+          "#E3E6F0",
+          "#EEF0F5",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/plugin-market-bundle/docs/preview.zh.svg",
+      "sha256": "673d604f146ebf7734189878b52b62828bc64934559820f52f553bca05b22841",
+      "bytes": 148998,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2433",
+          "#4D6BFE",
+          "#5B6275",
+          "#6B7185",
+          "#9AA3BF",
+          "#A9AEBE",
+          "#C9CEDD",
+          "#DADDE6",
+          "#E3E6F0",
+          "#EEF0F5",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/plugin-market-bundle/icon.svg",
+      "sha256": "b1668e8fc7039c3e461f1933e8e0afeb18e2162935126b39ac6cb303c8b0bdd8",
+      "bytes": 895,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3F77D8",
+          "#67C7FE"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/ralph-bundle/docs/preview.svg",
+      "sha256": "643be8cf11536604a0805d3ff250f9ab0b76636d0305d7076767ca6cd1543b92",
+      "bytes": 110234,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#22A06B",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E3F5EC",
+          "#E6EAF2",
+          "#E8EDFF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/ralph-bundle/docs/preview.zh.svg",
+      "sha256": "de5471d8456a9f8def85988969becef067a89602cb5d0d90a293953d72ea7b00",
+      "bytes": 78228,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#22A06B",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E3F5EC",
+          "#E6EAF2",
+          "#E8EDFF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/ralph-bundle/icon.svg",
+      "sha256": "a3574d9271680d24eefd1966be48910ebaf0647fb7aefce3ad554d83643acbb5",
+      "bytes": 935,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4561EE",
+          "#658EFF",
+          "#A23AE7",
+          "#A797FC",
+          "#E2E2E2"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/session-search/docs/preview.svg",
+      "sha256": "a1ee0b1b45e2c8e8bef8393cb1dc7455c92f7032282365bf2376f3f3c62abc8a",
+      "bytes": 112083,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/session-search/docs/preview.zh.svg",
+      "sha256": "ade13a3b1cac59a26fd317539077b7f960d3a780dc30b9474d9fde113aa80655",
+      "bytes": 78431,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/session-search/icon.svg",
+      "sha256": "8181d1d1fb994606a3681abdc9c850f864b461878c42d0dbd2908cebdeeaf452",
+      "bytes": 588,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#41E1AC",
+          "#658EFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/session-titles-bundle/docs/preview.svg",
+      "sha256": "ffefebf2bed1c0153f2116bf655b80c94bb489aabf53702c80b22e3deda12d97",
+      "bytes": 64822,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/session-titles-bundle/docs/preview.zh.svg",
+      "sha256": "052984d4690f74057911837ba7533bee852501cc850a6379d3c3a8c5ca6d09b2",
+      "bytes": 47309,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/session-titles-bundle/icon.svg",
+      "sha256": "bf9de05186338b31990fe95aa311cc15855d162a20193fa5bbe640609761bdf5",
+      "bytes": 731,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3E58D6",
+          "#6FB2EE",
+          "#7CB7FF",
+          "#FFFFFF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/skill-badge/icon.svg",
+      "sha256": "1810a8588d37f103e50e145582b2a8d3dec03da7558cbfabc1f72e9347ff058c",
+      "bytes": 647,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4D6BFE",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/subagent-oar/icon.svg",
+      "sha256": "ec7d58e150c0be45ce2d463cfd75162d09ec56a8c2249857211d14bd78b64ff8",
+      "bytes": 807,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#05909D",
+          "#324DE2",
+          "#45E7A4",
+          "#69B9FF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/terminal-bundle/docs/preview.svg",
+      "sha256": "2a10ebaf9487e8581092b678662855185d8ec4fbacdecd3f187d13ee0a8f4eb7",
+      "bytes": 99290,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#F5F6FC",
+          "#F7F8FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/terminal-bundle/docs/preview.zh.svg",
+      "sha256": "2460fa9105b895b071f54350167edd7991eb7781eb3b9824b4d17a98f34a1a00",
+      "bytes": 76290,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#F5F6FC",
+          "#F7F8FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/terminal-bundle/icon.svg",
+      "sha256": "79344188dbaa8a46d61176e706602e3cb2b6d37390fbaa2db5e6023bcdd46b6f",
+      "bytes": 312,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#679EFE"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/timeline/docs/preview.svg",
+      "sha256": "e8b431983b0aeb6e569885c9281dec177500474ac18188069589b094e9f8e551",
+      "bytes": 111770,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#202840",
+          "#318260",
+          "#3f54b6",
+          "#46536a",
+          "#6274dc",
+          "#6579de",
+          "#6d7ee0",
+          "#8ca1cf",
+          "#9aa9ca",
+          "#c8d1ed",
+          "#d8dfef",
+          "#e2e7f3",
+          "#e7edf5",
+          "#eaf0ff",
+          "#f0f3f9",
+          "#f1f3fa",
+          "#fff",
+          "#ffffff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/timeline/docs/preview.zh.svg",
+      "sha256": "8de429bc771f91986dbd1117801c9bebba8dbe213fa9828ba11c9d779ebfce8b",
+      "bytes": 98055,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#202840",
+          "#318260",
+          "#3f54b6",
+          "#46536a",
+          "#6274dc",
+          "#6579de",
+          "#6d7ee0",
+          "#8ca1cf",
+          "#9aa9ca",
+          "#c8d1ed",
+          "#d8dfef",
+          "#e2e7f3",
+          "#e7edf5",
+          "#eaf0ff",
+          "#f0f3f9",
+          "#f1f3fa",
+          "#fff",
+          "#ffffff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/timeline/icon.svg",
+      "sha256": "98b295585332085d5bbfff8f1d5e7589ce3248d06e1511eaf0014c3e7e877ffe",
+      "bytes": 709,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4A65E8",
+          "#67C7FE"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/tool-worktree/docs/preview.svg",
+      "sha256": "6540268a5979ae82a578444554955660b2ea50b304f8058009824cb1b24c8d4e",
+      "bytes": 104678,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E8EDFF",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/tool-worktree/docs/preview.zh.svg",
+      "sha256": "8269170d2bef68830361f1612dcea5e02c0848137b5c3cc7cec29c83a3949128",
+      "bytes": 77074,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#1F2A44",
+          "#38425A",
+          "#4D6BFE",
+          "#7A859E",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E8EDFF",
+          "#EEF2FF",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/tool-worktree/icon.svg",
+      "sha256": "bf473cc8f97c51eb608314008d60a649f91443c8dd2d17ef58dbdb3cda708b8a",
+      "bytes": 928,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#108792",
+          "#51CFDB",
+          "#5269E1",
+          "#86B8F5"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/experimental/voice-input-bundle/docs/preview.svg",
+      "sha256": "b7e6438814ad882fcc2cdfffea574f641dfa06d2a91bf1c2436e5984d92dbbb3",
+      "bytes": 96075,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#4D6BFE",
+          "#768197",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/voice-input-bundle/docs/preview.zh.svg",
+      "sha256": "b51a608680750939dabfecc37233df024df7042f08f65475cc2f2b8b9f5ddc25",
+      "bytes": 53832,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#253047",
+          "#4D6BFE",
+          "#768197",
+          "#ACB5CF",
+          "#DFE4EF",
+          "#E6EAF2",
+          "#EDF0FB",
+          "#F5F6FC",
+          "#FFFFFF"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/experimental/voice-input-bundle/icon.svg",
+      "sha256": "8dfb48d8c9d96cb3db23f0e237bf5df25d65a212ef8d75b134a50d0895c788e7",
+      "bytes": 701,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3F77D8",
+          "#67C7FE"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/extensions/creation-recommendations/icon.svg",
+      "sha256": "b1668e8fc7039c3e461f1933e8e0afeb18e2162935126b39ac6cb303c8b0bdd8",
+      "bytes": 895,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3F77D8",
+          "#67C7FE"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/extensions/plugin-recommendations/icon.svg",
+      "sha256": "b1668e8fc7039c3e461f1933e8e0afeb18e2162935126b39ac6cb303c8b0bdd8",
+      "bytes": 895,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#3F77D8",
+          "#67C7FE"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/preset/agent-preset/skills/dsh-doc/templates/decoration/docs/preview.svg",
+      "sha256": "bbf00a44017a6b9a6fe17fddb20de5fd973e584b867d36d0262e9cd11674d2a9",
+      "bytes": 809,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#247bbf",
+          "#63758c",
+          "#7b8b9f",
+          "#b7c3d2",
+          "#d6dde7",
+          "#e0e5ed",
+          "#e7edf5",
+          "#f3f5f9",
+          "#ffffff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/preset/agent-preset/skills/dsh-doc/templates/decoration/icon.svg",
+      "sha256": "f942d506c1564e21f3c6fc8efb5546a8844b90e16336555a43c8b72b1f3c977c",
+      "bytes": 141,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#247bbf"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/preset/agent-preset/skills/dsh-doc/templates/mcp/docs/preview.svg",
+      "sha256": "be55e2742c279dc6dea0566620b877c5ba8c7e2a4c87b8bc5f3852e3de07980a",
+      "bytes": 1379,
+      "root_attributes": {
+        "width": "640",
+        "height": "300",
+        "viewBox": "0 0 640 300"
+      },
+      "width": "640",
+      "height": "300",
+      "viewBox": "0 0 640 300",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#247bbf",
+          "#7b8b9f",
+          "#9cacc0",
+          "#b7c3d2",
+          "#e4edf8",
+          "#f3f5f9",
+          "#ffffff"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/preset/agent-preset/skills/dsh-doc/templates/mcp/icon.svg",
+      "sha256": "a7ee18dd96155343ccd46cd03cde2778bc15d0960a80457eceb83b20dfe5b051",
+      "bytes": 355,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#247bbf"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "documentation_or_template_artwork",
+      "gpui_relevance_inference": "not_core_runtime_ui"
+    },
+    {
+      "path": "packages/subagent/subagent-claude-code/icon.svg",
+      "sha256": "ec7d58e150c0be45ce2d463cfd75162d09ec56a8c2249857211d14bd78b64ff8",
+      "bytes": 807,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#05909D",
+          "#324DE2",
+          "#45E7A4",
+          "#69B9FF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "packages/subagent/subagent-codex/icon.svg",
+      "sha256": "ec7d58e150c0be45ce2d463cfd75162d09ec56a8c2249857211d14bd78b64ff8",
+      "bytes": 807,
+      "root_attributes": {
+        "width": "36",
+        "height": "36",
+        "viewBox": "0 0 36 36",
+        "fill": "none"
+      },
+      "width": "36",
+      "height": "36",
+      "viewBox": "0 0 36 36",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#05909D",
+          "#324DE2",
+          "#45E7A4",
+          "#69B9FF"
+        ],
+        "uses_gradient": true,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "plugin_or_package_metadata_icon",
+      "gpui_relevance_inference": "runtime_plugin_metadata_candidate"
+    },
+    {
+      "path": "website/public/favicon.svg",
+      "sha256": "035b68e57ac4490f6880e25f4e7f534d7b50b249308ccea77af34cc5d9e840c3",
+      "bytes": 3546,
+      "root_attributes": {
+        "width": "50",
+        "height": "50",
+        "viewBox": "0 0 50 50",
+        "fill": "none"
+      },
+      "width": "50",
+      "height": "50",
+      "viewBox": "0 0 50 50",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": false,
+        "fixed_hex_colors": [
+          "#4D6BFE"
+        ],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "website_asset",
+      "gpui_relevance_inference": "not_desktop_product_ui"
+    },
+    {
+      "path": "website/public/wordmark.svg",
+      "sha256": "c211cbf0375d6812c24f031dc267536099a2a7ff621f93129f6a7b025b918e55",
+      "bytes": 10008,
+      "root_attributes": {
+        "width": "143",
+        "height": "23",
+        "viewBox": "0 0 143 23",
+        "fill": "none"
+      },
+      "width": "143",
+      "height": "23",
+      "viewBox": "0 0 143 23",
+      "parse_error": null,
+      "derived": {
+        "uses_currentColor": true,
+        "fixed_hex_colors": [],
+        "uses_gradient": false,
+        "uses_mask": false,
+        "uses_foreignObject": false,
+        "uses_css_variables": false
+      },
+      "category": "website_asset",
+      "gpui_relevance_inference": "not_desktop_product_ui"
+    }
+  ]
+}

@@ -1,0 +1,1080 @@
+{
+  "fixtures": [
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->server",
+      "frame": {
+        "id": "req_00000000000000000000000000000001",
+        "jsonrpc": "2.0",
+        "method": "initialize",
+        "params": {
+          "approvalRequests": true,
+          "capabilities": {
+            "userQuestions": true
+          },
+          "cwd": "/workspace",
+          "model": "deepseek-v4-flash",
+          "provider": "deepseek-official"
+        }
+      },
+      "id": "sdk.initialize.request",
+      "method": "initialize",
+      "notes": "TypeScript high-level clients add capabilities.userQuestions when an answerer exists; Python does the same.",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "server_identity"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_00000000000000000000000000000001",
+        "jsonrpc": "2.0",
+        "result": {
+          "serverInfo": {
+            "name": "deepseek-harness-sdk-runtime",
+            "version": "0.0.1"
+          }
+        }
+      },
+      "id": "sdk.initialize.response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "canonical_base64"
+      ],
+      "direction": "client->server",
+      "frame": {
+        "id": "req_2",
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "contentBlocks": [
+            {
+              "text": "inspect this",
+              "type": "text"
+            },
+            {
+              "data": "AQID",
+              "mimeType": "image/png",
+              "name": "pixel.png",
+              "type": "image"
+            }
+          ],
+          "sessionId": "session-a",
+          "timeZone": "Europe/London"
+        }
+      },
+      "id": "sdk.prompt.text_image.request",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_2",
+        "jsonrpc": "2.0",
+        "result": {
+          "messageId": "msg-1"
+        }
+      },
+      "id": "sdk.prompt.response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_3",
+        "jsonrpc": "2.0",
+        "result": {
+          "kind": "prompt",
+          "messageId": "msg-2"
+        }
+      },
+      "id": "sdk.query.prompt.response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "command_execution"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_4",
+        "jsonrpc": "2.0",
+        "result": {
+          "execution": {
+            "commandId": "cmd-1",
+            "result": {
+              "kind": "success",
+              "sourceEventSeq": 3,
+              "text": "done"
+            }
+          },
+          "kind": "command"
+        }
+      },
+      "id": "sdk.query.command_success.response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "command_execution"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_5",
+        "jsonrpc": "2.0",
+        "result": {
+          "execution": {
+            "commandId": "cmd-2",
+            "result": {
+              "kind": "error",
+              "text": "unsupported"
+            }
+          },
+          "kind": "command"
+        }
+      },
+      "id": "sdk.query.command_error.response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "invalid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "req_6",
+        "jsonrpc": "2.0",
+        "result": {
+          "execution": {
+            "commandId": "cmd-3",
+            "result": {
+              "kind": "success",
+              "text": null
+            }
+          },
+          "kind": "command"
+        }
+      },
+      "id": "sdk.query.command_null_optional.invalid",
+      "method": null,
+      "notes": "Optional command fields must be omitted rather than null for both client implementations.",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "session_event"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session.event",
+        "params": {
+          "event": {
+            "data": {
+              "message": {
+                "content": [
+                  {
+                    "text": "hello",
+                    "type": "text"
+                  }
+                ],
+                "id": "assistant-1",
+                "role": "assistant",
+                "source": {
+                  "kind": "model",
+                  "model": "mock",
+                  "provider": "mock"
+                }
+              },
+              "step": 1,
+              "stream": [],
+              "turn": 1,
+              "usage": {
+                "inputTokens": 1,
+                "outputTokens": 1,
+                "totalTokens": 2
+              }
+            },
+            "seq": 9,
+            "surfaceOp": "append",
+            "time": 1700000000000,
+            "type": "assistant/message"
+          },
+          "sessionId": "session-a"
+        }
+      },
+      "id": "sdk.notification.session_event.assistant",
+      "method": "session.event",
+      "notes": "Assistant events embed provider stream and can carry usage; content blocks require type tags.",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session.status",
+        "params": {
+          "sessionId": "session-a",
+          "status": "idle"
+        }
+      },
+      "id": "sdk.notification.session_status_idle",
+      "method": "session.status",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session.query.completed",
+        "params": {
+          "commandId": "cmd-1",
+          "finalResponse": "done",
+          "finishReason": "completed",
+          "sessionId": "session-a"
+        }
+      },
+      "id": "sdk.notification.query_completed",
+      "method": "session.query.completed",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "subagent.finished",
+        "params": {
+          "agentId": "child-1",
+          "childSessionId": "child-1",
+          "lastAssistantMessage": [
+            {
+              "text": "child done",
+              "type": "text"
+            }
+          ],
+          "parentSessionId": "session-a",
+          "provider": "mock",
+          "status": "ok",
+          "stopReason": "completed"
+        }
+      },
+      "id": "sdk.notification.subagent_finished",
+      "method": "subagent.finished",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "server-1",
+        "jsonrpc": "2.0",
+        "method": "approval/request",
+        "params": {
+          "callId": "call-1",
+          "reason": "writes files",
+          "sessionId": "session-a",
+          "toolName": "shell"
+        }
+      },
+      "id": "sdk.reverse.approval_request",
+      "method": "approval/request",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "approval_result"
+      ],
+      "direction": "client->server",
+      "frame": {
+        "id": "server-1",
+        "jsonrpc": "2.0",
+        "result": {
+          "outcome": "allowed-once"
+        }
+      },
+      "id": "sdk.reverse.approval_response",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "id": "server-2",
+        "jsonrpc": "2.0",
+        "method": "user-question/ask",
+        "params": {
+          "questions": [
+            {
+              "id": "q1",
+              "options": [
+                {
+                  "label": "Yes"
+                },
+                {
+                  "label": "No"
+                }
+              ],
+              "question": "Continue?"
+            }
+          ],
+          "requestId": "question-1",
+          "sessionId": "session-a"
+        }
+      },
+      "id": "sdk.reverse.user_question",
+      "method": "user-question/ask",
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "user_question_answer"
+      ],
+      "direction": "client->server",
+      "frame": {
+        "id": "server-2",
+        "jsonrpc": "2.0",
+        "result": {
+          "answers": [
+            {
+              "id": "q1",
+              "selected": [
+                "Yes"
+              ]
+            }
+          ]
+        }
+      },
+      "id": "sdk.reverse.user_question_answer",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "user_question_cancelled"
+      ],
+      "direction": "client->server",
+      "frame": {
+        "id": "server-2",
+        "jsonrpc": "2.0",
+        "result": {
+          "cancelled": true
+        }
+      },
+      "id": "sdk.reverse.user_question_cancel_answer",
+      "method": null,
+      "notes": "Dismissal is explicit and never means approval.",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid",
+        "jsonrpc_error"
+      ],
+      "direction": "server->client",
+      "frame": {
+        "error": {
+          "code": -32601,
+          "message": "method not found: unknown"
+        },
+        "id": "req_x",
+        "jsonrpc": "2.0"
+      },
+      "id": "sdk.error.method_not_found",
+      "method": null,
+      "notes": "",
+      "protocol": "dsh-sdk"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "initialize",
+        "params": {
+          "clientCapabilities": {
+            "fs": {
+              "readTextFile": false,
+              "writeTextFile": false
+            },
+            "terminal": false
+          },
+          "clientInfo": {
+            "name": "fixture-client",
+            "version": "0"
+          },
+          "protocolVersion": 1
+        }
+      },
+      "id": "acp.initialize.request",
+      "method": "initialize",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_capabilities"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "result": {
+          "agentCapabilities": {
+            "mcpCapabilities": {
+              "http": true
+            },
+            "promptCapabilities": {
+              "audio": false,
+              "embeddedContext": false,
+              "image": true
+            },
+            "sessionCapabilities": {
+              "close": {},
+              "list": {},
+              "resume": {}
+            }
+          },
+          "agentInfo": {
+            "name": "deepseek-harness-acp",
+            "version": "0.0.1"
+          },
+          "authMethods": [],
+          "protocolVersion": 1
+        }
+      },
+      "id": "acp.initialize.response",
+      "method": null,
+      "notes": "Image is dynamic: true only when attachments, route, and model image modality all resolve; otherwise false.",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 2,
+        "jsonrpc": "2.0",
+        "method": "session/new",
+        "params": {
+          "cwd": "/workspace",
+          "mcpServers": []
+        }
+      },
+      "id": "acp.session_new.request",
+      "method": "session/new",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": 2,
+        "jsonrpc": "2.0",
+        "result": {
+          "configOptions": [],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.session_new.response",
+      "method": null,
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "invalid",
+        "invalid_params"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 3,
+        "jsonrpc": "2.0",
+        "method": "session/new",
+        "params": {
+          "additionalDirectories": [
+            "/extra"
+          ],
+          "cwd": "/workspace",
+          "mcpServers": []
+        }
+      },
+      "id": "acp.session_new.additional_directories.invalid",
+      "method": "session/new",
+      "notes": "The bridge rejects any non-empty additionalDirectories array even though ACP schema admits it.",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 4,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "hello",
+              "type": "text"
+            }
+          ],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.prompt.text.request",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid_when_image_capability_true",
+        "canonical_base64"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 5,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "data": "AQID",
+              "mimeType": "image/png",
+              "type": "image"
+            }
+          ],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.prompt.image.request",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "invalid",
+        "invalid_params"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 6,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "data": "AQID\n",
+              "mimeType": "image/png",
+              "type": "image"
+            }
+          ],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.prompt.image_ws_base64.invalid",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "invalid",
+        "invalid_params"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 7,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "data": "AQID",
+              "mimeType": "audio/wav",
+              "type": "audio"
+            }
+          ],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.prompt.audio.invalid",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "invalid",
+        "invalid_params"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 8,
+        "jsonrpc": "2.0",
+        "method": "session/prompt",
+        "params": {
+          "prompt": [
+            {
+              "text": "   ",
+              "type": "text"
+            }
+          ],
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.prompt.empty.invalid",
+      "method": "session/prompt",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "content": {
+              "text": "hello",
+              "type": "text"
+            },
+            "messageId": "assistant-1",
+            "sessionUpdate": "agent_message_chunk"
+          }
+        }
+      },
+      "id": "acp.update.agent_message_chunk",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "content": {
+              "text": "thinking",
+              "type": "text"
+            },
+            "messageId": "assistant-1",
+            "sessionUpdate": "agent_thought_chunk"
+          }
+        }
+      },
+      "id": "acp.update.agent_thought_chunk",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "kind": "other",
+            "rawInput": {
+              "command": "echo hi"
+            },
+            "sessionUpdate": "tool_call",
+            "status": "in_progress",
+            "title": "shell",
+            "toolCallId": "call-1"
+          }
+        }
+      },
+      "id": "acp.update.tool_call",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "content": [
+              {
+                "content": {
+                  "text": "hi",
+                  "type": "text"
+                },
+                "type": "content"
+              }
+            ],
+            "sessionUpdate": "tool_call_update",
+            "status": "completed",
+            "toolCallId": "call-1"
+          }
+        }
+      },
+      "id": "acp.update.tool_call_update",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "size": 1024,
+            "used": 7
+          }
+        }
+      },
+      "id": "acp.update.usage",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "stop_reason"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": 4,
+        "jsonrpc": "2.0",
+        "result": {
+          "stopReason": "end_turn"
+        }
+      },
+      "id": "acp.prompt.response.end_turn",
+      "method": null,
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "stop_reason"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": 4,
+        "jsonrpc": "2.0",
+        "result": {
+          "stopReason": "max_tokens"
+        }
+      },
+      "id": "acp.prompt.response.max_tokens",
+      "method": null,
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/cancel",
+        "params": {
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.cancel.notification",
+      "method": "session/cancel",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "permission_exact_shape"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": "agent-1",
+        "jsonrpc": "2.0",
+        "method": "session/request_permission",
+        "params": {
+          "options": [
+            {
+              "kind": "allow_once",
+              "name": "Allow once",
+              "optionId": "allow-once"
+            },
+            {
+              "kind": "reject_once",
+              "name": "Reject",
+              "optionId": "reject-once"
+            }
+          ],
+          "sessionId": "acp-session-1",
+          "toolCall": {
+            "toolCallId": "call-1"
+          }
+        }
+      },
+      "id": "acp.permission.request",
+      "method": "session/request_permission",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "permission_result"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": "agent-1",
+        "jsonrpc": "2.0",
+        "result": {
+          "outcome": {
+            "optionId": "allow-once",
+            "outcome": "selected"
+          }
+        }
+      },
+      "id": "acp.permission.selected_response",
+      "method": null,
+      "notes": "ACP nests outcome; the bridge maps selected allow-once to DSH allowed-once and every other selected option to rejected.",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "permission_result"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": "agent-1",
+        "jsonrpc": "2.0",
+        "result": {
+          "outcome": {
+            "outcome": "cancelled"
+          }
+        }
+      },
+      "id": "acp.permission.cancelled_response",
+      "method": null,
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "acp_update",
+        "config_options"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "jsonrpc": "2.0",
+        "method": "session/update",
+        "params": {
+          "sessionId": "acp-session-1",
+          "update": {
+            "configOptions": [
+              {
+                "category": "model",
+                "currentValue": "[\"mock\",\"mock\"]",
+                "id": "model",
+                "name": "Model",
+                "options": [
+                  {
+                    "group": "mock",
+                    "name": "Mock",
+                    "options": [
+                      {
+                        "name": "Mock Reasoner",
+                        "value": "[\"mock\",\"mock\"]"
+                      }
+                    ]
+                  }
+                ],
+                "type": "select"
+              },
+              {
+                "category": "thought_level",
+                "currentValue": "high",
+                "id": "reasoning_effort",
+                "name": "Reasoning effort",
+                "options": [
+                  {
+                    "name": "Low",
+                    "value": "low"
+                  },
+                  {
+                    "name": "High",
+                    "value": "high"
+                  }
+                ],
+                "type": "select"
+              }
+            ],
+            "sessionUpdate": "config_option_update"
+          }
+        }
+      },
+      "id": "acp.config.model_option",
+      "method": "session/update",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 9,
+        "jsonrpc": "2.0",
+        "method": "session/set_config_option",
+        "params": {
+          "configId": "reasoning_effort",
+          "sessionId": "acp-session-1",
+          "value": "low"
+        }
+      },
+      "id": "acp.config.set_reasoning.request",
+      "method": "session/set_config_option",
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid",
+        "canonical_cursor"
+      ],
+      "direction": "agent->client",
+      "frame": {
+        "id": 10,
+        "jsonrpc": "2.0",
+        "result": {
+          "nextCursor": "WzE3MDAwMDAwMDAwMDAsInNlc3Npb24tYWJjIl0",
+          "sessions": [
+            {
+              "cwd": "/workspace",
+              "sessionId": "session-abc"
+            }
+          ]
+        }
+      },
+      "id": "acp.session_list.response",
+      "method": null,
+      "notes": "",
+      "protocol": "acp"
+    },
+    {
+      "checks": [
+        "valid"
+      ],
+      "direction": "client->agent",
+      "frame": {
+        "id": 11,
+        "jsonrpc": "2.0",
+        "method": "session/close",
+        "params": {
+          "sessionId": "acp-session-1"
+        }
+      },
+      "id": "acp.session_close.request",
+      "method": "session/close",
+      "notes": "",
+      "protocol": "acp"
+    }
+  ],
+  "schemaVersion": 1
+}

@@ -1,0 +1,20 @@
+{
+  "lane": "ui-font-icon-extraction",
+  "status": "complete",
+  "summary": "Completed the font/icon extraction support package. Regenerated machine-readable oracle tables, fixed extraction defects, added a self-contained validator and precise README, and validated the package: 106 product glyphs, 212 generated product symbols, 210 exported component mappings, 48 code-file artwork entries, 65 inline production SVG blocks, 92 SVG asset files, 30 typography tokens, 20 KaTeX faces, and 1220 CSS font declarations. Validation passed with zero product-icon mismatches against the current GPUI checkout. Only files in the owned support directory were written; no implementation, manifest, ownership, TypeScript, or Rust source files were edited and no broad builds were run.",
+  "artifacts": [
+    "README.md",
+    "extract_ui_font_icon_oracle.py",
+    "validate_tables.py",
+    "font-system.json",
+    "font-usage-css.json",
+    "product-icons.json",
+    "product-icon-component-exports.json",
+    "code-file-icons.json",
+    "inline-svg-inventory.json",
+    "svg-asset-inventory.json",
+    "gpui-target-comparison.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "Verified icon parity: /Users/devin/repos/deepseek-harness-gpui/rust/crates/ui-prelude/src/generated/icons.rs has 106 rows and every glyph/default size/aspect/exact Regular SVG/exact Medium SVG matches the oracle byte-for-byte; product contract is 1 px Regular and 1.3 px Medium from /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/icons/artwork.ts lines 8-22, with tree-corner as the only non-square aspect [8,10] and archive-off-outline/microphone-outline as the only conditional geometries. Verified font parity: the three GPUI Montserrat WOFF2 files match oracle bytes exactly. Important GPUI gap evidence: /Users/devin/repos/deepseek-harness-gpui/rust/crates/ui-prelude/src/theme.rs lines 296-323 has text/brand/code families and content/code sizes only, while the oracle has terminal font family ui-monospace, SFMono-Regular, Menlo, Consolas, monospace and terminal default 13 px in /Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-terminal/src/client/terminal.tsx lines 184-189 plus terminal min/max 10/20 in /Users/devin/repos/deepseek-harness/packages/client/ui-theme/src/theme-settings.ts lines 52-69; a read-only grep found no terminal font implementation in rust/crates. GPUI must also model ordered generic CSS fallbacks and currentColor inheritance; theme icon replacements must preserve SVG namespace/viewBox, reject style/script, and namespace element ids as enforced by /Users/devin/repos/deepseek-harness/packages/client/ui-theme/src/client/index.ts lines 515-543. Highest-risk artwork edge case is PluginArtworkSearch in /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/plugin-artwork.tsx lines 63-84 because it uses foreignObject and CSS conic-gradient rather than SVG-native paint."
+}

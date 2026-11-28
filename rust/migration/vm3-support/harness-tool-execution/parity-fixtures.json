@@ -1,0 +1,2877 @@
+{
+  "dimensions": [
+    "argv",
+    "cwd",
+    "env",
+    "timeout",
+    "cancellation",
+    "output_capture",
+    "errors",
+    "sandboxing",
+    "persistence"
+  ],
+  "fixtures": [
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "argv",
+        "cwd",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Spawn through the ordinary subprocess provider.",
+        "expect": "The exact argv reaches the process with no shell expansion or re-splitting; cwd is exact; missing/empty argv[0] throws SUBPROCESS_INVALID_ARGV before launch.",
+        "setup": "A spawn spec with argv [program,arg with spaces,$HOME] and an explicit cwd."
+      },
+      "id": "SP-ARGV-001",
+      "layer": "service",
+      "oracle_behavior": "SubprocessSpawnSpec requires argv[0] as program, explicit argv, cwd, all stdio modes, graceMs, and optional env/signal; the subprocess seam applies no defaults and never shell-interprets argv. Empty or absent argv[0] is SUBPROCESS_INVALID_ARGV.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            71,
+            107
+          ],
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "symbols": "SubprocessSpawnSpec"
+        },
+        {
+          "lines": [
+            159,
+            184
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "validateSubprocessSpec"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "pub struct SpawnSpec",
+              "pub program",
+              "pub args",
+              "pub cwd"
+            ],
+            "path": "crates/subprocess/subprocess/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Spawn spec is explicit argv plus cwd and is never shell interpreted"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "env",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Spawn a child that prints selected environment keys.",
+        "expect": "Implicit sensitive and DSH_* keys are absent; PATH survives; explicit override survives exactly.",
+        "setup": "Parent env contains PATH, DEEPSEEK_API_KEY, ordinary TOKEN-shaped and DSH_* values; spec env contains one explicit test override."
+      },
+      "id": "SP-ENV-001",
+      "layer": "provider",
+      "oracle_behavior": "scrubbedParentEnv forwards ambient entries except names matching KEY|PASSWORD|SECRET|TOKEN case-insensitively and every DSH_* name case-insensitively, then overlays proxy variables; explicit caller env is layered after the scrub and can deliberately restore a credential-shaped or DSH_* entry.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            47,
+            87
+          ],
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "symbols": "SENSITIVE_ENV_PATTERN scrubbedParentEnv"
+        },
+        {
+          "lines": [
+            99,
+            107
+          ],
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "symbols": "SubprocessSpawnSpec env"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "KEY|PASSWORD|SECRET|TOKEN",
+              "DSH_",
+              "proxy"
+            ],
+            "path": "crates/subprocess/subprocess/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Ambient child environment is credential and DSH scrubbed"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "env",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Build the child environment and inspect it cross-platform or with platform injection.",
+        "expect": "POSIX merge is object-spread exact; Windows replacement is case-insensitive; tombstoned keys are absent.",
+        "setup": "Parent env has ORDINAL and Windows-case variants; explicit env supplies one replacement and one undefined tombstone."
+      },
+      "id": "SP-ENV-002",
+      "layer": "provider",
+      "oracle_behavior": "childEnv merges explicit entries over the scrubbed parent. On Windows a key replaces every inherited key differing only by case. A string value is deliberate; undefined is a tombstone that removes an ordinary ambient entry.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            36,
+            54
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "childEnv"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "env_clear",
+              "envs"
+            ],
+            "note": "Current Rust has explicit-only env_clear behavior, not the oracle scrub/merge contract.",
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Explicit env merge uses platform key semantics and undefined tombstones"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "argv",
+        "output_capture",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Exercise each disposition and inspect exposed handle fields.",
+        "expect": "Only requested pipe streams are exposed; collect readers exist only for collect streams; batch stdin closes after data; control is absent unless requested.",
+        "setup": "Spawn three small processes using pipe, inherit, collect, batch stdin, and control pipe modes."
+      },
+      "id": "SP-STDIO-001",
+      "layer": "service",
+      "oracle_behavior": "stdin is ignore, pipe, or batch {data}; stdout/stderr are pipe, inherit, or collect. pipe exposes raw caller-owned streams, inherit passes through the parent descriptor, collect buffers through offset readers, and control pipe is separately optional. Batch stdin is written then closed best-effort.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            31,
+            69
+          ],
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "symbols": "SubprocessStdinMode SubprocessOutputMode SubprocessStdio"
+        },
+        {
+          "lines": [
+            390,
+            395
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "batch stdin"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "pub stdin",
+              "stdout_limit",
+              "stderr_limit"
+            ],
+            "path": "crates/subprocess/subprocess/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Stdio modes are explicit per stream"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Compare bytes, nextOffset, and lossy.",
+        "expect": "Exactly the last four bytes are retained at offset 0 with lossy true; valid offsets are non-consuming; future offsets return empty text and are not lossy merely because they exceed total.",
+        "setup": "Push chunks abc/de/012345 into a four-byte collector and read at offsets 0, a boundary inside the tail, and beyond the end."
+      },
+      "id": "SP-COLLECT-001",
+      "layer": "provider",
+      "oracle_behavior": "OutputCollector retains the last maxBytes bytes exactly, independent of chunking. readFrom uses whole-stream byte coordinates; an offset before the retained window returns the entire tail with lossy true and nextOffset equal total bytes ever pushed. Readers are non-consuming and independent.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            129,
+            183
+          ],
+          "path": "packages/subprocess/subprocess-local/src/output.ts",
+          "symbols": "OutputCollector.push"
+        },
+        {
+          "lines": [
+            253,
+            272
+          ],
+          "path": "packages/subprocess/subprocess-local/src/output.ts",
+          "symbols": "OutputCollector.readFrom"
+        },
+        {
+          "lines": [
+            123,
+            151
+          ],
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "symbols": "SubprocessOutputReader"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "pub struct OutputTail",
+              "read_from",
+              "lossy",
+              "next_offset"
+            ],
+            "path": "crates/subprocess/subprocess/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Collected output is byte-exact tail with independent whole-stream offsets"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Read final outputs and inspect file modes/paths.",
+        "expect": "Below spill cap a complete random spill path is advertised; over cap or write failure no spill path is advertised and the tail remains correct; files are owner-only and never symlink-followed.",
+        "setup": "Configure tiny in-memory and spill caps, emit streams below and above both caps, and inject an unwritable spill directory."
+      },
+      "id": "SP-SPILL-001",
+      "layer": "provider",
+      "oracle_behavior": "On first in-memory overflow a spill file is lazily created in a private per-process 0700 temp directory using a random exclusive 0600 file. Prior chunks are written once and later chunks appended. If the whole stream exceeds the spill cap or open/write fails, the incomplete spill is discarded, failure is reported once, and in-memory tail collection continues. Completed spill files are retained for external cleanup; the empty directory may be removed at process exit.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            31,
+            56
+          ],
+          "path": "packages/subprocess/subprocess-local/src/output.ts",
+          "symbols": "privateSpillDir exit cleanup"
+        },
+        {
+          "lines": [
+            185,
+            251
+          ],
+          "path": "packages/subprocess/subprocess-local/src/output.ts",
+          "symbols": "spillAll discardSpill"
+        },
+        {
+          "lines": [
+            282,
+            313
+          ],
+          "path": "packages/subprocess/subprocess-local/src/output.ts",
+          "symbols": "seal finalize"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "spill",
+              "0600|0o600",
+              "random"
+            ],
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Spill files are private complete-stream recovery artifacts"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Observe synchronous throw and post-publication termination.",
+        "expect": "Pre-abort never launches and is AbortError; post-abort terminates the whole managed range and preserves the caller-owned cancellation reason in the outcome path.",
+        "setup": "Create one pre-aborted spec and one running child then abort its signal."
+      },
+      "id": "SP-CANCEL-001",
+      "layer": "provider",
+      "oracle_behavior": "A pre-aborted spec signal throws an AbortError named aborted before spawn before handle creation. After publication, abort starts the provider termination procedure against the managed range; the subprocess layer only reacts and does not classify deadline versus caller cause.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            159,
+            184
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "validateSubprocessSpec"
+        },
+        {
+          "lines": [
+            386,
+            389
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "onAbort"
+        },
+        {
+          "lines": [
+            93,
+            98
+          ],
+          "path": "packages/subprocess/subprocess/src/types.ts",
+          "symbols": "signal"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "CancellationToken",
+              "cancelled_at",
+              "cancelled"
+            ],
+            "path": "crates/subprocess/subprocess/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Abort starts managed termination; pre-aborted spawn fails synchronously"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "cancellation",
+        "timeout",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Call terminate and observe signal order and range quiescence.",
+        "expect": "TERM is delivered first, KILL only after graceMs while the range remains nonempty, and repeated terminate calls do not duplicate escalation.",
+        "setup": "Run a TERM-trapping process group with a child survivor and short grace."
+      },
+      "id": "SP-TERM-001",
+      "layer": "provider",
+      "oracle_behavior": "Ordinary local POSIX owners send SIGTERM to the managed range and schedule SIGKILL after graceMs; first confirmed range absence cancels escalation. Windows owners terminate immediately, with fallback taskkill /PID <pid> /T /F. Signalling races are contained so termination is idempotent.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            325,
+            377
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "terminateWithReason kill"
+        },
+        {
+          "lines": [
+            92,
+            157
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "killGroup taskkillProcessTree signalTree"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "SIGTERM",
+              "SIGKILL",
+              "grace"
+            ],
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "POSIX termination is staged TERM then KILL; Windows uses tree termination"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "timeout",
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Wait for done and compare completion timing/output.",
+        "expect": "done settles no later than graceMs after direct exit with retained bytes available; the range is separately awaited by waitForExit.",
+        "setup": "Spawn a parent that exits while a child inherits stdout and writes after a delay."
+      },
+      "id": "SP-DRAIN-001",
+      "layer": "provider",
+      "oracle_behavior": "After the direct child exits, collected stdout/stderr pipes may drain until they close or graceMs elapses. An inherited descriptor held open by a survivor cannot hold the outcome open indefinitely; settlement seals collectors at that boundary while the separate managed-range observer still tracks survivors.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            301,
+            323
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "observeOutputStream stopCollectors"
+        },
+        {
+          "lines": [
+            397,
+            430
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "done pipe drain"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "drain_deadline",
+              "drain_expired"
+            ],
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Collected pipes drain after direct exit only up to graceMs"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "cancellation",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Observe handle ownership and dispose the provider.",
+        "expect": "The descendant remains observable and is terminated before teardown resolves; fallback selection emits one weaker-containment warning.",
+        "setup": "Spawn a leader that exits after creating a surviving descendant."
+      },
+      "id": "SP-RANGE-001",
+      "layer": "provider",
+      "oracle_behavior": "LocalSubprocessRuntime retains each handle until the whole managed range is gone, not merely direct-child settlement. Composition disposal terminates all live ranges and awaits both done and waitForExit; failures synchronously force-stop remaining targets at host exit. Linux selects systemd scope when available, Windows a Job when available, otherwise a documented weaker fallback.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            135,
+            166
+          ],
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "symbols": "disposeManagedProcesses"
+        },
+        {
+          "lines": [
+            210,
+            241
+          ],
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "symbols": "spawn release ownership"
+        },
+        {
+          "lines": [
+            250,
+            290
+          ],
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "symbols": "selectContainmentMode warnFallback"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "process_group",
+              "kill_process_group"
+            ],
+            "note": "Current Rust has process-group killing but no evidenced managed-range wait/teardown ladder.",
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Managed range ownership outlives direct-child settlement"
+    },
+    {
+      "area": "subprocess",
+      "dimensions": [
+        "argv",
+        "env",
+        "cwd",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Resolve with and without explicit PATH overrides.",
+        "expect": "Only executable files resolve; relative paths with separators fail loudly; lookup obeys the supplied environment.",
+        "setup": "Create executable/nonexecutable files in controlled PATH entries and try absolute, bare, and relative-with-separator spellings."
+      },
+      "id": "SP-EXEC-001",
+      "layer": "provider",
+      "oracle_behavior": "resolveExecutable accepts an absolute file or a bare PATH name, rejects relative paths containing separators, uses the scrubbed environment plus explicit overrides, probes executable regular files, honors Windows PATHEXT case-insensitively, and otherwise throws SUBPROCESS_EXECUTABLE_NOT_FOUND.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            168,
+            209
+          ],
+          "path": "packages/subprocess/subprocess-local/src/index.ts",
+          "symbols": "resolveExecutable executableCandidates"
+        },
+        {
+          "lines": [
+            129,
+            145
+          ],
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "symbols": "resolveExecutable contract"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "resolve_executable|resolveExecutable",
+              "PATH"
+            ],
+            "path": "crates/subprocess/subprocess/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Executable lookup is execution-world exact"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "argv",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Capture the actual argv through a test double or /proc-aware probe.",
+        "expect": "The first call uses exactly bash -c with no wrapper mutation; the second call starts without prior cwd, variables, functions, or shell options.",
+        "setup": "Run commands that alter shell state in one call and inspect state in the next."
+      },
+      "id": "SH-ARGV-001",
+      "layer": "service",
+      "oracle_behavior": "LocalBashExecutor public execution uses argv [bash,-c,command]. Each model-facing bash call is a fresh shell; command text is passed as one argv element and shell state does not persist between calls.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            187,
+            190
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "execute"
+        },
+        {
+          "lines": [
+            121,
+            130
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "bashDescription fresh shell"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "args",
+              "-c",
+              "request.command"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Bash executes exactly bash -c command in a fresh shell"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "argv",
+        "env",
+        "output_capture"
+      ],
+      "fixture": {
+        "action": "Execute a command containing spaces and quotes.",
+        "expect": "Argv exactly matches the contract and non-ASCII output is decoded as UTF-8.",
+        "setup": "Use a pwsh test double to capture argv and emit non-ASCII output."
+      },
+      "id": "SH-ARGV-002",
+      "layer": "service",
+      "oracle_behavior": "PwshLocalExecutor argv is [resolvedPwshPath,-NoLogo,-NoProfile,-NonInteractive,-Command,ENCODING_PREAMBLE+command]. The command is one argv element; ENCODING_PREAMBLE pins Console.OutputEncoding and $OutputEncoding to UTF-8 without disturbing error line numbers.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            40,
+            50
+          ],
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "symbols": "ENCODING_PREAMBLE"
+        },
+        {
+          "lines": [
+            187,
+            195
+          ],
+          "path": "packages/shell/pwsh-local/src/index.ts",
+          "symbols": "argv"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "NoLogo",
+              "NonInteractive",
+              "Command"
+            ],
+            "path": "crates/shell/pwsh-local/src/lib.rs"
+          }
+        ]
+      },
+      "title": "PowerShell executes one UTF-8-prefixed command argument"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "cwd",
+        "timeout",
+        "output_capture",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect ShellExecSpec fields.",
+        "expect": "Defaults and clamps match exactly; invalid numeric config or per-call stdout cap fails loudly before spawn.",
+        "setup": "Resolve omitted, override, over-cap, zero, and nonfinite requests."
+      },
+      "id": "SH-RESOLVE-001",
+      "layer": "service",
+      "oracle_behavior": "resolve fills workdir from request, then configured cwd, then process.cwd. timeoutMs defaults to 120000 and is clamped by maxTimeoutMs default 600000. onExpiry defaults kill. stdoutMaxBytes defaults to maxOutputBytes default 64000 and must be positive finite; stderr always uses maxOutputBytes. maxSpillBytes defaults 64 MiB and graceMs 3000.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            34,
+            54
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "defaults Config"
+        },
+        {
+          "lines": [
+            100,
+            107
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "Config schema"
+        },
+        {
+          "lines": [
+            113,
+            147
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "resolve"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "timeout",
+              "max_timeout",
+              "stdout_limit",
+              "output_limit"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Executor resolution defaults and caps timeout/workdir/output budget"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "cwd",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Print pwd in each case.",
+        "expect": "The three cwd results exactly follow the oracle; no shell cd state leaks across calls.",
+        "setup": "Set session cwd to a temporary workspace and call bash with omitted, relative, and absolute workdir."
+      },
+      "id": "SH-CWD-001",
+      "layer": "tool",
+      "oracle_behavior": "tool-bash ensures the calling session working directory before execution. An omitted workdir uses that session cwd; a relative model workdir is appended to it with the platform separator; an absolute model workdir is used unchanged. Without an agent the executor default decides.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            176,
+            183
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "resolveWorkdir"
+        },
+        {
+          "lines": [
+            524,
+            543
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "execute workingDirectory ensure"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "workingDirectory|working_directory",
+              "resolve"
+            ],
+            "path": "crates/shell/tool-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Model workdir resolves against session working directory"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "env",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Print relevant keys from the child.",
+        "expect": "Terminal overrides exist unless deliberately replaced; ordinary env wins over them; dshEnv wins last; ambient secrets/DSH keys do not leak implicitly.",
+        "setup": "Set ambient credential and DSH keys; pass ordinary env and conflicting dshEnv through in-process execution."
+      },
+      "id": "SH-ENV-001",
+      "layer": "service",
+      "oracle_behavior": "Executor explicit env is {...ENV_OVERRIDES,...spec.env,...spec.dshEnv}: bash overrides NO_COLOR=1 TERM=dumb PAGER=cat GIT_PAGER=cat, then trusted caller env, then managed DSH_* facts. The subprocess service independently scrubs ambient credential-shaped and DSH_* names before this explicit map. Caller env cannot displace managed DSH_* facts.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            20,
+            32
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "ENV_OVERRIDES"
+        },
+        {
+          "lines": [
+            149,
+            173
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "spawnSpec env"
+        },
+        {
+          "lines": [
+            47,
+            87
+          ],
+          "path": "packages/subprocess/subprocess/src/index.ts",
+          "symbols": "scrubbedParentEnv"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "env",
+              "NO_COLOR|TERM|PAGER"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Shell environment overlays are ordered and scrubbed"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "env",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Print sorted DSH environment facts.",
+        "expect": "Only declared current facts appear, ambient stale facts never do, and invalid contributor behavior fails loudly.",
+        "setup": "Register valid/duplicate/undeclared contributors and execute shell calls as agent and non-agent contexts."
+      },
+      "id": "SH-ENV-002",
+      "layer": "tool",
+      "oracle_behavior": "shellEnv.collect rebuilds a frozen sorted DSH_* overlay per shell tool call. Built-ins include DSH_HOME, DSH_SHELL=1, DSH_SESSION_ID when an agent exists, DSH_NODE_EXECUTABLE when not a single-executable app, and profile fields when available; contributor keys are unique, declared, uppercase suffixes, sorted by contributor, and invalid resolutions throw SHELL_ENV_CONTRIBUTION_INVALID.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            93,
+            100
+          ],
+          "path": "packages/shell/shell-env/src/index.ts",
+          "symbols": "registry contract"
+        },
+        {
+          "lines": [
+            122,
+            157
+          ],
+          "path": "packages/shell/shell-env/src/index.ts",
+          "symbols": "register validation"
+        },
+        {
+          "lines": [
+            159,
+            201
+          ],
+          "path": "packages/shell/shell-env/src/index.ts",
+          "symbols": "collect"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "DSH_HOME",
+              "DSH_SESSION_ID",
+              "contributor"
+            ],
+            "path": "crates/shell/shell-env/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Managed DSH environment snapshot is collected per call"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "argv",
+        "output_capture",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Capture child behavior and outcome.",
+        "expect": "No-stdin commands see EOF; data reaches stdin exactly once and closes; EPIPE does not fabricate an infrastructure failure.",
+        "setup": "Directly execute one spec without stdin and one with data; also try a command that closes stdin immediately."
+      },
+      "id": "SH-STDIN-001",
+      "layer": "service",
+      "oracle_behavior": "The model-facing bash schema exposes no stdin. At executor level, absent stdin uses ignore (/dev/null); a supplied string is written to child stdin then closed. stdin write errors such as EPIPE are best-effort because process exit and captured output remain authoritative.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            78,
+            85
+          ],
+          "path": "packages/shell/shell/src/types.ts",
+          "symbols": "stdin contract"
+        },
+        {
+          "lines": [
+            149,
+            173
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "spawnSpec stdio"
+        },
+        {
+          "lines": [
+            390,
+            395
+          ],
+          "path": "packages/subprocess/subprocess-local/src/spawn.ts",
+          "symbols": "batch stdin best effort"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "pub stdin",
+              "SpawnSpec"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Model shell stdin is closed; trusted in-process stdin is batch-written"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "timeout",
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect result classification and whether the none process remains running.",
+        "expect": "First-cause classification is stable; a trapped TERM exiting 0 still reports timedOut when deadline caused termination; onExpiry none does not time out.",
+        "setup": "Run commands that race timeout and caller cancellation, plus one onExpiry none process."
+      },
+      "id": "SH-TIMEOUT-001",
+      "layer": "service",
+      "oracle_behavior": "Under onExpiry kill the executor creates one fused deadline combining caller signal and timeout reason BASH_TIMEOUT. timedOut is true only when that executor timeout is the first cause; aborted is true only when the signal aborted without the timeout being first. They are mutually exclusive, including races. onExpiry none arms no deadline.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            139,
+            165
+          ],
+          "path": "packages/shell/shell/src/types.ts",
+          "symbols": "ShellRunResult first cause"
+        },
+        {
+          "lines": [
+            201,
+            227
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "deadline wiring"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "ExpiryPolicy",
+              "deadline",
+              "timeout"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Timeout and abort share one fused first-cause deadline"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Observe process lifetime and returned tool error.",
+        "expect": "No child survives, the result is the structured abort, and no later job completion notice is emitted for a call the model never saw.",
+        "setup": "Start a long-running foreground bash call and abort its tool signal."
+      },
+      "id": "SH-CANCEL-001",
+      "layer": "tool",
+      "oracle_behavior": "In the no-registry foreground path, result.aborted throws a HarnessError named AbortError with code TOOL_ABORTED. In the job-backed path, caller abort kills the registered job with reason tool call aborted, waits for settlement, removes it when settled, then throws TOOL_ABORTED.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            212,
+            228
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "toolAborted launchFailure"
+        },
+        {
+          "lines": [
+            339,
+            364
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "waitOnJob abort"
+        },
+        {
+          "lines": [
+            568,
+            576
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "foreground execute"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "TOOL_ABORTED|tool call aborted"
+            ],
+            "path": "crates/shell/tool-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Foreground caller abort kills the command and surfaces TOOL_ABORTED"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Compare model-facing rendered text and structured output.",
+        "expect": "Stream order, markers, truncation notices, spill paths, and nonzero-exit treatment match exactly.",
+        "setup": "Run commands with no output, stdout only, stderr only, both streams, nonzero exit, and output larger than caps."
+      },
+      "id": "SH-OUTPUT-001",
+      "layer": "service",
+      "oracle_behavior": "Foreground result stdout/stderr are separate collected tails; truncated means retained output lost bytes and spillPath is present only when a complete file exists. Rendering emits stdout, then [stderr] section, then truncation notices `[output truncated; full output: path|(unavailable)]`, then markers. Empty body is `(no output)`. Nonzero exits are normal results, not tool errors.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            56,
+            64
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "finalOutput"
+        },
+        {
+          "lines": [
+            11,
+            66
+          ],
+          "path": "packages/shell/tool-bash/src/render.ts",
+          "symbols": "streamText renderResult"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "stdout",
+              "stderr",
+              "lossy"
+            ],
+            "path": "crates/subprocess/subprocess/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Foreground output is split tail output with spill metadata and exact rendering"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Perform interleaved consuming and observed reads at independent offsets.",
+        "expect": "Consuming deltas never repeat; observed readers do not steal bytes; merge punctuation and loss/spill metadata match exactly.",
+        "setup": "Run a process that alternates stdout/stderr over time."
+      },
+      "id": "SH-OUTPUT-002",
+      "layer": "service",
+      "oracle_behavior": "ShellProcess.readOutput is consuming and incremental: consecutive reads never repeat bytes. It concatenates stdout delta, then, when stderr delta exists, inserts one newline if needed and a `[stderr]` section. lossy ORs stream loss and per-stream spill paths are exposed. observed stdout/stderr readers are non-consuming independent offset readers over the same streams.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            299,
+            363
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "readOutput offsets merge"
+        },
+        {
+          "lines": [
+            170,
+            220
+          ],
+          "path": "packages/shell/shell/src/types.ts",
+          "symbols": "ShellProcess read observed kill"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "read_output",
+              "take_events"
+            ],
+            "path": "crates/subprocess/subprocess-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Background consuming reads merge stdout then marked stderr incrementally"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "timeout",
+        "cancellation",
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect result kind, registry lifecycle, output cursor continuity, and timeout behavior.",
+        "expect": "Exactly one job is visible while running; promotion keeps it alive; settled foreground jobs leave no registry residue; background start returns without waiting.",
+        "setup": "Compose a jobs registry; run immediate, long-running, and explicitly background commands."
+      },
+      "id": "SH-JOBS-001",
+      "layer": "integration",
+      "oracle_behavior": "When jobs are composed, every bash call is registered as a job at its start. run_in_background resolves with onExpiry none and returns kind background plus jobId/cwd immediately. A foreground job uses onExpiry none and waits spec.timeoutMs; if still running it returns kind promoted with jobId, timeoutMs, and one consuming output read so later job_output continues exactly there. A foreground job that settles is removed before returning its canonical foreground result.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            303,
+            338
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "startJob"
+        },
+        {
+          "lines": [
+            339,
+            413
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "waitOnJob"
+        },
+        {
+          "lines": [
+            544,
+            567
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "execute background/promote"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "run_in_background",
+              "promoted",
+              "jobId"
+            ],
+            "path": "crates/shell/tool-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Job-backed shell execution registers at start and promotes on wait timeout"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect ring loss, first terminal read, and second-read retention.",
+        "expect": "No durable cross-process job recovery is implied; ring retention and unread-cursor preservation match the oracle.",
+        "setup": "Run a job producing more than live retention, let it settle before reading, then read twice."
+      },
+      "id": "SH-JOBS-002",
+      "layer": "integration",
+      "oracle_behavior": "The standard jobs provider is process-local and keeps lifecycle state, output ring, and model cursor in memory. Defaults are 10 active jobs per owner, 256 KiB live ring retention, 16 KiB settled retention, and 150 ms pull-source polling; unread bytes at settlement are preserved beyond the settled cap until the first terminal model read.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            1,
+            10
+          ],
+          "path": "packages/jobs/jobs-local/src/index.ts",
+          "symbols": "process-local in-memory contract"
+        },
+        {
+          "lines": [
+            31,
+            63
+          ],
+          "path": "packages/jobs/jobs-local/src/index.ts",
+          "symbols": "defaults Config"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "retain",
+              "settled",
+              "cursor"
+            ],
+            "path": "crates/jobs/jobs-local/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Job storage is process-local bounded memory with terminal trimming"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "argv",
+        "sandboxing",
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Execute in full-access and confined modes and cancel during preparation.",
+        "expect": "Exact inner argv is confined; returned argv is what launches; policy contains mode/root; full-access is unconfined; cancellation is not misclassified as sandbox failure.",
+        "setup": "Use a sandbox test double recording policy and argv, then return a distinct wrapper argv."
+      },
+      "id": "SH-SANDBOX-001",
+      "layer": "service",
+      "oracle_behavior": "SandboxBashExecutor stamps a complete per-call policy during resolve. danger-full-access bypasses confinement and reports denied false; confined modes call ctx.sandbox.confine([bash,-c,command],policy,signal) and execute the returned argv using local executor mechanics. Preparation cancellation remains caller cancellation.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            80,
+            133
+          ],
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "symbols": "resolve execute confine"
+        },
+        {
+          "lines": [
+            178,
+            189
+          ],
+          "path": "packages/shell/bash-sandbox/src/index.ts",
+          "symbols": "confine"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "confine",
+              "danger-full-access|danger_full_access"
+            ],
+            "path": "crates/shell/bash-sandbox/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Sandbox executor confines the exact bash argv through the sandbox provider"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "sandboxing",
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect ordering and model-facing errors/results.",
+        "expect": "Unadvertised args are ToolArgsError; no command executes before approval outcome; denial text and structured sandbox facts match exactly.",
+        "setup": "Call with escalation args in unsandboxed composition, repeated mode, missing justification, denied approval, granted approval, and sandbox-denied command."
+      },
+      "id": "SH-SANDBOX-002",
+      "layer": "tool",
+      "oracle_behavior": "sandbox_permissions and justification are advertised only when the shell executor confines. Repeating the effective mode needs no approval; widening requires non-empty justification and ctx.approval before anything executes. FS/bash denial rendering uses `[sandbox: file access denied under <mode> mode]` plus a same-turn escalation hint; runner failure is distinguished from command failure.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            83,
+            119
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "rejectUnadvertisedArgs validateBashArgs"
+        },
+        {
+          "lines": [
+            261,
+            288
+          ],
+          "path": "packages/shell/tool-bash/src/index.ts",
+          "symbols": "approveBashEscalation"
+        },
+        {
+          "lines": [
+            43,
+            66
+          ],
+          "path": "packages/shell/tool-bash/src/render.ts",
+          "symbols": "sandbox markers"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "sandbox_permissions",
+              "justification"
+            ],
+            "path": "crates/shell/tool-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Sandbox escalation is strict, approved before execution, and denial-rendered"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "errors",
+        "output_capture",
+        "cancellation"
+      ],
+      "fixture": {
+        "action": "Observe execute/result/done/read paths.",
+        "expect": "Only infrastructure failure rejects result; done settles in all cases; stderr note appears exactly once to consuming reads and fully to observed readers.",
+        "setup": "Use subprocess test doubles that fail synchronously, reject asynchronously, exit nonzero, or die by signal."
+      },
+      "id": "SH-ERROR-001",
+      "layer": "service",
+      "oracle_behavior": "ShellExecution.result rejects only for infrastructure failures. Nonzero exit, timeout kill, and abort kill resolve descriptive results. Provider rejection settles the handle killed and exposes `subprocess failed before reporting an outcome: <detail>` as the whole stderr stream for observers, while result() rejects with the original error. done never rejects.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            49,
+            63
+          ],
+          "path": "packages/shell/shell/src/index.ts",
+          "symbols": "implementation semantics"
+        },
+        {
+          "lines": [
+            251,
+            297
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "synchronous spawn/provider failure readers"
+        },
+        {
+          "lines": [
+            316,
+            341
+          ],
+          "path": "packages/shell/bash-local/src/index.ts",
+          "symbols": "provider rejection settlement"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "execute",
+              "RunningProcess"
+            ],
+            "path": "crates/shell/shell/src/execution.rs"
+          }
+        ]
+      },
+      "title": "Infrastructure failure and command failure remain distinct"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "cwd",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect displayPath/targetKey and errors.",
+        "expect": "Display spelling and canonical identity follow the oracle exactly; writes through symlink aliases share one version identity.",
+        "setup": "Create symlinked directories and missing nested paths; resolve relative, absolute, tilde, dotdot, and blank spellings."
+      },
+      "id": "FS-RESOLVE-001",
+      "layer": "provider",
+      "oracle_behavior": "Local filesystem resolve expands a leading ~ then anchors relative paths against configured/per-call cwd. Existing targets use realpath identity; missing targets realpath the nearest existing ancestor and append missing suffix so identity is stable across creation. Blank paths and parent traversal through missing directories or non-directory parents are FS_NOT_FOUND.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            144,
+            169
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "expandHomePrefix localDisplayPath"
+        },
+        {
+          "lines": [
+            171,
+            228
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "resolveLocalTarget"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "canonicalize",
+              "display_path",
+              "missing"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Path resolution anchors cwd, expands home, and realpaths nearest existing ancestor"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "errors",
+        "output_capture"
+      ],
+      "fixture": {
+        "action": "Inspect ToolArgsError or selected window.",
+        "expect": "Validation messages and default/cap arithmetic match exactly.",
+        "setup": "Call read with omitted, zero, fractional, negative, over-cap, and valid offset/limit."
+      },
+      "id": "FS-READ-ARGS-001",
+      "layer": "tool",
+      "oracle_behavior": "read requires nonblank file_path. offset defaults to 1, limit defaults to configured readLimit default 2000, both must be positive integers, and limit may not exceed the configured cap. Schema alone is intentionally insufficient; execute validates these constraints.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            14,
+            21
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "READ_LIMIT STREAM_MIN_SIZE"
+        },
+        {
+          "lines": [
+            42,
+            61
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "parseReadArgs"
+        },
+        {
+          "lines": [
+            48,
+            58
+          ],
+          "path": "packages/fs/tool-fs/src/index.ts",
+          "symbols": "Config defaults"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "readLimit|read_limit",
+              "offset",
+              "limit"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Read tool validates positive integer windows with configured cap"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "errors",
+        "output_capture",
+        "cancellation"
+      ],
+      "fixture": {
+        "action": "Read whole and streamed content with active and pre-aborted signals.",
+        "expect": "Only exact regular-file valid text succeeds, byte-for-byte without normalization; failures use stable typed codes.",
+        "setup": "Create valid UTF-8, invalid UTF-8, NUL-in-first-sample, NUL-after-sample, CRLF, directory, and missing files."
+      },
+      "id": "FS-READ-001",
+      "layer": "provider",
+      "oracle_behavior": "Provider reads require regular files. Whole and streaming UTF-8 reads reject invalid UTF-8 with FS_NOT_TEXT and reject NUL bytes found in the first 8192 bytes as binary. Reads preserve bytes/line endings; cancellation maps to FS_ABORTED.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            377,
+            404
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "readWholeText"
+        },
+        {
+          "lines": [
+            488,
+            523
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "streamWholeText"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "BINARY_SAMPLE_BYTES",
+              "from_utf8",
+              "binary file"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Text reads reject directories, invalid UTF-8, and NUL binary samples"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "output_capture",
+        "timeout",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Execute read and compare structured output/rendered text/observation.",
+        "expect": "Routing, line numbering, truncation indication, canonical path, and emitted version observation match exactly.",
+        "setup": "Use small files, files exactly at the stream threshold, unknown-size backend doubles, long lines, multibyte text, and byte-limit truncation."
+      },
+      "id": "FS-READ-002",
+      "layer": "tool",
+      "oracle_behavior": "read performs one stat for existence/type/size/version. It streams when size is unknown or >= readStreamMinSize default 10 MiB, otherwise reads whole. buildWindow applies 1-based line offset, line count, per-line character cap, and total byte cap; output contains canonical path, requested offset, selected numbered lines, and totalLines. Present observation is emitted after successful read.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            138,
+            165
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "execute read"
+        },
+        {
+          "lines": [
+            86,
+            134
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "output schema presentationMeta"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "stream",
+              "totalLines|total_lines",
+              "presentation"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Read tool streams large/unknown-size files and renders bounded line windows"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect persisted meta and fallback behavior.",
+        "expect": "Valid replay reconstructs the line-window card; malformed replay declines safely with no throw.",
+        "setup": "Serialize a read result, strip/alter metadata, and replay it through the presenter."
+      },
+      "id": "FS-READ-META-001",
+      "layer": "tool",
+      "oracle_behavior": "read presentationMeta persists path, offset, numbered lines, totalLines, and language derived from path so a UI read card survives replay; the canonical structured output object itself is not on the wire. Malformed or absent replay metadata falls back to generic rendering rather than throwing.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            122,
+            134
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "presentationMeta"
+        },
+        {
+          "lines": [
+            167,
+            193
+          ],
+          "path": "packages/fs/tool-fs/src/read.ts",
+          "symbols": "presentResult replay"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "presentationMeta|presentation_meta",
+              "totalLines|total_lines"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Read presentation metadata is replay-safe persistence"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect validation, file existence, and exact bytes.",
+        "expect": "Empty content creates/truncates to zero bytes; blank path is a ToolArgsError; no mutation occurs before policy resolution.",
+        "setup": "Call write with blank path, empty content, and ordinary content."
+      },
+      "id": "FS-WRITE-ARGS-001",
+      "layer": "tool",
+      "oracle_behavior": "write validation rejects only blank file_path; empty content is valid and writes an empty UTF-8 file. The tool passes file_path before content conceptually, resolves per-call sandbox policy before anything executes, then resolves the target against the session cwd.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            19,
+            28
+          ],
+          "path": "packages/fs/tool-fs/src/write.ts",
+          "symbols": "parseWriteArgs"
+        },
+        {
+          "lines": [
+            113,
+            126
+          ],
+          "path": "packages/fs/tool-fs/src/write.ts",
+          "symbols": "execute ordering"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "file_path",
+              "content"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Write accepts empty content but requires nonblank path"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "persistence",
+        "errors",
+        "cancellation"
+      ],
+      "fixture": {
+        "action": "Inspect modes, durability ordering, target contents, residue, and typed errors.",
+        "expect": "No partial target is visible; permissions and rollback/commit-point behavior match exactly.",
+        "setup": "Use controlled temp-name hooks, chmod fixtures, concurrent creators, cancellation before publication, and failure injection."
+      },
+      "id": "FS-WRITE-ATOMIC-001",
+      "layer": "provider",
+      "oracle_behavior": "writeFileAtomic creates missing parents, creates a sibling staging directory mode 0700 and exclusive temp file mode 0600, writes UTF-8, fsyncs, preserves or applies mode, checks cancellation before publication, publishes by rename, hard-link no-replace for guarded create, or Windows ReplaceFile with DACL preservation, then removes staging residue. Failure cleans staging; committed staging cleanup failure is ignored because target publication is authoritative.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            588,
+            605
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "writeFileAtomic contract"
+        },
+        {
+          "lines": [
+            605,
+            689
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "writeFileAtomic implementation"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "tempdir",
+              "sync_all",
+              "persist"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Writes stage private synced temp files and atomically publish"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect ordering, errors, and final content.",
+        "expect": "Same-provider operations serialize; stale/create guards use exact codes; external processes are not falsely serialized but are detected by version where guarded.",
+        "setup": "Race guarded and unguarded writes through one provider and mutate externally between observation and write."
+      },
+      "id": "FS-WRITE-GUARD-001",
+      "layer": "provider",
+      "oracle_behavior": "writeText serializes mutations per targetKey. createIfAbsent rejects an existing target FS_NOT_OBSERVED; replaceIfVersion rejects absence or version mismatch FS_STALE_VERSION; omitted intent is unconditional create-or-overwrite. A non-file target is FS_NOT_REGULAR_FILE.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            124,
+            146
+          ],
+          "path": "packages/fs/fs-local/src/index.ts",
+          "symbols": "withLocks"
+        },
+        {
+          "lines": [
+            217,
+            249
+          ],
+          "path": "packages/fs/fs-local/src/index.ts",
+          "symbols": "writeText"
+        },
+        {
+          "lines": [
+            349,
+            368
+          ],
+          "path": "packages/fs/fs-local/src/index.ts",
+          "symbols": "writeTarget"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "CreateIfAbsent",
+              "ReplaceIfVersion",
+              "lock_mutations"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Write intents guard create and replacement inside per-target serialization"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect outcome fields and resulting storage.",
+        "expect": "Create/update, normalization, null basis conditions, and post-write version match exactly.",
+        "setup": "Create and overwrite LF/CRLF files below and at the diff-basis limit."
+      },
+      "id": "FS-WRITE-OUTCOME-001",
+      "layer": "provider",
+      "oracle_behavior": "WriteOutcome operation is create or update; version is post-write freshness. before is null for create, binary/invalid/unreadable/over-limit basis, or when either overwrite side reaches the exclusive diffBasisMaxBytes default 10 MiB. Otherwise before and after are LF-normalized so CRLF overwriting does not make every line differ.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            127,
+            144
+          ],
+          "path": "packages/fs/fs/src/types.ts",
+          "symbols": "FsWriteOutcome"
+        },
+        {
+          "lines": [
+            217,
+            249
+          ],
+          "path": "packages/fs/fs-local/src/index.ts",
+          "symbols": "writeText outcome"
+        },
+        {
+          "lines": [
+            773,
+            836
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "readTextForDiff"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "normalize_line_endings",
+              "diff_basis_limit",
+              "before"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Write outcome operation/version/before/after use LF-normalized diff basis"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect validation and resulting edit request.",
+        "expect": "Only valid literal requests reach the provider; defaults and errors match exactly.",
+        "setup": "Call edit with blank path, empty old_string, identical old/new, omitted and explicit replace_all."
+      },
+      "id": "FS-EDIT-ARGS-001",
+      "layer": "tool",
+      "oracle_behavior": "edit requires nonblank file_path, non-empty old_string, and old_string different from new_string. replace_all defaults false. Schema validation is supplemented at execute time with exact ToolArgsError messages.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            40,
+            57
+          ],
+          "path": "packages/fs/tool-fs/src/edit.ts",
+          "symbols": "parseEditArgs"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "old_string",
+              "new_string",
+              "replace_all"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Edit validates literal input and defaults replace_all false"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Edit and inspect storage bytes plus outcome before/after.",
+        "expect": "Matching/counting/errors and line-ending round trip exactly match oracle behavior.",
+        "setup": "Use LF, CRLF-dominant, mixed, lone-CR, zero/one/multiple matches, replaceAll, and multibyte fixtures."
+      },
+      "id": "FS-EDIT-001",
+      "layer": "provider",
+      "oracle_behavior": "Provider edit reads the whole file as valid text, normalizes CRLF to LF for matching/diff basis, normalizes old/new strings the same way, requires exactly one match unless replaceAll, replaces with split/join semantics, and writes back in the original dominant style detected in the first 4096 characters. Lone CR is untouched.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            709,
+            739
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "line ending normalization detection restore"
+        },
+        {
+          "lines": [
+            752,
+            771
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "readForEdit"
+        },
+        {
+          "lines": [
+            838,
+            869
+          ],
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "symbols": "applyLiteralEdit"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "normalize_line_endings",
+              "replace_all",
+              "\\r\\n"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Literal edit normalizes CRLF for matching and restores dominant line endings"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect which error wins and final file content.",
+        "expect": "Stale version outranks FS_EDIT_NOT_FOUND/FS_AMBIGUOUS_EDIT; same-provider operations cannot interleave.",
+        "setup": "Observe version, externally mutate, use stale/current/no guard, and race two edits."
+      },
+      "id": "FS-EDIT-GUARD-001",
+      "layer": "provider",
+      "oracle_behavior": "editText probes the target inside the per-target lock. Missing targets and version mismatch are FS_STALE_VERSION before any literal match is attempted; non-file is FS_NOT_REGULAR_FILE. Unguarded edit is unconditional current-content edit, but still serialized read-match-write under the lock.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            251,
+            285
+          ],
+          "path": "packages/fs/fs-local/src/index.ts",
+          "symbols": "editText"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "StaleVersion",
+              "expected",
+              "edit_text"
+            ],
+            "path": "crates/fs/fs-local/src/local.rs"
+          }
+        ]
+      },
+      "title": "Edit stale guard precedes literal matching and is atomic under lock"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "persistence",
+        "errors",
+        "cancellation",
+        "output_capture"
+      ],
+      "fixture": {
+        "action": "Inspect files and structured per-operation outcomes.",
+        "expect": "Preflight atomicity, sequential partial commit truthfulness, unknown status, skipped successors, and observed-version events match exactly.",
+        "setup": "Build patches covering add/update/delete/move, preflight mismatch, mid-commit failure, cancellation, and partial move source-removal failure."
+      },
+      "id": "FS-PATCH-001",
+      "layer": "tool",
+      "oracle_behavior": "apply_patch validates syntax, hunk matching, and missing files before mutation; rejected preflight changes nothing. Once admitted, operations commit in patch order and stop at first failure without rollback. Aborted or uncertain I/O outcomes are marked unknown with re-read guidance; unaffected successors remain skipped and completed operations report before/after changes.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            17,
+            25
+          ],
+          "path": "packages/fs/tool-fs/src/apply-patch.ts",
+          "symbols": "system prompt semantics"
+        },
+        {
+          "lines": [
+            31,
+            121
+          ],
+          "path": "packages/fs/tool-fs/src/patch/execute.ts",
+          "symbols": "commitPatch"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "apply_patch",
+              "skipped",
+              "unknown"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Patch preflights all operations then commits sequentially without rollback"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "sandboxing",
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect schema advertisement, execution ordering, and typed error text/code.",
+        "expect": "Escalation gating, strict widening, approval ordering, and denial mapping match exactly.",
+        "setup": "Use unsandboxed and confined backends with denied/granted approvals and provider FS_SANDBOX_DENIED failures."
+      },
+      "id": "FS-SANDBOX-001",
+      "layer": "tool",
+      "oracle_behavior": "write/edit/apply_patch advertise sandbox_permissions and justification only when ctx.fs confines. Policy resolution order is approved wider mode, session override, then backend/deployment default with session cwd root. Approval happens before target mutation. FS_SANDBOX_DENIED maps to a FsError retaining that code and text `[sandbox: file access denied under <mode> mode]` plus escalation hint.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            53,
+            115
+          ],
+          "path": "packages/fs/tool-fs/src/sandbox.ts",
+          "symbols": "FsSandboxController resolvePolicy"
+        },
+        {
+          "lines": [
+            117,
+            146
+          ],
+          "path": "packages/fs/tool-fs/src/sandbox.ts",
+          "symbols": "mapError"
+        },
+        {
+          "lines": [
+            113,
+            132
+          ],
+          "path": "packages/fs/tool-fs/src/write.ts",
+          "symbols": "write sandbox ordering"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "sandbox_permissions",
+              "FS_SANDBOX_DENIED|SandboxDenied"
+            ],
+            "path": "crates/fs/tool-fs/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Filesystem mutation escalation shares bash policy and denial vocabulary"
+    },
+    {
+      "area": "fs",
+      "dimensions": [
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect error type, code, message, and cause preservation.",
+        "expect": "Every failure uses the exact stable code and no raw host error escapes the seam.",
+        "setup": "Exercise representative failure paths for every code."
+      },
+      "id": "FS-ERROR-001",
+      "layer": "provider",
+      "oracle_behavior": "The fs seam stable codes include FS_NOT_FOUND, FS_NOT_DIRECTORY, FS_NOT_TEXT, FS_NOT_REGULAR_FILE, FS_TOO_LARGE, FS_PERMISSION_DENIED, FS_SANDBOX_DENIED, FS_IO_ERROR, FS_STALE_VERSION, FS_NOT_OBSERVED, FS_AMBIGUOUS_EDIT, FS_EDIT_NOT_FOUND, FS_ABORTED, FS_PATCH_MISMATCH, FS_SAME_TARGET, and FS_ALREADY_EXISTS. Providers and policy must use this shared taxonomy rather than message-only errors.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            189,
+            226
+          ],
+          "path": "packages/fs/fs/src/types.ts",
+          "symbols": "FS_ERROR_CODES FsError"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "FS_NOT_FOUND",
+              "FS_STALE_VERSION",
+              "FS_AMBIGUOUS_EDIT"
+            ],
+            "path": "crates/fs/fs/src/operations.rs"
+          }
+        ]
+      },
+      "title": "Filesystem errors use stable typed taxonomy"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "persistence",
+        "errors",
+        "cancellation"
+      ],
+      "fixture": {
+        "action": "Inspect errors, publication, and cleanup ordering.",
+        "expect": "No foreign access or publication gap exists; cleanup is idempotent and quiescent.",
+        "setup": "Race same-name spawns, access another owner session, start concurrent sends, dispose owner during spawn, and close twice."
+      },
+      "id": "TERM-REGISTRY-001",
+      "layer": "registry",
+      "oracle_behavior": "TerminalSessionService mints pty-N ids, publishes sessions only after backend spawn succeeds, rejects duplicate owner-local names including racing creation, authorizes exact Agent object ownership, permits one active send per session, rolls back unpublished spawns, aborts pending spawns on owner/service disposal, and removes sessions only after quiescent close.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            130,
+            206
+          ],
+          "path": "packages/terminal/terminal/src/index.ts",
+          "symbols": "spawn publication rollback"
+        },
+        {
+          "lines": [
+            219,
+            236
+          ],
+          "path": "packages/terminal/terminal/src/index.ts",
+          "symbols": "exclusive send"
+        },
+        {
+          "lines": [
+            260,
+            283
+          ],
+          "path": "packages/terminal/terminal/src/index.ts",
+          "symbols": "kill close"
+        },
+        {
+          "lines": [
+            296,
+            367
+          ],
+          "path": "packages/terminal/terminal/src/index.ts",
+          "symbols": "owner cleanup pending spawns"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "TerminalBackend",
+              "TerminalSession",
+              "start_send"
+            ],
+            "path": "crates/terminal/terminal/src/backend.rs"
+          }
+        ]
+      },
+      "title": "PTY registry owns ids, exact-owner authorization, names, and cleanup"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "argv",
+        "cwd",
+        "env",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Compare argv/cwd/env/rows/cols/terminalType/grace.",
+        "expect": "Exact defaults and override precedence match oracle.",
+        "setup": "Capture subprocess.spawnTerminal specs for default bash and pwsh configurations with and without request cwd."
+      },
+      "id": "TERM-BACKEND-001",
+      "layer": "provider",
+      "oracle_behavior": "terminal-bash default backend type is shell; bash shell path /bin/bash with args --noprofile --norc -i; pwsh uses resolved executable and -NoLogo -NoProfile. Spawn cwd is explicit request cwd or ensured session workspace. rows default 40, cols 160, terminalType dumb, graceMs 3000.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            62,
+            109
+          ],
+          "path": "packages/terminal/terminal-bash/src/config.ts",
+          "symbols": "defaults Config"
+        },
+        {
+          "lines": [
+            204,
+            220
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "spawnTerminal spec"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "noprofile",
+              "norc",
+              "backendType|backend_type"
+            ],
+            "path": "crates/terminal/terminal-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Persistent shell backend argv, cwd, dimensions, and terminal type are exact"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "env",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Compare keys and prompt behavior.",
+        "expect": "Every key/value and dialect distinction matches exactly; subprocess scrub still applies underneath.",
+        "setup": "Capture child env for bash and pwsh backend spawns."
+      },
+      "id": "TERM-ENV-001",
+      "layer": "provider",
+      "oracle_behavior": "PTY child env overlays TERM=dumb PAGER=cat GIT_PAGER=cat DSH_SHELL=1 DSH_SESSION_ID=<agent id> DSH_PTY_SESSION_ID=<session id>. Bash additionally receives controlled PS1, PROMPT_COMMAND emitting OSC 133;D;<status> and restoring PS1, and BASH_SILENCE_DEPRECATION_WARNING=1; pwsh receives NO_COLOR=1 and installs its prompt through startup input instead.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            62,
+            87
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "childEnvironment"
+        },
+        {
+          "lines": [
+            89,
+            112
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "PWSH_PROMPT_SETUP sandbox argv"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "DSH_PTY_SESSION_ID",
+              "PROMPT_COMMAND|NO_COLOR"
+            ],
+            "path": "crates/terminal/terminal-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "PTY child environment exposes controlled shell facts"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "sandboxing",
+        "argv",
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect errors and exact policy/argv.",
+        "expect": "Mode fence, full-access bypass, missing sandbox error, and confinement ordering match exactly.",
+        "setup": "Attempt mode changes with and without live/pending PTYs; capture confined argv in each mode."
+      },
+      "id": "TERM-SANDBOX-001",
+      "layer": "provider",
+      "oracle_behavior": "PTY spawn resolves the owner session sandbox policy. danger-full-access launches shell argv directly; confined modes require ctx.sandbox and confine the shell argv before allocation. While any owner PTY session is open or being created, a session sandbox/mode event that would change the effective mode throws rather than stranding sessions under mixed confinement.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            30,
+            60
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "sandbox mode fence"
+        },
+        {
+          "lines": [
+            103,
+            112
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "spawnArgv"
+        },
+        {
+          "lines": [
+            204,
+            220
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "spawn policy argv"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "sandbox",
+              "confine",
+              "mode"
+            ],
+            "path": "crates/terminal/terminal-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Persistent terminal confines shell argv and fences mode changes"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "timeout",
+        "cancellation",
+        "errors",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Spawn backend sessions with cancellation races.",
+        "expect": "No unready session publishes; timeout/error codes and cleanup ordering match exactly.",
+        "setup": "Use shell doubles that never prompt, exit early, delay readiness, or fail cleanup."
+      },
+      "id": "TERM-STARTUP-001",
+      "layer": "provider",
+      "oracle_behavior": "Bash startup initializes through the same readiness contract as sends. pwsh writes UTF-8 preamble plus prompt function, accepts only stdin_read readiness, repeats empty follow-up sends through silence settlements, and imposes one absolute startup deadline default 30000 ms. Startup exit or timeout rejects; failed unpublished sessions are terminated to quiescence and cleanup failure is wrapped in TerminalBackendCleanupError.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            114,
+            184
+          ],
+          "path": "packages/terminal/terminal-bash/src/index.ts",
+          "symbols": "startupSession rejectAfterStartupCleanup"
+        },
+        {
+          "lines": [
+            307,
+            326
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "initialize"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "STARTUP_TIMEOUT|startup",
+              "stdin_read"
+            ],
+            "path": "crates/terminal/terminal-bash/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Startup publishes only after shell readiness or cleans up completely"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "argv",
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect errors and written input.",
+        "expect": " exclusivity diagnostics, pre-abort behavior, and exact input bytes match oracle.",
+        "setup": "Start overlapping sends and capture exact bytes for submit true/false."
+      },
+      "id": "TERM-SEND-001",
+      "layer": "provider",
+      "oracle_behavior": "startSend rejects when session is closing/exited or another send is active, including drain of a provider write or foreground interrupt. Pre-aborted sends throw AbortError before write. Input is exactly text plus `\\r` when submit is true; no implicit newline conversion occurs otherwise.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            328,
+            368
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "startSend"
+        },
+        {
+          "lines": [
+            393,
+            406
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "beginSend input write"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "start_send",
+              "submit",
+              "cancellation"
+            ],
+            "path": "crates/terminal/terminal/src/backend.rs"
+          }
+        ]
+      },
+      "title": "PTY send input is exclusive and submit appends carriage return"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "timeout",
+        "output_capture",
+        "cancellation"
+      ],
+      "fixture": {
+        "action": "Observe waitReason and timing bounds.",
+        "expect": "Each waitReason requires the oracle evidence and no premature inference occurs.",
+        "setup": "Use scripted PTY/output/foreground fixtures for prompt only, exact input wait, continuous output, silence, handoff delay, and timeout."
+      },
+      "id": "TERM-READINESS-001",
+      "layer": "provider",
+      "oracle_behavior": "A send settles stdin_read only after positive prompt evidence plus printable controlled-prompt tail and shell foreground ownership, or after exactProbeAfterMs default 150 ms with foreground input-wait evidence. inferred_idle requires startup output evidence plus idleSilenceMs default 3000, optional handoffGraceMs 500 after prompt and promptTailGraceMs for a pending tail. Absolute timeoutMs default 30000 settles timeout. Silence alone is not completion.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            545,
+            613
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "pollReadiness"
+        },
+        {
+          "lines": [
+            98,
+            109
+          ],
+          "path": "packages/terminal/terminal-bash/src/config.ts",
+          "symbols": "timing defaults"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "StdinRead",
+              "InferredIdle",
+              "Timeout",
+              "SessionExit"
+            ],
+            "path": "crates/terminal/terminal/src/backend.rs"
+          }
+        ]
+      },
+      "title": "Readiness uses prompt, foreground input wait, silence, and absolute timeout"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "cancellation",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect return value, foreground signal target, and subsequent output.",
+        "expect": "SIGINT goes only to the verified foreground group; session remains open when interrupt succeeds; post-settlement cancel is false.",
+        "setup": "Cancel before write, after write while foreground runs, and after settlement."
+      },
+      "id": "TERM-CANCEL-001",
+      "layer": "provider",
+      "oracle_behavior": "TerminalSendOperation.cancel returns false after settlement. Before write completion it suppresses input; after write it signals the verified foreground process group with SIGINT, then resumes readiness polling. Caller abort maps to the same cancellation path. Transport or signal failure fails the active operation.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            78,
+            86
+          ],
+          "path": "packages/terminal/terminal/src/types.ts",
+          "symbols": "TerminalSendOperation cancel"
+        },
+        {
+          "lines": [
+            753,
+            777
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "interruptOnce"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "cancel",
+              "Interrupt"
+            ],
+            "path": "crates/terminal/terminal/src/backend.rs"
+          }
+        ]
+      },
+      "title": "Send cancellation interrupts foreground with SIGINT, not session kill"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Read operation deltas, settled viewport, and scrollback.",
+        "expect": "No invalid UTF-8/control leakage occurs; truncation flags and UTF-8-safe tails match exactly.",
+        "setup": "Emit ANSI/control sequences, multibyte UTF-8 split across chunks, and output exceeding byte/line caps."
+      },
+      "id": "TERM-OUTPUT-001",
+      "layer": "provider",
+      "oracle_behavior": "Terminal bytes decode as UTF-8 stream, pass through TerminalSanitizer, append to bounded scrollback and active operation buffer. Operation readOutput consumes and clears only that operation delta. Settled viewport is the remaining bounded operation output plus inherited scrollback truncation. Scrollback defaults retain 10000 logical lines/4 MiB; one read or viewport returns at most 256 KiB as UTF-8 tail.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            30,
+            156
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "utf8Tail BoundedTextBuffer"
+        },
+        {
+          "lines": [
+            481,
+            543
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "output decode append"
+        },
+        {
+          "lines": [
+            98,
+            109
+          ],
+          "path": "packages/terminal/terminal-bash/src/config.ts",
+          "symbols": "output defaults"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "Scrollback",
+              "max_read_bytes",
+              "truncated"
+            ],
+            "path": "crates/terminal/terminal/src/scrollback.rs"
+          }
+        ]
+      },
+      "title": "Terminal output is sanitized, bounded, and incrementally consumed"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Compare text and metadata.",
+        "expect": "Pagination direction, lineEnd arithmetic, empty-page behavior, and validation match exactly.",
+        "setup": "Retain numbered lines and request newest, middle, exact-boundary, over-end, invalid, and byte-clipped pages."
+      },
+      "id": "TERM-READ-001",
+      "layer": "provider",
+      "oracle_behavior": "read defaults offset 0/newest and count 500. offset/count must be safe integers, count positive. Pages are newest-relative: totalLines is retained lines, lineBegin is requested offset, lineEnd advances by returned line count, out-of-range offset returns empty, and truncation is true when scrollback eviction or maxReadBytes clipping occurred.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            434,
+            457
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "read"
+        },
+        {
+          "lines": [
+            88,
+            108
+          ],
+          "path": "packages/terminal/terminal/src/types.ts",
+          "symbols": "TerminalReadResult"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "line_begin",
+              "line_end",
+              "total_lines"
+            ],
+            "path": "crates/terminal/terminal/src/scrollback.rs"
+          }
+        ]
+      },
+      "title": "Scrollback read pages backward with exact line offsets"
+    },
+    {
+      "area": "terminal",
+      "dimensions": [
+        "cancellation",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect active send settlement and session removal behavior.",
+        "expect": "No send remains unsettled or mis-settled as ready; repeated close shares outcome; failure is actionable.",
+        "setup": "Close while idle, while a send is active, twice concurrently, and with provider termination failure."
+      },
+      "id": "TERM-CLOSE-001",
+      "layer": "provider",
+      "oracle_behavior": "close marks session closing, stops readiness polling/emulator work, calls provider terminate for the complete terminal session, settles any active send as session_exit, awaits completion/output drain, detaches listeners, and memoizes the in-flight close. Cleanup failure allows retry and fails the active operation.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            469,
+            479
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "close memoization"
+        },
+        {
+          "lines": [
+            779,
+            798
+          ],
+          "path": "packages/terminal/terminal-bash/src/session.ts",
+          "symbols": "closeOnce"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "close"
+            ],
+            "path": "crates/terminal/terminal/src/backend.rs"
+          }
+        ]
+      },
+      "title": "Close is idempotent quiescent whole-session teardown"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "argv",
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect actual terminal input and parsed output/exit marker.",
+        "expect": "State persists across calls; wrapper is one line; output contains command output only plus `[Command finished with exit code N]`.",
+        "setup": "Run commands containing quotes/newlines/history bangs and one that exits nonzero."
+      },
+      "id": "TERM-PERSIST-001",
+      "layer": "tool",
+      "oracle_behavior": "tool-bash-persistent keeps one owner-scoped shell and serializes calls per owner. Each command is eval-wrapped on one physical line between random UUID start/end markers; end marker carries the shell status. It disables input echo and history expansion at initialization. Marker parsing strips wrapper/prompt noise and incomplete marker capture is reported.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            67,
+            88
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "markers quote wrapCommand"
+        },
+        {
+          "lines": [
+            225,
+            299
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "persistentShells initialization serialization"
+        },
+        {
+          "lines": [
+            94,
+            134
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "commandOutput partialOutput"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "PERSISTENT_BASH|persistent",
+              "exit code"
+            ],
+            "path": "crates/shell/tool-bash-persistent/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Persistent bash wraps commands with unique start/end status markers"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "timeout",
+        "cancellation",
+        "output_capture",
+        "persistence",
+        "errors"
+      ],
+      "fixture": {
+        "action": "Inspect output, process/session lifetime, and next-call cwd/env.",
+        "expect": "Timeout/abort/exit reset semantics, partial output, status markers, and fresh-state notice match exactly.",
+        "setup": "Set shell state, run a long command past a small timeout, exit the shell, then run a probe command."
+      },
+      "id": "TERM-PERSIST-002",
+      "layer": "tool",
+      "oracle_behavior": "Persistent bash default command timeout is 300000 ms. Timeout or caller abort resets the owner shell, returns partial output, appends `[Command timed out or OOM]` for timeout, and tells the model the next call starts fresh. Shell exit likewise resets and reports `[shell exited: code N]` or signal. Persistent state is in-memory per owner, not durable across process restart.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            301,
+            394
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "executeCommand"
+        },
+        {
+          "lines": [
+            447,
+            488
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "Config defaults validation"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "timeout",
+              "reset",
+              "SHELL_RESET|shell was reset"
+            ],
+            "path": "crates/shell/tool-bash-persistent/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Persistent bash timeout/exit resets shell state truthfully"
+    },
+    {
+      "area": "shell",
+      "dimensions": [
+        "output_capture",
+        "persistence"
+      ],
+      "fixture": {
+        "action": "Inspect model-facing text.",
+        "expect": "Character cap, surrogate safety, notes, and marker ordering match exactly.",
+        "setup": "Emit short output, exact-boundary output, over-limit output ending around emoji/surrogate pairs, and output whose beginning evicts."
+      },
+      "id": "TERM-PERSIST-003",
+      "layer": "tool",
+      "oracle_behavior": "maxOutputChars defaults 16000. Complete output longer than that is truncated without splitting a surrogate pair and receives the fixed clipped-response note. If scrollback loss or missing start marker means the beginning is incomplete, the lost-prefix note precedes output. Scrollback is assembled in 1000-line pages while polling every 25 ms.",
+      "oracle_evidence": [
+        {
+          "lines": [
+            17,
+            29
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "truncation constants"
+        },
+        {
+          "lines": [
+            60,
+            65
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "maybeTruncate"
+        },
+        {
+          "lines": [
+            140,
+            180
+          ],
+          "path": "packages/shell/tool-bash-persistent/src/index.ts",
+          "symbols": "retainedScrollback renderCaptured"
+        }
+      ],
+      "runtime_required": true,
+      "rust_probe": {
+        "any_of": [
+          {
+            "all_patterns": [
+              "maxOutputChars|max_output",
+              "truncated"
+            ],
+            "path": "crates/shell/tool-bash-persistent/src/lib.rs"
+          }
+        ]
+      },
+      "title": "Persistent bash output clipping preserves surrogate pairs and reports lost prefix"
+    }
+  ],
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "purpose": "Standalone parity fixture plan for fs/shell/terminal/subprocess execution behavior in the Rust/GPUI rewrite. Runtime execution is required; static probes only locate implementation evidence.",
+  "required_coverage": {
+    "fs": [
+      "cwd",
+      "errors",
+      "output_capture",
+      "sandboxing",
+      "persistence",
+      "cancellation"
+    ],
+    "shell": [
+      "argv",
+      "cwd",
+      "env",
+      "timeout",
+      "cancellation",
+      "output_capture",
+      "errors",
+      "sandboxing",
+      "persistence"
+    ],
+    "subprocess": [
+      "argv",
+      "cwd",
+      "env",
+      "timeout",
+      "cancellation",
+      "output_capture",
+      "errors",
+      "persistence"
+    ],
+    "terminal": [
+      "argv",
+      "cwd",
+      "env",
+      "timeout",
+      "cancellation",
+      "output_capture",
+      "errors",
+      "sandboxing",
+      "persistence"
+    ]
+  },
+  "rust_root_default": "/Users/devin/repos/deepseek-harness-gpui/rust",
+  "schema_version": 1,
+  "verification_status": "oracle facts extracted from TypeScript source; fixture expectations are verified source facts unless a fixture notes inference. Static Rust probe status is not runtime parity."
+}

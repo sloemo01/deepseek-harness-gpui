@@ -1,0 +1,274 @@
+mapping_scope,key,file_type,rule
+code_exact_filename,.bash_profile,shell,case-insensitive basename; first priority
+code_exact_filename,.bashrc,shell,case-insensitive basename; first priority
+code_exact_filename,.env,env,case-insensitive basename; first priority
+code_exact_filename,.gitattributes,git,case-insensitive basename; first priority
+code_exact_filename,.gitconfig,git,case-insensitive basename; first priority
+code_exact_filename,.gitignore,git,case-insensitive basename; first priority
+code_exact_filename,.gitmodules,git,case-insensitive basename; first priority
+code_exact_filename,.mailmap,git,case-insensitive basename; first priority
+code_exact_filename,.profile,shell,case-insensitive basename; first priority
+code_exact_filename,.zprofile,shell,case-insensitive basename; first priority
+code_exact_filename,.zshrc,shell,case-insensitive basename; first priority
+code_exact_filename,bsdmakefile,makefile,case-insensitive basename; first priority
+code_exact_filename,cmakelists.txt,cmake,case-insensitive basename; first priority
+code_exact_filename,commit_editmsg,git,case-insensitive basename; first priority
+code_exact_filename,compose.yaml,docker,case-insensitive basename; first priority
+code_exact_filename,compose.yml,docker,case-insensitive basename; first priority
+code_exact_filename,docker-compose.yaml,docker,case-insensitive basename; first priority
+code_exact_filename,docker-compose.yml,docker,case-insensitive basename; first priority
+code_exact_filename,dockerfile,docker,case-insensitive basename; first priority
+code_exact_filename,gemfile,ruby,case-insensitive basename; first priority
+code_exact_filename,gnumakefile,makefile,case-insensitive basename; first priority
+code_exact_filename,guardfile,ruby,case-insensitive basename; first priority
+code_exact_filename,makefile,makefile,case-insensitive basename; first priority
+code_exact_filename,npm-shrinkwrap.json,node,case-insensitive basename; first priority
+code_exact_filename,package-lock.json,node,case-insensitive basename; first priority
+code_exact_filename,package.json,node,case-insensitive basename; first priority
+code_exact_filename,podfile,ruby,case-insensitive basename; first priority
+code_exact_filename,rakefile,ruby,case-insensitive basename; first priority
+code_filename_prefix,dockerfile.,docker,case-insensitive basename prefix
+code_filename_prefix,.env.,env,case-insensitive basename prefix
+code_filename_suffix,.component.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.component.html,angular,case-insensitive basename suffix
+code_filename_suffix,.directive.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.service.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.module.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.pipe.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.guard.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.interceptor.ts,angular,case-insensitive basename suffix
+code_filename_suffix,.dockerfile,docker,case-insensitive basename suffix
+code_extension,bash,shell,case-insensitive final extension
+code_extension,c,c,case-insensitive final extension
+code_extension,c++,cpp,case-insensitive final extension
+code_extension,cc,cpp,case-insensitive final extension
+code_extension,cfg,ini,case-insensitive final extension
+code_extension,cjs,javascript,case-insensitive final extension
+code_extension,clj,clojure,case-insensitive final extension
+code_extension,cljc,clojure,case-insensitive final extension
+code_extension,cljs,clojure,case-insensitive final extension
+code_extension,cmake,cmake,case-insensitive final extension
+code_extension,cpp,cpp,case-insensitive final extension
+code_extension,cs,csharp,case-insensitive final extension
+code_extension,csh,shell,case-insensitive final extension
+code_extension,css,css,case-insensitive final extension
+code_extension,csx,csharp,case-insensitive final extension
+code_extension,cts,typescript,case-insensitive final extension
+code_extension,cxx,cpp,case-insensitive final extension
+code_extension,dart,dart,case-insensitive final extension
+code_extension,dtd,xml,case-insensitive final extension
+code_extension,edn,clojure,case-insensitive final extension
+code_extension,env,env,case-insensitive final extension
+code_extension,erl,erlang,case-insensitive final extension
+code_extension,es6,javascript,case-insensitive final extension
+code_extension,escript,erlang,case-insensitive final extension
+code_extension,ex,elixir,case-insensitive final extension
+code_extension,exs,elixir,case-insensitive final extension
+code_extension,fish,shell,case-insensitive final extension
+code_extension,gemspec,ruby,case-insensitive final extension
+code_extension,go,go,case-insensitive final extension
+code_extension,gql,graphql,case-insensitive final extension
+code_extension,graphql,graphql,case-insensitive final extension
+code_extension,h,c,case-insensitive final extension
+code_extension,h++,cpp,case-insensitive final extension
+code_extension,hh,cpp,case-insensitive final extension
+code_extension,hpp,cpp,case-insensitive final extension
+code_extension,hrl,erlang,case-insensitive final extension
+code_extension,hs,haskell,case-insensitive final extension
+code_extension,hxx,cpp,case-insensitive final extension
+code_extension,ini,ini,case-insensitive final extension
+code_extension,ipp,cpp,case-insensitive final extension
+code_extension,java,java,case-insensitive final extension
+code_extension,js,javascript,case-insensitive final extension
+code_extension,json,json,case-insensitive final extension
+code_extension,json5,json,case-insensitive final extension
+code_extension,jsonc,json,case-insensitive final extension
+code_extension,jsx,react,case-insensitive final extension
+code_extension,ksh,shell,case-insensitive final extension
+code_extension,kt,kotlin,case-insensitive final extension
+code_extension,kts,kotlin,case-insensitive final extension
+code_extension,lhs,haskell,case-insensitive final extension
+code_extension,lua,lua,case-insensitive final extension
+code_extension,m,objective-c,case-insensitive final extension
+code_extension,mak,makefile,case-insensitive final extension
+code_extension,mjs,javascript,case-insensitive final extension
+code_extension,mk,makefile,case-insensitive final extension
+code_extension,mm,objective-c,case-insensitive final extension
+code_extension,mts,typescript,case-insensitive final extension
+code_extension,node,node,case-insensitive final extension
+code_extension,pch,objective-c,case-insensitive final extension
+code_extension,php,php,case-insensitive final extension
+code_extension,php3,php,case-insensitive final extension
+code_extension,php4,php,case-insensitive final extension
+code_extension,php5,php,case-insensitive final extension
+code_extension,phps,php,case-insensitive final extension
+code_extension,phtml,php,case-insensitive final extension
+code_extension,pl,perl,case-insensitive final extension
+code_extension,plist,xml,case-insensitive final extension
+code_extension,pm,perl,case-insensitive final extension
+code_extension,pod,perl,case-insensitive final extension
+code_extension,proto,protobuf,case-insensitive final extension
+code_extension,ps1,powershell,case-insensitive final extension
+code_extension,psd1,powershell,case-insensitive final extension
+code_extension,psm1,powershell,case-insensitive final extension
+code_extension,py,python,case-insensitive final extension
+code_extension,pyi,python,case-insensitive final extension
+code_extension,pyw,python,case-insensitive final extension
+code_extension,pyx,python,case-insensitive final extension
+code_extension,r,r,case-insensitive final extension
+code_extension,rake,ruby,case-insensitive final extension
+code_extension,rb,ruby,case-insensitive final extension
+code_extension,rmd,r,case-insensitive final extension
+code_extension,rs,rust,case-insensitive final extension
+code_extension,sc,scala,case-insensitive final extension
+code_extension,scala,scala,case-insensitive final extension
+code_extension,sh,shell,case-insensitive final extension
+code_extension,sol,solidity,case-insensitive final extension
+code_extension,sql,sql,case-insensitive final extension
+code_extension,svelte,svelte,case-insensitive final extension
+code_extension,swift,swift,case-insensitive final extension
+code_extension,t,perl,case-insensitive final extension
+code_extension,tcsh,shell,case-insensitive final extension
+code_extension,toml,toml,case-insensitive final extension
+code_extension,tpp,cpp,case-insensitive final extension
+code_extension,ts,typescript,case-insensitive final extension
+code_extension,tsx,react,case-insensitive final extension
+code_extension,vue,vue,case-insensitive final extension
+code_extension,wasm,wasm,case-insensitive final extension
+code_extension,wast,wasm,case-insensitive final extension
+code_extension,wat,wasm,case-insensitive final extension
+code_extension,xml,xml,case-insensitive final extension
+code_extension,xsd,xml,case-insensitive final extension
+code_extension,xsl,xml,case-insensitive final extension
+code_extension,xslt,xml,case-insensitive final extension
+code_extension,yaml,yaml,case-insensitive final extension
+code_extension,yml,yaml,case-insensitive final extension
+code_extension,zig,zig,case-insensitive final extension
+code_extension,zsh,shell,case-insensitive final extension
+traditional_exact_filename,changelog,markdown,case-insensitive basename; after code rules
+traditional_exact_filename,contributing,markdown,case-insensitive basename; after code rules
+traditional_exact_filename,readme,markdown,case-insensitive basename; after code rules
+traditional_extension,scss,code,case-insensitive final extension; after code/name rules
+traditional_extension,sass,code,case-insensitive final extension; after code/name rules
+traditional_extension,less,code,case-insensitive final extension; after code/name rules
+traditional_extension,vue,code,case-insensitive final extension; after code/name rules
+traditional_extension,svelte,code,case-insensitive final extension; after code/name rules
+traditional_extension,astro,code,case-insensitive final extension; after code/name rules
+traditional_extension,bat,code,case-insensitive final extension; after code/name rules
+traditional_extension,cmd,code,case-insensitive final extension; after code/name rules
+traditional_extension,csv,excel,case-insensitive final extension; after code/name rules
+traditional_extension,tsv,excel,case-insensitive final extension; after code/name rules
+traditional_extension,html,html,case-insensitive final extension; after code/name rules
+traditional_extension,htm,html,case-insensitive final extension; after code/name rules
+traditional_extension,png,image,case-insensitive final extension; after code/name rules
+traditional_extension,jpg,image,case-insensitive final extension; after code/name rules
+traditional_extension,jpeg,image,case-insensitive final extension; after code/name rules
+traditional_extension,gif,image,case-insensitive final extension; after code/name rules
+traditional_extension,svg,image,case-insensitive final extension; after code/name rules
+traditional_extension,webp,image,case-insensitive final extension; after code/name rules
+traditional_extension,avif,image,case-insensitive final extension; after code/name rules
+traditional_extension,bmp,image,case-insensitive final extension; after code/name rules
+traditional_extension,ico,image,case-insensitive final extension; after code/name rules
+traditional_extension,tif,image,case-insensitive final extension; after code/name rules
+traditional_extension,tiff,image,case-insensitive final extension; after code/name rules
+traditional_extension,heic,image,case-insensitive final extension; after code/name rules
+traditional_extension,heif,image,case-insensitive final extension; after code/name rules
+traditional_extension,md,markdown,case-insensitive final extension; after code/name rules
+traditional_extension,mdx,markdown,case-insensitive final extension; after code/name rules
+traditional_extension,markdown,markdown,case-insensitive final extension; after code/name rules
+traditional_extension,pdf,pdf,case-insensitive final extension; after code/name rules
+traditional_extension,ppt,ppt,case-insensitive final extension; after code/name rules
+traditional_extension,pptx,ppt,case-insensitive final extension; after code/name rules
+traditional_extension,key,ppt,case-insensitive final extension; after code/name rules
+traditional_extension,mp4,video,case-insensitive final extension; after code/name rules
+traditional_extension,mov,video,case-insensitive final extension; after code/name rules
+traditional_extension,m4v,video,case-insensitive final extension; after code/name rules
+traditional_extension,webm,video,case-insensitive final extension; after code/name rules
+traditional_extension,mkv,video,case-insensitive final extension; after code/name rules
+traditional_extension,avi,video,case-insensitive final extension; after code/name rules
+traditional_extension,mpg,video,case-insensitive final extension; after code/name rules
+traditional_extension,mpeg,video,case-insensitive final extension; after code/name rules
+traditional_extension,doc,word,case-insensitive final extension; after code/name rules
+traditional_extension,docx,word,case-insensitive final extension; after code/name rules
+traditional_extension,rtf,word,case-insensitive final extension; after code/name rules
+traditional_extension,odt,word,case-insensitive final extension; after code/name rules
+traditional_extension,pages,word,case-insensitive final extension; after code/name rules
+traditional_extension,xls,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xlsx,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xlsm,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xlsb,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xlt,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xltx,excel,case-insensitive final extension; after code/name rules
+traditional_extension,xltm,excel,case-insensitive final extension; after code/name rules
+traditional_extension,ods,excel,case-insensitive final extension; after code/name rules
+traditional_extension,ots,excel,case-insensitive final extension; after code/name rules
+traditional_extension,fods,excel,case-insensitive final extension; after code/name rules
+traditional_extension,numbers,excel,case-insensitive final extension; after code/name rules
+link_code_extension,ts,code,coarse clickable-link category only
+link_code_extension,tsx,code,coarse clickable-link category only
+link_code_extension,js,code,coarse clickable-link category only
+link_code_extension,jsx,code,coarse clickable-link category only
+link_code_extension,mjs,code,coarse clickable-link category only
+link_code_extension,cjs,code,coarse clickable-link category only
+link_code_extension,cts,code,coarse clickable-link category only
+link_code_extension,mts,code,coarse clickable-link category only
+link_code_extension,css,code,coarse clickable-link category only
+link_code_extension,scss,code,coarse clickable-link category only
+link_code_extension,sass,code,coarse clickable-link category only
+link_code_extension,less,code,coarse clickable-link category only
+link_code_extension,html,code,coarse clickable-link category only
+link_code_extension,htm,code,coarse clickable-link category only
+link_code_extension,vue,code,coarse clickable-link category only
+link_code_extension,svelte,code,coarse clickable-link category only
+link_code_extension,astro,code,coarse clickable-link category only
+link_code_extension,json,code,coarse clickable-link category only
+link_code_extension,jsonc,code,coarse clickable-link category only
+link_code_extension,json5,code,coarse clickable-link category only
+link_code_extension,yaml,code,coarse clickable-link category only
+link_code_extension,yml,code,coarse clickable-link category only
+link_code_extension,toml,code,coarse clickable-link category only
+link_code_extension,xml,code,coarse clickable-link category only
+link_code_extension,ini,code,coarse clickable-link category only
+link_code_extension,env,code,coarse clickable-link category only
+link_code_extension,sh,code,coarse clickable-link category only
+link_code_extension,bash,code,coarse clickable-link category only
+link_code_extension,zsh,code,coarse clickable-link category only
+link_code_extension,fish,code,coarse clickable-link category only
+link_code_extension,ps1,code,coarse clickable-link category only
+link_code_extension,bat,code,coarse clickable-link category only
+link_code_extension,cmd,code,coarse clickable-link category only
+link_code_extension,py,code,coarse clickable-link category only
+link_code_extension,pyi,code,coarse clickable-link category only
+link_code_extension,rb,code,coarse clickable-link category only
+link_code_extension,rs,code,coarse clickable-link category only
+link_code_extension,go,code,coarse clickable-link category only
+link_code_extension,java,code,coarse clickable-link category only
+link_code_extension,kt,code,coarse clickable-link category only
+link_code_extension,kts,code,coarse clickable-link category only
+link_code_extension,c,code,coarse clickable-link category only
+link_code_extension,cc,code,coarse clickable-link category only
+link_code_extension,cpp,code,coarse clickable-link category only
+link_code_extension,cxx,code,coarse clickable-link category only
+link_code_extension,h,code,coarse clickable-link category only
+link_code_extension,hh,code,coarse clickable-link category only
+link_code_extension,hpp,code,coarse clickable-link category only
+link_code_extension,cs,code,coarse clickable-link category only
+link_code_extension,php,code,coarse clickable-link category only
+link_code_extension,swift,code,coarse clickable-link category only
+link_code_extension,sql,code,coarse clickable-link category only
+link_code_extension,proto,code,coarse clickable-link category only
+link_code_extension,graphql,code,coarse clickable-link category only
+link_code_extension,gql,code,coarse clickable-link category only
+link_code_extension,lua,code,coarse clickable-link category only
+link_code_extension,r,code,coarse clickable-link category only
+link_code_extension,pl,code,coarse clickable-link category only
+link_code_extension,scala,code,coarse clickable-link category only
+link_code_extension,clj,code,coarse clickable-link category only
+link_code_extension,cljs,code,coarse clickable-link category only
+link_code_extension,ex,code,coarse clickable-link category only
+link_code_extension,exs,code,coarse clickable-link category only
+link_code_extension,erl,code,coarse clickable-link category only
+link_code_extension,hs,code,coarse clickable-link category only
+link_code_extension,dart,code,coarse clickable-link category only
+special_rule,*.dart,flutter,only when supplied project context has pubspec.yaml containing flutter:
+fallback,*,other,when no code/name/extension rule matches

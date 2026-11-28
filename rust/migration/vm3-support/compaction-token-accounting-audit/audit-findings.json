@@ -1,0 +1,329 @@
+{
+  "lane": "compaction-token-accounting-audit",
+  "generated_at": "2026-11-28T03:13:56Z",
+  "scope": {
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+    "output_directory": "rust/migration/vm3-support/compaction-token-accounting-audit",
+    "implementation_edits_made": false,
+    "compilation_performed": false
+  },
+  "verified_target_state": {
+    "placeholder_units": [
+      "rust/crates/compaction/compaction/src/units/u027a/mod.rs:1-3",
+      "rust/crates/compaction/compaction-basic/src/units/u032a/mod.rs:1-3",
+      "rust/crates/compaction/compaction-tool-result-pruner/src/units/u025a/mod.rs:1-3",
+      "rust/crates/compaction/compaction-image-offload/src/units/u034a/mod.rs:1-3",
+      "rust/crates/compaction/command-compact/src/units/u037a/mod.rs:1-3",
+      "rust/crates/llm/token-meter/src/units/u090b/mod.rs:1-3",
+      "rust/crates/core/session/src/units/u023a/mod.rs:1-3",
+      "rust/crates/core/session/src/units/u023b/mod.rs:1-3",
+      "rust/crates/core/session/src/units/u023c/mod.rs:1-3",
+      "rust/crates/core/agent-loop/src/units/u029a/mod.rs:1-3"
+    ],
+    "present_but_partial": [
+      {
+        "fact": "The Rust event vocabulary names compaction/end, compaction/prune, compaction/start, compaction/summary, image/offload, and request/context.",
+        "citation": "rust/crates/core/src/events.rs:16-82"
+      },
+      {
+        "fact": "Rust EventEnvelope validation checks contiguous position, time, ignorable shape, known/unknown type admission, surfaceOp shape, and sourceEventSeqs shape, but the comment says replacement ranges remain for the journal owner.",
+        "citation": "rust/crates/core/src/events.rs:367-450"
+      },
+      {
+        "fact": "Rust agent-loop has a driver that commits inputs, request headers, assistant settlements, tool calls/results, step boundaries, and turn boundaries through a TurnSession trait.",
+        "citation": "rust/crates/core/agent-loop/src/driver.rs:12-55,126-227,322-419"
+      },
+      {
+        "fact": "TurnSession is only a commit/projection boundary trait in the inspected production crate; no production implementation of current_header or model_messages was found outside tests.",
+        "citation": "rust/crates/core/agent-loop/src/contracts.rs:434-448"
+      },
+      {
+        "fact": "The Rust driver ModelRequest contains session_id, position, header, and messages, with no tool_history field.",
+        "citation": "rust/crates/core/agent-loop/src/contracts.rs:164-170"
+      },
+      {
+        "fact": "The Rust driver ContentBlock enum currently contains only Text, Reasoning, and ToolCall variants; it has no Image or File variant.",
+        "citation": "rust/crates/core/agent-loop/src/contracts.rs:208-215"
+      }
+    ],
+    "absences_verified_by_scan": [
+      "No production Rust occurrence of foldSurface, SurfaceManager, deriveEventMessage, deriveMessages, replaceGeneration, contentGeneration, or toolPairingBalanced was found under rust/crates.",
+      "No production Rust occurrence of memory pressure, memory_pressure, MemoryPressure, or heap-pressure compaction coupling was found under rust/crates.",
+      "No production Rust occurrence of agent/pre-step, agent/request-error, systemUpdates, or runtime_context was found under rust/crates/core/agent-loop or rust/crates/core."
+    ]
+  },
+  "oracle_contracts": [
+    {
+      "id": "events-and-shadow-price",
+      "facts": [
+        "compaction/start, compaction/summary, compaction/end, and compaction/prune are log-only events; the model-visible replacement is a separate user/message with a replace surfaceOp.",
+        "compaction/summary carries summary content, shadowedRange, shadowedSeqs, shadowedTokenCount, provider, model, optional maxTokens, optional usage, and exact rawOutput/llmStreamCall facts when the one-shot ctx.llm.stream path was used.",
+        "shadowedRange is a surface-position span, not a numeric interval; start can be greater than end after earlier replacements, making shadowedSeqs authoritative.",
+        "compaction/prune is a shadow-price metering event and its replacement must be appended synchronously immediately after it."
+      ],
+      "citations": [
+        "packages/compaction/compaction/src/types.ts:19-89",
+        "packages/compaction/compaction/src/types.ts:108-119"
+      ]
+    },
+    {
+      "id": "transaction-and-range-safety",
+      "facts": [
+        "The initial system/message at surface node 0 is protected and may not be inside a compaction range.",
+        "Both edges of a compaction range must be tool-pairing balanced so assistant tool calls remain paired with results.",
+        "compactSurfaceRegion appends compaction/start before asynchronous summarization; success then appends compaction/summary, the replacement user/message, and compaction/end without yielding between summary and replacement body.",
+        "Failures after start make exactly one compaction/end attempt carrying an error chain; a failed close deliberately leaves an unmatched start detectable.",
+        "Manual compaction uses turn:null, requires an idle agent, permits unrelated context outside the selected span, and flushes after a closed bracket."
+      ],
+      "citations": [
+        "packages/compaction/compaction-basic/src/region.ts:158-277",
+        "packages/compaction/compaction-basic/src/region.ts:337-364",
+        "packages/compaction/compaction-basic/src/region.ts:476-535",
+        "packages/compaction/compaction-basic/src/index.ts:417-477",
+        "packages/compaction/compaction/src/tool-pairing.ts:104-126"
+      ]
+    },
+    {
+      "id": "pressure-policy",
+      "facts": [
+        "Automatic pressure uses token pressure, not operating-system memory pressure; the trigger union is 'pressure' or 'context-overflow'.",
+        "Default thresholdRatio is 0.8 and default retainRatio is 0.16; default headroomTokens is 65536 and maxTokens defaults to headroomTokens.",
+        "resolveCompactSpec caps pressure by both contextWindow * thresholdRatio and contextWindow - reservedCompletionTokens - headroomTokens; retention scales the message budget before headroom deduction and must remain below threshold.",
+        "Pressure compaction first measures, optionally prunes tool results, remeasures, selects a balanced range, compacts, and can retry until the measurement is below threshold or configured attempts are exhausted.",
+        "Context-overflow recovery invokes the optional pruner, selects with retainTokens 0, and retries the model request only when the surface replacement generation advanced."
+      ],
+      "citations": [
+        "packages/compaction/compaction/src/index.ts:31-33",
+        "packages/compaction/compaction-basic/src/config.ts:19-24,75-109,153-217",
+        "packages/compaction/compaction-basic/src/index.ts:300-389",
+        "packages/compaction/compaction-basic/src/index.ts:228-272"
+      ]
+    },
+    {
+      "id": "summarization-and-model-visible-parity",
+      "facts": [
+        "The default summarizer replays the conversation system head, request tool schemas, and selected messages, then appends the exact compaction instruction as a final user message to reuse provider prefix cache.",
+        "The summarization call carries purpose:'compaction', the selected provider/model, toolHistory, optional tools, maxTokens, sessionId, and the cancellation signal.",
+        "Image output in a summary is rejected; the durable checkpoint is text-only and framed with a fixed preamble plus <compacted-summary> tags in a user-role replacement message.",
+        "The framed replacement must estimate smaller than the route-priced shadowed span or compaction fails.",
+        "Agent-loop requests are reconstructed from session.deriveMessages() after admitted input and system/context writes, frozen, and sent without a separate system field; request/header never carries header.system."
+      ],
+      "citations": [
+        "packages/compaction/compaction-basic/src/region.ts:538-568",
+        "packages/compaction/compaction-basic/src/summarizer.ts:28-75,124-179,186-219",
+        "packages/compaction/compaction-basic/src/region.ts:416-428",
+        "packages/core/agent-loop/src/agent.ts:645-733",
+        "packages/core/session/src/surface.ts:200-211"
+      ]
+    },
+    {
+      "id": "fixed-token-accounting",
+      "facts": [
+        "The fixed heuristic uses 4 characters per token, 4 tokens of block overhead, and 4 tokens of role overhead.",
+        "Text and reasoning blocks price ceil(JS string length / 4) + 4; tool-call blocks price ceil(name length / 4) + ceil(arguments length / 4) + 4; unknown blocks use structural JSON pricing.",
+        "System messages use trimmed text joined by two blank-line characters and role overhead without per-block overhead; estimateToolsTokens prices canonical tool schema JSON plus block overhead.",
+        "Provider usage can anchor a matching successful request only when usage tokens are at least the full route-priced anchor; otherwise measurement reprices the full envelope and surface.",
+        "The O(1) context-pressure fold depends on the shadow-price protocol and treats unclaimed historical replacements as zero-delta drift rather than failing."
+      ],
+      "citations": [
+        "packages/llm/token-meter/src/estimate.ts:12-104",
+        "packages/llm/token-meter/src/index.ts:130-196",
+        "packages/llm/token-meter/src/measurement-projection.ts:61-78",
+        "packages/llm/token-meter/src/surface-projection.ts:46-95",
+        "packages/llm/token-meter/src/usage-projection.ts:147-213"
+      ]
+    },
+    {
+      "id": "tool-result-pruning",
+      "facts": [
+        "Defaults are thresholdChars 8192, headChars 4096, tailChars 1024; the fixed marker is two newlines, [... tool result middle pruned ...], two newlines, totaling 39 Unicode code points.",
+        "Pruning measures text in Unicode code points and does not count non-text blocks; slicing must not split surrogate pairs, though grapheme clusters may split.",
+        "Each pruned result is a single-node tool/result replacement that changes only content, cites the original seq, and is immediately preceded by compaction/prune carrying the original fixed-heuristic token price."
+      ],
+      "citations": [
+        "packages/compaction/compaction-tool-result-pruner/src/config.ts:6-14,22-29,55-64",
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:63-122,124-181",
+        "packages/core/session/src/surface.ts:463-491"
+      ]
+    },
+    {
+      "id": "image-offload",
+      "facts": [
+        "image/offload is a log-only projection event selecting exact input-image occurrences on current user/message or tool/result nodes; node and message identities remain unchanged.",
+        "Projection validation requires nonempty targets, unique target seqs, current input nodes, and nonempty strictly increasing nonnegative safe integer image indexes.",
+        "Projected messages are immutable copies with selected image blocks marked offloaded:true; selecting a missing or already offloaded occurrence fails.",
+        "Adapter recovery records image/offload and retries without spending retry budget; compaction summary recovery uses the compaction/summary-error waterfall.",
+        "Every route sends placeholder text for offloaded occurrences; DeepSeek pricing gives offloaded occurrences visualTokens 0 plus the placeholder text price."
+      ],
+      "citations": [
+        "packages/compaction/compaction-image-offload/src/projection.ts:16-74",
+        "packages/compaction/compaction-image-offload/src/project-message.ts:13-36",
+        "packages/compaction/compaction-image-offload/src/index.ts:25-41",
+        "packages/compaction/compaction-image-offload/src/image-offload.ts:16-46",
+        "packages/llm/llm/src/content.ts:105-120,230-260",
+        "packages/llm/llm-deepseek/src/request-pricing.ts:90-110"
+      ]
+    },
+    {
+      "id": "durable-relationship-validation",
+      "facts": [
+        "Native v4 relationship validation rejects overlapping compactions, mismatched owners, repeated summaries, successful end without a summary, and compaction spans that are not exact current surface spans.",
+        "Turn boundaries may not cross an open compaction unless a seed boundary proved that the compaction belongs to a prior lifecycle.",
+        "A compact-checkpoint replacement user/message must match the compaction owner identity.",
+        "compaction/prune validates its exact current surface span but does not require a compaction transaction."
+      ],
+      "citations": [
+        "packages/session/session-format-v3-to-v4/src/relationships.ts:226-264",
+        "packages/session/session-format-v3-to-v4/src/relationships.ts:266-327"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "severity": "critical",
+      "status": "verified",
+      "title": "Compaction, pruning, image offload, and token-meter migration units are placeholders",
+      "impact": "No automatic/manual compaction, no durable lock, no shadow-price events, no pruning, no image offload projection, and no token pressure measurement can run in the target checkout.",
+      "evidence": [
+        "rust/crates/compaction/compaction/src/units/u027a/mod.rs:1-3",
+        "rust/crates/compaction/compaction-basic/src/units/u032a/mod.rs:1-3",
+        "rust/crates/compaction/compaction-tool-result-pruner/src/units/u025a/mod.rs:1-3",
+        "rust/crates/compaction/compaction-image-offload/src/units/u034a/mod.rs:1-3",
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs:1-3"
+      ],
+      "required_validation": "Run all fixtures F01-F15 once implementation lands; static placeholder scan must report no placeholder in these units."
+    },
+    {
+      "id": "R2",
+      "severity": "critical",
+      "status": "verified",
+      "title": "No production Rust surface fold or message projection exists",
+      "impact": "Replacements cannot be interpreted in model-visible order, image/offload cannot alter projected messages, protected-head and source attribution invariants cannot be enforced, and request construction cannot be proven model-visible/logged equivalent.",
+      "evidence": [
+        "rust/crates/core/src/events.rs:367-450",
+        "rust/crates/core/agent-loop/src/contracts.rs:434-448",
+        "static scan absence: foldSurface, SurfaceManager, deriveEventMessage, deriveMessages, replaceGeneration, contentGeneration"
+      ],
+      "oracle_citations": [
+        "packages/core/session/src/surface.ts:108-152,515-624",
+        "packages/core/agent-loop/src/agent.ts:716-733"
+      ],
+      "required_validation": "Fixtures F05-F08 and F15 replay event logs and compare both surface nodes and exact request messages."
+    },
+    {
+      "id": "R3",
+      "severity": "critical",
+      "status": "verified",
+      "title": "Rust driver content vocabulary cannot represent images or files",
+      "impact": "Image offload, image/file route pricing, file handle projection, and vision requests cannot reach parity through the current agent-loop ContentBlock enum.",
+      "evidence": [
+        "rust/crates/core/agent-loop/src/contracts.rs:208-215"
+      ],
+      "oracle_citations": [
+        "packages/llm/llm/src/types.ts:139-157",
+        "packages/compaction/compaction-image-offload/src/projection.ts:16-27",
+        "packages/llm/token-meter/src/route-pricing.ts:32-76"
+      ],
+      "required_validation": "Fixtures F10-F12 must construct image/file inputs and exact projected prices."
+    },
+    {
+      "id": "R4",
+      "severity": "high",
+      "status": "verified",
+      "title": "Rust agent-loop has no compaction/recovery extension points",
+      "impact": "Pressure compaction cannot run before steps or model switches, context-overflow cannot trigger prune/compact/retry, and image offload cannot convert IMAGE_OFFLOAD_REQUIRED into a durable repair plus retry.",
+      "evidence": [
+        "rust/crates/core/agent-loop/src/driver.rs:147-227,229-320",
+        "static scan absence: agent/pre-step, agent/request-error, systemUpdates, runtime_context"
+      ],
+      "oracle_citations": [
+        "packages/compaction/compaction-basic/src/index.ts:158-272",
+        "packages/compaction/compaction-image-offload/src/index.ts:25-41",
+        "packages/core/agent-loop/src/agent.ts:286-320,431-553"
+      ],
+      "required_validation": "Fixture F13 must prove one failed overlarge request produces prune/compaction events, then exactly one retried request with the replacement surface."
+    },
+    {
+      "id": "R5",
+      "severity": "high",
+      "status": "verified",
+      "title": "UTF-16 versus Unicode scalar counting is easy to lose in Rust",
+      "impact": "The fixed token estimator uses JavaScript string length (UTF-16 code units), while pruning measures Unicode code points. Rust str.len() is bytes and chars().count() is scalar values, so either choice alone misprices astral text or prunes at wrong boundaries.",
+      "evidence": [
+        "packages/llm/token-meter/src/estimate.ts:42-63",
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:63-122",
+        "packages/compaction/compaction-tool-result-pruner/src/config.ts:22-29"
+      ],
+      "required_validation": "Fixture F04 and F09 pin an astral-character case with distinct byte, UTF-16, and code-point counts."
+    },
+    {
+      "id": "R6",
+      "severity": "high",
+      "status": "verified",
+      "title": "Shadow-price adjacency and positional span semantics are consensus-critical",
+      "impact": "If metering events are not immediately adjacent, cover the wrong positional range, or treat start/end as numeric ordering rather than surface positions, O(1) projections drift or fail loud and token pressure becomes wrong.",
+      "evidence": [
+        "packages/compaction/compaction/src/types.ts:24-40,74-89,108-119",
+        "packages/llm/token-meter/src/surface-projection.ts:46-95",
+        "packages/session/session-format-v3-to-v4/src/relationships.ts:255-264"
+      ],
+      "required_validation": "Fixtures F05-F08 cover correct adjacency, mismatched endpoints, expired claims, unclaimed historical replacements, and nonmonotonic seqs."
+    },
+    {
+      "id": "R7",
+      "severity": "high",
+      "status": "verified",
+      "title": "Compaction lock ordering and failure brackets are not optional",
+      "impact": "A crash or failed append can otherwise hide partial mutation, allow overlapping compactions, or let a turn cross an open compaction; replay validation rejects those logs.",
+      "evidence": [
+        "packages/compaction/compaction-basic/src/region.ts:158-277",
+        "packages/session/session-format-v3-to-v4/src/relationships.ts:226-245,266-273"
+      ],
+      "required_validation": "Fixture F14 checks success ordering and failure end brackets, including close failure behavior at the transaction boundary."
+    },
+    {
+      "id": "R8",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Request/context and cache-series metadata are absent from the current Rust driver path",
+      "impact": "Token-pressure denominator, model-switch behavior, contextWindow projection, and cache-series resume semantics cannot be replayed exactly even if token meter lands.",
+      "evidence": [
+        "rust/crates/core/agent-loop/src/driver.rs:184-208",
+        "rust/crates/core/agent-loop/src/contracts.rs:157-162"
+      ],
+      "oracle_citations": [
+        "packages/core/agent-loop/src/agent.ts:655-713",
+        "packages/llm/token-meter/src/usage-projection.ts:175-185"
+      ],
+      "required_validation": "Fixture F15 compares emitted request/header and request/context sequences across initial, unchanged, changed, compacted, and resumed requests."
+    },
+    {
+      "id": "R9",
+      "severity": "medium",
+      "status": "verified_fact_inferred_impact",
+      "title": "No OS or heap memory-pressure compaction behavior exists in the TypeScript oracle",
+      "impact": "Rust must not invent a memory-pressure trigger as parity behavior. Separately, measurement is documented as O(surface) and clones positional nodes on every measure call, so very large surfaces can create memory/CPU pressure even though compaction is token-pressure driven.",
+      "evidence": [
+        "verified absence of memory-pressure terms in packages/compaction, packages/core, packages/llm/token-meter and rust/crates scans",
+        "packages/compaction/compaction/src/index.ts:31-33",
+        "packages/llm/token-meter/src/index.ts:130-150"
+      ],
+      "required_validation": "Benchmark is outside this lane; this lane only pins the semantic fact that 'pressure' means estimated/provider token pressure."
+    },
+    {
+      "id": "R10",
+      "severity": "medium",
+      "status": "verified",
+      "title": "Tool-result pruning can be character-smaller without fixed-token reduction in edge cases",
+      "impact": "Pruner guarantees fewer Unicode code points, not strictly fewer estimated tokens; small custom budgets, astral characters, and ceil rounding can leave fixed token estimates unchanged. Pressure retry logic must remeasure rather than assume progress.",
+      "evidence": [
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:114-121",
+        "packages/compaction/compaction-basic/src/index.ts:362-388",
+        "packages/llm/token-meter/src/estimate.ts:42-63"
+      ],
+      "required_validation": "Fixture F09 pins the nondecreasing-token edge; fixture F08 pins normal default-budget reduction."
+    }
+  ]
+}

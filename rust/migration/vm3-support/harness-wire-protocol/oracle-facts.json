@@ -1,0 +1,3903 @@
+{
+  "authentication": {
+    "browser_cookie_attributes": {
+      "canonical": {
+        "conditional": [
+          "Secure"
+        ],
+        "required": [
+          "Max-Age",
+          "Path=/",
+          "Expires",
+          "HttpOnly",
+          "SameSite=Strict"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 193,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const attributes = `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`",
+          "symbol": "sessionCookie"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "browser_cookie_payload_v1_fields": {
+      "canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 41,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "interface BrowserCookiePayload {",
+          "symbol": "BrowserCookiePayload"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "browser_cookie_payload_v2_fields": {
+      "canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt",
+        "id"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 48,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "interface ApiCookiePayload extends Omit<BrowserCookiePayload, 'version'> {",
+          "symbol": "ApiCookiePayload"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "browser_cookie_prefix": {
+      "canonical": "dsh-auth-",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const COOKIE_PREFIX = 'dsh-auth-'",
+          "symbol": "COOKIE_PREFIX"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "browser_cookie_value_format": {
+      "canonical": {
+        "format": "v<version>.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "base64url-json-payload"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 203,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "return `v${payload.version}.${body}.${encodeBase64Url(signature(secret, body))}`",
+          "symbol": "encodeCookie"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "connect_interactions_values": {
+      "canonical": [
+        "answer",
+        "none"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 384,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "if (declarations.length > 1 || (interactions !== 'answer' && interactions !== 'none')) {",
+          "symbol": "authorizeConnect"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "launch_token_query_parameter": {
+      "canonical": "token",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 18,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const TOKEN_QUERY = 'token'",
+          "symbol": "TOKEN_QUERY"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "pairing_max_body_bytes": {
+      "canonical": 1024,
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "const MAX_BODY_BYTES = 1024",
+          "symbol": "MAX_BODY_BYTES"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "pairing_operations": {
+      "canonical": [
+        "request",
+        "status",
+        "cancel"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 14,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "type Operation = 'request' | 'status' | 'cancel'",
+          "symbol": "Operation"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "pairing_ticket_input": {
+      "canonical": {
+        "exact_keys": true,
+        "id_format": "uuid",
+        "required_fields": [
+          "id",
+          "secret"
+        ],
+        "secret_format": "base64url-43"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 13,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "const ticketInput = z.object({ id: z.uuid(), secret: z.string().regex(/^[A-Za-z0-9_-]{43}$/u) }).strict()",
+          "symbol": "ticketInput"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "pairing_ticket_response_fields": {
+      "canonical": [
+        "id",
+        "code",
+        "authority",
+        "sourceIp",
+        "expiresInMs",
+        "secret",
+        "pollIntervalMs"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/remote-connection/src/pairing-types.ts",
+          "snippet": "export interface PairingTicket extends PendingPairingRequest, PairingCredential {",
+          "symbol": "PairingTicket"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote_cookie_attributes": {
+      "canonical": {
+        "conditional": [
+          "Secure"
+        ],
+        "required": [
+          "Max-Age",
+          "Path=/",
+          "Expires",
+          "HttpOnly",
+          "SameSite=Strict"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 169,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "const cookie = `${cookieName(authority)}=${signed}.${signature}; Max-Age=${String(this.lifetimeMs / 1000)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`",
+          "symbol": "createSessionCookie"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote_cookie_payload_fields": {
+      "canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 123,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "if (!record(value) || Object.keys(value).length !== 4 || value.version !== VERSION",
+          "symbol": "parsePayload"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote_cookie_prefix": {
+      "canonical": "dsh-remote-",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 106,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "return `dsh-remote-${encode(createHash('sha256').update(authority).digest())}`",
+          "symbol": "cookieName"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote_cookie_value_format": {
+      "canonical": {
+        "format": "v1.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "v1.<base64url-json-payload>"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 167,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "const signed = `v${VERSION}.${body}`",
+          "symbol": "createSessionCookie"
+        }
+      ],
+      "extraction": "static-pattern"
+    }
+  },
+  "connection_rpc_envelope": {
+    "client-request": {
+      "canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "method",
+          "payload"
+        ],
+        "type": "client-request"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 80,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ClientRequest {",
+          "symbol": "ClientRequest"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "client-request-schema": {
+      "canonical": {
+        "unknown_field_policy": "zod-default-strip-at-transport-schema",
+        "validator": "zod-object"
+      },
+      "confidence": "verified-static-but-validator-semantics-external",
+      "evidence": [
+        {
+          "line": 35,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "export const clientRequestSchema = z.object({",
+          "symbol": "clientRequestSchema"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "endpoint-path-rules": {
+      "canonical": {
+        "channel_prefix": true,
+        "post_only": true,
+        "segment_forbidden": [
+          "",
+          ".",
+          ".."
+        ],
+        "segment_pattern": "^[A-Za-z0-9_$.-]+$"
+      },
+      "confidence": "verified-static-with-regex-semantics-external",
+      "evidence": [
+        {
+          "line": 294,
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "snippet": "function endpointFromPath(channel: string, pathname: string): string | undefined {",
+          "symbol": "endpointFromPath"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "failure": {
+      "canonical": {
+        "fields": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ConnectionRpcFailure {",
+          "symbol": "ConnectionRpcFailure"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-call-payload": {
+      "canonical": {
+        "args_type": "plain-object",
+        "endpoint_segments": [
+          "namespace",
+          "method"
+        ],
+        "payload_exact_fields": [
+          "args"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 1238,
+          "path": "packages/api/gateway/src/index.ts",
+          "snippet": "function remoteRequest(",
+          "symbol": "remoteRequest"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "server-response": {
+      "canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "result"
+        ],
+        "type": "server-response"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 88,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ServerResponse {",
+          "symbol": "ServerResponse"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "server-response-schema": {
+      "canonical": {
+        "unknown_field_policy": "zod-default-strip-at-transport-schema",
+        "validator": "zod-object"
+      },
+      "confidence": "verified-static-but-validator-semantics-external",
+      "evidence": [
+        {
+          "line": 43,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "export const serverResponseSchema = z.object({",
+          "symbol": "serverResponseSchema"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "successful-result-attachments": {
+      "canonical": {
+        "binary_part_pattern": "bytes-<index>",
+        "codec": "bytes",
+        "metadata_item_fields": [
+          "path",
+          "codec",
+          "part"
+        ],
+        "metadata_part": "metadata",
+        "transport": "multipart/form-data"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 319,
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "snippet": "const part = `bytes-${index}`",
+          "symbol": "fullResponse"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "successful-result-value-optional": {
+      "canonical": true,
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 46,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "result: rpcResultSchema(z.unknown().optional()),",
+          "symbol": "serverResponseSchema"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "transport-error-code": {
+      "canonical": "gateway/internal",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 60,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "code: 'gateway/internal',",
+          "symbol": "transportError"
+        }
+      ],
+      "extraction": "static-pattern"
+    }
+  },
+  "constants": {
+    "API_PATH": {
+      "canonical": "/api",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/client/connection/src/api-path.ts",
+          "snippet": "export const API_PATH = '/api'",
+          "symbol": "API_PATH"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "API_PATH"
+      }
+    },
+    "CONNECT_PATH": {
+      "canonical": "/connect",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/client/connection/src/connect-protocol.ts",
+          "snippet": "export const CONNECT_PATH = '/connect'",
+          "symbol": "CONNECT_PATH"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "CONNECT_PATH"
+      }
+    },
+    "COOKIE_PREFIX": {
+      "canonical": "dsh-auth-",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const COOKIE_PREFIX = 'dsh-auth-'",
+          "symbol": "COOKIE_PREFIX"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "COOKIE_PREFIX"
+      }
+    },
+    "EVENTS_ENDPOINT": {
+      "canonical": "$events",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 71,
+          "path": "packages/test-support/remote-mock/src/remote-mock.ts",
+          "snippet": "const EVENTS_ENDPOINT = '$events'",
+          "symbol": "EVENTS_ENDPOINT"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "EVENTS_ENDPOINT"
+      }
+    },
+    "REMOTE_EVENT_RESULT_ENDPOINT": {
+      "canonical": "$events/result",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 13,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_EVENT_RESULT_ENDPOINT = '$events/result'",
+          "symbol": "REMOTE_EVENT_RESULT_ENDPOINT"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_EVENT_RESULT_ENDPOINT"
+      }
+    },
+    "REMOTE_EVENT_STREAM_ENDPOINT": {
+      "canonical": "$events",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 10,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_EVENT_STREAM_ENDPOINT = '$events'",
+          "symbol": "REMOTE_EVENT_STREAM_ENDPOINT"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_EVENT_STREAM_ENDPOINT"
+      }
+    },
+    "REMOTE_STREAM_MUX_PATH": {
+      "canonical": "/api/remote.mux",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_STREAM_MUX_PATH = '/api/remote.mux'",
+          "symbol": "REMOTE_STREAM_MUX_PATH"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_STREAM_MUX_PATH"
+      }
+    },
+    "TOKEN_QUERY": {
+      "canonical": "token",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 18,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const TOKEN_QUERY = 'token'",
+          "symbol": "TOKEN_QUERY"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "TOKEN_QUERY"
+      }
+    }
+  },
+  "error_codes": {
+    "agent-preset/conflict": {
+      "canonical": "agent-preset/conflict",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 191,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/workspace-attach-failed': { readonly sessionId: SessionId; readonly workspaceId: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "agent-preset/invalid": {
+      "canonical": "agent-preset/invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 67,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** The id is unusable, already taken, or its composition cannot be installed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "agent-preset/locked": {
+      "canonical": "agent-preset/locked",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 69,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** The session's conversation has started, so its composition is fixed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "agent-preset/not-found": {
+      "canonical": "agent-preset/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 65,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** No declaration supplies the requested identity. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "cotTranslation/failed": {
+      "canonical": "cotTranslation/failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 25,
+          "path": "packages/experimental/client-ui-cot-translation/src/types.ts",
+          "snippet": "/** Provider or input failure, without original text or response details. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "credential/rejected": {
+      "canonical": "credential/rejected",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 25,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* never the value.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "deepseekChatImport/owner-only": {
+      "canonical": "deepseekChatImport/owner-only",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/experimental/deepseek-chat-import/src/types.ts",
+          "snippet": "/** Only the owner may import; every other principal is refused. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "directory-picker/create-failed": {
+      "canonical": "directory-picker/create-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 59,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The parent is not fully qualified, the name is not one segment, or creation failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "directory-picker/exists": {
+      "canonical": "directory-picker/exists",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 57,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** A child of that name is already there. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "directory-picker/unavailable": {
+      "canonical": "directory-picker/unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 53,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The verb needs an interaction the composed backend does not serve. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "directory-picker/unreadable": {
+      "canonical": "directory-picker/unreadable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 55,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The target is not fully qualified, or the backend cannot list it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "document-render/failed": {
+      "canonical": "document-render/failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 165,
+          "path": "packages/document/office-kit/src/types.ts",
+          "snippet": "/** The source was authorized, but its conversion failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/action-failed": {
+      "canonical": "forgePanel/action-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 688,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host refused the change or could not be reached; the message gives the host's reason. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/action-unknown": {
+      "canonical": "forgePanel/action-unknown",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 690,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not confirm whether it applied the change, which must be checked there before trying again. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/base-missing": {
+      "canonical": "forgePanel/base-missing",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 699,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The base branch chosen for the `branch` scope does not exist, as after the branch was deleted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/branch-exists": {
+      "canonical": "forgePanel/branch-exists",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 669,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A local branch with the requested new branch name exists in the Session's checkout. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/checks-failed": {
+      "canonical": "forgePanel/checks-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 708,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** Complete checks could not be loaded; the polling preview remains available. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/commits-missing": {
+      "canonical": "forgePanel/commits-missing",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 712,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A chosen commit is no longer among the listed commits of the branch or change request, or the commits are out of order. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/commits-not-linear": {
+      "canonical": "forgePanel/commits-not-linear",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 714,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A chosen commit after the first lacks the commit listed before it as its first parent, so two ends cannot name the run. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/description-failed": {
+      "canonical": "forgePanel/description-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 720,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide a change request's description; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/diff-failed": {
+      "canonical": "forgePanel/diff-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 710,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the change request's diff or file, or its status has not been read yet; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/diff-too-large": {
+      "canonical": "forgePanel/diff-too-large",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 705,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* or its provider refuses a change request's diff or file over a size limit.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/filter-config-failed": {
+      "canonical": "forgePanel/filter-config-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 701,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** Filter configuration could not be read completely; no comparison ran. Correct Git settings or the output limit before retrying. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/invalid-branch": {
+      "canonical": "forgePanel/invalid-branch",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 665,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The requested base branch name is empty. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/invalid-name": {
+      "canonical": "forgePanel/invalid-name",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 667,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The requested new branch name breaks one of Git's branch-name rules, or the worktree service's refusal of a leading `-`. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/lens-failed": {
+      "canonical": "forgePanel/lens-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 732,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* the message says which.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/lens-missing": {
+      "canonical": "forgePanel/lens-missing",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 726,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No lens with the requested identity is registered, as after its plugin unloaded. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/lens-stale": {
+      "canonical": "forgePanel/lens-stale",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 728,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The files the view shows are no longer the files the panel reads, so the view reads them again before asking. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/no-fork-point": {
+      "canonical": "forgePanel/no-fork-point",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 696,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* default branch that HEAD shares history with and the checkout is not a worktree the Session created.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/no-worktree": {
+      "canonical": "forgePanel/no-worktree",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 671,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session has no created worktree to restore or leave. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/not-a-checkout": {
+      "canonical": "forgePanel/not-a-checkout",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 692,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session's directory is not inside a Git checkout, so it has no local changes. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/not-bound": {
+      "canonical": "forgePanel/not-bound",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 679,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The URL is not a visible binding of the Session that a provider serves, so the panel does not act on it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/not-waiting": {
+      "canonical": "forgePanel/not-waiting",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 675,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No message of the Session waits after a failed or stopped attempt to create its worktree. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/restore-failed": {
+      "canonical": "forgePanel/restore-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 677,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The removed worktree could not be checked out again; the message gives the reason. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/review-failed": {
+      "canonical": "forgePanel/review-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 724,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the change request's review threads, or its status has not been read yet; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/review-unsupported": {
+      "canonical": "forgePanel/review-unsupported",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 722,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host's provider cannot read review threads, so the changes view shows none. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/reviewers-failed": {
+      "canonical": "forgePanel/reviewers-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 718,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not list the accounts a review can be requested from; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/session-busy": {
+      "canonical": "forgePanel/session-busy",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 673,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session's Agent is not loaded or has other work, so its checkout cannot change now. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/session-started": {
+      "canonical": "forgePanel/session-started",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 661,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A turn of the Session has started, or its worktree was created, so its worktree request can no longer change. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/stale-head": {
+      "canonical": "forgePanel/stale-head",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 685,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* request again at once, so a later status names the current head.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/unrecognized-url": {
+      "canonical": "forgePanel/unrecognized-url",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 659,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No registered provider serves the change request URL. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/viewed-failed": {
+      "canonical": "forgePanel/viewed-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 716,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the signed-in user's viewed marks on the change request's files; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "forgePanel/worktrees-unavailable": {
+      "canonical": "forgePanel/worktrees-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 663,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No worktree service is mounted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/ambiguous-endpoint": {
+      "canonical": "gateway/ambiguous-endpoint",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 16,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/arguments-invalid": {
+      "canonical": "gateway/arguments-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 17,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/ambiguous-endpoint': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/bad-request": {
+      "canonical": "gateway/bad-request",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 104,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** Owner-side business validation refused the request; `issues` carries codec output when one produced it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/binding-invalid": {
+      "canonical": "gateway/binding-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 18,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/arguments-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/cancelled": {
+      "canonical": "gateway/cancelled",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 106,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** The call was cancelled by the carrier signal or the backend. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/carrier-lost": {
+      "canonical": "gateway/carrier-lost",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 24,
+          "path": "packages/api/gateway/src/client/stream-client.ts",
+          "snippet": "const REMOTE_STREAM_CARRIER_CODE: RemoteStreamCarrierFailure['code'] = 'gateway/carrier-lost'",
+          "symbol": "REMOTE_STREAM_CARRIER_CODE"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "scope": "client-local-carrier-failure-not-host-remote-error-vocabulary"
+      }
+    },
+    "gateway/context-failed": {
+      "canonical": "gateway/context-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/binding-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/context-not-found": {
+      "canonical": "gateway/context-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 20,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-failed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/context-unavailable": {
+      "canonical": "gateway/context-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 21,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-not-found': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/definition-unavailable": {
+      "canonical": "gateway/definition-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 22,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/input-invalid": {
+      "canonical": "gateway/input-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 23,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/definition-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/interactions-forbidden": {
+      "canonical": "gateway/interactions-forbidden",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 24,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/input-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/internal": {
+      "canonical": "gateway/internal",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 108,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** Carrier, dispatch, or unclassified Host failure. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/invocation-unavailable": {
+      "canonical": "gateway/invocation-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 25,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/interactions-forbidden': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-failed": {
+      "canonical": "gateway/lookup-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 26,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/invocation-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-not-found": {
+      "canonical": "gateway/lookup-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 27,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-failed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-unavailable": {
+      "canonical": "gateway/lookup-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 28,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-not-found': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/method-unavailable": {
+      "canonical": "gateway/method-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 29,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/peer-disposed": {
+      "canonical": "gateway/peer-disposed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 30,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/method-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/protocol": {
+      "canonical": "gateway/protocol",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 31,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/peer-disposed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/provider-mismatch": {
+      "canonical": "gateway/provider-mismatch",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 32,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/protocol': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/result-invalid": {
+      "canonical": "gateway/result-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 33,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/provider-mismatch': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/service-unavailable": {
+      "canonical": "gateway/service-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 34,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/result-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/signature-invalid": {
+      "canonical": "gateway/signature-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 35,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/service-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/uplink-overflow": {
+      "canonical": "gateway/uplink-overflow",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 36,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/signature-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "job/not-found": {
+      "canonical": "job/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 43,
+          "path": "packages/api/job-controller/src/types.ts",
+          "snippet": "/** The session's job list no longer carries a killable row under that id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/audit-unavailable": {
+      "canonical": "liveshareShares/audit-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 350,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The Relay's audit trail could not be read; `body` carries a relay answer unchanged. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/endpoint-not-offered": {
+      "canonical": "liveshareShares/endpoint-not-offered",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 345,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A submitted policy names an endpoint the platform catalog does not offer. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-access-mode": {
+      "canonical": "liveshareShares/invalid-access-mode",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 317,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested access mode is not one this build stores. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-allows-fork": {
+      "canonical": "liveshareShares/invalid-allows-fork",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 321,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested fork switch is not a boolean. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-capabilities": {
+      "canonical": "liveshareShares/invalid-capabilities",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 325,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The submitted capability selection is not a list of plugin groups. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-relay": {
+      "canonical": "liveshareShares/invalid-relay",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 327,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested Relay address is not a usable base URL. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-relay-url": {
+      "canonical": "liveshareShares/invalid-relay-url",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 329,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The posted Relay address is neither null nor a string, or does not normalize. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-session-mode": {
+      "canonical": "liveshareShares/invalid-session-mode",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 323,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested tier is not one this build drives. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/invalid-ttl": {
+      "canonical": "liveshareShares/invalid-ttl",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 319,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested lifetime is not a positive safe-integer count of minutes within the ceiling. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/missing-permission": {
+      "canonical": "liveshareShares/missing-permission",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 315,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A permission update named neither the tier nor the fork switch. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/missing-session-id": {
+      "canonical": "liveshareShares/missing-session-id",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 313,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A creation or publish check named no Session. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/missing-session-ids": {
+      "canonical": "liveshareShares/missing-session-ids",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 302,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** An addition named no usable Session id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/missing-share-id": {
+      "canonical": "liveshareShares/missing-share-id",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 300,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A share-writing request named no share. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/owner-login-required": {
+      "canonical": "liveshareShares/owner-login-required",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 333,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** Creating a share requires a verified owner credential at the effective Relay. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/owner-state-held": {
+      "canonical": "liveshareShares/owner-state-held",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 341,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** Another running host owns the owner state, so this host refuses to change the shares. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/owner-state-unavailable": {
+      "canonical": "liveshareShares/owner-state-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 339,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The owner state file could not be written; the previous record is still in force. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/relay-unavailable": {
+      "canonical": "liveshareShares/relay-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 337,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The Relay did not accept the registration this host attempted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/relay-upgrade-required": {
+      "canonical": "liveshareShares/relay-upgrade-required",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 335,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The effective Relay predates owner identity binding, so a verified credential cannot help. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/relay-url-required": {
+      "canonical": "liveshareShares/relay-url-required",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 331,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** No Liveshare server address is saved, so the request has nowhere to publish or probe. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/session-workspace-mismatch": {
+      "canonical": "liveshareShares/session-workspace-mismatch",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 308,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A source Session belongs to a different Workspace than the share's other sources. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/session-workspace-unknown": {
+      "canonical": "liveshareShares/session-workspace-unknown",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 306,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A source Session belongs to no Workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/share-not-found": {
+      "canonical": "liveshareShares/share-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 298,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** No share this host publishes carries the requested id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/unknown-plugin": {
+      "canonical": "liveshareShares/unknown-plugin",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 343,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A submitted capability names a plugin that offers no viewer endpoints. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "liveshareShares/workspace-unavailable": {
+      "canonical": "liveshareShares/workspace-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 304,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The composition mounts no Workspace registry, so source placement cannot be checked. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "llm/model-discovery-rejected": {
+      "canonical": "llm/model-discovery-rejected",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 328,
+          "path": "packages/llm/llm/src/types.ts",
+          "snippet": "/** A draft provider interrogation refused or failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "pairing/read-failed": {
+      "canonical": "pairing/read-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 18,
+          "path": "packages/client/remote-connection/src/client/pairing-resource.ts",
+          "snippet": "/** The approval-list read failed before a response was received. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plan/invalid-address": {
+      "canonical": "plan/invalid-address",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 10,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The resource URL does not identify a plan invocation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plan/not-found": {
+      "canonical": "plan/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The Session has no readable plan for this invocation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plan/read-failed": {
+      "canonical": "plan/read-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 14,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The Session history read failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-manager/detail-unavailable": {
+      "canonical": "plugin-manager/detail-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "* not exist. Bundle files come from local directories and public CDNs, which never answer `denied`.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-manager/invalid-language": {
+      "canonical": "plugin-manager/invalid-language",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 14,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "/** The display language is not a BCP 47 language id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-manager/unknown-bundle": {
+      "canonical": "plugin-manager/unknown-bundle",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "/** The profile lists no such bundle, or its directory cannot be resolved. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/detail-unavailable": {
+      "canonical": "plugin-market/detail-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 28,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "* file that does not exist.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/fetch-failed": {
+      "canonical": "plugin-market/fetch-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 14,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The source did not supply the index, or the index exceeded its size limit. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/invalid-index": {
+      "canonical": "plugin-market/invalid-index",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 16,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The fetched document is not valid format-1 JSON; `path` names the offending JSON value. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/invalid-index-url": {
+      "canonical": "plugin-market/invalid-index-url",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 10,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** An index address is invalid for its HTTP(S) or Git source. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/invalid-query": {
+      "canonical": "plugin-market/invalid-query",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 18,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** A search page request is out of range; `field` names the offending query field. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/settings-unavailable": {
+      "canonical": "plugin-market/settings-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 20,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** Index sources cannot be saved without the settings service and this service's profile entry. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/unknown-index": {
+      "canonical": "plugin-market/unknown-index",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The URL is not one of the configured index sources. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "plugin-market/unknown-plugin": {
+      "canonical": "plugin-market/unknown-plugin",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 22,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The index lists no such plugin or version. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-access/denied": {
+      "canonical": "remote-access/denied",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 119,
+          "path": "packages/api/remote-access/src/types.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-connection/disposed": {
+      "canonical": "remote-connection/disposed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 41,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/owner-required': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-connection/owner-required": {
+      "canonical": "remote-connection/owner-required",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 40,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-connection/token-unavailable": {
+      "canonical": "remote-connection/token-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 44,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "/** The optional Token provider did not publish a login URL for this application. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-connection/unavailable": {
+      "canonical": "remote-connection/unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 42,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/disposed': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-connection/url-too-long": {
+      "canonical": "remote-connection/url-too-long",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 45,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/token-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "schedule/input-invalid": {
+      "canonical": "schedule/input-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 599,
+          "path": "packages/schedule/schedule/src/types.ts",
+          "snippet": "/** The Schedule request failed validation before it was stored. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "schedule/target-archived": {
+      "canonical": "schedule/target-archived",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 601,
+          "path": "packages/schedule/schedule/src/types.ts",
+          "snippet": "/** A delivery or run reached a `session` target that the Workspace registry lists as archived. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session-status/not-found": {
+      "canonical": "session-status/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/ui-session-status/src/types.ts",
+          "snippet": "/** The requested Session does not exist. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session-status/unavailable": {
+      "canonical": "session-status/unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 29,
+          "path": "packages/client/ui-session-status/src/types.ts",
+          "snippet": "/** Reading state could not be updated; the previous value remains visible. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/agent-busy": {
+      "canonical": "session/agent-busy",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 188,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/writer-held': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/attachment-invalid": {
+      "canonical": "session/attachment-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 194,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly requestedPreset: string",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/conflict": {
+      "canonical": "session/conflict",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 181,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/model-unavailable': { readonly provider: string; readonly model: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/fork-unavailable": {
+      "canonical": "session/fork-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 199,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/title-invalid': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/invalid-time-zone": {
+      "canonical": "session/invalid-time-zone",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 189,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/agent-busy': { readonly reason: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/migration-required": {
+      "canonical": "session/migration-required",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 200,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/fork-unavailable': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/model-unavailable": {
+      "canonical": "session/model-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 180,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/provider-models-unavailable': { readonly provider: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/not-found": {
+      "canonical": "session/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 578,
+          "path": "packages/core/session/src/types.ts",
+          "snippet": "/** The named Session does not exist; produced by every layer that resolves a SessionId. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/observation-ended": {
+      "canonical": "session/observation-ended",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 175,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "/** A wait observation ended before a stopping state; the caller should reread. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/projections-unavailable": {
+      "canonical": "session/projections-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 185,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly existingCwd?: string",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/provider-credentials-unavailable": {
+      "canonical": "session/provider-credentials-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 178,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/wait-timeout': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/provider-models-unavailable": {
+      "canonical": "session/provider-models-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 179,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/provider-credentials-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/queue-item-not-found": {
+      "canonical": "session/queue-item-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 196,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/attachment-invalid': { readonly reason: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/steer-unavailable": {
+      "canonical": "session/steer-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 197,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/queue-item-not-found': { readonly itemId: MessageId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/title-invalid": {
+      "canonical": "session/title-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 198,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/steer-unavailable': { readonly itemId: MessageId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/wait-timeout": {
+      "canonical": "session/wait-timeout",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 177,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "/** No state arrived before the deadline; a timeout after a state returns its value instead. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/workspace-attach-failed": {
+      "canonical": "session/workspace-attach-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 190,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/invalid-time-zone': { readonly value: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "session/writer-held": {
+      "canonical": "session/writer-held",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 187,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/projections-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "settings/conflict": {
+      "canonical": "settings/conflict",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* than an invalid request: the caller must re-read and re-apply.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "settings/rejected": {
+      "canonical": "settings/rejected",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 14,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* namespace, a read-only provider, schema validation, storage.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "speech/invalid-audio": {
+      "canonical": "speech/invalid-audio",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/experimental/api-speech-to-text/src/types.ts",
+          "snippet": "/** Audio encoding or intake limits prevented transcription. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "speech/transcription-failed": {
+      "canonical": "speech/transcription-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 9,
+          "path": "packages/experimental/api-speech-to-text/src/types.ts",
+          "snippet": "/** The selected provider rejected transcription. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/attachment-invalid": {
+      "canonical": "subagent/attachment-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 122,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** Image admission or model image-capability refusal. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/catalog-diagnostic": {
+      "canonical": "subagent/catalog-diagnostic",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 204,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly childSessionId: SessionId",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/delivery-unavailable": {
+      "canonical": "subagent/delivery-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 124,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The child exists but its inbox cannot admit the message now. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/invalid-time-zone": {
+      "canonical": "subagent/invalid-time-zone",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 116,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** A browser-supplied zone is neither UTC nor a canonical IANA name. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/not-found": {
+      "canonical": "subagent/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 201,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/migration-required': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/not-resumable": {
+      "canonical": "subagent/not-resumable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 118,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The addressed child cannot take a continuation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "subagent/unauthorized": {
+      "canonical": "subagent/unauthorized",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 120,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The supplied address or live subagent-tree identity could not be verified. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "terminal/control-unavailable": {
+      "canonical": "terminal/control-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 9,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** Input or resize was refused without invalidating the output attachment. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "terminal/limit-reached": {
+      "canonical": "terminal/limit-reached",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 11,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** Retained screens and pending allocations consume the Session's terminal quota. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "terminal/unavailable": {
+      "canonical": "terminal/unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 7,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** The terminal identity is missing or has begun process cleanup. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "terminal/view": {
+      "canonical": "terminal/view",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 23,
+          "path": "packages/api/terminal-controller/src/client/model.ts",
+          "snippet": "/** Client terminal failure preserved through the Remote stream supervisor. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/not-directory": {
+      "canonical": "workspace-file/not-directory",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 225,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The path is not a directory, so it has no children to list. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/not-found": {
+      "canonical": "workspace-file/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 212,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** No entry exists at that path inside the workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/not-regular-file": {
+      "canonical": "workspace-file/not-regular-file",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 220,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The path is not a regular file, so it has no text to read. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/not-text": {
+      "canonical": "workspace-file/not-text",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 218,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The content read so far is not decodable UTF-8 text, or the page carries NUL bytes. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/outside-workspace": {
+      "canonical": "workspace-file/outside-workspace",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 214,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The directory listing or watch path resolves outside the Session's workspace root. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/search-failed": {
+      "canonical": "workspace-file/search-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 208,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** Search cannot run: missing subprocess, launch/execution failure, or configured timeout. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/too-large": {
+      "canonical": "workspace-file/too-large",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 216,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The requested page exceeds the configured byte cap; nothing is returned. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/unknown-workspace": {
+      "canonical": "workspace-file/unknown-workspace",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 38,
+          "path": "packages/api/workspace-files/src/client/types.ts",
+          "snippet": "* are resolved by the Host without a Client Session summary.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/unsupported-address": {
+      "canonical": "workspace-file/unsupported-address",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 31,
+          "path": "packages/api/workspace-files/src/client/types.ts",
+          "snippet": "* `absolute/<absolute path>`. Raised by the Client provider; the Host never",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace-file/watch-unsupported": {
+      "canonical": "workspace-file/watch-unsupported",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 210,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The filesystem provider cannot initialize a watch for this target. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace/invalid-path": {
+      "canonical": "workspace/invalid-path",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 34,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The requested directory cannot back a Workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace/move-invalid": {
+      "canonical": "workspace/move-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 47,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The Session or its anchor is not in the Workspace's manual order. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace/name-conflict": {
+      "canonical": "workspace/name-conflict",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 36,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** Another Workspace already uses the requested name. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace/not-found": {
+      "canonical": "workspace/not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 25,
+          "path": "packages/workspace/workspace/src/types.ts",
+          "snippet": "/** No registration carries that Workspace identity. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "workspace/session-active": {
+      "canonical": "workspace/session-active",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 41,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "* without a write; `activity` names what must stop first.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "extraction": "static-pattern"
+    }
+  },
+  "format_version": 1,
+  "generated_at": "2026-11-28T03:15:47.890972+00:00",
+  "http_routes": {
+    "/": {
+      "canonical": "/",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 150,
+          "path": "packages/client/remote-connection/src/index.ts",
+          "snippet": "kind: 'exact', path: '/', auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "anonymous",
+        "kind": "exact",
+        "methods": [],
+        "path": "/"
+      }
+    },
+    "/api": {
+      "canonical": "/api",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 127,
+          "path": "packages/client/connection/src/index.ts",
+          "snippet": "path: API_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": "prefix",
+        "methods": [],
+        "path": "/api"
+      }
+    },
+    "/api/changes.summary": {
+      "canonical": "/api/changes.summary",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/ui-deliverables/src/present-open.ts",
+          "snippet": "path: CHANGED_FILES_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/changes.summary"
+      }
+    },
+    "/api/deepseek-chat-import/archive": {
+      "canonical": "/api/deepseek-chat-import/archive",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 94,
+          "path": "packages/experimental/deepseek-chat-import/src/index.ts",
+          "snippet": "() => ctx.connection.fetch.register({ path: UPLOAD_PATH, methods: ['POST'], requestBody: 'streaming', fetch: route }),",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/deepseek-chat-import/archive"
+      }
+    },
+    "/api/experimental-inspector/bootstrap": {
+      "canonical": "/api/experimental-inspector/bootstrap",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 66,
+          "path": "packages/experimental/inspector/src/host/plugin.ts",
+          "snippet": "path: INSPECTOR_BOOTSTRAP_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/experimental-inspector/bootstrap"
+      }
+    },
+    "/api/file": {
+      "canonical": "/api/file",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 78,
+          "path": "packages/api/session-controller/src/media-references.ts",
+          "snippet": "path: '/api/file',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET",
+          "HEAD"
+        ],
+        "path": "/api/file"
+      }
+    },
+    "/api/liveshare.ownerCredential": {
+      "canonical": "/api/liveshare.ownerCredential",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 163,
+          "path": "packages/experimental/liveshare/src/host/owner-http-routes.ts",
+          "snippet": "path: '/api/liveshare.ownerCredential',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/liveshare.ownerCredential"
+      }
+    },
+    "/api/liveshare.ownerLoginStart": {
+      "canonical": "/api/liveshare.ownerLoginStart",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 207,
+          "path": "packages/experimental/liveshare/src/host/owner-http-routes.ts",
+          "snippet": "path: '/api/liveshare.ownerLoginStart',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/liveshare.ownerLoginStart"
+      }
+    },
+    "/api/plugin-manager/detail-file": {
+      "canonical": "/api/plugin-manager/detail-file",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 400,
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "snippet": "path: DETAIL_FILE_PATH, methods: ['GET'], requestBody: 'buffered', fetch: request => this.serveDetailFile(request),",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/plugin-manager/detail-file"
+      }
+    },
+    "/api/plugin-market/detail-file": {
+      "canonical": "/api/plugin-market/detail-file",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 158,
+          "path": "packages/boot/plugin-market/src/index.ts",
+          "snippet": "path: DETAIL_FILE_PATH, methods: ['GET'], requestBody: 'buffered', fetch: request => this.serveDetailFile(request),",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/plugin-market/detail-file"
+      }
+    },
+    "/api/present.host": {
+      "canonical": "/api/present.host",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 22,
+          "path": "packages/client/ui-deliverables/src/present-open.ts",
+          "snippet": "path: PRESENT_HOST_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "GET"
+        ],
+        "path": "/api/present.host"
+      }
+    },
+    "/api/remote.mux": {
+      "canonical": "/api/remote.mux",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 280,
+          "path": "packages/api/gateway/src/index.ts",
+          "snippet": "path: REMOTE_STREAM_MUX_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": null,
+        "methods": [],
+        "path": "/api/remote.mux"
+      }
+    },
+    "/api/session/uploadFileBinary": {
+      "canonical": "/api/session/uploadFileBinary",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 81,
+          "path": "packages/client/file-upload/src/index.ts",
+          "snippet": "path: FILE_UPLOAD_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": null,
+        "kind": null,
+        "methods": [
+          "POST"
+        ],
+        "path": "/api/session/uploadFileBinary"
+      }
+    },
+    "/connect": {
+      "canonical": "/connect",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 63,
+          "path": "packages/host/authentication-token/src/index.ts",
+          "snippet": "kind: 'exact', path: CONNECT_PATH, auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "anonymous",
+        "kind": "exact",
+        "methods": [],
+        "path": "/connect"
+      }
+    },
+    "/inspector/devtools": {
+      "canonical": "/inspector/devtools",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 95,
+          "path": "packages/experimental/inspector/src/host/plugin.ts",
+          "snippet": "kind: 'prefix', path: DEVTOOLS_PATH, auth: 'required',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": "global",
+        "methods": [],
+        "path": "/inspector/devtools"
+      }
+    },
+    "/open-in-app/apps": {
+      "canonical": "/open-in-app/apps",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 173,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_APPS_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": "exact",
+        "methods": [],
+        "path": "/open-in-app/apps"
+      }
+    },
+    "/open-in-app/icon": {
+      "canonical": "/open-in-app/icon",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 190,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_ICON_PREFIX_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": "prefix",
+        "methods": [],
+        "path": "/open-in-app/icon"
+      }
+    },
+    "/open-in-app/open": {
+      "canonical": "/open-in-app/open",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 229,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_OPEN_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "required",
+        "kind": "exact",
+        "methods": [],
+        "path": "/open-in-app/open"
+      }
+    },
+    "/pairing/client.js": {
+      "canonical": "/pairing/client.js",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 15,
+          "path": "packages/client/remote-connection/src/anonymous-assets.ts",
+          "snippet": "kind: 'exact', path: '/pairing/client.js', auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "anonymous",
+        "kind": "exact",
+        "methods": [],
+        "path": "/pairing/client.js"
+      }
+    },
+    "/plugins": {
+      "canonical": "/plugins",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 715,
+          "path": "packages/client/modules/src/index.ts",
+          "snippet": "() => webCtx.webServer.register({ kind: 'prefix', path: PLUGIN_ROUTE, auth: 'anonymous', resource: request => this.fetchBundle(request) }),",
+          "symbol": "http-route"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "auth": "anonymous",
+        "kind": "prefix",
+        "methods": [],
+        "path": "/plugins"
+      }
+    }
+  },
+  "remote_event_envelopes": {
+    "frames": {
+      "cancel": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "eventId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 284,
+            "path": "packages/api/gateway/src/client/remote-events.ts",
+            "snippet": "if (value.type === 'cancel'",
+            "symbol": "parseRemoteEventFrame"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "emit": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "event",
+            "args"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 289,
+            "path": "packages/api/gateway/src/client/remote-events.ts",
+            "snippet": "if (value.type === 'emit'",
+            "symbol": "parseRemoteEventFrame"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "ready": {
+        "canonical": {
+          "exact_keys": true,
+          "host_required_fields": [
+            "home"
+          ],
+          "required_fields": [
+            "type",
+            "clientId",
+            "host"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 265,
+            "path": "packages/api/gateway/src/client/remote-events.ts",
+            "snippet": "function parseRemoteEventReady(value: unknown): {",
+            "symbol": "parseRemoteEventReady"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "waterfall": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "request_excludes": [
+            "agent",
+            "signal"
+          ],
+          "required_fields": [
+            "type",
+            "event",
+            "eventId",
+            "agentId",
+            "request"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 296,
+            "path": "packages/api/gateway/src/client/remote-events.ts",
+            "snippet": "if (value.type === 'waterfall'",
+            "symbol": "parseRemoteEventFrame"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    }
+  },
+  "remote_stream_envelopes": {
+    "client": {
+      "cancel": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 264,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "export function parseRemoteStreamClientMessage(text: string): RemoteStreamClientMessage {",
+            "symbol": "parseRemoteStreamClientMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "end": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 264,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "export function parseRemoteStreamClientMessage(text: string): RemoteStreamClientMessage {",
+            "symbol": "parseRemoteStreamClientMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "item": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "value"
+          ],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 268,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "&& validId(value.streamId)) {",
+            "symbol": "parseRemoteStreamClientMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "open": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId",
+            "endpoint",
+            "payload"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 274,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "&& (!Object.hasOwn(value, 'value') || isRemoteJsonValue(value.value))) {",
+            "symbol": "parseRemoteStreamClientMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "event_rejection": {
+      "shape": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "code",
+            "details"
+          ],
+          "required_fields": [
+            "name",
+            "message"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 349,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "function parseRemoteEventRejection(value: unknown): RemoteEventRejection {",
+            "symbol": "parseRemoteEventRejection"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "event_result": {
+      "envelope": {
+        "canonical": {
+          "exact_keys": true,
+          "outcome_kinds": [
+            "next",
+            "result",
+            "rejected"
+          ],
+          "required_fields": [
+            "clientId",
+            "eventId",
+            "outcome"
+          ],
+          "result_optional_fields": [
+            "value"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 102,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "export function parseRemoteEventResult(value: unknown): RemoteEventResult {",
+            "symbol": "parseRemoteEventResult"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "server": {
+      "end": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 297,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "&& validId(value.streamId)) {",
+            "symbol": "parseRemoteStreamServerMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "error": {
+        "canonical": {
+          "error_required_fields": [
+            "code",
+            "message",
+            "details"
+          ],
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId",
+            "error"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 300,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "if (value.type === 'end' && exactKeys(value, ['type', 'streamId']) && validId(value.streamId)) {",
+            "symbol": "parseRemoteStreamServerMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "item": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "value"
+          ],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 293,
+            "path": "packages/api/gateway/src/stream-protocol.ts",
+            "snippet": "export function parseRemoteStreamServerMessage(text: string): RemoteStreamServerMessage {",
+            "symbol": "parseRemoteStreamServerMessage"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    }
+  },
+  "scan_stats": {
+    "files_scanned": 3246
+  },
+  "sdk_json_rpc": {
+    "client_requests": {
+      "approval/request": {
+        "canonical": {
+          "method": "approval/request",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 246,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "export interface HarnessSdkClientRequestMap {",
+            "symbol": "HarnessSdkClientRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "framing": {
+      "error-envelope": {
+        "canonical": {
+          "error_fields": [
+            "code",
+            "message"
+          ],
+          "jsonrpc": "2.0",
+          "required_fields": [
+            "jsonrpc",
+            "id",
+            "error"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 263,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.write({ jsonrpc: '2.0', id, error: { code, message } })",
+            "symbol": "JsonRpcLineTransport"
+          }
+        ],
+        "extraction": "static-pattern",
+        "observed": {
+          "source": "this.write({ jsonrpc: '2.0', id, error: { code, message } })"
+        }
+      },
+      "handler-failure-code": {
+        "canonical": -32603,
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 242,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.writeError(id, -32603, error instanceof Error ? error.message : String(error))",
+            "symbol": "JsonRpcLineTransport.writeError"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "malformed-lines-ignored": {
+        "canonical": true,
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 212,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "// Only JSON syntax errors reach this catch; malformed peer lines are ignored.",
+            "symbol": "JsonRpcLineTransport.handleLine"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "method-not-found-code": {
+        "canonical": -32601,
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 235,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.writeError(id, -32601, `method not found: ${method}`)",
+            "symbol": "JsonRpcLineTransport.writeError"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "newline-delimited-json": {
+        "canonical": {
+          "framing": "newline-delimited-json",
+          "terminator": "\\n"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 267,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.output.write(`${JSON.stringify(message)}\\n`)",
+            "symbol": "JsonRpcLineTransport"
+          }
+        ],
+        "extraction": "static-pattern",
+        "observed": {
+          "source": "`${JSON.stringify(message)}\\n`"
+        }
+      },
+      "notification-envelope": {
+        "canonical": {
+          "jsonrpc": "2.0",
+          "optional_fields": [
+            "params"
+          ],
+          "required_fields": [
+            "jsonrpc",
+            "method"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 165,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.write(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params })",
+            "symbol": "JsonRpcLineTransport"
+          }
+        ],
+        "extraction": "static-pattern",
+        "observed": {
+          "source": "{ jsonrpc: '2.0', method, params }"
+        }
+      },
+      "request-envelope": {
+        "canonical": {
+          "id_prefix": "req_",
+          "jsonrpc": "2.0",
+          "required_fields": [
+            "jsonrpc",
+            "id",
+            "method",
+            "params"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 129,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "const message = { jsonrpc: '2.0', id, method, params }",
+            "symbol": "JsonRpcLineTransport"
+          }
+        ],
+        "extraction": "static-pattern",
+        "observed": {
+          "source": "const message = { jsonrpc: '2.0', id, method, params }"
+        }
+      },
+      "result-envelope": {
+        "canonical": {
+          "jsonrpc": "2.0",
+          "required_fields": [
+            "jsonrpc",
+            "id",
+            "result"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 240,
+            "path": "packages/sdk/protocol/src/transport.ts",
+            "snippet": "this.write({ jsonrpc: '2.0', id, result })",
+            "symbol": "JsonRpcLineTransport"
+          }
+        ],
+        "extraction": "static-pattern",
+        "observed": {
+          "source": "this.write({ jsonrpc: '2.0', id, result })"
+        }
+      }
+    },
+    "host_requests": {
+      "user-question/ask": {
+        "canonical": {
+          "method": "user-question/ask",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 60,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "export interface HarnessSdkHostRequestMap {",
+            "symbol": "HarnessSdkHostRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "methods": {
+      "initialize": {
+        "canonical": {
+          "method": "initialize",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 216,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "export interface HarnessSdkRequestMap {",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/prompt": {
+        "canonical": {
+          "method": "session/prompt",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 217,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'initialize': { params: InitializeParams; result: InitializeResult }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/query": {
+        "canonical": {
+          "method": "session/query",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 218,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/prompt': { params: SessionPromptParams; result: SessionPromptResult }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/resume": {
+        "canonical": {
+          "method": "session/resume",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 219,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/query': { params: SessionQueryParams; result: SessionQueryResult }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/wait": {
+        "canonical": {
+          "method": "session/wait",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 220,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/resume': { params: SessionResumeParams; result: Record<string, never> }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/working-directory/get": {
+        "canonical": {
+          "method": "session/working-directory/get",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 221,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/wait': { params: SessionWaitParams; result: Record<string, never> }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session/working-directory/set": {
+        "canonical": {
+          "method": "session/working-directory/set",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 222,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/working-directory/get': { params: SessionWorkingDirectoryParams; result: SessionWorkingDirectoryResult }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "shutdown": {
+        "canonical": {
+          "method": "shutdown",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 223,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session/working-directory/set': { params: SessionWorkingDirectorySetParams; result: SessionWorkingDirectoryResult }",
+            "symbol": "HarnessSdkRequestMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "notifications": {
+      "session.event": {
+        "canonical": {
+          "method": "session.event",
+          "shape": "named-type"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 201,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'user-question.cancelled': SdkUserQuestionCancelled",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session.query.completed": {
+        "canonical": {
+          "method": "session.query.completed",
+          "shape": "inline-object"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 204,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "/** Completion of a command query, including model activity and automatic goal rounds it starts. */",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "session.status": {
+        "canonical": {
+          "method": "session.status",
+          "shape": "named-type"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 202,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'session.event': SessionEventNotification",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "subagent.finished": {
+        "canonical": {
+          "method": "subagent.finished",
+          "shape": "named-type"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 211,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "'subagent.started': SubagentStartedNotification",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "subagent.started": {
+        "canonical": {
+          "method": "subagent.started",
+          "shape": "named-type"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 208,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "finalResponse: string",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "user-question.cancelled": {
+        "canonical": {
+          "method": "user-question.cancelled",
+          "shape": "named-type"
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 200,
+            "path": "packages/sdk/protocol/src/types.ts",
+            "snippet": "export interface HarnessSdkNotificationMap {",
+            "symbol": "HarnessSdkNotificationMap"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    }
+  },
+  "source_kind": "oracle-typescript",
+  "source_root": "/Users/devin/repos/deepseek-harness"
+}

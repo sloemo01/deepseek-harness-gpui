@@ -1,0 +1,1353 @@
+{
+  "curated_static_validation": {
+    "checks": {
+      "listener_buffer_drop_dispose_missing": {
+        "confirmed": true,
+        "kind": "static negative/positive pattern evidence"
+      },
+      "oracle_listener_has_finally_dispose": {
+        "confirmed": true,
+        "kind": "oracle comparison evidence"
+      },
+      "oracle_projection_pattern_is_same_but_js_gc": {
+        "confirmed": true,
+        "kind": "oracle comparison evidence"
+      },
+      "projection_listener_arc_cycle_preconditions": {
+        "confirmed": true,
+        "kind": "static object-graph evidence; runtime leak inference documented separately"
+      },
+      "prompt_receipts_strong_map_no_eviction": {
+        "confirmed": true,
+        "kind": "static collection-lifetime evidence"
+      }
+    },
+    "line_evidence": {
+      "rust_commands": {
+        "entry.1": [
+          {
+            "line": 879,
+            "snippet": "&mut entry.1,"
+          }
+        ],
+        "entry.2": [
+          {
+            "line": 880,
+            "snippet": "&mut entry.2,"
+          },
+          {
+            "line": 885,
+            "snippet": "entry.2.contains(request_id)"
+          }
+        ],
+        "prompt_receipts": [
+          {
+            "line": 236,
+            "snippet": "prompt_receipts: std::sync::Mutex<HashMap<String, (usize, HashSet<String>, HashSet<String>)>>,"
+          },
+          {
+            "line": 275,
+            "snippet": "prompt_receipts: std::sync::Mutex::new(HashMap::new()),"
+          },
+          {
+            "line": 867,
+            "snippet": ".prompt_receipts"
+          }
+        ]
+      },
+      "rust_history_controller": {
+        "listener.next().await": [
+          {
+            "line": 253,
+            "snippet": "match listener.next().await {"
+          },
+          {
+            "line": 278,
+            "snippet": "match listener.next().await {"
+          }
+        ],
+        "stream::unfold": [
+          {
+            "line": 243,
+            "snippet": "let events = stream::unfold("
+          },
+          {
+            "line": 277,
+            "snippet": "let frames = stream::unfold(listener, |listener| async move {"
+          }
+        ]
+      },
+      "rust_listener_buffer": {
+        "pub fn dispose(&self)": [
+          {
+            "line": 282,
+            "snippet": "pub fn dispose(&self) {"
+          },
+          {
+            "line": 391,
+            "snippet": "pub fn dispose(&self) {"
+          }
+        ],
+        "state.cleanup.push": [
+          {
+            "line": 142,
+            "snippet": "state.cleanup.push(cleanup);"
+          }
+        ],
+        "state.inputs.push_back": [
+          {
+            "line": 320,
+            "snippet": "state.inputs.push_back(Box::new(item));"
+          }
+        ]
+      },
+      "rust_manager": {
+        "let projections = store.clone();": [
+          {
+            "line": 395,
+            "snippet": "let projections = store.clone();"
+          }
+        ],
+        "projection_subscriptions.remove": [
+          {
+            "line": 834,
+            "snippet": "state.projection_subscriptions.remove(session_id);"
+          }
+        ],
+        "store.subscribe_any": [
+          {
+            "line": 396,
+            "snippet": "let subscription = store.subscribe_any(Arc::new(move || {"
+          }
+        ]
+      },
+      "rust_projections": {
+        "any_listeners": [
+          {
+            "line": 38,
+            "snippet": "any_listeners: Vec<Listener>,"
+          },
+          {
+            "line": 119,
+            "snippet": ".any_listeners"
+          },
+          {
+            "line": 126,
+            "snippet": ".any_listeners"
+          },
+          {
+            "line": 235,
+            "snippet": "let (key_listeners, any_listeners) = {"
+          },
+          {
+            "line": 239,
+            "snippet": "inner.any_listeners.clone(),"
+          },
+          {
+            "line": 242,
+            "snippet": "for listener in key_listeners.into_iter().chain(any_listeners) {"
+          }
+        ],
+        "push(listener.clone())": [
+          {
+            "line": 100,
+            "snippet": ".push(listener.clone());"
+          },
+          {
+            "line": 120,
+            "snippet": ".push(listener.clone());"
+          }
+        ]
+      },
+      "ts_commands": {
+        "new WeakMap<Session": [
+          {
+            "line": 90,
+            "snippet": "private readonly promptReceipts = new WeakMap<Session, {"
+          }
+        ],
+        "receipts.messages.add": [
+          {
+            "line": 405,
+            "snippet": "receipts.messages.add(message.id)"
+          }
+        ],
+        "receipts.requests.add": [
+          {
+            "line": 409,
+            "snippet": "if ((source.kind === 'user' || source.kind === 'retry') && 'rpcId' in source) receipts.requests.add(source.rpcId)"
+          }
+        ]
+      },
+      "ts_listener": {
+        "[Symbol.dispose]()": [
+          {
+            "line": 51,
+            "snippet": "this.buffer?.own(() => { this[Symbol.dispose]() })"
+          },
+          {
+            "line": 53,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 86,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 94,
+            "snippet": "[Symbol.dispose](): void {"
+          },
+          {
+            "line": 96,
+            "snippet": "this.buffer?.[Symbol.dispose]()"
+          },
+          {
+            "line": 153,
+            "snippet": "this.buffer[Symbol.dispose]()"
+          },
+          {
+            "line": 166,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 170,
+            "snippet": "[Symbol.dispose](): void {"
+          },
+          {
+            "line": 171,
+            "snippet": "this.buffer[Symbol.dispose]()"
+          },
+          {
+            "line": 188,
+            "snippet": "const close = (): void => { this[Symbol.dispose]() }"
+          },
+          {
+            "line": 195,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 219,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 274,
+            "snippet": "this[Symbol.dispose]()"
+          },
+          {
+            "line": 293,
+            "snippet": "[Symbol.dispose](): void {"
+          }
+        ],
+        "constructor(ctx: Context": [
+          {
+            "line": 29,
+            "snippet": "constructor(ctx: Context, sessionId: SessionId, signal: AbortSignal,"
+          },
+          {
+            "line": 139,
+            "snippet": "constructor(ctx: Context, sessionId: SessionId, signal: AbortSignal) {"
+          },
+          {
+            "line": 186,
+            "snippet": "constructor(ctx: Context, signal: AbortSignal) {"
+          }
+        ],
+        "finally": [
+          {
+            "line": 85,
+            "snippet": "} finally {"
+          },
+          {
+            "line": 165,
+            "snippet": "} finally {"
+          },
+          {
+            "line": 273,
+            "snippet": "} finally {"
+          }
+        ]
+      }
+    }
+  },
+  "examples_first_12_per_tree_category": {
+    "rust": [
+      {
+        "category": "timers",
+        "line": 211,
+        "path": "rust/crates/llm/llm/src/chat_completions.rs",
+        "snippet": "_ = tokio::time::sleep(delay) => Ok(()),"
+      },
+      {
+        "category": "cleanup",
+        "line": 229,
+        "path": "rust/crates/llm/llm/src/chat_completions/tests.rs",
+        "snippet": "cancel.cancel();"
+      },
+      {
+        "category": "caches_collections",
+        "line": 15,
+        "path": "rust/crates/core/agent-loop/src/assistant_stream.rs",
+        "snippet": "indexes: HashMap<u64, usize>,"
+      },
+      {
+        "category": "cleanup",
+        "line": 105,
+        "path": "rust/crates/core/agent-loop/src/driver.rs",
+        "snippet": ".dispose()"
+      },
+      {
+        "category": "watchers",
+        "line": 76,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "let (done, completion) = watch::channel(false);"
+      },
+      {
+        "category": "cleanup",
+        "line": 120,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "pub fn cancel(&self, cause: CancelCause) -> bool {"
+      },
+      {
+        "category": "cleanup",
+        "line": 125,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": ".is_some_and(|active| active.cancel.cancel(cause))"
+      },
+      {
+        "category": "cleanup",
+        "line": 142,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "pub async fn dispose(&self) {"
+      },
+      {
+        "category": "cleanup",
+        "line": 147,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "active.cancel.cancel(CancelCause::Disposed);"
+      },
+      {
+        "category": "cleanup",
+        "line": 155,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "impl Drop for AgentLoop {"
+      },
+      {
+        "category": "cleanup",
+        "line": 157,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "self.cancel(CancelCause::Disposed);"
+      },
+      {
+        "category": "cleanup",
+        "line": 184,
+        "path": "rust/crates/core/agent-loop/src/lifecycle.rs",
+        "snippet": "impl Drop for Reservation {"
+      },
+      {
+        "category": "caches_collections",
+        "line": 234,
+        "path": "rust/crates/core/agent-loop/src/contracts.rs",
+        "snippet": "pub cache_read_tokens: Option<u64>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 236,
+        "path": "rust/crates/core/agent-loop/src/contracts.rs",
+        "snippet": "pub cache_write_tokens: Option<u64>,"
+      },
+      {
+        "category": "cleanup",
+        "line": 502,
+        "path": "rust/crates/core/agent-loop/src/contracts.rs",
+        "snippet": "async fn dispose(self: Box<Self>) -> Result<(), Failure>;"
+      },
+      {
+        "category": "watchers",
+        "line": 23,
+        "path": "rust/crates/core/agent/src/cancellation.rs",
+        "snippet": "let (source, signal) = watch::channel(None);"
+      },
+      {
+        "category": "cleanup",
+        "line": 28,
+        "path": "rust/crates/core/agent/src/cancellation.rs",
+        "snippet": "pub fn cancel(&self, cause: CancelCause) -> bool {"
+      },
+      {
+        "category": "timers",
+        "line": 56,
+        "path": "rust/crates/host/src/shutdown.rs",
+        "snippet": "() = tokio::time::sleep(timeout) => {"
+      },
+      {
+        "category": "timers",
+        "line": 76,
+        "path": "rust/crates/host/src/shutdown.rs",
+        "snippet": "tokio::time::sleep(Duration::from_secs(1)).await;"
+      },
+      {
+        "category": "caches_collections",
+        "line": 148,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "pending: HashMap<RequestId, oneshot::Sender<Result<HostEvent, HostFailure>>>,"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 189,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let mut command = tokio::process::Command::new(&launch.program);"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 196,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": ".kill_on_drop(true);"
+      },
+      {
+        "category": "streams_queues",
+        "line": 211,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let (outbound, mut frames) = mpsc::unbounded_channel::<Vec<u8>>();"
+      },
+      {
+        "category": "streams_queues",
+        "line": 212,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let (signals, mut kills) = mpsc::unbounded_channel();"
+      },
+      {
+        "category": "watchers",
+        "line": 220,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "ready: watch::channel(None).0,"
+      },
+      {
+        "category": "watchers",
+        "line": 221,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "platform_session: watch::channel(None).0,"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 226,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "tokio::spawn(async move {"
+      },
+      {
+        "category": "watchers",
+        "line": 233,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let (exit_tx, exit) = watch::channel(None);"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 235,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let reader = tokio::spawn(read_events(Arc::downgrade(&shared), BufReader::new(read)));"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 236,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let collector = stderr.map(|stderr| tokio::spawn(collect_stderr(shared.clone(), stderr)));"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 238,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "tokio::spawn(async move {"
+      },
+      {
+        "category": "listeners",
+        "line": 268,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let mut ready = self.shared.ready.subscribe();"
+      },
+      {
+        "category": "listeners",
+        "line": 277,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "self.shared.platform_session.subscribe()"
+      },
+      {
+        "category": "watchers",
+        "line": 724,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "let (cancel, cancelled) = watch::channel(false);"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 871,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "tokio::spawn(async move {"
+      },
+      {
+        "category": "caches_collections",
+        "line": 898,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "process: tokio::sync::OnceCell<HostProcess>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 907,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "process: tokio::sync::OnceCell::new(),"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 1058,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "tokio::spawn(async move {"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 1070,
+        "path": "rust/crates/host/src/supervisor.rs",
+        "snippet": "tokio::spawn(async move { controller.stop().await })"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 583,
+        "path": "rust/crates/host/src/control.rs",
+        "snippet": "let writer = tokio::spawn(async move {"
+      },
+      {
+        "category": "cleanup",
+        "line": 55,
+        "path": "rust/crates/host/src/lib.rs",
+        "snippet": "impl Drop for BoundHost<'_> {"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 173,
+        "path": "rust/crates/host/src/lib.rs",
+        "snippet": "let host = tokio::spawn(serve_until("
+      },
+      {
+        "category": "watchers",
+        "line": 50,
+        "path": "rust/crates/host/src/lifecycle.rs",
+        "snippet": "phase: watch::channel(Phase::Starting).0,"
+      },
+      {
+        "category": "listeners",
+        "line": 61,
+        "path": "rust/crates/host/src/lifecycle.rs",
+        "snippet": "self.phase.subscribe()"
+      },
+      {
+        "category": "listeners",
+        "line": 70,
+        "path": "rust/crates/host/src/lifecycle.rs",
+        "snippet": "wait_ready(self.subscribe()).await"
+      },
+      {
+        "category": "listeners",
+        "line": 153,
+        "path": "rust/crates/host/src/lifecycle.rs",
+        "snippet": "let waiter = wait_ready(cancelled.subscribe());"
+      },
+      {
+        "category": "caches_collections",
+        "line": 80,
+        "path": "rust/crates/host/src/rpc.rs",
+        "snippet": "endpoints: HashMap<String, Arc<dyn RemoteEndpoint>>,"
+      },
+      {
+        "category": "listeners",
+        "line": 222,
+        "path": "rust/crates/host/src/rpc.rs",
+        "snippet": "let host = state.lifecycle.subscribe();"
+      },
+      {
+        "category": "watchers",
+        "line": 229,
+        "path": "rust/crates/host/src/rpc.rs",
+        "snippet": "let (_request_lifetime, request) = watch::channel(());"
+      },
+      {
+        "category": "streams_queues",
+        "line": 36,
+        "path": "rust/crates/ui-prelude/src/composer.rs",
+        "snippet": "undo: VecDeque<Snapshot>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 166,
+        "path": "rust/crates/ui-prelude/src/navigation.rs",
+        "snippet": "handles: HashMap<NavigationId, FocusHandle>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 132,
+        "path": "rust/crates/ui-prelude/src/assets.rs",
+        "snippet": "pub type IconReplacements = HashMap<String, String>;"
+      },
+      {
+        "category": "caches_collections",
+        "line": 74,
+        "path": "rust/crates/ui-prelude/src/locale.rs",
+        "snippet": "table: HashMap<(&'static str, &'static str, &'static str), &'static str>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 18,
+        "path": "rust/crates/shell/shell/src/execution.rs",
+        "snippet": "pub env: BTreeMap<OsString, OsString>,"
+      },
+      {
+        "category": "caches_collections",
+        "line": 36,
+        "path": "rust/crates/shell/shell/src/execution.rs",
+        "snippet": "pub env: BTreeMap<OsString, Option<OsString>>,"
+      },
+      {
+        "category": "listeners",
+        "line": 35,
+        "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+        "snippet": "let mut changes = self.0.subscribe();"
+      },
+      {
+        "category": "streams_queues",
+        "line": 74,
+        "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+        "snippet": "bytes: VecDeque<u8>,"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 30,
+        "path": "rust/crates/subprocess/subprocess-local/src/local.rs",
+        "snippet": "let mut command = Command::new(&spec.program);"
+      },
+      {
+        "category": "streams_queues",
+        "line": 54,
+        "path": "rust/crates/subprocess/subprocess-local/src/local.rs",
+        "snippet": "let (events, listen) = broadcast::channel(EVENT_CAPACITY);"
+      },
+      {
+        "category": "timers",
+        "line": 144,
+        "path": "rust/crates/subprocess/subprocess-local/src/local.rs",
+        "snippet": "Some(time) => tokio::time::sleep_until(time.into()).await,"
+      },
+      {
+        "category": "watchers",
+        "line": 258,
+        "path": "rust/crates/cordis/src/lib.rs",
+        "snippet": "let (cancel, cancellation) = watch::channel(false);"
+      },
+      {
+        "category": "listeners",
+        "line": 23,
+        "path": "rust/crates/cordis/src/waterfall.rs",
+        "snippet": "listeners: Listeners<Input, Output>,"
+      },
+      {
+        "category": "listeners",
+        "line": 75,
+        "path": "rust/crates/cordis/src/waterfall.rs",
+        "snippet": "listeners: Arc::new(Mutex::new(Vec::new())),"
+      },
+      {
+        "category": "listeners",
+        "line": 81,
+        "path": "rust/crates/cordis/src/waterfall.rs",
+        "snippet": "listeners: &'a [Listener<Input, Output>],"
+      },
+      {
+        "category": "listeners",
+        "line": 279,
+        "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+        "snippet": "listeners: Arc<Mutex<Vec<Listener>>>,"
+      },
+      {
+        "category": "listeners",
+        "line": 307,
+        "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+        "snippet": "listeners: Arc::new(Mutex::new(Vec::new())),"
+      },
+      {
+        "category": "watchers",
+        "line": 175,
+        "path": "rust/crates/api/session-controller/src/units/u003/service.rs",
+        "snippet": "let (sender, _) = watch::channel(None);"
+      },
+      {
+        "category": "streams_queues",
+        "line": 47,
+        "path": "rust/crates/api/session-controller/src/units/u002/control.rs",
+        "snippet": "let (sender, receiver) = mpsc::unbounded_channel();"
+      },
+      {
+        "category": "streams_queues",
+        "line": 78,
+        "path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "snippet": "inputs: VecDeque<Box<dyn Any + Send>>,"
+      },
+      {
+        "category": "streams_queues",
+        "line": 79,
+        "path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "snippet": "transform_ids: VecDeque<usize>,"
+      },
+      {
+        "category": "streams_queues",
+        "line": 80,
+        "path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+        "snippet": "outputs: VecDeque<T>,"
+      },
+      {
+        "category": "streams_queues",
+        "line": 220,
+        "path": "rust/crates/api/session-controller/src/units/u002/transport.rs",
+        "snippet": "Box::pin(stream::unfold("
+      },
+      {
+        "category": "streams_queues",
+        "line": 243,
+        "path": "rust/crates/api/session-controller/src/units/u002/history_controller.rs",
+        "snippet": "let events = stream::unfold("
+      },
+      {
+        "category": "streams_queues",
+        "line": 277,
+        "path": "rust/crates/api/session-controller/src/units/u002/history_controller.rs",
+        "snippet": "let frames = stream::unfold(listener, |listener| async move {"
+      },
+      {
+        "category": "watchers",
+        "line": 172,
+        "path": "rust/crates/api/gateway/src/units/u001/host_events.rs",
+        "snippet": "watcher_stop: CancelToken,"
+      },
+      {
+        "category": "watchers",
+        "line": 639,
+        "path": "rust/crates/api/gateway/src/units/u001/host_events.rs",
+        "snippet": "let watcher_stop = CancelToken::new();"
+      },
+      {
+        "category": "timers",
+        "line": 274,
+        "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs",
+        "snippet": "let elapsed = tokio::time::sleep(heartbeat_interval);"
+      }
+    ],
+    "typescript": [
+      {
+        "category": "caches_collections",
+        "line": 109,
+        "path": "packages/settings/settings/src/redact.ts",
+        "snippet": "const positions = new Map<string, RedactedSecret>()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 225,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "private revisions = new Map<string, { raw: string | undefined; revision: number; ns: SettingsNamespace; autoGenerate: boolean }>()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 228,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "private readonly presentations = new Map<Fiber, { auto?: boolean }>()"
+      },
+      {
+        "category": "cleanup",
+        "line": 233,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "ctx.effect(() => () => { this.closed = true })"
+      },
+      {
+        "category": "listeners",
+        "line": 234,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "ctx.on('app-boot/config-reload', () => { this.invalidate() })"
+      },
+      {
+        "category": "caches_collections",
+        "line": 303,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "const active = new Set<string>()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 395,
+        "path": "packages/settings/settings/src/index.ts",
+        "snippet": "throw new SettingsConflictError(ns as SettingsNamespace, expected, descriptor.revision)"
+      },
+      {
+        "category": "cleanup",
+        "line": 149,
+        "path": "packages/experimental/webhook/src/session.ts",
+        "snippet": "await handle.dispose()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 68,
+        "path": "packages/experimental/webhook/src/index.ts",
+        "snippet": "private readonly rules = new Map<WebhookRuleId, RuleRegistration>()"
+      },
+      {
+        "category": "cleanup",
+        "line": 75,
+        "path": "packages/experimental/webhook/src/index.ts",
+        "snippet": "ctx.effect(() => async () => {"
+      },
+      {
+        "category": "cleanup",
+        "line": 105,
+        "path": "packages/experimental/webhook/src/index.ts",
+        "snippet": "const disposeEffect = this.ctx.effect(() => {"
+      },
+      {
+        "category": "caches_collections",
+        "line": 112,
+        "path": "packages/experimental/webhook/src/index.ts",
+        "snippet": "active: new Set(),"
+      },
+      {
+        "category": "caches_collections",
+        "line": 56,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "const pending = new Set<Promise<unknown>>()"
+      },
+      {
+        "category": "listeners",
+        "line": 59,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "ctx.on('internal/plugin', (fiber) => {"
+      },
+      {
+        "category": "cleanup",
+        "line": 63,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "const dispose = ctx.effect(function* () {"
+      },
+      {
+        "category": "streams_queues",
+        "line": 64,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "yield ctx.computerUse.register(brandString<ComputerUseProviderName>('cua-driver-native'))"
+      },
+      {
+        "category": "streams_queues",
+        "line": 65,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "yield async () => {"
+      },
+      {
+        "category": "streams_queues",
+        "line": 80,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "yield child.dispose"
+      },
+      {
+        "category": "cleanup",
+        "line": 86,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "await dispose()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 99,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "const names = new Set<string>()"
+      },
+      {
+        "category": "listeners",
+        "line": 130,
+        "path": "packages/experimental/computer-use-cua-driver-native/src/index.ts",
+        "snippet": "inner.on('tools/execute', async (exec, next) => {"
+      },
+      {
+        "category": "cleanup",
+        "line": 59,
+        "path": "packages/experimental/webhook-github/src/index.ts",
+        "snippet": "ctx.effect("
+      },
+      {
+        "category": "cleanup",
+        "line": 75,
+        "path": "packages/experimental/webworker-runtime/src/worker-host.ts",
+        "snippet": "fiber: { dispose(): Promise<void> }"
+      },
+      {
+        "category": "cleanup",
+        "line": 294,
+        "path": "packages/experimental/webworker-runtime/src/worker-host.ts",
+        "snippet": "await context?.fiber.dispose()"
+      },
+      {
+        "category": "listeners",
+        "line": 484,
+        "path": "packages/experimental/webworker-runtime/src/worker-host.ts",
+        "snippet": "scope.addEventListener('message', (event: MessageEvent) => { host.handleMessage(event.data) })"
+      },
+      {
+        "category": "caches_collections",
+        "line": 69,
+        "path": "packages/experimental/webworker-runtime/src/fixture-manifest.ts",
+        "snippet": "const ids = new Set<string>()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 81,
+        "path": "packages/experimental/webworker-runtime/src/image-manifest.ts",
+        "snippet": "const archiveNames = new Set<string>()"
+      },
+      {
+        "category": "caches_collections",
+        "line": 82,
+        "path": "packages/experimental/webworker-runtime/src/image-manifest.ts",
+        "snippet": "const filePaths = new Set<string>()"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 60,
+        "path": "packages/experimental/webworker-runtime/src/module-proxies.ts",
+        "snippet": "'node:child_process': './node/builtin_modules/implemented/child_process.ts',"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 80,
+        "path": "packages/experimental/webworker-runtime/src/module-proxies.ts",
+        "snippet": "'execa': './node/external_packages/execa.ts',"
+      },
+      {
+        "category": "listeners",
+        "line": 37,
+        "path": "packages/experimental/webworker-runtime/src/worker.ts",
+        "snippet": "self.addEventListener('message', (event: MessageEvent) => {"
+      },
+      {
+        "category": "streams_queues",
+        "line": 102,
+        "path": "packages/experimental/webworker-runtime/src/transport/tunnel.ts",
+        "snippet": "uplink: AsyncIterable<unknown>,"
+      },
+      {
+        "category": "streams_queues",
+        "line": 104,
+        "path": "packages/experimental/webworker-runtime/src/transport/tunnel.ts",
+        "snippet": ") => Promise<AsyncIterable<unknown>>"
+      },
+      {
+        "category": "streams_queues",
+        "line": 182,
+        "path": "packages/experimental/webworker-runtime/src/transport/tunnel.ts",
+        "snippet": "class TunnelUplink implements AsyncIterable<unknown>, AsyncIterator<unknown> {"
+      },
+      {
+        "category": "streams_queues",
+        "line": 73,
+        "path": "packages/experimental/webworker-runtime/src/transport/synthetic-http.ts",
+        "snippet": "if (chunk.byteLength > 0) yield chunk"
+      },
+      {
+        "category": "streams_queues",
+        "line": 83,
+        "path": "packages/experimental/webworker-runtime/src/transport/synthetic-http.ts",
+        "snippet": "if (chunk.byteLength > 0) yield chunk"
+      },
+      {
+        "category": "streams_queues",
+        "line": 88,
+        "path": "packages/experimental/webworker-runtime/src/transport/synthetic-http.ts",
+        "snippet": "yield new Uint8Array(frame.body)"
+      },
+      {
+        "category": "timers",
+        "line": 129,
+        "path": "packages/experimental/webworker-runtime/src/shell/programs/builtins.ts",
+        "snippet": "const timer = setTimeout(() => {"
+      },
+      {
+        "category": "cleanup",
+        "line": 130,
+        "path": "packages/experimental/webworker-runtime/src/shell/programs/builtins.ts",
+        "snippet": "state.signal?.removeEventListener('abort', onAbort)"
+      },
+      {
+        "category": "cleanup",
+        "line": 134,
+        "path": "packages/experimental/webworker-runtime/src/shell/programs/builtins.ts",
+        "snippet": "clearTimeout(timer)"
+      },
+      {
+        "category": "listeners",
+        "line": 138,
+        "path": "packages/experimental/webworker-runtime/src/shell/programs/builtins.ts",
+        "snippet": "else state.signal?.addEventListener('abort', onAbort, { once: true })"
+      },
+      {
+        "category": "listeners",
+        "line": 19,
+        "path": "packages/experimental/webworker-runtime/src/shell/process/child.ts",
+        "snippet": "addEventListener(type: 'message', listener: (event: MessageEvent) => void): void"
+      },
+      {
+        "category": "listeners",
+        "line": 36,
+        "path": "packages/experimental/webworker-runtime/src/shell/process/child.ts",
+        "snippet": "scope.addEventListener('message', (event: MessageEvent) => {"
+      },
+      {
+        "category": "listeners",
+        "line": 110,
+        "path": "packages/experimental/webworker-runtime/src/shell/process/host.ts",
+        "snippet": "worker.addEventListener('message', (event: MessageEvent) => {"
+      },
+      {
+        "category": "listeners",
+        "line": 131,
+        "path": "packages/experimental/webworker-runtime/src/shell/process/host.ts",
+        "snippet": "worker.addEventListener('error', (event: ErrorEvent) => {"
+      },
+      {
+        "category": "listeners",
+        "line": 284,
+        "path": "packages/experimental/webworker-runtime/src/storage/types.ts",
+        "snippet": "subscribe(listener: VfsMutationListener): () => void"
+      },
+      {
+        "category": "listeners",
+        "line": 238,
+        "path": "packages/experimental/webworker-runtime/src/storage/memory.ts",
+        "snippet": "subscribe(listener: VfsMutationListener): () => void {"
+      },
+      {
+        "category": "streams_queues",
+        "line": 745,
+        "path": "packages/experimental/webworker-runtime/src/storage/memory.ts",
+        "snippet": "for (const name of names) yield direntOf(name)"
+      },
+      {
+        "category": "streams_queues",
+        "line": 382,
+        "path": "packages/experimental/webworker-runtime/src/compile/transform.ts",
+        "snippet": "* before suspending and restored when the call completes. `yield*` delegates,"
+      },
+      {
+        "category": "streams_queues",
+        "line": 394,
+        "path": "packages/experimental/webworker-runtime/src/compile/transform.ts",
+        "snippet": "if (argument === null) this.fail('yield* without an operand', node.start)"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 47,
+        "path": "packages/experimental/webworker-runtime/src/node/builtins.ts",
+        "snippet": "import * as nodeChildProcess from './builtin_modules/implemented/child_process.ts'"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 57,
+        "path": "packages/experimental/webworker-runtime/src/node/builtins.ts",
+        "snippet": "import * as execa from './external_packages/execa.ts'"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 73,
+        "path": "packages/experimental/webworker-runtime/src/node/builtins.ts",
+        "snippet": "child_process: () => nodeChildProcess,"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 109,
+        "path": "packages/experimental/webworker-runtime/src/node/builtins.ts",
+        "snippet": "'execa': () => execa,"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 3,
+        "path": "packages/experimental/webworker-runtime/src/node/process-table.ts",
+        "snippet": "* `node:child_process` shim keeps its own table: one entry per running"
+      },
+      {
+        "category": "cleanup",
+        "line": 59,
+        "path": "packages/experimental/webworker-runtime/src/node/globals/timers.ts",
+        "snippet": "const clearTimeoutRaw = globalThis.clearTimeout.bind(globalThis) as Clear"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 52,
+        "path": "packages/experimental/webworker-runtime/src/node/globals/process.ts",
+        "snippet": "* Signal one command started through the `node:child_process` shim. Signal"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 17,
+        "path": "packages/experimental/webworker-runtime/src/node/external_packages/replaced-externals.ts",
+        "snippet": "'execa',"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 5,
+        "path": "packages/experimental/webworker-runtime/src/node/external_packages/execa.ts",
+        "snippet": "export const execa = notImplementedFail('execa', 'execa')"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 4,
+        "path": "packages/experimental/webworker-runtime/src/node/external_packages/ripgrep.ts",
+        "snippet": "* succeeds, and the loud failure comes from the child_process stub when something"
+      },
+      {
+        "category": "tasks_processes",
+        "line": 23,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/module.ts",
+        "snippet": "'assert', 'assert/strict', 'async_hooks', 'buffer', 'child_process', 'crypto', 'events', 'fs', 'http', 'module',"
+      },
+      {
+        "category": "watchers",
+        "line": 195,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/fs-watch.ts",
+        "snippet": "export function watch("
+      },
+      {
+        "category": "timers",
+        "line": 235,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/fs-watch.ts",
+        "snippet": "this.timer = setTimeout(() => {"
+      },
+      {
+        "category": "watchers",
+        "line": 391,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/fs-watch.ts",
+        "snippet": "watcher = watch(path, options, (eventType, filename) => {"
+      },
+      {
+        "category": "timers",
+        "line": 28,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/timers/promises.ts",
+        "snippet": "const timer = globalThis.setTimeout(() => { resolve(value as T) }, delayMs)"
+      },
+      {
+        "category": "timers",
+        "line": 42,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/timers/promises.ts",
+        "snippet": "return setTimeout(0, value)"
+      },
+      {
+        "category": "timers",
+        "line": 48,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/timers/promises.ts",
+        "snippet": "await setTimeout(delayMs, undefined, options)"
+      },
+      {
+        "category": "timers",
+        "line": 50,
+        "path": "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/timers/promises.ts",
+        "snippet": "yield: async (): Promise<void> => { await setTimeout(0) },"
+      },
+      {
+        "category": "timers",
+        "line": 122,
+        "path": "packages/experimental/session-inspector/src/client/views/chat-node/reveal.ts",
+        "snippet": "quiet = window.setTimeout(finish, SCROLL_QUIET_MS)"
+      },
+      {
+        "category": "watchers",
+        "line": 266,
+        "path": "packages/experimental/client-ui-forge/src/states.ts",
+        "snippet": "this.polls.set(url, this.sources.watch(ref, (update) => {"
+      },
+      {
+        "category": "watchers",
+        "line": 134,
+        "path": "packages/experimental/client-ui-forge/src/panel.ts",
+        "snippet": "this.stopWatching = ctx.forgeSession.watch(session, (latest) => {"
+      },
+      {
+        "category": "watchers",
+        "line": 363,
+        "path": "packages/experimental/client-ui-forge/src/index.ts",
+        "snippet": "const stop = this.home.forge.watch(ref, (next) => {"
+      },
+      {
+        "category": "timers",
+        "line": 131,
+        "path": "packages/experimental/client-ui-forge/src/viewer-lists.ts",
+        "snippet": "const timer = setTimeout(resolve, this.delay(this.failures))"
+      },
+      {
+        "category": "timers",
+        "line": 157,
+        "path": "packages/experimental/client-ui-forge/src/client/source.ts",
+        "snippet": "hiding ??= setTimeout(() => {"
+      },
+      {
+        "category": "timers",
+        "line": 121,
+        "path": "packages/experimental/client-ui-forge/src/client/highlight-context.ts",
+        "snippet": "const handle = setTimeout(work, 16)"
+      },
+      {
+        "category": "timers",
+        "line": 122,
+        "path": "packages/experimental/terminal-panel/src/session.ts",
+        "snippet": "const timer = setTimeout(end, Math.max(0, delayMs))"
+      },
+      {
+        "category": "timers",
+        "line": 56,
+        "path": "packages/experimental/inspector/src/host/bridge/lifecycle.ts",
+        "snippet": "timer = setTimeout(() => {"
+      },
+      {
+        "category": "watchers",
+        "line": 201,
+        "path": "packages/experimental/forge-session/src/index.ts",
+        "snippet": "watch(session: Session, listener: SessionChangeRequestsListener, options: ChangeRequestWatchOptions = {}): () => void {"
+      },
+      {
+        "category": "watchers",
+        "line": 215,
+        "path": "packages/experimental/forge-session/src/index.ts",
+        "snippet": "for (const unwatch of owned.forgeWatches.values()) unwatch()"
+      },
+      {
+        "category": "watchers",
+        "line": 218,
+        "path": "packages/experimental/forge-session/src/index.ts",
+        "snippet": "}, 'forgeSession.watch()')"
+      },
+      {
+        "category": "watchers",
+        "line": 375,
+        "path": "packages/experimental/forge-session/src/index.ts",
+        "snippet": "unwatch()"
+      },
+      {
+        "category": "watchers",
+        "line": 379,
+        "path": "packages/experimental/forge-session/src/index.ts",
+        "snippet": "if (!watch.forgeWatches.has(key)) watch.forgeWatches.set(key, this.home.forge.watch(ref, () => { this.notify(watch) }, watch.options))"
+      },
+      {
+        "category": "watchers",
+        "line": 79,
+        "path": "packages/experimental/claude-code-mods/src/surfaces.ts",
+        "snippet": "async *watch(sessionId: string, signal: AbortSignal): AsyncIterable<SurfaceSnapshot> {"
+      },
+      {
+        "category": "watchers",
+        "line": 496,
+        "path": "packages/experimental/claude-code-mods/src/index.ts",
+        "snippet": "return this.surfaces.watch(agent.session.id, signal)"
+      }
+    ]
+  },
+  "inventory": [
+    {
+      "category": "listeners",
+      "files": 35,
+      "matches": 81,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "timers",
+      "files": 4,
+      "matches": 5,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "tasks_processes",
+      "files": 25,
+      "matches": 65,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "streams_queues",
+      "files": 19,
+      "matches": 28,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "watchers",
+      "files": 10,
+      "matches": 24,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "caches_collections",
+      "files": 64,
+      "matches": 243,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "cleanup",
+      "files": 56,
+      "matches": 190,
+      "source_files_scanned": 1667,
+      "tree": "rust"
+    },
+    {
+      "category": "listeners",
+      "files": 525,
+      "matches": 1404,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "timers",
+      "files": 113,
+      "matches": 162,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "tasks_processes",
+      "files": 90,
+      "matches": 191,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "streams_queues",
+      "files": 203,
+      "matches": 746,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "watchers",
+      "files": 37,
+      "matches": 67,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "caches_collections",
+      "files": 1012,
+      "matches": 4999,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    },
+    {
+      "category": "cleanup",
+      "files": 653,
+      "matches": 1932,
+      "source_files_scanned": 2870,
+      "tree": "typescript"
+    }
+  ],
+  "roots": {
+    "rust": "/Users/devin/repos/deepseek-harness-gpui",
+    "typescript_oracle": "/Users/devin/repos/deepseek-harness"
+  },
+  "scan_type": "read-only lexical lifecycle/leak scan",
+  "scope_notes": {
+    "rust": "rust/crates/**/*.rs excluding tests directories",
+    "typescript": "packages/**/src/**/*.ts excluding tests directories"
+  }
+}

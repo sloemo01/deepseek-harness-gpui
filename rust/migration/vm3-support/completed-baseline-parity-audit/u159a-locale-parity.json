@@ -1,0 +1,71 @@
+{
+  "constants": {
+    "INSTALL_GIT_EXAMPLE": {
+      "equal": true,
+      "oracle": "https://github.com/author/dsh-plugin",
+      "rust": "https://github.com/author/dsh-plugin"
+    },
+    "INSTALL_PATH_EXAMPLE": {
+      "equal": true,
+      "oracle": "/Users/name/my-plugin",
+      "rust": "/Users/name/my-plugin"
+    }
+  },
+  "exact_locale_data_parity": true,
+  "key_count": 297,
+  "languages": {
+    "de": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "en": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "es": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "fr": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "ja": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "pt": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "ru": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    },
+    "zh": {
+      "exact_key_ordered_messages_equal": true,
+      "mismatch_indexes": [],
+      "oracle_count": 297,
+      "rust_count": 297
+    }
+  },
+  "oracle_path": "/Users/devin/repos/deepseek-harness/packages/client/ui-plugin-manager/src/client/locales.ts",
+  "rust_dictionaries_path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/client/ui-plugin-manager/src/units/u159a/dictionaries.rs",
+  "rust_key_order_matches_oracle_zh_order": true,
+  "rust_keys_path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/client/ui-plugin-manager/src/units/u159a/keys.rs",
+  "schema": "u159a-locale-parity-v1"
+}

@@ -1,0 +1,13 @@
+{
+  "lane": "llm-provider-stream-schema-matrix",
+  "status": "complete",
+  "summary": "Completed the machine-readable LLM provider/stream schema inventory in the owned directory. Produced schema-matrix.json with canonical Harness schema details, direct DeepSeek Messages wire schema, pi-ai/OpenAI-compatible and NVIDIA NIM behavior, current Rust target observations, evidence citations, and 6 critical findings; produced schema-matrix.csv as a flattened 24-row matrix. Added README.md documenting usage, exact source-path citations, verification distinctions, and migration implications. Added build_matrix.py and validate_matrix.py. Verification performed: python3 -m py_compile on both owned Python scripts, regeneration of JSON/CSV, and validate_matrix.py, which reported: ok: 24 matrix rows, 6 critical findings. No production source, manifest, migration ownership file, TypeScript oracle file, test, or implementation directory was edited; no Rust build or broad cargo check was run.",
+  "artifacts": [
+    "README.md",
+    "schema-matrix.json",
+    "schema-matrix.csv",
+    "build_matrix.py",
+    "validate_matrix.py"
+  ],
+  "critical_findings": "Direct official DeepSeek is an Anthropic-Messages-like DeepSeek wire path, not ordinary OpenAI Chat Completions; pi-ai DeepSeek and NVIDIA/NIM are separate OpenAI-completions routes. NVIDIA/NIM behavior is catalog/source verified only, with no live endpoint test. There is a credential env-var discrepancy: TypeScript NVIDIA provider data uses NVIDIA_API_KEY while the Rust seam/comments/tests use NVIDIA_NIM_API_KEY. The Rust target currently implements only a raw-JSON OpenAI Chat Completions subset and lacks canonical typed content/messages, direct Deep Messages serialization, files/images, tool-update projection, replay envelopes, full token accounting, and canonical terminal cancellation/error semantics. Rust cancellation yields Err(Cancelled) whereas the TypeScript oracle normalizes terminal aborted/error finish chunks. Rust has pre-publication transport retry while the TypeScript pi-ai adapter disables SDK retries because recovery is owned above the adapter. Relevant migration unit files inspected in the Rust target were still placeholders. Exact citations are embedded in schema-matrix.json and summarized in README.md."
+}

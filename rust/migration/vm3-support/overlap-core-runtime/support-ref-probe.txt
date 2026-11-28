@@ -1,0 +1,8 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui branch -a --list '*vm2-core*' '*support-core-*'
+(no output)
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui ls-remote origin refs/heads/devin/vm2-core-session-persistence refs/heads/devin/vm2-core-agent-loop refs/heads/devin/vm2-core-orchestration refs/heads/devin/support-core-context-workspace refs/heads/devin/support-core-connectors-storage
+(no output)
+
+Both read-only ref probes produced no matching refs on 2026-11-28 in this VM.
+The ownership report says these support lanes commit locally in sparse rust-only worktrees for orchestrator integration.

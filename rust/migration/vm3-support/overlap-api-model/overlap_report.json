@@ -1,0 +1,4286 @@
+{
+  "base_ref": "523892642c4e59f0cf62cba89a390bd59cd19aed",
+  "behavioral_findings": [
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            3
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "Replace this placeholder"
+        },
+        {
+          "lines": [
+            3
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/mod.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub mod assembler"
+        }
+      ],
+      "finding": "The lane-api-model u085a Rust files are not reachable through the unit module: its mod.rs is still the generated placeholder. The support-llm-typert mod.rs declares and re-exports its implementation modules.",
+      "id": "lane-u085a-is-unwired"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "comparison": {
+            "base": {
+              "present": false
+            },
+            "lane_api_model": {
+              "lines": 188,
+              "present": true,
+              "sha256_12": "3c77016b0d3c"
+            },
+            "lane_equals_support": false,
+            "lane_public_symbols": [
+              {
+                "kind": "struct",
+                "line": 36,
+                "name": "BlockAssembler"
+              },
+              {
+                "kind": "fn",
+                "line": 45,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 47,
+                "name": "push"
+              },
+              {
+                "kind": "fn",
+                "line": 133,
+                "name": "blocks"
+              },
+              {
+                "kind": "fn",
+                "line": 138,
+                "name": "interrupted_blocks"
+              },
+              {
+                "kind": "fn",
+                "line": 154,
+                "name": "usage"
+              },
+              {
+                "kind": "fn",
+                "line": 156,
+                "name": "finish"
+              },
+              {
+                "kind": "fn",
+                "line": 160,
+                "name": "replay_state"
+              },
+              {
+                "kind": "fn",
+                "line": 164,
+                "name": "message"
+              }
+            ],
+            "support_llm_typert_visible": {
+              "lines": 236,
+              "present": true,
+              "sha256_12": "e9c3134a66f8"
+            },
+            "support_public_symbols": [
+              {
+                "kind": "struct",
+                "line": 33,
+                "name": "BlockAssembler"
+              },
+              {
+                "kind": "fn",
+                "line": 42,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 47,
+                "name": "push"
+              },
+              {
+                "kind": "fn",
+                "line": 184,
+                "name": "blocks"
+              },
+              {
+                "kind": "fn",
+                "line": 189,
+                "name": "try_blocks"
+              },
+              {
+                "kind": "fn",
+                "line": 194,
+                "name": "interrupted_blocks"
+              },
+              {
+                "kind": "fn",
+                "line": 216,
+                "name": "usage"
+              },
+              {
+                "kind": "fn",
+                "line": 219,
+                "name": "finish"
+              },
+              {
+                "kind": "fn",
+                "line": 222,
+                "name": "replay_state"
+              },
+              {
+                "kind": "fn",
+                "line": 227,
+                "name": "message"
+              }
+            ]
+          },
+          "path": "rust/crates/llm/llm/src/units/u085a/assembler.rs"
+        },
+        {
+          "comparison": {
+            "base": {
+              "present": false
+            },
+            "lane_api_model": {
+              "lines": 407,
+              "present": true,
+              "sha256_12": "e07f93445d69"
+            },
+            "lane_equals_support": false,
+            "lane_public_symbols": [
+              {
+                "kind": "struct",
+                "line": 14,
+                "name": "ImageAttachmentAccess"
+              },
+              {
+                "kind": "fn",
+                "line": 19,
+                "name": "resolve_image_attachment_access"
+              },
+              {
+                "kind": "fn",
+                "line": 64,
+                "name": "text_only_image_text"
+              },
+              {
+                "kind": "fn",
+                "line": 72,
+                "name": "request_image_handle_text"
+              },
+              {
+                "kind": "fn",
+                "line": 88,
+                "name": "offloaded_image_text"
+              },
+              {
+                "kind": "fn",
+                "line": 96,
+                "name": "content_has_image"
+              },
+              {
+                "kind": "fn",
+                "line": 100,
+                "name": "content_has_file"
+              },
+              {
+                "kind": "fn",
+                "line": 105,
+                "name": "file_handle_text"
+              },
+              {
+                "kind": "fn",
+                "line": 141,
+                "name": "project_files_to_text"
+              },
+              {
+                "kind": "fn",
+                "line": 178,
+                "name": "project_offloaded_images"
+              },
+              {
+                "kind": "fn",
+                "line": 209,
+                "name": "project_images_for_text_model"
+              },
+              {
+                "kind": "struct",
+                "line": 224,
+                "name": "ProjectedToolUpdates"
+              },
+              {
+                "kind": "fn",
+                "line": 303,
+                "name": "project_tool_updates"
+              }
+            ],
+            "support_llm_typert_visible": {
+              "lines": 540,
+              "present": true,
+              "sha256_12": "10a2115784e0"
+            },
+            "support_public_symbols": [
+              {
+                "kind": "fn",
+                "line": 55,
+                "name": "text_only_image_text"
+              },
+              {
+                "kind": "fn",
+                "line": 63,
+                "name": "request_image_handle_text"
+              },
+              {
+                "kind": "fn",
+                "line": 84,
+                "name": "offloaded_image_text"
+              },
+              {
+                "kind": "fn",
+                "line": 97,
+                "name": "content_has_image"
+              },
+              {
+                "kind": "fn",
+                "line": 100,
+                "name": "content_has_file"
+              },
+              {
+                "kind": "fn",
+                "line": 105,
+                "name": "file_handle_text"
+              },
+              {
+                "kind": "fn",
+                "line": 139,
+                "name": "project_files_to_text"
+              },
+              {
+                "kind": "fn",
+                "line": 165,
+                "name": "project_offloaded_images"
+              },
+              {
+                "kind": "fn",
+                "line": 195,
+                "name": "project_images_for_text_model"
+              },
+              {
+                "kind": "struct",
+                "line": 224,
+                "name": "ProjectedToolUpdates"
+              },
+              {
+                "kind": "fn",
+                "line": 314,
+                "name": "project_tool_updates"
+              },
+              {
+                "kind": "fn",
+                "line": 444,
+                "name": "unique_request_image_refs"
+              },
+              {
+                "kind": "fn",
+                "line": 495,
+                "name": "required_image_offload"
+              },
+              {
+                "kind": "fn",
+                "line": 518,
+                "name": "request_image_budget_failure"
+              }
+            ]
+          },
+          "path": "rust/crates/llm/llm/src/units/u085a/content.rs"
+        },
+        {
+          "comparison": {
+            "base": {
+              "present": false
+            },
+            "lane_api_model": {
+              "lines": 142,
+              "present": true,
+              "sha256_12": "a4a1939702f6"
+            },
+            "lane_equals_support": false,
+            "lane_public_symbols": [
+              {
+                "kind": "const",
+                "line": 5,
+                "name": "CONTEXT_WINDOW_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 6,
+                "name": "QUOTA_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 7,
+                "name": "ACCOUNT_QUOTA_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 8,
+                "name": "EMPTY_RESPONSE_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 9,
+                "name": "INVALID_CREDENTIAL_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 10,
+                "name": "IMAGE_OFFLOAD_REQUIRED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 12,
+                "name": "RETRY_CODE_CHOICES"
+              },
+              {
+                "kind": "const",
+                "line": 23,
+                "name": "DEFAULT_RETRYABLE_CODES"
+              },
+              {
+                "kind": "struct",
+                "line": 34,
+                "name": "LlmError"
+              },
+              {
+                "kind": "fn",
+                "line": 40,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 46,
+                "name": "from_failure"
+              },
+              {
+                "kind": "fn",
+                "line": 51,
+                "name": "with_status"
+              },
+              {
+                "kind": "fn",
+                "line": 59,
+                "name": "with_cause"
+              },
+              {
+                "kind": "enum",
+                "line": 66,
+                "name": "LlmErrorValidation"
+              },
+              {
+                "kind": "fn",
+                "line": 99,
+                "name": "is_context_window_exceeded_error"
+              },
+              {
+                "kind": "fn",
+                "line": 113,
+                "name": "is_quota_exceeded_error"
+              },
+              {
+                "kind": "fn",
+                "line": 125,
+                "name": "error_chain"
+              },
+              {
+                "kind": "fn",
+                "line": 136,
+                "name": "failure_is_retry_choice"
+              },
+              {
+                "kind": "fn",
+                "line": 140,
+                "name": "is_context_or_quota_code"
+              }
+            ],
+            "support_llm_typert_visible": {
+              "lines": 166,
+              "present": true,
+              "sha256_12": "3957c2ef130c"
+            },
+            "support_public_symbols": [
+              {
+                "kind": "const",
+                "line": 10,
+                "name": "EMPTY_RESPONSE_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 11,
+                "name": "CONTEXT_WINDOW_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 12,
+                "name": "QUOTA_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 13,
+                "name": "ACCOUNT_QUOTA_EXCEEDED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 14,
+                "name": "INVALID_CREDENTIAL_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 15,
+                "name": "IMAGE_OFFLOAD_REQUIRED_CODE"
+              },
+              {
+                "kind": "const",
+                "line": 17,
+                "name": "RETRY_CODE_CHOICES"
+              },
+              {
+                "kind": "struct",
+                "line": 30,
+                "name": "LlmError"
+              },
+              {
+                "kind": "fn",
+                "line": 36,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 52,
+                "name": "with_failure"
+              },
+              {
+                "kind": "fn",
+                "line": 85,
+                "name": "status"
+              },
+              {
+                "kind": "fn",
+                "line": 89,
+                "name": "provider_retry_after_ms"
+              },
+              {
+                "kind": "fn",
+                "line": 93,
+                "name": "request_id"
+              },
+              {
+                "kind": "fn",
+                "line": 112,
+                "name": "normalize_llm_failure"
+              },
+              {
+                "kind": "fn",
+                "line": 126,
+                "name": "is_context_window_exceeded_error"
+              },
+              {
+                "kind": "fn",
+                "line": 140,
+                "name": "is_quota_exceeded_error"
+              },
+              {
+                "kind": "fn",
+                "line": 154,
+                "name": "error_chain"
+              }
+            ]
+          },
+          "path": "rust/crates/llm/llm/src/units/u085a/error.rs"
+        },
+        {
+          "comparison": {
+            "base": {
+              "present": false
+            },
+            "lane_api_model": {
+              "lines": 208,
+              "present": true,
+              "sha256_12": "587412dd59bf"
+            },
+            "lane_equals_support": false,
+            "lane_public_symbols": [
+              {
+                "kind": "const",
+                "line": 9,
+                "name": "CONTEXT_SUMMARY_MAX_CHARS"
+              },
+              {
+                "kind": "fn",
+                "line": 14,
+                "name": "bound_context_summary"
+              },
+              {
+                "kind": "struct",
+                "line": 37,
+                "name": "AssistantProviderMetadata"
+              },
+              {
+                "kind": "struct",
+                "line": 48,
+                "name": "Message"
+              },
+              {
+                "kind": "enum",
+                "line": 61,
+                "name": "MessageRole"
+              },
+              {
+                "kind": "fn",
+                "line": 70,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 81,
+                "name": "system"
+              },
+              {
+                "kind": "fn",
+                "line": 90,
+                "name": "user"
+              },
+              {
+                "kind": "fn",
+                "line": 94,
+                "name": "developer"
+              },
+              {
+                "kind": "fn",
+                "line": 98,
+                "name": "assistant"
+              },
+              {
+                "kind": "fn",
+                "line": 104,
+                "name": "tool_result"
+              },
+              {
+                "kind": "fn",
+                "line": 117,
+                "name": "freeze"
+              },
+              {
+                "kind": "struct",
+                "line": 122,
+                "name": "RequestUserInput"
+              },
+              {
+                "kind": "enum",
+                "line": 129,
+                "name": "RequestUserRole"
+              },
+              {
+                "kind": "enum",
+                "line": 134,
+                "name": "RequestMessage"
+              },
+              {
+                "kind": "fn",
+                "line": 140,
+                "name": "role"
+              },
+              {
+                "kind": "fn",
+                "line": 147,
+                "name": "content"
+              },
+              {
+                "kind": "fn",
+                "line": 154,
+                "name": "durable"
+              },
+              {
+                "kind": "fn",
+                "line": 158,
+                "name": "with_content"
+              },
+              {
+                "kind": "fn",
+                "line": 171,
+                "name": "extract_text_content"
+              }
+            ],
+            "support_llm_typert_visible": {
+              "lines": 331,
+              "present": true,
+              "sha256_12": "fdfbc65f6b09"
+            },
+            "support_public_symbols": [
+              {
+                "kind": "const",
+                "line": 9,
+                "name": "CONTEXT_SUMMARY_MAX_CHARS"
+              },
+              {
+                "kind": "fn",
+                "line": 12,
+                "name": "bound_context_summary"
+              },
+              {
+                "kind": "struct",
+                "line": 27,
+                "name": "AssistantProviderMetadata"
+              },
+              {
+                "kind": "enum",
+                "line": 36,
+                "name": "MessageSource"
+              },
+              {
+                "kind": "fn",
+                "line": 65,
+                "name": "model"
+              },
+              {
+                "kind": "enum",
+                "line": 81,
+                "name": "Message"
+              },
+              {
+                "kind": "fn",
+                "line": 119,
+                "name": "id"
+              },
+              {
+                "kind": "fn",
+                "line": 129,
+                "name": "role"
+              },
+              {
+                "kind": "fn",
+                "line": 139,
+                "name": "content"
+              },
+              {
+                "kind": "fn",
+                "line": 149,
+                "name": "source"
+              },
+              {
+                "kind": "fn",
+                "line": 159,
+                "name": "with_content"
+              },
+              {
+                "kind": "struct",
+                "line": 200,
+                "name": "RequestUserInput"
+              },
+              {
+                "kind": "enum",
+                "line": 208,
+                "name": "RequestMessage"
+              },
+              {
+                "kind": "fn",
+                "line": 214,
+                "name": "role"
+              },
+              {
+                "kind": "fn",
+                "line": 220,
+                "name": "content"
+              },
+              {
+                "kind": "fn",
+                "line": 226,
+                "name": "id"
+              },
+              {
+                "kind": "fn",
+                "line": 232,
+                "name": "message"
+              },
+              {
+                "kind": "fn",
+                "line": 238,
+                "name": "with_content"
+              },
+              {
+                "kind": "fn",
+                "line": 253,
+                "name": "create_user_message"
+              },
+              {
+                "kind": "fn",
+                "line": 261,
+                "name": "create_developer_message"
+              },
+              {
+                "kind": "fn",
+                "line": 269,
+                "name": "create_assistant_message"
+              },
+              {
+                "kind": "fn",
+                "line": 282,
+                "name": "create_system_message"
+              },
+              {
+                "kind": "fn",
+                "line": 299,
+                "name": "create_tool_result_message"
+              },
+              {
+                "kind": "fn",
+                "line": 316,
+                "name": "extract_text_content"
+              }
+            ]
+          },
+          "path": "rust/crates/llm/llm/src/units/u085a/message.rs"
+        },
+        {
+          "comparison": {
+            "base": {
+              "present": false
+            },
+            "lane_api_model": {
+              "lines": 520,
+              "present": true,
+              "sha256_12": "6c3a174d22c2"
+            },
+            "lane_equals_support": false,
+            "lane_public_symbols": [
+              {
+                "kind": "fn",
+                "line": 14,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 24,
+                "name": "trusted"
+              },
+              {
+                "kind": "fn",
+                "line": 28,
+                "name": "as_str"
+              },
+              {
+                "kind": "enum",
+                "line": 38,
+                "name": "TypeValidationError"
+              },
+              {
+                "kind": "struct",
+                "line": 53,
+                "name": "LlmFailure"
+              },
+              {
+                "kind": "fn",
+                "line": 67,
+                "name": "new"
+              },
+              {
+                "kind": "fn",
+                "line": 78,
+                "name": "validate"
+              },
+              {
+                "kind": "enum",
+                "line": 97,
+                "name": "ContentBlock"
+              },
+              {
+                "kind": "fn",
+                "line": 109,
+                "name": "kind"
+              },
+              {
+                "kind": "fn",
+                "line": 122,
+                "name": "text"
+              },
+              {
+                "kind": "enum",
+                "line": 203,
+                "name": "FinishReason"
+              },
+              {
+                "kind": "fn",
+                "line": 213,
+                "name": "kind"
+              },
+              {
+                "kind": "struct",
+                "line": 262,
+                "name": "TokenUsage"
+              },
+              {
+                "kind": "struct",
+                "line": 277,
+                "name": "LlmImageRequestPrice"
+              },
+              {
+                "kind": "struct",
+                "line": 283,
+                "name": "LlmProviderInfo"
+              },
+              {
+                "kind": "type",
+                "line": 288,
+                "name": "ModelModality"
+              },
+              {
+                "kind": "struct",
+                "line": 292,
+                "name": "LlmConfigurableProvider"
+              },
+              {
+                "kind": "struct",
+                "line": 310,
+                "name": "LlmNativeAuth"
+              },
+              {
+                "kind": "struct",
+                "line": 317,
+                "name": "LlmModelDiscoveryRequest"
+              },
+              {
+                "kind": "struct",
+                "line": 330,
+                "name": "LlmDiscoveredModel"
+              },
+              {
+                "kind": "struct",
+                "line": 343,
+                "name": "LlmModelBadge"
+              },
+              {
+                "kind": "struct",
+                "line": 350,
+                "name": "LlmModelInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 364,
+                "name": "LlmModelContext"
+              },
+              {
+                "kind": "struct",
+                "line": 370,
+                "name": "LlmImageRequestBudget"
+              },
+              {
+                "kind": "enum",
+                "line": 384,
+                "name": "ImageBudgetRepresentation"
+              },
+              {
+                "kind": "struct",
+                "line": 387,
+                "name": "LlmReasoningEffortInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 396,
+                "name": "LlmModelReasoningInfo"
+              },
+              {
+                "kind": "enum",
+                "line": 403,
+                "name": "SystemPromptUpdate"
+              },
+              {
+                "kind": "enum",
+                "line": 406,
+                "name": "ToolUpdate"
+              },
+              {
+                "kind": "struct",
+                "line": 413,
+                "name": "LlmResolvedModelInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 429,
+                "name": "ReplayEnvelope"
+              },
+              {
+                "kind": "enum",
+                "line": 438,
+                "name": "StreamChunk"
+              },
+              {
+                "kind": "struct",
+                "line": 468,
+                "name": "ToolSchema"
+              },
+              {
+                "kind": "fn",
+                "line": 479,
+                "name": "immediate"
+              },
+              {
+                "kind": "fn",
+                "line": 484,
+                "name": "deferred"
+              },
+              {
+                "kind": "struct",
+                "line": 492,
+                "name": "ToolHistoryUpdate"
+              },
+              {
+                "kind": "struct",
+                "line": 499,
+                "name": "ToolHistory"
+              },
+              {
+                "kind": "struct",
+                "line": 507,
+                "name": "GenerateOptions"
+              }
+            ],
+            "support_llm_typert_visible": {
+              "lines": 519,
+              "present": true,
+              "sha256_12": "0334a0bee450"
+            },
+            "support_public_symbols": [
+              {
+                "kind": "type",
+                "line": 7,
+                "name": "MessageId"
+              },
+              {
+                "kind": "type",
+                "line": 9,
+                "name": "ToolCallId"
+              },
+              {
+                "kind": "type",
+                "line": 11,
+                "name": "ProviderRequestId"
+              },
+              {
+                "kind": "type",
+                "line": 13,
+                "name": "LlmAttemptId"
+              },
+              {
+                "kind": "type",
+                "line": 15,
+                "name": "ReasoningEffortId"
+              },
+              {
+                "kind": "struct",
+                "line": 20,
+                "name": "LlmFailure"
+              },
+              {
+                "kind": "fn",
+                "line": 34,
+                "name": "new"
+              },
+              {
+                "kind": "struct",
+                "line": 49,
+                "name": "ImageAttachmentRef"
+              },
+              {
+                "kind": "struct",
+                "line": 62,
+                "name": "FileAttachmentRef"
+              },
+              {
+                "kind": "struct",
+                "line": 73,
+                "name": "RequestImageAttachment"
+              },
+              {
+                "kind": "enum",
+                "line": 86,
+                "name": "ContentBlock"
+              },
+              {
+                "kind": "fn",
+                "line": 118,
+                "name": "block_type"
+              },
+              {
+                "kind": "fn",
+                "line": 130,
+                "name": "text"
+              },
+              {
+                "kind": "fn",
+                "line": 137,
+                "name": "is_image"
+              },
+              {
+                "kind": "fn",
+                "line": 140,
+                "name": "is_file"
+              },
+              {
+                "kind": "fn",
+                "line": 144,
+                "name": "as_image"
+              },
+              {
+                "kind": "fn",
+                "line": 154,
+                "name": "as_file"
+              },
+              {
+                "kind": "enum",
+                "line": 165,
+                "name": "FinishReason"
+              },
+              {
+                "kind": "fn",
+                "line": 185,
+                "name": "kind"
+              },
+              {
+                "kind": "struct",
+                "line": 199,
+                "name": "TokenUsage"
+              },
+              {
+                "kind": "fn",
+                "line": 213,
+                "name": "prompt_tokens"
+              },
+              {
+                "kind": "fn",
+                "line": 219,
+                "name": "accounted_total"
+              },
+              {
+                "kind": "struct",
+                "line": 227,
+                "name": "LlmImageRequestPrice"
+              },
+              {
+                "kind": "struct",
+                "line": 234,
+                "name": "LlmProviderInfo"
+              },
+              {
+                "kind": "enum",
+                "line": 242,
+                "name": "ModelModality"
+              },
+              {
+                "kind": "fn",
+                "line": 248,
+                "name": "as_str"
+              },
+              {
+                "kind": "struct",
+                "line": 258,
+                "name": "LlmNativeAuth"
+              },
+              {
+                "kind": "struct",
+                "line": 266,
+                "name": "LlmConfigurableProvider"
+              },
+              {
+                "kind": "struct",
+                "line": 286,
+                "name": "LlmModelDiscoveryRequest"
+              },
+              {
+                "kind": "struct",
+                "line": 300,
+                "name": "LlmDiscoveredModel"
+              },
+              {
+                "kind": "enum",
+                "line": 314,
+                "name": "LlmModelBadgeTone"
+              },
+              {
+                "kind": "enum",
+                "line": 324,
+                "name": "LocalizedText"
+              },
+              {
+                "kind": "struct",
+                "line": 330,
+                "name": "LlmModelBadge"
+              },
+              {
+                "kind": "struct",
+                "line": 338,
+                "name": "LlmModelInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 352,
+                "name": "LlmModelContext"
+              },
+              {
+                "kind": "struct",
+                "line": 359,
+                "name": "LlmImageRequestBudget"
+              },
+              {
+                "kind": "enum",
+                "line": 373,
+                "name": "ImageBudgetRepresentation"
+              },
+              {
+                "kind": "struct",
+                "line": 379,
+                "name": "LlmReasoningEffortInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 388,
+                "name": "LlmModelReasoningInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 396,
+                "name": "SystemPromptUpdateInHistory"
+              },
+              {
+                "kind": "enum",
+                "line": 400,
+                "name": "ToolUpdate"
+              },
+              {
+                "kind": "fn",
+                "line": 406,
+                "name": "as_str"
+              },
+              {
+                "kind": "struct",
+                "line": 417,
+                "name": "LlmResolvedModelInfo"
+              },
+              {
+                "kind": "struct",
+                "line": 441,
+                "name": "ReplayEnvelope"
+              },
+              {
+                "kind": "enum",
+                "line": 450,
+                "name": "StreamChunk"
+              },
+              {
+                "kind": "fn",
+                "line": 483,
+                "name": "chunk_type"
+              },
+              {
+                "kind": "struct",
+                "line": 499,
+                "name": "ToolSchema"
+              },
+              {
+                "kind": "struct",
+                "line": 509,
+                "name": "ToolHistory"
+              },
+              {
+                "kind": "struct",
+                "line": 516,
+                "name": "ToolHistoryUpdate"
+              }
+            ]
+          },
+          "path": "rust/crates/llm/llm/src/units/u085a/types.rs"
+        }
+      ],
+      "finding": "assembler.rs, content.rs, error.rs, message.rs, and types.rs exist as changed files in both visible branches; none is byte-identical.",
+      "id": "five-exact-u085a-paths-diverge"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            144
+          ],
+          "path": "packages/llm/llm/src/types.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export interface ContentBlockMap"
+        },
+        {
+          "lines": [
+            163
+          ],
+          "path": "packages/llm/llm/src/types.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export interface FinishReasonMap"
+        },
+        {
+          "lines": [
+            135
+          ],
+          "path": "packages/llm/llm/src/message.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export interface MessageSourceMap"
+        },
+        {
+          "lines": [
+            105
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/types.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "Unknown(Value)"
+        },
+        {
+          "lines": [
+            209
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/types.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "Other(Value)"
+        },
+        {
+          "lines": [
+            52
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub source: Value"
+        },
+        {
+          "lines": [
+            86
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/types.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub enum ContentBlock"
+        },
+        {
+          "lines": [
+            61
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "Other,"
+        }
+      ],
+      "finding": "The oracle declares merge-extensible content, finish, and message-source maps. Lane preserves unknown content/finish values and raw message-source JSON; support uses closed serde representations and its MessageSource::Other drops extension payload details.",
+      "id": "merge-extensible-vocabulary"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            154
+          ],
+          "path": "packages/llm/llm/src/message.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export function boundContextSummary"
+        },
+        {
+          "lines": [
+            14
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub fn bound_context_summary"
+        },
+        {
+          "lines": [
+            12
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn bound_context_summary"
+        }
+      ],
+      "finding": "The oracle bounds summaries with JavaScript length/slice semantics (UTF-16 code units). Lane explicitly ports UTF-16-aware bounding; support counts Unicode scalar values with chars().",
+      "id": "summary-length-semantics"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            133
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub fn blocks"
+        },
+        {
+          "lines": [
+            123,
+            185,
+            220
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "unwrap_or_default"
+        },
+        {
+          "lines": [
+            189
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn try_blocks"
+        }
+      ],
+      "finding": "Lane keeps BlockAssembler.blocks() fallible. Support exposes try_blocks() but its blocks() converts assembly failure to an empty vector, and support message() uses blocks(), so an unknown open block can become an empty assistant message instead of an error.",
+      "id": "assembler-error-visibility"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            141
+          ],
+          "path": "packages/llm/llm/src/error.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export function isContextWindowExceededError"
+        },
+        {
+          "lines": [
+            99
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/error.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub fn is_context_window_exceeded_error"
+        },
+        {
+          "lines": [
+            126
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/error.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn is_context_window_exceeded_error"
+        },
+        {
+          "lines": [
+            175
+          ],
+          "path": "packages/llm/llm/src/error.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export function errorChain"
+        }
+      ],
+      "finding": "Support uses regex patterns closely matching the oracle's context/quota classifiers; lane uses broader lowercase substring heuristics. Neither Rust file implements the oracle's full AggregateError/circular-cause errorChain behavior.",
+      "id": "provider-wording-classifiers"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            155
+          ],
+          "path": "packages/llm/llm/src/retry-policy.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export function resolveRetryPolicy"
+        },
+        {
+          "lines": [
+            7,
+            89,
+            90,
+            92,
+            93
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/retry.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "MAX_TIMER_DELAY_MS"
+        },
+        {
+          "lines": [
+            91
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/retry_policy.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn resolve_retry_policy"
+        }
+      ],
+      "finding": "Lane models the oracle's nested mode/backoff shape and enforces MAX_TIMER_DELAY_MS. Support uses a flattened RetryPolicyOptions shape and its resolver has no MAX_TIMER_DELAY_MS upper-bound check.",
+      "id": "retry-policy-shape-and-bound"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            15
+          ],
+          "path": "packages/llm/llm/src/call-config.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export interface LlmCallControls"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub struct LlmCallControls"
+        },
+        {
+          "lines": [
+            33
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub type ConfigureCall"
+        },
+        {
+          "lines": [
+            48
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub struct LlmCallConfig"
+        }
+      ],
+      "finding": "Lane has standalone LlmCallControls, ConfigureCall, adapter-default flags, equality helpers, and an agent-loop marker. Support has only LlmCallConfig plus equality embedded in runtime.rs and no ConfigureCall/control-selection surface.",
+      "id": "call-config-split"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            19
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub fn resolve_image_attachment_access"
+        },
+        {
+          "lines": [
+            77
+          ],
+          "path": "packages/llm/llm/src/request-images.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export function requiredImageOffload"
+        },
+        {
+          "lines": [
+            495
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn required_image_offload"
+        },
+        {
+          "lines": [
+            530
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "project_files_to_text(&options.messages, |_| None)"
+        }
+      ],
+      "finding": "Lane ports the attachment-store access bridge and uses attachment-crate references. Support omits that bridge but uniquely implements request-image budget helpers. Support runtime currently calls project_files_to_text with a resolver that always returns None.",
+      "id": "attachment-access-vs-image-budget"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            291
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "baseline.sort_by"
+        },
+        {
+          "lines": [
+            299
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "baseline = available.values"
+        },
+        {
+          "lines": [
+            345
+          ],
+          "path": "packages/llm/llm/src/content.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "baseline = [...available.values()]"
+        }
+      ],
+      "finding": "Both branches diverge from oracle Map insertion ordering after a tool-history reset: lane sorts baseline tools by name; support collects them from a Rust HashMap, whose iteration order is not insertion ordered.",
+      "id": "tool-history-ordering"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            337
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/assistant_stream.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub fn expand_assistant_stream"
+        },
+        {
+          "lines": [
+            336
+          ],
+          "path": "packages/llm/llm/src/index.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export class LlmRuntime"
+        },
+        {
+          "lines": [
+            133
+          ],
+          "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+          "ref": "origin/devin/support-llm-typert",
+          "symbol": "pub struct LlmAdapterRegistry"
+        }
+      ],
+      "finding": "Support uniquely includes runtime.rs and assistant_stream.rs. Lane has no corresponding files. However support runtime.rs is a partial adapter registry/preparation layer, not the oracle's full LlmRuntime service surface.",
+      "id": "support-broader-runtime-and-stream-coverage"
+    },
+    {
+      "class": "verified_fact",
+      "evidence": [
+        {
+          "lines": [
+            86
+          ],
+          "path": "rust/crates/sdk/client/src/units/u011b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub fn resolve_dsh_launch"
+        },
+        {
+          "lines": [
+            118
+          ],
+          "path": "rust/crates/sdk/client/src/units/u011b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "pub struct NotificationSubscription"
+        },
+        {
+          "lines": [
+            22
+          ],
+          "path": "packages/sdk/client/src/api.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export class DeepSeekHarness"
+        },
+        {
+          "lines": [
+            192
+          ],
+          "path": "packages/sdk/client/src/client.ts",
+          "ref": "typescript-oracle-worktree",
+          "symbol": "export class HarnessClient"
+        },
+        {
+          "lines": [
+            7
+          ],
+          "path": "rust/crates/sdk/client/src/units/u011b/README.md",
+          "ref": "origin/devin/lane-api-model",
+          "symbol": "remaining host-process seam"
+        }
+      ],
+      "finding": "Lane sdk/client u011b implements launch resolution and notification subscription primitives, but the oracle also contains DeepSeekHarness/HarnessSession and a full HarnessClient transport surface. The lane README itself says subprocess spawn/dispose and request-correlation integration remain.",
+      "id": "sdk-client-lane-partial"
+    }
+  ],
+  "completeness_assessment": {
+    "class": "inference_from_verified_evidence",
+    "sdk_client_u011b": "Cannot be decided from visible refs. Lane has the only visible implementation, but vm1-api-surface is the owner and its reported head/object is absent from this repository.",
+    "u085a": "support-llm-typert is the better merge base because it is wired and covers assistant streaming, adapter runtime scaffolding, provider crates, and Typert crates; lane-api-model nevertheless contains oracle-faithful vocabulary details that must be cherry-picked rather than discarded."
+  },
+  "generated_by": "validate_overlap.py",
+  "known_visibility_gaps": [
+    "origin/devin/vm1-api-surface is not present in the visible repository, and the reported vm1 head object is absent.",
+    "The ownership snapshot's support-llm-typert head f1af6506089df22a38506cd62a7eec43ea6aed23 is absent; analysis uses visible origin/devin/support-llm-typert instead."
+  ],
+  "merge_reconciliation_plan": [
+    "Use support-llm-typert as the integration base for all thirteen support-llm-typert scopes; lane-api-model did not change twelve of those scopes and its u085a modules are unwired.",
+    "Do not wholesale-copy lane u085a files. Reconcile symbol-level behavior into support files, prioritizing unknown/extension preservation, UTF-16 summary bounding, fallible assembly, branded cross-boundary IDs, nested retry-policy shape and timer bound, attachment access bridging, call-control configuration, and lane's tests.",
+    "Keep support-only assistant_stream.rs, runtime.rs, request-image budget helpers, provider adapter crates, and Typert crates as the starting implementation; then fill the oracle LlmRuntime service gaps rather than treating runtime.rs as complete.",
+    "Resolve retry implementation under the support file name retry_policy.rs; lane retry.rs and support retry_policy.rs are overlapping responsibilities with incompatible shapes.",
+    "Resolve call configuration in one place: either move lane call_config.rs concepts into support runtime-adjacent modules or expose runtime.rs types through a call_config module; do not keep duplicate divergent LlmCallConfig definitions.",
+    "Obtain the vm1-api-surface local commit before integrating sdk/client. Three-way compare its u011b files with lane-api-model's README.md and mod.rs. If vm1 has no fuller implementation, lane's visible partial implementation is the only available seed but remains incomplete relative to the TypeScript oracle.",
+    "Integrate non-overlapping vm1-api-surface scopes only from vm1-api-surface; lane-api-model contributes nothing there.",
+    "Have the orchestrator resolve Cargo.toml/Cargo.lock dependency deltas separately under the manifest ownership rules, especially llm/llm's lane dependency on dsh-attachment-attachment versus support dependencies on async-trait and regex."
+  ],
+  "oracle_repository": "/Users/devin/repos/deepseek-harness",
+  "ownership_snapshot": {
+    "api_model_branch": "devin/lane-api-model",
+    "api_model_files_in_reassigned_support_scopes_count": 9,
+    "api_model_head": "6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+    "api_model_overlap_files_reported": [
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/content.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/error.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/message.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/retry.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/types.rs",
+        "scope": "rust/crates/llm/llm/src/units/u085a",
+        "support_owner": "support-llm-typert"
+      },
+      {
+        "file": "rust/crates/sdk/client/src/units/u011b/README.md",
+        "scope": "rust/crates/sdk/client/src/units/u011b",
+        "support_owner": "vm1-api-surface"
+      },
+      {
+        "file": "rust/crates/sdk/client/src/units/u011b/mod.rs",
+        "scope": "rust/crates/sdk/client/src/units/u011b",
+        "support_owner": "vm1-api-surface"
+      }
+    ]
+  },
+  "purpose": "overlap reconciliation support for original lane api-model; read-only validation, no compilation",
+  "refs": {
+    "base": {
+      "exists": true,
+      "ref": "523892642c4e59f0cf62cba89a390bd59cd19aed",
+      "resolved_object": "523892642c4e59f0cf62cba89a390bd59cd19aed"
+    },
+    "lane_api_model": {
+      "exists": true,
+      "ref": "origin/devin/lane-api-model",
+      "resolved_object": "6a3eb7fa64eb0faaebaef6a136174c38ae1a6936"
+    },
+    "support_llm_typert_visible": {
+      "exists": true,
+      "ref": "origin/devin/support-llm-typert",
+      "resolved_object": "23016aadc765f3f46acc17003e00cef72dd09e2a"
+    }
+  },
+  "reported_objects": {
+    "support_llm_typert_reported_head": {
+      "exists_in_visible_repository": false,
+      "object": "f1af6506089df22a38506cd62a7eec43ea6aed23"
+    },
+    "vm1_api_surface_reported_head": {
+      "exists_in_visible_repository": false,
+      "object": "07e43aaa54b5ec803acc8f1c6e67d2ef8906c415"
+    }
+  },
+  "repository": "/Users/devin/repos/deepseek-harness-gpui",
+  "scope_matrix": [
+    {
+      "crate": "dsh-account-deepseek-account",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1575,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/account/deepseek-account",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/account/deepseek-account/src/units/u010a",
+      "unit_id": "u010a"
+    },
+    {
+      "crate": "dsh-acp-acp",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1786,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/acp/acp",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/acp/acp/src/units/u006a",
+      "unit_id": "u006a"
+    },
+    {
+      "crate": "dsh-api-job-controller",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1004,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/api/job-controller",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/api/job-controller/src/units/u008a",
+      "unit_id": "u008a"
+    },
+    {
+      "crate": "dsh-api-remote-access",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1080,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/api/remote-access",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/api/remote-access/src/units/u009a",
+      "unit_id": "u009a"
+    },
+    {
+      "crate": "dsh-api-workspace-controller",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1970,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/api/workspace-controller",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/api/workspace-controller/src/units/u005a",
+      "unit_id": "u005a"
+    },
+    {
+      "crate": "dsh-api-workspace-files",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1657,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/api/workspace-files",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/api/workspace-files/src/units/u008b",
+      "unit_id": "u008b"
+    },
+    {
+      "crate": "dsh-attachment-attachment-local",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1622,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/attachment/attachment-local",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/attachment/attachment-local/src/units/u009b",
+      "unit_id": "u009b"
+    },
+    {
+      "crate": "dsh-host-open-in-app",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1682,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/host/open-in-app",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/host/open-in-app/src/units/u007b",
+      "unit_id": "u007b"
+    },
+    {
+      "crate": "dsh-host-webserver",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 991,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/host/webserver",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/host/webserver/src/units/u007c",
+      "unit_id": "u007c"
+    },
+    {
+      "crate": "dsh-llm-deepseek-llm-api-extensions",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "support_llm_typert_visible": {
+            "lines": 292,
+            "present": true,
+            "sha256_12": "b3523ded2ff4"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 203,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/deepseek-llm-api-extensions",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/deepseek-llm-api-extensions/src/units/u089a",
+      "unit_id": "u089a"
+    },
+    {
+      "crate": "dsh-llm-llm",
+      "exact_file_intersection": [
+        "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+        "rust/crates/llm/llm/src/units/u085a/content.rs",
+        "rust/crates/llm/llm/src/units/u085a/error.rs",
+        "rust/crates/llm/llm/src/units/u085a/message.rs",
+        "rust/crates/llm/llm/src/units/u085a/types.rs"
+      ],
+      "file_details": {
+        "rust/crates/llm/llm/src/units/u085a/assembler.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 188,
+            "present": true,
+            "sha256_12": "3c77016b0d3c"
+          },
+          "support_llm_typert_visible": {
+            "lines": 236,
+            "present": true,
+            "sha256_12": "e9c3134a66f8"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/assistant_stream.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "present": false
+          },
+          "support_llm_typert_visible": {
+            "lines": 615,
+            "present": true,
+            "sha256_12": "43fb32de502c"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/call_config.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 75,
+            "present": true,
+            "sha256_12": "d563c658d3c6"
+          },
+          "support_llm_typert_visible": {
+            "present": false
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/content.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 407,
+            "present": true,
+            "sha256_12": "e07f93445d69"
+          },
+          "support_llm_typert_visible": {
+            "lines": 540,
+            "present": true,
+            "sha256_12": "10a2115784e0"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/error.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 142,
+            "present": true,
+            "sha256_12": "a4a1939702f6"
+          },
+          "support_llm_typert_visible": {
+            "lines": 166,
+            "present": true,
+            "sha256_12": "3957c2ef130c"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/message.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 208,
+            "present": true,
+            "sha256_12": "587412dd59bf"
+          },
+          "support_llm_typert_visible": {
+            "lines": 331,
+            "present": true,
+            "sha256_12": "fdfbc65f6b09"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "4f484be4dbe3"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "4f484be4dbe3"
+          },
+          "support_llm_typert_visible": {
+            "lines": 19,
+            "present": true,
+            "sha256_12": "06fb5dcfd9e6"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/retry.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 160,
+            "present": true,
+            "sha256_12": "6bad3cf38ec3"
+          },
+          "support_llm_typert_visible": {
+            "present": false
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/retry_policy.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "present": false
+          },
+          "support_llm_typert_visible": {
+            "lines": 169,
+            "present": true,
+            "sha256_12": "541fe5bf1393"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/runtime.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "present": false
+          },
+          "support_llm_typert_visible": {
+            "lines": 549,
+            "present": true,
+            "sha256_12": "8024cdf47e49"
+          }
+        },
+        "rust/crates/llm/llm/src/units/u085a/types.rs": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 520,
+            "present": true,
+            "sha256_12": "6c3a174d22c2"
+          },
+          "support_llm_typert_visible": {
+            "lines": 519,
+            "present": true,
+            "sha256_12": "0334a0bee450"
+          }
+        }
+      },
+      "lane_changed_files": [
+        "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+        "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+        "rust/crates/llm/llm/src/units/u085a/content.rs",
+        "rust/crates/llm/llm/src/units/u085a/error.rs",
+        "rust/crates/llm/llm/src/units/u085a/message.rs",
+        "rust/crates/llm/llm/src/units/u085a/retry.rs",
+        "rust/crates/llm/llm/src/units/u085a/types.rs"
+      ],
+      "lane_only_changed_files": [
+        "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+        "rust/crates/llm/llm/src/units/u085a/retry.rs"
+      ],
+      "oracle_loc": 4256,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+        "rust/crates/llm/llm/src/units/u085a/assistant_stream.rs",
+        "rust/crates/llm/llm/src/units/u085a/content.rs",
+        "rust/crates/llm/llm/src/units/u085a/error.rs",
+        "rust/crates/llm/llm/src/units/u085a/message.rs",
+        "rust/crates/llm/llm/src/units/u085a/mod.rs",
+        "rust/crates/llm/llm/src/units/u085a/retry_policy.rs",
+        "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+        "rust/crates/llm/llm/src/units/u085a/types.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm/src/units/u085a/assistant_stream.rs",
+        "rust/crates/llm/llm/src/units/u085a/mod.rs",
+        "rust/crates/llm/llm/src/units/u085a/retry_policy.rs",
+        "rust/crates/llm/llm/src/units/u085a/runtime.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm/src/units/u085a",
+      "unit_id": "u085a"
+    },
+    {
+      "crate": "dsh-llm-llm-deepseek",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "83a7a628dc52"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "83a7a628dc52"
+          },
+          "support_llm_typert_visible": {
+            "lines": 743,
+            "present": true,
+            "sha256_12": "121411034736"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 3896,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm-deepseek",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm-deepseek/src/units/u087a",
+      "unit_id": "u087a"
+    },
+    {
+      "crate": "dsh-llm-llm-deepseek-account",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/llm-deepseek-account/src/units/u090a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "3b43f97ea7bb"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "3b43f97ea7bb"
+          },
+          "support_llm_typert_visible": {
+            "lines": 212,
+            "present": true,
+            "sha256_12": "3258e6a289e9"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 272,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm-deepseek-account",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm-deepseek-account/src/units/u090a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm-deepseek-account/src/units/u090a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm-deepseek-account/src/units/u090a",
+      "unit_id": "u090a"
+    },
+    {
+      "crate": "dsh-llm-llm-deepseek-api-key",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/llm-deepseek-api-key/src/units/u090a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "3b43f97ea7bb"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "3b43f97ea7bb"
+          },
+          "support_llm_typert_visible": {
+            "lines": 133,
+            "present": true,
+            "sha256_12": "93c822da6c8f"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 198,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm-deepseek-api-key",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm-deepseek-api-key/src/units/u090a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm-deepseek-api-key/src/units/u090a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm-deepseek-api-key/src/units/u090a",
+      "unit_id": "u090a"
+    },
+    {
+      "crate": "dsh-llm-llm-pi-ai",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "5f1afe9c7cbf"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "5f1afe9c7cbf"
+          },
+          "support_llm_typert_visible": {
+            "lines": 430,
+            "present": true,
+            "sha256_12": "4074bdad9903"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 4842,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm-pi-ai",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm-pi-ai/src/units/u084a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm-pi-ai/src/units/u084a",
+      "unit_id": "u084a"
+    },
+    {
+      "crate": "dsh-llm-llm-retry",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/llm-retry/src/units/u089a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "support_llm_typert_visible": {
+            "lines": 154,
+            "present": true,
+            "sha256_12": "deb2b297f3c4"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 334,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/llm-retry",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/llm-retry/src/units/u089a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/llm-retry/src/units/u089a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/llm-retry/src/units/u089a",
+      "unit_id": "u089a"
+    },
+    {
+      "crate": "dsh-llm-plugin-package-inventory-deepseek",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/plugin-package-inventory-deepseek/src/units/u089a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "support_llm_typert_visible": {
+            "lines": 156,
+            "present": true,
+            "sha256_12": "cdda1d7bba36"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 233,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/plugin-package-inventory-deepseek",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/plugin-package-inventory-deepseek/src/units/u089a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/plugin-package-inventory-deepseek/src/units/u089a/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/plugin-package-inventory-deepseek/src/units/u089a",
+      "unit_id": "u089a"
+    },
+    {
+      "crate": "dsh-llm-token-meter",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "37f8186fc3f6"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "37f8186fc3f6"
+          },
+          "support_llm_typert_visible": {
+            "lines": 265,
+            "present": true,
+            "sha256_12": "5ab7da98b60a"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1627,
+      "owner": "support-llm-typert",
+      "source_package": "packages/llm/token-meter",
+      "support_llm_visible_changed_files": [
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/llm/token-meter/src/units/u090b/mod.rs"
+      ],
+      "target_scope": "rust/crates/llm/token-meter/src/units/u090b",
+      "unit_id": "u090b"
+    },
+    {
+      "crate": "dsh-sdk-client",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/sdk/client/src/units/u011b/README.md": {
+          "base": {
+            "present": false
+          },
+          "lane_api_model": {
+            "lines": 7,
+            "present": true,
+            "sha256_12": "c6391ee6bd8b"
+          },
+          "support_llm_typert_visible": {
+            "present": false
+          }
+        },
+        "rust/crates/sdk/client/src/units/u011b/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "bb31a74e43ae"
+          },
+          "lane_api_model": {
+            "lines": 217,
+            "present": true,
+            "sha256_12": "01137979375f"
+          },
+          "support_llm_typert_visible": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "bb31a74e43ae"
+          }
+        }
+      },
+      "lane_changed_files": [
+        "rust/crates/sdk/client/src/units/u011b/README.md",
+        "rust/crates/sdk/client/src/units/u011b/mod.rs"
+      ],
+      "lane_only_changed_files": [
+        "rust/crates/sdk/client/src/units/u011b/README.md",
+        "rust/crates/sdk/client/src/units/u011b/mod.rs"
+      ],
+      "oracle_loc": 1438,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/sdk/client",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/sdk/client/src/units/u011b",
+      "unit_id": "u011b"
+    },
+    {
+      "crate": "dsh-sdk-server",
+      "exact_file_intersection": [],
+      "file_details": {},
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1274,
+      "owner": "vm1-api-surface",
+      "source_package": "packages/sdk/server",
+      "support_llm_visible_changed_files": [],
+      "support_only_changed_files": [],
+      "target_scope": "rust/crates/sdk/server/src/units/u011c",
+      "unit_id": "u011c"
+    },
+    {
+      "crate": "dsh-typert-generator",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/typert/generator/src/units/u086a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "033c9bc15dfe"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "033c9bc15dfe"
+          },
+          "support_llm_typert_visible": {
+            "lines": 536,
+            "present": true,
+            "sha256_12": "ed0c7ccf7af2"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 7598,
+      "owner": "support-llm-typert",
+      "source_package": "packages/typert/generator",
+      "support_llm_visible_changed_files": [
+        "rust/crates/typert/generator/src/units/u086a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/typert/generator/src/units/u086a/mod.rs"
+      ],
+      "target_scope": "rust/crates/typert/generator/src/units/u086a",
+      "unit_id": "u086a"
+    },
+    {
+      "crate": "dsh-typert-loader",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/typert/loader/src/units/u089a/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "36405a5379f1"
+          },
+          "support_llm_typert_visible": {
+            "lines": 290,
+            "present": true,
+            "sha256_12": "034ee793ba3d"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 507,
+      "owner": "support-llm-typert",
+      "source_package": "packages/typert/loader",
+      "support_llm_visible_changed_files": [
+        "rust/crates/typert/loader/src/units/u089a/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/typert/loader/src/units/u089a/mod.rs"
+      ],
+      "target_scope": "rust/crates/typert/loader/src/units/u089a",
+      "unit_id": "u089a"
+    },
+    {
+      "crate": "dsh-typert-protocol",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/typert/protocol/src/units/u089b/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "6d04963a85b1"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "6d04963a85b1"
+          },
+          "support_llm_typert_visible": {
+            "lines": 626,
+            "present": true,
+            "sha256_12": "ffc76836a14f"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 1804,
+      "owner": "support-llm-typert",
+      "source_package": "packages/typert/protocol",
+      "support_llm_visible_changed_files": [
+        "rust/crates/typert/protocol/src/units/u089b/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/typert/protocol/src/units/u089b/mod.rs"
+      ],
+      "target_scope": "rust/crates/typert/protocol/src/units/u089b",
+      "unit_id": "u089b"
+    },
+    {
+      "crate": "dsh-typert-registry",
+      "exact_file_intersection": [],
+      "file_details": {
+        "rust/crates/typert/registry/src/units/u090c/mod.rs": {
+          "base": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "5c19490a47b5"
+          },
+          "lane_api_model": {
+            "lines": 3,
+            "present": true,
+            "sha256_12": "5c19490a47b5"
+          },
+          "support_llm_typert_visible": {
+            "lines": 322,
+            "present": true,
+            "sha256_12": "62ad278305c4"
+          }
+        }
+      },
+      "lane_changed_files": [],
+      "lane_only_changed_files": [],
+      "oracle_loc": 980,
+      "owner": "support-llm-typert",
+      "source_package": "packages/typert/registry",
+      "support_llm_visible_changed_files": [
+        "rust/crates/typert/registry/src/units/u090c/mod.rs"
+      ],
+      "support_only_changed_files": [
+        "rust/crates/typert/registry/src/units/u090c/mod.rs"
+      ],
+      "target_scope": "rust/crates/typert/registry/src/units/u090c",
+      "unit_id": "u090c"
+    }
+  ],
+  "u085a_and_sdk_file_comparison": {
+    "rust/crates/llm/llm/src/units/u085a/assembler.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 188,
+        "present": true,
+        "sha256_12": "3c77016b0d3c"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 36,
+          "name": "BlockAssembler"
+        },
+        {
+          "kind": "fn",
+          "line": 45,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 47,
+          "name": "push"
+        },
+        {
+          "kind": "fn",
+          "line": 133,
+          "name": "blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 138,
+          "name": "interrupted_blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "usage"
+        },
+        {
+          "kind": "fn",
+          "line": 156,
+          "name": "finish"
+        },
+        {
+          "kind": "fn",
+          "line": 160,
+          "name": "replay_state"
+        },
+        {
+          "kind": "fn",
+          "line": 164,
+          "name": "message"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 236,
+        "present": true,
+        "sha256_12": "e9c3134a66f8"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 33,
+          "name": "BlockAssembler"
+        },
+        {
+          "kind": "fn",
+          "line": 42,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 47,
+          "name": "push"
+        },
+        {
+          "kind": "fn",
+          "line": 184,
+          "name": "blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 189,
+          "name": "try_blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 194,
+          "name": "interrupted_blocks"
+        },
+        {
+          "kind": "fn",
+          "line": 216,
+          "name": "usage"
+        },
+        {
+          "kind": "fn",
+          "line": 219,
+          "name": "finish"
+        },
+        {
+          "kind": "fn",
+          "line": 222,
+          "name": "replay_state"
+        },
+        {
+          "kind": "fn",
+          "line": 227,
+          "name": "message"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/assistant_stream.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "present": false
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [],
+      "support_llm_typert_visible": {
+        "lines": 615,
+        "present": true,
+        "sha256_12": "43fb32de502c"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 10,
+          "name": "TimedStreamChunk"
+        },
+        {
+          "kind": "enum",
+          "line": 18,
+          "name": "AssistantStreamRecord"
+        },
+        {
+          "kind": "struct",
+          "line": 95,
+          "name": "AssistantStreamAccumulator"
+        },
+        {
+          "kind": "fn",
+          "line": 100,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 105,
+          "name": "push"
+        },
+        {
+          "kind": "fn",
+          "line": 227,
+          "name": "snapshot"
+        },
+        {
+          "kind": "fn",
+          "line": 337,
+          "name": "expand_assistant_stream"
+        },
+        {
+          "kind": "fn",
+          "line": 424,
+          "name": "is_token_delta"
+        },
+        {
+          "kind": "fn",
+          "line": 439,
+          "name": "is_visible_chunk"
+        },
+        {
+          "kind": "fn",
+          "line": 453,
+          "name": "chunk_has_visible_text"
+        },
+        {
+          "kind": "fn",
+          "line": 497,
+          "name": "run_first_token_time"
+        },
+        {
+          "kind": "fn",
+          "line": 508,
+          "name": "run_first_visible_time"
+        },
+        {
+          "kind": "fn",
+          "line": 515,
+          "name": "assistant_stream_first_token_time"
+        },
+        {
+          "kind": "fn",
+          "line": 522,
+          "name": "assistant_stream_has_visible_content"
+        },
+        {
+          "kind": "fn",
+          "line": 529,
+          "name": "assistant_stream_has_visible_text"
+        },
+        {
+          "kind": "fn",
+          "line": 540,
+          "name": "assistant_stream_chunks"
+        },
+        {
+          "kind": "fn",
+          "line": 556,
+          "name": "last_assistant_stream_chunk"
+        },
+        {
+          "kind": "fn",
+          "line": 569,
+          "name": "join_assistant_stream_text"
+        },
+        {
+          "kind": "fn",
+          "line": 585,
+          "name": "assemble_assistant_stream"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/call_config.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 75,
+        "present": true,
+        "sha256_12": "d563c658d3c6"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 7,
+          "name": "LlmCallControls"
+        },
+        {
+          "kind": "struct",
+          "line": 16,
+          "name": "LlmCallConfig"
+        },
+        {
+          "kind": "struct",
+          "line": 27,
+          "name": "LlmCallConfigAdapterDefaults"
+        },
+        {
+          "kind": "type",
+          "line": 33,
+          "name": "ConfigureCall"
+        },
+        {
+          "kind": "fn",
+          "line": 36,
+          "name": "call_config_equals_config"
+        },
+        {
+          "kind": "fn",
+          "line": 46,
+          "name": "call_config_equals_options"
+        },
+        {
+          "kind": "fn",
+          "line": 55,
+          "name": "config_from_options"
+        },
+        {
+          "kind": "struct",
+          "line": 71,
+          "name": "AgentLoopRequestMarker"
+        },
+        {
+          "kind": "fn",
+          "line": 73,
+          "name": "mark_agent_loop_request"
+        },
+        {
+          "kind": "fn",
+          "line": 75,
+          "name": "is_agent_loop_request"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "present": false
+      },
+      "support_public_symbols": []
+    },
+    "rust/crates/llm/llm/src/units/u085a/content.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 407,
+        "present": true,
+        "sha256_12": "e07f93445d69"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 14,
+          "name": "ImageAttachmentAccess"
+        },
+        {
+          "kind": "fn",
+          "line": 19,
+          "name": "resolve_image_attachment_access"
+        },
+        {
+          "kind": "fn",
+          "line": 64,
+          "name": "text_only_image_text"
+        },
+        {
+          "kind": "fn",
+          "line": 72,
+          "name": "request_image_handle_text"
+        },
+        {
+          "kind": "fn",
+          "line": 88,
+          "name": "offloaded_image_text"
+        },
+        {
+          "kind": "fn",
+          "line": 96,
+          "name": "content_has_image"
+        },
+        {
+          "kind": "fn",
+          "line": 100,
+          "name": "content_has_file"
+        },
+        {
+          "kind": "fn",
+          "line": 105,
+          "name": "file_handle_text"
+        },
+        {
+          "kind": "fn",
+          "line": 141,
+          "name": "project_files_to_text"
+        },
+        {
+          "kind": "fn",
+          "line": 178,
+          "name": "project_offloaded_images"
+        },
+        {
+          "kind": "fn",
+          "line": 209,
+          "name": "project_images_for_text_model"
+        },
+        {
+          "kind": "struct",
+          "line": 224,
+          "name": "ProjectedToolUpdates"
+        },
+        {
+          "kind": "fn",
+          "line": 303,
+          "name": "project_tool_updates"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 540,
+        "present": true,
+        "sha256_12": "10a2115784e0"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "fn",
+          "line": 55,
+          "name": "text_only_image_text"
+        },
+        {
+          "kind": "fn",
+          "line": 63,
+          "name": "request_image_handle_text"
+        },
+        {
+          "kind": "fn",
+          "line": 84,
+          "name": "offloaded_image_text"
+        },
+        {
+          "kind": "fn",
+          "line": 97,
+          "name": "content_has_image"
+        },
+        {
+          "kind": "fn",
+          "line": 100,
+          "name": "content_has_file"
+        },
+        {
+          "kind": "fn",
+          "line": 105,
+          "name": "file_handle_text"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "project_files_to_text"
+        },
+        {
+          "kind": "fn",
+          "line": 165,
+          "name": "project_offloaded_images"
+        },
+        {
+          "kind": "fn",
+          "line": 195,
+          "name": "project_images_for_text_model"
+        },
+        {
+          "kind": "struct",
+          "line": 224,
+          "name": "ProjectedToolUpdates"
+        },
+        {
+          "kind": "fn",
+          "line": 314,
+          "name": "project_tool_updates"
+        },
+        {
+          "kind": "fn",
+          "line": 444,
+          "name": "unique_request_image_refs"
+        },
+        {
+          "kind": "fn",
+          "line": 495,
+          "name": "required_image_offload"
+        },
+        {
+          "kind": "fn",
+          "line": 518,
+          "name": "request_image_budget_failure"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/error.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 142,
+        "present": true,
+        "sha256_12": "a4a1939702f6"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "const",
+          "line": 5,
+          "name": "CONTEXT_WINDOW_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 6,
+          "name": "QUOTA_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 7,
+          "name": "ACCOUNT_QUOTA_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 8,
+          "name": "EMPTY_RESPONSE_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 9,
+          "name": "INVALID_CREDENTIAL_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "IMAGE_OFFLOAD_REQUIRED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 12,
+          "name": "RETRY_CODE_CHOICES"
+        },
+        {
+          "kind": "const",
+          "line": 23,
+          "name": "DEFAULT_RETRYABLE_CODES"
+        },
+        {
+          "kind": "struct",
+          "line": 34,
+          "name": "LlmError"
+        },
+        {
+          "kind": "fn",
+          "line": 40,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 46,
+          "name": "from_failure"
+        },
+        {
+          "kind": "fn",
+          "line": 51,
+          "name": "with_status"
+        },
+        {
+          "kind": "fn",
+          "line": 59,
+          "name": "with_cause"
+        },
+        {
+          "kind": "enum",
+          "line": 66,
+          "name": "LlmErrorValidation"
+        },
+        {
+          "kind": "fn",
+          "line": 99,
+          "name": "is_context_window_exceeded_error"
+        },
+        {
+          "kind": "fn",
+          "line": 113,
+          "name": "is_quota_exceeded_error"
+        },
+        {
+          "kind": "fn",
+          "line": 125,
+          "name": "error_chain"
+        },
+        {
+          "kind": "fn",
+          "line": 136,
+          "name": "failure_is_retry_choice"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "is_context_or_quota_code"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 166,
+        "present": true,
+        "sha256_12": "3957c2ef130c"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "EMPTY_RESPONSE_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 11,
+          "name": "CONTEXT_WINDOW_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 12,
+          "name": "QUOTA_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 13,
+          "name": "ACCOUNT_QUOTA_EXCEEDED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 14,
+          "name": "INVALID_CREDENTIAL_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 15,
+          "name": "IMAGE_OFFLOAD_REQUIRED_CODE"
+        },
+        {
+          "kind": "const",
+          "line": 17,
+          "name": "RETRY_CODE_CHOICES"
+        },
+        {
+          "kind": "struct",
+          "line": 30,
+          "name": "LlmError"
+        },
+        {
+          "kind": "fn",
+          "line": 36,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 52,
+          "name": "with_failure"
+        },
+        {
+          "kind": "fn",
+          "line": 85,
+          "name": "status"
+        },
+        {
+          "kind": "fn",
+          "line": 89,
+          "name": "provider_retry_after_ms"
+        },
+        {
+          "kind": "fn",
+          "line": 93,
+          "name": "request_id"
+        },
+        {
+          "kind": "fn",
+          "line": 112,
+          "name": "normalize_llm_failure"
+        },
+        {
+          "kind": "fn",
+          "line": 126,
+          "name": "is_context_window_exceeded_error"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "is_quota_exceeded_error"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "error_chain"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/message.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 208,
+        "present": true,
+        "sha256_12": "587412dd59bf"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "const",
+          "line": 9,
+          "name": "CONTEXT_SUMMARY_MAX_CHARS"
+        },
+        {
+          "kind": "fn",
+          "line": 14,
+          "name": "bound_context_summary"
+        },
+        {
+          "kind": "struct",
+          "line": 37,
+          "name": "AssistantProviderMetadata"
+        },
+        {
+          "kind": "struct",
+          "line": 48,
+          "name": "Message"
+        },
+        {
+          "kind": "enum",
+          "line": 61,
+          "name": "MessageRole"
+        },
+        {
+          "kind": "fn",
+          "line": 70,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 81,
+          "name": "system"
+        },
+        {
+          "kind": "fn",
+          "line": 90,
+          "name": "user"
+        },
+        {
+          "kind": "fn",
+          "line": 94,
+          "name": "developer"
+        },
+        {
+          "kind": "fn",
+          "line": 98,
+          "name": "assistant"
+        },
+        {
+          "kind": "fn",
+          "line": 104,
+          "name": "tool_result"
+        },
+        {
+          "kind": "fn",
+          "line": 117,
+          "name": "freeze"
+        },
+        {
+          "kind": "struct",
+          "line": 122,
+          "name": "RequestUserInput"
+        },
+        {
+          "kind": "enum",
+          "line": 129,
+          "name": "RequestUserRole"
+        },
+        {
+          "kind": "enum",
+          "line": 134,
+          "name": "RequestMessage"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "role"
+        },
+        {
+          "kind": "fn",
+          "line": 147,
+          "name": "content"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "durable"
+        },
+        {
+          "kind": "fn",
+          "line": 158,
+          "name": "with_content"
+        },
+        {
+          "kind": "fn",
+          "line": 171,
+          "name": "extract_text_content"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 331,
+        "present": true,
+        "sha256_12": "fdfbc65f6b09"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "const",
+          "line": 9,
+          "name": "CONTEXT_SUMMARY_MAX_CHARS"
+        },
+        {
+          "kind": "fn",
+          "line": 12,
+          "name": "bound_context_summary"
+        },
+        {
+          "kind": "struct",
+          "line": 27,
+          "name": "AssistantProviderMetadata"
+        },
+        {
+          "kind": "enum",
+          "line": 36,
+          "name": "MessageSource"
+        },
+        {
+          "kind": "fn",
+          "line": 65,
+          "name": "model"
+        },
+        {
+          "kind": "enum",
+          "line": 81,
+          "name": "Message"
+        },
+        {
+          "kind": "fn",
+          "line": 119,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 129,
+          "name": "role"
+        },
+        {
+          "kind": "fn",
+          "line": 139,
+          "name": "content"
+        },
+        {
+          "kind": "fn",
+          "line": 149,
+          "name": "source"
+        },
+        {
+          "kind": "fn",
+          "line": 159,
+          "name": "with_content"
+        },
+        {
+          "kind": "struct",
+          "line": 200,
+          "name": "RequestUserInput"
+        },
+        {
+          "kind": "enum",
+          "line": 208,
+          "name": "RequestMessage"
+        },
+        {
+          "kind": "fn",
+          "line": 214,
+          "name": "role"
+        },
+        {
+          "kind": "fn",
+          "line": 220,
+          "name": "content"
+        },
+        {
+          "kind": "fn",
+          "line": 226,
+          "name": "id"
+        },
+        {
+          "kind": "fn",
+          "line": 232,
+          "name": "message"
+        },
+        {
+          "kind": "fn",
+          "line": 238,
+          "name": "with_content"
+        },
+        {
+          "kind": "fn",
+          "line": 253,
+          "name": "create_user_message"
+        },
+        {
+          "kind": "fn",
+          "line": 261,
+          "name": "create_developer_message"
+        },
+        {
+          "kind": "fn",
+          "line": 269,
+          "name": "create_assistant_message"
+        },
+        {
+          "kind": "fn",
+          "line": 282,
+          "name": "create_system_message"
+        },
+        {
+          "kind": "fn",
+          "line": 299,
+          "name": "create_tool_result_message"
+        },
+        {
+          "kind": "fn",
+          "line": 316,
+          "name": "extract_text_content"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/mod.rs": {
+      "base": {
+        "lines": 3,
+        "present": true,
+        "sha256_12": "4f484be4dbe3"
+      },
+      "lane_api_model": {
+        "lines": 3,
+        "present": true,
+        "sha256_12": "4f484be4dbe3"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [],
+      "support_llm_typert_visible": {
+        "lines": 19,
+        "present": true,
+        "sha256_12": "06fb5dcfd9e6"
+      },
+      "support_public_symbols": []
+    },
+    "rust/crates/llm/llm/src/units/u085a/retry.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 160,
+        "present": true,
+        "sha256_12": "6bad3cf38ec3"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "const",
+          "line": 7,
+          "name": "MAX_TIMER_DELAY_MS"
+        },
+        {
+          "kind": "const",
+          "line": 8,
+          "name": "DEFAULT_MAX_RETRIES"
+        },
+        {
+          "kind": "const",
+          "line": 9,
+          "name": "DEFAULT_INITIAL_DELAY_MS"
+        },
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "DEFAULT_MAX_DELAY_MS"
+        },
+        {
+          "kind": "const",
+          "line": 11,
+          "name": "DEFAULT_JITTER_RATIO"
+        },
+        {
+          "kind": "enum",
+          "line": 15,
+          "name": "RetryPolicyConfig"
+        },
+        {
+          "kind": "struct",
+          "line": 34,
+          "name": "BackoffConfig"
+        },
+        {
+          "kind": "enum",
+          "line": 44,
+          "name": "ResolvedRetryPolicy"
+        },
+        {
+          "kind": "struct",
+          "line": 54,
+          "name": "ResolvedRetryBackoff"
+        },
+        {
+          "kind": "fn",
+          "line": 61,
+          "name": "backoff"
+        },
+        {
+          "kind": "fn",
+          "line": 68,
+          "name": "permits"
+        },
+        {
+          "kind": "struct",
+          "line": 79,
+          "name": "RetryPolicyError"
+        },
+        {
+          "kind": "fn",
+          "line": 105,
+          "name": "resolve_retry_policy"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "present": false
+      },
+      "support_public_symbols": []
+    },
+    "rust/crates/llm/llm/src/units/u085a/retry_policy.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "present": false
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [],
+      "support_llm_typert_visible": {
+        "lines": 169,
+        "present": true,
+        "sha256_12": "541fe5bf1393"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "const",
+          "line": 8,
+          "name": "DEFAULT_MAX_RETRIES"
+        },
+        {
+          "kind": "const",
+          "line": 9,
+          "name": "DEFAULT_INITIAL_DELAY_MS"
+        },
+        {
+          "kind": "const",
+          "line": 10,
+          "name": "DEFAULT_MAX_DELAY_MS"
+        },
+        {
+          "kind": "const",
+          "line": 11,
+          "name": "DEFAULT_JITTER_RATIO"
+        },
+        {
+          "kind": "const",
+          "line": 12,
+          "name": "DEFAULT_RETRYABLE_CODES"
+        },
+        {
+          "kind": "struct",
+          "line": 23,
+          "name": "RetryPolicyOptions"
+        },
+        {
+          "kind": "fn",
+          "line": 39,
+          "name": "json"
+        },
+        {
+          "kind": "enum",
+          "line": 74,
+          "name": "RetryMode"
+        },
+        {
+          "kind": "struct",
+          "line": 82,
+          "name": "ResolvedRetryPolicy"
+        },
+        {
+          "kind": "fn",
+          "line": 91,
+          "name": "resolve_retry_policy"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/runtime.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "present": false
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [],
+      "support_llm_typert_visible": {
+        "lines": 549,
+        "present": true,
+        "sha256_12": "8024cdf47e49"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 19,
+          "name": "GenerateOptions"
+        },
+        {
+          "kind": "struct",
+          "line": 48,
+          "name": "LlmCallConfig"
+        },
+        {
+          "kind": "fn",
+          "line": 62,
+          "name": "from_generate"
+        },
+        {
+          "kind": "fn",
+          "line": 74,
+          "name": "call_config_equals"
+        },
+        {
+          "kind": "trait",
+          "line": 93,
+          "name": "LlmAdapter"
+        },
+        {
+          "kind": "struct",
+          "line": 133,
+          "name": "LlmAdapterRegistry"
+        },
+        {
+          "kind": "struct",
+          "line": 137,
+          "name": "AdapterRegistration"
+        },
+        {
+          "kind": "fn",
+          "line": 151,
+          "name": "replace"
+        },
+        {
+          "kind": "fn",
+          "line": 176,
+          "name": "dispose"
+        },
+        {
+          "kind": "fn",
+          "line": 269,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 274,
+          "name": "register"
+        },
+        {
+          "kind": "fn",
+          "line": 303,
+          "name": "providers"
+        },
+        {
+          "kind": "fn",
+          "line": 311,
+          "name": "adapter"
+        },
+        {
+          "kind": "fn",
+          "line": 327,
+          "name": "discover_models"
+        },
+        {
+          "kind": "fn",
+          "line": 380,
+          "name": "resolve_model_info"
+        },
+        {
+          "kind": "struct",
+          "line": 487,
+          "name": "PreparedCall"
+        },
+        {
+          "kind": "fn",
+          "line": 495,
+          "name": "options"
+        },
+        {
+          "kind": "fn",
+          "line": 498,
+          "name": "config"
+        },
+        {
+          "kind": "fn",
+          "line": 502,
+          "name": "run"
+        },
+        {
+          "kind": "fn",
+          "line": 518,
+          "name": "prepare_call"
+        }
+      ]
+    },
+    "rust/crates/llm/llm/src/units/u085a/types.rs": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 520,
+        "present": true,
+        "sha256_12": "6c3a174d22c2"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "fn",
+          "line": 14,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 24,
+          "name": "trusted"
+        },
+        {
+          "kind": "fn",
+          "line": 28,
+          "name": "as_str"
+        },
+        {
+          "kind": "enum",
+          "line": 38,
+          "name": "TypeValidationError"
+        },
+        {
+          "kind": "struct",
+          "line": 53,
+          "name": "LlmFailure"
+        },
+        {
+          "kind": "fn",
+          "line": 67,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 78,
+          "name": "validate"
+        },
+        {
+          "kind": "enum",
+          "line": 97,
+          "name": "ContentBlock"
+        },
+        {
+          "kind": "fn",
+          "line": 109,
+          "name": "kind"
+        },
+        {
+          "kind": "fn",
+          "line": 122,
+          "name": "text"
+        },
+        {
+          "kind": "enum",
+          "line": 203,
+          "name": "FinishReason"
+        },
+        {
+          "kind": "fn",
+          "line": 213,
+          "name": "kind"
+        },
+        {
+          "kind": "struct",
+          "line": 262,
+          "name": "TokenUsage"
+        },
+        {
+          "kind": "struct",
+          "line": 277,
+          "name": "LlmImageRequestPrice"
+        },
+        {
+          "kind": "struct",
+          "line": 283,
+          "name": "LlmProviderInfo"
+        },
+        {
+          "kind": "type",
+          "line": 288,
+          "name": "ModelModality"
+        },
+        {
+          "kind": "struct",
+          "line": 292,
+          "name": "LlmConfigurableProvider"
+        },
+        {
+          "kind": "struct",
+          "line": 310,
+          "name": "LlmNativeAuth"
+        },
+        {
+          "kind": "struct",
+          "line": 317,
+          "name": "LlmModelDiscoveryRequest"
+        },
+        {
+          "kind": "struct",
+          "line": 330,
+          "name": "LlmDiscoveredModel"
+        },
+        {
+          "kind": "struct",
+          "line": 343,
+          "name": "LlmModelBadge"
+        },
+        {
+          "kind": "struct",
+          "line": 350,
+          "name": "LlmModelInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 364,
+          "name": "LlmModelContext"
+        },
+        {
+          "kind": "struct",
+          "line": 370,
+          "name": "LlmImageRequestBudget"
+        },
+        {
+          "kind": "enum",
+          "line": 384,
+          "name": "ImageBudgetRepresentation"
+        },
+        {
+          "kind": "struct",
+          "line": 387,
+          "name": "LlmReasoningEffortInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 396,
+          "name": "LlmModelReasoningInfo"
+        },
+        {
+          "kind": "enum",
+          "line": 403,
+          "name": "SystemPromptUpdate"
+        },
+        {
+          "kind": "enum",
+          "line": 406,
+          "name": "ToolUpdate"
+        },
+        {
+          "kind": "struct",
+          "line": 413,
+          "name": "LlmResolvedModelInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 429,
+          "name": "ReplayEnvelope"
+        },
+        {
+          "kind": "enum",
+          "line": 438,
+          "name": "StreamChunk"
+        },
+        {
+          "kind": "struct",
+          "line": 468,
+          "name": "ToolSchema"
+        },
+        {
+          "kind": "fn",
+          "line": 479,
+          "name": "immediate"
+        },
+        {
+          "kind": "fn",
+          "line": 484,
+          "name": "deferred"
+        },
+        {
+          "kind": "struct",
+          "line": 492,
+          "name": "ToolHistoryUpdate"
+        },
+        {
+          "kind": "struct",
+          "line": 499,
+          "name": "ToolHistory"
+        },
+        {
+          "kind": "struct",
+          "line": 507,
+          "name": "GenerateOptions"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 519,
+        "present": true,
+        "sha256_12": "0334a0bee450"
+      },
+      "support_public_symbols": [
+        {
+          "kind": "type",
+          "line": 7,
+          "name": "MessageId"
+        },
+        {
+          "kind": "type",
+          "line": 9,
+          "name": "ToolCallId"
+        },
+        {
+          "kind": "type",
+          "line": 11,
+          "name": "ProviderRequestId"
+        },
+        {
+          "kind": "type",
+          "line": 13,
+          "name": "LlmAttemptId"
+        },
+        {
+          "kind": "type",
+          "line": 15,
+          "name": "ReasoningEffortId"
+        },
+        {
+          "kind": "struct",
+          "line": 20,
+          "name": "LlmFailure"
+        },
+        {
+          "kind": "fn",
+          "line": 34,
+          "name": "new"
+        },
+        {
+          "kind": "struct",
+          "line": 49,
+          "name": "ImageAttachmentRef"
+        },
+        {
+          "kind": "struct",
+          "line": 62,
+          "name": "FileAttachmentRef"
+        },
+        {
+          "kind": "struct",
+          "line": 73,
+          "name": "RequestImageAttachment"
+        },
+        {
+          "kind": "enum",
+          "line": 86,
+          "name": "ContentBlock"
+        },
+        {
+          "kind": "fn",
+          "line": 118,
+          "name": "block_type"
+        },
+        {
+          "kind": "fn",
+          "line": 130,
+          "name": "text"
+        },
+        {
+          "kind": "fn",
+          "line": 137,
+          "name": "is_image"
+        },
+        {
+          "kind": "fn",
+          "line": 140,
+          "name": "is_file"
+        },
+        {
+          "kind": "fn",
+          "line": 144,
+          "name": "as_image"
+        },
+        {
+          "kind": "fn",
+          "line": 154,
+          "name": "as_file"
+        },
+        {
+          "kind": "enum",
+          "line": 165,
+          "name": "FinishReason"
+        },
+        {
+          "kind": "fn",
+          "line": 185,
+          "name": "kind"
+        },
+        {
+          "kind": "struct",
+          "line": 199,
+          "name": "TokenUsage"
+        },
+        {
+          "kind": "fn",
+          "line": 213,
+          "name": "prompt_tokens"
+        },
+        {
+          "kind": "fn",
+          "line": 219,
+          "name": "accounted_total"
+        },
+        {
+          "kind": "struct",
+          "line": 227,
+          "name": "LlmImageRequestPrice"
+        },
+        {
+          "kind": "struct",
+          "line": 234,
+          "name": "LlmProviderInfo"
+        },
+        {
+          "kind": "enum",
+          "line": 242,
+          "name": "ModelModality"
+        },
+        {
+          "kind": "fn",
+          "line": 248,
+          "name": "as_str"
+        },
+        {
+          "kind": "struct",
+          "line": 258,
+          "name": "LlmNativeAuth"
+        },
+        {
+          "kind": "struct",
+          "line": 266,
+          "name": "LlmConfigurableProvider"
+        },
+        {
+          "kind": "struct",
+          "line": 286,
+          "name": "LlmModelDiscoveryRequest"
+        },
+        {
+          "kind": "struct",
+          "line": 300,
+          "name": "LlmDiscoveredModel"
+        },
+        {
+          "kind": "enum",
+          "line": 314,
+          "name": "LlmModelBadgeTone"
+        },
+        {
+          "kind": "enum",
+          "line": 324,
+          "name": "LocalizedText"
+        },
+        {
+          "kind": "struct",
+          "line": 330,
+          "name": "LlmModelBadge"
+        },
+        {
+          "kind": "struct",
+          "line": 338,
+          "name": "LlmModelInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 352,
+          "name": "LlmModelContext"
+        },
+        {
+          "kind": "struct",
+          "line": 359,
+          "name": "LlmImageRequestBudget"
+        },
+        {
+          "kind": "enum",
+          "line": 373,
+          "name": "ImageBudgetRepresentation"
+        },
+        {
+          "kind": "struct",
+          "line": 379,
+          "name": "LlmReasoningEffortInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 388,
+          "name": "LlmModelReasoningInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 396,
+          "name": "SystemPromptUpdateInHistory"
+        },
+        {
+          "kind": "enum",
+          "line": 400,
+          "name": "ToolUpdate"
+        },
+        {
+          "kind": "fn",
+          "line": 406,
+          "name": "as_str"
+        },
+        {
+          "kind": "struct",
+          "line": 417,
+          "name": "LlmResolvedModelInfo"
+        },
+        {
+          "kind": "struct",
+          "line": 441,
+          "name": "ReplayEnvelope"
+        },
+        {
+          "kind": "enum",
+          "line": 450,
+          "name": "StreamChunk"
+        },
+        {
+          "kind": "fn",
+          "line": 483,
+          "name": "chunk_type"
+        },
+        {
+          "kind": "struct",
+          "line": 499,
+          "name": "ToolSchema"
+        },
+        {
+          "kind": "struct",
+          "line": 509,
+          "name": "ToolHistory"
+        },
+        {
+          "kind": "struct",
+          "line": 516,
+          "name": "ToolHistoryUpdate"
+        }
+      ]
+    },
+    "rust/crates/sdk/client/src/units/u011b/README.md": {
+      "base": {
+        "present": false
+      },
+      "lane_api_model": {
+        "lines": 7,
+        "present": true,
+        "sha256_12": "c6391ee6bd8b"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [],
+      "support_llm_typert_visible": {
+        "present": false
+      },
+      "support_public_symbols": []
+    },
+    "rust/crates/sdk/client/src/units/u011b/mod.rs": {
+      "base": {
+        "lines": 3,
+        "present": true,
+        "sha256_12": "bb31a74e43ae"
+      },
+      "lane_api_model": {
+        "lines": 217,
+        "present": true,
+        "sha256_12": "01137979375f"
+      },
+      "lane_equals_support": false,
+      "lane_public_symbols": [
+        {
+          "kind": "struct",
+          "line": 15,
+          "name": "HarnessNotification"
+        },
+        {
+          "kind": "type",
+          "line": 20,
+          "name": "NotificationFilter"
+        },
+        {
+          "kind": "enum",
+          "line": 23,
+          "name": "SdkClientError"
+        },
+        {
+          "kind": "struct",
+          "line": 33,
+          "name": "HarnessClientOptions"
+        },
+        {
+          "kind": "struct",
+          "line": 64,
+          "name": "RuntimeLaunch"
+        },
+        {
+          "kind": "fn",
+          "line": 86,
+          "name": "resolve_dsh_launch"
+        },
+        {
+          "kind": "struct",
+          "line": 118,
+          "name": "NotificationSubscription"
+        },
+        {
+          "kind": "fn",
+          "line": 126,
+          "name": "new"
+        },
+        {
+          "kind": "fn",
+          "line": 136,
+          "name": "push"
+        },
+        {
+          "kind": "fn",
+          "line": 160,
+          "name": "try_next"
+        },
+        {
+          "kind": "fn",
+          "line": 165,
+          "name": "close"
+        },
+        {
+          "kind": "fn",
+          "line": 174,
+          "name": "fail"
+        },
+        {
+          "kind": "fn",
+          "line": 180,
+          "name": "failure"
+        },
+        {
+          "kind": "fn",
+          "line": 183,
+          "name": "queued_len"
+        },
+        {
+          "kind": "struct",
+          "line": 191,
+          "name": "RunResult"
+        }
+      ],
+      "support_llm_typert_visible": {
+        "lines": 3,
+        "present": true,
+        "sha256_12": "bb31a74e43ae"
+      },
+      "support_public_symbols": []
+    }
+  }
+}

@@ -1,0 +1,401 @@
+{
+  "generated_at": "2026-11-28T03:14:17.973235+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "implementation_ref": "origin/devin/lane-api-model @ 6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+  "compilation": "not run; findings are static/read-only analysis",
+  "fact_labels": {
+    "verified": "directly observed in a cited file/ref",
+    "inference": "analysis derived from cited facts; needs owner decision or runtime test"
+  },
+  "risks": [
+    {
+      "id": "HOST-MUX-001",
+      "severity": "critical",
+      "classification": "verified",
+      "surface": "Typert remote gateway WebSocket transport",
+      "finding": "The embeddable host router does not mount /api/remote.mux and the unary RPC registry explicitly rejects that endpoint name.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/src/lib.rs",
+          "lines": "95-99",
+          "symbols": [
+            "router",
+            "handle"
+          ],
+          "note": "only /health and /api/{*endpoint} are routed"
+        },
+        {
+          "path": "rust/crates/host/src/rpc.rs",
+          "lines": "114-123",
+          "symbols": [
+            "RpcRegistry::register",
+            "valid_endpoint"
+          ],
+          "note": "remote.mux is hard-invalid"
+        },
+        {
+          "path": "rust/crates/api/gateway/src/units/u001/README.md",
+          "lines": "23-24",
+          "symbols": [
+            "TypertGatewayRuntime",
+            "MuxSocketFactory"
+          ],
+          "note": "the completed gateway deliberately delegates HTTP admission, WebSocket upgrade, and mux socket creation"
+        }
+      ],
+      "integration_impact": "Even if api/gateway u001 is complete, host cannot carry Typert streams until host/webserver u007c and connection-mux facades are implemented and mounted.",
+      "recommended_owner_action": "Implement host/webserver u007c first, then mount the gateway stream upgrade at /api/remote.mux; do not register remote.mux through the unary endpoint registry."
+    },
+    {
+      "id": "HOST-UNARY-002",
+      "severity": "high",
+      "classification": "verified",
+      "surface": "unary Connection RPC envelope validation",
+      "finding": "There are two divergent unary validators. Host accepts a client-request without payload, while both the TypeScript oracle and completed Rust gateway unit treat payload as required.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/src/rpc.rs",
+          "lines": "255-280",
+          "symbols": [
+            "envelope_issues"
+          ],
+          "note": "checks type, rpcId, method only"
+        },
+        {
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "lines": "35-40",
+          "symbols": [
+            "clientRequestSchema"
+          ],
+          "note": "payload: z.unknown() is required"
+        },
+        {
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "lines": "175-180",
+          "symbols": [
+            "payload"
+          ],
+          "note": "completed gateway emits invalid_type/nonoptional when payload is absent"
+        }
+      ],
+      "integration_impact": "A client can be admitted by the current host but rejected after switching to gateway-backed admission. Endpoint owners also cannot rely on one shared wire-validation behavior.",
+      "recommended_owner_action": "Retire or adapt host/src/rpc.rs around the completed gateway unary validator instead of preserving two independent envelope implementations."
+    },
+    {
+      "id": "TYPE-OWNERSHIP-003",
+      "severity": "medium",
+      "classification": "inference",
+      "surface": "PeerId/RpcId ownership",
+      "finding": "PeerId/RpcId are simple String aliases in dsh-core while gateway u001 owns branded Id64/Id128 wrappers. Host RPC currently consumes the unbranded aliases.",
+      "evidence": [
+        {
+          "path": "rust/crates/core/src/lib.rs",
+          "lines": "171-172",
+          "symbols": [
+            "PeerId",
+            "RpcId"
+          ],
+          "note": "pub type aliases to String"
+        },
+        {
+          "path": "rust/crates/api/gateway/src/units/u001/ids.rs",
+          "lines": "44-73",
+          "symbols": [
+            "Id64",
+            "Id128",
+            "PeerId",
+            "RpcId"
+          ],
+          "note": "gateway-specific branded wrappers"
+        },
+        {
+          "path": "rust/crates/host/src/rpc.rs",
+          "lines": "11,206-217",
+          "symbols": [
+            "PeerId",
+            "RpcId",
+            "ConnectionRpc"
+          ],
+          "note": "host uses dsh_core aliases"
+        }
+      ],
+      "integration_impact": "Cross-crate assembly will need conversions at every host/gateway boundary and does not yet have one canonical identity representation.",
+      "recommended_owner_action": "Choose whether the canonical brands live in dsh-core, api/gateway, or a shared connection crate before webserver and controllers are integrated."
+    },
+    {
+      "id": "CRED-WRITE-004",
+      "severity": "critical",
+      "classification": "verified",
+      "surface": "credential authorization write path",
+      "finding": "authorization u005b invokes the object-safe trait method modify_record, but credentials-local u005b implements that method as an unconditional INVALID_CREDENTIAL error and directs callers to the provider-specific modify_record_async.",
+      "evidence": [
+        {
+          "path": "rust/crates/credentials/authorization/src/units/u005b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "456-472",
+          "symbols": [
+            "commit",
+            "modify_record"
+          ],
+          "note": "call site"
+        },
+        {
+          "path": "rust/crates/credentials/credentials-local/src/units/u005b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "1063-1080",
+          "symbols": [
+            "LocalCredentialProvider::modify_record"
+          ],
+          "note": "explicit failure implementation"
+        },
+        {
+          "path": "rust/crates/credentials/credentials-local/src/units/u005b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "1098-1110",
+          "symbols": [
+            "modify_record_async"
+          ],
+          "note": "provider-specific alternative"
+        },
+        {
+          "path": "packages/credentials/credentials/src/index.ts",
+          "lines": "271-284",
+          "symbols": [
+            "modifyRecord"
+          ],
+          "note": "oracle calls serialized read-modify-write the only write path"
+        }
+      ],
+      "integration_impact": "Any real authorization commit through the local provider fails at runtime even though the branch can plausibly compile. This blocks account authorization flows and any settings credential mutation that routes through the same seam.",
+      "recommended_owner_action": "Resolve the seam before integrating account or settings: either make the object-safe trait express the required async mutation shape or change authorization to use an owner-approved provider extension/facade. Do not paper over the error in host assembly."
+    },
+    {
+      "id": "CRED-EVENTS-005",
+      "severity": "high",
+      "classification": "verified",
+      "surface": "credential mutation event fan-out",
+      "finding": "The Rust credentials units implement typed internal events but document that Cordis event fan-out is an external integration boundary. The TypeScript authorization service relies on record-updated observation to admit direct credential-store commits.",
+      "evidence": [
+        {
+          "path": "packages/credentials/credentials/src/types.ts",
+          "lines": "77-100",
+          "symbols": [
+            "credentials/reference-updated",
+            "credentials/record-updated"
+          ],
+          "note": "oracle event contract"
+        },
+        {
+          "path": "rust/crates/credentials/credentials/src/units/u007a/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "82-96",
+          "symbols": [
+            "CredentialStoreEvent"
+          ],
+          "note": "typed internal event representation"
+        },
+        {
+          "path": "rust/crates/credentials/credentials/src/units/u007a/README.md",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "22-26",
+          "symbols": [
+            "CredentialEventSink",
+            "Cordis"
+          ],
+          "note": "fan-out explicitly external"
+        }
+      ],
+      "integration_impact": "Credential revocation/direct-write admission and downstream refresh behavior are incomplete until a Cordis-equivalent event bridge is provided.",
+      "recommended_owner_action": "Bind CredentialEventSink in host/service composition before exposing credential or account mutation APIs."
+    },
+    {
+      "id": "SDK-VOCAB-006",
+      "severity": "high",
+      "classification": "verified",
+      "surface": "SDK method/notification vocabulary",
+      "finding": "The Rust SDK protocol unit has no session.query.completed notification type or method token even though the TypeScript oracle declares it in HarnessSdkNotificationMap.",
+      "evidence": [
+        {
+          "path": "packages/sdk/protocol/src/types.ts",
+          "lines": "199-213",
+          "symbols": [
+            "HarnessSdkNotificationMap",
+            "session.query.completed"
+          ],
+          "note": "oracle notification"
+        },
+        {
+          "path": "rust/crates/sdk/protocol/src/units/u004c/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "1-653",
+          "symbols": [
+            "SessionQueryCompleted"
+          ],
+          "note": "no occurrence; validation script asserts absence"
+        }
+      ],
+      "integration_impact": "SDK server u011c cannot project command completion without adding a type or hand-writing an untyped frame, creating drift at the first integration boundary.",
+      "recommended_owner_action": "Have the sdk/protocol owner add the oracle-shaped notification before vm1-api-surface completes sdk/server."
+    },
+    {
+      "id": "SDK-ERROR-007",
+      "severity": "medium",
+      "classification": "verified",
+      "surface": "newline-delimited JSON-RPC server error frames",
+      "finding": "For handler failures, the TypeScript oracle always writes code -32603 and omits data; the Rust implementation preserves caller code/data and serializes data:null when absent.",
+      "evidence": [
+        {
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "lines": "238-243,262-264",
+          "symbols": [
+            "writeError"
+          ],
+          "note": "fixed -32603 and {code,message}"
+        },
+        {
+          "path": "rust/crates/sdk/protocol/src/units/u004c/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "397-403",
+          "symbols": [
+            "handler",
+            "error"
+          ],
+          "note": "custom code plus serialized data"
+        }
+      ],
+      "integration_impact": "Wire bytes differ on exception paths. data:null is also distinguishable from an omitted field by exact-key consumers.",
+      "recommended_owner_action": "Decide whether Rust is deliberately exposing HarnessError-like detail or must mirror the oracle. If oracle fidelity is required, use skip_serializing_if and fixed -32603."
+    },
+    {
+      "id": "SDK-QUESTION-008",
+      "severity": "medium",
+      "classification": "verified",
+      "surface": "SDK user-question result deserialization",
+      "finding": "Rust SdkUserQuestionResult is an untagged enum whose first variant accepts any JSON Value, so the explicit cancellation variant is effectively unreachable during deserialization and cancelled is bool rather than literal true.",
+      "evidence": [
+        {
+          "path": "rust/crates/sdk/protocol/src/units/u004c/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "480-485",
+          "symbols": [
+            "SdkUserQuestionResult"
+          ],
+          "note": "Answers(Value) precedes Cancelled"
+        },
+        {
+          "path": "packages/sdk/protocol/src/types.ts",
+          "lines": "45-49",
+          "symbols": [
+            "SdkUserQuestionResult"
+          ],
+          "note": "oracle is answers or { cancelled: true }"
+        }
+      ],
+      "integration_impact": "Invalid cancellation shapes cannot be rejected and valid cancellation cannot be represented distinctly after deserialization.",
+      "recommended_owner_action": "Replace the untagged catch-all with a validated representation that can distinguish answers arrays/objects from the exact cancellation object, or use a protocol-specific custom deserializer."
+    },
+    {
+      "id": "GATEWAY-STREAM-009",
+      "severity": "high",
+      "classification": "verified",
+      "surface": "Typert stream compression and binary attachments",
+      "finding": "The completed gateway unit documents two deliberate parity limits: tokio-tungstenite 0.27 lacks permessage-deflate and the serde_json method facade cannot represent multipart/binary result attachment extraction.",
+      "evidence": [
+        {
+          "path": "rust/crates/api/gateway/src/units/u001/README.md",
+          "lines": "43-44",
+          "symbols": [
+            "permessage-deflate",
+            "attachment"
+          ],
+          "note": "documented parity limits"
+        },
+        {
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "lines": "234-315",
+          "symbols": [
+            "stream protocol validators"
+          ],
+          "note": "strict stream frame contract"
+        }
+      ],
+      "integration_impact": "These are not host-router bugs, but they are externally visible protocol gaps that must be accepted or solved in the webserver/mux integration.",
+      "recommended_owner_action": "Treat compression and binary attachment support as explicit integration requirements with tests at /api/remote.mux; do not infer they are fixed merely because u001 unit tests pass."
+    },
+    {
+      "id": "SDK-PROCESS-010",
+      "severity": "medium",
+      "classification": "inference",
+      "surface": "SDK client process launch contract",
+      "finding": "The Rust sdk/client unit resolves only a dsh executable/args and does not expose the oracle client env option, manifest-version validation, source-tree launch patching, or loader resolution. No migration decision documenting that simplification was found in the inspected evidence.",
+      "evidence": [
+        {
+          "path": "rust/crates/sdk/client/src/units/u011b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "33-44,86-113",
+          "symbols": [
+            "HarnessClientOptions",
+            "resolve_dsh_launch"
+          ],
+          "note": "current Rust launch shape"
+        },
+        {
+          "path": "packages/sdk/client/src/types.ts",
+          "lines": "38-44",
+          "symbols": [
+            "env"
+          ],
+          "note": "oracle complete child environment option"
+        },
+        {
+          "path": "packages/sdk/client/src/launch.ts",
+          "lines": "55-58,142-156",
+          "symbols": [
+            "resolveDshBinFromManifests",
+            "resolveDshLaunch"
+          ],
+          "note": "oracle version and source-launch behavior"
+        }
+      ],
+      "integration_impact": "Rust-native process launch may intentionally differ, but if it is intended as wire/client parity, downstream consumers will be unable to control environment and may launch a version-mismatched server.",
+      "recommended_owner_action": "vm1-api-surface owns sdk/client u011b and should explicitly decide native parity scope in its README before server integration relies on it."
+    },
+    {
+      "id": "ACP-SCHEMA-011",
+      "severity": "high",
+      "classification": "inference",
+      "surface": "Agent Client Protocol wire vocabulary",
+      "finding": "The Rust ACP crate is only a prelude-dependent placeholder while the oracle depends on @agentclientprotocol/sdk and multiple harness domain seams. There is no evident Rust crate supplying the external ACP schema.",
+      "evidence": [
+        {
+          "path": "rust/crates/acp/acp/Cargo.toml",
+          "lines": "8-9",
+          "symbols": [
+            "dsh-prelude"
+          ],
+          "note": "only internal dependency"
+        },
+        {
+          "path": "packages/acp/acp/package.json",
+          "lines": "34-48",
+          "symbols": [
+            "@agentclientprotocol/sdk",
+            "peerDependencies"
+          ],
+          "note": "oracle external protocol and domain seams"
+        },
+        {
+          "path": "packages/acp/acp/src/codec.ts",
+          "lines": "24-33",
+          "symbols": [
+            "toAcpStopReason"
+          ],
+          "note": "externally visible enum mapping"
+        }
+      ],
+      "integration_impact": "Implementation will either hand-roll schema types (high drift risk) or require a new dependency/manifest decision. It should not start before core session/agent/llm/mcp facades exist.",
+      "recommended_owner_action": "Record an explicit dependency decision for @agentclientprotocol/sdk wire types before vm1-api-surface implements u006a."
+    }
+  ]
+}

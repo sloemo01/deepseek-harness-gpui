@@ -1,0 +1,409 @@
+{
+  "generated_at": "2026-11-28T03:15:49.221429+00:00",
+  "target_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "matrix": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ui-scroll-overflow-contract/scroll-overflow-validation-matrix.json",
+  "warning": "Keyword presence is not parity proof; absence is not proof of absence. This scanner is a static triage aid.",
+  "scope_reports": [
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u122b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117c",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u119c",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u121c",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-layout/src/units/u147a",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-primitives/src/units/u131a",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-primitives/src/units/u133b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161c",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u163b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u165b",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u165c",
+      "exists": true,
+      "rust_file_count": 1,
+      "placeholder_file_count": 1,
+      "keyword_hits": {},
+      "static_scan_state": "placeholder_only"
+    }
+  ],
+  "entry_reports": [
+    {
+      "id": "conv-active-scrollport",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "conv-composer-sticky-floor",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "conv-composer-overlay-mode",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-horizontal-clip",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-tail-follow",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-scroll-memory",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-history-prepend-preservation",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-resize-reconcile",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-transcript-not-virtualized",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115a",
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-turn-rail-scrolling",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "conv-content-width-resize",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u117c",
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "conv-input-autogrow-cap",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c",
+        "rust/crates/client/ui-conversation/src/units/u121c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "conv-header-truncation",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-markdown-overflow",
+      "target_scopes": [
+        "rust/crates/client/ui-primitives/src/units/u133b",
+        "rust/crates/client/ui-chat/src/units/u116b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "chat-user-message-bounds",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "workspace-list-scroll",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u163b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "workspace-row-truncation-marquee",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u163b",
+        "rust/crates/client/ui-workspace/src/units/u165b",
+        "rust/crates/client/ui-primitives/src/units/u131a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "workspace-search-reveal-scroll",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u165b",
+        "rust/crates/client/ui-workspace/src/units/u165c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "settings-panel-scroll",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "settings-narrow-nav",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "settings-labels-truncation",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "layout-sidebar-widths",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "layout-column-competition",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "layout-drag-and-transitions",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "rightbar-panel-overflow",
+      "target_scopes": [
+        "rust/crates/client/ui-sidebar-right/src/units/u161c"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    },
+    {
+      "id": "quote-preview-popover",
+      "target_scopes": [
+        "rust/crates/client/ui-primitives/src/units/u131a"
+      ],
+      "static_scan_states": [
+        "placeholder_only"
+      ],
+      "interpretation": "heuristic static lead only; perform the manual validation steps in the matrix"
+    }
+  ]
+}

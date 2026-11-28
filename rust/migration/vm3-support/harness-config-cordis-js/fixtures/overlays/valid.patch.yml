@@ -1,0 +1,14 @@
+# Valid overlay fixture: assertion names stay literal; inserted filesystem names anchor here.
+- id: existing
+  name: ./assertion-only.mjs
+  config:
+    model: !!js process.env.DSH_FIXTURE_MODEL
+- insert:
+    - id: inserted
+      name: ./inserted.mjs
+    - id: nested
+      name: cordis:group
+      group: true
+      config:
+        - id: nested-inserted
+          name: ../overlays/inserted.mjs

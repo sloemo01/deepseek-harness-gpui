@@ -1,0 +1,19 @@
+{
+  "lane": "integration-apps-shell",
+  "status": "complete-with-gaps",
+  "summary": "Completed read-only integration-readiness analysis for CLI/desktop/web/python/packaging and migration crates. Created README.md, static validators, machine-readable reports, a dependency-order analysis, an ownership/manifest coverage comparison, and a critical-findings matrix. Static Cargo validation of main and origin/devin/lane-plugin-apps-shell found no manifest/lock/member problems, but no workspace compilation or runtime smoke was run. Key integration conclusion: application migration libraries are substantial but are not yet wired into the real dsh/dsh-gpui composition roots; launch readiness, remote stream mux, native packaging carrier, Python runtime payload, Windows single-instance behavior, and ownership target-scope interpretation remain unresolved.",
+  "artifacts": [
+    "README.md",
+    "validate_integration_static.py",
+    "static-validation-report.json",
+    "analyze_integration_order.py",
+    "integration-order.json",
+    "validate_git_branch_static.py",
+    "branch-static-validation-report.json",
+    "source-import-validation.json",
+    "ownership-manifest-coverage.json",
+    "integration-critical-findings.json",
+    "final-output.json"
+  ],
+  "critical_findings": "Critical/high findings: (1) real executables are not linked to migration libraries: branch rust/apps/dsh/Cargo.toml:12-16 omits dsh-app-cli and rust/apps/dsh-gpui/Cargo.toml:12-16 omits dsh-app-desktop/dsh-app-desktop-host, so implementations remain unreachable. (2) CLI profile parsing/composition/boot exists in branch rust/apps/cli/src/units/u019a/mod.rs parse and launch.rs boot_profile but is unwired; main rust/apps/dsh/src/config.rs:69-72 only supports web. (3) Desktop readiness race: rust/apps/dsh-gpui/src/main.rs:912-913 starts backend then opens the window immediately; launch.rs:85-91 discards startup outcome. (4) Branch single-instance is Unix-only at rust/apps/desktop/src/units/u012a/mod.rs:57-63 versus TypeScript pre-ready single-instance behavior apps/desktop/src/main.ts:1618-1620. (5) Quit/close decision logic exists in branch window.rs:37-147 and 149-225 but is not evidenced in executable wiring. (6) Remote stream mux is only a constant/reservation at rust/crates/host/src/rpc.rs:19 while rpc.rs:143-240 and lib.rs:95-99 implement unary HTTP only. (7) Python runtime expects the legacy Node-shaped executable/ripgrep/Office carrier in branch rust/python/sdk-runtime/src/units/u018c/mod.rs:91-119 and 180-220, but no native packaging composition root produces it. (8) Ownership metadata conflict: report claims zero unowned scopes, yet 235 migration target scopes are absent from flat_scope_ownership including 31 focus scopes; lane unit_ids include split ids, so this may be flattening but must be centrally adjudicated. (9) No compile blocker was proven: static validators report zero problems and a tiny rustc probe proved BackendState::Ready { .. } is valid syntax despite looking suspicious. Compilation remains unknown because broad builds were forbidden."
+}

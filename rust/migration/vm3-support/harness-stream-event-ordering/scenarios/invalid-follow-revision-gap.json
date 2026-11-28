@@ -1,0 +1,31 @@
+{
+  "name": "invalid reconnect suffix skips assistant revision",
+  "timeline": [
+    {
+      "kind": "follow-open",
+      "cursor": 2,
+      "assistantStream": {
+        "revision": 2
+      }
+    },
+    {
+      "kind": "follow-assistant-frame",
+      "frame": {
+        "type": "end",
+        "attemptId": "s:1",
+        "revision": 4,
+        "index": 0,
+        "outcome": {
+          "kind": "abandoned"
+        }
+      }
+    }
+  ],
+  "expect": {
+    "valid": false,
+    "errors": [
+      "session assistant stream skipped revision 3"
+    ]
+  },
+  "schema": "dsh-stream-event-trace/v1"
+}

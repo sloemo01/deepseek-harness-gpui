@@ -1,0 +1,2709 @@
+{
+  "generated_at": "2026-11-28T03:13:02.456640+00:00",
+  "read_only_inputs": {
+    "target_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness",
+    "ownership_report": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+    "lane_ref": "origin/devin/lane-ui-conversation-tools",
+    "base_ref": "origin/main"
+  },
+  "lane": {
+    "name": "ui-conversation-tools",
+    "merge_base": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0",
+    "head_at_collection": "911ba90ca7340061a778cba9bb7c537b03b8959f",
+    "ownership_snapshot_head": "5e217a4815ea9a8d1cf05d19cf63e1f584a4a749",
+    "ownership_snapshot_generated_at": "2026-11-28T02:57:49.734247Z",
+    "ownership_snapshot_overlap_file_count": 39,
+    "current_overlap_file_count": 41,
+    "overlap_files_added_since_ownership_snapshot": [
+      "rust/crates/mcp/mcp-client/src/units/u106a/mod.rs",
+      "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs"
+    ],
+    "overlap_files_missing_since_ownership_snapshot": []
+  },
+  "support_states": {
+    "support-ui-panels": {
+      "branch": "devin/support-ui-panels",
+      "workflow_agent_status": "running",
+      "head": "318c625c68391e209b023735a942c14cd64c27cc",
+      "head_object_visible_in_target_checkout": false,
+      "changed_file_count_at_snapshot": 9,
+      "worktree_at_snapshot": "/Users/devin/dsh-29support-worktrees/support-ui-panels",
+      "assigned_ui_conversation_tools_loc": 11245,
+      "assigned_ui_conversation_tools_scopes": [
+        "rust/crates/client/ui-approval/src/units/u124a",
+        "rust/crates/client/ui-message-feedback/src/units/u125c",
+        "rust/crates/client/ui-renderer/src/units/u124a",
+        "rust/crates/client/ui-session-panel/src/units/u126b",
+        "rust/crates/client/ui-session/src/units/u123a",
+        "rust/crates/client/ui-user-questions/src/units/u123a"
+      ]
+    },
+    "vm2-execution-runtime": {
+      "branch": "devin/vm2-execution-runtime",
+      "workflow_agent_status": "running",
+      "head": "21747def0bb5bc8a51e24022737eea8ec65f9f0a",
+      "head_object_visible_in_target_checkout": false,
+      "changed_file_count_at_snapshot": 8,
+      "worktree_at_snapshot": "/Users/devin/dsh-29support-worktrees/vm2-execution-runtime",
+      "assigned_ui_conversation_tools_loc": 14904,
+      "assigned_ui_conversation_tools_scopes": [
+        "rust/crates/mcp/mcp-client/src/units/u106a",
+        "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a",
+        "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a",
+        "rust/crates/subprocess/subprocess-local/src/units/u104a"
+      ]
+    },
+    "vm2-fs-shell-terminal": {
+      "branch": "devin/vm2-fs-shell-terminal",
+      "workflow_agent_status": "running",
+      "head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "head_object_visible_in_target_checkout": true,
+      "changed_file_count_at_snapshot": 0,
+      "worktree_at_snapshot": "/Users/devin/dsh-29support-worktrees/vm2-fs-shell-terminal",
+      "assigned_ui_conversation_tools_loc": 10126,
+      "assigned_ui_conversation_tools_scopes": [
+        "rust/crates/fs/fs-local/src/units/u112a",
+        "rust/crates/fs/tool-fs-search/src/units/u110a",
+        "rust/crates/fs/tool-fs/src/units/u107a",
+        "rust/crates/shell/tool-bash/src/units/u111a",
+        "rust/crates/shell/tool-pwsh/src/units/u113b",
+        "rust/crates/ssh/ssh/src/units/u111b",
+        "rust/crates/terminal/terminal-bash/src/units/u113c"
+      ]
+    },
+    "vm2-ui-chat": {
+      "branch": "devin/vm2-ui-chat",
+      "workflow_agent_status": "running",
+      "head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "head_object_visible_in_target_checkout": true,
+      "changed_file_count_at_snapshot": 0,
+      "worktree_at_snapshot": "/Users/devin/dsh-29support-worktrees/vm2-ui-chat",
+      "assigned_ui_conversation_tools_loc": 19329,
+      "assigned_ui_conversation_tools_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115a"
+      ]
+    },
+    "vm2-ui-conversation": {
+      "branch": "devin/vm2-ui-conversation",
+      "workflow_agent_status": "running",
+      "head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "head_object_visible_in_target_checkout": true,
+      "changed_file_count_at_snapshot": 0,
+      "worktree_at_snapshot": "/Users/devin/dsh-29support-worktrees/vm2-ui-conversation",
+      "assigned_ui_conversation_tools_loc": 20514,
+      "assigned_ui_conversation_tools_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u117a"
+      ]
+    }
+  },
+  "scope_summaries": {
+    "rust/crates/client/ui-approval/src/units/u124a": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-approval",
+      "source_loc": 852,
+      "source_file_count": 10,
+      "source_files": [
+        "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+        "packages/client/ui-approval/src/client/ApprovalPanel.module.css",
+        "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+        "packages/client/ui-approval/src/client/ApprovalWarning.tsx",
+        "packages/client/ui-approval/src/client/contract/slots.ts",
+        "packages/client/ui-approval/src/client/index.ts",
+        "packages/client/ui-approval/src/client/locales.ts",
+        "packages/client/ui-approval/src/css-modules.d.ts",
+        "packages/client/ui-approval/src/index.ts",
+        "packages/client/ui-approval/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-approval",
+      "overlap_file_count": 4,
+      "overlap_rust_line_count": 503,
+      "overlap_files": [
+        "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+        "rust/crates/client/ui-approval/src/units/u124a/l10n.rs",
+        "rust/crates/client/ui-approval/src/units/u124a/locales.rs",
+        "rust/crates/client/ui-approval/src/units/u124a/mod.rs"
+      ]
+    },
+    "rust/crates/client/ui-chat/src/units/u115a": {
+      "support_owner": "vm2-ui-chat",
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "source_files": [
+        "packages/client/ui-chat/src/chat-settings.ts",
+        "packages/client/ui-chat/src/client/apply.ts",
+        "packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx",
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+        "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatAside.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.module.css",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "packages/client/ui-chat/src/client/chat/CommandNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.module.css",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx",
+        "packages/client/ui-chat/src/client/chat/CompactionCommandCard.tsx",
+        "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+        "packages/client/ui-chat/src/client/chat/ContextBody.module.css",
+        "packages/client/ui-chat/src/client/chat/ContextBody.tsx",
+        "packages/client/ui-chat/src/client/chat/ContextInjectionRow.module.css",
+        "packages/client/ui-chat/src/client/chat/ContextInjectionRow.tsx",
+        "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx",
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.module.css",
+        "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+        "packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+        "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "packages/client/ui-chat/src/client/chat/QuotaNoticeHost.tsx",
+        "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.module.css",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+        "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+        "packages/client/ui-chat/src/client/chat/StatsPills.module.css",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+        "packages/client/ui-chat/src/client/chat/SystemPromptRow.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnTriggerNodeView.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnTriggerNodeView.tsx",
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.module.css",
+        "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+        "packages/client/ui-chat/src/client/chat/UserContent.tsx",
+        "packages/client/ui-chat/src/client/chat/accessibility.module.css",
+        "packages/client/ui-chat/src/client/chat/compaction-preview.ts",
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts",
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts",
+        "packages/client/ui-chat/src/client/chat/register-node-renderers.ts",
+        "packages/client/ui-chat/src/client/chat/render-entry.ts",
+        "packages/client/ui-chat/src/client/chat/searchable-hidden.ts",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts",
+        "packages/client/ui-chat/src/client/chat/step-process.ts",
+        "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+        "packages/client/ui-chat/src/client/chat/text-selection.ts",
+        "packages/client/ui-chat/src/client/chat/token-format.ts",
+        "packages/client/ui-chat/src/client/chat/turn-assistant.ts",
+        "packages/client/ui-chat/src/client/chat/turn-rail-items.ts",
+        "packages/client/ui-chat/src/client/chat/turn-trigger.ts",
+        "packages/client/ui-chat/src/client/chat/use-calendar-day.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts",
+        "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts",
+        "packages/client/ui-chat/src/client/chat/use-disclosure.ts",
+        "packages/client/ui-chat/src/client/chat/use-process-scroll.ts",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts",
+        "packages/client/ui-chat/src/client/chat/use-turn-data.ts",
+        "packages/client/ui-chat/src/client/contract/assistant-content.ts",
+        "packages/client/ui-chat/src/client/contract/chat-nodes.ts",
+        "packages/client/ui-chat/src/client/contract/chat-visibility.ts",
+        "packages/client/ui-chat/src/client/contract/group-tree.ts",
+        "packages/client/ui-chat/src/client/contract/process-groups.ts",
+        "packages/client/ui-chat/src/client/contract/slots.ts",
+        "packages/client/ui-chat/src/client/contract/snapshot.ts",
+        "packages/client/ui-chat/src/client/contract/store.ts",
+        "packages/client/ui-chat/src/client/contract/turn-metrics.ts",
+        "packages/client/ui-chat/src/client/contract/turn-process.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/assistant.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/chat-snapshot-builder.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/command.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/common.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/compaction.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/event-projection.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/fallback.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/group-tree-segments.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/inbox.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/inherited-history.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/message.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/register.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/request-prompt.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/retry.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-error.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-max-tokens.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-navigation.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-process.ts",
+        "packages/client/ui-chat/src/client/conversation-nodes/turn-tail.ts",
+        "packages/client/ui-chat/src/client/fence/FenceLayers.tsx",
+        "packages/client/ui-chat/src/client/fence/register.ts",
+        "packages/client/ui-chat/src/client/file-path.ts",
+        "packages/client/ui-chat/src/client/index.ts",
+        "packages/client/ui-chat/src/client/locale.ts",
+        "packages/client/ui-chat/src/client/markdown-labels.ts",
+        "packages/client/ui-chat/src/client/model/conversation-context.ts",
+        "packages/client/ui-chat/src/client/model/steering-history.ts",
+        "packages/client/ui-chat/src/client/model/tool-call-tree.ts",
+        "packages/client/ui-chat/src/client/performance-usage.ts",
+        "packages/client/ui-chat/src/client/presentation-policy.ts",
+        "packages/client/ui-chat/src/client/reasoning-text.ts",
+        "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx",
+        "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+        "packages/client/ui-chat/src/client/stores.ts",
+        "packages/client/ui-chat/src/client/transcript-view.ts",
+        "packages/client/ui-chat/src/css-modules.d.ts",
+        "packages/client/ui-chat/src/index.ts",
+        "packages/client/ui-chat/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat",
+      "overlap_file_count": 5,
+      "overlap_rust_line_count": 4625,
+      "overlap_files": [
+        "rust/crates/client/ui-chat/src/units/u115a/l10n.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/locales.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs"
+      ]
+    },
+    "rust/crates/client/ui-conversation/src/units/u117a": {
+      "support_owner": "vm2-ui-conversation",
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "source_files": [
+        "packages/client/ui-conversation/src/client/apply.ts",
+        "packages/client/ui-conversation/src/client/context-occupancy.ts",
+        "packages/client/ui-conversation/src/client/contract/composer-blocks.ts",
+        "packages/client/ui-conversation/src/client/contract/composer-submission.ts",
+        "packages/client/ui-conversation/src/client/contract/context-producer.ts",
+        "packages/client/ui-conversation/src/client/contract/conversation.ts",
+        "packages/client/ui-conversation/src/client/contract/draft-editor.ts",
+        "packages/client/ui-conversation/src/client/contract/groups.ts",
+        "packages/client/ui-conversation/src/client/contract/input.ts",
+        "packages/client/ui-conversation/src/client/contract/records.ts",
+        "packages/client/ui-conversation/src/client/contract/request-inspection.ts",
+        "packages/client/ui-conversation/src/client/contract/slots.ts",
+        "packages/client/ui-conversation/src/client/contract/snapshot.ts",
+        "packages/client/ui-conversation/src/client/contract/system-prompt.ts",
+        "packages/client/ui-conversation/src/client/contract/text-interaction.ts",
+        "packages/client/ui-conversation/src/client/contract/user-text.ts",
+        "packages/client/ui-conversation/src/client/contract/views.ts",
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+        "packages/client/ui-conversation/src/client/conversation/assembly.ts",
+        "packages/client/ui-conversation/src/client/conversation/definition-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/event-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/group-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/group-store.ts",
+        "packages/client/ui-conversation/src/client/conversation/historical-images.ts",
+        "packages/client/ui-conversation/src/client/conversation/interaction-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/location-index.ts",
+        "packages/client/ui-conversation/src/client/conversation/user-text-document.ts",
+        "packages/client/ui-conversation/src/client/conversation/user-text-registry.ts",
+        "packages/client/ui-conversation/src/client/conversation/view-registry.ts",
+        "packages/client/ui-conversation/src/client/draft.ts",
+        "packages/client/ui-conversation/src/client/image-labels.ts",
+        "packages/client/ui-conversation/src/client/index.ts",
+        "packages/client/ui-conversation/src/client/input/blocks.ts",
+        "packages/client/ui-conversation/src/client/input/decorations.ts",
+        "packages/client/ui-conversation/src/client/input/editor/CommandChip.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/ComposerContentEditable.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/DecoratorPortals.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/QuoteNode.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.module.css",
+        "packages/client/ui-conversation/src/client/input/editor/ReferenceChip.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/chip-node.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/command-chip-node.tsx",
+        "packages/client/ui-conversation/src/client/input/editor/command-chip-selection.ts",
+        "packages/client/ui-conversation/src/client/input/editor/composer-editor.module.css",
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+        "packages/client/ui-conversation/src/client/input/editor/projection.ts",
+        "packages/client/ui-conversation/src/client/input/editor/reference-activation.ts",
+        "packages/client/ui-conversation/src/client/input/editor/runtime.ts",
+        "packages/client/ui-conversation/src/client/input/editor/span-map.ts",
+        "packages/client/ui-conversation/src/client/input/editor/text-ref.ts",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+        "packages/client/ui-conversation/src/client/input/facade.ts",
+        "packages/client/ui-conversation/src/client/input/file-intake.ts",
+        "packages/client/ui-conversation/src/client/input/hub.ts",
+        "packages/client/ui-conversation/src/client/input/machine.ts",
+        "packages/client/ui-conversation/src/client/input/prompt.ts",
+        "packages/client/ui-conversation/src/client/input/submission-analytics.ts",
+        "packages/client/ui-conversation/src/client/input/submission-policy.ts",
+        "packages/client/ui-conversation/src/client/locales.ts",
+        "packages/client/ui-conversation/src/client/queue/QueueDock.module.css",
+        "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+        "packages/client/ui-conversation/src/client/service.ts",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.module.css",
+        "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationHeader.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/TodoPanel.module.css",
+        "packages/client/ui-conversation/src/client/skeleton/TodoPanel.tsx",
+        "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+        "packages/client/ui-conversation/src/client/skeleton/safari.ts",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts",
+        "packages/client/ui-conversation/src/client/stores.ts",
+        "packages/client/ui-conversation/src/client/user-text/UserText.module.css",
+        "packages/client/ui-conversation/src/client/user-text/UserText.tsx",
+        "packages/client/ui-conversation/src/client/user-text/session-reference-rule.ts",
+        "packages/client/ui-conversation/src/client/user-text/whitespace-rules.ts",
+        "packages/client/ui-conversation/src/client/view-pins.ts",
+        "packages/client/ui-conversation/src/client/view-selection.ts",
+        "packages/client/ui-conversation/src/css-modules.d.ts",
+        "packages/client/ui-conversation/src/index.ts",
+        "packages/client/ui-conversation/src/submission-settings.ts",
+        "packages/client/ui-conversation/src/types.ts",
+        "packages/client/ui-conversation/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation",
+      "overlap_file_count": 6,
+      "overlap_rust_line_count": 6922,
+      "overlap_files": [
+        "rust/crates/client/ui-conversation/src/units/u117a/README.md",
+        "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+        "rust/crates/client/ui-conversation/src/units/u117a/l10n.rs",
+        "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+        "rust/crates/client/ui-conversation/src/units/u117a/mod.rs",
+        "rust/crates/client/ui-conversation/src/units/u117a/records.rs"
+      ]
+    },
+    "rust/crates/client/ui-message-feedback/src/units/u125c": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-message-feedback",
+      "source_loc": 1341,
+      "source_file_count": 13,
+      "source_files": [
+        "packages/client/ui-message-feedback/src/client/FeedbackDialog.module.css",
+        "packages/client/ui-message-feedback/src/client/FeedbackDialog.tsx",
+        "packages/client/ui-message-feedback/src/client/MessageFeedbackActions.module.css",
+        "packages/client/ui-message-feedback/src/client/MessageFeedbackActions.tsx",
+        "packages/client/ui-message-feedback/src/client/controller.ts",
+        "packages/client/ui-message-feedback/src/client/dialog.ts",
+        "packages/client/ui-message-feedback/src/client/index.ts",
+        "packages/client/ui-message-feedback/src/client/locales.ts",
+        "packages/client/ui-message-feedback/src/client/slots.ts",
+        "packages/client/ui-message-feedback/src/client/surface.ts",
+        "packages/client/ui-message-feedback/src/css-modules.d.ts",
+        "packages/client/ui-message-feedback/src/index.ts",
+        "packages/client/ui-message-feedback/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-message-feedback",
+      "overlap_file_count": 4,
+      "overlap_rust_line_count": 804,
+      "overlap_files": [
+        "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+        "rust/crates/client/ui-message-feedback/src/units/u125c/l10n.rs",
+        "rust/crates/client/ui-message-feedback/src/units/u125c/locales.rs",
+        "rust/crates/client/ui-message-feedback/src/units/u125c/mod.rs"
+      ]
+    },
+    "rust/crates/client/ui-renderer/src/units/u124a": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-renderer",
+      "source_loc": 3022,
+      "source_file_count": 12,
+      "source_files": [
+        "packages/client/ui-renderer/src/client/app.tsx",
+        "packages/client/ui-renderer/src/client/bind.ts",
+        "packages/client/ui-renderer/src/client/bindings.tsx",
+        "packages/client/ui-renderer/src/client/errors.ts",
+        "packages/client/ui-renderer/src/client/index.ts",
+        "packages/client/ui-renderer/src/client/registry.ts",
+        "packages/client/ui-renderer/src/client/renderer.ts",
+        "packages/client/ui-renderer/src/client/scoped-slots.tsx",
+        "packages/client/ui-renderer/src/client/styles/document-styles.ts",
+        "packages/client/ui-renderer/src/client/use-sync-external-store.d.ts",
+        "packages/client/ui-renderer/src/index.ts",
+        "packages/client/ui-renderer/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-renderer",
+      "overlap_file_count": 2,
+      "overlap_rust_line_count": 164,
+      "overlap_files": [
+        "rust/crates/client/ui-renderer/src/units/u124a/mod.rs",
+        "rust/crates/client/ui-renderer/src/units/u124a/registry.rs"
+      ]
+    },
+    "rust/crates/client/ui-session-panel/src/units/u126b": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-session-panel",
+      "source_loc": 2006,
+      "source_file_count": 19,
+      "source_files": [
+        "packages/client/ui-session-panel/src/client/EnvironmentSection.tsx",
+        "packages/client/ui-session-panel/src/client/PanelDetails.module.css",
+        "packages/client/ui-session-panel/src/client/PanelDetails.tsx",
+        "packages/client/ui-session-panel/src/client/PanelFold.tsx",
+        "packages/client/ui-session-panel/src/client/ProjectRow.module.css",
+        "packages/client/ui-session-panel/src/client/ProjectRow.tsx",
+        "packages/client/ui-session-panel/src/client/SessionPanel.module.css",
+        "packages/client/ui-session-panel/src/client/SessionPanel.tsx",
+        "packages/client/ui-session-panel/src/client/SessionPanelToggle.module.css",
+        "packages/client/ui-session-panel/src/client/SessionPanelToggle.tsx",
+        "packages/client/ui-session-panel/src/client/element-ids.ts",
+        "packages/client/ui-session-panel/src/client/index.ts",
+        "packages/client/ui-session-panel/src/client/locales.ts",
+        "packages/client/ui-session-panel/src/client/sections.ts",
+        "packages/client/ui-session-panel/src/client/slots.ts",
+        "packages/client/ui-session-panel/src/client/visibility.ts",
+        "packages/client/ui-session-panel/src/css-modules.d.ts",
+        "packages/client/ui-session-panel/src/index.ts",
+        "packages/client/ui-session-panel/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-session-panel",
+      "overlap_file_count": 4,
+      "overlap_rust_line_count": 290,
+      "overlap_files": [
+        "rust/crates/client/ui-session-panel/src/units/u126b/l10n.rs",
+        "rust/crates/client/ui-session-panel/src/units/u126b/locales.rs",
+        "rust/crates/client/ui-session-panel/src/units/u126b/mod.rs",
+        "rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs"
+      ]
+    },
+    "rust/crates/client/ui-session/src/units/u123a": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-session",
+      "source_loc": 677,
+      "source_file_count": 4,
+      "source_files": [
+        "packages/client/ui-session/src/client/index.ts",
+        "packages/client/ui-session/src/client/session-provider.tsx",
+        "packages/client/ui-session/src/index.ts",
+        "packages/client/ui-session/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-session",
+      "overlap_file_count": 2,
+      "overlap_rust_line_count": 149,
+      "overlap_files": [
+        "rust/crates/client/ui-session/src/units/u123a/mod.rs",
+        "rust/crates/client/ui-session/src/units/u123a/pending.rs"
+      ]
+    },
+    "rust/crates/client/ui-user-questions/src/units/u123a": {
+      "support_owner": "support-ui-panels",
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "source_files": [
+        "packages/client/ui-user-questions/src/client/PlanReviewPanel.module.css",
+        "packages/client/ui-user-questions/src/client/PlanReviewPanel.tsx",
+        "packages/client/ui-user-questions/src/client/QuestionComposer.module.css",
+        "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+        "packages/client/ui-user-questions/src/client/QuestionReplyView.module.css",
+        "packages/client/ui-user-questions/src/client/QuestionReplyView.tsx",
+        "packages/client/ui-user-questions/src/client/contract/slots.ts",
+        "packages/client/ui-user-questions/src/client/draft-store.ts",
+        "packages/client/ui-user-questions/src/client/index.ts",
+        "packages/client/ui-user-questions/src/client/locales.ts",
+        "packages/client/ui-user-questions/src/client/question-reply.ts",
+        "packages/client/ui-user-questions/src/css-modules.d.ts",
+        "packages/client/ui-user-questions/src/index.ts",
+        "packages/client/ui-user-questions/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions",
+      "overlap_file_count": 5,
+      "overlap_rust_line_count": 1072,
+      "overlap_files": [
+        "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+        "rust/crates/client/ui-user-questions/src/units/u123a/l10n.rs",
+        "rust/crates/client/ui-user-questions/src/units/u123a/locales.rs",
+        "rust/crates/client/ui-user-questions/src/units/u123a/mod.rs",
+        "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs"
+      ]
+    },
+    "rust/crates/fs/fs-local/src/units/u112a": {
+      "support_owner": "vm2-fs-shell-terminal",
+      "source_package": "packages/fs/fs-local",
+      "source_loc": 1401,
+      "source_file_count": 3,
+      "source_files": [
+        "packages/fs/fs-local/src/fsio.ts",
+        "packages/fs/fs-local/src/index.ts",
+        "packages/fs/fs-local/src/win32.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-fs-fs-local",
+      "overlap_file_count": 1,
+      "overlap_rust_line_count": 1,
+      "overlap_files": [
+        "rust/crates/fs/fs-local/src/units/u112a/mod.rs"
+      ]
+    },
+    "rust/crates/fs/tool-fs/src/units/u107a": {
+      "support_owner": "vm2-fs-shell-terminal",
+      "source_package": "packages/fs/tool-fs",
+      "source_loc": 2468,
+      "source_file_count": 21,
+      "source_files": [
+        "packages/fs/tool-fs/src/apply-patch-output.ts",
+        "packages/fs/tool-fs/src/apply-patch-presentation.ts",
+        "packages/fs/tool-fs/src/apply-patch.ts",
+        "packages/fs/tool-fs/src/diff.ts",
+        "packages/fs/tool-fs/src/edit.ts",
+        "packages/fs/tool-fs/src/error.ts",
+        "packages/fs/tool-fs/src/image-error.ts",
+        "packages/fs/tool-fs/src/index.ts",
+        "packages/fs/tool-fs/src/mutation-result.ts",
+        "packages/fs/tool-fs/src/patch/execute.ts",
+        "packages/fs/tool-fs/src/patch/index.ts",
+        "packages/fs/tool-fs/src/patch/plan.ts",
+        "packages/fs/tool-fs/src/patch/preflight.ts",
+        "packages/fs/tool-fs/src/patch/types.ts",
+        "packages/fs/tool-fs/src/read-image.ts",
+        "packages/fs/tool-fs/src/read-render.ts",
+        "packages/fs/tool-fs/src/read-target.ts",
+        "packages/fs/tool-fs/src/read.ts",
+        "packages/fs/tool-fs/src/sandbox.ts",
+        "packages/fs/tool-fs/src/session-cwd.ts",
+        "packages/fs/tool-fs/src/write.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-fs-tool-fs",
+      "overlap_file_count": 3,
+      "overlap_rust_line_count": 526,
+      "overlap_files": [
+        "rust/crates/fs/tool-fs/src/units/u107a/README.md",
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs",
+        "rust/crates/fs/tool-fs/src/units/u107a/window.rs"
+      ]
+    },
+    "rust/crates/mcp/mcp-client/src/units/u106a": {
+      "support_owner": "vm2-execution-runtime",
+      "source_package": "packages/mcp/mcp-client",
+      "source_loc": 3386,
+      "source_file_count": 19,
+      "source_files": [
+        "packages/mcp/mcp-client/src/config.ts",
+        "packages/mcp/mcp-client/src/connection.ts",
+        "packages/mcp/mcp-client/src/credentials.ts",
+        "packages/mcp/mcp-client/src/deadline.ts",
+        "packages/mcp/mcp-client/src/diagnostic.ts",
+        "packages/mcp/mcp-client/src/generation.ts",
+        "packages/mcp/mcp-client/src/host.ts",
+        "packages/mcp/mcp-client/src/index.ts",
+        "packages/mcp/mcp-client/src/oauth-credentials.ts",
+        "packages/mcp/mcp-client/src/oauth-options.ts",
+        "packages/mcp/mcp-client/src/oauth.ts",
+        "packages/mcp/mcp-client/src/probe.ts",
+        "packages/mcp/mcp-client/src/server-context.ts",
+        "packages/mcp/mcp-client/src/status.ts",
+        "packages/mcp/mcp-client/src/templates.ts",
+        "packages/mcp/mcp-client/src/tool-loading.ts",
+        "packages/mcp/mcp-client/src/tools.ts",
+        "packages/mcp/mcp-client/src/transport.ts",
+        "packages/mcp/mcp-client/src/types.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-mcp-mcp-client",
+      "overlap_file_count": 2,
+      "overlap_rust_line_count": 650,
+      "overlap_files": [
+        "rust/crates/mcp/mcp-client/src/units/u106a/mod.rs",
+        "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs"
+      ]
+    },
+    "rust/crates/shell/tool-bash/src/units/u111a": {
+      "support_owner": "vm2-fs-shell-terminal",
+      "source_package": "packages/shell/tool-bash",
+      "source_loc": 872,
+      "source_file_count": 3,
+      "source_files": [
+        "packages/shell/tool-bash/src/background.ts",
+        "packages/shell/tool-bash/src/index.ts",
+        "packages/shell/tool-bash/src/render.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-shell-tool-bash",
+      "overlap_file_count": 2,
+      "overlap_rust_line_count": 286,
+      "overlap_files": [
+        "rust/crates/shell/tool-bash/src/units/u111a/README.md",
+        "rust/crates/shell/tool-bash/src/units/u111a/mod.rs"
+      ]
+    },
+    "rust/crates/subprocess/subprocess-local/src/units/u104a": {
+      "support_owner": "vm2-execution-runtime",
+      "source_package": "packages/subprocess/subprocess-local",
+      "source_loc": 5171,
+      "source_file_count": 19,
+      "source_files": [
+        "packages/subprocess/subprocess-local/scripts/ensure-spawn-helper.mjs",
+        "packages/subprocess/subprocess-local/src/bin.ts",
+        "packages/subprocess/subprocess-local/src/control-spawn.ts",
+        "packages/subprocess/subprocess-local/src/index.ts",
+        "packages/subprocess/subprocess-local/src/linux-execve.ts",
+        "packages/subprocess/subprocess-local/src/linux-scope-selector.ts",
+        "packages/subprocess/subprocess-local/src/linux-scope.ts",
+        "packages/subprocess/subprocess-local/src/managed-owner.ts",
+        "packages/subprocess/subprocess-local/src/output.ts",
+        "packages/subprocess/subprocess-local/src/process-inspector.ts",
+        "packages/subprocess/subprocess-local/src/runner-launch.ts",
+        "packages/subprocess/subprocess-local/src/runner-protocol.ts",
+        "packages/subprocess/subprocess-local/src/shell-activity.ts",
+        "packages/subprocess/subprocess-local/src/spawn-runner.ts",
+        "packages/subprocess/subprocess-local/src/spawn.ts",
+        "packages/subprocess/subprocess-local/src/terminal.ts",
+        "packages/subprocess/subprocess-local/src/windows-inspector.ts",
+        "packages/subprocess/subprocess-local/src/windows-job.ts",
+        "packages/subprocess/subprocess-local/tsdown.config.ts"
+      ],
+      "unit_id": "",
+      "crate": "dsh-subprocess-subprocess-local",
+      "overlap_file_count": 1,
+      "overlap_rust_line_count": 103,
+      "overlap_files": [
+        "rust/crates/subprocess/subprocess-local/src/units/u104a/mod.rs"
+      ]
+    }
+  },
+  "overlap_files": [
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "file": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 363,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "enum",
+          "name": "ApprovalDecision",
+          "line": 14
+        },
+        {
+          "kind": "struct",
+          "name": "PendingApproval",
+          "line": 33
+        },
+        {
+          "kind": "struct",
+          "name": "CardKey",
+          "line": 57
+        },
+        {
+          "kind": "struct",
+          "name": "ApprovalFlow",
+          "line": 70
+        },
+        {
+          "kind": "fn",
+          "name": "render_card",
+          "line": 160
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "7743107c05b79f5fec71eba35516c7caf56af2b2",
+          "subject": "Native approval card: answer flow, keyboard shortcuts, GPUI rendering"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-approval",
+      "source_loc": 852,
+      "source_file_count": 10,
+      "unit_id": "",
+      "crate": "dsh-client-ui-approval"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "file": "rust/crates/client/ui-approval/src/units/u124a/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-approval",
+      "source_loc": 852,
+      "source_file_count": 10,
+      "unit_id": "",
+      "crate": "dsh-client-ui-approval"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "file": "rust/crates/client/ui-approval/src/units/u124a/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 92,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-approval",
+      "source_loc": 852,
+      "source_file_count": 10,
+      "unit_id": "",
+      "crate": "dsh-client-ui-approval"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "file": "rust/crates/client/ui-approval/src/units/u124a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 5,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "card",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 5
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "7743107c05b79f5fec71eba35516c7caf56af2b2",
+          "subject": "Native approval card: answer flow, keyboard shortcuts, GPUI rendering"
+        }
+      ],
+      "source_package": "packages/client/ui-approval",
+      "source_loc": 852,
+      "source_file_count": 10,
+      "unit_id": "",
+      "crate": "dsh-client-ui-approval"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "file": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 372,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "type",
+          "name": "Rating",
+          "line": 13
+        },
+        {
+          "kind": "struct",
+          "name": "FeedbackItem",
+          "line": 16
+        },
+        {
+          "kind": "struct",
+          "name": "FeedbackRecord",
+          "line": 26
+        },
+        {
+          "kind": "enum",
+          "name": "Status",
+          "line": 32
+        },
+        {
+          "kind": "struct",
+          "name": "View",
+          "line": 40
+        },
+        {
+          "kind": "struct",
+          "name": "ActionError",
+          "line": 47
+        },
+        {
+          "kind": "type",
+          "name": "ActionResult",
+          "line": 52
+        },
+        {
+          "kind": "enum",
+          "name": "RemoteRejection",
+          "line": 56
+        },
+        {
+          "kind": "type",
+          "name": "Carried",
+          "line": 62
+        },
+        {
+          "kind": "trait",
+          "name": "FeedbackRemote",
+          "line": 65
+        },
+        {
+          "kind": "fn",
+          "name": "describe",
+          "line": 79
+        },
+        {
+          "kind": "struct",
+          "name": "FeedbackController",
+          "line": 98
+        },
+        {
+          "kind": "fn",
+          "name": "item_from_json",
+          "line": 285
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "7d7dfcd9761ba170148461afc4ccf24dcc9e2458",
+          "subject": "Message feedback controller and answered-question reply projection"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-message-feedback",
+      "source_loc": 1341,
+      "source_file_count": 13,
+      "unit_id": "",
+      "crate": "dsh-client-ui-message-feedback"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "file": "rust/crates/client/ui-message-feedback/src/units/u125c/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-message-feedback",
+      "source_loc": 1341,
+      "source_file_count": 13,
+      "unit_id": "",
+      "crate": "dsh-client-ui-message-feedback"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "file": "rust/crates/client/ui-message-feedback/src/units/u125c/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 384,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-message-feedback",
+      "source_loc": 1341,
+      "source_file_count": 13,
+      "unit_id": "",
+      "crate": "dsh-client-ui-message-feedback"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "file": "rust/crates/client/ui-message-feedback/src/units/u125c/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 5,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "controller",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 5
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "7d7dfcd9761ba170148461afc4ccf24dcc9e2458",
+          "subject": "Message feedback controller and answered-question reply projection"
+        }
+      ],
+      "source_package": "packages/client/ui-message-feedback",
+      "source_loc": 1341,
+      "source_file_count": 13,
+      "unit_id": "",
+      "crate": "dsh-client-ui-message-feedback"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-renderer/src/units/u124a",
+      "file": "rust/crates/client/ui-renderer/src/units/u124a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 3,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "registry",
+          "line": 3
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b3212a6f2678a18eea06753dd54e1291d407b6e4",
+          "subject": "Pending interaction domains, native slot registry, lane README with facades"
+        }
+      ],
+      "source_package": "packages/client/ui-renderer",
+      "source_loc": 3022,
+      "source_file_count": 12,
+      "unit_id": "",
+      "crate": "dsh-client-ui-renderer"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-renderer/src/units/u124a",
+      "file": "rust/crates/client/ui-renderer/src/units/u124a/registry.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 161,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "enum",
+          "name": "SlotError",
+          "line": 11
+        },
+        {
+          "kind": "struct",
+          "name": "Registration",
+          "line": 29
+        },
+        {
+          "kind": "struct",
+          "name": "SlotRegistry",
+          "line": 37
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b3212a6f2678a18eea06753dd54e1291d407b6e4",
+          "subject": "Pending interaction domains, native slot registry, lane README with facades"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-renderer",
+      "source_loc": 3022,
+      "source_file_count": 12,
+      "unit_id": "",
+      "crate": "dsh-client-ui-renderer"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "file": "rust/crates/client/ui-session-panel/src/units/u126b/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-session-panel",
+      "source_loc": 2006,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session-panel"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "file": "rust/crates/client/ui-session-panel/src/units/u126b/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 96,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-session-panel",
+      "source_loc": 2006,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session-panel"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "file": "rust/crates/client/ui-session-panel/src/units/u126b/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 5,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "visibility",
+          "line": 5
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "a02866db697128ffc4ce88213f46133230eb0e26",
+          "subject": "Question draft store and session panel visibility state"
+        }
+      ],
+      "source_package": "packages/client/ui-session-panel",
+      "source_loc": 2006,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session-panel"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "file": "rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 146,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "PINNED_STORAGE_KEY",
+          "line": 9
+        },
+        {
+          "kind": "enum",
+          "name": "Presentation",
+          "line": 12
+        },
+        {
+          "kind": "fn",
+          "name": "presentation_of",
+          "line": 19
+        },
+        {
+          "kind": "struct",
+          "name": "SessionPanelState",
+          "line": 40
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "a02866db697128ffc4ce88213f46133230eb0e26",
+          "subject": "Question draft store and session panel visibility state"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-session-panel",
+      "source_loc": 2006,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session-panel"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "file": "rust/crates/client/ui-session/src/units/u123a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 3,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "pending",
+          "line": 3
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b3212a6f2678a18eea06753dd54e1291d407b6e4",
+          "subject": "Pending interaction domains, native slot registry, lane README with facades"
+        }
+      ],
+      "source_package": "packages/client/ui-session",
+      "source_loc": 677,
+      "source_file_count": 4,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "file": "rust/crates/client/ui-session/src/units/u123a/pending.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 146,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "PendingInteraction",
+          "line": 10
+        },
+        {
+          "kind": "struct",
+          "name": "DuplicateKey",
+          "line": 19
+        },
+        {
+          "kind": "struct",
+          "name": "Publication",
+          "line": 23
+        },
+        {
+          "kind": "struct",
+          "name": "PendingDomain",
+          "line": 33
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b3212a6f2678a18eea06753dd54e1291d407b6e4",
+          "subject": "Pending interaction domains, native slot registry, lane README with facades"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-session",
+      "source_loc": 677,
+      "source_file_count": 4,
+      "unit_id": "",
+      "crate": "dsh-client-ui-session"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "file": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 412,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "STORAGE_KEY",
+          "line": 10
+        },
+        {
+          "kind": "struct",
+          "name": "DraftAnswer",
+          "line": 14
+        },
+        {
+          "kind": "enum",
+          "name": "Wait",
+          "line": 22
+        },
+        {
+          "kind": "struct",
+          "name": "DraftProgress",
+          "line": 29
+        },
+        {
+          "kind": "struct",
+          "name": "PendingQuestion",
+          "line": 45
+        },
+        {
+          "kind": "fn",
+          "name": "parse_recommended_label",
+          "line": 54
+        },
+        {
+          "kind": "fn",
+          "name": "recommended_options",
+          "line": 70
+        },
+        {
+          "kind": "fn",
+          "name": "initial_drafts",
+          "line": 84
+        },
+        {
+          "kind": "fn",
+          "name": "toggle_option",
+          "line": 115
+        },
+        {
+          "kind": "fn",
+          "name": "answered",
+          "line": 129
+        },
+        {
+          "kind": "fn",
+          "name": "completed",
+          "line": 133
+        },
+        {
+          "kind": "struct",
+          "name": "AnswerEntry",
+          "line": 140
+        },
+        {
+          "kind": "enum",
+          "name": "FlowError",
+          "line": 149
+        },
+        {
+          "kind": "enum",
+          "name": "Step",
+          "line": 167
+        },
+        {
+          "kind": "struct",
+          "name": "QuestionFlow",
+          "line": 175
+        },
+        {
+          "kind": "struct",
+          "name": "DraftStore",
+          "line": 293
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "a02866db697128ffc4ce88213f46133230eb0e26",
+          "subject": "Question draft store and session panel visibility state"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        },
+        {
+          "hash": "2a9704a919a3a1e031460b84bdb62343949a2a8a",
+          "subject": "Question composer flow: navigation, skip, submit validation and answer payload"
+        }
+      ],
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "file": "rust/crates/client/ui-user-questions/src/units/u123a/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "file": "rust/crates/client/ui-user-questions/src/units/u123a/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 452,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "file": "rust/crates/client/ui-user-questions/src/units/u123a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 6,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "draft",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 5
+        },
+        {
+          "kind": "mod",
+          "name": "reply",
+          "line": 6
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "7d7dfcd9761ba170148461afc4ccf24dcc9e2458",
+          "subject": "Message feedback controller and answered-question reply projection"
+        },
+        {
+          "hash": "a02866db697128ffc4ce88213f46133230eb0e26",
+          "subject": "Question draft store and session panel visibility state"
+        }
+      ],
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions"
+    },
+    {
+      "support_owner": "support-ui-panels",
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "file": "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 159,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "ReplyQuestion",
+          "line": 8
+        },
+        {
+          "kind": "struct",
+          "name": "ReplyAnswer",
+          "line": 15
+        },
+        {
+          "kind": "struct",
+          "name": "QuestionReply",
+          "line": 22
+        },
+        {
+          "kind": "fn",
+          "name": "reply_pairs_of",
+          "line": 35
+        },
+        {
+          "kind": "fn",
+          "name": "reply_answer_values",
+          "line": 76
+        },
+        {
+          "kind": "fn",
+          "name": "reply_clipboard_text",
+          "line": 90
+        },
+        {
+          "kind": "fn",
+          "name": "reply_source",
+          "line": 114
+        },
+        {
+          "kind": "fn",
+          "name": "reply_from_event",
+          "line": 122
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "7d7dfcd9761ba170148461afc4ccf24dcc9e2458",
+          "subject": "Message feedback controller and answered-question reply projection"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-user-questions",
+      "source_loc": 3347,
+      "source_file_count": 14,
+      "unit_id": "",
+      "crate": "dsh-client-ui-user-questions"
+    },
+    {
+      "support_owner": "vm2-execution-runtime",
+      "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+      "file": "rust/crates/mcp/mcp-client/src/units/u106a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 4,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "use",
+          "name": "stdio",
+          "line": 3
+        },
+        {
+          "kind": "use",
+          "name": "tokio_util",
+          "line": 4
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "359f8f8c79531fd41d8c3e334ab44cdc93d6020e",
+          "subject": "Port MCP stdio transport and tool loading"
+        }
+      ],
+      "source_package": "packages/mcp/mcp-client",
+      "source_loc": 3386,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-mcp-mcp-client"
+    },
+    {
+      "support_owner": "vm2-execution-runtime",
+      "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+      "file": "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 646,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "McpError",
+          "line": 29
+        },
+        {
+          "kind": "struct",
+          "name": "StdioSpec",
+          "line": 54
+        },
+        {
+          "kind": "struct",
+          "name": "ClientOptions",
+          "line": 62
+        },
+        {
+          "kind": "struct",
+          "name": "ToolDefinition",
+          "line": 82
+        },
+        {
+          "kind": "struct",
+          "name": "Client",
+          "line": 230
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "359f8f8c79531fd41d8c3e334ab44cdc93d6020e",
+          "subject": "Port MCP stdio transport and tool loading"
+        }
+      ],
+      "source_package": "packages/mcp/mcp-client",
+      "source_loc": 3386,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-mcp-mcp-client"
+    },
+    {
+      "support_owner": "vm2-execution-runtime",
+      "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104a",
+      "file": "rust/crates/subprocess/subprocess-local/src/units/u104a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 103,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "use",
+          "name": "crate",
+          "line": 5
+        },
+        {
+          "kind": "fn",
+          "name": "resolve_executable",
+          "line": 8
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "0bd684226af220fd90dc9abd70014761ad50f0b2",
+          "subject": "Add native tool body and subprocess adapters"
+        }
+      ],
+      "source_package": "packages/subprocess/subprocess-local",
+      "source_loc": 5171,
+      "source_file_count": 19,
+      "unit_id": "",
+      "crate": "dsh-subprocess-subprocess-local"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+      "file": "rust/crates/fs/fs-local/src/units/u112a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 1,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "use",
+          "name": "crate",
+          "line": 1
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/fs/fs-local",
+      "source_loc": 1401,
+      "source_file_count": 3,
+      "unit_id": "",
+      "crate": "dsh-fs-fs-local"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "file": "rust/crates/fs/tool-fs/src/units/u107a/README.md",
+      "diff_status": "A",
+      "line_count_at_lane_head": 3,
+      "public_symbols_at_lane_head": [],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/fs/tool-fs",
+      "source_loc": 2468,
+      "source_file_count": 21,
+      "unit_id": "",
+      "crate": "dsh-fs-tool-fs"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "file": "rust/crates/fs/tool-fs/src/units/u107a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 386,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "use",
+          "name": "window",
+          "line": 13
+        },
+        {
+          "kind": "enum",
+          "name": "Operation",
+          "line": 16
+        },
+        {
+          "kind": "enum",
+          "name": "ObservationPolicy",
+          "line": 23
+        },
+        {
+          "kind": "struct",
+          "name": "FsTool",
+          "line": 30
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/fs/tool-fs",
+      "source_loc": 2468,
+      "source_file_count": 21,
+      "unit_id": "",
+      "crate": "dsh-fs-tool-fs"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "file": "rust/crates/fs/tool-fs/src/units/u107a/window.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 137,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "ReadCaps",
+          "line": 6
+        },
+        {
+          "kind": "struct",
+          "name": "ReadResult",
+          "line": 15
+        },
+        {
+          "kind": "struct",
+          "name": "Line",
+          "line": 23
+        },
+        {
+          "kind": "fn",
+          "name": "build",
+          "line": 28
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/fs/tool-fs",
+      "source_loc": 2468,
+      "source_file_count": 21,
+      "unit_id": "",
+      "crate": "dsh-fs-tool-fs"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+      "file": "rust/crates/shell/tool-bash/src/units/u111a/README.md",
+      "diff_status": "A",
+      "line_count_at_lane_head": 3,
+      "public_symbols_at_lane_head": [],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/shell/tool-bash",
+      "source_loc": 872,
+      "source_file_count": 3,
+      "unit_id": "",
+      "crate": "dsh-shell-tool-bash"
+    },
+    {
+      "support_owner": "vm2-fs-shell-terminal",
+      "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+      "file": "rust/crates/shell/tool-bash/src/units/u111a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 283,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "Stream",
+          "line": 34
+        },
+        {
+          "kind": "struct",
+          "name": "Foreground",
+          "line": 50
+        },
+        {
+          "kind": "struct",
+          "name": "BashTool",
+          "line": 105
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "4c57987b2c9b22cf6cc40656a4c07d4e25a61aa0",
+          "subject": "Port foreground shell and guarded filesystem tools"
+        }
+      ],
+      "source_package": "packages/shell/tool-bash",
+      "source_loc": 872,
+      "source_file_count": 3,
+      "unit_id": "",
+      "crate": "dsh-shell-tool-bash"
+    },
+    {
+      "support_owner": "vm2-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat"
+    },
+    {
+      "support_owner": "vm2-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 4048,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat"
+    },
+    {
+      "support_owner": "vm2-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 6,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "process",
+          "line": 5
+        },
+        {
+          "kind": "mod",
+          "name": "transcript",
+          "line": 6
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "b11bf68664e356d1605140fb94eb5c2755a6e5bb",
+          "subject": "Chat step-process grouping, activity titles, and live tool details"
+        },
+        {
+          "hash": "5dfae10ec8ab1f9c13ea0039c922f1eb249ae834",
+          "subject": "Chat transcript projection and GPUI row rendering"
+        }
+      ],
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat"
+    },
+    {
+      "support_owner": "vm2-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 282,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "enum",
+          "name": "ProcessActivity",
+          "line": 12
+        },
+        {
+          "kind": "fn",
+          "name": "activity",
+          "line": 51
+        },
+        {
+          "kind": "fn",
+          "name": "normalize_live_text",
+          "line": 99
+        },
+        {
+          "kind": "fn",
+          "name": "live_tool_detail",
+          "line": 132
+        },
+        {
+          "kind": "struct",
+          "name": "ProcessActivitySummary",
+          "line": 146
+        },
+        {
+          "kind": "fn",
+          "name": "summarize",
+          "line": 154
+        },
+        {
+          "kind": "fn",
+          "name": "process_title",
+          "line": 182
+        },
+        {
+          "kind": "fn",
+          "name": "running_title",
+          "line": 230
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b11bf68664e356d1605140fb94eb5c2755a6e5bb",
+          "subject": "Chat step-process grouping, activity titles, and live tool details"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat"
+    },
+    {
+      "support_owner": "vm2-ui-chat",
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 246,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "enum",
+          "name": "Row",
+          "line": 19
+        },
+        {
+          "kind": "fn",
+          "name": "rows",
+          "line": 89
+        },
+        {
+          "kind": "fn",
+          "name": "render_row",
+          "line": 145
+        },
+        {
+          "kind": "fn",
+          "name": "render_transcript",
+          "line": 190
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "5dfae10ec8ab1f9c13ea0039c922f1eb249ae834",
+          "subject": "Chat transcript projection and GPUI row rendering"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-chat",
+      "source_loc": 19329,
+      "source_file_count": 127,
+      "unit_id": "",
+      "crate": "dsh-client-ui-chat"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/README.md",
+      "diff_status": "A",
+      "line_count_at_lane_head": 37,
+      "public_symbols_at_lane_head": [],
+      "lane_commits_touching_file": [
+        {
+          "hash": "b3212a6f2678a18eea06753dd54e1291d407b6e4",
+          "subject": "Pending interaction domains, native slot registry, lane README with facades"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 633,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "Event",
+          "line": 19
+        },
+        {
+          "kind": "struct",
+          "name": "ConversationSnapshot",
+          "line": 28
+        },
+        {
+          "kind": "struct",
+          "name": "ConversationAssembler",
+          "line": 36
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "5d372cea677fef6db9d3f3d3f1361e250f8798e0",
+          "subject": "Conversation assembler and node records for the native client"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/l10n.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 43,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "fn",
+          "name": "lookup",
+          "line": 6
+        },
+        {
+          "kind": "fn",
+          "name": "t",
+          "line": 16
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 5804,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "const",
+          "name": "NS",
+          "line": 4
+        },
+        {
+          "kind": "const",
+          "name": "MESSAGES",
+          "line": 7
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/mod.rs",
+      "diff_status": "M",
+      "line_count_at_lane_head": 6,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "mod",
+          "name": "assembler",
+          "line": 3
+        },
+        {
+          "kind": "mod",
+          "name": "l10n",
+          "line": 4
+        },
+        {
+          "kind": "mod",
+          "name": "locales",
+          "line": 5
+        },
+        {
+          "kind": "mod",
+          "name": "records",
+          "line": 6
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "aec0a880c25a50e41f67ad828e5d539aae8ff1c0",
+          "subject": "Client conversation lane: locale dictionaries and lookup for six UI packages"
+        },
+        {
+          "hash": "5d372cea677fef6db9d3f3d3f1361e250f8798e0",
+          "subject": "Conversation assembler and node records for the native client"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    },
+    {
+      "support_owner": "vm2-ui-conversation",
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "file": "rust/crates/client/ui-conversation/src/units/u117a/records.rs",
+      "diff_status": "A",
+      "line_count_at_lane_head": 399,
+      "public_symbols_at_lane_head": [
+        {
+          "kind": "struct",
+          "name": "AssistantRequestConfig",
+          "line": 10
+        },
+        {
+          "kind": "enum",
+          "name": "AssistantBlock",
+          "line": 23
+        },
+        {
+          "kind": "fn",
+          "name": "json_id",
+          "line": 78
+        },
+        {
+          "kind": "struct",
+          "name": "AssistantTiming",
+          "line": 87
+        },
+        {
+          "kind": "enum",
+          "name": "RetryState",
+          "line": 95
+        },
+        {
+          "kind": "struct",
+          "name": "CommandOutcome",
+          "line": 103
+        },
+        {
+          "kind": "struct",
+          "name": "ToolFailure",
+          "line": 111
+        },
+        {
+          "kind": "enum",
+          "name": "ToolPhase",
+          "line": 119
+        },
+        {
+          "kind": "struct",
+          "name": "ToolResult",
+          "line": 130
+        },
+        {
+          "kind": "struct",
+          "name": "ToolCallBlock",
+          "line": 141
+        },
+        {
+          "kind": "fn",
+          "name": "partial_json_object",
+          "line": 167
+        },
+        {
+          "kind": "enum",
+          "name": "ConversationNode",
+          "line": 244
+        },
+        {
+          "kind": "struct",
+          "name": "PartialAssistant",
+          "line": 345
+        },
+        {
+          "kind": "struct",
+          "name": "TodoItem",
+          "line": 353
+        },
+        {
+          "kind": "fn",
+          "name": "content_text",
+          "line": 360
+        }
+      ],
+      "lane_commits_touching_file": [
+        {
+          "hash": "5d372cea677fef6db9d3f3d3f1361e250f8798e0",
+          "subject": "Conversation assembler and node records for the native client"
+        },
+        {
+          "hash": "2de1f255f863ce014d1c048b4ac3c2250dc10fd2",
+          "subject": "cargo fmt client conversation lane crates"
+        }
+      ],
+      "source_package": "packages/client/ui-conversation",
+      "source_loc": 20514,
+      "source_file_count": 98,
+      "unit_id": "",
+      "crate": "dsh-client-ui-conversation"
+    }
+  ],
+  "locale_key_checks": [
+    {
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "typescript_source": "packages/client/ui-approval/src/client/locales.ts",
+      "rust_file": "rust/crates/client/ui-approval/src/units/u124a/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "typescript_source": "packages/client/ui-chat/src/client/locale.ts",
+      "rust_file": "rust/crates/client/ui-chat/src/units/u115a/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 210,
+          "rust_key_count": 210,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "typescript_source": "packages/client/ui-conversation/src/client/locales.ts",
+      "rust_file": "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 400,
+          "rust_key_count": 400,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    },
+    {
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "typescript_source": "packages/client/ui-message-feedback/src/client/locales.ts",
+      "rust_file": "rust/crates/client/ui-message-feedback/src/units/u125c/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 20,
+          "rust_key_count": 20,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    },
+    {
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "typescript_source": "packages/client/ui-session-panel/src/client/locales.ts",
+      "rust_file": "rust/crates/client/ui-session-panel/src/units/u126b/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 7,
+          "rust_key_count": 7,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    },
+    {
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "typescript_source": "packages/client/ui-user-questions/src/client/locales.ts",
+      "rust_file": "rust/crates/client/ui-user-questions/src/units/u123a/locales.rs",
+      "exact_key_set_match": true,
+      "languages": {
+        "de": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "en": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "es": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "fr": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ja": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "pt": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "ru": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        },
+        "zh": {
+          "typescript_key_count": 31,
+          "rust_key_count": 31,
+          "missing_in_rust": [],
+          "extra_in_rust": []
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "This script inventories only files changed by the lane inside currently reassigned support target_scope directories.",
+    "Rust line-count/source-LOC ratios are not completeness scores; behavior must be reviewed against the TypeScript oracle.",
+    "support-ui-panels and vm2-execution-runtime head objects were not visible in this checkout at collection time, so their implementations cannot be diffed here.",
+    "Locale checks compare key sets, not translated message text."
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "generated_at": "2026-11-28T03:14:17.973235+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "implementation_ref": "origin/devin/lane-api-model @ 6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+  "compilation": "not run; findings are static/read-only analysis",
+  "fact_labels": {
+    "verified": "directly observed in a cited file/ref",
+    "inference": "analysis derived from cited facts; needs owner decision or runtime test"
+  },
+  "summary": "No overlapping crate-manifest edits are currently visible among the inspected migration branches for this lane, but Cargo.lock and llm/llm/Cargo.toml are active shared conflict surfaces. The largest ownership conflict is sdk/client u011b: lane-api-model contains completed files inside a scope now owned by vm1-api-surface.",
+  "entries": [
+    {
+      "id": "MANIFEST-LOCK-001",
+      "severity": "high",
+      "classification": "verified",
+      "kind": "shared-lockfile-conflict",
+      "finding": "Five implementation branches all modify rust/Cargo.lock. Lane branches shown by ownership are api-model, ui-core-web, session-runtime, artifact-integrity, and llm-typert.",
+      "evidence": [
+        {
+          "path": "rust/Cargo.lock",
+          "lines": "3486-3502",
+          "symbols": [
+            "dsh-llm-llm"
+          ],
+          "note": "one frequently edited dependency block on main"
+        },
+        {
+          "path": "rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+          "symbols": [
+            "original_broad_lanes"
+          ],
+          "note": "branch and overlap accounting"
+        }
+      ],
+      "integration_impact": "Every dependency addition serializes integration and creates textual/resemantic lock conflicts even when crate manifests are disjoint.",
+      "recommendation": "Integrate manifest+lock updates in small dependency batches; do not let support lanes edit Cargo.lock."
+    },
+    {
+      "id": "MANIFEST-LLM-002",
+      "severity": "high",
+      "classification": "verified",
+      "kind": "same-file-semantic-union",
+      "finding": "devin/lane-api-model and devin/lane-llm-typert both edit rust/crates/llm/llm/Cargo.toml with different dependency sets. The correct integration is a union, not a choose-one-side resolution.",
+      "evidence": [
+        {
+          "path": "rust/crates/llm/llm/Cargo.toml",
+          "lines": "8-24",
+          "symbols": [
+            "dependencies"
+          ],
+          "note": "main insertion neighborhood"
+        },
+        {
+          "path": "rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+          "symbols": [
+            "files_in_reassigned_support_scopes"
+          ],
+          "note": "api-model also wrote seven files in support-llm-typert u085a scope"
+        }
+      ],
+      "integration_impact": "A naive branch merge can silently drop either attachment support or retry/backoff support and then compile-fail or behavior-fail downstream.",
+      "recommendation": "Resolve this file explicitly once, then regenerate/update the lockfile once."
+    },
+    {
+      "id": "OWNERSHIP-SDK-CLIENT-003",
+      "severity": "critical",
+      "classification": "verified",
+      "kind": "scope-overlap",
+      "finding": "sdk/client u011b is assigned to running support lane vm1-api-surface, yet the completed api-model branch already contains implementation files in that exact scope.",
+      "evidence": [
+        {
+          "path": "rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+          "symbols": [
+            "vm1-api-surface.target_scopes",
+            "files_in_reassigned_support_scopes"
+          ],
+          "note": "README.md and mod.rs overlap"
+        },
+        {
+          "path": "rust/crates/sdk/client/src/units/u011b/mod.rs",
+          "ref": "origin/devin/lane-api-model",
+          "lines": "1-217",
+          "symbols": [
+            "HarnessClient",
+            "resolve_dsh_launch"
+          ],
+          "note": "implementation visible in lane-api-model"
+        }
+      ],
+      "integration_impact": "vm1 may treat the scope as authoritative and rewrite or extend it. Cherry-picking or merging api-model without coordination can overwrite support work or create duplicate incompatible implementations.",
+      "recommendation": "Before integrating either sdk/client version, have the orchestrator choose a single base and explicitly hand off or discard the other."
+    },
+    {
+      "id": "MANIFEST-SKELETON-004",
+      "severity": "medium",
+      "classification": "verified",
+      "kind": "future-manifest-expansion",
+      "finding": "Critical vm1-owned crates currently depend only on dsh-prelude: host/webserver, sdk/server, acp/acp, and account/deepseek-account.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/webserver/Cargo.toml",
+          "lines": "8-9"
+        },
+        {
+          "path": "rust/crates/sdk/server/Cargo.toml",
+          "lines": "8-9"
+        },
+        {
+          "path": "rust/crates/acp/acp/Cargo.toml",
+          "lines": "8-9"
+        },
+        {
+          "path": "rust/crates/account/deepseek-account/Cargo.toml",
+          "lines": "8-9"
+        }
+      ],
+      "integration_impact": "Substantive implementations will need cross-crate/internal dependency additions, potentially external protocol/transport dependencies, and lockfile updates. These are integration serialization points, not independent unit-local edits.",
+      "recommendation": "Have the implementation owner propose exact dependency additions in the unit README before merge; sequence them through one manifest integrator."
+    },
+    {
+      "id": "MANIFEST-NO-CURRENT-API-CONFLICT-005",
+      "severity": "info",
+      "classification": "verified",
+      "kind": "negative-result",
+      "finding": "Among inspected target api/host/sdk/acp/credentials/account crates, no current non-lock crate manifest is edited by two visible implementation branches. devin/lane-api-model is the only visible branch editing this lane's crate manifests.",
+      "evidence": [
+        {
+          "path": "rust/crates/host/Cargo.toml",
+          "lines": "14-28",
+          "symbols": [
+            "dependencies"
+          ],
+          "note": "current main manifest has no gateway/controller dependencies"
+        },
+        {
+          "path": "rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+          "symbols": [
+            "original_broad_lanes"
+          ],
+          "note": "overlap accounting"
+        }
+      ],
+      "integration_impact": "Most manifest risk is future expansion plus the shared lockfile, not an existing multi-branch conflict inside this lane.",
+      "recommendation": "Do not manufacture manifest conflicts in support lanes; keep them centralized."
+    }
+  ]
+}

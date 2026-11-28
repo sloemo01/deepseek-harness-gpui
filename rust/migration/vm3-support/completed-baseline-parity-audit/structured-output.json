@@ -1,0 +1,15 @@
+{
+  "lane": "completed-baseline-parity-audit",
+  "status": "complete-with-gaps",
+  "summary": "Audited all 24 concrete target scopes expanded from the 18 completed baseline unit ids. Every manifest oracle file exists and its manifest LOC matches the current TypeScript checkout; every Rust scope has implementation files; no strict TODO/FIXME/todo!/unimplemented! markers were found. Exact parity is verified only for the narrow no-op/build scopes (terminal u004a, schedule u160a, sidebar u168a) and u159a locale data, where all 297 keys in all eight dictionaries match exactly. The substantial backend and UI ports are mostly integration-dependent inference, not proven exact behavioral parity; no compile or runtime test was run by design. Machine-readable findings include 14 verified gaps.",
+  "artifacts": [
+    "README.md",
+    "audit_completed_baseline.py",
+    "inventory-audit.json",
+    "validate_u159a_locale_parity.py",
+    "u159a-locale-parity.json",
+    "findings.json",
+    "scope-summary.csv"
+  ],
+  "critical_findings": "Highest-impact verified gaps: gateway u001 lacks permessage-deflate compression, binary attachment representation, and exact JavaScript negative-zero behavior; session listener u002 weakens single-consumer enforcement when buffered inputs/outputs exist; session u003 accepts syntactically valid but nonexistent IANA zones because it performs only structural validation; settings schema u155a cannot reproduce full Schemastery behavior for advanced regex/lazy/instance/transform cases; multiple UI units have verified accessibility, keyboard, visual-motion, or platform fallback gaps (session-log switch, skill shimmer/spacing/fade, plugin loading reduced-motion, file-drag DownloadURL/Blob fallback, Models/recommendation/toast alert semantics). u002, u003, and large u155b have zero statically detected local Rust tests. Exact asynchronous/runtime/UI parity remains unverified because no compilation, tests, assembled app, or pixel/accessibility comparison was run."
+}

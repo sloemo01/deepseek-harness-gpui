@@ -1,0 +1,686 @@
+{
+  "schema": "dsh-vm3-ui-animation-motion-contract/v1",
+  "lane": "ui-animation-motion-contract",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "scanned_root": "packages/client"
+  },
+  "native_reference_checkout": {
+    "checkout": "/Users/devin/repos/deepseek-harness-gpui",
+    "head": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+  },
+  "evidence_rule": "Every contract entry marked verified has a direct source citation. Entries marked derived aggregate or interpret those verified rows; they are not independent oracle facts.",
+  "generated_inventories": {
+    "css_motion_rules_csv": {
+      "artifact": "css-motion-rules.csv",
+      "rows": 266,
+      "meaning": "one row per animation*/transition* declaration in oracle CSS, with selector, at-rule context, package, file and line"
+    },
+    "css_keyframes_json": {
+      "artifact": "css-keyframes.json",
+      "keyframe_blocks": 59,
+      "distinct_keyframe_names": 54,
+      "css_files_scanned": 233,
+      "parser_warnings": 0
+    },
+    "css_interaction_state_rules_csv": {
+      "artifact": "css-interaction-state-rules.csv",
+      "rows": 573,
+      "meaning": "every flat CSS rule whose selector contains :hover, :active, :focus, :focus-visible or :focus-within, with its complete declarations as JSON"
+    },
+    "running_whale_apng_json": {
+      "artifact": "running-whale-apng.json",
+      "meaning": "APNG chunk-level metadata for the running chat whale"
+    }
+  },
+  "global_tokens": {
+    "status": "verified",
+    "source": [
+      "packages/client/ui-theme/src/styles/base.css:14-17"
+    ],
+    "values": {
+      "--ds-ease-in-out": "cubic-bezier(0.4, 0, 0.2, 1)",
+      "--ds-transition-duration": "0.2s",
+      "--ds-transition-duration-fast": "0.1s",
+      "--ds-transition-duration-slow": "0.3s"
+    },
+    "milliseconds": {
+      "fast": 100,
+      "standard": 200,
+      "slow": 300
+    },
+    "bezier": [0.4, 0.0, 0.2, 1.0]
+  },
+  "contracts": [
+    {
+      "id": "focus-ring-and-input-modality",
+      "category": "hover-active-focus",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-theme/src/styles/focus.css:1-21"
+      ],
+      "values": {
+        "focus_ring_width_px": 2,
+        "focus_ring_color": "var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary))",
+        "pointer_modality_non_editable_focus_ring": "transparent",
+        "focus_animation": "none declared globally"
+      },
+      "behavior": "Focus visibility is modal rather than motion-based: editable controls keep focus feedback after pointer input; non-editable controls hide the ring while html[data-input-modality='pointer'] is active. Interaction-state visual rules are exhaustively cataloged in css-interaction-state-rules.csv."
+    },
+    {
+      "id": "state-dot-ongoing-spinner",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/StateDot.module.css:34-95",
+        "packages/client/ui-primitives/src/StateDot.tsx:32-66",
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:295-360"
+      ],
+      "values": {
+        "rotation_duration_ms": 1500,
+        "rotation_easing": "linear",
+        "rotation_iteration_count": "infinite",
+        "dash_duration_ms": 1500,
+        "dash_easing": "ease-in-out",
+        "dash_iteration_count": "infinite",
+        "stroke_width": 2,
+        "stroke_linecap": "round",
+        "track_opacity": 0.25,
+        "dash_keyframes": {
+          "0%": {"stroke-dasharray": "12 150", "stroke-dashoffset": 0},
+          "50%": {"stroke-dasharray": "24 150", "stroke-dashoffset": -6},
+          "100%": {"stroke-dasharray": "12 150", "stroke-dashoffset": 0}
+        },
+        "reduced_motion": {
+          "animation": "none",
+          "stroke-dasharray": "18 150",
+          "stroke-dashoffset": -3
+        }
+      },
+      "behavior": "The ongoing state is the only non-dot StateDot: a quiet full ring plus a breathing arc; both animations share a 1.5s period. StateDot.tsx pins getAnimations startTime to 0 where supported so the two effects align. Session rows use state ongoing for running sessions/subagents."
+    },
+    {
+      "id": "text-shimmer",
+      "category": "streaming-indicator",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/TextShimmer.module.css:34-88",
+        "packages/client/ui-primitives/src/TextShimmer.tsx:29-58"
+      ],
+      "values": {
+        "duration_ms": 1500,
+        "delay_ms": 300,
+        "timing_function": "steps(48, end)",
+        "iteration_count": "infinite",
+        "mask_image": "linear-gradient(105deg, transparent 0%, black 40% 60%, transparent 100%)",
+        "sweep_keyframes": {"0%": "translateX(-100%)", "66.6667%, 100%": "translateX(100%)"},
+        "highlight_keyframes": {"0%": "translateX(100%)", "66.6667%, 100%": "translateX(-100%)"},
+        "reduced_motion": "decoration display:none and both animations none"
+      },
+      "behavior": "TextShimmer renders accessible/selectable base text plus an inert decorative copy only while active. Nested instances inherit row activity. Running tool summaries and the chat running label use it."
+    },
+    {
+      "id": "chat-running-status",
+      "category": "streaming-indicator",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:25-48",
+        "packages/client/ui-chat/src/client/chat/message-chrome.ts:13",
+        "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx:1-19",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:174-197",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:218-317",
+        "running-whale-apng.json"
+      ],
+      "values": {
+        "elapsed_clock_interval_ms": 1000,
+        "formatted_duration_floor_ms": 1000,
+        "slot_animation_duration_ms": 140,
+        "slot_animation_easing": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "slot_initial_translate": "0 calc(-44px - var(--dsh-content-font-delta, 0px))",
+        "slot_opacity_full_at_percent": 40,
+        "input_fold_slot_animation_duration_ms": 0,
+        "divider_transition": "opacity 160ms ease, only in no-preference media",
+        "whale_apng": {
+          "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+          "bytes": 21631,
+          "canvas_px": [28, 28],
+          "frames": 60,
+          "frame_delay_seconds": 0.05,
+          "cycle_seconds": 3.0,
+          "play_count": 0,
+          "play_count_meaning": "infinite"
+        },
+        "whale_capability_gate": "@supports mask-mode:alpha and mask-image:url('') plus no-preference and forced-colors:none",
+        "reduced_motion": "static SVG fallback because animated mask is inside no-preference media; TextShimmer decoration is independently removed"
+      },
+      "behavior": "The running status keeps a 28px plus font-delta row, shows the whale plus shimmering localized Deep-diving label, updates elapsed time once per second, and passes elapsed time through a 1000ms floor before formatting. It can remain mounted but hidden as a holding slot after the Session stops before turn actions arrive."
+    },
+    {
+      "id": "composer-pending-and-sending",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:167-180",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:426-445",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:162-164",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:566-584"
+      ],
+      "values": {
+        "machine_pending_dot": {
+          "size_px": 8,
+          "duration_ms": 1000,
+          "easing": "ease-in-out",
+          "iteration": "infinite alternate",
+          "opacity_range": [0.35, 1.0],
+          "reduced_motion_override": "none found in InputBar.module.css"
+        },
+        "sending_spinner": {
+          "duration_ms": 800,
+          "easing": "linear",
+          "iteration": "infinite",
+          "rotation": "360deg",
+          "reduced_motion_duration_ms": 2400,
+          "reduced_motion_behavior": "slowed, not removed"
+          },
+        "state_predicate": "input.phase === 'sending' for spinner; adjudicating/submitting/sending count as machineBusy"
+      }
+    },
+    {
+      "id": "skeleton-pulse-family",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-input-trigger/src/client/MenuView.module.css:203-226",
+        "packages/client/ui-plugin-market/src/client/DiscoverSection.module.css:427-454",
+        "packages/client/ui-plugin-manager/src/client/PluginManagerPage.module.css:514-552",
+        "packages/client/ui-primitives/src/DetailDocument.module.css:42-67",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:442-456",
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:638-640"
+      ],
+      "values": {
+        "duration_ms": 2000,
+        "timing_function": "cubic-bezier(0.36, 0, 0.64, 1)",
+        "iteration_count": "infinite",
+        "opacity_keyframes": {"0%": 1, "40%": 0.6, "80%, 100%": 1},
+        "background_token": "var(--dsw-alias-bg-skeleton)"
+      },
+      "behavior": "Several independent loading skeletons share the same opacity pulse but use distinct keyframe names. Most explicit surfaces disable it under reduced motion; the input-trigger MenuView skeleton has no reduced-motion override in its file.",
+      "coverage_note": "The list identifies the verified shared occurrences, not every possible future use; exact declarations remain in the CSV/JSON inventories."
+    },
+    {
+      "id": "connection-indicator",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/ConnectionIndicator.module.css:17-33",
+        "packages/client/ui-primitives/src/ConnectionIndicator.module.css:86-120"
+      ],
+      "values": {
+        "enter_animation": "indicator-enter 150ms ease-out, opacity 0 to current",
+        "state_transitions": "background-color/color/border-color 160ms ease-out; opacity 150ms ease-out",
+        "ellipsis_duration_ms": 1500,
+        "ellipsis_timing": "step-end infinite",
+        "second_dot_visible_after_percent": 33.33,
+        "third_dot_visible_after_percent": 66.66,
+        "reduced_motion": "enter/ellipsis animations none and indicator transition none"
+      }
+    },
+    {
+      "id": "small-rotation-spinners",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/web/src/boot-page.module.css:45-71",
+        "packages/client/ui-attachment/src/MessageImage.module.css:90-101",
+        "packages/client/ui-settings-account/src/client/PlatformOverlay.module.css:102-120",
+        "packages/client/ui-settings-account/src/client/SignInDialog.module.css:15-21",
+        "packages/client/ui-settings-general/src/client/DesktopUpdateIndicator.module.css:48-53",
+        "packages/client/ui-settings-general/src/client/DesktopChannelRow.module.css:68-75",
+        "packages/client/ui-attachment/src/FileCard.module.css:29-41"
+      ],
+      "values": {
+        "boot_spinner": {"duration_ms": 800, "easing": "linear", "iteration": "infinite", "reduced_motion_override": "none found"},
+        "message_image_spinner": {"duration_ms": 900, "easing": "linear", "iteration": "infinite", "reduced_motion": "animation none"},
+        "account_platform_and_signin": {"duration_ms": 1000, "easing": "linear", "iteration": "infinite", "reduced_motion": "animation none"},
+        "desktop_update": {"duration_ms": 1000, "easing": "linear", "iteration": "infinite", "reduced_motion": "animation none"},
+        "desktop_channel_row": {"duration_ms": 1000, "easing": "linear", "iteration": "infinite", "reduced_motion_override": "none found"},
+        "file_card_spinner": {"duration_ms": 800, "easing": "linear", "iteration": "infinite", "reduced_motion_override": "none found for .spinner"}
+      }
+    },
+    {
+      "id": "attachment-progress-indeterminate",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-attachment/src/FileCard.module.css:147-168",
+        "packages/client/ui-attachment/src/client/ComposerAttachments.module.css:60-81",
+        "packages/client/ui-attachment/src/client/ComposerAttachments.module.css:120-128"
+      ],
+      "values": {
+        "track_height_px": 2,
+        "bar_width_percent": 35,
+        "duration_ms": 1200,
+        "easing": "ease-in-out",
+        "iteration": "infinite alternate",
+        "transform_range": ["translateX(-70%)", "translateX(220%)"],
+        "determinate_escape": ".progressBar[style] disables animation",
+        "composer_reduced_motion": "animation none",
+        "file_card_reduced_motion": "no progressBar override found; only .remove transition is disabled in the same file"
+      }
+    },
+    {
+      "id": "chat-fold-motion",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts:1-17",
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts:91-99",
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts:244-305",
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts:385-476",
+        "packages/client/ui-chat/src/client/chat/flow-motion.ts:504-556"
+      ],
+      "values": {
+        "fade_out_ms": 70,
+        "close_delay_ms": 50,
+        "close_ms": 110,
+        "settle_slack_ms": 80,
+        "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "batch_progress_formula": "smoothstep: linear * linear * (3 - 2 * linear)",
+        "motion_scope": "[data-chat-motion]",
+        "motion_end_ms_excluding_settle_slack": 160,
+        "fallback_timeout_ms": 240
+      },
+      "behavior": "Rows fade first, then height and margin collapse; reveals grow height/margin/opacity on the same delay/duration. Closing batches coordinate row boxes with scrollport geometry on requestAnimationFrame and compensate non-travelling rows with translate. Reduced motion jumps elapsed time to the end so geometry settles immediately rather than playing the animation. Outside a motion scope, hiding commits synchronously."
+    },
+    {
+      "id": "chat-neighbor-gap-motion",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:112-135",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.module.css:157-166"
+      ],
+      "values": {
+        "neighbor_margin_transition": "margin-top 160ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "input_fold_override": "transition none",
+        "reduced_motion": "transition none"
+      }
+    },
+    {
+      "id": "turn-rail-preview-and-busy-mark",
+      "category": "streaming-indicator",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:74-118",
+        "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css:140-219"
+      ],
+      "values": {
+        "mark_transition": "transform/background-color 140ms ease",
+        "rest_scale_x": 0.6,
+        "unloaded_scale_x": 0.4,
+        "preview_scale_x": 0.9,
+        "active_or_focus_scale_x": 1.0,
+        "busy_pulse_duration_ms": 1000,
+        "busy_pulse_easing": "ease-in-out infinite",
+        "busy_opacity_range": [1.0, 0.35, 1.0],
+        "preview_enter_duration_ms": 120,
+        "preview_enter_easing": "ease-out",
+        "preview_initial_translate_x_px": -4,
+        "preview_top_transition": "top 140ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "reduced_motion": "transitions/animations none and scroll-behavior auto"
+      }
+    },
+    {
+      "id": "reasoning-streaming-mask",
+      "category": "streaming-indicator",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.module.css:53-66",
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:83-107",
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:148-156"
+      ],
+      "values": {
+        "streaming_summary_mask": "linear-gradient(to right, black calc(100% - 48px), transparent)",
+        "streaming_text_overflow": "visible with text-overflow clip",
+        "streaming_root_attribute": "data-streaming",
+        "streaming_cursor_animation": "none found"
+      },
+      "behavior": "Streaming reasoning fades out over its final 48px rather than ellipsis-clipping; Markdown blocks receive streaming=true, and no cursor/caret animation is part of the oracle contract."
+    },
+    {
+      "id": "app-frame-grid-and-drawer",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-layout/src/client/AppFrame.module.css:11-24",
+        "packages/client/ui-layout/src/client/AppFrame.module.css:53-57",
+        "packages/client/ui-layout/src/client/AppFrame.module.css:232-255",
+        "packages/client/ui-layout/src/client/AppFrame.module.css:286-353",
+        "packages/client/ui-layout/src/client/AppFrame.tsx:207-251"
+      ],
+      "values": {
+        "track_transition": "grid-template-columns var(--ds-transition-duration-slow) var(--ds-ease-in-out) = 300ms cubic-bezier(0.4,0,0.2,1)",
+        "handle_transition": "left on same duration/easing",
+        "dragging_transition": "none",
+        "viewport_resize_transition": "none by arming logic",
+        "rightbar_fullscreen_or_instant_transition": "none",
+        "drawer_closed_transform": "translateX(-100%)",
+        "drawer_visibility_delay": "0s linear var(--ds-transition-duration-slow)",
+        "drawer_mask_transition": "opacity 300ms var(--ds-ease-in-out)",
+        "track_settle_fallback_ms": 600,
+        "reduced_motion": "frame, handles, drawer and mask transitions none"
+      },
+      "behavior": "Discrete collapse/expand/fold changes animate tracks only when viewport width itself did not change; pointer drags and resize-driven writes stay instant. The JS settle flag clears on grid-template-columns transitionend or a 600ms fallback."
+    },
+    {
+      "id": "left-sidebar-collapse",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:1-30",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:126-194",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:873-890",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:38-39",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:175-183"
+      ],
+      "values": {
+        "collapse_settle_ms": 150,
+        "wide_fade_out_ms": 150,
+        "wide_reenter_ms": 200,
+        "rail_enter_ms": 150,
+        "rail_translate_x_start_px": 49,
+        "easing": "var(--ds-ease-in-out)",
+        "scrollbar_hide_delay_ms": 500,
+        "scrollbar_hide_fade_ms": 200,
+        "scrollbar_hide_easing": "linear",
+        "reduced_motion": "collapse/reveal transitions and animations none; scrollbar transition-duration 0s while retaining delay semantics in comment"
+      },
+      "behavior": "Collapse is slide plus crossfade, not morphing: wide content keeps its frozen width and fades for 150ms, unmounts at settle, then rail controls animate in over the remaining track transition. Expansion remounts wide content immediately with a 200ms fade."
+    },
+    {
+      "id": "right-sidebar-slide-and-flash",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:8-22",
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:57-99",
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:140-149",
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css:219-305"
+      ],
+      "values": {
+        "slide_transition": "transform var(--ds-transition-duration-slow) var(--ds-ease-in-out) = 300ms",
+        "closed_visibility_delay": "0s linear 300ms",
+        "closed_transform": "translateX(var(--dsh-sidebar-width))",
+        "starting_style_for_new_items": "closed transform during opening only",
+        "flash_duration": "calc(var(--ds-transition-duration-slow) * 2) = 600ms",
+        "flash_timing": "var(--ds-ease-in-out)",
+        "flash_names": ["flashOdd", "flashEven"],
+        "reduced_motion_slide": "transition none",
+        "reduced_motion_flash": "animation-timing-function step-end (steady glow for same duration, per local comment)"
+      },
+      "behavior": "Docked grid items remain mounted and slide off the frame edge; visibility flips after closing and before opening. Re-revealing an already visible tab alternates odd/even keyframe names so repeat reveals restart the glow."
+    },
+    {
+      "id": "session-panel-enter-exit",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-session-panel/src/client/SessionPanel.module.css:88-108",
+        "packages/client/ui-session-panel/src/client/SessionPanel.module.css:294-303",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:522-550",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:564-575",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:370-386"
+      ],
+      "values": {
+        "duration_ms": 160,
+        "easing": "cubic-bezier(0.4, 0, 0.2, 1)",
+        "enter": {"from_opacity": 0, "from_transform": "translateX(var(--panel-edge))", "to_opacity": 1, "to_transform": "translateX(0)"},
+        "exit": {"from_opacity": 1, "from_transform": "translateX(0)", "to_opacity": 0, "to_transform": "translateX(var(--panel-edge))", "fill": "forwards", "pointer_events": "none"},
+        "panel_edge_px": 8,
+        "panel_clear_px": 40,
+        "panel_min_width_px": 300,
+        "overlay_width": "min(280px, calc(100% - 2 * var(--panel-edge)))",
+        "reserve_transition_variable": "--dsh-chat-end-reserve-transition: 160ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "default_reserve_transition": "0s",
+        "reduced_motion_override": "none found in SessionPanel.module.css"
+      },
+      "behavior": "Only user presses that show/hide the panel carry data-session-panel-motion; room-driven session/window changes appear at once. While the panel moves, the transcript/composer end reserve uses the same 160ms curve."
+    },
+    {
+      "id": "overlay-primitives",
+      "category": "panel-transition",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/Modal.module.css:24-57",
+        "packages/client/ui-primitives/src/MenuSurface.tsx:7-40",
+        "packages/client/ui-primitives/src/MenuSurface.module.css:53-65",
+        "packages/client/ui-primitives/src/Toast.tsx:7-10",
+        "packages/client/ui-primitives/src/Toast.tsx:57-82",
+        "packages/client/ui-primitives/src/Toast.module.css:35-38",
+        "packages/client/ui-primitives/src/Toast.module.css:77-102",
+        "packages/client/ui-primitives/src/Tooltip.module.css:25-33",
+        "packages/client/ui-primitives/src/Tooltip.module.css:60-66"
+      ],
+      "values": {
+        "modal": {"duration_ms": 200, "easing": "var(--ds-ease-in-out)", "keyframes": "opacity 0 to 1", "reduced_motion": "animation none"},
+        "context_menu": {"enter_ms": 40, "dismiss_ms": 80, "replace_ms": 10, "prepare_ms": 20, "enter_easing": "ease-out", "dismiss_replace_easing": "ease-in both", "reduced_motion_duration_ms": 0},
+        "toast": {"enter_ms": 160, "enter_easing": "ease-out", "enter_translate_y_px": -6, "default_hold_ms": 3000, "fade_ms": 1000, "unmount_timer": "hold + fade", "reduced_motion": "slide-in removed, delayed opacity fade retained"},
+        "tooltip": {"enter_ms": 150, "easing": "var(--ds-ease-in-out)", "keyframes": "opacity from 0", "reduced_motion": "animation none", "default_hover_delay_ms": 0, "default_focus_delay_ms": 0}
+      }
+    },
+    {
+      "id": "shared-disclosure-hover-motion",
+      "category": "hover-active-focus",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/DisclosureRow.module.css:28-42",
+        "packages/client/ui-primitives/src/DisclosureRow.module.css:63-92",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css:17-40",
+        "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css:57-62"
+      ],
+      "values": {
+        "shared_row_color_transition": "color 100ms ease",
+        "shared_idle_chevron_crossfade": "opacity 100ms ease",
+        "turn_process_color_transition": "color 100ms ease",
+        "turn_process_chevron_transform_transition": "transform 100ms ease",
+        "open_chevron_rotation_deg": 180,
+        "reduced_motion": "shared row and turn-process transitions none"
+      },
+      "coverage_note": "This is the canonical repeated pattern, not the whole inventory; css-motion-rules.csv has every 100/120/140/160/180ms hover/focus transition declaration."
+    },
+    {
+      "id": "hover-marquee",
+      "category": "hover-active-focus",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-primitives/src/Marquee.tsx:10-16",
+        "packages/client/ui-primitives/src/Marquee.tsx:31-64",
+        "packages/client/ui-primitives/src/Marquee.module.css:1-47"
+      ],
+      "values": {
+        "minimum_reveal_px": 8,
+        "speed_px_per_ms": 0.03,
+        "speed_px_per_second": 30,
+        "duration_formula": "round(overflow_px / 0.03) ms",
+        "edge_fade_px": 12,
+        "travel_easing": "linear forwards",
+        "arrival_mask_swap": "0s animation delayed by travel duration",
+        "reduced_motion": "far edge shown immediately; travel animation none"
+      },
+      "behavior": "Pointer entry measures overflow once, drops ellipsis, travels text to the far edge and holds it there; pointer leave returns to the resting ellipsis in one step rather than animating backward. Touch pointers do nothing."
+    },
+    {
+      "id": "agent-preset-introduce-cue",
+      "category": "entrance-animation",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx:45-59",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx:119-137",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:66-117"
+      ],
+      "values": {
+        "icon_duration_ms": 150,
+        "icon_easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "icon_from": {"opacity": 0, "transform": "scale(0.5)"},
+        "text_delay_ms": 150,
+        "char_stagger_ms": 40,
+        "text_reveal_window_ms": 200,
+        "char_fade_ms": 400,
+        "char_easing": "ease-out forwards",
+        "char_from_transform": "translateY(4px)",
+        "stagger_formula": "count <= 1 ? 0 : min(40, 200 / (count - 1)) ms",
+        "total_timer_formula": "150 + (count - 1) * stagger + 400 ms",
+        "reduced_motion": "cue is acknowledged immediately and CSS animation none/opacity 1"
+      }
+    },
+    {
+      "id": "hero-fish-hover-swim",
+      "category": "hover-active-focus",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css:78-120"
+      ],
+      "values": {
+        "duration_ms": 1600,
+        "easing": "ease-in-out",
+        "iteration": "infinite",
+        "trigger": "hover-capable pointer over stationary .fishHitbox and prefers-reduced-motion:no-preference",
+        "transform_origin": "50% 60%",
+        "keyframes": {
+          "0%,100%": "transform none",
+          "35%": "rotate(-4deg) translate(-0.4px, -0.9px)",
+          "70%": "rotate(1.6deg) translate(0.3px, 0.2px)"
+        },
+        "reduced_motion": "never starts because animation is inside no-preference media"
+      }
+    },
+    {
+      "id": "question-composer-scroll-timeline-clipping",
+      "category": "scroll-driven-motion",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-user-questions/src/client/QuestionComposer.module.css:110-164",
+        "packages/client/ui-user-questions/src/client/QuestionComposer.module.css:370-455"
+      ],
+      "values": {
+        "title_line_budget_lh": 3,
+        "description_line_budget_lh": 2,
+        "height_allowance_px": 2,
+        "timeline_scope_title": "--question-copy",
+        "timeline_scope_description": "--description-copy",
+        "timeline_axis": "block",
+        "animation_fill_mode": "both",
+        "clip_when_overflowing": "hide final 1lh + 2px with clip-path and horizontal mask over last 56px fading at final 28px",
+        "toggle_visibility_keyframe": "copy-toggle-shown from/to visibility visible",
+        "expanded_state": "max-height none and animation none",
+        "no_scroll_timeline_fallback": "copy shows in full"
+      },
+      "behavior": "This is scroll-timeline-driven state revelation, not time-based motion: overflow itself drives clipping and toggle visibility."
+    },
+    {
+      "id": "terminal-cursor-blink",
+      "category": "loading-spinner",
+      "status": "verified",
+      "sources": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.module.css:18-28"
+      ],
+      "values": {
+        "duration_ms": 1000,
+        "timing_function": "step-end",
+        "iteration": "infinite",
+        "opacity_keyframes": "1 for 0%-50%, 0 for 50%-100% (exact steps in css-keyframes.json)",
+        "reduced_motion_override": "none found"
+      }
+    }
+  ],
+  "reduced_motion_inventory": {
+    "status": "derived-from-verified-css-inventory",
+    "motion_rows_inside_reduce_media": 63,
+    "files_with_reduce_motion_rows": 46,
+    "reduce_media_value_counts": {
+      "transition:none": 31,
+      "animation:none": 26,
+      "animation-duration:2400ms": 1,
+      "animation-duration:0ms": 1,
+      "toast-fade-retained": 1,
+      "transition-duration:0.01ms": 1,
+      "transition-duration:0s": 1,
+      "animation-timing-function:step-end": 1
+    },
+    "motion_rows_inside_no_preference_media": 13,
+    "files_with_no_preference_rows": 4,
+    "files_with_time_animation_but_no_reduce_or_no_preference_context_in_same_file": [
+      "ui-dockkit/src/components/dockkit.module.css",
+      "ui-input-trigger/src/client/MenuView.module.css",
+      "ui-session-panel/src/client/SessionPanel.module.css",
+      "ui-settings-general/src/client/DesktopChannelRow.module.css",
+      "ui-sidebar-documentpreview/src/client/TextPreview.module.css",
+      "ui-sidebar-terminal/src/client/terminal.module.css",
+      "web/src/boot-page.module.css"
+    ],
+    "important_partial_exceptions_verified": [
+      "InputBar sending spinner is slowed from 800ms to 2400ms rather than removed",
+      "Toast keeps its delayed opacity fade while removing slide-in movement",
+      "Sidebar-right flash uses step-end under reduced motion so the glow remains steady for the same duration",
+      "FileCard spinner/progress and input pending dot have no direct reduced-motion override located in their files"
+    ],
+    "interpretation": "The oracle has no single global reduced-motion switch. It uses three distinct strategies: remove/skip motion, preserve non-motion opacity/state fades, or slow/quantise motion. GPUI parity therefore needs a semantic policy table per component, not one global boolean."
+  },
+  "interaction_inventory_summary": {
+    "status": "derived-from-verified-css-inventory",
+    "motion_declaration_rows": 266,
+    "animation_property_rows": 113,
+    "transition_property_rows": 153,
+    "interaction_state_rules": 573,
+    "literal_ms_occurrences_in_animation_or_transition_duration_fields": {
+      "0": 1,
+      "80": 1,
+      "100": 24,
+      "120": 54,
+      "140": 7,
+      "150": 7,
+      "160": 14,
+      "180": 20,
+      "200": 4,
+      "250": 1,
+      "500": 2,
+      "800": 1,
+      "1000": 1,
+      "2400": 2,
+      "3000": 1
+    },
+    "note": "Counts are mechanical extraction statistics over animation, transition, animation-duration and transition-duration declarations, not a design token taxonomy. Shorthands can contain several durations, delays and properties; standard/fast/slow variables are not normalised in these counts."
+  },
+  "native_reference_observations": [
+    {
+      "status": "verified",
+      "source": "rust/crates/ui-prelude/src/metrics.rs:14-29",
+      "fact": "The native checkout already transcribes FAST=100ms, STANDARD=200ms, SLOW=300ms and EASE_IN_OUT=(0.4,0.0,0.2,1.0), plus a cubic-bezier solver."
+    },
+    {
+      "status": "verified",
+      "source": "rust/crates/ui-prelude/src/assets.rs:22-43",
+      "fact": "The native ui-prelude embeds the oracle running-whale@2x.png bytes under assets/ui-chat/running-whale@2x.png."
+    },
+    {
+      "status": "verified",
+      "source": "rust/crates/ui-prelude/src/navigation.rs:564-596",
+      "fact": "One native navigation activity marker rotates loading-outline through 2π over 1500ms with repeat. This reproduces the rotation period but, from the cited code alone, does not reproduce the oracle StateDot breathing stroke-dasharray/dashoffset pair or reduced-motion static arc."
+    },
+    {
+      "status": "verified",
+      "source": "rust/crates/client/ui-skill/src/units/u154c/row.rs:168-344 and rust/crates/client/ui-agent-preset/src/units/u154a/views.rs:176-260",
+      "fact": "Some native feature units already accept reduced-motion inputs and implement component-specific motion. The oracle contract is not uniformly global, so those inputs must remain component-local."
+    }
+  ],
+  "gpui_implementation_requirements_inferred_from_contract": [
+    "Represent time, easing, fill mode, iteration count, reduced-motion behavior and trigger predicates separately per component; do not collapse the contract into a single animation helper.",
+    "Implement CSS visibility-delay semantics explicitly where panel hit-testing/accessibility depends on it: closing stays visible during the slide and becomes unreachable only afterward; opening becomes visible before the slide starts.",
+    "Preserve synchronized geometry motion: AppFrame grid tracks and right-panel transforms share 300ms/ease-in-out, Session panel and transcript reserve share 160ms/cubic-bezier(0.4,0,0.2,1), and chat fold rows share a frame clock with scroll geometry.",
+    "Implement reduced-motion as a mutable platform/accessibility input propagated to each component. Include exceptions: slowed sending spinner, retained toast opacity fade, steady sidebar-right flash, static StateDot arc.",
+    "For streaming text, implement shimmer as a masked duplicated overlay rather than recoloring the accessible text; remove the decoration under reduced motion.",
+    "For the running whale, use the embedded APNG timing (60 frames, 50ms/frame, infinite, 3s nominal cycle) or decode it faithfully; use the static SVG/path fallback when reduced motion, forced colors, or mask capability equivalents apply.",
+    "Preserve non-time-based motion triggers: pointer hover gates, keyboard input modality, scroll timelines for clipping disclosure, drag-vs-discrete panel transitions, and viewport-resize instant paths."
+  ]
+}

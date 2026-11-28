@@ -1,0 +1,110 @@
+{
+  "schema": "dsh-stream-source-parity-report/v1",
+  "tsRoot": "/Users/devin/repos/deepseek-harness",
+  "rustRoot": "/Users/devin/repos/deepseek-harness-gpui",
+  "ok": false,
+  "checks": [
+    {
+      "id": "typescript_revision_gap_is_carrier_failure",
+      "status": "pass",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/transport.ts",
+          "line": 245
+        }
+      ],
+      "required": "RemoteStreamCarrierError"
+    },
+    {
+      "id": "rust_revision_gap_is_carrier_failure",
+      "status": "fail",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/api/session-controller/src/units/u002/transport.rs",
+          "line": 281
+        }
+      ],
+      "required": "carrier",
+      "observed": "RemoteError::internal"
+    },
+    {
+      "id": "typescript_retry_executor_writes_durable_retry_events",
+      "status": "pass",
+      "missing": [],
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/llm/llm-retry/src/index.ts",
+          "line": 187
+        }
+      ]
+    },
+    {
+      "id": "rust_retry_executor_writes_durable_retry_events",
+      "status": "fail",
+      "missing": [
+        "agent/request-error",
+        "request_error",
+        "llm/retry",
+        "llm/retry-started"
+      ],
+      "placeholder": true,
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm-retry/src/units/u089a/mod.rs",
+          "line": 3
+        }
+      ]
+    },
+    {
+      "id": "typescript_agent_loop_exposes_request_error_recovery",
+      "status": "pass",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/core/agent-loop/src/agent.ts",
+          "line": 539
+        }
+      ]
+    },
+    {
+      "id": "rust_agent_loop_exposes_request_error_recovery",
+      "status": "fail",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/core/agent-loop/src/driver.rs"
+        }
+      ]
+    },
+    {
+      "id": "typescript_durable_commit_precedes_end_frame",
+      "status": "pass",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 85
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/core/agent-loop/src/assistant-stream.ts",
+          "line": 92
+        }
+      ]
+    },
+    {
+      "id": "rust_durable_commit_precedes_end_frame",
+      "status": "pass",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/core/agent-loop/src/assistant_stream.rs",
+          "line": 213
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/core/agent-loop/src/assistant_stream.rs",
+          "line": 222
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Static source probe only; it does not compile or execute either implementation.",
+    "Absence results mean the exact oracle seam was not detected in the inspected files, not that no implementation can exist elsewhere."
+  ]
+}

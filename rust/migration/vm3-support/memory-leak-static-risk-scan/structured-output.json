@@ -1,0 +1,13 @@
+{
+  "lane": "memory-leak-static-risk-scan",
+  "status": "complete",
+  "summary": "Completed a read-only lexical lifecycle scan of 1,667 Rust migration source files and 2,870 TypeScript oracle source files. Produced a prioritized seven-risk report plus machine-readable inventory and validation evidence. Highest-confidence migration-regression candidates: ListenerBuffer lacks a Drop/dispose bridge for dropped BoxStreams; SessionControlController retains dead stream senders until unrelated broadcast/global close; ProjectionValueStore forms an Arc listener cycle and subscription disposers are dropped uncalled; prompt receipts changed from oracle WeakMap semantics to a strong unbounded HashMap. Additional medium-confidence risks cover host child-process lifetime without a visible drop safety net, inherited unbounded stream queues, and detached Arc-retaining session tasks. Validation performed: python3 -m py_compile scan_lifecycle_risks.py and python3 scan_lifecycle_risks.py; both succeeded and all five encoded static preconditions validated true. No production files, tests, manifests, or implementation directories were edited; no builds or git mutations were run.",
+  "artifacts": [
+    "README.md",
+    "risks.json",
+    "scan-results.json",
+    "pattern-inventory.csv",
+    "scan_lifecycle_risks.py"
+  ],
+  "critical_findings": "P0 findings with exact evidence: (1) rust/crates/api/session-controller/src/units/u002/listeners.rs:280-303 has explicit dispose but no Drop bridge, while history_controller.rs:243-283 moves ListenerBuffer into stream::unfold without dispose; oracle listener.ts:254-275 disposes in finally. (2) rust/crates/api/session-controller/src/units/u002/control.rs:46-55 returns only an UnboundedReceiver after retaining sender.clone(); pruning occurs only on broadcast at 106-109, unlike oracle control.ts:42-52 finally deletion. (3) rust/crates/api/session-controller/src/units/u003/manager.rs:392-419 captures a strong ProjectionValueStore clone in a listener retained by projections.rs:115-128; manager.rs:833-834 drops the unsubscribe closure uncalled, creating a high-confidence Arc cycle. (4) rust/crates/api/session-controller/src/units/u002/commands.rs:236/275/870-885 uses strong HashMap/HashSets with no eviction, while oracle commands.ts:87-94 uses WeakMap<Session>. These are static evidence-backed risks, not runtime measurements; recommended focused lifecycle tests are in README.md and risks.json."
+}

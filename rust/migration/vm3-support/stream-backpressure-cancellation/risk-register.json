@@ -1,0 +1,235 @@
+{
+  "schema": "dsh.vm3.stream-risk-register.v1",
+  "lane": "stream-backpressure-cancellation",
+  "generated": "2026-11-28",
+  "status_meaning": {
+    "suspected-defect": "source inspection indicates a parity or correctness risk; behavioral confirmation is still required",
+    "operational-risk": "behavior may match the TypeScript oracle but can still threaten memory/liveness and must be measured",
+    "coverage-gap": "the behavior cannot currently be validated because tests or implementation are absent",
+    "known-parity-limit": "the migration unit documents a deliberate or temporary limitation"
+  },
+  "risks": [
+    {
+      "id": "R-BP-001",
+      "priority": "P0",
+      "status": "suspected-defect",
+      "title": "server pump appears to await every socket write before cancellation-aware backlog handling",
+      "verified_facts": [
+        "TypeScript explicitly says a stream does not wait for its own previous frame and only connection backlog pauses sources.",
+        "Rust Outbox::send awaits a per-frame writer acknowledgement before returning.",
+        "Rust pump awaits Outbox::send for each item before calling backlog_drained or checking cancellation."
+      ],
+      "inference": "A cancelled stream can remain pinned behind a blocked writer even when the TypeScript oracle requires immediate cancellation escape; throughput and production timing are also stricter than the oracle.",
+      "evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "165-168", "fact": "oracle nonblocking-per-stream rule"},
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "293-301", "fact": "oracle defers write completion unless backlog/terminal requires it"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "131-168", "fact": "Outbox::send waits for acknowledgement"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "578-591", "fact": "pump awaits send before backlog/cancellation check"}
+      ],
+      "validation": "SV-BP-003 with writer permanently held: cancellation must reach source cleanup within the proposed local deadline. Also run SV-BP-001/SV-BP-002 to distinguish ordering from over-strict per-frame waiting.",
+      "if_confirmed": "Have the owning implementation lane rework send/backpressure ownership. Do not edit rust/crates/api/gateway/src/units from this support lane."
+    },
+    {
+      "id": "R-CX-001",
+      "priority": "P0",
+      "status": "suspected-defect",
+      "title": "client cancellation may not wake a pending LogicalRemoteStream read",
+      "verified_facts": [
+        "TypeScript registers an abort listener that fails the stream inbox immediately.",
+        "Rust LogicalRemoteStream checks signal cancellation at the start of poll_next.",
+        "Once poll_next is waiting, its wait future is only the StreamInbox Notify; no signal listener fails or notifies that inbox."
+      ],
+      "inference": "Cancelling a stream with no incoming frame can leave the pending read asleep, delay the outbound cancel frame, and retain uplink state until unrelated socket activity occurs.",
+      "evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "152-153", "fact": "oracle abort listener fails inbox"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "1051-1061", "fact": "cancellation checked on poll entry"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "1152-1166", "fact": "pending wait uses inbox notify only"}
+      ],
+      "validation": "CL-CX-001: cancel while a read is pending and no server frame arrives; assert wake, outbound cancel, and uplink closure.",
+      "if_confirmed": "Owning lane should integrate cancellation into the wait path or fail/notify the inbox from a cancellation observer."
+    },
+    {
+      "id": "R-QB-001",
+      "priority": "P0",
+      "status": "operational-risk",
+      "title": "client downlink and tungstenite adapter queues are unbounded under a slow consumer",
+      "verified_facts": [
+        "Rust StreamInbox stores frames in VecDeque with no byte or count cap.",
+        "The tungstenite adapter creates unbounded incoming and outgoing channels.",
+        "The TypeScript client inbox is likewise unbounded, so this may be parity-preserving rather than a migration regression."
+      ],
+      "inference": "A fast server and slow consumer can retain arbitrary memory inside the client even though server-side socket backlog is bounded; TCP backpressure does not bound application-level inbox growth after socket reads.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "312-339", "fact": "unbounded StreamInbox VecDeque"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "110-111", "fact": "unbounded adapter channels"},
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "422-433", "fact": "oracle also uses unbounded inbox deque"}
+      ],
+      "validation": "MEM-QB-001 flood test reports high-water bytes/RSS and release latency; no hard failure unless a reviewed native bound is later chosen.",
+      "if_confirmed": "Product/implementation owners must decide whether native keeps oracle parity or introduces an explicit bounded policy."
+    },
+    {
+      "id": "R-QB-002",
+      "priority": "P1",
+      "status": "operational-risk",
+      "title": "client pre-open uplink queue is unbounded",
+      "verified_facts": [
+        "Rust ClientUplinkQueue uses VecDeque with no byte/count cap.",
+        "TypeScript ClientUplinkQueue is likewise unbounded.",
+        "Server-side uplink byte bounds apply only after frames reach the Host."
+    ],
+      "inference": "A client can retain unlimited items before the first poll/open or while its pump is blocked, shifting memory pressure to the client before the server bound can help.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "176-229", "fact": "unbounded client uplink state"},
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "453-475", "fact": "oracle unbounded client uplink queue"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/uplink.rs", "lines": "83-127", "fact": "server-side bound is frame-byte based"}
+      ],
+      "validation": "MEM-QB-002 measures queue high-water and confirms close/drop clears retained items.",
+      "if_confirmed": "Treat as a product hardening decision unless native parity requires the oracle behavior."
+    },
+    {
+      "id": "R-RC-001",
+      "priority": "P1",
+      "status": "suspected-defect",
+      "title": "completed connection task handles accumulate across reconnect generations",
+      "verified_facts": [
+        "Every attached connection pushes a JoinHandle into state.connection_tasks.",
+        "No completion path removes a task handle from that vector.",
+        "close awaits the entire vector."
+      ],
+      "inference": "Long-lived clients with frequent reconnects retain one completed JoinHandle per generation, a small but monotonic memory growth and unbounded close-time scan.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "645-647", "fact": "task pushed after attach"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "506-519", "fact": "close takes and awaits all recorded tasks"},
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "267-271", "fact": "oracle removes each close promise from socketClosures after completion"}
+      ],
+      "validation": "CL-RC-003 reconnect churn counts retained task handles or uses RSS/handle telemetry after completed generations.",
+      "if_confirmed": "Owning lane should prune completed handles or store only the current generation's task."
+    },
+    {
+      "id": "R-RS-001",
+      "priority": "P2",
+      "status": "suspected-defect",
+      "title": "accepted opening item may not reset retry budget at acceptance time",
+      "verified_facts": [
+        "TypeScript accept() immediately writes the generation-local accepted flag and attempt=0 in the supervisor closure.",
+        "Rust accept() sets an AtomicBool, but the supervisor checks it only while processing a later yielded item."
+      ],
+      "inference": "If an opening baseline is accepted and the carrier fails before any further item, a retry streak may not reset exactly as in the oracle, making a later consecutive failure terminal too early.",
+      "evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "113-127", "fact": "accept callback resets attempt"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/remote_stream.rs", "lines": "317-331", "fact": "attempt reset is checked after sending an item"}
+      ],
+      "validation": "Construct carrier loss, accepted opening without follow-on item, second loss; compare retry/terminal outcome with oracle.",
+      "if_confirmed": "Owning lane should communicate acceptance back to supervisor state directly."
+    },
+    {
+      "id": "R-SD-001",
+      "priority": "P1",
+      "status": "suspected-defect",
+      "title": "server socket cleanup aborts stream pump tasks instead of awaiting cooperative completion",
+      "verified_facts": [
+        "TypeScript socket close stops streams and awaits every active pump's done promise.",
+        "Rust close cancels tokens and inboxes but then aborts each pump JoinHandle before awaiting it."
+      ],
+      "inference": "Rust drops async sources at yield points rather than proving their cancellation/finally logic completed; this can hide cleanup ordering bugs or skip non-reentrant resource settlement.",
+      "evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "213-219", "fact": "oracle awaits active stream completion"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "438-448", "fact": "Rust aborts then awaits tasks"}
+      ],
+      "validation": "SS-SD-001 with instrumented source destructors/finalizers and a blocked writer; compare cleanup side effects and completion latency.",
+      "if_confirmed": "Owning lane should prefer cooperative cancellation with a bounded escalation rather than immediate abort, if parity requires it."
+    },
+    {
+      "id": "R-HB-001",
+      "priority": "P2",
+      "status": "suspected-defect",
+      "title": "heartbeat activity approximation may keep dead peers alive while writes complete",
+      "verified_facts": [
+        "TypeScript counts received activity and only writes that did not complete at once, with compressed asynchronous writes specially covered.",
+        "Rust counts every completed write as activity and comments that tokio-tungstenite lacks the exact buffer transition."
+      ],
+      "inference": "A dead or non-Pong peer may remain accepted indefinitely if local writes keep completing, weakening the two-missed-heartbeat termination rule.",
+      "evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "187-193", "fact": "oracle activity rule"},
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "379-395", "fact": "oracle buffered/compressed write activity rule"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "248-253", "fact": "Rust approximation"}
+      ],
+      "validation": "HB-001 silent-peer matrix: no writes, immediate writes, blocked writes, compressed-sized frames; verify termination timing.",
+      "if_confirmed": "Connection/websocket owner must expose buffered-write state or replace the carrier."
+    },
+    {
+      "id": "R-COMP-001",
+      "priority": "P1",
+      "status": "known-parity-limit",
+      "title": "compression behavior is not implemented by the current tokio-tungstenite path",
+      "verified_facts": [
+        "The unit README states tokio-tungstenite 0.27 does not implement permessage-deflate.",
+        "Compression affects write buffering and heartbeat activity semantics in the oracle."
+      ],
+      "inference": "Backpressure validation using only uncompressed frames can pass while compressed-frame production behavior diverges.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/README.md", "lines": "41-44", "fact": "documented compression parity limit"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "576-645", "fact": "oracle compression and heartbeat coverage"}
+      ],
+      "validation": "Gate native release on either a compression-capable carrier matrix or an explicitly documented exclusion approved by the implementation owner.",
+      "if_confirmed": "No support-lane implementation action; coordinate with webserver/connection owner."
+    },
+    {
+      "id": "R-TERM-001",
+      "priority": "P0",
+      "status": "coverage-gap",
+      "title": "terminal-controller runtime is not present, so terminal follower bounds cannot yet be validated natively",
+      "verified_facts": [
+        "u004b and u004c are placeholder modules.",
+        "u004a documents that its input is only tsdown.config.ts, not runtime behavior.",
+        "The TypeScript TerminalFollower has exact byte-limit, cancellation, finish-drain, and detach semantics."
+      ],
+      "inference": "Terminal stream validation must remain blocked until the owning implementation lane lands runtime behavior; writing it here would violate ownership.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/terminal-controller/src/units/u004a/mod.rs", "lines": "1-9", "fact": "u004a is bundle metadata"},
+        {"repository": "rust", "path": "rust/crates/api/terminal-controller/src/units/u004b/mod.rs", "lines": "1-4", "fact": "u004b placeholder"},
+        {"repository": "rust", "path": "rust/crates/api/terminal-controller/src/units/u004c/mod.rs", "lines": "1-4", "fact": "u004c placeholder"},
+        {"repository": "oracle", "path": "packages/api/terminal-controller/src/stream.ts", "lines": "5-87", "fact": "oracle bounded follower"}
+      ],
+      "validation": "TM-QB-001 after implementation lands.",
+      "if_confirmed": "No action in this lane beyond keeping the blocked validation fixture ready."
+    },
+    {
+      "id": "R-COV-001",
+      "priority": "P0",
+      "status": "coverage-gap",
+      "title": "core Rust gateway stream modules lack direct behavioral tests",
+      "verified_facts": [
+        "A source scan found no #[test] or #[tokio::test] markers in units/u001/stream_server.rs, client_stream.rs, remote_stream.rs, client_journal.rs, or snapshot_stream.rs.",
+        "uplink.rs has only a small order/half-close unit test at lines 269-283.",
+        "The TypeScript oracle has extensive stream-server, gateway-client, and journal-stream behavioral tests."
+      ],
+      "inference": "Most high-risk ordering, cancellation, reconnect, and shutdown behavior is currently unprotected at the native layer even where implementation code exists.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/uplink.rs", "lines": "265-283", "fact": "only local uplink test found in the inspected stream modules"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "376-849", "fact": "oracle server behavioral matrix"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "2400-3225", "fact": "oracle client cancellation/reconnect matrix"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "206-1105", "fact": "oracle journal supervisor matrix"}
+      ],
+      "validation": "Author owning-lane native tests for all P0 scenarios in validation-matrix.json before treating the migration unit as behaviorally complete.",
+      "if_confirmed": "Coordinate with owners; this lane supplies fixtures and trace assertions, not production implementation edits."
+    },
+    {
+      "id": "R-OBS-001",
+      "priority": "P1",
+      "status": "coverage-gap",
+      "title": "no cross-layer stream trace instrumentation exists yet",
+      "verified_facts": [
+        "The migration tree has no established JSONL trace contract for produce/enqueue/write/cancel/reconnect events in the inspected stream modules.",
+        "This lane now supplies scripts/stream_trace_validator.py, but production or test instrumentation must emit the events."
+      ],
+      "inference": "Without a common trace contract, tests will rely on sleeps and implementation-specific mocks, making flakes and false positives likely.",
+      "evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "90-104", "fact": "Outbox internals have no validation trace surface"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "30-41", "fact": "MuxIncoming is transport observation only, not a validation trace contract"}
+      ],
+      "validation": "Use fixtures/trace-valid.jsonl as the contract example and emit the same fields from test-only wrappers.",
+      "if_confirmed": "Add test-only instrumentation in owning scopes; do not alter production behavior solely for validation."
+    }
+  ]
+}

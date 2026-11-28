@@ -1,0 +1,363 @@
+{
+  "lane": "persistence-sqlite-schema-deepdiff",
+  "generated_at": "2026-11-28",
+  "inputs": {
+    "typescript_oracle": {
+      "root": "/Users/devin/repos/deepseek-harness",
+      "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    "rust_target": {
+      "root": "/Users/devin/repos/deepseek-harness-gpui",
+      "revision": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+    }
+  },
+  "evidence_rule": "Entries are direct source reads or fixture execution unless marked inference. Line references are 1-based.",
+  "databases": {
+    "session_persistence_sqlite": {
+      "role": "authoritative durable Session event store using predecessor-linked Segments",
+      "oracle": {
+        "primary_sources": [
+          "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "packages/session/session-persistence-sqlite/src/codec.ts",
+          "packages/session/session-persistence-sqlite/src/frame.ts",
+          "packages/session/session-persistence-sqlite/src/migration.ts"
+        ],
+        "identity": {
+          "user_version": 1,
+          "application_id_decimal": 1146310723,
+          "application_id_hex": "0x44535043",
+          "application_id_ascii_interpretation": "DSPC",
+          "evidence": ["sqlite.ts:31-33"]
+        },
+        "location_and_permissions": {
+          "database_path": "<config.root>/.segments/sessions.sqlite",
+          "routing_directory": "<config.root>/.segments",
+          "routing_record": "<sha256(sessionId)>.json containing strict JSON {id,database}",
+          "new_database_file_mode": "0600",
+          "created_directory_mode": "0700",
+          "evidence": ["persistence.ts:38-42", "persistence.ts:81-94", "sqlite.ts:210-216", "sqlite.ts:259-278"]
+        },
+        "pragmas": {
+          "foreign_keys": "ON",
+          "synchronous": "FULL",
+          "journal_mode": "WAL with bounded SQLITE_BUSY retry during initialization",
+          "busy_timeout_ms": 5000,
+          "evidence": ["sqlite.ts:41-42", "sqlite.ts:217-234"]
+        },
+        "schema_objects": [
+          {
+            "type": "table",
+            "name": "segments",
+            "strict": true,
+            "columns": {
+              "segment_uuid": "TEXT PRIMARY KEY",
+              "parent_segment_uuid": "TEXT REFERENCES segments(segment_uuid)",
+              "parent_end_seq": "INTEGER",
+              "base_seq": "INTEGER NOT NULL CHECK(base_seq >= 0)"
+            },
+            "checks": [
+              "root: parent_segment_uuid IS NULL AND parent_end_seq IS NULL AND base_seq = 0",
+              "child: parent fields non-null, parent_end_seq >= 0, parent_segment_uuid != segment_uuid"
+            ],
+            "evidence": ["sqlite.ts:287-293"]
+          },
+          {
+            "type": "table",
+            "name": "traces",
+            "strict": true,
+            "columns": {
+              "trace_uuid": "TEXT PRIMARY KEY",
+              "header": "TEXT NOT NULL",
+              "tail_segment_uuid": "TEXT NOT NULL REFERENCES segments(segment_uuid)",
+              "inherited_count": "INTEGER NOT NULL CHECK(inherited_count >= 0)"
+            },
+            "evidence": ["sqlite.ts:294-298"]
+          },
+          {
+            "type": "unique_index",
+            "name": "exclusive_trace_head",
+            "on": "traces(tail_segment_uuid)",
+            "purpose_verified_from_schema": "at most one Trace points at a Segment head",
+            "evidence": ["sqlite.ts:299"]
+          },
+          {
+            "type": "table",
+            "name": "frames",
+            "strict": true,
+            "columns": {
+              "segment_uuid": "TEXT NOT NULL REFERENCES segments(segment_uuid)",
+              "start_seq": "INTEGER NOT NULL CHECK(start_seq >= 0)",
+              "end_seq": "INTEGER NOT NULL CHECK(end_seq > start_seq)",
+              "codec": "INTEGER NOT NULL CHECK(codec IN (0,1))",
+              "payload": "BLOB NOT NULL"
+            },
+            "primary_key": ["segment_uuid", "start_seq"],
+            "evidence": ["sqlite.ts:300-304"]
+          },
+          {
+            "type": "trigger",
+            "name": "frames_no_update",
+            "effect": "BEFORE UPDATE ON frames RAISE(ABORT, 'frames are append-only')",
+            "evidence": ["sqlite.ts:305"]
+          },
+          {
+            "type": "trigger",
+            "name": "frames_no_delete",
+            "effect": "BEFORE DELETE ON frames RAISE(ABORT, 'frames are append-only')",
+            "evidence": ["sqlite.ts:306"]
+          },
+          {
+            "type": "trigger",
+            "name": "segments_no_reparent",
+            "effect": "BEFORE UPDATE OF parent_segment_uuid,parent_end_seq,base_seq ON segments RAISE(ABORT, 'segment ancestry is immutable')",
+            "evidence": ["sqlite.ts:307-308"]
+          },
+          {
+            "type": "table",
+            "name": "segment_ancestors",
+            "strict": true,
+            "without_rowid": true,
+            "columns": {
+              "segment_uuid": "TEXT NOT NULL REFERENCES segments(segment_uuid)",
+              "ancestor_uuid": "TEXT NOT NULL REFERENCES segments(segment_uuid)",
+              "end_seq": "INTEGER NOT NULL CHECK(end_seq >= 0)"
+            },
+            "primary_key": ["segment_uuid", "ancestor_uuid"],
+            "checks": ["segment_uuid != ancestor_uuid"],
+            "evidence": ["sqlite.ts:313-320"]
+          },
+          {
+            "type": "trigger",
+            "name": "segments_index_ancestors",
+            "effect": "AFTER INSERT ON child Segments inserts direct parent plus copied transitive ancestor rows",
+            "evidence": ["sqlite.ts:321-325"]
+          },
+          {
+            "type": "trigger",
+            "name": "ancestors_no_update",
+            "effect": "BEFORE UPDATE ON segment_ancestors RAISE(ABORT, 'segment ancestry is immutable')",
+            "evidence": ["sqlite.ts:326-327"]
+          },
+          {
+            "type": "trigger",
+            "name": "ancestors_no_delete",
+            "effect": "BEFORE DELETE ON segment_ancestors RAISE(ABORT, 'segment ancestry is immutable')",
+            "evidence": ["sqlite.ts:328-329"]
+          }
+        ],
+        "indexes": {
+          "explicit": ["exclusive_trace_head ON traces(tail_segment_uuid)"],
+          "automatic": [
+            "sqlite_autoindex_segments_1 for segments.segment_uuid",
+            "sqlite_autoindex_traces_1 for traces.trace_uuid",
+            "sqlite_autoindex_frames_1 for frames(segment_uuid,start_seq)"
+          ],
+          "without_rowid_note": "segment_ancestors uses its WITHOUT ROWID primary-key btree as the storage layout rather than a separate sqlite_autoindex object",
+          "evidence": ["sqlite.ts:288-320", "tests/structure.spec.ts:154-156", "validation-report.json"]
+        },
+        "foreign_keys": {
+          "enforcement": "per connection through PRAGMA foreign_keys=ON",
+          "actions": "all REFERENCES clauses omit ON UPDATE/ON DELETE, so SQLite defaults are NO ACTION",
+          "edges": [
+            "segments.parent_segment_uuid -> segments.segment_uuid",
+            "traces.tail_segment_uuid -> segments.segment_uuid",
+            "frames.segment_uuid -> segments.segment_uuid",
+            "segment_ancestors.segment_uuid -> segments.segment_uuid",
+            "segment_ancestors.ancestor_uuid -> segments.segment_uuid"
+          ],
+          "evidence": ["sqlite.ts:223", "sqlite.ts:288-320"]
+        },
+        "payload_formats": {
+          "traces.header": {
+            "encoding": "strict JSON object serialized as TEXT",
+            "required_fields": ["version=4", "id", "createdAt", "isSeeded"],
+            "optional_fields": ["cwd absolute path", "parentSession", "origin='subagent'", "delegationDepth default 0", "agentPreset"],
+            "strict_unknown_fields": true,
+            "evidence": ["codec.ts:9-22", "codec.ts:35-61", "tests/structure.spec.ts:173-174"]
+          },
+          "frames.payload": {
+            "encoding": "newline-joined event JSON texts, one JSON object per event; no JSONL range encoding",
+            "event_envelope_fields": ["type", "seq", "time", "data", "optional ignorable=true", "optional flat sourceEventSeqs number array", "optional surfaceOp append or replace object"],
+            "codec_0": "UTF-8 JSON lines",
+            "codec_1": "one Zstandard frame, level 3, used only when compressed bytes are strictly smaller",
+            "evidence": ["codec.ts:23-33", "codec.ts:63-72", "frame.ts:14-27", "frame.ts:43-67", "tests/structure.spec.ts:160-181"]
+          }
+        },
+        "versioning_and_migration": {
+          "physical_schema_migrations": "none; exact user_version=1 and application_id required, otherwise refused intact",
+          "fresh_database_rule": "user_version=0 and application_id=0 is accepted only when no tables exist; DDL and identity stamps are created in one transaction",
+          "logical_session_format": "version 4; older/newer logical headers are unsupported rather than silently read",
+          "legacy_jsonl_import": "data migration into SQLite exists, but it is not a SQLite schema migration; imported events commit atomically as one independent root Segment",
+          "evidence": ["sqlite.ts:235-244", "sqlite.ts:287-310", "codec.ts:9-10", "sqlite.ts:591-607", "migration.ts:39-87", "tests/structure.spec.ts:108-126"]
+        },
+        "write_and_read_invariants": {
+          "frames_append_only": true,
+          "append_position_recovery": "derived from indexed frames end_seq; traces/segments carry no next_seq or revision columns",
+          "atomicity": "batch frames share transactions; per-batch SAVEPOINT isolates group commit failures",
+          "read_validation": "metadata shape, chain connectivity, frame continuity, event JSON, V4 relationships, and sequence contiguity are validated before returning history",
+          "scan_behavior": "list omits rows whose header is corrupt or unsupported while direct open/stat still reject; metadata corruption and identity mismatches reject listing",
+          "evidence": ["sqlite.ts:417-425", "sqlite.ts:786-844", "sqlite.ts:857-874", "sqlite.ts:691-779", "sqlite.ts:946-976", "tests/structure.spec.ts:88-106", "tests/structure.spec.ts:128-158", "tests/storage-failures.spec.ts:99-136", "tests/storage-failures.spec.ts:289-316"]
+        },
+        "corruption_and_error_handling": [
+          {"code_or_class": "SESSION_STORAGE_FORMAT", "condition": "foreign application/schema identity, unrelated nonempty database, incompatible version", "evidence": ["sqlite.ts:235-244"]},
+          {"code_or_class": "SessionPersistenceCorruptionError", "condition": "SQLite CORRUPT/NOTADB, invalid header/metadata/frame/event/chain", "evidence": ["sqlite.ts:159-180", "sqlite.ts:248-254", "sqlite.ts:381-404", "tests/storage-failures.spec.ts:138-159"]},
+          {"code_or_class": "SESSION_STORAGE_UNKNOWN", "condition": "COMMIT outcome unknown or rollback failure; stored as provider-wide permanent failure", "evidence": ["sqlite.ts:95-102", "sqlite.ts:332-358"]},
+          {"code_or_class": "SESSION_STORAGE_MISSING", "condition": "routing record remains but database or routed row is missing", "evidence": ["sqlite.ts:190-206", "persistence.ts:107-114", "persistence.ts:196-199"]},
+          {"code_or_class": "SESSION_STORAGE_IDENTITY", "condition": "routing record names another Session or database", "evidence": ["persistence.ts:85-94"]},
+          {"code_or_class": "SESSION_STORAGE_PUBLICATION", "condition": "database commit succeeded but routing publication failed; committed rows remain authoritative and later writes retain failure", "evidence": ["sqlite.ts:609-616", "tests/storage-failures.spec.ts:219-270"]},
+          {"code_or_class": "SessionFormatUnsupportedError", "condition": "stored logical header has a version other than current Session format", "evidence": ["sqlite.ts:163-180", "tests/storage-failures.spec.ts:99-113"]}
+        ]
+      },
+      "rust_target": {
+        "implemented_sources": [
+          "rust/crates/session/session-persistence-sqlite/src/schema.rs",
+          "rust/crates/session/session-persistence-sqlite/src/codec.rs",
+          "rust/crates/session/session-persistence-sqlite/src/frame.rs",
+          "rust/crates/session/session-persistence-sqlite/src/routing.rs"
+        ],
+        "placeholder_units": ["u027b", "u027c"],
+        "verified_matches": [
+          {"area": "schema constants", "detail": "SQLITE_SCHEMA_VERSION=1, application_id 0x44535043, frame/codecs and timing constants present", "evidence": ["schema.rs:9-24"]},
+          {"area": "object inventory", "detail": "all oracle tables, the explicit unique index, and all triggers are present; columns and foreign-key clauses match semantically", "evidence": ["schema.rs:26-75", "validation-report.json"]},
+          {"area": "strictness and checks", "detail": "STRICT tables, WITHOUT ROWID ancestor table, frame codec/range checks, ancestry checks match", "evidence": ["schema.rs:26-75", "validation-report.json"]},
+          {"area": "identity refusal", "detail": "fresh/mismatched application_id/user_version refusal shape exists", "evidence": ["schema.rs:77-159"]},
+          {"area": "frame payload selection", "detail": "codec 0/1 constants, zstd level 3, strict-smaller fallback are represented", "evidence": ["frame.rs:9-67"]},
+          {"area": "routing marker shape", "detail": "strict {id,database} JSON codec and identity mismatch error are represented", "evidence": ["routing.rs:1-78"]}
+        ],
+        "verified_differences_and_gaps": [
+          {"severity": "critical", "area": "provider implementation", "detail": "full SqliteStore/SqliteSessionPersistence behavior is absent: create/open/read/append/fork/import/list/scan/commit grouping/live writes/leases/close are still generated placeholder units", "evidence": ["units/u027b/mod.rs:1-3", "units/u027c/mod.rs:1-3", "lib.rs:1-25"]},
+          {"severity": "high", "area": "journal mode", "detail": "no PRAGMA journal_mode=WAL or initialization BUSY retry exists anywhere in the target crate at the inspected revision; oracle explicitly requires WAL", "evidence": ["schema.rs:81-85", "sqlite.ts:223-234", "validation-report.json:session_segment_ts_vs_rust.rust_static_facts"]},
+          {"severity": "medium", "area": "fresh-database foreign-object check", "detail": "oracle fresh check inspects only existing tables; Rust counts tables/indexes/triggers/views. This is stricter for a database containing only view objects and is not byte-for-byte behavior", "evidence": ["sqlite.ts:236-240", "schema.rs:107-122"]},
+          {"severity": "medium", "area": "unknown transaction outcome", "detail": "oracle aggregates operation/rollback errors and poisons the whole store; Rust schema init ignores rollback failure with let _ and has no persistent store-failure state because the store is absent", "evidence": ["sqlite.ts:332-354", "schema.rs:147-158"]},
+          {"severity": "medium", "area": "schema literal DDL", "detail": "object semantics match, but sqlite_master literal SQL is not identical because Rust DDL constants reformat whitespace/column layout", "evidence": ["sqlite.ts:287-330", "schema.rs:26-75", "validation-report.json"]},
+          {"severity": "high", "area": "filesystem durability and permissions", "detail": "database wx 0600 creation, 0700 directory creation/fsync, routing temporary-file/link publication, and lock directories are not implemented in current Rust crate", "evidence": ["sqlite.ts:208-278", "persistence.ts:121-154", "routing.rs:1-78"]},
+          {"severity": "medium", "area": "zstd runtime", "detail": "Rust frame API requires a pluggable ZstdFrameCodec; no wired production codec implementation was found in this crate, unlike Node's direct node:zlib use", "evidence": ["frame.rs:32-98", "frame.ts:9-12", "frame.ts:43-67"]},
+          {"severity": "medium", "area": "decode concurrency", "detail": "oracle decompresses zstd frames on the libuv thread pool and decodes groups of eight; Rust decode_frame is synchronous trait dispatch", "evidence": ["frame.ts:52-67", "sqlite.ts:741-766", "frame.rs:70-99"]}
+        ]
+      }
+    },
+    "storage_sqlite": {
+      "role": "domain KV backend; one database hosts routed units as JSON-document rows",
+      "oracle": {
+        "primary_sources": [
+          "packages/storage/storage-sqlite/src/schema.ts",
+          "packages/storage/storage-sqlite/src/index.ts",
+          "packages/storage/storage-sqlite/src/unit.ts",
+          "packages/storage/storage/src/backend.ts"
+        ],
+        "identity": {
+          "user_version": 1,
+          "application_id": 0,
+          "evidence": ["schema.ts:14-20"]
+        },
+        "location_and_permissions": {
+          "path": "configured path or :memory:",
+          "new_database_file_mode": "0600",
+          "created_directory_mode": "0700",
+          "evidence": ["schema.ts:35-65", "index.ts:23-42"]
+        },
+        "pragmas": {
+          "foreign_keys": "ON",
+          "journal_mode": "configured closed union wal/delete/truncate/persist, default wal; memory/off deliberately excluded",
+          "evidence": ["schema.ts:22-29", "schema.ts:76-87", "index.ts:44-48"]
+        },
+        "schema_objects": [
+          {"type": "table", "name": "units", "strict": true, "columns": {"name": "TEXT PRIMARY KEY", "version": "INTEGER NOT NULL"}, "evidence": ["schema.ts:89-94"]},
+          {"type": "table", "name": "unit_globals", "strict": true, "columns": {"unit": "TEXT PRIMARY KEY REFERENCES units(name)", "value": "TEXT NOT NULL"}, "evidence": ["schema.ts:95-100"]},
+          {"type": "dynamic_table", "name_pattern": "u_<unit>_<table>", "strict": true, "columns": {"key": "TEXT PRIMARY KEY", "value": "TEXT NOT NULL"}, "identifier_rule": "unit/table names match /^[a-z][a-z0-9_]*$/", "evidence": ["index.ts:83-90", "index.ts:116-124", "schema.ts:109-119", "backend.ts:9-10"]}
+        ],
+        "foreign_keys": {
+          "edges": ["unit_globals.unit -> units.name"],
+          "actions": "default NO ACTION",
+          "dynamic_record_tables": "no foreign keys",
+          "evidence": ["schema.ts:95-100", "index.ts:116-124"]
+        },
+        "payload_formats": {
+          "record_values": "opaque JSON serialized with JSON.stringify into value TEXT; malformed stored JSON rejects loadAll as malformed-medium",
+          "global_values": "same JSON TEXT encoding in unit_globals.value",
+          "keys": "opaque TEXT keys at this layer; __proto__ round-trips as an own property through null-prototype materialization",
+          "evidence": ["unit.ts:24-27", "unit.ts:74-106", "tests/sqlite-backend.spec.ts:322-334", "tests/sqlite-backend.spec.ts:380-399"]
+        },
+        "versioning_and_migration": {
+          "physical_schema_migrations": "none; fresh user_version 0 is stamped 1 only after base tables materialize, and every other non-current physical version rejects",
+          "unit_versions": "units.name row stores owner format version; exact descriptor version or a compatibleVersions entry opens. First mutation that changes data atomically writes data and current unit version; missing-key deletes do not advance stamp",
+          "monotonicity_note": "verified behavior is exact/compatible acceptance rather than a numeric less-than migration ladder; no schema migration framework exists",
+          "evidence": ["schema.ts:51-107", "index.ts:102-133", "unit.ts:146-176", "backend.ts:65-75", "tests/sqlite-backend.spec.ts:165-177", "tests/sqlite-backend.spec.ts:179-244", "tests/sqlite-backend.spec.ts:336-378"]
+        },
+        "corruption_and_error_handling": [
+          {"code_or_class": "StorageError version-mismatch", "condition": "physical database or unit stamped version is incompatible", "evidence": ["schema.ts:80-87", "index.ts:105-115"]},
+          {"code_or_class": "StorageError malformed-medium", "condition": "stored record/global TEXT is unparsable JSON", "evidence": ["unit.ts:95-106"]},
+          {"code_or_class": "StorageError unknown-state", "condition": "write failed and rollback failed; backend retains failure and all later use/open rejects", "evidence": ["unit.ts:146-176", "tests/sqlite-backend.spec.ts:88-117", "tests/sqlite-backend.spec.ts:246-296"]},
+          {"code_or_class": "SQLite/native error", "condition": "BEGIN busy/failure or trigger ABORT/ROLLBACK; transaction rollback preserves data and stamp when rollback succeeds", "evidence": ["tests/sqlite-backend.spec.ts:66-141", "tests/sqlite-backend.spec.ts:179-244"]}
+        ]
+      },
+      "rust_target": {
+        "implemented_sources": ["rust/crates/storage/storage-sqlite/src/lib.rs"],
+        "verified_differences_and_gaps": [
+          {"severity": "critical", "area": "entire backend", "detail": "only crate shell and u028c placeholder exist at inspected revision; no schema DDL, versioning, KV operations, pragmas, or error handling are implemented", "evidence": ["lib.rs:1-7", "units/u028c/mod.rs:1-3"]}
+        ]
+      }
+    },
+    "session_query_sqlite": {
+      "role": "disposable derived full-text read model; not canonical Session storage",
+      "oracle": {
+        "primary_sources": [
+          "packages/session-query/session-query-sqlite/src/schema.ts",
+          "packages/session-query/session-query-sqlite/src/index.ts"
+        ],
+        "identity": {
+          "user_version": 8,
+          "application_id_decimal": 1146308689,
+          "application_id_hex": "0x44534851",
+          "application_id_ascii_interpretation": "DSHQ",
+          "evidence": ["schema.ts:7-12"]
+        },
+        "location_and_permissions": {
+          "path": "dedicated derived-index path or :memory:",
+          "new_database_file_mode": "0600",
+          "created_directory_mode": "0700",
+          "evidence": ["schema.ts:27-53", "tests/sqlite.spec.ts:1280-1301"]
+        },
+        "pragmas": {
+          "journal_mode": "configured closed union wal/delete/truncate/persist, default wal; applied only after foreign/canonical database refusal",
+          "foreign_keys": "not enabled by schema.ts and no foreign keys are declared",
+          "evidence": ["schema.ts:13-14", "schema.ts:54-78", "index.ts:204-210"]
+        },
+        "schema_objects": [
+          {"type": "table", "name": "search_state", "strict": true, "columns": {"singleton": "INTEGER PRIMARY KEY CHECK(singleton=1)", "global_generation": "INTEGER NOT NULL"}, "initial_row": "(1,0)", "evidence": ["schema.ts:103-112"]},
+          {"type": "table", "name": "persisted_sessions", "strict": true, "columns": {"id": "TEXT PRIMARY KEY", "version": "INTEGER NOT NULL", "created_at": "INTEGER NOT NULL", "cwd": "TEXT", "parent_session": "TEXT", "seed_length": "INTEGER", "delegation_depth": "INTEGER", "agent_preset": "TEXT", "revision": "TEXT NOT NULL", "generation": "INTEGER NOT NULL"}, "evidence": ["schema.ts:112-125"]},
+          {"type": "virtual_table", "name": "persisted_docs", "module": "fts5 unicode61", "columns": {"text": "indexed", "session_id": "UNINDEXED", "seq": "UNINDEXED", "type": "UNINDEXED", "time": "UNINDEXED", "surface": "UNINDEXED", "codepoint_length": "UNINDEXED"}, "shadow_tables": ["persisted_docs_data", "persisted_docs_idx", "persisted_docs_content", "persisted_docs_docsize", "persisted_docs_config"], "evidence": ["schema.ts:126-138"]},
+          {"type": "temp_table", "name": "temp.live_sessions", "strict": true, "columns": {"id": "TEXT PRIMARY KEY", "version": "INTEGER NOT NULL", "created_at": "INTEGER NOT NULL", "cwd": "TEXT", "parent_session": "TEXT", "seed_length": "INTEGER", "delegation_depth": "INTEGER", "agent_preset": "TEXT", "fingerprint": "TEXT NOT NULL", "persisted": "INTEGER NOT NULL CHECK(persisted IN (0,1))", "generation": "INTEGER NOT NULL"}, "evidence": ["schema.ts:141-156"]},
+          {"type": "temp_virtual_table", "name": "temp.live_docs", "module": "fts5 unicode61", "columns": {"text": "indexed", "session_id": "UNINDEXED", "seq": "UNINDEXED", "type": "UNINDEXED", "time": "UNINDEXED", "surface": "UNINDEXED", "codepoint_length": "UNINDEXED"}, "evidence": ["schema.ts:157-168"]}
+        ],
+        "foreign_keys": {
+          "edges": [],
+          "note": "no REFERENCES clauses; documents are deleted manually before their session rows",
+          "evidence": ["schema.ts:103-168", "index.ts:572-581"]
+        },
+        "payload_formats": {
+          "persisted_sessions": "scalar projected Session header/metadata columns; revision and generation are index bookkeeping, not JSON blobs",
+          "live_sessions": "same scalar projection plus fingerprint/persisted bookkeeping",
+          "docs": "sanitized searchable text plus scalar session_id,seq,type,time,surface,codepoint_length metadata; no event JSON payload is retained in the index",
+          "evidence": ["index.ts:583-646"]
+        },
+        "versioning_and_migration": {
+          "physical_schema_migrations": "none as row-preserving migrations; because this is derived state, a recognized application_id with a different user_version drops recognized derived user tables, resets user_version to 0, then recreates schema at version 8",
+          "foreign_safety": "foreign nonzero application_id, uninitialized database with user tables, or recognized database with unknown user tables is refused before mutation",
+          "evidence": ["schema.ts:54-101", "schema.ts:103-139", "tests/sqlite.spec.ts:1316-1421"]
+        },
+        "corruption_and_error_handling": [
+          {"code_or_class": "SESSION_QUERY_INDEX_FAILED", "condition": "open/reconciliation failure including foreign, unknown, or otherwise invalid index database", "evidence": ["index.ts:361-381", "index.ts:479-485", "tests/sqlite.spec.ts:1316-1469"]},
+          {"code_or_class": "plain Error wrapped in SESSION_QUERY_INDEX_FAILED", "condition": "foreign application id, nonempty unrecognized database, or unknown user tables", "evidence": ["schema.ts:54-67", "schema.ts:87-94"]}
+        ]
+      },
+      "rust_target": {
+        "implemented_sources": ["rust/crates/session-query/session-query-sqlite/src/lib.rs"],
+        "verified_differences_and_gaps": [
+          {"severity": "critical", "area": "entire derived index", "detail": "only crate shell and u033b placeholder exist at inspected revision; no FTS schema, reset/refusal policy, scalar projection, temp schema, or query error handling are implemented", "evidence": ["lib.rs:1-7", "units/u033b/mod.rs:1-3"]}
+        ]
+      }
+    }
+  }
+}

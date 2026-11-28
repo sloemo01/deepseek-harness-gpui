@@ -1,0 +1,128 @@
+{
+  "name": "valid reconnect assistant baseline and dense suffix",
+  "timeline": [
+    {
+      "kind": "follow-open",
+      "cursor": 5,
+      "assistantStream": {
+        "revision": 4,
+        "activeAttempt": {
+          "attemptId": "s:1",
+          "startedAfterSeq": 1,
+          "turn": 1,
+          "step": 1,
+          "nextIndex": 2,
+          "stream": [
+            {
+              "type": "chunk",
+              "time": 10,
+              "chunk": {
+                "type": "block-start",
+                "index": 0,
+                "blockType": "text"
+              }
+            },
+            {
+              "type": "chunk",
+              "time": 11,
+              "chunk": {
+                "type": "text-delta",
+                "index": 0,
+                "text": "partial"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "kind": "follow-assistant-frame",
+      "frame": {
+        "type": "chunk",
+        "attemptId": "s:1",
+        "revision": 5,
+        "index": 2,
+        "time": 12,
+        "chunk": {
+          "type": "text-delta",
+          "index": 0,
+          "text": " suffix"
+        }
+      }
+    },
+    {
+      "kind": "follow-durable-event",
+      "event": {
+        "type": "assistant/message",
+        "seq": 6,
+        "time": 1006,
+        "data": {
+          "turn": 1,
+          "step": 1,
+          "message": {
+            "content": [
+              {
+                "type": "text",
+                "text": "partial suffix"
+              }
+            ],
+            "source": {
+              "kind": "model",
+              "provider": "mock",
+              "model": "mock"
+            }
+          },
+          "stream": [
+            {
+              "type": "chunk",
+              "time": 10,
+              "chunk": {
+                "type": "block-start",
+                "index": 0,
+                "blockType": "text"
+              }
+            },
+            {
+              "type": "chunk",
+              "time": 11,
+              "chunk": {
+                "type": "text-delta",
+                "index": 0,
+                "text": "partial"
+              }
+            },
+            {
+              "type": "chunk",
+              "time": 12,
+              "chunk": {
+                "type": "text-delta",
+                "index": 0,
+                "text": " suffix"
+              }
+            }
+          ],
+          "interrupted": true
+        },
+        "surfaceOp": "append"
+      }
+    },
+    {
+      "kind": "follow-assistant-frame",
+      "frame": {
+        "type": "end",
+        "attemptId": "s:1",
+        "revision": 6,
+        "index": 3,
+        "outcome": {
+          "kind": "committed",
+          "eventType": "assistant/message",
+          "seq": 6
+        }
+      }
+    }
+  ],
+  "expect": {
+    "valid": true
+  },
+  "schema": "dsh-stream-event-trace/v1"
+}

@@ -1,0 +1,1601 @@
+{
+  "generated_at": "2026-11-28T03:12:34.207628+00:00",
+  "lane": "overlap-experimental-a",
+  "inputs": {
+    "ownership_dir": "rust/migration/vm3-support/ownership/",
+    "target_repo": "/Users/devin/repos/deepseek-harness-gpui",
+    "lane_ref": "origin/devin/lane-experimental-a",
+    "lane_head": "d83e2ba7425f783bd6227f29b93aabf9817333c3",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness"
+  },
+  "verified_summary": {
+    "original_lane_status": "completed",
+    "original_lane_changed_file_count_in_ownership_report": 36,
+    "rust_diff_file_count_observed": 37,
+    "files_in_reassigned_support_scopes_count": 14,
+    "overlap_file_count_compared_here": 14,
+    "reassigned_entries": 45,
+    "reassigned_loc": 82834,
+    "overlap_reassigned_entries": 14,
+    "overlap_reassigned_loc": 12291,
+    "untouched_reassigned_entries": 31,
+    "untouched_reassigned_loc": 70543,
+    "retained_residual_entries": 10,
+    "retained_residual_loc": 640,
+    "retained_units_with_mod_rs_changed": 8,
+    "retained_units_without_mod_rs_change": [
+      "rust/crates/experimental/session-title-all-prompts-llm/src/units/u081a",
+      "rust/crates/experimental/webhook-github/src/units/u069c"
+    ],
+    "direct_support_implementation_comparison_possible_for_exact_overlaps": false,
+    "reason_direct_comparison_impossible": "No remote ref is visible in the target checkout for any support lane that owns one of the 14 exact overlapping files. The vm1 head object 11b6908 exists but is only the shared-support-assignment metadata commit, not implementation content."
+  },
+  "overlap_files": [
+    {
+      "file": "rust/crates/experimental/computer-use-cua-driver-mcp/src/units/u073a/mod.rs",
+      "scope": "rust/crates/experimental/computer-use-cua-driver-mcp/src/units/u073a",
+      "support_owner": "support-experimental-cua-voice-browser",
+      "support_branch": "devin/support-experimental-cua-voice-browser",
+      "support_head": "fb1e73bec27e4b56014bd26062f7730533ed7ca7",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/experimental/computer-use-cua-driver-mcp",
+      "oracle_loc": 72,
+      "oracle_files": [
+        "packages/experimental/computer-use-cua-driver-mcp/src/index.ts"
+      ],
+      "lane_lines": 89,
+      "lane_public_symbols": [
+        {
+          "symbol": "PROVIDER_NAME",
+          "line": 9
+        },
+        {
+          "symbol": "ReconnectConfig",
+          "line": 14
+        },
+        {
+          "symbol": "CuaDriverConfig",
+          "line": 24
+        },
+        {
+          "symbol": "CuaDriverMcpPlan",
+          "line": 54
+        },
+        {
+          "symbol": "plan_cua_driver_mcp",
+          "line": 65
+        }
+      ],
+      "completeness_classification": "partial-integration-missing",
+      "lane_behavior_summary": "Pure config/plan validation only: plan_cua_driver_mcp validates command, timeout, and reconnect numeric lower bounds, then returns a stdio MCP plan.",
+      "verified_missing_oracle_behavior": [
+        "Cordis plugin identity/injections and apply lifecycle (name/inject/apply) are absent.",
+        "No exclusive computerUse reservation, MCP child plugin activation, rollback, teardown ordering, or initial discovery await exists in the lane file; git grep found no other consumer of plan_cua_driver_mcp in the lane branch."
+      ],
+      "divergences": [
+        {
+          "id": "missing-plugin-lifecycle",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane implements a planner but not the executable provider behavior.",
+          "lane_evidence": "u073a/mod.rs lines 24-31 CuaDriverConfig; lines 54-89 CuaDriverMcpPlan/plan_cua_driver_mcp",
+          "oracle_evidence": "packages/experimental/computer-use-cua-driver-mcp/src/index.ts lines 15-18 name/inject; lines 53-72 apply reservation, child activation, disposal ordering, and await",
+          "recommendation": "Do not treat the lane file as a complete port. Support owner may reuse config validation only after checking Config/reconnect optionality against the oracle schema."
+        }
+      ],
+      "merge_action": "support-owner implementation wins; salvage only the pure validation plan if it is deliberately split by the support owner"
+    },
+    {
+      "file": "rust/crates/experimental/forge-bundle/src/units/u083a/mod.rs",
+      "scope": "rust/crates/experimental/forge-bundle/src/units/u083a",
+      "support_owner": "support-experimental-forge-backends",
+      "support_branch": "devin/support-experimental-forge-backends",
+      "support_head": "6b4affbcc5a12893617afd2841a7cc6146ace2ed",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/experimental/forge-bundle",
+      "oracle_loc": 5,
+      "oracle_files": [
+        "packages/experimental/forge-bundle/src/index.ts",
+        "packages/experimental/forge-bundle/tsdown.config.ts"
+      ],
+      "lane_lines": 5,
+      "lane_public_symbols": [],
+      "completeness_classification": "aligned-trivial-composition-glue",
+      "lane_behavior_summary": "Documentation-only empty composition surface.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "low conflict; either version is behaviorally empty, but support-owner file should still be canonical"
+    },
+    {
+      "file": "rust/crates/experimental/session-inspector/src/units/u068b/mod.rs",
+      "scope": "rust/crates/experimental/session-inspector/src/units/u068b",
+      "support_owner": "vm1-experimental-inspector",
+      "support_branch": "devin/vm1-experimental-inspector",
+      "support_head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": true,
+      "oracle_source_package": "packages/experimental/session-inspector",
+      "oracle_loc": 2891,
+      "oracle_files": [
+        "packages/experimental/session-inspector/src/client/views/InspectorDetails.tsx",
+        "packages/experimental/session-inspector/src/client/views/InspectorObjectTree.tsx",
+        "packages/experimental/session-inspector/src/client/views/InspectorTable.tsx",
+        "packages/experimental/session-inspector/src/client/views/TypeFilter.tsx",
+        "packages/experimental/session-inspector/src/client/views/View.tsx",
+        "packages/experimental/session-inspector/src/client/views/chat-node/dom.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/highlight.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/model.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/objects.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/pick-match.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/picker.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/reveal-target.ts",
+        "packages/experimental/session-inspector/src/client/views/chat-node/reveal.ts",
+        "packages/experimental/session-inspector/src/client/views/format.ts",
+        "packages/experimental/session-inspector/src/client/views/index.ts",
+        "packages/experimental/session-inspector/src/client/views/inspector.module.css",
+        "packages/experimental/session-inspector/src/client/views/object-value.ts",
+        "packages/experimental/session-inspector/src/client/views/objects.ts",
+        "packages/experimental/session-inspector/src/client/views/raw-json.ts",
+        "packages/experimental/session-inspector/src/client/views/session-log/chat-target.ts",
+        "packages/experimental/session-inspector/src/client/views/session-log/groups.ts",
+        "packages/experimental/session-inspector/src/client/views/session-log/model.ts",
+        "packages/experimental/session-inspector/src/client/views/session-log/stream.ts",
+        "packages/experimental/session-inspector/src/client/views/table-layout.ts",
+        "packages/experimental/session-inspector/src/client/views/table-model.ts",
+        "packages/experimental/session-inspector/src/client/views/type-filter.ts"
+      ],
+      "lane_lines": 516,
+      "lane_public_symbols": [
+        {
+          "symbol": "INSPECTOR_PREVIEW_LIMIT",
+          "line": 11
+        },
+        {
+          "symbol": "INSPECTOR_ROW_HEIGHT",
+          "line": 13
+        },
+        {
+          "symbol": "inspector_preview",
+          "line": 85
+        },
+        {
+          "symbol": "inspector_object_label",
+          "line": 90
+        },
+        {
+          "symbol": "raw_json",
+          "line": 109
+        },
+        {
+          "symbol": "InspectorRow",
+          "line": 126
+        },
+        {
+          "symbol": "Disclosure",
+          "line": 135
+        },
+        {
+          "symbol": "InspectorDisclosure",
+          "line": 142
+        },
+        {
+          "symbol": "inspector_row_collapsed",
+          "line": 148
+        },
+        {
+          "symbol": "InspectorTableHierarchy",
+          "line": 162
+        },
+        {
+          "symbol": "new",
+          "line": 170
+        },
+        {
+          "symbol": "is_branch",
+          "line": 196
+        },
+        {
+          "symbol": "sticky_indexes",
+          "line": 201
+        },
+        {
+          "symbol": "InspectorViewport",
+          "line": 221
+        },
+        {
+          "symbol": "InspectorTableItem",
+          "line": 228
+        },
+        {
+          "symbol": "InspectorTableLayout",
+          "line": 236
+        },
+        {
+          "symbol": "new",
+          "line": 248
+        },
+        {
+          "symbol": "sticky_indexes",
+          "line": 321
+        },
+        {
+          "symbol": "sticky_indexes_at_offset",
+          "line": 326
+        },
+        {
+          "symbol": "InspectorTypeFilter",
+          "line": 363
+        },
+        {
+          "symbol": "new",
+          "line": 369
+        },
+        {
+          "symbol": "active",
+          "line": 376
+        },
+        {
+          "symbol": "matches",
+          "line": 379
+        },
+        {
+          "symbol": "apply",
+          "line": 384
+        },
+        {
+          "symbol": "suggest",
+          "line": 431
+        },
+        {
+          "symbol": "InspectorRecord",
+          "line": 447
+        },
+        {
+          "symbol": "inspector_record",
+          "line": 458
+        },
+        {
+          "symbol": "json_object",
+          "line": 477
+        }
+      ],
+      "completeness_classification": "partial-pure-model-only",
+      "lane_behavior_summary": "Pure JSON-oriented view models for previews, labels, raw JSON, folding hierarchy/layout, type filtering, and record conversion.",
+      "verified_missing_oracle_behavior": [
+        "No chat-node DOM/model/picker/reveal implementation.",
+        "No session-log chat-target/groups/model/stream implementation.",
+        "No InspectorDetails/ObjectTree/Table/TypeFilter/View UI behavior or tab registration.",
+        "No runtime object inspection of Maps, Sets, class instances, accessors, circular references, or bigint values."
+      ],
+      "divergences": [
+        {
+          "id": "json-only-object-inspection",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane reduces inspector object behavior to serde_json values, while the oracle inspects live JavaScript objects without evaluating children/accessors.",
+          "lane_evidence": "u068b/mod.rs lines 90-104 inspector_object_label; lines 109-122 raw_json",
+          "oracle_evidence": "packages/experimental/session-inspector/src/client/views/object-value.ts lines 36-99 InspectorObjectValue; raw-json.ts lines 3-43 InspectorJsonWriter/inspectorJson",
+          "recommendation": "Do not merge as behaviorally complete. If native GPUI uses JSON-only session data, the support owner must explicitly narrow the contract and cover the missing UI/chat/session-log behavior separately."
+        }
+      ],
+      "merge_action": "support-owner implementation wins; lane pure table/filter/layout algorithms may be reference material after focused parity review"
+    },
+    {
+      "file": "rust/crates/experimental/timeline/src/units/u053a/mod.rs",
+      "scope": "rust/crates/experimental/timeline/src/units/u053a",
+      "support_owner": "vm1-experimental-webworker-timeline",
+      "support_branch": "devin/vm1-experimental-webworker-timeline",
+      "support_head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": true,
+      "oracle_source_package": "packages/experimental/timeline",
+      "oracle_loc": 4013,
+      "oracle_files": [
+        "packages/experimental/timeline/src/client/Annotations.tsx",
+        "packages/experimental/timeline/src/client/Panel.tsx",
+        "packages/experimental/timeline/src/client/TaskActions.tsx",
+        "packages/experimental/timeline/src/client/TaskCard.tsx",
+        "packages/experimental/timeline/src/client/TaskTree.tsx",
+        "packages/experimental/timeline/src/client/TreeTransfer.tsx",
+        "packages/experimental/timeline/src/client/actions.ts",
+        "packages/experimental/timeline/src/client/index.ts",
+        "packages/experimental/timeline/src/client/timeline.css",
+        "packages/experimental/timeline/src/reports.ts",
+        "packages/experimental/timeline/src/storage.ts",
+        "packages/experimental/timeline/src/tools.ts"
+      ],
+      "lane_lines": 724,
+      "lane_public_symbols": [
+        {
+          "symbol": "TaskStatus",
+          "line": 15
+        },
+        {
+          "symbol": "Priority",
+          "line": 26
+        },
+        {
+          "symbol": "TaskRevision",
+          "line": 36
+        },
+        {
+          "symbol": "Task",
+          "line": 54
+        },
+        {
+          "symbol": "ExecutionMode",
+          "line": 75
+        },
+        {
+          "symbol": "TaskPatch",
+          "line": 83
+        },
+        {
+          "symbol": "TaskTree",
+          "line": 101
+        },
+        {
+          "symbol": "TimelineError",
+          "line": 112
+        },
+        {
+          "symbol": "invalid",
+          "line": 118
+        },
+        {
+          "symbol": "patch_tasks",
+          "line": 172
+        },
+        {
+          "symbol": "Measure",
+          "line": 413
+        },
+        {
+          "symbol": "measure_all",
+          "line": 420
+        },
+        {
+          "symbol": "priorities_of",
+          "line": 494
+        },
+        {
+          "symbol": "prioritized_tasks",
+          "line": 524
+        },
+        {
+          "symbol": "PrioritizedTask",
+          "line": 558
+        },
+        {
+          "symbol": "ReportSummary",
+          "line": 569
+        },
+        {
+          "symbol": "IntervalReport",
+          "line": 578
+        },
+        {
+          "symbol": "ReportSource",
+          "line": 595
+        },
+        {
+          "symbol": "Annotation",
+          "line": 603
+        },
+        {
+          "symbol": "AnnotationTarget",
+          "line": 614
+        },
+        {
+          "symbol": "AnnotationReply",
+          "line": 623
+        },
+        {
+          "symbol": "TimelineState",
+          "line": 631
+        },
+        {
+          "symbol": "start_tree",
+          "line": 640
+        },
+        {
+          "symbol": "select_tree",
+          "line": 656
+        },
+        {
+          "symbol": "patch_tree",
+          "line": 665
+        }
+      ],
+      "completeness_classification": "partial-with-cross-unit-content-and-verified-divergence",
+      "lane_behavior_summary": "In-memory task/tree data types, atomic patch validation, measuring, prioritization, report/annotation data types, and direct TimelineState mutation.",
+      "verified_missing_oracle_behavior": [
+        "No TimelineStorage service or event-sourced append/idempotency path.",
+        "No installReports scheduler/rollup machinery.",
+        "No installTools model-tool registrations.",
+        "No scoped client UI/actions/transfer behavior."
+      ],
+      "divergences": [
+        {
+          "id": "cross-unit-task-logic",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane implements tasks.ts/records.ts concepts inside u053a, but tasks.ts is assigned to u053b, not u053a.",
+          "lane_evidence": "u053a/mod.rs lines 172-409 patch_tasks; lines 420-491 measure_all; lines 494-554 priorities_of/prioritized_tasks",
+          "oracle_evidence": "shared-support-assignments.json lines 3416-3418 put reports/storage/tools in u053a; line 3464 puts tasks.ts in u053b",
+          "recommendation": "Move or discard this content only through the support owner of the timeline units; do not merge it as u053a completion."
+        },
+        {
+          "id": "task-ordering-changed",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "Rust builds tasks in a BTreeMap and returns tasks in lexicographic id order, while the oracle Map preserves insertion order.",
+          "lane_evidence": "u053a/mod.rs lines 186-190 BTreeMap construction; line 399 into_values result",
+          "oracle_evidence": "packages/experimental/timeline/src/tasks.ts line 51 uses new Map and later preserves insertion order",
+          "recommendation": "Preserve oracle ordering in any salvage."
+        },
+        {
+          "id": "whitespace-note-accepted",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "Whitespace-only notes pass the Rust note-required checks because str::is_empty is used; the oracle trims before testing.",
+          "lane_evidence": "u053a/mod.rs lines 227-249 patch note checks",
+          "oracle_evidence": "packages/experimental/timeline/src/tasks.ts lines 70-81 use !patch.note?.trim()",
+          "recommendation": "Reject whitespace-only notes."
+        },
+        {
+          "id": "checkpoint-source-missing",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "The Rust patch API has no source parameter, so checkpoint edits cannot receive the oracle exemption from the reason requirement.",
+          "lane_evidence": "u053a/mod.rs lines 172-177 patch_tasks signature",
+          "oracle_evidence": "packages/experimental/timeline/src/tasks.ts lines 43-49 source parameter; line 80 applies the reason requirement only for source edit",
+          "recommendation": "Model the edit/checkpoint source explicitly."
+        },
+        {
+          "id": "no-durable-tool-path",
+          "severity": "critical",
+          "verification": "verified",
+          "fact": "TimelineState mutation is direct in-memory state, not the oracle durable append/projection/tool path with call-id idempotency.",
+          "lane_evidence": "u053a/mod.rs lines 628-686 TimelineState start/select/patch methods",
+          "oracle_evidence": "packages/experimental/timeline/src/storage.ts line 62 TimelineStorage; reports.ts line 72 installReports; tools.ts line 41 installTools; tools.ts lines 76-104 append plugin records with call ids",
+          "recommendation": "Treat the lane file as a domain-model sketch, not implementation of the scoped storage/reports/tools/UI files."
+        }
+      ],
+      "merge_action": "do not merge wholesale; split u053b task-domain salvage from actual u053a storage/report/tool/UI work, then let the timeline support owner reconcile"
+    },
+    {
+      "file": "rust/crates/experimental/worktree/src/units/u079b/mod.rs",
+      "scope": "rust/crates/experimental/worktree/src/units/u079b",
+      "support_owner": "support-experimental-cua-voice-browser",
+      "support_branch": "devin/support-experimental-cua-voice-browser",
+      "support_head": "fb1e73bec27e4b56014bd26062f7730533ed7ca7",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/experimental/worktree",
+      "oracle_loc": 1442,
+      "oracle_files": [
+        "packages/experimental/worktree/src/archive.ts",
+        "packages/experimental/worktree/src/directory.ts",
+        "packages/experimental/worktree/src/error.ts",
+        "packages/experimental/worktree/src/index.ts",
+        "packages/experimental/worktree/src/name.ts",
+        "packages/experimental/worktree/src/process.ts",
+        "packages/experimental/worktree/src/projection.ts",
+        "packages/experimental/worktree/src/removal.ts",
+        "packages/experimental/worktree/src/types.ts"
+      ],
+      "lane_lines": 626,
+      "lane_public_symbols": [
+        {
+          "symbol": "WorktreeErrorCode",
+          "line": 19
+        },
+        {
+          "symbol": "WorktreeError",
+          "line": 42
+        },
+        {
+          "symbol": "new",
+          "line": 48
+        },
+        {
+          "symbol": "CreateWorktreeRequest",
+          "line": 65
+        },
+        {
+          "symbol": "CreatedWorktree",
+          "line": 74
+        },
+        {
+          "symbol": "EnterWorktreeRequest",
+          "line": 83
+        },
+        {
+          "symbol": "EnteredWorktree",
+          "line": 90
+        },
+        {
+          "symbol": "CreateWorktreePhase",
+          "line": 99
+        },
+        {
+          "symbol": "RestoreWorktreeRequest",
+          "line": 108
+        },
+        {
+          "symbol": "RestoredWorktree",
+          "line": 118
+        },
+        {
+          "symbol": "WorktreeCreation",
+          "line": 125
+        },
+        {
+          "symbol": "WorktreeCleanupStatus",
+          "line": 133
+        },
+        {
+          "symbol": "WorktreeCleanup",
+          "line": 142
+        },
+        {
+          "symbol": "WorktreeRecord",
+          "line": 150
+        },
+        {
+          "symbol": "WorktreeProjection",
+          "line": 164
+        },
+        {
+          "symbol": "fold",
+          "line": 171
+        },
+        {
+          "symbol": "entered",
+          "line": 193
+        },
+        {
+          "symbol": "validate_worktree_name",
+          "line": 204
+        },
+        {
+          "symbol": "generated_worktree_name",
+          "line": 231
+        },
+        {
+          "symbol": "CommandOutput",
+          "line": 247
+        },
+        {
+          "symbol": "GitCommandPolicy",
+          "line": 255
+        },
+        {
+          "symbol": "run_git",
+          "line": 294
+        },
+        {
+          "symbol": "repository_root",
+          "line": 376
+        },
+        {
+          "symbol": "resolve_revision",
+          "line": 385
+        },
+        {
+          "symbol": "create_worktree",
+          "line": 406
+        },
+        {
+          "symbol": "parse_worktree_list",
+          "line": 501
+        },
+        {
+          "symbol": "enter_worktree",
+          "line": 530
+        },
+        {
+          "symbol": "removal_is_safe",
+          "line": 567
+        }
+      ],
+      "completeness_classification": "partial-with-verified-divergence",
+      "lane_behavior_summary": "Local async Git helpers plus create/enter/name/projection data types; no Cordis service integration.",
+      "verified_missing_oracle_behavior": [
+        "No WorktreeService registration/config surface.",
+        "No working-directory changes, exit operation, session record writes, cancellation, sandbox authority, or phase callbacks.",
+        "No restoreCheckout implementation despite Restore types.",
+        "No archive-triggered WorktreeReclamation.",
+        "No removal inspection implementation beyond a small safety predicate."
+      ],
+      "divergences": [
+        {
+          "id": "projection-shape-incompatible",
+          "severity": "critical",
+          "verification": "verified",
+          "fact": "The lane invents plugin:worktree/exited and plugin:worktree/restored records and stores one current entered value; the oracle projection stores created entries with ownership plus a list of entered checkouts and has no exited/restored record types.",
+          "lane_evidence": "u079b/mod.rs lines 149-190 WorktreeRecord/WorktreeProjection",
+          "oracle_evidence": "packages/experimental/worktree/src/projection.ts lines 38-42 state shape; lines 79-96 fold logic",
+          "recommendation": "Discard or redesign the lane projection against the oracle before any merge."
+        },
+        {
+          "id": "generated-name-shape",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane takes caller-supplied random_hex and uses eight random hex digits; the oracle generates randomness internally and uses four hex digits after the first UUID fragment. It also filters any leading hex characters rather than extracting the first UUID.",
+          "lane_evidence": "u079b/mod.rs lines 230-242 generated_worktree_name and test lines 600-603 expecting dsh-550e8400-abcdef12",
+          "oracle_evidence": "packages/experimental/worktree/src/name.ts lines 6-20 UUID extraction and four random hex digits",
+          "recommendation": "Do not persist lane-generated names as oracle-compatible without fixing the generator."
+        },
+        {
+          "id": "fetch-policy-and-remote-validation",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane fetch uses only --no-tags and splits refs/remotes syntactically; the oracle validates against configured remotes, handles slash-containing remote names by longest match, and uses quiet/no-recurse-submodules/no-write-fetch-head/no-auto-maintenance/end-of-options.",
+          "lane_evidence": "u079b/mod.rs lines 419-452 fetch logic",
+          "oracle_evidence": "packages/experimental/worktree/src/index.ts lines 500-514 fetchRemoteBranch",
+          "recommendation": "Replace fetch behavior rather than merging directly."
+        },
+        {
+          "id": "enter-pool-path-mismatch",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane compares only path.file_name with request.name, while the oracle treats name as a relative path inside the pool and then changes the Session working directory after recording entry.",
+          "lane_evidence": "u079b/mod.rs lines 529-564 enter_worktree",
+          "oracle_evidence": "packages/experimental/worktree/src/index.ts lines 228-252 enter contract; lines 373-393 enterCheckout",
+          "recommendation": "Treat lane enter as a lookup sketch only."
+        },
+        {
+          "id": "git-hardening-missing",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "The lane invokes plain git without the oracle hook/fsmonitor disablement or clean/smudge/process filter overrides.",
+          "lane_evidence": "u079b/mod.rs lines 293-369 run_git; lines 468-480 worktree add",
+          "oracle_evidence": "packages/experimental/worktree/src/index.ts lines 461-464 gitArgv; lines 547-565 filterOverrides",
+          "recommendation": "Support owner should implement the hardened execution policy once and reuse it."
+        }
+      ],
+      "merge_action": "do not merge as implementation; mine only error/type vocabulary after correcting oracle-incompatible projection, naming, fetch, enter, and lifecycle semantics"
+    },
+    {
+      "file": "rust/crates/util/brand/src/units/u080b/mod.rs",
+      "scope": "rust/crates/util/brand/src/units/u080b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/brand",
+      "oracle_loc": 39,
+      "oracle_files": [
+        "packages/util/brand/src/index.ts"
+      ],
+      "lane_lines": 143,
+      "lane_public_symbols": [
+        {
+          "symbol": "Branded",
+          "line": 18
+        },
+        {
+          "symbol": "new",
+          "line": 25
+        },
+        {
+          "symbol": "as_str",
+          "line": 33
+        },
+        {
+          "symbol": "into_inner",
+          "line": 38
+        },
+        {
+          "symbol": "BrandedNumber",
+          "line": 76
+        },
+        {
+          "symbol": "new",
+          "line": 83
+        },
+        {
+          "symbol": "get",
+          "line": 91
+        },
+        {
+          "symbol": "brand_string",
+          "line": 118
+        },
+        {
+          "symbol": "brand_number",
+          "line": 123
+        }
+      ],
+      "completeness_classification": "aligned-candidate-needs-owner-review",
+      "lane_behavior_summary": "Zero-sized marker wrappers for branded strings/numbers with primitive serde/display/ordering behavior.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "candidate salvage; still support-owner canonical because runtime wrapper shape is a Rust adaptation of compile-time-only TS brands"
+    },
+    {
+      "file": "rust/crates/util/code-language/src/units/u073c/mod.rs",
+      "scope": "rust/crates/util/code-language/src/units/u073c",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/code-language",
+      "oracle_loc": 233,
+      "oracle_files": [
+        "packages/util/code-language/src/index.ts"
+      ],
+      "lane_lines": 334,
+      "lane_public_symbols": [
+        {
+          "symbol": "LANGUAGE_EXTENSIONS",
+          "line": 6
+        },
+        {
+          "symbol": "CODE_HIGHLIGHT_EXTENSIONS",
+          "line": 71
+        },
+        {
+          "symbol": "language_for_path",
+          "line": 278
+        },
+        {
+          "symbol": "read_lang_hint_for_path",
+          "line": 291
+        }
+      ],
+      "completeness_classification": "aligned-table-verified-needs-owner-review",
+      "lane_behavior_summary": "Static extension table and path-to-language/read-hint projection. The validation helper compares all 115 flattened extensions exactly.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "strong salvage candidate; support owner can reuse after independent tests confirm ordering and read hints"
+    },
+    {
+      "file": "rust/crates/util/deque/src/units/u082b/mod.rs",
+      "scope": "rust/crates/util/deque/src/units/u082b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/deque",
+      "oracle_loc": 131,
+      "oracle_files": [
+        "packages/util/deque/benchmarks/drain.ts",
+        "packages/util/deque/src/index.ts"
+      ],
+      "lane_lines": 135,
+      "lane_public_symbols": [
+        {
+          "symbol": "Deque",
+          "line": 12
+        },
+        {
+          "symbol": "new",
+          "line": 26
+        },
+        {
+          "symbol": "size",
+          "line": 31
+        },
+        {
+          "symbol": "is_empty",
+          "line": 36
+        },
+        {
+          "symbol": "push_back",
+          "line": 41
+        },
+        {
+          "symbol": "push_front",
+          "line": 46
+        },
+        {
+          "symbol": "pop_front",
+          "line": 51
+        },
+        {
+          "symbol": "pop_back",
+          "line": 56
+        },
+        {
+          "symbol": "front",
+          "line": 61
+        },
+        {
+          "symbol": "back",
+          "line": 66
+        },
+        {
+          "symbol": "clear",
+          "line": 71
+        },
+        {
+          "symbol": "iter",
+          "line": 77
+        }
+      ],
+      "completeness_classification": "aligned-core-with-extra-api",
+      "lane_behavior_summary": "VecDeque-backed queue with push/pop/clear core behavior plus extra Rust conveniences.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "candidate salvage for core queue behavior; extra pop_back/front/back/iter APIs are additive, not oracle conflicts"
+    },
+    {
+      "file": "rust/crates/util/file-drag/src/units/u067c/mod.rs",
+      "scope": "rust/crates/util/file-drag/src/units/u067c",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/file-drag",
+      "oracle_loc": 76,
+      "oracle_files": [
+        "packages/util/file-drag/src/index.ts"
+      ],
+      "lane_lines": 251,
+      "lane_public_symbols": [
+        {
+          "symbol": "FILE_DRAG_TOKEN_TYPE",
+          "line": 7
+        },
+        {
+          "symbol": "FileDragHandle",
+          "line": 11
+        },
+        {
+          "symbol": "FileDragRequestId",
+          "line": 15
+        },
+        {
+          "symbol": "DragFileName",
+          "line": 19
+        },
+        {
+          "symbol": "DesktopFileSource",
+          "line": 28
+        },
+        {
+          "symbol": "file_name",
+          "line": 47
+        },
+        {
+          "symbol": "resolve_drag_file_name",
+          "line": 119
+        }
+      ],
+      "completeness_classification": "partial-with-verified-divergence",
+      "lane_behavior_summary": "Drag token/types and platform-safe filename resolver; no native DesktopFileDrag operations interface.",
+      "verified_missing_oracle_behavior": [
+        "No prepare/cancel/start/release native drag operation contract."
+      ],
+      "divergences": [
+        {
+          "id": "compatible-extension-always-false",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "compatible_extension prefixes a dot before comparing with mime_guess extensions, which are dotless keys, so a compatible nonpreferred suffix such as image/jpeg .jpeg is not preserved as the oracle requires.",
+          "lane_evidence": "u067c/mod.rs lines 90-98 compatible_extension/preferred_extension; lines 164-176 use compatible",
+          "oracle_evidence": "packages/util/file-drag/src/index.ts lines 53-59 suffix and mime extension comparison; mime_guess-2.0.5 src/lib.rs lines 396-409 returns extension slices whose mime_types keys are dotless",
+          "recommendation": "Fix or drop the lane filename resolver before merging."
+        },
+        {
+          "id": "desktop-operations-missing",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "DesktopFileDrag prepare/cancel/start/release is absent.",
+          "lane_evidence": "u067c/mod.rs lines 6-67 expose token/request/source types only",
+          "oracle_evidence": "packages/util/file-drag/src/index.ts lines 27-41 DesktopFileDrag interface",
+          "recommendation": "Complete the operations contract in the owning support scope."
+        }
+      ],
+      "merge_action": "do not merge filename logic without the dotless-extension fix; complete or explicitly defer native operation types in the support implementation"
+    },
+    {
+      "file": "rust/crates/util/home-paths/src/units/u075b/mod.rs",
+      "scope": "rust/crates/util/home-paths/src/units/u075b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/home-paths",
+      "oracle_loc": 238,
+      "oracle_files": [
+        "packages/util/home-paths/src/index.ts"
+      ],
+      "lane_lines": 321,
+      "lane_public_symbols": [
+        {
+          "symbol": "DSH_HOME_DIR_NAME",
+          "line": 9
+        },
+        {
+          "symbol": "DEFAULT_DSH_HOME_DISPLAY",
+          "line": 11
+        },
+        {
+          "symbol": "DSH_HOME_ENV",
+          "line": 13
+        },
+        {
+          "symbol": "AGENTS_HOME_DIR_NAME",
+          "line": 15
+        },
+        {
+          "symbol": "DEFAULT_AGENTS_HOME_DISPLAY",
+          "line": 17
+        },
+        {
+          "symbol": "AGENTS_HOME_ENV",
+          "line": 19
+        },
+        {
+          "symbol": "canonicalize_watch_path",
+          "line": 93
+        },
+        {
+          "symbol": "default_dsh_home",
+          "line": 127
+        },
+        {
+          "symbol": "default_agents_home",
+          "line": 132
+        },
+        {
+          "symbol": "expand_home_path",
+          "line": 137
+        },
+        {
+          "symbol": "resolve_dsh_home",
+          "line": 170
+        },
+        {
+          "symbol": "resolve_dsh_home_with_env",
+          "line": 180
+        },
+        {
+          "symbol": "resolve_agents_home",
+          "line": 188
+        },
+        {
+          "symbol": "resolve_agents_home_with_env",
+          "line": 198
+        },
+        {
+          "symbol": "dsh_home_path",
+          "line": 206
+        },
+        {
+          "symbol": "DshHomeCategory",
+          "line": 212
+        },
+        {
+          "symbol": "as_str",
+          "line": 222
+        },
+        {
+          "symbol": "DshPathLocation",
+          "line": 235
+        },
+        {
+          "symbol": "dsh_path",
+          "line": 242
+        },
+        {
+          "symbol": "dsh_cache_path",
+          "line": 248
+        },
+        {
+          "symbol": "dsh_home_display",
+          "line": 272
+        },
+        {
+          "symbol": "agents_home_display",
+          "line": 282
+        }
+      ],
+      "completeness_classification": "mostly-aligned-needs-owner-review",
+      "lane_behavior_summary": "Filesystem home resolution, tilde expansion, category joining, symbolic display, and canonicalize-watch-path behavior closely follow the oracle.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "candidate salvage; review API adaptations around dshCachePath overloads and platform home-dir fallback rather than assuming drop-in parity"
+    },
+    {
+      "file": "rust/crates/util/lazy-require/src/units/u077b/mod.rs",
+      "scope": "rust/crates/util/lazy-require/src/units/u077b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/lazy-require",
+      "oracle_loc": 24,
+      "oracle_files": [
+        "packages/util/lazy-require/src/index.ts"
+      ],
+      "lane_lines": 95,
+      "lane_public_symbols": [
+        {
+          "symbol": "LazyRequire",
+          "line": 12
+        },
+        {
+          "symbol": "new",
+          "line": 25
+        },
+        {
+          "symbol": "get_or_try_init",
+          "line": 34
+        },
+        {
+          "symbol": "get_or_init",
+          "line": 59
+        },
+        {
+          "symbol": "last_error",
+          "line": 64
+        }
+      ],
+      "completeness_classification": "partial-adaptation-not-oracle-complete",
+      "lane_behavior_summary": "Generic successful-result cache around caller-provided zero-argument loaders.",
+      "verified_missing_oracle_behavior": [
+        "No createLazyRequire(specifier,parentURL).",
+        "No caller-relative CommonJS module resolution."
+      ],
+      "divergences": [
+        {
+          "id": "loader-contract-replaced",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The Rust type is a synchronization primitive, while the oracle creates a caller-relative Node require closure bound to a specifier and parent URL.",
+          "lane_evidence": "u077b/mod.rs lines 11-65 LazyRequire",
+          "oracle_evidence": "packages/util/lazy-require/src/index.ts lines 13-23 createLazyRequire",
+          "recommendation": "Do not present this as a completed migration of lazy-require; the support owner must decide the native compatibility boundary."
+        },
+        {
+          "id": "concurrent-loader-race",
+          "severity": "medium",
+          "verification": "inference",
+          "fact": "The lane manually checks OnceLock then invokes loader, so concurrent callers can both run the loader even though only one value is retained.",
+          "lane_evidence": "u077b/mod.rs lines 34-55 get_or_try_init",
+          "oracle_evidence": "packages/util/lazy-require/src/index.ts lines 17-22 single closure caches after first successful require",
+          "recommendation": "If reused, serialize initialization or document why duplicate loader side effects are impossible."
+        }
+      ],
+      "merge_action": "support owner should treat as design input, not a complete port"
+    },
+    {
+      "file": "rust/crates/util/output-retention/src/units/u083b/mod.rs",
+      "scope": "rust/crates/util/output-retention/src/units/u083b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/output-retention",
+      "oracle_loc": 460,
+      "oracle_files": [
+        "packages/util/output-retention/src/index.ts"
+      ],
+      "lane_lines": 460,
+      "lane_public_symbols": [
+        {
+          "symbol": "Omitted",
+          "line": 12
+        },
+        {
+          "symbol": "PushDecision",
+          "line": 23
+        },
+        {
+          "symbol": "RetainedItems",
+          "line": 32
+        },
+        {
+          "symbol": "RetainedText",
+          "line": 42
+        },
+        {
+          "symbol": "ItemRetentionStrategy",
+          "line": 50
+        },
+        {
+          "symbol": "TextRetentionStrategy",
+          "line": 57
+        },
+        {
+          "symbol": "RetentionUnit",
+          "line": 72
+        },
+        {
+          "symbol": "RetentionLimit",
+          "line": 92
+        },
+        {
+          "symbol": "RetentionNotice",
+          "line": 99
+        },
+        {
+          "symbol": "ItemRetainer",
+          "line": 111
+        },
+        {
+          "symbol": "new",
+          "line": 120
+        },
+        {
+          "symbol": "push",
+          "line": 131
+        },
+        {
+          "symbol": "finish",
+          "line": 149
+        },
+        {
+          "symbol": "TextRetainer",
+          "line": 223
+        },
+        {
+          "symbol": "new",
+          "line": 235
+        },
+        {
+          "symbol": "push",
+          "line": 256
+        },
+        {
+          "symbol": "finish",
+          "line": 304
+        },
+        {
+          "symbol": "describe_omitted",
+          "line": 347
+        },
+        {
+          "symbol": "format_retention_notice",
+          "line": 357
+        },
+        {
+          "symbol": "truncate_without_splitting_surrogate_pair",
+          "line": 374
+        }
+      ],
+      "completeness_classification": "aligned-candidate-needs-behavioral-tests",
+      "lane_behavior_summary": "ItemRetainer/TextRetainer, byte-boundary UTF-8 handling, exact omission accounting, notices, and surrogate-safe truncation closely mirror the oracle.",
+      "verified_missing_oracle_behavior": [],
+      "divergences": [],
+      "merge_action": "strong salvage candidate; validate exact push/finish semantics and edge cases in the support lane before canonizing"
+    },
+    {
+      "file": "rust/crates/util/time/src/units/u078b/mod.rs",
+      "scope": "rust/crates/util/time/src/units/u078b",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/time",
+      "oracle_loc": 1708,
+      "oracle_files": [
+        "packages/util/time/src/cron.ts",
+        "packages/util/time/src/duration.ts",
+        "packages/util/time/src/index.ts",
+        "packages/util/time/src/instant.ts",
+        "packages/util/time/src/recurrence.ts",
+        "packages/util/time/src/rrule.ts"
+      ],
+      "lane_lines": 365,
+      "lane_public_symbols": [
+        {
+          "symbol": "Duration",
+          "line": 17
+        },
+        {
+          "symbol": "from_milliseconds",
+          "line": 23
+        },
+        {
+          "symbol": "milliseconds",
+          "line": 37
+        },
+        {
+          "symbol": "decompose",
+          "line": 42
+        },
+        {
+          "symbol": "DurationParts",
+          "line": 66
+        },
+        {
+          "symbol": "MIN_FOUR_DIGIT_YEAR_MS",
+          "line": 75
+        },
+        {
+          "symbol": "MAX_FOUR_DIGIT_YEAR_MS",
+          "line": 77
+        },
+        {
+          "symbol": "LocalCalendarTime",
+          "line": 81
+        },
+        {
+          "symbol": "InstantRejection",
+          "line": 93
+        },
+        {
+          "symbol": "InstantResult",
+          "line": 102
+        },
+        {
+          "symbol": "LocalCalendarRejection",
+          "line": 109
+        },
+        {
+          "symbol": "LocalCalendarResult",
+          "line": 117
+        },
+        {
+          "symbol": "parse_local_calendar",
+          "line": 164
+        },
+        {
+          "symbol": "parse_offset_instant",
+          "line": 239
+        },
+        {
+          "symbol": "four_digit_year_epoch",
+          "line": 296
+        },
+        {
+          "symbol": "is_four_digit_year_instant",
+          "line": 301
+        },
+        {
+          "symbol": "canonical_client_time_zone",
+          "line": 310
+        }
+      ],
+      "completeness_classification": "partial-with-verified-divergence",
+      "lane_behavior_summary": "Duration decomposition plus hand-written local/RFC3339 parsing and lexical timezone-shape validation.",
+      "verified_missing_oracle_behavior": [
+        "Cron and CRON_SEARCH_HORIZON_YEARS are absent.",
+        "RRule and recurrence parse/decision APIs are absent.",
+        "canonicalizeTimeZone/resolveLocalInstant/formatFourDigitYearInstant are absent."
+      ],
+      "divergences": [
+        {
+          "id": "four-digit-api-inverted",
+          "severity": "critical",
+          "verification": "verified",
+          "fact": "The lane implements four_digit_year_epoch(epoch)->Option<epoch> and is_four_digit_year_instant(text)->bool, while the oracle implements fourDigitYearEpoch(text)->InstantResult and isFourDigitYearInstant(epoch)->bool.",
+          "lane_evidence": "u078b/mod.rs lines 295-306",
+          "oracle_evidence": "packages/util/time/src/instant.ts lines 229-247 fourDigitYearEpoch/isFourDigitYearInstant; index.ts lines 24-27 exported signatures",
+          "recommendation": "Do not merge the API shape; re-port from the oracle."
+        },
+        {
+          "id": "negative-zero-offset-accepted",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane accepts -00:00 because it validates only hour/minute ranges; the oracle explicitly rejects negative zero numeric offsets.",
+          "lane_evidence": "u078b/mod.rs lines 276-291",
+          "oracle_evidence": "packages/util/time/src/instant.ts lines 210-218 negative-zero check and epoch calculation",
+          "recommendation": "Add the rejection if any parser is salvaged."
+        },
+        {
+          "id": "timezone-validation-not-canonical",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "canonical_client_time_zone performs lexical shape validation only and admits unknown/non-canonical area/location names; the oracle resolves through Temporal, rejects unsupported names, and returns the platform-canonical zone.",
+          "lane_evidence": "u078b/mod.rs lines 308-328",
+          "oracle_evidence": "packages/util/time/src/instant.ts lines 275-290 canonicalizeTimeZone; index.ts lines 42-45 canonicalClientTimeZone",
+          "recommendation": "Use a real timezone database/host integration."
+        },
+        {
+          "id": "recurrence-family-absent",
+          "severity": "critical",
+          "verification": "verified",
+          "fact": "Most oracle LOC is in cron/rrule/recurrence and is absent from the lane.",
+          "lane_evidence": "u078b/mod.rs total 365 lines, no Cron/RRule symbols",
+          "oracle_evidence": "packages/util/time/src/index.ts lines 47-50 exports Cron/RRule/recurrence types; cron.ts line 443 Cron; rrule.ts line 639 RRule",
+          "recommendation": "Classify lane time as a small fragment only."
+        }
+      ],
+      "merge_action": "do not merge as time implementation; support owner may reuse duration/parser fragments only after correcting exact oracle semantics"
+    },
+    {
+      "file": "rust/crates/util/values/src/units/u079c/mod.rs",
+      "scope": "rust/crates/util/values/src/units/u079c",
+      "support_owner": "support-test-support-util",
+      "support_branch": "devin/support-test-support-util",
+      "support_head": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+      "support_workflow_status_at_snapshot": "running",
+      "support_branch_ref_visible_in_target_checkout": false,
+      "support_head_commit_object_visible": false,
+      "oracle_source_package": "packages/util/values",
+      "oracle_loc": 959,
+      "oracle_files": [
+        "packages/util/values/src/index.ts",
+        "packages/util/values/src/partial-json.ts"
+      ],
+      "lane_lines": 446,
+      "lane_public_symbols": [
+        {
+          "symbol": "unreachable_variant",
+          "line": 11
+        },
+        {
+          "symbol": "is_json_value",
+          "line": 17
+        },
+        {
+          "symbol": "deep_equal_json",
+          "line": 22
+        },
+        {
+          "symbol": "snapshot_json_value",
+          "line": 27
+        },
+        {
+          "symbol": "PartialArguments",
+          "line": 34
+        },
+        {
+          "symbol": "from_text",
+          "line": 42
+        },
+        {
+          "symbol": "from_object",
+          "line": 51
+        },
+        {
+          "symbol": "empty",
+          "line": 64
+        },
+        {
+          "symbol": "is_sealed",
+          "line": 69
+        },
+        {
+          "symbol": "append",
+          "line": 74
+        },
+        {
+          "symbol": "settle",
+          "line": 83
+        },
+        {
+          "symbol": "seal",
+          "line": 93
+        },
+        {
+          "symbol": "closed",
+          "line": 223
+        },
+        {
+          "symbol": "keys",
+          "line": 228
+        },
+        {
+          "symbol": "has",
+          "line": 236
+        },
+        {
+          "symbol": "complete",
+          "line": 241
+        },
+        {
+          "symbol": "text",
+          "line": 246
+        },
+        {
+          "symbol": "text_prefix",
+          "line": 251
+        },
+        {
+          "symbol": "string_length",
+          "line": 257
+        },
+        {
+          "symbol": "string_exceeds",
+          "line": 262
+        },
+        {
+          "symbol": "value",
+          "line": 268
+        },
+        {
+          "symbol": "WeakValues",
+          "line": 403
+        },
+        {
+          "symbol": "insert",
+          "line": 408
+        },
+        {
+          "symbol": "contains",
+          "line": 411
+        },
+        {
+          "symbol": "len",
+          "line": 414
+        }
+      ],
+      "completeness_classification": "partial-with-verified-divergence",
+      "lane_behavior_summary": "serde_json helpers, a rescanned streaming top-level JSON view, and a strong HashSet-based weak-values analogue.",
+      "verified_missing_oracle_behavior": [
+        "No refresh/invalid change-detection API.",
+        "No LengthReadOptions step/offset behavior.",
+        "No deepFreeze or WeakMapWithValues key/value association API."
+      ],
+      "divergences": [
+        {
+          "id": "utf16-length-semantics-changed",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane counts Unicode scalar values with chars(); the oracle contract reads decoded UTF-16 lengths/prefixes, so astral characters produce different lengths and prefix boundaries.",
+          "lane_evidence": "u079c/mod.rs lines 250-264 text_prefix/string_length/string_exceeds",
+          "oracle_evidence": "packages/util/values/src/partial-json.ts lines 239-257 UTF-16 length contract; lines 334-345 lengthNow",
+          "recommendation": "Use UTF-16 code-unit accounting where wire/session parity requires it."
+        },
+        {
+          "id": "value-returns-strings",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane value() returns decoded string fields as JSON values; the oracle value() explicitly returns completed non-string arguments and undefined for strings.",
+          "lane_evidence": "u079c/mod.rs lines 166-178 stores string value; lines 267-270 value()",
+          "oracle_evidence": "packages/util/values/src/partial-json.ts lines 284-290 value contract; lines 385-390 string exclusion in valueNow",
+          "recommendation": "Correct the API before reuse."
+        },
+        {
+          "id": "refresh-invalid-missing",
+          "severity": "high",
+          "verification": "verified",
+          "fact": "The lane rescans on every read and has no remembered reads, refresh(), or invalid bit; the oracle incrementally scans and reports changed observed answers.",
+          "lane_evidence": "u079c/mod.rs lines 101-220 scan_entries/field; public API lines 223-270 lacks refresh/invalid",
+          "oracle_evidence": "packages/util/values/src/partial-json.ts lines 137-141 invalid; lines 177-195 refresh",
+          "recommendation": "Do not merge for streaming UI behavior without these semantics."
+        },
+        {
+          "id": "weak-values-contract-changed",
+          "severity": "medium",
+          "verification": "verified",
+          "fact": "WeakValues is a strong HashSet of strings, not the oracle WeakMapWithValues object-key association with a value membership set.",
+          "lane_evidence": "u079c/mod.rs lines 401-417 WeakValues",
+          "oracle_evidence": "packages/util/values/src/index.ts line 195 deepFreeze; line 232 WeakMapWithValues",
+          "recommendation": "Treat as a different utility, not oracle parity."
+        }
+      ],
+      "merge_action": "do not merge as values implementation; support owner should port partial-json semantics from the oracle and decide Rust ownership/memory adaptations explicitly"
+    }
+  ],
+  "misscoped_semantic_overlaps": [
+    {
+      "lane_file": "rust/crates/experimental/webworker-runtime/src/units/u052c/mod.rs",
+      "lane_lines": 539,
+      "canonical_support_scope": "rust/crates/experimental/webworker-runtime/src/units/u052b",
+      "support_owner": "vm1-experimental-webworker-timeline",
+      "verification": "verified",
+      "fact": "The lane writes 539 lines into u052c while the canonical u052b file remains a placeholder. The module comment says it implements storage/tar.ts, storage/image-gzip.ts, transport/frames.ts, and transport/synthetic-http.ts, all of which are in the u052b support assignment.",
+      "lane_evidence": "u052c/mod.rs lines 1-7; git diff numstat 538 insertions/2 deletions",
+      "ownership_evidence": "shared-support-assignments.json lines 3371-3396 target_scope u052b and file list including storage/tar.ts, storage/image-gzip.ts, transport/frames.ts, transport/synthetic-http.ts",
+      "recommendation": "Do not treat u052c as owned output. The orchestrator/support owner must either relocate reviewed content into u052b or discard it; u052c is not a lane target in lanes.json."
+    }
+  ],
+  "support_scope_carveout_by_owner": {
+    "support-experimental-cua-voice-browser": {
+      "entries": 13,
+      "loc": 16134,
+      "scopes": [
+        "rust/crates/experimental/api-speech-to-text/src/units/u071a",
+        "rust/crates/experimental/browser-use-runtime/src/units/u071a",
+        "rust/crates/experimental/client-ui-cot-translation/src/units/u074a",
+        "rust/crates/experimental/client-ui-stats/src/units/u055a",
+        "rust/crates/experimental/client-ui-voice-input/src/units/u077a",
+        "rust/crates/experimental/computer-use-cua-driver-mcp/src/units/u073a",
+        "rust/crates/experimental/cua/src/units/u045b",
+        "rust/crates/experimental/cua-macos/src/units/u080a",
+        "rust/crates/experimental/speech-to-text-sensevoice/src/units/u077b",
+        "rust/crates/experimental/terminal-panel/src/units/u083a",
+        "rust/crates/experimental/tool-ralph/src/units/u076a",
+        "rust/crates/experimental/translator/src/units/u075b",
+        "rust/crates/experimental/worktree/src/units/u079b"
+      ]
+    },
+    "support-experimental-forge-backends": {
+      "entries": 5,
+      "loc": 6118,
+      "scopes": [
+        "rust/crates/experimental/claude-code-mods/src/units/u063a",
+        "rust/crates/experimental/deepseek-chat-import/src/units/u071c",
+        "rust/crates/experimental/forge-bundle/src/units/u083a",
+        "rust/crates/experimental/forge-gitlab/src/units/u073b",
+        "rust/crates/experimental/forge-session/src/units/u082a"
+      ]
+    },
+    "support-experimental-forge-ui": {
+      "entries": 1,
+      "loc": 16833,
+      "scopes": [
+        "rust/crates/experimental/client-ui-forge/src/units/u044"
+      ]
+    },
+    "support-experimental-liveshare": {
+      "entries": 2,
+      "loc": 12419,
+      "scopes": [
+        "rust/crates/experimental/liveshare/src/units/u049a",
+        "rust/crates/experimental/liveshare-protocol/src/units/u083a"
+      ]
+    },
+    "support-test-support-util": {
+      "entries": 19,
+      "loc": 8521,
+      "scopes": [
+        "rust/crates/test-support/agent-loop-testkit/src/units/u067c",
+        "rust/crates/test-support/client-runtime/src/units/u070a",
+        "rust/crates/test-support/loader-smoke/src/units/u079b",
+        "rust/crates/test-support/session-snapshot/src/units/u043b",
+        "rust/crates/test-support/tool-testkit/src/units/u072b",
+        "rust/crates/util/brand/src/units/u080b",
+        "rust/crates/util/code-language/src/units/u073c",
+        "rust/crates/util/deque/src/units/u082b",
+        "rust/crates/util/file-drag/src/units/u067c",
+        "rust/crates/util/home-paths/src/units/u075b",
+        "rust/crates/util/http-proxy/src/units/u081b",
+        "rust/crates/util/lazy-require/src/units/u077b",
+        "rust/crates/util/native-command/src/units/u082c",
+        "rust/crates/util/official-bundles/src/units/u072b",
+        "rust/crates/util/output-retention/src/units/u083b",
+        "rust/crates/util/plugin-detail/src/units/u072b",
+        "rust/crates/util/plugin-market-index/src/units/u075b",
+        "rust/crates/util/time/src/units/u078b",
+        "rust/crates/util/values/src/units/u079c"
+      ]
+    },
+    "vm1-experimental-inspector": {
+      "entries": 2,
+      "loc": 10993,
+      "scopes": [
+        "rust/crates/experimental/inspector/src/units/u046b",
+        "rust/crates/experimental/session-inspector/src/units/u068b"
+      ]
+    },
+    "vm1-experimental-webworker-timeline": {
+      "entries": 3,
+      "loc": 11816,
+      "scopes": [
+        "rust/crates/experimental/timeline/src/units/u053a",
+        "rust/crates/experimental/webworker-packer/src/units/u081a",
+        "rust/crates/experimental/webworker-runtime/src/units/u052b"
+      ]
+    }
+  },
+  "merge_principles": [
+    "Support target_scope owners are authoritative; never overwrite a support scope with the broad lane file wholesale.",
+    "For aligned utility candidates, cherry-pick or reapply only after owner review and focused behavioral tests.",
+    "For divergent files, treat devin/lane-experimental-a as exploratory reference material, not merge input.",
+    "Handle Cargo.toml/Cargo.lock and lanes.json separately through the orchestrator; they are outside this validation lane.",
+    "No compile or test result is claimed here."
+  ]
+}

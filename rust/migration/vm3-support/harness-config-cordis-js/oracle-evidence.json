@@ -1,0 +1,157 @@
+{
+  "formatVersion": 1,
+  "lane": "harness-config-cordis-js",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "nodeVersion": "v24.21.0",
+    "yamlVersion": "2.9.0 (node_modules/.pnpm/yaml@2.9.0)"
+  },
+  "evidence": [
+    {
+      "id": "oracle-run-2026-adapter",
+      "kind": "validation-run",
+      "statement": "The adapter backed by the TypeScript oracle passed every fixture case currently in the corpus.",
+      "evidence": "Command: python3 validate_fixtures.py --adapter-cmd ./oracle_adapter.sh --allow-unsupported; observed output: adapter: 63 passed, 0 failed, 0 missing, 0 unsupported-skipped. Selftest output: selftest: 17 passed, 0 failed, 46 delegated-to-adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "yaml-empty-document",
+      "kind": "focused-probe",
+      "statement": "parseEntryYaml of an empty string returns undefined, not null or an empty array.",
+      "evidence": "Focused tsx probe of vendor/include/src/index.ts parseEntryYaml; fixture parse-empty-document now independently passes through oracle_adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "yaml-core-scalars",
+      "kind": "focused-probe",
+      "statement": "YAML core schema resolves yes, on-like binary strings, hex, octal, capitalized booleans/nulls, .inf/.nan, and -0 exactly as represented in fixture parse-core-scalars and parse-core-nonfinite-and-negative-zero.",
+      "evidence": "Focused tsx probes using yaml 2.9.0 plus oracle-adapter fixture pass.",
+      "confidence": "verified"
+    },
+    {
+      "id": "yaml-js-node",
+      "kind": "focused-probe",
+      "statement": "A !!js scalar resolves to a normal object shaped {\"__jsExpr\": source}; an empty tagged scalar has source \"\".",
+      "evidence": "Focused tsx probes; fixture parse-js-scalars.",
+      "confidence": "verified"
+    },
+    {
+      "id": "yaml-alias-errors",
+      "kind": "focused-probe",
+      "statement": "Backward aliases resolve; forward and unresolved aliases are detected by vendor include unresolvedAliases and promoted to errors.",
+      "evidence": "Focused tsx probes; fixtures parse-resolves-backward-alias, parse-rejects-forward-alias, parse-rejects-unresolved-alias.",
+      "confidence": "verified"
+    },
+    {
+      "id": "validation-exact-issues",
+      "kind": "focused-probe",
+      "statement": "validateOptions emits exact message strings and numeric array indexes in deep paths.",
+      "evidence": "Focused tsx probes and deterministic Python oracle selftest; validate-* fixtures.",
+      "confidence": "verified"
+    },
+    {
+      "id": "interpolation-undefined",
+      "kind": "focused-probe",
+      "statement": "Raw interpolate preserves JavaScript undefined object properties and array elements. JSON.stringify hides object keys and prints array undefined as null, but object key presence and array length remain observable in JavaScript.",
+      "evidence": "Focused tsx probe inspected with Object.keys, \"in\", Array length, and element type; fixture interpolate-preserves-undefined-keys-and-array-slots encodes undefined explicitly.",
+      "confidence": "verified"
+    },
+    {
+      "id": "interpolation-eval-grammar",
+      "kind": "focused-probe",
+      "statement": "Because expression evaluation is eval(expr), a bare `{}` parses as an empty block and yields undefined/falsy, while `({})` yields a truthy object.",
+      "evidence": "Oracle adapter initially exposed this fixture-authoring error; corrected fixtures disabled-expression-object and disabled-expression-object-literal-parenthesized now pass.",
+      "confidence": "verified"
+    },
+    {
+      "id": "interpolation-no-result-recursion",
+      "kind": "focused-probe",
+      "statement": "interpolate evaluates the source tree only once. A __jsExpr-shaped object inside an expression result remains data.",
+      "evidence": "Fixture interpolate-does-not-recurse-into-expression-result passed through oracle adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "disabled-inheritance",
+      "kind": "focused-probe",
+      "statement": "A group entry reports enabled regardless of its raw disabled value, while child entries inherit raw parent disabled state and do not mount.",
+      "evidence": "Fixtures disabled-group-itself-enabled-but-children-inherit and disabled-group-false-allows-child passed through oracle adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "patch-warning-formats",
+      "kind": "focused-probe",
+      "statement": "Patch warnings use the exact printf-like formats recorded in fixtures, including name mismatch, missing target, non-group insert target, and missing non-insert id.",
+      "evidence": "Focused tsx probes and patch fixtures passed through oracle adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "patch-input-mutation",
+      "kind": "focused-probe",
+      "statement": "applyPatches clones base data but writes generated ids into replacement group config arrays owned by patch objects before cloning them into output.",
+      "evidence": "Focused tsx probe comparing input object identities before/after; fixture patch-group-config-anonymous-child-gets-generated-id.",
+      "confidence": "verified"
+    },
+    {
+      "id": "patch-null-and-shallow-config",
+      "kind": "focused-probe",
+      "statement": "Patch null is assigned as null, and a replacement group config wholesale replaces old children while unmounting their ids.",
+      "evidence": "Focused tsx probes; fixtures patch-null-is-assigned-not-deleted-and-later-patch-wins and patch-group-config-replacement-unmounts-old-children.",
+      "confidence": "verified"
+    },
+    {
+      "id": "resolution-cjs-name",
+      "kind": "validation-correction",
+      "statement": "For the fixture CommonJS plugin `module.exports = function fixtureCjs`, unwrapExports yields the function itself, so resolved plugin name is fixtureCjs, not the package name fixture-cjs.",
+      "evidence": "Oracle adapter initially exposed the incorrect expected value; corrected fixture resolve-cjs-default-unwrap now passes.",
+      "confidence": "verified"
+    },
+    {
+      "id": "overlay-anchoring",
+      "kind": "oracle-test-and-probe",
+      "statement": "Overlay insertion names that are filesystem paths are rewritten to file URLs beside the overlay, recursively through inserted groups; assertion names outside insert remain literal and !!js remains raw.",
+      "evidence": "packages/boot/app-boot/tests/user-patches.spec.ts:46-127 and fixture overlay-valid-anchors-inserted-files-and-preserves-js passed through oracle adapter.",
+      "confidence": "verified"
+    },
+    {
+      "id": "startup-classification",
+      "kind": "oracle-test-and-probe",
+      "statement": "Startup audit classifies a throwing disabled expression as phase \"disabled expression failed\" and required import inactivity as phase \"failed to import\"; optional-only failures warn while required failures reject.",
+      "evidence": "Fixtures startup-disabled-expression-error-is-entry-failure and startup-required-import-failure-rejects passed through oracle adapter using exported auditStartupEntries.",
+      "confidence": "verified"
+    },
+    {
+      "id": "resolution-helper-direct",
+      "kind": "focused-probe",
+      "statement": "createResolve anchored at fixtures/project/cordis.yml creates .cordis/resolve.mjs in fixtures/project and resolves fixture-esm to file:///Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/harness-config-cordis-js/fixtures/project/node_modules/fixture-esm/index.mjs. The helper content is exactly `export default (specifier) => import.meta.resolve(specifier)`.",
+      "evidence": "Direct tsx probe of vendor/loader/src/resolve.ts createResolve; generated helper was inspected and then removed from fixture output. The oracle adapter itself runs under tsx where Loader.internal exists, so this direct probe covers the fallback path the adapter does not exercise.",
+      "confidence": "verified"
+    },
+    {
+      "id": "rust-interpolation-undefined-divergence",
+      "kind": "static-rust-review",
+      "statement": "The current partial Rust bridge appears to diverge from oracle raw interpolation for undefined: EvalValue::into_json maps top-level undefined to null; arrays push into_json(undefined) as null; object entries whose value is undefined are omitted. TypeScript preserves undefined in both object properties and array positions at raw interpolation time.",
+      "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/mod.rs:133-158 and 450-500; contrast /Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:11-22. Static review, not a runtime Rust probe.",
+      "confidence": "inference-from-static-source"
+    },
+    {
+      "id": "rust-worker-nested-undefined-divergence",
+      "kind": "static-rust-review",
+      "statement": "The Node worker sanitizeJson helper also converts array undefined entries to null and omits object fields whose value is undefined when returning evaluated expression objects. This is compatible with JSON transport but not with raw in-memory TypeScript interpolation semantics unless a separate undefined-preserving boundary exists.",
+      "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/cordis/src/js_bridge/node_worker.rs:623-646. Static review, not a runtime Rust probe.",
+      "confidence": "inference-from-static-source"
+    },
+    {
+      "id": "rust-migration-units-placeholder",
+      "kind": "static-rust-review",
+      "statement": "The official migration unit directories for vendor/include and vendor/loader are placeholders/re-export shells at review time; this lane did not edit them. Plugin resolution, Include file loading, patch composition, and startup audit compatibility must therefore be validated as those owned units land.",
+      "evidence": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/include/src/lib.rs and /Users/devin/repos/deepseek-harness-gpui/rust/crates/vendor/loader/src/lib.rs; unit directories rust/crates/vendor/include/src/units/u102a and rust/crates/vendor/loader/src/units/u101b.",
+      "confidence": "verified-static"
+    }
+  ],
+  "importantNegativeEvidence": [
+    "No evidence was found that raw TypeScript interpolation serializes undefined to null or omits undefined object keys; probes showed the opposite.",
+    "No evidence was found that !js is accepted; probes showed only !!js is valid.",
+    "No evidence was found that overlay assertion names are path-anchored; only inserted filesystem plugin names are rewritten."
+  ]
+}

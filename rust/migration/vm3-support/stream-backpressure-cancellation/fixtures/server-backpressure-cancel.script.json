@@ -1,0 +1,46 @@
+{
+  "schema": "dsh.vm3.stream-script.v1",
+  "id": "server-backpressure-cancel",
+  "target_scenarios": ["SV-BP-001", "SV-BP-002", "SV-BP-003"],
+  "layer": "gateway-server-mux",
+  "implementation_entry": "crates/api/gateway/src/units/u001/stream_server.rs::serve_remote_stream_mux",
+  "oracle": "packages/api/gateway/tests/stream-server.host.spec.ts lines 412-537",
+  "configuration": {
+    "heartbeat_interval_ms": 2000,
+    "stream_inbox_bytes": 262144,
+    "stream_outbox_bytes": 1,
+    "compression": false
+  },
+  "actors": {
+    "client": "scripted WebSocket client sending exact remote.mux text frames",
+    "writer_gate": "test-only socket write gate that can hold or release frame writes",
+    "source_a": "push-controlled infinite downlink source for stream a",
+    "source_b": "push-controlled infinite downlink source for stream b with a cleanup probe",
+    "trace": "test-only JSONL emitter using scripts/stream_trace_validator.py events"
+  },
+  "steps": [
+    {"step": 1, "action": "accept_mux", "detail": "start serve_remote_stream_mux with the configuration above"},
+    {"step": 2, "action": "client_open", "stream": "a", "endpoint": "fixture/a"},
+    {"step": 3, "action": "client_open", "stream": "b", "endpoint": "fixture/b"},
+    {"step": 4, "action": "wait_until", "detail": "both openers have started and both sources are waiting"},
+    {"step": 5, "action": "hold_writer", "detail": "hold every socket write after activation"},
+    {"step": 6, "action": "push", "stream": "a", "value": "a1", "emit": ["produce", "enqueue_write"]},
+    {"step": 7, "action": "push", "stream": "b", "value": "b1", "emit": ["produce", "enqueue_write"]},
+    {"step": 8, "action": "assert", "detail": "writer observed a1 first; connection queued bytes remain above the tiny bound"},
+    {"step": 9, "action": "client_cancel", "stream": "b", "emit": ["cancel_requested"]},
+    {"step": 10, "action": "assert_within_ms", "ms": 100, "detail": "stream b cancellation reaches its source and cleanup probe while writer remains held", "emit": ["cancel_propagated", "source_cleanup", "terminal"]},
+    {"step": 11, "action": "release_writer", "detail": "complete held writes in FIFO order", "emit": ["write_complete"]},
+    {"step": 12, "action": "assert", "detail": "write completion order matches enqueue order; stream a remains usable; mux socket remains open"}
+  ],
+  "expected_trace_invariants": {
+    "max_cancel_ms": 100,
+    "writer_fifo": true,
+    "terminal_once_per_stream": true,
+    "queue_limit_bytes": 1,
+    "queue_overshoot_bytes": "recorded, not preset; derive from largest single encoded frame times active producers after measurement"
+  },
+  "failure_signatures": [
+    {"suspected_risk": "R-BP-001", "signature": "source_cleanup for b occurs only after release_writer or never occurs"},
+    {"suspected_risk": "ordering-regression", "signature": "write_complete order differs from enqueue_write order"}
+  ]
+}

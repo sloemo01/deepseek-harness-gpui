@@ -1,0 +1,1083 @@
+{
+  "lane": "model-error-retry-matrix",
+  "fixtures": [
+    {
+      "id": "cfg-default-policy",
+      "kind": "config",
+      "input": {
+        "retryPolicy": null
+      },
+      "expected": {
+        "mode": "normal",
+        "maxRetries": 5,
+        "retryableCodes": [
+          "EMPTY_RESPONSE",
+          "RATE_LIMIT",
+          "SERVER",
+          "TIMEOUT",
+          "TRANSPORT"
+        ],
+        "initialDelayMs": 500,
+        "maxDelayMs": 10000,
+        "jitterRatio": 0.1,
+        "frozen": true
+      },
+      "oracle": "packages/llm/llm/tests/retry-policy.spec.ts:13-27"
+    },
+    {
+      "id": "cfg-always-mode",
+      "kind": "config",
+      "input": {
+        "retryPolicy": {
+          "mode": "always"
+        }
+      },
+      "expected": {
+        "mode": "always",
+        "initialDelayMs": 500,
+        "maxDelayMs": 10000,
+        "jitterRatio": 0.1,
+        "hasMaxRetries": false,
+        "hasRetryableCodes": false
+      },
+      "oracle": "packages/llm/llm/tests/retry-policy.spec.ts:55-78"
+    },
+    {
+      "id": "cfg-invalid-policy",
+      "kind": "config-matrix",
+      "input": [
+        {
+          "mode": "normal",
+          "maxRetries": -1
+        },
+        {
+          "mode": "normal",
+          "maxRetries": 1.5
+        },
+        {
+          "mode": "normal",
+          "retryableCodes": []
+        },
+        {
+          "mode": "normal",
+          "retryableCodes": [
+            "SERVER",
+            "SERVER"
+          ]
+        },
+        {
+          "mode": "normal",
+          "backoff": {
+            "initialDelayMs": 20,
+            "maxDelayMs": 10
+          }
+        },
+        {
+          "mode": "always",
+          "backoff": {
+            "jitterRatio": 1.1
+          }
+        }
+      ],
+      "expected": "each rejected with the field-named error in oracle test",
+      "oracle": "packages/llm/llm/tests/retry-policy.spec.ts:80-101"
+    },
+    {
+      "id": "cfg-executor-rejects-policy",
+      "kind": "config",
+      "input": {
+        "llmRetryExecutorConfig": {
+          "retryPolicy": {
+            "mode": "always"
+          }
+        }
+      },
+      "expected": {
+        "errorContains": "retryPolicy belongs under each provider"
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:1058-1066"
+    },
+    {
+      "id": "exec-retry-decision",
+      "kind": "loop-sequence",
+      "input": {
+        "policy": {
+          "mode": "normal",
+          "maxRetries": 2,
+          "retryableCodes": [
+            "SERVER",
+            "RATE_LIMIT"
+          ],
+          "backoff": {
+            "initialDelayMs": 500,
+            "maxDelayMs": 10000,
+            "jitterRatio": 0
+          }
+        },
+        "attempts": [
+          {
+            "thrownFailure": {
+              "message": "busy",
+              "code": "RATE_LIMIT",
+              "status": 429
+            }
+          },
+          {
+            "text": "done"
+          }
+        ]
+      },
+      "expected": {
+        "providerRequests": 2,
+        "stepStarts": 1,
+        "eventsInOrder": [
+          "assistant/attempt",
+          "llm/retry",
+          "llm/retry-started",
+          "assistant/message",
+          "step/end",
+          "turn/end"
+        ],
+        "retryEvent": {
+          "turn": 1,
+          "step": 1,
+          "provider": "mock",
+          "mode": "normal",
+          "retry": 1,
+          "maxRetries": 2,
+          "delayMs": 500,
+          "failure": {
+            "message": "busy",
+            "code": "RATE_LIMIT",
+            "status": 429
+          }
+        },
+        "finalAssistantText": "done"
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:207-255"
+    },
+    {
+      "id": "exec-budget-exhausted",
+      "kind": "loop-sequence",
+      "input": {
+        "policy": {
+          "mode": "normal",
+          "maxRetries": 2,
+          "retryableCodes": [
+            "SERVER"
+          ],
+          "backoff": {
+            "initialDelayMs": 500,
+            "maxDelayMs": 10000,
+            "jitterRatio": 0.1
+          }
+        },
+        "random": [
+          0,
+          1
+        ],
+        "attempts": [
+          {
+            "failureCode": "SERVER",
+            "message": "busy one"
+          },
+          {
+            "failureCode": "SERVER",
+            "message": "busy two"
+          },
+          {
+            "failureCode": "SERVER",
+            "message": "busy three"
+          }
+        ]
+      },
+      "expected": {
+        "providerRequests": 3,
+        "retryEvents": [
+          {
+            "retry": 1,
+            "delayMs": 450
+          },
+          {
+            "retry": 2,
+            "delayMs": 1100
+          }
+        ],
+        "terminalTurnEnd": {
+          "kind": "error",
+          "error": {
+            "code": "SERVER",
+            "message": "busy three"
+          }
+        }
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:341-374"
+    },
+    {
+      "id": "exec-always-unbounded",
+      "kind": "loop-sequence",
+      "input": {
+        "policy": {
+          "mode": "always",
+          "backoff": {
+            "initialDelayMs": 1,
+            "maxDelayMs": 4,
+            "jitterRatio": 0.1
+          }
+        },
+        "random": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "attempts": [
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "text": "eventually recovered"
+          }
+        ]
+      },
+      "expected": {
+        "providerRequests": 5,
+        "retryEvents": [
+          {
+            "retry": 1,
+            "delayMs": 1.1
+          },
+          {
+            "retry": 2,
+            "delayMs": 2.2
+          },
+          {
+            "retry": 3,
+            "delayMs": 4
+          },
+          {
+            "retry": 4,
+            "delayMs": 4
+          }
+        ],
+        "retryEventsHaveMaxRetries": false,
+        "finalAssistantText": "eventually recovered"
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:687-725"
+    },
+    {
+      "id": "exec-downstream-wins",
+      "kind": "composition",
+      "input": {
+        "policy": {
+          "mode": "always"
+        },
+        "downstream": "returns {kind: retry}",
+        "attempts": [
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "text": "specialized recovery won"
+          }
+        ]
+      },
+      "expected": {
+        "providerRequests": 2,
+        "llmRetryEvents": 0
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:760-778"
+    },
+    {
+      "id": "exec-downstream-throws-fallback",
+      "kind": "composition",
+      "input": {
+        "policy": {
+          "mode": "always",
+          "backoff": {
+            "initialDelayMs": 1,
+            "maxDelayMs": 1,
+            "jitterRatio": 0
+          }
+        },
+        "downstream": "throws synchronously or asynchronously",
+        "attempts": [
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "text": "always recovered"
+          }
+        ]
+      },
+      "expected": {
+        "providerRequests": 2,
+        "llmRetryEvents": 1,
+        "finalAssistantText": "always recovered"
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:780-807"
+    },
+    {
+      "id": "delay-retry-after-accepted",
+      "kind": "delay",
+      "input": {
+        "policy": {
+          "mode": "normal",
+          "backoff": {
+            "jitterRatio": 1
+          }
+        },
+        "failure": {
+          "code": "RATE_LIMIT",
+          "providerRetryAfterMs": 2000
+        }
+      },
+      "expected": {
+        "delayMs": 2000,
+        "retried": true
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:397-414"
+    },
+    {
+      "id": "delay-retry-after-overcap-normal",
+      "kind": "delay",
+      "input": {
+        "policy": {
+          "mode": "normal",
+          "maxDelayMs": 10000
+        },
+        "failure": {
+          "code": "RATE_LIMIT",
+          "providerRetryAfterMs": 10001
+        }
+      },
+      "expected": {
+        "retried": false,
+        "llmRetryEvents": 0,
+        "providerRequests": 1
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:415-426"
+    },
+    {
+      "id": "delay-retry-after-overcap-always",
+      "kind": "delay",
+      "input": {
+        "policy": {
+          "mode": "always",
+          "backoff": {
+            "initialDelayMs": 2,
+            "maxDelayMs": 4,
+            "jitterRatio": 0.5
+          }
+        },
+        "random": [
+          1
+        ],
+        "failure": {
+          "code": "AUTH",
+          "providerRetryAfterMs": 10
+        }
+      },
+      "expected": {
+        "retried": true,
+        "delayMs": 3
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:428-452"
+    },
+    {
+      "id": "partial-tool-failure-isolated",
+      "kind": "stream-recovery",
+      "input": {
+        "policy": "default",
+        "firstAttemptChunks": [
+          "block-start text",
+          "text-delta discarded partial output",
+          "block-end text",
+          "block-start tool-call danger",
+          "tool-call-delta {}",
+          "block-end tool-call danger"
+        ],
+        "firstFailure": {
+          "code": "TRANSPORT",
+          "message": "stream interrupted"
+        },
+        "secondAttemptText": "recovered"
+      },
+      "expected": {
+        "failedAttemptEvents": 1,
+        "failedExpandedChunkCount": 7,
+        "assistantMessages": 1,
+        "toolCallEvents": 0,
+        "toolExecutions": 0,
+        "retriedMessagesEqualFirstMessages": true,
+        "retriedContextOmits": [
+          "stream interrupted",
+          "discarded partial output"
+        ],
+        "finalAssistantText": "recovered"
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:292-339"
+    },
+    {
+      "id": "partial-wire-disconnect-retried",
+      "kind": "wire-recovery",
+      "input": {
+        "serverSequence": [
+          "stream_disconnect or partial_disconnect",
+          "success"
+        ],
+        "partialText": "discard me",
+        "policy": {
+          "mode": "normal",
+          "maxRetries": 2,
+          "backoff": {
+            "initialDelayMs": 10,
+            "maxDelayMs": 10,
+            "jitterRatio": 0
+          }
+        }
+      },
+      "expected": {
+        "serverRequests": 2,
+        "requestBodiesEqual": true,
+        "retryFailureCodes": [
+          "TRANSPORT"
+        ],
+        "assistantMessages": [
+          {
+            "turn": 1,
+            "step": 1
+          }
+        ],
+        "finalAssistantText": "recovered response"
+      },
+      "oracle": "packages/llm/llm-retry/tests/transport-recovery.spec.ts:131-166"
+    },
+    {
+      "id": "stream-empty-response-retried",
+      "kind": "wire-recovery",
+      "input": {
+        "serverSequence": [
+          "empty",
+          "success"
+        ]
+      },
+      "expected": {
+        "serverRequests": 2,
+        "retryFailureCodes": [
+          "EMPTY_RESPONSE"
+        ],
+        "turnEnd": "completed",
+        "finalAssistantText": "recovered from empty"
+      },
+      "oracle": "packages/llm/llm-retry/tests/transport-recovery.spec.ts:168-193"
+    },
+    {
+      "id": "stream-clean-eof-no-default-retry",
+      "kind": "wire-recovery",
+      "input": {
+        "serverSequence": [
+          "partial_eof",
+          "success"
+        ],
+        "partialText": "discarded clean eof"
+      },
+      "expected": {
+        "serverRequests": 1,
+        "retryEvents": 0,
+        "assistantMessages": 0,
+        "terminalTurnEnd": {
+          "kind": "error",
+          "error": {
+            "code": "STREAM_CLOSED",
+            "message": "DeepSeek Messages stream ended before message_stop"
+          }
+        }
+      },
+      "oracle": "packages/llm/llm-retry/tests/transport-recovery.spec.ts:195-218"
+    },
+    {
+      "id": "timeout-stalled-body-retried",
+      "kind": "wire-recovery",
+      "input": {
+        "serverSequence": [
+          "stall",
+          "success"
+        ],
+        "streamIdleTimeoutMs": 1000
+      },
+      "expected": {
+        "serverBehaviors": [
+          "stall",
+          "success"
+        ],
+        "retryFailureCodes": [
+          "TIMEOUT"
+        ],
+        "finalAssistantText": "recovered after timeout"
+      },
+      "oracle": "packages/llm/llm-retry/tests/transport-recovery.spec.ts:220-264"
+    },
+    {
+      "id": "timeout-ignored-abort-deadline",
+      "kind": "wire-recovery",
+      "input": {
+        "fetchBehavior": "first response body never settles even after abort",
+        "streamIdleTimeoutMs": 1000,
+        "serverSequence": [
+          "success"
+        ]
+      },
+      "expected": {
+        "fetchAttempts": 2,
+        "retryFailureCodes": [
+          "TIMEOUT"
+        ],
+        "finalAssistantText": "recovered from an ignored abort"
+      },
+      "oracle": "packages/llm/llm-retry/tests/transport-recovery.spec.ts:266-297"
+    },
+    {
+      "id": "cancel-during-backoff",
+      "kind": "cancellation",
+      "input": {
+        "policy": {
+          "mode": "always"
+        },
+        "attempts": [
+          {
+            "failureCode": "AUTH"
+          },
+          {
+            "text": "must not run"
+          }
+        ],
+        "cancelAfter": "first llm/retry event",
+        "cause": {
+          "kind": "user"
+        }
+      },
+      "expected": {
+        "providerRequests": 1,
+        "llmRetryStartedEvents": 0,
+        "turnEnd": "aborted",
+        "timersRemaining": 0
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:985-1006"
+    },
+    {
+      "id": "durable-persistence-roundtrip",
+      "kind": "persistence",
+      "input": {
+        "events": [
+          "turn/start",
+          "step/start",
+          "request/header",
+          "llm/retry",
+          "step/end",
+          "turn/end"
+        ],
+        "retryPayload": {
+          "retryId": "retry-jsonl-chain",
+          "turn": 1,
+          "step": 1,
+          "provider": "mock",
+          "mode": "always",
+          "policyKey": "[\"always\",500,10000,0.1]",
+          "retry": 1,
+          "delayMs": 750,
+          "failure": {
+            "message": "provider busy",
+            "code": "RATE_LIMIT",
+            "status": 429
+          }
+        }
+      },
+      "expected": {
+        "jsonlRoundTripsEventLosslessly": true,
+        "deriveMessages": []
+      },
+      "oracle": "packages/llm/llm-retry/tests/persistence.spec.ts:27-69"
+    },
+    {
+      "id": "classify-deepseek-status-matrix",
+      "kind": "classification-matrix",
+      "input": [
+        {
+          "status": 401,
+          "expected": "AUTH"
+        },
+        {
+          "status": 403,
+          "expected": "AUTH"
+        },
+        {
+          "status": 402,
+          "expected": "QUOTA"
+        },
+        {
+          "status": 429,
+          "expected": "RATE_LIMIT"
+        },
+        {
+          "status": 400,
+          "expected": "INVALID_REQUEST"
+        },
+        {
+          "status": 413,
+          "expected": "INVALID_REQUEST"
+        },
+        {
+          "status": 503,
+          "expected": "SERVER"
+        },
+        {
+          "status": 404,
+          "expected": "HTTP_404"
+        }
+      ],
+      "oracle": "packages/llm/llm-deepseek/tests/stream.spec.ts:132-141",
+      "expected": "each input maps to its expected code; unmatched 404 preserves HTTP_404"
+    },
+    {
+      "id": "classify-quota-vs-rate-limit",
+      "kind": "classification",
+      "input": [
+        {
+          "status": 429,
+          "error": {
+            "code": "insufficient_quota",
+            "message": "account credits exhausted"
+          },
+          "expected": "QUOTA"
+        },
+        {
+          "status": 429,
+          "error": {
+            "message": "request rate limit exceeded"
+          },
+          "expected": "RATE_LIMIT"
+        }
+      ],
+      "oracle": "packages/llm/llm-deepseek/tests/runtime.spec.ts:1538-1542",
+      "expected": "quota wording takes precedence over rate-limit status/wording; ordinary rate-limit maps RATE_LIMIT"
+    },
+    {
+      "id": "classify-retry-after-valid",
+      "kind": "classification",
+      "input": {
+        "status": 429,
+        "body": {
+          "error": {
+            "message": "slow down"
+          }
+        },
+        "headers": {
+          "retry-after": "2",
+          "x-request-id": "req-429"
+        }
+      },
+      "expected": {
+        "failure": {
+          "message": "slow down",
+          "code": "RATE_LIMIT",
+          "status": 429,
+          "providerRetryAfterMs": 2000,
+          "requestId": "req-429"
+        }
+      },
+      "oracle": "packages/llm/llm-deepseek/tests/runtime.spec.ts:1456-1475"
+    },
+    {
+      "id": "classify-retry-after-invalid",
+      "kind": "classification-matrix",
+      "input": {
+        "status": 429,
+        "retryAfterValues": [
+          "0",
+          "9 repeated 400 times",
+          "not-a-date",
+          "past HTTP date"
+        ]
+      },
+      "expected": "providerRetryAfterMs omitted while RATE_LIMIT/status retained",
+      "oracle": "packages/llm/llm-deepseek/tests/runtime.spec.ts:1507-1528"
+    },
+    {
+      "id": "fallback-none-terminal",
+      "kind": "routing",
+      "input": {
+        "failure": {
+          "code": "AUTH"
+        },
+        "policy": "default"
+      },
+      "expected": {
+        "sameProviderOnly": true,
+        "automaticAlternateProviderRequests": 0,
+        "terminalTurnEnd": {
+          "kind": "error",
+          "error": {
+            "code": "AUTH"
+          }
+        }
+      },
+      "oracle": "packages/core/agent/src/runtime-types.ts:148-150; packages/core/agent-loop/src/agent.ts:620-646"
+    },
+    {
+      "id": "finish-max-tokens-no-retry",
+      "kind": "finish",
+      "input": {
+        "finish": "max-tokens",
+        "partialAssistantOutput": "preserved prefix"
+      },
+      "expected": {
+        "requestErrorDispatched": false,
+        "retryEvents": 0,
+        "assistantMessageCommitted": true,
+        "turnEnd": "max-tokens",
+        "ui": "amber output-token-limit row"
+      },
+      "oracle": "packages/core/agent-loop/src/agent.ts:556-577; packages/client/ui-chat/src/client/chat/MessageItem.tsx:149-161"
+    },
+    {
+      "id": "norm-thrown-adapter-error",
+      "kind": "normalization",
+      "input": {
+        "adapterBehavior": "throws Error(\"socket exploded\") before yielding"
+      },
+      "expected": {
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "socket exploded",
+            "code": "UNKNOWN"
+          }
+        },
+        "consumerThrow": false
+      },
+      "oracle": "packages/llm/llm/src/index.ts:1045-1077,1169-1177"
+    },
+    {
+      "id": "norm-inband-finish-error",
+      "kind": "normalization",
+      "input": {
+        "finish": {
+          "kind": "error",
+          "failure": {
+            "message": "provider failed",
+            "code": "SERVER"
+          }
+        }
+      },
+      "expected": {
+        "failurePreserved": {
+          "message": "provider failed",
+          "code": "SERVER"
+        },
+        "thrownAsLlmErrorWhenNotRetried": true
+      },
+      "oracle": "packages/core/agent-loop/src/agent.ts:531-554"
+    },
+    {
+      "id": "exec-waterfall-terminal",
+      "kind": "loop-sequence",
+      "input": {
+        "failure": {
+          "code": "AUTH",
+          "message": "bad key"
+        },
+        "policy": "default"
+      },
+      "expected": {
+        "assistantAttemptEvents": 1,
+        "requestErrorDispatched": true,
+        "retryEvents": 0,
+        "terminalTurnEnd": {
+          "kind": "error",
+          "error": {
+            "code": "AUTH",
+            "message": "bad key"
+          }
+        }
+      },
+      "oracle": "packages/core/agent-loop/src/agent.ts:531-554"
+    },
+    {
+      "id": "exec-provider-budgets-fresh",
+      "kind": "routing",
+      "input": {
+        "step1": {
+          "provider": "anthropic",
+          "failure": "RATE_LIMIT",
+          "retry": true
+        },
+        "step2": {
+          "provider": "openai",
+          "failure": "RATE_LIMIT",
+          "retry": true
+        }
+      },
+      "expected": {
+        "retryCountersAreIndependent": true,
+        "providerKeys": [
+          "anthropic",
+          "openai"
+        ]
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:557-607"
+    },
+    {
+      "id": "delay-exponential-jitter",
+      "kind": "delay",
+      "input": {
+        "policy": {
+          "initialDelayMs": 500,
+          "maxDelayMs": 10000,
+          "jitterRatio": 0.1
+        },
+        "random": [
+          0,
+          1
+        ],
+        "retries": [
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "delaysMs": [
+          450,
+          1100
+        ]
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:341-374"
+    },
+    {
+      "id": "delay-zero-jitter",
+      "kind": "delay",
+      "input": {
+        "policy": {
+          "initialDelayMs": 1,
+          "maxDelayMs": 1,
+          "jitterRatio": 1
+        },
+        "random": [
+          0
+        ],
+        "retry": 1
+      },
+      "expected": {
+        "delayMs": 0
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:376-395"
+    },
+    {
+      "id": "durable-retry-event-order",
+      "kind": "event-order",
+      "input": {
+        "retryPayload": "valid llm/retry payload",
+        "cancellableDelayCompletes": true
+      },
+      "expected": {
+        "order": [
+          "llm/retry",
+          "llm/retry-started",
+          "provider request"
+        ],
+        "sameStep": true,
+        "stepStarts": 1
+      },
+      "oracle": "packages/llm/llm-retry/src/index.ts:159-188"
+    },
+    {
+      "id": "classify-pi-text-matrix",
+      "kind": "classification-matrix",
+      "input": [
+        {
+          "message": "401 unauthorized",
+          "expected": "AUTH"
+        },
+        {
+          "message": "429 rate limit",
+          "expected": "RATE_LIMIT"
+        },
+        {
+          "message": "500 backend",
+          "expected": "SERVER"
+        },
+        {
+          "message": "request timed out",
+          "expected": "TIMEOUT"
+        },
+        {
+          "message": "Premature close",
+          "expected": "TRANSPORT"
+        },
+        {
+          "message": "mystery",
+          "expected": "PI_AI_ERROR"
+        }
+      ],
+      "expected": "each message maps to its paired code",
+      "oracle": "packages/llm/llm-pi-ai/src/stream.ts:49-76"
+    },
+    {
+      "id": "stream-pi-missing-terminal",
+      "kind": "stream-recovery",
+      "input": {
+        "events": [
+          "messageStart",
+          "textDelta",
+          "stream EOF without done/error"
+        ]
+      },
+      "expected": {
+        "throws": {
+          "message": "pi-ai event stream ended without done/error",
+          "code": "STREAM_CLOSED"
+        }
+      },
+      "oracle": "packages/llm/llm-pi-ai/src/stream.ts:225-253"
+    },
+    {
+      "id": "cancel-during-stream-partial-visible",
+      "kind": "cancellation",
+      "input": {
+        "streamBeforeCancel": "visible text plus incomplete unsafe tool JSON",
+        "cancelCause": {
+          "kind": "user"
+        }
+      },
+      "expected": {
+        "assistantMessageCommitted": true,
+        "interrupted": true,
+        "visiblePartialTextRetained": true,
+        "toolCallsCommitted": 0,
+        "turnEnd": "aborted"
+      },
+      "oracle": "packages/core/agent-loop/src/agent.ts:489-530"
+    },
+    {
+      "id": "cancel-plugin-dispose-backoff",
+      "kind": "lifecycle",
+      "input": {
+        "policy": "default",
+        "firstFailure": "SERVER",
+        "disposeDuringBackoff": true
+      },
+      "expected": {
+        "providerRequests": 1,
+        "stepStarts": 1,
+        "retryStartedEvents": 0,
+        "listenerRemoved": true
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:809-884"
+    },
+    {
+      "id": "init-registration-races",
+      "kind": "lifecycle",
+      "input": {
+        "registrationOutcomes": [
+          "listener throws",
+          "projection register throws",
+          "listener not active before first failure"
+        ]
+      },
+      "expected": {
+        "activationFailurePropagates": true,
+        "noRetryWhenInactive": true
+      },
+      "oracle": "packages/llm/llm-retry/tests/initialization.spec.ts:22-83"
+    },
+    {
+      "id": "fallback-explicit-selection-next-step",
+      "kind": "routing",
+      "input": {
+        "step1": {
+          "provider": "first",
+          "failure": "AUTH"
+        },
+        "userSelectsBeforeStep2": "replacement adapter/provider route"
+      },
+      "expected": {
+        "step1DoesNotFailover": true,
+        "explicitSelectionAppliesToLaterStep": true,
+        "retryBudgetFreshForNewProviderPolicyKey": true
+      },
+      "oracle": "packages/llm/llm-retry/tests/retry.spec.ts:493-685"
+    },
+    {
+      "id": "ui-retry-row-states",
+      "kind": "ui-projection",
+      "input": {
+        "events": [
+          "llm/retry",
+          "llm/retry-started",
+          "step closes before another scheduled retry completes"
+        ]
+      },
+      "expected": {
+        "node": "model-retry",
+        "states": [
+          "scheduled",
+          "started",
+          "cancelled"
+        ],
+        "correlationKey": "retryId"
+      },
+      "oracle": "packages/client/ui-chat/src/client/conversation-nodes/retry.ts:16-88"
+    },
+    {
+      "id": "ui-terminal-error-copy",
+      "kind": "ui-projection",
+      "input": [
+        {
+          "code": "AUTH",
+          "expectedKey": "message.failure.auth"
+        },
+        {
+          "code": "QUOTA",
+          "expectedKey": "message.failure.quota"
+        },
+        {
+          "code": "ACCOUNT_SIGN_IN_REQUIRED",
+          "expectedKey": "message.failure.accountSignInRequired"
+        },
+        {
+          "code": "ACCOUNT_SIGNED_OUT",
+          "expectedKey": "message.failure.accountSignedOut"
+        },
+        {
+          "code": "INTERRUPTED",
+          "expectedKey": "message.failure.interrupted"
+        }
+      ],
+      "expected": "special copy for listed codes; other codes show provider message plus code chip",
+      "oracle": "packages/client/ui-chat/src/client/chat/MessageItem.tsx:52-61,132-161"
+    },
+    {
+      "id": "ui-quota-notice",
+      "kind": "ui-projection",
+      "input": {
+        "live": true,
+        "retained": true,
+        "terminalFailureCode": "QUOTA"
+      },
+      "expected": {
+        "frameNotice": "Live quota failure",
+        "historicalReplayDoesNotRepublish": true
+      },
+      "oracle": "packages/client/ui-chat/src/client/apply.ts:105-131"
+    }
+  ]
+}

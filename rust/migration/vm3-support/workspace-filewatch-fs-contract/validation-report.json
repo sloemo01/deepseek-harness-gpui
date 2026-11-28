@@ -1,0 +1,1592 @@
+{
+  "schema_version": 1,
+  "lane": "workspace-filewatch-fs-contract",
+  "generated_utc": "2026-11-28T03:13:19.149679+00:00",
+  "method": "compile-free static evidence and surface scan; not a behavioral test",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/repos/deepseek-harness-gpui/rust",
+  "fixtures": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/workspace-filewatch-fs-contract/fixtures/workspace-filewatch-fs-contract.fixtures.json",
+  "evidence_checks": [
+    {
+      "fixture": "fs.error-taxonomy.errno-mapping",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/types.ts",
+      "lines": [
+        189,
+        210
+      ],
+      "quote": "FS_ERROR_CODES",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.error-taxonomy.errno-mapping",
+      "evidence_index": 1,
+      "path": "packages/fs/fs/src/errno.ts",
+      "lines": [
+        18,
+        32
+      ],
+      "quote": "case 'ENOENT'",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.identity.target-version-opacity",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/types.ts",
+      "lines": [
+        11,
+        45
+      ],
+      "quote": "MUST NOT parse",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.identity.target-version-opacity",
+      "evidence_index": 1,
+      "path": "packages/fs/fs/src/types.ts",
+      "lines": [
+        47,
+        55
+      ],
+      "quote": "absent observation",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.service.surface",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        104,
+        122
+      ],
+      "quote": "watch(target",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.service.surface",
+      "evidence_index": 1,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        149,
+        181
+      ],
+      "quote": "processPath",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.service.surface",
+      "evidence_index": 2,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        198,
+        269
+      ],
+      "quote": "streamText",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.service.surface",
+      "evidence_index": 3,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        283,
+        378
+      ],
+      "quote": "moveFile",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.symlink-alias-stable-key",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        63,
+        72
+      ],
+      "quote": "share one targetKey",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.symlink-alias-stable-key",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        851,
+        873
+      ],
+      "quote": "write the real target",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.absent-ancestor-stable-key",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        179,
+        228
+      ],
+      "quote": "nearest existing ancestor",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.absent-ancestor-stable-key",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        79,
+        93
+      ],
+      "quote": "keeps the key stable across create",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.absent-ancestor-stable-key",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        95,
+        97
+      ],
+      "quote": "rejects a blank path",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.physical-parent-traversal",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        163,
+        169
+      ],
+      "quote": "physicalSpelling",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.resolve.physical-parent-traversal",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        130,
+        141
+      ],
+      "quote": "resolves parent traversal after a symlink",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.probe.enotdir-is-absent",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        32,
+        40
+      ],
+      "quote": "ENOTDIR",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.probe.enotdir-is-absent",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        243,
+        255
+      ],
+      "quote": "the target is absent",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.probe.enotdir-is-absent",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        143,
+        151
+      ],
+      "quote": "structured FsError",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.probe.enotdir-is-absent",
+      "evidence_index": 3,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        193,
+        196
+      ],
+      "quote": "not a raw throw",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.lstat.final-symlink-visible",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/types.ts",
+      "lines": [
+        85,
+        98
+      ],
+      "quote": "without following the final path component",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.lstat.final-symlink-visible",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        199,
+        211
+      ],
+      "quote": "reports symlinks without following them",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.lstat.final-symlink-visible",
+      "evidence_index": 2,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        200,
+        214
+      ],
+      "quote": "lstat",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.list.stable-direct-children",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/types.ts",
+      "lines": [
+        100,
+        115
+      ],
+      "quote": "must not read file contents",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.list.stable-direct-children",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        297,
+        344
+      ],
+      "quote": "stable name order",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.list.stable-direct-children",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        237,
+        255
+      ],
+      "quote": "stable order without reading content",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.text-binary-utf8",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        389,
+        404
+      ],
+      "quote": "BINARY_SAMPLE_BYTES",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.text-binary-utf8",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        340,
+        357
+      ],
+      "quote": "rejects binary and invalid UTF-8",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.stream-cross-chunk",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        488,
+        523
+      ],
+      "quote": "never holds the whole file in memory",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.stream-cross-chunk",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        682,
+        696
+      ],
+      "quote": "mid-stream abort",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.bytes-cap-and-window",
+      "evidence_index": 0,
+      "path": "packages/fs/fs/src/index.ts",
+      "lines": [
+        236,
+        260
+      ],
+      "quote": "never buffers the whole file",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.bytes-cap-and-window",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        417,
+        448
+      ],
+      "quote": "content exceeds",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.read.bytes-cap-and-window",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        450,
+        486
+      ],
+      "quote": "at most `length` long",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.page-cap-not-file-cap",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        99,
+        117
+      ],
+      "quote": "file itself has no size cap",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.page-cap-not-file-cap",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/read.spec.ts",
+      "lines": [
+        186,
+        213
+      ],
+      "quote": "caps the page, not the file",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.page-cap-not-file-cap",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/read.spec.ts",
+      "lines": [
+        222,
+        236
+      ],
+      "quote": "detection is per page",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.readbytes.full-and-window-caps",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        288,
+        320
+      ],
+      "quote": "complete-file cap applies",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.readbytes.full-and-window-caps",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+      "lines": [
+        48,
+        48
+      ],
+      "quote": "huge.bin",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.readbytes.full-and-window-caps",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+      "lines": [
+        89,
+        89
+      ],
+      "quote": "round-trip as bytes",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.readbytes.full-and-window-caps",
+      "evidence_index": 3,
+      "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+      "lines": [
+        112,
+        121
+      ],
+      "quote": "rather than shortening",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.atomic-staging",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        588,
+        604
+      ],
+      "quote": "private, synced staging file",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.atomic-staging",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        635,
+        669
+      ],
+      "quote": "chmod(stagingDir, 0o700)",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.atomic-staging",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        725,
+        747
+      ],
+      "quote": "owner-only temp file",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.atomic-staging",
+      "evidence_index": 3,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        765,
+        784
+      ],
+      "quote": "secure replacement",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.guarded-create-race",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        652,
+        657
+      ],
+      "quote": "linkFile(tempPath, absolutePath)",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.guarded-create-race",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        468,
+        511
+      ],
+      "quote": "preserves a competitor",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.guarded-create-race",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+      "lines": [
+        866,
+        886
+      ],
+      "quote": "guarded publication finds a competitor",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.version-serialization",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/index.ts",
+      "lines": [
+        108,
+        146
+      ],
+      "quote": "Per-targetKey tail promise",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.version-serialization",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        688,
+        701
+      ],
+      "quote": "two concurrent guarded writes",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.version-serialization",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        800,
+        848
+      ],
+      "quote": "concurrent write vs edit",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.diff-basis-bounds",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/index.ts",
+      "lines": [
+        217,
+        248
+      ],
+      "quote": "diffBasisMaxBytes",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.diff-basis-bounds",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        582,
+        660
+      ],
+      "quote": "AT the whole-file bound",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.write.diff-basis-bounds",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        641,
+        649
+      ],
+      "quote": "UTF-8 byte length",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.edit.crlf-and-literal-semantics",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/fsio.ts",
+      "lines": [
+        709,
+        739
+      ],
+      "quote": "Line ending style",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.edit.crlf-and-literal-semantics",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/src/index.ts",
+      "lines": [
+        257,
+        284
+      ],
+      "quote": "Stale guard before literal matching",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.edit.crlf-and-literal-semantics",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        713,
+        731
+      ],
+      "quote": "keeps the original CRLF endings",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.edit.crlf-and-literal-semantics",
+      "evidence_index": 3,
+      "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+      "lines": [
+        771,
+        787
+      ],
+      "quote": "ambiguous matches",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.observation.policy",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-observation-policy/src/index.ts",
+      "lines": [
+        61,
+        97
+      ],
+      "quote": "Decide the write intent",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.observation.policy",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-observation-policy/tests/policy.spec.ts",
+      "lines": [
+        116,
+        177
+      ],
+      "quote": "multi-owner isolation",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "fs.observation.policy",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-observation-policy/tests/policy.spec.ts",
+      "lines": [
+        179,
+        217
+      ],
+      "quote": "first-wins",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "watch.local.file-and-directory",
+      "evidence_index": 0,
+      "path": "packages/fs/fs-local/src/index.ts",
+      "lines": [
+        75,
+        97
+      ],
+      "quote": "ignoreInitial: true, depth: 0",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "watch.local.file-and-directory",
+      "evidence_index": 1,
+      "path": "packages/fs/fs-local/tests/watch.spec.ts",
+      "lines": [
+        39,
+        87
+      ],
+      "quote": "watches a directory itself",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "watch.local.file-and-directory",
+      "evidence_index": 2,
+      "path": "packages/fs/fs-local/tests/watch.spec.ts",
+      "lines": [
+        89,
+        145
+      ],
+      "quote": "initialization is cancelled",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.host-frames",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/changes.ts",
+      "lines": [
+        39,
+        109
+      ],
+      "quote": "yield { kind: 'ready' }",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.host-frames",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/changes.spec.ts",
+      "lines": [
+        110,
+        179
+      ],
+      "quote": "queued during root resolution",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.host-frames",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/changes.spec.ts",
+      "lines": [
+        230,
+        263
+      ],
+      "quote": "stats each queued invalidation",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.host-frames",
+      "evidence_index": 3,
+      "path": "packages/api/workspace-files/tests/changes.spec.ts",
+      "lines": [
+        405,
+        430
+      ],
+      "quote": "outside file",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.errors-and-unsupported",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/changes.ts",
+      "lines": [
+        78,
+        89
+      ],
+      "quote": "watch-unsupported",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.errors-and-unsupported",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/changes.spec.ts",
+      "lines": [
+        293,
+        341
+      ],
+      "quote": "unsupported watching",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.errors-and-unsupported",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+      "lines": [
+        124,
+        130
+      ],
+      "quote": "watch-unsupported",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.errors-and-unsupported",
+      "evidence_index": 3,
+      "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+      "lines": [
+        264,
+        281
+      ],
+      "quote": "lists after watch-unsupported",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.client-feed-sharing",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/client/change-feed.ts",
+      "lines": [
+        1,
+        11
+      ],
+      "quote": "One Host `changes` subscription",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.client-feed-sharing",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/src/client/change-feed.ts",
+      "lines": [
+        153,
+        183
+      ],
+      "quote": "case 'ready'",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.client-feed-sharing",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/src/client/change-feed.ts",
+      "lines": [
+        219,
+        267
+      ],
+      "quote": "first follower starts",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.changes.client-feed-sharing",
+      "evidence_index": 3,
+      "path": "packages/api/workspace-files/src/client/change-feed.ts",
+      "lines": [
+        224,
+        228
+      ],
+      "quote": "a successor waits for its predecessor",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.list.containment-and-links",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        335,
+        368
+      ],
+      "quote": "final link",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.list.containment-and-links",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/list.spec.ts",
+      "lines": [
+        27,
+        80
+      ],
+      "quote": "symlink child",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.list.containment-and-links",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/list.spec.ts",
+      "lines": [
+        82,
+        140
+      ],
+      "quote": "outside-workspace",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.lstat-file-gate",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/index.ts",
+      "lines": [
+        496,
+        519
+      ],
+      "quote": "entry.type !== 'file'",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.lstat-file-gate",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/tests/read.spec.ts",
+      "lines": [
+        139,
+        166
+      ],
+      "quote": "rejects a symlink even",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.read.lstat-file-gate",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/stat.spec.ts",
+      "lines": [
+        65,
+        72
+      ],
+      "quote": "refuses symlinks",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ignore-and-exclusions",
+      "evidence_index": 0,
+      "path": "packages/api/workspace-files/src/search.ts",
+      "lines": [
+        35,
+        53
+      ],
+      "quote": "VCS metadata never contributes",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ignore-and-exclusions",
+      "evidence_index": 1,
+      "path": "packages/api/workspace-files/src/search.ts",
+      "lines": [
+        77,
+        100
+      ],
+      "quote": "--files",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ignore-and-exclusions",
+      "evidence_index": 2,
+      "path": "packages/api/workspace-files/tests/search.spec.ts",
+      "lines": [
+        92,
+        144
+      ],
+      "quote": "ignore files",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ignore-and-exclusions",
+      "evidence_index": 3,
+      "path": "packages/api/workspace-files/tests/search-rg.spec.ts",
+      "lines": [
+        72,
+        146
+      ],
+      "quote": "does not return empty directories",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ui-default-preferences",
+      "evidence_index": 0,
+      "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+      "lines": [
+        42,
+        65
+      ],
+      "quote": "DEFAULT_EXCLUDED_PATHS",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ui-default-preferences",
+      "evidence_index": 1,
+      "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+      "lines": [
+        69,
+        97
+      ],
+      "quote": "normalizeRulePath",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "workspace.search.ui-default-preferences",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+      "lines": [
+        159,
+        185
+      ],
+      "quote": "Read preferences back",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.node.lifecycle-refresh",
+      "evidence_index": 0,
+      "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+      "lines": [
+        27,
+        35
+      ],
+      "quote": "readiness triggers the initial listing",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.node.lifecycle-refresh",
+      "evidence_index": 1,
+      "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+      "lines": [
+        88,
+        116
+      ],
+      "quote": "refreshTree",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.node.lifecycle-refresh",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+      "lines": [
+        118,
+        155
+      ],
+      "quote": "readAgain",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.node.lifecycle-refresh",
+      "evidence_index": 3,
+      "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+      "lines": [
+        160,
+        219
+      ],
+      "quote": "coalesces notifications",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.node.lifecycle-refresh",
+      "evidence_index": 4,
+      "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+      "lines": [
+        93,
+        117
+      ],
+      "quote": "collapsing a directory aborts its subtree",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.store.refresh-retention",
+      "evidence_index": 0,
+      "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+      "lines": [
+        73,
+        85
+      ],
+      "quote": "keeps its last listing",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.store.refresh-retention",
+      "evidence_index": 1,
+      "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+      "lines": [
+        325,
+        380
+      ],
+      "quote": "directories.has(entry.name)",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.store.refresh-retention",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+      "lines": [
+        381,
+        394
+      ],
+      "quote": "collapsed level keeps",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.hidden-filtering",
+      "evidence_index": 0,
+      "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+      "lines": [
+        1,
+        15
+      ],
+      "quote": "hidden entries are left out",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.hidden-filtering",
+      "evidence_index": 1,
+      "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+      "lines": [
+        60,
+        87
+      ],
+      "quote": "hiddenPrefixes",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.hidden-filtering",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+      "lines": [
+        222,
+        233
+      ],
+      "quote": "isHiddenEntry",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.hidden-filtering",
+      "evidence_index": 3,
+      "path": "packages/api/workspace-files/tests/list.spec.ts",
+      "lines": [
+        28,
+        40
+      ],
+      "quote": ".hidden",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.path-keys-and-reveal",
+      "evidence_index": 0,
+      "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+      "lines": [
+        169,
+        180
+      ],
+      "quote": "childPath",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.path-keys-and-reveal",
+      "evidence_index": 1,
+      "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+      "lines": [
+        40,
+        58
+      ],
+      "quote": "treeRootOf",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    },
+    {
+      "fixture": "tree.path-keys-and-reveal",
+      "evidence_index": 2,
+      "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+      "lines": [
+        192,
+        247
+      ],
+      "quote": "Windows root",
+      "status": "pass",
+      "detail": "quote found in cited lines"
+    }
+  ],
+  "surface_checks": [
+    {
+      "check_id": "rust.fs.error-taxonomy.complete",
+      "status": "fail",
+      "crate_glob": "crates/fs/fs/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs/src/lib.rs",
+        "crates/fs/fs/src/operations.rs",
+        "crates/fs/fs/src/units/mod.rs",
+        "crates/fs/fs/src/units/u113a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "FS_ABORTED"
+        ],
+        [
+          "FS_PATCH_MISMATCH"
+        ],
+        [
+          "FS_SAME_TARGET"
+        ],
+        [
+          "FS_ALREADY_EXISTS"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": "Canonical wire strings should survive even if Rust enum variants differ."
+    },
+    {
+      "check_id": "rust.fs.core-trait.capabilities",
+      "status": "fail",
+      "crate_glob": "crates/fs/fs/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs/src/lib.rs",
+        "crates/fs/fs/src/operations.rs",
+        "crates/fs/fs/src/units/mod.rs",
+        "crates/fs/fs/src/units/u113a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "watch"
+        ],
+        [
+          "process_path",
+          "processPath"
+        ],
+        [
+          "file_url",
+          "fileUrl"
+        ],
+        [
+          "contains"
+        ],
+        [
+          "stream_text",
+          "streamText"
+        ],
+        [
+          "read_byte_range",
+          "readByteRange"
+        ],
+        [
+          "patch_text",
+          "patchText"
+        ],
+        [
+          "delete_file",
+          "deleteFile"
+        ],
+        [
+          "move_file",
+          "moveFile"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": "Read/write/edit alone is not the oracle capability seam."
+    },
+    {
+      "check_id": "rust.fs-local.resolution-canonicalization.present",
+      "status": "pass",
+      "crate_glob": "crates/fs/fs-local/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs-local/src/lib.rs",
+        "crates/fs/fs-local/src/local.rs",
+        "crates/fs/fs-local/src/units/mod.rs",
+        "crates/fs/fs-local/src/units/u112a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [],
+      "placeholder_files": [],
+      "note": "Only a minimal positive signal for symlink/realpath identity."
+    },
+    {
+      "check_id": "rust.fs-local.atomic-write.present",
+      "status": "pass",
+      "crate_glob": "crates/fs/fs-local/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs-local/src/lib.rs",
+        "crates/fs/fs-local/src/local.rs",
+        "crates/fs/fs-local/src/units/mod.rs",
+        "crates/fs/fs-local/src/units/u112a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [],
+      "placeholder_files": [],
+      "note": "Does not prove atomicity; it only detects staging/no-clobber machinery."
+    },
+    {
+      "check_id": "rust.fs-local.concurrency.per-target",
+      "status": "fail",
+      "crate_glob": "crates/fs/fs-local/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs-local/src/lib.rs",
+        "crates/fs/fs-local/src/local.rs",
+        "crates/fs/fs-local/src/units/mod.rs",
+        "crates/fs/fs-local/src/units/u112a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "HashMap",
+          "BTreeMap",
+          "DashMap",
+          "locks"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": "A single Mutex<()> cannot express the oracle's per-target-key serialization."
+    },
+    {
+      "check_id": "rust.fs-local.watch-and-large-reads",
+      "status": "fail",
+      "crate_glob": "crates/fs/fs-local/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs-local/src/lib.rs",
+        "crates/fs/fs-local/src/local.rs",
+        "crates/fs/fs-local/src/units/mod.rs",
+        "crates/fs/fs-local/src/units/u112a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "watch"
+        ],
+        [
+          "stream_text",
+          "streamText"
+        ],
+        [
+          "read_byte_range",
+          "readByteRange"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": ""
+    },
+    {
+      "check_id": "rust.fs-observation-policy.implemented",
+      "status": "fail",
+      "crate_glob": "crates/fs/fs-observation-policy/src/**/*.rs",
+      "files_scanned": [
+        "crates/fs/fs-observation-policy/src/lib.rs",
+        "crates/fs/fs-observation-policy/src/units/mod.rs",
+        "crates/fs/fs-observation-policy/src/units/u112a/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "write_intent",
+          "write-intent"
+        ],
+        [
+          "edit_intent",
+          "edit-intent"
+        ],
+        [
+          "delete_intent",
+          "delete-intent"
+        ],
+        [
+          "observed"
+        ]
+      ],
+      "placeholder_files": [
+        "crates/fs/fs-observation-policy/src/units/u112a/mod.rs"
+      ],
+      "note": ""
+    },
+    {
+      "check_id": "rust.workspace-files.implemented",
+      "status": "fail",
+      "crate_glob": "crates/api/workspace-files/src/**/*.rs",
+      "files_scanned": [
+        "crates/api/workspace-files/src/lib.rs",
+        "crates/api/workspace-files/src/units/mod.rs",
+        "crates/api/workspace-files/src/units/u008b/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "WorkspaceFiles",
+          "workspace_files"
+        ],
+        [
+          "changes"
+        ],
+        [
+          "list"
+        ],
+        [
+          "search"
+        ],
+        [
+          "read_bytes",
+          "readBytes"
+        ]
+      ],
+      "placeholder_files": [
+        "crates/api/workspace-files/src/units/u008b/mod.rs"
+      ],
+      "note": ""
+    },
+    {
+      "check_id": "rust.workspace-files.watch-feed-semantics",
+      "status": "fail",
+      "crate_glob": "crates/api/workspace-files/src/**/*.rs",
+      "files_scanned": [
+        "crates/api/workspace-files/src/lib.rs",
+        "crates/api/workspace-files/src/units/mod.rs",
+        "crates/api/workspace-files/src/units/u008b/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "ready"
+        ],
+        [
+          "outside-workspace",
+          "outside_workspace"
+        ],
+        [
+          "watch-unsupported",
+          "watch_unsupported"
+        ],
+        [
+          "fs/observed",
+          "observed"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": ""
+    },
+    {
+      "check_id": "rust.workspace-files.search-ignore-semantics",
+      "status": "fail",
+      "crate_glob": "crates/api/workspace-files/src/**/*.rs",
+      "files_scanned": [
+        "crates/api/workspace-files/src/lib.rs",
+        "crates/api/workspace-files/src/units/mod.rs",
+        "crates/api/workspace-files/src/units/u008b/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "--no-config"
+        ],
+        [
+          "--files"
+        ],
+        [
+          "--no-ignore"
+        ],
+        [
+          "--hidden"
+        ],
+        [
+          ".git"
+        ]
+      ],
+      "placeholder_files": [],
+      "note": ""
+    },
+    {
+      "check_id": "rust.ui-sidebar-files.directory-node.implemented",
+      "status": "fail",
+      "crate_glob": "crates/client/ui-sidebar-files/src/**/*.rs",
+      "files_scanned": [
+        "crates/client/ui-sidebar-files/src/lib.rs",
+        "crates/client/ui-sidebar-files/src/units/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162b/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162c/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "DirectoryNode",
+          "directory_node"
+        ],
+        [
+          "ready"
+        ],
+        [
+          "change"
+        ],
+        [
+          "dirty"
+        ],
+        [
+          "refresh_tree",
+          "refreshTree"
+        ]
+      ],
+      "placeholder_files": [
+        "crates/client/ui-sidebar-files/src/units/u162b/mod.rs"
+      ],
+      "note": ""
+    },
+    {
+      "check_id": "rust.ui-sidebar-files.search-preferences.implemented",
+      "status": "fail",
+      "crate_glob": "crates/client/ui-sidebar-files/src/**/*.rs",
+      "files_scanned": [
+        "crates/client/ui-sidebar-files/src/lib.rs",
+        "crates/client/ui-sidebar-files/src/units/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162b/mod.rs",
+        "crates/client/ui-sidebar-files/src/units/u162c/mod.rs"
+      ],
+      "missing_all_tokens": [],
+      "missing_any_token_groups": [
+        [
+          "node_modules"
+        ],
+        [
+          "respect_gitignore",
+          "respectGitignore"
+        ],
+        [
+          "show_hidden",
+          "showHidden"
+        ]
+      ],
+      "placeholder_files": [
+        "crates/client/ui-sidebar-files/src/units/u162c/mod.rs"
+      ],
+      "note": ""
+    }
+  ],
+  "summary": {
+    "evidence_total": 102,
+    "evidence_failed": 0,
+    "surface_total": 12,
+    "surface_failed": 10
+  }
+}

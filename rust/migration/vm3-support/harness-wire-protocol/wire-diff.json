@@ -1,0 +1,4479 @@
+{
+  "comparisons": {
+    "authentication/browser_cookie_attributes": {
+      "oracle_canonical": {
+        "conditional": [
+          "Secure"
+        ],
+        "required": [
+          "Max-Age",
+          "Path=/",
+          "Expires",
+          "HttpOnly",
+          "SameSite=Strict"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 193,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const attributes = `${name}=${value}; Max-Age=${String(maxAgeSeconds)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`",
+          "symbol": "sessionCookie"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/browser_cookie_payload_v1_fields": {
+      "oracle_canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 41,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "interface BrowserCookiePayload {",
+          "symbol": "BrowserCookiePayload"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/browser_cookie_payload_v2_fields": {
+      "oracle_canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt",
+        "id"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 48,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "interface ApiCookiePayload extends Omit<BrowserCookiePayload, 'version'> {",
+          "symbol": "ApiCookiePayload"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/browser_cookie_prefix": {
+      "oracle_canonical": "dsh-auth-",
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const COOKIE_PREFIX = 'dsh-auth-'",
+          "symbol": "COOKIE_PREFIX"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/browser_cookie_value_format": {
+      "oracle_canonical": {
+        "format": "v<version>.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "base64url-json-payload"
+      },
+      "oracle_evidence": [
+        {
+          "line": 203,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "return `v${payload.version}.${body}.${encodeBase64Url(signature(secret, body))}`",
+          "symbol": "encodeCookie"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/connect_interactions_values": {
+      "oracle_canonical": [
+        "answer",
+        "none"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 384,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "if (declarations.length > 1 || (interactions !== 'answer' && interactions !== 'none')) {",
+          "symbol": "authorizeConnect"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/launch_token_query_parameter": {
+      "oracle_canonical": "token",
+      "oracle_evidence": [
+        {
+          "line": 18,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const TOKEN_QUERY = 'token'",
+          "symbol": "TOKEN_QUERY"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/pairing_max_body_bytes": {
+      "oracle_canonical": 1024,
+      "oracle_evidence": [
+        {
+          "line": 12,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "const MAX_BODY_BYTES = 1024",
+          "symbol": "MAX_BODY_BYTES"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/pairing_operations": {
+      "oracle_canonical": [
+        "request",
+        "status",
+        "cancel"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 14,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "type Operation = 'request' | 'status' | 'cancel'",
+          "symbol": "Operation"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/pairing_ticket_input": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "id_format": "uuid",
+        "required_fields": [
+          "id",
+          "secret"
+        ],
+        "secret_format": "base64url-43"
+      },
+      "oracle_evidence": [
+        {
+          "line": 13,
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "snippet": "const ticketInput = z.object({ id: z.uuid(), secret: z.string().regex(/^[A-Za-z0-9_-]{43}$/u) }).strict()",
+          "symbol": "ticketInput"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/pairing_ticket_response_fields": {
+      "oracle_canonical": [
+        "id",
+        "code",
+        "authority",
+        "sourceIp",
+        "expiresInMs",
+        "secret",
+        "pollIntervalMs"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/remote-connection/src/pairing-types.ts",
+          "snippet": "export interface PairingTicket extends PendingPairingRequest, PairingCredential {",
+          "symbol": "PairingTicket"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/remote_cookie_attributes": {
+      "oracle_canonical": {
+        "conditional": [
+          "Secure"
+        ],
+        "required": [
+          "Max-Age",
+          "Path=/",
+          "Expires",
+          "HttpOnly",
+          "SameSite=Strict"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 169,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "const cookie = `${cookieName(authority)}=${signed}.${signature}; Max-Age=${String(this.lifetimeMs / 1000)}; Path=/; Expires=${new Date(expiresAt).toUTCString()}; HttpOnly; SameSite=Strict`",
+          "symbol": "createSessionCookie"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/remote_cookie_payload_fields": {
+      "oracle_canonical": [
+        "version",
+        "authority",
+        "issuedAt",
+        "expiresAt"
+      ],
+      "oracle_evidence": [
+        {
+          "line": 123,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "if (!record(value) || Object.keys(value).length !== 4 || value.version !== VERSION",
+          "symbol": "parsePayload"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/remote_cookie_prefix": {
+      "oracle_canonical": "dsh-remote-",
+      "oracle_evidence": [
+        {
+          "line": 106,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "return `dsh-remote-${encode(createHash('sha256').update(authority).digest())}`",
+          "symbol": "cookieName"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "authentication/remote_cookie_value_format": {
+      "oracle_canonical": {
+        "format": "v1.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "v1.<base64url-json-payload>"
+      },
+      "oracle_evidence": [
+        {
+          "line": 167,
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "snippet": "const signed = `v${VERSION}.${body}`",
+          "symbol": "createSessionCookie"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "connection_rpc_envelope/client-request": {
+      "oracle_canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "method",
+          "payload"
+        ],
+        "type": "client-request"
+      },
+      "oracle_evidence": [
+        {
+          "line": 80,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ClientRequest {",
+          "symbol": "ClientRequest"
+        }
+      ],
+      "rust_canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "method",
+          "payload"
+        ],
+        "type": "client-request"
+      },
+      "rust_evidence": [
+        {
+          "line": 104,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub struct ClientRequest {",
+          "symbol": "ClientRequest"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/client-request-schema": {
+      "oracle_canonical": {
+        "unknown_field_policy": "zod-default-strip-at-transport-schema",
+        "validator": "zod-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 35,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "export const clientRequestSchema = z.object({",
+          "symbol": "clientRequestSchema"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "connection_rpc_envelope/endpoint-path-rules": {
+      "oracle_canonical": {
+        "channel_prefix": true,
+        "post_only": true,
+        "segment_forbidden": [
+          "",
+          ".",
+          ".."
+        ],
+        "segment_pattern": "^[A-Za-z0-9_$.-]+$"
+      },
+      "oracle_evidence": [
+        {
+          "line": 294,
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "snippet": "function endpointFromPath(channel: string, pathname: string): string | undefined {",
+          "symbol": "endpointFromPath"
+        }
+      ],
+      "rust_canonical": {
+        "channel_prefix": true,
+        "post_only": true,
+        "segment_forbidden": [
+          "",
+          ".",
+          ".."
+        ],
+        "segment_pattern": "^[A-Za-z0-9_$.-]+$"
+      },
+      "rust_evidence": [
+        {
+          "line": 28,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub fn endpoint_from_path<'a>(channel: &str, pathname: &'a str) -> Option<&'a str> {",
+          "symbol": "endpoint_from_path"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/failure": {
+      "oracle_canonical": {
+        "fields": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ConnectionRpcFailure {",
+          "symbol": "ConnectionRpcFailure"
+        }
+      ],
+      "rust_canonical": {
+        "fields": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 200,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "pub struct RemoteFailure {",
+          "symbol": "RemoteFailure"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/remote-call-payload": {
+      "oracle_canonical": {
+        "args_type": "plain-object",
+        "endpoint_segments": [
+          "namespace",
+          "method"
+        ],
+        "payload_exact_fields": [
+          "args"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 1238,
+          "path": "packages/api/gateway/src/index.ts",
+          "snippet": "function remoteRequest(",
+          "symbol": "remoteRequest"
+        }
+      ],
+      "rust_canonical": {
+        "args_type": "plain-object",
+        "endpoint_segments": [
+          "namespace",
+          "method"
+        ],
+        "payload_exact_fields": [
+          "args"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 353,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub fn parse_remote_call(",
+          "symbol": "parse_remote_call"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/server-response": {
+      "oracle_canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "result"
+        ],
+        "type": "server-response"
+      },
+      "oracle_evidence": [
+        {
+          "line": 88,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "export interface ServerResponse {",
+          "symbol": "ServerResponse"
+        }
+      ],
+      "rust_canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "result"
+        ],
+        "type": "server-response"
+      },
+      "rust_evidence": [
+        {
+          "line": 272,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub struct ServerResponse {",
+          "symbol": "ServerResponse"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/server-response-schema": {
+      "oracle_canonical": {
+        "unknown_field_policy": "zod-default-strip-at-transport-schema",
+        "validator": "zod-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 43,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "export const serverResponseSchema = z.object({",
+          "symbol": "serverResponseSchema"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "connection_rpc_envelope/successful-result-attachments": {
+      "oracle_canonical": {
+        "binary_part_pattern": "bytes-<index>",
+        "codec": "bytes",
+        "metadata_item_fields": [
+          "path",
+          "codec",
+          "part"
+        ],
+        "metadata_part": "metadata",
+        "transport": "multipart/form-data"
+      },
+      "oracle_evidence": [
+        {
+          "line": 319,
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "snippet": "const part = `bytes-${index}`",
+          "symbol": "fullResponse"
+        }
+      ],
+      "rust_canonical": {
+        "binary_part_pattern": "bytes-<index>",
+        "codec": "bytes",
+        "metadata_item_fields": [
+          "path",
+          "codec",
+          "part"
+        ],
+        "metadata_part": "metadata",
+        "transport": "multipart/form-data"
+      },
+      "rust_evidence": [
+        {
+          "line": 318,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "let part = format!(\"bytes-{index}\");",
+          "symbol": "ServerResponse::encode"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/successful-result-value-optional": {
+      "oracle_canonical": true,
+      "oracle_evidence": [
+        {
+          "line": 46,
+          "path": "packages/client/connection/src/rpc-schema.ts",
+          "snippet": "result: rpcResultSchema(z.unknown().optional()),",
+          "symbol": "serverResponseSchema"
+        }
+      ],
+      "rust_canonical": true,
+      "rust_evidence": [
+        {
+          "line": 222,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "/// `value: None` is a method returning `undefined`, so the field is omitted.",
+          "symbol": "RpcResult::write"
+        }
+      ],
+      "status": "match"
+    },
+    "connection_rpc_envelope/transport-error-code": {
+      "oracle_canonical": "gateway/internal",
+      "oracle_evidence": [
+        {
+          "line": 60,
+          "path": "packages/client/connection/src/rpc.ts",
+          "snippet": "code: 'gateway/internal',",
+          "symbol": "transportError"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "constants/API_PATH": {
+      "oracle_canonical": "/api",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/client/connection/src/api-path.ts",
+          "snippet": "export const API_PATH = '/api'",
+          "symbol": "API_PATH"
+        }
+      ],
+      "rust_canonical": "/api",
+      "rust_evidence": [
+        {
+          "line": 12,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub const API_PATH: &str = \"/api\";",
+          "symbol": "API_PATH"
+        }
+      ],
+      "status": "match"
+    },
+    "constants/CONNECT_PATH": {
+      "oracle_canonical": "/connect",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/client/connection/src/connect-protocol.ts",
+          "snippet": "export const CONNECT_PATH = '/connect'",
+          "symbol": "CONNECT_PATH"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "constants/COOKIE_PREFIX": {
+      "oracle_canonical": "dsh-auth-",
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const COOKIE_PREFIX = 'dsh-auth-'",
+          "symbol": "COOKIE_PREFIX"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "constants/EVENTS_ENDPOINT": {
+      "oracle_canonical": "$events",
+      "oracle_evidence": [
+        {
+          "line": 71,
+          "path": "packages/test-support/remote-mock/src/remote-mock.ts",
+          "snippet": "const EVENTS_ENDPOINT = '$events'",
+          "symbol": "EVENTS_ENDPOINT"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "constants/REMOTE_EVENT_RESULT_ENDPOINT": {
+      "oracle_canonical": "$events/result",
+      "oracle_evidence": [
+        {
+          "line": 13,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_EVENT_RESULT_ENDPOINT = '$events/result'",
+          "symbol": "REMOTE_EVENT_RESULT_ENDPOINT"
+        }
+      ],
+      "rust_canonical": "$events/result",
+      "rust_evidence": [
+        {
+          "line": 12,
+          "path": "rust/crates/api/gateway/src/events.rs",
+          "snippet": "pub const REMOTE_EVENT_RESULT_ENDPOINT: &str = \"$events/result\";",
+          "symbol": "REMOTE_EVENT_RESULT_ENDPOINT"
+        }
+      ],
+      "status": "match"
+    },
+    "constants/REMOTE_EVENT_STREAM_ENDPOINT": {
+      "oracle_canonical": "$events",
+      "oracle_evidence": [
+        {
+          "line": 10,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_EVENT_STREAM_ENDPOINT = '$events'",
+          "symbol": "REMOTE_EVENT_STREAM_ENDPOINT"
+        }
+      ],
+      "rust_canonical": "$events",
+      "rust_evidence": [
+        {
+          "line": 10,
+          "path": "rust/crates/api/gateway/src/events.rs",
+          "snippet": "pub const REMOTE_EVENT_STREAM_ENDPOINT: &str = \"$events\";",
+          "symbol": "REMOTE_EVENT_STREAM_ENDPOINT"
+        }
+      ],
+      "status": "match"
+    },
+    "constants/REMOTE_STREAM_MUX_PATH": {
+      "oracle_canonical": "/api/remote.mux",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export const REMOTE_STREAM_MUX_PATH = '/api/remote.mux'",
+          "symbol": "REMOTE_STREAM_MUX_PATH"
+        }
+      ],
+      "rust_canonical": "/api/remote.mux",
+      "rust_evidence": [
+        {
+          "line": 19,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "pub const REMOTE_STREAM_MUX_PATH: &str = \"/api/remote.mux\";",
+          "symbol": "REMOTE_STREAM_MUX_PATH"
+        }
+      ],
+      "status": "match"
+    },
+    "constants/TOKEN_QUERY": {
+      "oracle_canonical": "token",
+      "oracle_evidence": [
+        {
+          "line": 18,
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "snippet": "const TOKEN_QUERY = 'token'",
+          "symbol": "TOKEN_QUERY"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/agent-preset/conflict": {
+      "oracle_canonical": "agent-preset/conflict",
+      "oracle_evidence": [
+        {
+          "line": 191,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/workspace-attach-failed': { readonly sessionId: SessionId; readonly workspaceId: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/agent-preset/invalid": {
+      "oracle_canonical": "agent-preset/invalid",
+      "oracle_evidence": [
+        {
+          "line": 67,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** The id is unusable, already taken, or its composition cannot be installed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/agent-preset/locked": {
+      "oracle_canonical": "agent-preset/locked",
+      "oracle_evidence": [
+        {
+          "line": 69,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** The session's conversation has started, so its composition is fixed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/agent-preset/not-found": {
+      "oracle_canonical": "agent-preset/not-found",
+      "oracle_evidence": [
+        {
+          "line": 65,
+          "path": "packages/preset/agent-preset-registry/src/types.ts",
+          "snippet": "/** No declaration supplies the requested identity. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/cotTranslation/failed": {
+      "oracle_canonical": "cotTranslation/failed",
+      "oracle_evidence": [
+        {
+          "line": 25,
+          "path": "packages/experimental/client-ui-cot-translation/src/types.ts",
+          "snippet": "/** Provider or input failure, without original text or response details. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/credential/rejected": {
+      "oracle_canonical": "credential/rejected",
+      "oracle_evidence": [
+        {
+          "line": 25,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* never the value.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/deepseekChatImport/owner-only": {
+      "oracle_canonical": "deepseekChatImport/owner-only",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/experimental/deepseek-chat-import/src/types.ts",
+          "snippet": "/** Only the owner may import; every other principal is refused. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/directory-picker/create-failed": {
+      "oracle_canonical": "directory-picker/create-failed",
+      "oracle_evidence": [
+        {
+          "line": 59,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The parent is not fully qualified, the name is not one segment, or creation failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/directory-picker/exists": {
+      "oracle_canonical": "directory-picker/exists",
+      "oracle_evidence": [
+        {
+          "line": 57,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** A child of that name is already there. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/directory-picker/unavailable": {
+      "oracle_canonical": "directory-picker/unavailable",
+      "oracle_evidence": [
+        {
+          "line": 53,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The verb needs an interaction the composed backend does not serve. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/directory-picker/unreadable": {
+      "oracle_canonical": "directory-picker/unreadable",
+      "oracle_evidence": [
+        {
+          "line": 55,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The target is not fully qualified, or the backend cannot list it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/document-render/failed": {
+      "oracle_canonical": "document-render/failed",
+      "oracle_evidence": [
+        {
+          "line": 165,
+          "path": "packages/document/office-kit/src/types.ts",
+          "snippet": "/** The source was authorized, but its conversion failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/action-failed": {
+      "oracle_canonical": "forgePanel/action-failed",
+      "oracle_evidence": [
+        {
+          "line": 688,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host refused the change or could not be reached; the message gives the host's reason. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/action-unknown": {
+      "oracle_canonical": "forgePanel/action-unknown",
+      "oracle_evidence": [
+        {
+          "line": 690,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not confirm whether it applied the change, which must be checked there before trying again. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/base-missing": {
+      "oracle_canonical": "forgePanel/base-missing",
+      "oracle_evidence": [
+        {
+          "line": 699,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The base branch chosen for the `branch` scope does not exist, as after the branch was deleted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/branch-exists": {
+      "oracle_canonical": "forgePanel/branch-exists",
+      "oracle_evidence": [
+        {
+          "line": 669,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A local branch with the requested new branch name exists in the Session's checkout. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/checks-failed": {
+      "oracle_canonical": "forgePanel/checks-failed",
+      "oracle_evidence": [
+        {
+          "line": 708,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** Complete checks could not be loaded; the polling preview remains available. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/commits-missing": {
+      "oracle_canonical": "forgePanel/commits-missing",
+      "oracle_evidence": [
+        {
+          "line": 712,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A chosen commit is no longer among the listed commits of the branch or change request, or the commits are out of order. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/commits-not-linear": {
+      "oracle_canonical": "forgePanel/commits-not-linear",
+      "oracle_evidence": [
+        {
+          "line": 714,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A chosen commit after the first lacks the commit listed before it as its first parent, so two ends cannot name the run. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/description-failed": {
+      "oracle_canonical": "forgePanel/description-failed",
+      "oracle_evidence": [
+        {
+          "line": 720,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide a change request's description; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/diff-failed": {
+      "oracle_canonical": "forgePanel/diff-failed",
+      "oracle_evidence": [
+        {
+          "line": 710,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the change request's diff or file, or its status has not been read yet; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/diff-too-large": {
+      "oracle_canonical": "forgePanel/diff-too-large",
+      "oracle_evidence": [
+        {
+          "line": 705,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* or its provider refuses a change request's diff or file over a size limit.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/filter-config-failed": {
+      "oracle_canonical": "forgePanel/filter-config-failed",
+      "oracle_evidence": [
+        {
+          "line": 701,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** Filter configuration could not be read completely; no comparison ran. Correct Git settings or the output limit before retrying. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/invalid-branch": {
+      "oracle_canonical": "forgePanel/invalid-branch",
+      "oracle_evidence": [
+        {
+          "line": 665,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The requested base branch name is empty. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/invalid-name": {
+      "oracle_canonical": "forgePanel/invalid-name",
+      "oracle_evidence": [
+        {
+          "line": 667,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The requested new branch name breaks one of Git's branch-name rules, or the worktree service's refusal of a leading `-`. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/lens-failed": {
+      "oracle_canonical": "forgePanel/lens-failed",
+      "oracle_evidence": [
+        {
+          "line": 732,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* the message says which.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/lens-missing": {
+      "oracle_canonical": "forgePanel/lens-missing",
+      "oracle_evidence": [
+        {
+          "line": 726,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No lens with the requested identity is registered, as after its plugin unloaded. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/lens-stale": {
+      "oracle_canonical": "forgePanel/lens-stale",
+      "oracle_evidence": [
+        {
+          "line": 728,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The files the view shows are no longer the files the panel reads, so the view reads them again before asking. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/no-fork-point": {
+      "oracle_canonical": "forgePanel/no-fork-point",
+      "oracle_evidence": [
+        {
+          "line": 696,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* default branch that HEAD shares history with and the checkout is not a worktree the Session created.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/no-worktree": {
+      "oracle_canonical": "forgePanel/no-worktree",
+      "oracle_evidence": [
+        {
+          "line": 671,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session has no created worktree to restore or leave. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/not-a-checkout": {
+      "oracle_canonical": "forgePanel/not-a-checkout",
+      "oracle_evidence": [
+        {
+          "line": 692,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session's directory is not inside a Git checkout, so it has no local changes. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/not-bound": {
+      "oracle_canonical": "forgePanel/not-bound",
+      "oracle_evidence": [
+        {
+          "line": 679,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The URL is not a visible binding of the Session that a provider serves, so the panel does not act on it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/not-waiting": {
+      "oracle_canonical": "forgePanel/not-waiting",
+      "oracle_evidence": [
+        {
+          "line": 675,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No message of the Session waits after a failed or stopped attempt to create its worktree. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/restore-failed": {
+      "oracle_canonical": "forgePanel/restore-failed",
+      "oracle_evidence": [
+        {
+          "line": 677,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The removed worktree could not be checked out again; the message gives the reason. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/review-failed": {
+      "oracle_canonical": "forgePanel/review-failed",
+      "oracle_evidence": [
+        {
+          "line": 724,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the change request's review threads, or its status has not been read yet; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/review-unsupported": {
+      "oracle_canonical": "forgePanel/review-unsupported",
+      "oracle_evidence": [
+        {
+          "line": 722,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host's provider cannot read review threads, so the changes view shows none. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/reviewers-failed": {
+      "oracle_canonical": "forgePanel/reviewers-failed",
+      "oracle_evidence": [
+        {
+          "line": 718,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not list the accounts a review can be requested from; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/session-busy": {
+      "oracle_canonical": "forgePanel/session-busy",
+      "oracle_evidence": [
+        {
+          "line": 673,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The Session's Agent is not loaded or has other work, so its checkout cannot change now. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/session-started": {
+      "oracle_canonical": "forgePanel/session-started",
+      "oracle_evidence": [
+        {
+          "line": 661,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** A turn of the Session has started, or its worktree was created, so its worktree request can no longer change. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/stale-head": {
+      "oracle_canonical": "forgePanel/stale-head",
+      "oracle_evidence": [
+        {
+          "line": 685,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "* request again at once, so a later status names the current head.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/unrecognized-url": {
+      "oracle_canonical": "forgePanel/unrecognized-url",
+      "oracle_evidence": [
+        {
+          "line": 659,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No registered provider serves the change request URL. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/viewed-failed": {
+      "oracle_canonical": "forgePanel/viewed-failed",
+      "oracle_evidence": [
+        {
+          "line": 716,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** The code host did not provide the signed-in user's viewed marks on the change request's files; the message says why. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/forgePanel/worktrees-unavailable": {
+      "oracle_canonical": "forgePanel/worktrees-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 663,
+          "path": "packages/experimental/client-ui-forge/src/types.ts",
+          "snippet": "/** No worktree service is mounted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/gateway/ambiguous-endpoint": {
+      "oracle_canonical": "gateway/ambiguous-endpoint",
+      "oracle_evidence": [
+        {
+          "line": 16,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/ambiguous-endpoint",
+      "rust_evidence": [
+        {
+          "line": 49,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "AmbiguousEndpoint => \"gateway/ambiguous-endpoint\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/arguments-invalid": {
+      "oracle_canonical": "gateway/arguments-invalid",
+      "oracle_evidence": [
+        {
+          "line": 17,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/ambiguous-endpoint': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/arguments-invalid",
+      "rust_evidence": [
+        {
+          "line": 50,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ArgumentsInvalid => \"gateway/arguments-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/bad-request": {
+      "oracle_canonical": "gateway/bad-request",
+      "oracle_evidence": [
+        {
+          "line": 104,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** Owner-side business validation refused the request; `issues` carries codec output when one produced it. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/bad-request",
+      "rust_evidence": [
+        {
+          "line": 287,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "code: \"gateway/bad-request\".into(),",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/binding-invalid": {
+      "oracle_canonical": "gateway/binding-invalid",
+      "oracle_evidence": [
+        {
+          "line": 18,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/arguments-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/binding-invalid",
+      "rust_evidence": [
+        {
+          "line": 51,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "BindingInvalid => \"gateway/binding-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/cancelled": {
+      "oracle_canonical": "gateway/cancelled",
+      "oracle_evidence": [
+        {
+          "line": 106,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** The call was cancelled by the carrier signal or the backend. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/cancelled",
+      "rust_evidence": [
+        {
+          "line": 119,
+          "path": "rust/crates/api/session-controller/src/units/u003/wire.rs",
+          "snippet": "\"gateway/cancelled\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/carrier-lost": {
+      "oracle_canonical": "gateway/carrier-lost",
+      "oracle_evidence": [
+        {
+          "line": 24,
+          "path": "packages/api/gateway/src/client/stream-client.ts",
+          "snippet": "const REMOTE_STREAM_CARRIER_CODE: RemoteStreamCarrierFailure['code'] = 'gateway/carrier-lost'",
+          "symbol": "REMOTE_STREAM_CARRIER_CODE"
+        }
+      ],
+      "rust_canonical": "gateway/carrier-lost",
+      "rust_evidence": [
+        {
+          "line": 21,
+          "path": "rust/crates/api/gateway/src/units/u001/remote_stream.rs",
+          "snippet": "pub const REMOTE_STREAM_CARRIER_CODE: &str = \"gateway/carrier-lost\";",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/context-failed": {
+      "oracle_canonical": "gateway/context-failed",
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/binding-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/context-failed",
+      "rust_evidence": [
+        {
+          "line": 52,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextFailed => \"gateway/context-failed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/context-not-found": {
+      "oracle_canonical": "gateway/context-not-found",
+      "oracle_evidence": [
+        {
+          "line": 20,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-failed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/context-not-found",
+      "rust_evidence": [
+        {
+          "line": 53,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextNotFound => \"gateway/context-not-found\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/context-unavailable": {
+      "oracle_canonical": "gateway/context-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 21,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-not-found': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/context-unavailable",
+      "rust_evidence": [
+        {
+          "line": 54,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextUnavailable => \"gateway/context-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/definition-unavailable": {
+      "oracle_canonical": "gateway/definition-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 22,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/context-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/definition-unavailable",
+      "rust_evidence": [
+        {
+          "line": 55,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "DefinitionUnavailable => \"gateway/definition-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/input-invalid": {
+      "oracle_canonical": "gateway/input-invalid",
+      "oracle_evidence": [
+        {
+          "line": 23,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/definition-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/input-invalid",
+      "rust_evidence": [
+        {
+          "line": 56,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InputInvalid => \"gateway/input-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/interactions-forbidden": {
+      "oracle_canonical": "gateway/interactions-forbidden",
+      "oracle_evidence": [
+        {
+          "line": 24,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/input-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/interactions-forbidden",
+      "rust_evidence": [
+        {
+          "line": 57,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InteractionsForbidden => \"gateway/interactions-forbidden\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/internal": {
+      "oracle_canonical": "gateway/internal",
+      "oracle_evidence": [
+        {
+          "line": 108,
+          "path": "packages/typert/protocol/src/types.ts",
+          "snippet": "/** Carrier, dispatch, or unclassified Host failure. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/internal",
+      "rust_evidence": [
+        {
+          "line": 587,
+          "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+          "snippet": "RemoteFailure::new(\"gateway/internal\", message, serde_json::json!({}))",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/invocation-unavailable": {
+      "oracle_canonical": "gateway/invocation-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 25,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/interactions-forbidden': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/invocation-unavailable",
+      "rust_evidence": [
+        {
+          "line": 58,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InvocationUnavailable => \"gateway/invocation-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/lookup-failed": {
+      "oracle_canonical": "gateway/lookup-failed",
+      "oracle_evidence": [
+        {
+          "line": 26,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/invocation-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/lookup-failed",
+      "rust_evidence": [
+        {
+          "line": 59,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupFailed => \"gateway/lookup-failed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/lookup-not-found": {
+      "oracle_canonical": "gateway/lookup-not-found",
+      "oracle_evidence": [
+        {
+          "line": 27,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-failed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/lookup-not-found",
+      "rust_evidence": [
+        {
+          "line": 60,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupNotFound => \"gateway/lookup-not-found\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/lookup-unavailable": {
+      "oracle_canonical": "gateway/lookup-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 28,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-not-found': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/lookup-unavailable",
+      "rust_evidence": [
+        {
+          "line": 61,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupUnavailable => \"gateway/lookup-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/method-unavailable": {
+      "oracle_canonical": "gateway/method-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 29,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/lookup-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/method-unavailable",
+      "rust_evidence": [
+        {
+          "line": 62,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "MethodUnavailable => \"gateway/method-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/peer-disposed": {
+      "oracle_canonical": "gateway/peer-disposed",
+      "oracle_evidence": [
+        {
+          "line": 30,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/method-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/peer-disposed",
+      "rust_evidence": [
+        {
+          "line": 63,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "PeerDisposed => \"gateway/peer-disposed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/protocol": {
+      "oracle_canonical": "gateway/protocol",
+      "oracle_evidence": [
+        {
+          "line": 31,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/peer-disposed': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/protocol",
+      "rust_evidence": [
+        {
+          "line": 64,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "Protocol => \"gateway/protocol\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/provider-mismatch": {
+      "oracle_canonical": "gateway/provider-mismatch",
+      "oracle_evidence": [
+        {
+          "line": 32,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/protocol': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/provider-mismatch",
+      "rust_evidence": [
+        {
+          "line": 65,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ProviderMismatch => \"gateway/provider-mismatch\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/result-invalid": {
+      "oracle_canonical": "gateway/result-invalid",
+      "oracle_evidence": [
+        {
+          "line": 33,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/provider-mismatch': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/result-invalid",
+      "rust_evidence": [
+        {
+          "line": 66,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ResultInvalid => \"gateway/result-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/service-unavailable": {
+      "oracle_canonical": "gateway/service-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 34,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/result-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/service-unavailable",
+      "rust_evidence": [
+        {
+          "line": 67,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ServiceUnavailable => \"gateway/service-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/signature-invalid": {
+      "oracle_canonical": "gateway/signature-invalid",
+      "oracle_evidence": [
+        {
+          "line": 35,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/service-unavailable': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/signature-invalid",
+      "rust_evidence": [
+        {
+          "line": 68,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "SignatureInvalid => \"gateway/signature-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/gateway/uplink-overflow": {
+      "oracle_canonical": "gateway/uplink-overflow",
+      "oracle_evidence": [
+        {
+          "line": 36,
+          "path": "packages/api/gateway/src/remote-error-codes.ts",
+          "snippet": "'gateway/signature-invalid': TypertGatewayFaultDetails",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": "gateway/uplink-overflow",
+      "rust_evidence": [
+        {
+          "line": 69,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "UplinkOverflow => \"gateway/uplink-overflow\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "error_codes/job/not-found": {
+      "oracle_canonical": "job/not-found",
+      "oracle_evidence": [
+        {
+          "line": 43,
+          "path": "packages/api/job-controller/src/types.ts",
+          "snippet": "/** The session's job list no longer carries a killable row under that id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/audit-unavailable": {
+      "oracle_canonical": "liveshareShares/audit-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 350,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The Relay's audit trail could not be read; `body` carries a relay answer unchanged. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/endpoint-not-offered": {
+      "oracle_canonical": "liveshareShares/endpoint-not-offered",
+      "oracle_evidence": [
+        {
+          "line": 345,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A submitted policy names an endpoint the platform catalog does not offer. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-access-mode": {
+      "oracle_canonical": "liveshareShares/invalid-access-mode",
+      "oracle_evidence": [
+        {
+          "line": 317,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested access mode is not one this build stores. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-allows-fork": {
+      "oracle_canonical": "liveshareShares/invalid-allows-fork",
+      "oracle_evidence": [
+        {
+          "line": 321,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested fork switch is not a boolean. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-capabilities": {
+      "oracle_canonical": "liveshareShares/invalid-capabilities",
+      "oracle_evidence": [
+        {
+          "line": 325,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The submitted capability selection is not a list of plugin groups. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-relay": {
+      "oracle_canonical": "liveshareShares/invalid-relay",
+      "oracle_evidence": [
+        {
+          "line": 327,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested Relay address is not a usable base URL. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-relay-url": {
+      "oracle_canonical": "liveshareShares/invalid-relay-url",
+      "oracle_evidence": [
+        {
+          "line": 329,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The posted Relay address is neither null nor a string, or does not normalize. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-session-mode": {
+      "oracle_canonical": "liveshareShares/invalid-session-mode",
+      "oracle_evidence": [
+        {
+          "line": 323,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested tier is not one this build drives. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/invalid-ttl": {
+      "oracle_canonical": "liveshareShares/invalid-ttl",
+      "oracle_evidence": [
+        {
+          "line": 319,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The requested lifetime is not a positive safe-integer count of minutes within the ceiling. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/missing-permission": {
+      "oracle_canonical": "liveshareShares/missing-permission",
+      "oracle_evidence": [
+        {
+          "line": 315,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A permission update named neither the tier nor the fork switch. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/missing-session-id": {
+      "oracle_canonical": "liveshareShares/missing-session-id",
+      "oracle_evidence": [
+        {
+          "line": 313,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A creation or publish check named no Session. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/missing-session-ids": {
+      "oracle_canonical": "liveshareShares/missing-session-ids",
+      "oracle_evidence": [
+        {
+          "line": 302,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** An addition named no usable Session id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/missing-share-id": {
+      "oracle_canonical": "liveshareShares/missing-share-id",
+      "oracle_evidence": [
+        {
+          "line": 300,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A share-writing request named no share. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/owner-login-required": {
+      "oracle_canonical": "liveshareShares/owner-login-required",
+      "oracle_evidence": [
+        {
+          "line": 333,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** Creating a share requires a verified owner credential at the effective Relay. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/owner-state-held": {
+      "oracle_canonical": "liveshareShares/owner-state-held",
+      "oracle_evidence": [
+        {
+          "line": 341,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** Another running host owns the owner state, so this host refuses to change the shares. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/owner-state-unavailable": {
+      "oracle_canonical": "liveshareShares/owner-state-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 339,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The owner state file could not be written; the previous record is still in force. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/relay-unavailable": {
+      "oracle_canonical": "liveshareShares/relay-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 337,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The Relay did not accept the registration this host attempted. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/relay-upgrade-required": {
+      "oracle_canonical": "liveshareShares/relay-upgrade-required",
+      "oracle_evidence": [
+        {
+          "line": 335,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The effective Relay predates owner identity binding, so a verified credential cannot help. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/relay-url-required": {
+      "oracle_canonical": "liveshareShares/relay-url-required",
+      "oracle_evidence": [
+        {
+          "line": 331,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** No Liveshare server address is saved, so the request has nowhere to publish or probe. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/session-workspace-mismatch": {
+      "oracle_canonical": "liveshareShares/session-workspace-mismatch",
+      "oracle_evidence": [
+        {
+          "line": 308,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A source Session belongs to a different Workspace than the share's other sources. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/session-workspace-unknown": {
+      "oracle_canonical": "liveshareShares/session-workspace-unknown",
+      "oracle_evidence": [
+        {
+          "line": 306,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A source Session belongs to no Workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/share-not-found": {
+      "oracle_canonical": "liveshareShares/share-not-found",
+      "oracle_evidence": [
+        {
+          "line": 298,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** No share this host publishes carries the requested id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/unknown-plugin": {
+      "oracle_canonical": "liveshareShares/unknown-plugin",
+      "oracle_evidence": [
+        {
+          "line": 343,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** A submitted capability names a plugin that offers no viewer endpoints. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/liveshareShares/workspace-unavailable": {
+      "oracle_canonical": "liveshareShares/workspace-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 304,
+          "path": "packages/experimental/liveshare/src/share-api-types.ts",
+          "snippet": "/** The composition mounts no Workspace registry, so source placement cannot be checked. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/llm/model-discovery-rejected": {
+      "oracle_canonical": "llm/model-discovery-rejected",
+      "oracle_evidence": [
+        {
+          "line": 328,
+          "path": "packages/llm/llm/src/types.ts",
+          "snippet": "/** A draft provider interrogation refused or failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/pairing/read-failed": {
+      "oracle_canonical": "pairing/read-failed",
+      "oracle_evidence": [
+        {
+          "line": 18,
+          "path": "packages/client/remote-connection/src/client/pairing-resource.ts",
+          "snippet": "/** The approval-list read failed before a response was received. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plan/invalid-address": {
+      "oracle_canonical": "plan/invalid-address",
+      "oracle_evidence": [
+        {
+          "line": 10,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The resource URL does not identify a plan invocation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plan/not-found": {
+      "oracle_canonical": "plan/not-found",
+      "oracle_evidence": [
+        {
+          "line": 12,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The Session has no readable plan for this invocation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plan/read-failed": {
+      "oracle_canonical": "plan/read-failed",
+      "oracle_evidence": [
+        {
+          "line": 14,
+          "path": "packages/client/ui-plan/src/client/plan-resource.ts",
+          "snippet": "/** The Session history read failed. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-manager/detail-unavailable": {
+      "oracle_canonical": "plugin-manager/detail-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "* not exist. Bundle files come from local directories and public CDNs, which never answer `denied`.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-manager/invalid-language": {
+      "oracle_canonical": "plugin-manager/invalid-language",
+      "oracle_evidence": [
+        {
+          "line": 14,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "/** The display language is not a BCP 47 language id. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-manager/unknown-bundle": {
+      "oracle_canonical": "plugin-manager/unknown-bundle",
+      "oracle_evidence": [
+        {
+          "line": 12,
+          "path": "packages/boot/plugin-manager/src/types.ts",
+          "snippet": "/** The profile lists no such bundle, or its directory cannot be resolved. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/detail-unavailable": {
+      "oracle_canonical": "plugin-market/detail-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 28,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "* file that does not exist.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/fetch-failed": {
+      "oracle_canonical": "plugin-market/fetch-failed",
+      "oracle_evidence": [
+        {
+          "line": 14,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The source did not supply the index, or the index exceeded its size limit. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/invalid-index": {
+      "oracle_canonical": "plugin-market/invalid-index",
+      "oracle_evidence": [
+        {
+          "line": 16,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The fetched document is not valid format-1 JSON; `path` names the offending JSON value. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/invalid-index-url": {
+      "oracle_canonical": "plugin-market/invalid-index-url",
+      "oracle_evidence": [
+        {
+          "line": 10,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** An index address is invalid for its HTTP(S) or Git source. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/invalid-query": {
+      "oracle_canonical": "plugin-market/invalid-query",
+      "oracle_evidence": [
+        {
+          "line": 18,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** A search page request is out of range; `field` names the offending query field. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/settings-unavailable": {
+      "oracle_canonical": "plugin-market/settings-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 20,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** Index sources cannot be saved without the settings service and this service's profile entry. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/unknown-index": {
+      "oracle_canonical": "plugin-market/unknown-index",
+      "oracle_evidence": [
+        {
+          "line": 12,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The URL is not one of the configured index sources. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/plugin-market/unknown-plugin": {
+      "oracle_canonical": "plugin-market/unknown-plugin",
+      "oracle_evidence": [
+        {
+          "line": 22,
+          "path": "packages/boot/plugin-market/src/types.ts",
+          "snippet": "/** The index lists no such plugin or version. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-access/denied": {
+      "oracle_canonical": "remote-access/denied",
+      "oracle_evidence": [
+        {
+          "line": 119,
+          "path": "packages/api/remote-access/src/types.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-connection/disposed": {
+      "oracle_canonical": "remote-connection/disposed",
+      "oracle_evidence": [
+        {
+          "line": 41,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/owner-required': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-connection/owner-required": {
+      "oracle_canonical": "remote-connection/owner-required",
+      "oracle_evidence": [
+        {
+          "line": 40,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "interface RemoteErrorDetailsMap {",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-connection/token-unavailable": {
+      "oracle_canonical": "remote-connection/token-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 44,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "/** The optional Token provider did not publish a login URL for this application. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-connection/unavailable": {
+      "oracle_canonical": "remote-connection/unavailable",
+      "oracle_evidence": [
+        {
+          "line": 42,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/disposed': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/remote-connection/url-too-long": {
+      "oracle_canonical": "remote-connection/url-too-long",
+      "oracle_evidence": [
+        {
+          "line": 45,
+          "path": "packages/client/remote-connection/src/types.ts",
+          "snippet": "'remote-connection/token-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/schedule/input-invalid": {
+      "oracle_canonical": "schedule/input-invalid",
+      "oracle_evidence": [
+        {
+          "line": 599,
+          "path": "packages/schedule/schedule/src/types.ts",
+          "snippet": "/** The Schedule request failed validation before it was stored. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/schedule/target-archived": {
+      "oracle_canonical": "schedule/target-archived",
+      "oracle_evidence": [
+        {
+          "line": 601,
+          "path": "packages/schedule/schedule/src/types.ts",
+          "snippet": "/** A delivery or run reached a `session` target that the Workspace registry lists as archived. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session-status/not-found": {
+      "oracle_canonical": "session-status/not-found",
+      "oracle_evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/ui-session-status/src/types.ts",
+          "snippet": "/** The requested Session does not exist. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session-status/unavailable": {
+      "oracle_canonical": "session-status/unavailable",
+      "oracle_evidence": [
+        {
+          "line": 29,
+          "path": "packages/client/ui-session-status/src/types.ts",
+          "snippet": "/** Reading state could not be updated; the previous value remains visible. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/agent-busy": {
+      "oracle_canonical": "session/agent-busy",
+      "oracle_evidence": [
+        {
+          "line": 188,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/writer-held': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/attachment-invalid": {
+      "oracle_canonical": "session/attachment-invalid",
+      "oracle_evidence": [
+        {
+          "line": 194,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly requestedPreset: string",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/conflict": {
+      "oracle_canonical": "session/conflict",
+      "oracle_evidence": [
+        {
+          "line": 181,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/model-unavailable': { readonly provider: string; readonly model: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/fork-unavailable": {
+      "oracle_canonical": "session/fork-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 199,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/title-invalid': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/invalid-time-zone": {
+      "oracle_canonical": "session/invalid-time-zone",
+      "oracle_evidence": [
+        {
+          "line": 189,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/agent-busy': { readonly reason: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/migration-required": {
+      "oracle_canonical": "session/migration-required",
+      "oracle_evidence": [
+        {
+          "line": 200,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/fork-unavailable': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/model-unavailable": {
+      "oracle_canonical": "session/model-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 180,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/provider-models-unavailable': { readonly provider: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/not-found": {
+      "oracle_canonical": "session/not-found",
+      "oracle_evidence": [
+        {
+          "line": 578,
+          "path": "packages/core/session/src/types.ts",
+          "snippet": "/** The named Session does not exist; produced by every layer that resolves a SessionId. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/observation-ended": {
+      "oracle_canonical": "session/observation-ended",
+      "oracle_evidence": [
+        {
+          "line": 175,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "/** A wait observation ended before a stopping state; the caller should reread. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/projections-unavailable": {
+      "oracle_canonical": "session/projections-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 185,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly existingCwd?: string",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/provider-credentials-unavailable": {
+      "oracle_canonical": "session/provider-credentials-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 178,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/wait-timeout': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/provider-models-unavailable": {
+      "oracle_canonical": "session/provider-models-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 179,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/provider-credentials-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/queue-item-not-found": {
+      "oracle_canonical": "session/queue-item-not-found",
+      "oracle_evidence": [
+        {
+          "line": 196,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/attachment-invalid': { readonly reason: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/steer-unavailable": {
+      "oracle_canonical": "session/steer-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 197,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/queue-item-not-found': { readonly itemId: MessageId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/title-invalid": {
+      "oracle_canonical": "session/title-invalid",
+      "oracle_evidence": [
+        {
+          "line": 198,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/steer-unavailable': { readonly itemId: MessageId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/wait-timeout": {
+      "oracle_canonical": "session/wait-timeout",
+      "oracle_evidence": [
+        {
+          "line": 177,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "/** No state arrived before the deadline; a timeout after a state returns its value instead. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/workspace-attach-failed": {
+      "oracle_canonical": "session/workspace-attach-failed",
+      "oracle_evidence": [
+        {
+          "line": 190,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/invalid-time-zone': { readonly value: string }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/session/writer-held": {
+      "oracle_canonical": "session/writer-held",
+      "oracle_evidence": [
+        {
+          "line": 187,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/projections-unavailable': Record<string, never>",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/settings/conflict": {
+      "oracle_canonical": "settings/conflict",
+      "oracle_evidence": [
+        {
+          "line": 19,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* than an invalid request: the caller must re-read and re-apply.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/settings/rejected": {
+      "oracle_canonical": "settings/rejected",
+      "oracle_evidence": [
+        {
+          "line": 14,
+          "path": "packages/api/settings-controller/src/types.ts",
+          "snippet": "* namespace, a read-only provider, schema validation, storage.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/speech/invalid-audio": {
+      "oracle_canonical": "speech/invalid-audio",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/experimental/api-speech-to-text/src/types.ts",
+          "snippet": "/** Audio encoding or intake limits prevented transcription. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/speech/transcription-failed": {
+      "oracle_canonical": "speech/transcription-failed",
+      "oracle_evidence": [
+        {
+          "line": 9,
+          "path": "packages/experimental/api-speech-to-text/src/types.ts",
+          "snippet": "/** The selected provider rejected transcription. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/attachment-invalid": {
+      "oracle_canonical": "subagent/attachment-invalid",
+      "oracle_evidence": [
+        {
+          "line": 122,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** Image admission or model image-capability refusal. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/catalog-diagnostic": {
+      "oracle_canonical": "subagent/catalog-diagnostic",
+      "oracle_evidence": [
+        {
+          "line": 204,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "readonly childSessionId: SessionId",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/delivery-unavailable": {
+      "oracle_canonical": "subagent/delivery-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 124,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The child exists but its inbox cannot admit the message now. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/invalid-time-zone": {
+      "oracle_canonical": "subagent/invalid-time-zone",
+      "oracle_evidence": [
+        {
+          "line": 116,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** A browser-supplied zone is neither UTC nor a canonical IANA name. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/not-found": {
+      "oracle_canonical": "subagent/not-found",
+      "oracle_evidence": [
+        {
+          "line": 201,
+          "path": "packages/api/session-controller/src/types.ts",
+          "snippet": "'session/migration-required': { readonly sessionId: SessionId }",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/not-resumable": {
+      "oracle_canonical": "subagent/not-resumable",
+      "oracle_evidence": [
+        {
+          "line": 118,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The addressed child cannot take a continuation. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/subagent/unauthorized": {
+      "oracle_canonical": "subagent/unauthorized",
+      "oracle_evidence": [
+        {
+          "line": 120,
+          "path": "packages/subagent/subagent/src/control-types.ts",
+          "snippet": "/** The supplied address or live subagent-tree identity could not be verified. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/terminal/control-unavailable": {
+      "oracle_canonical": "terminal/control-unavailable",
+      "oracle_evidence": [
+        {
+          "line": 9,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** Input or resize was refused without invalidating the output attachment. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/terminal/limit-reached": {
+      "oracle_canonical": "terminal/limit-reached",
+      "oracle_evidence": [
+        {
+          "line": 11,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** Retained screens and pending allocations consume the Session's terminal quota. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/terminal/unavailable": {
+      "oracle_canonical": "terminal/unavailable",
+      "oracle_evidence": [
+        {
+          "line": 7,
+          "path": "packages/api/terminal-controller/src/types.ts",
+          "snippet": "/** The terminal identity is missing or has begun process cleanup. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/terminal/view": {
+      "oracle_canonical": "terminal/view",
+      "oracle_evidence": [
+        {
+          "line": 23,
+          "path": "packages/api/terminal-controller/src/client/model.ts",
+          "snippet": "/** Client terminal failure preserved through the Remote stream supervisor. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/not-directory": {
+      "oracle_canonical": "workspace-file/not-directory",
+      "oracle_evidence": [
+        {
+          "line": 225,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The path is not a directory, so it has no children to list. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/not-found": {
+      "oracle_canonical": "workspace-file/not-found",
+      "oracle_evidence": [
+        {
+          "line": 212,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** No entry exists at that path inside the workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/not-regular-file": {
+      "oracle_canonical": "workspace-file/not-regular-file",
+      "oracle_evidence": [
+        {
+          "line": 220,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The path is not a regular file, so it has no text to read. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/not-text": {
+      "oracle_canonical": "workspace-file/not-text",
+      "oracle_evidence": [
+        {
+          "line": 218,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The content read so far is not decodable UTF-8 text, or the page carries NUL bytes. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/outside-workspace": {
+      "oracle_canonical": "workspace-file/outside-workspace",
+      "oracle_evidence": [
+        {
+          "line": 214,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The directory listing or watch path resolves outside the Session's workspace root. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/search-failed": {
+      "oracle_canonical": "workspace-file/search-failed",
+      "oracle_evidence": [
+        {
+          "line": 208,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** Search cannot run: missing subprocess, launch/execution failure, or configured timeout. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/too-large": {
+      "oracle_canonical": "workspace-file/too-large",
+      "oracle_evidence": [
+        {
+          "line": 216,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The requested page exceeds the configured byte cap; nothing is returned. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/unknown-workspace": {
+      "oracle_canonical": "workspace-file/unknown-workspace",
+      "oracle_evidence": [
+        {
+          "line": 38,
+          "path": "packages/api/workspace-files/src/client/types.ts",
+          "snippet": "* are resolved by the Host without a Client Session summary.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/unsupported-address": {
+      "oracle_canonical": "workspace-file/unsupported-address",
+      "oracle_evidence": [
+        {
+          "line": 31,
+          "path": "packages/api/workspace-files/src/client/types.ts",
+          "snippet": "* `absolute/<absolute path>`. Raised by the Client provider; the Host never",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace-file/watch-unsupported": {
+      "oracle_canonical": "workspace-file/watch-unsupported",
+      "oracle_evidence": [
+        {
+          "line": 210,
+          "path": "packages/api/workspace-files/src/types.ts",
+          "snippet": "/** The filesystem provider cannot initialize a watch for this target. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace/invalid-path": {
+      "oracle_canonical": "workspace/invalid-path",
+      "oracle_evidence": [
+        {
+          "line": 34,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The requested directory cannot back a Workspace. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace/move-invalid": {
+      "oracle_canonical": "workspace/move-invalid",
+      "oracle_evidence": [
+        {
+          "line": 47,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** The Session or its anchor is not in the Workspace's manual order. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace/name-conflict": {
+      "oracle_canonical": "workspace/name-conflict",
+      "oracle_evidence": [
+        {
+          "line": 36,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "/** Another Workspace already uses the requested name. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace/not-found": {
+      "oracle_canonical": "workspace/not-found",
+      "oracle_evidence": [
+        {
+          "line": 25,
+          "path": "packages/workspace/workspace/src/types.ts",
+          "snippet": "/** No registration carries that Workspace identity. */",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "error_codes/workspace/session-active": {
+      "oracle_canonical": "workspace/session-active",
+      "oracle_evidence": [
+        {
+          "line": 41,
+          "path": "packages/api/workspace-controller/src/types.ts",
+          "snippet": "* without a write; `activity` names what must stop first.",
+          "symbol": "RemoteErrorDetailsMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes": {
+      "oracle_canonical": "/",
+      "oracle_evidence": [
+        {
+          "line": 150,
+          "path": "packages/client/remote-connection/src/index.ts",
+          "snippet": "kind: 'exact', path: '/', auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api": {
+      "oracle_canonical": "/api",
+      "oracle_evidence": [
+        {
+          "line": 127,
+          "path": "packages/client/connection/src/index.ts",
+          "snippet": "path: API_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": "/api",
+      "rust_evidence": [
+        {
+          "line": 98,
+          "path": "rust/crates/host/src/lib.rs",
+          "snippet": ".route(\"/api/{*endpoint}\", axum::routing::any(rpc::handle))",
+          "symbol": "rust-http-route-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "http_routes//api/changes.summary": {
+      "oracle_canonical": "/api/changes.summary",
+      "oracle_evidence": [
+        {
+          "line": 27,
+          "path": "packages/client/ui-deliverables/src/present-open.ts",
+          "snippet": "path: CHANGED_FILES_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/deepseek-chat-import/archive": {
+      "oracle_canonical": "/api/deepseek-chat-import/archive",
+      "oracle_evidence": [
+        {
+          "line": 94,
+          "path": "packages/experimental/deepseek-chat-import/src/index.ts",
+          "snippet": "() => ctx.connection.fetch.register({ path: UPLOAD_PATH, methods: ['POST'], requestBody: 'streaming', fetch: route }),",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/experimental-inspector/bootstrap": {
+      "oracle_canonical": "/api/experimental-inspector/bootstrap",
+      "oracle_evidence": [
+        {
+          "line": 66,
+          "path": "packages/experimental/inspector/src/host/plugin.ts",
+          "snippet": "path: INSPECTOR_BOOTSTRAP_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/file": {
+      "oracle_canonical": "/api/file",
+      "oracle_evidence": [
+        {
+          "line": 78,
+          "path": "packages/api/session-controller/src/media-references.ts",
+          "snippet": "path: '/api/file',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/liveshare.ownerCredential": {
+      "oracle_canonical": "/api/liveshare.ownerCredential",
+      "oracle_evidence": [
+        {
+          "line": 163,
+          "path": "packages/experimental/liveshare/src/host/owner-http-routes.ts",
+          "snippet": "path: '/api/liveshare.ownerCredential',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/liveshare.ownerLoginStart": {
+      "oracle_canonical": "/api/liveshare.ownerLoginStart",
+      "oracle_evidence": [
+        {
+          "line": 207,
+          "path": "packages/experimental/liveshare/src/host/owner-http-routes.ts",
+          "snippet": "path: '/api/liveshare.ownerLoginStart',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/plugin-manager/detail-file": {
+      "oracle_canonical": "/api/plugin-manager/detail-file",
+      "oracle_evidence": [
+        {
+          "line": 400,
+          "path": "packages/boot/plugin-manager/src/index.ts",
+          "snippet": "path: DETAIL_FILE_PATH, methods: ['GET'], requestBody: 'buffered', fetch: request => this.serveDetailFile(request),",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/plugin-market/detail-file": {
+      "oracle_canonical": "/api/plugin-market/detail-file",
+      "oracle_evidence": [
+        {
+          "line": 158,
+          "path": "packages/boot/plugin-market/src/index.ts",
+          "snippet": "path: DETAIL_FILE_PATH, methods: ['GET'], requestBody: 'buffered', fetch: request => this.serveDetailFile(request),",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/present.host": {
+      "oracle_canonical": "/api/present.host",
+      "oracle_evidence": [
+        {
+          "line": 22,
+          "path": "packages/client/ui-deliverables/src/present-open.ts",
+          "snippet": "path: PRESENT_HOST_PATH, methods: ['GET'], requestBody: 'buffered',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//api/remote.mux": {
+      "oracle_canonical": "/api/remote.mux",
+      "oracle_evidence": [
+        {
+          "line": 280,
+          "path": "packages/api/gateway/src/index.ts",
+          "snippet": "path: REMOTE_STREAM_MUX_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": "/api/remote.mux",
+      "rust_evidence": [
+        {
+          "line": 19,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "pub const REMOTE_STREAM_MUX_PATH: &str = \"/api/remote.mux\";",
+          "symbol": "rust-http-route-literal"
+        }
+      ],
+      "status": "match"
+    },
+    "http_routes//api/session/uploadFileBinary": {
+      "oracle_canonical": "/api/session/uploadFileBinary",
+      "oracle_evidence": [
+        {
+          "line": 81,
+          "path": "packages/client/file-upload/src/index.ts",
+          "snippet": "path: FILE_UPLOAD_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//connect": {
+      "oracle_canonical": "/connect",
+      "oracle_evidence": [
+        {
+          "line": 63,
+          "path": "packages/host/authentication-token/src/index.ts",
+          "snippet": "kind: 'exact', path: CONNECT_PATH, auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//inspector/devtools": {
+      "oracle_canonical": "/inspector/devtools",
+      "oracle_evidence": [
+        {
+          "line": 95,
+          "path": "packages/experimental/inspector/src/host/plugin.ts",
+          "snippet": "kind: 'prefix', path: DEVTOOLS_PATH, auth: 'required',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//open-in-app/apps": {
+      "oracle_canonical": "/open-in-app/apps",
+      "oracle_evidence": [
+        {
+          "line": 173,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_APPS_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//open-in-app/icon": {
+      "oracle_canonical": "/open-in-app/icon",
+      "oracle_evidence": [
+        {
+          "line": 190,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_ICON_PREFIX_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//open-in-app/open": {
+      "oracle_canonical": "/open-in-app/open",
+      "oracle_evidence": [
+        {
+          "line": 229,
+          "path": "packages/host/open-in-app/src/index.ts",
+          "snippet": "path: OPEN_IN_APP_OPEN_PATH,",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//pairing/client.js": {
+      "oracle_canonical": "/pairing/client.js",
+      "oracle_evidence": [
+        {
+          "line": 15,
+          "path": "packages/client/remote-connection/src/anonymous-assets.ts",
+          "snippet": "kind: 'exact', path: '/pairing/client.js', auth: 'anonymous',",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "http_routes//plugins": {
+      "oracle_canonical": "/plugins",
+      "oracle_evidence": [
+        {
+          "line": 715,
+          "path": "packages/client/modules/src/index.ts",
+          "snippet": "() => webCtx.webServer.register({ kind: 'prefix', path: PLUGIN_ROUTE, auth: 'anonymous', resource: request => this.fetchBundle(request) }),",
+          "symbol": "http-route"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "remote_event_envelopes/frames/cancel": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "eventId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 284,
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "snippet": "if (value.type === 'cancel'",
+          "symbol": "parseRemoteEventFrame"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "eventId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 541,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "let object = value.as_object().ok_or(ERROR)?;",
+          "symbol": "parse_remote_event_frame"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_event_envelopes/frames/emit": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "event",
+          "args"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 289,
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "snippet": "if (value.type === 'emit'",
+          "symbol": "parseRemoteEventFrame"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "event",
+          "args"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 549,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": ".to_owned();",
+          "symbol": "parse_remote_event_frame"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_event_envelopes/frames/ready": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "host_required_fields": [
+          "home"
+        ],
+        "required_fields": [
+          "type",
+          "clientId",
+          "host"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 265,
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "snippet": "function parseRemoteEventReady(value: unknown): {",
+          "symbol": "parseRemoteEventReady"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "host_required_fields": [
+          "home"
+        ],
+        "required_fields": [
+          "type",
+          "clientId",
+          "host"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 490,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "pub fn parse_remote_event_ready(",
+          "symbol": "parse_remote_event_ready"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_event_envelopes/frames/waterfall": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "request_excludes": [
+          "agent",
+          "signal"
+        ],
+        "required_fields": [
+          "type",
+          "event",
+          "eventId",
+          "agentId",
+          "request"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 296,
+          "path": "packages/api/gateway/src/client/remote-events.ts",
+          "snippet": "if (value.type === 'waterfall'",
+          "symbol": "parseRemoteEventFrame"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "request_excludes": [
+          "agent",
+          "signal"
+        ],
+        "required_fields": [
+          "type",
+          "event",
+          "eventId",
+          "agentId",
+          "request"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 563,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": ".clone();",
+          "symbol": "parse_remote_event_frame"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/client/cancel": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 264,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export function parseRemoteStreamClientMessage(text: string): RemoteStreamClientMessage {",
+          "symbol": "parseRemoteStreamClientMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 317,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "WireParseError(\"api gateway: invalid Remote stream client message\");",
+          "symbol": "parse_remote_stream_client_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/client/end": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 264,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export function parseRemoteStreamClientMessage(text: string): RemoteStreamClientMessage {",
+          "symbol": "parseRemoteStreamClientMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 317,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "WireParseError(\"api gateway: invalid Remote stream client message\");",
+          "symbol": "parse_remote_stream_client_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/client/item": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "value"
+        ],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 268,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "&& validId(value.streamId)) {",
+          "symbol": "parseRemoteStreamClientMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "value"
+        ],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 324,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "} else {",
+          "symbol": "parse_remote_stream_client_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/client/open": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId",
+          "endpoint",
+          "payload"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 274,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "&& (!Object.hasOwn(value, 'value') || isRemoteJsonValue(value.value))) {",
+          "symbol": "parseRemoteStreamClientMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId",
+          "endpoint",
+          "payload"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 335,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "stream_id,",
+          "symbol": "parse_remote_stream_client_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/event_rejection/shape": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "code",
+          "details"
+        ],
+        "required_fields": [
+          "name",
+          "message"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 349,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "function parseRemoteEventRejection(value: unknown): RemoteEventRejection {",
+          "symbol": "parseRemoteEventRejection"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "code",
+          "details"
+        ],
+        "required_fields": [
+          "name",
+          "message"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 150,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "pub fn parse_remote_event_rejection(value: &Value) -> Result<RemoteEventRejection, WireParseError> {",
+          "symbol": "parse_remote_event_rejection"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/event_result/envelope": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "outcome_kinds": [
+          "next",
+          "result",
+          "rejected"
+        ],
+        "required_fields": [
+          "clientId",
+          "eventId",
+          "outcome"
+        ],
+        "result_optional_fields": [
+          "value"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 102,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export function parseRemoteEventResult(value: unknown): RemoteEventResult {",
+          "symbol": "parseRemoteEventResult"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "outcome_kinds": [
+          "next",
+          "result",
+          "rejected"
+        ],
+        "required_fields": [
+          "clientId",
+          "eventId",
+          "outcome"
+        ],
+        "result_optional_fields": [
+          "value"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 81,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "pub fn parse_remote_event_result(value: &Value) -> Result<RemoteEventResult, WireParseError> {",
+          "symbol": "parse_remote_event_result"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/server/end": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 297,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "&& validId(value.streamId)) {",
+          "symbol": "parseRemoteStreamServerMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 373,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "value: value.get(\"value\").cloned(),",
+          "symbol": "parse_remote_stream_server_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/server/error": {
+      "oracle_canonical": {
+        "error_required_fields": [
+          "code",
+          "message",
+          "details"
+        ],
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId",
+          "error"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 300,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "if (value.type === 'end' && exactKeys(value, ['type', 'streamId']) && validId(value.streamId)) {",
+          "symbol": "parseRemoteStreamServerMessage"
+        }
+      ],
+      "rust_canonical": {
+        "error_required_fields": [
+          "code",
+          "message",
+          "details"
+        ],
+        "exact_keys": true,
+        "optional_fields": [],
+        "required_fields": [
+          "type",
+          "streamId",
+          "error"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 379,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "stream_id: valid_id(value.get(\"streamId\")).ok_or(ERROR)?.to_owned(),",
+          "symbol": "parse_remote_stream_server_message"
+        }
+      ],
+      "status": "match"
+    },
+    "remote_stream_envelopes/server/item": {
+      "oracle_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "value"
+        ],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 293,
+          "path": "packages/api/gateway/src/stream-protocol.ts",
+          "snippet": "export function parseRemoteStreamServerMessage(text: string): RemoteStreamServerMessage {",
+          "symbol": "parseRemoteStreamServerMessage"
+        }
+      ],
+      "rust_canonical": {
+        "exact_keys": true,
+        "optional_fields": [
+          "value"
+        ],
+        "required_fields": [
+          "type",
+          "streamId"
+        ]
+      },
+      "rust_evidence": [
+        {
+          "line": 365,
+          "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+          "snippet": "WireParseError(\"api gateway: invalid Remote stream server message\");",
+          "symbol": "parse_remote_stream_server_message"
+        }
+      ],
+      "status": "match"
+    },
+    "sdk_json_rpc/client_requests/approval/request": {
+      "oracle_canonical": {
+        "method": "approval/request",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 246,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "export interface HarnessSdkClientRequestMap {",
+          "symbol": "HarnessSdkClientRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/error-envelope": {
+      "oracle_canonical": {
+        "error_fields": [
+          "code",
+          "message"
+        ],
+        "jsonrpc": "2.0",
+        "required_fields": [
+          "jsonrpc",
+          "id",
+          "error"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 263,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.write({ jsonrpc: '2.0', id, error: { code, message } })",
+          "symbol": "JsonRpcLineTransport"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/handler-failure-code": {
+      "oracle_canonical": -32603,
+      "oracle_evidence": [
+        {
+          "line": 242,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.writeError(id, -32603, error instanceof Error ? error.message : String(error))",
+          "symbol": "JsonRpcLineTransport.writeError"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/malformed-lines-ignored": {
+      "oracle_canonical": true,
+      "oracle_evidence": [
+        {
+          "line": 212,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "// Only JSON syntax errors reach this catch; malformed peer lines are ignored.",
+          "symbol": "JsonRpcLineTransport.handleLine"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/method-not-found-code": {
+      "oracle_canonical": -32601,
+      "oracle_evidence": [
+        {
+          "line": 235,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.writeError(id, -32601, `method not found: ${method}`)",
+          "symbol": "JsonRpcLineTransport.writeError"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/newline-delimited-json": {
+      "oracle_canonical": {
+        "framing": "newline-delimited-json",
+        "terminator": "\\n"
+      },
+      "oracle_evidence": [
+        {
+          "line": 267,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.output.write(`${JSON.stringify(message)}\\n`)",
+          "symbol": "JsonRpcLineTransport"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/notification-envelope": {
+      "oracle_canonical": {
+        "jsonrpc": "2.0",
+        "optional_fields": [
+          "params"
+        ],
+        "required_fields": [
+          "jsonrpc",
+          "method"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 165,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.write(params === undefined ? { jsonrpc: '2.0', method } : { jsonrpc: '2.0', method, params })",
+          "symbol": "JsonRpcLineTransport"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/request-envelope": {
+      "oracle_canonical": {
+        "id_prefix": "req_",
+        "jsonrpc": "2.0",
+        "required_fields": [
+          "jsonrpc",
+          "id",
+          "method",
+          "params"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 129,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "const message = { jsonrpc: '2.0', id, method, params }",
+          "symbol": "JsonRpcLineTransport"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/framing/result-envelope": {
+      "oracle_canonical": {
+        "jsonrpc": "2.0",
+        "required_fields": [
+          "jsonrpc",
+          "id",
+          "result"
+        ]
+      },
+      "oracle_evidence": [
+        {
+          "line": 240,
+          "path": "packages/sdk/protocol/src/transport.ts",
+          "snippet": "this.write({ jsonrpc: '2.0', id, result })",
+          "symbol": "JsonRpcLineTransport"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/host_requests/user-question/ask": {
+      "oracle_canonical": {
+        "method": "user-question/ask",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 60,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "export interface HarnessSdkHostRequestMap {",
+          "symbol": "HarnessSdkHostRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/initialize": {
+      "oracle_canonical": {
+        "method": "initialize",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 216,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "export interface HarnessSdkRequestMap {",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/prompt": {
+      "oracle_canonical": {
+        "method": "session/prompt",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 217,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'initialize': { params: InitializeParams; result: InitializeResult }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/query": {
+      "oracle_canonical": {
+        "method": "session/query",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 218,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/prompt': { params: SessionPromptParams; result: SessionPromptResult }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/resume": {
+      "oracle_canonical": {
+        "method": "session/resume",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 219,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/query': { params: SessionQueryParams; result: SessionQueryResult }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/wait": {
+      "oracle_canonical": {
+        "method": "session/wait",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 220,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/resume': { params: SessionResumeParams; result: Record<string, never> }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/working-directory/get": {
+      "oracle_canonical": {
+        "method": "session/working-directory/get",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 221,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/wait': { params: SessionWaitParams; result: Record<string, never> }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/session/working-directory/set": {
+      "oracle_canonical": {
+        "method": "session/working-directory/set",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 222,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/working-directory/get': { params: SessionWorkingDirectoryParams; result: SessionWorkingDirectoryResult }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/methods/shutdown": {
+      "oracle_canonical": {
+        "method": "shutdown",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 223,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session/working-directory/set': { params: SessionWorkingDirectorySetParams; result: SessionWorkingDirectoryResult }",
+          "symbol": "HarnessSdkRequestMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/session.event": {
+      "oracle_canonical": {
+        "method": "session.event",
+        "shape": "named-type"
+      },
+      "oracle_evidence": [
+        {
+          "line": 201,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'user-question.cancelled': SdkUserQuestionCancelled",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/session.query.completed": {
+      "oracle_canonical": {
+        "method": "session.query.completed",
+        "shape": "inline-object"
+      },
+      "oracle_evidence": [
+        {
+          "line": 204,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "/** Completion of a command query, including model activity and automatic goal rounds it starts. */",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/session.status": {
+      "oracle_canonical": {
+        "method": "session.status",
+        "shape": "named-type"
+      },
+      "oracle_evidence": [
+        {
+          "line": 202,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'session.event': SessionEventNotification",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/subagent.finished": {
+      "oracle_canonical": {
+        "method": "subagent.finished",
+        "shape": "named-type"
+      },
+      "oracle_evidence": [
+        {
+          "line": 211,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "'subagent.started': SubagentStartedNotification",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/subagent.started": {
+      "oracle_canonical": {
+        "method": "subagent.started",
+        "shape": "named-type"
+      },
+      "oracle_evidence": [
+        {
+          "line": 208,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "finalResponse: string",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    },
+    "sdk_json_rpc/notifications/user-question.cancelled": {
+      "oracle_canonical": {
+        "method": "user-question.cancelled",
+        "shape": "named-type"
+      },
+      "oracle_evidence": [
+        {
+          "line": 200,
+          "path": "packages/sdk/protocol/src/types.ts",
+          "snippet": "export interface HarnessSdkNotificationMap {",
+          "symbol": "HarnessSdkNotificationMap"
+        }
+      ],
+      "rust_canonical": null,
+      "rust_evidence": [],
+      "status": "missing-in-rust"
+    }
+  },
+  "format_version": 1,
+  "generated_at": "2026-11-28T03:15:52.214562+00:00",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "summary": {
+    "blocking_gap_count": 206,
+    "different": 0,
+    "match": 51,
+    "missing-in-oracle": 0,
+    "missing-in-rust": 206,
+    "total_compared": 257
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schema": "dsh.vm3.stream-script.v1",
+  "id": "terminal-follower",
+  "target_scenarios": ["TM-QB-001"],
+  "layer": "terminal-stream",
+  "status": "blocked-until-owning-implementation-lands",
+  "oracle": "packages/api/terminal-controller/src/stream.ts and packages/api/terminal-controller/tests/stream.spec.ts",
+  "fixture_frame": {"type": "output", "sequence": 1, "data": "终端"},
+  "byte_accounting": "Buffer.byteLength(JSON.stringify(frame), 'utf8') in the TypeScript oracle; native must use the exact serialized frame bytes at its own wire boundary and document any encoding difference",
+  "cases": [
+    {
+      "id": "exact-limit",
+      "max_bytes": "encoded fixture frame size",
+      "steps": ["push frame", "read frame", "push frame", "finish", "push ignored late frame", "read frame", "read done"],
+      "expected": "exact cap accepted; capacity returns after consume; finish drains queued frame"
+    },
+    {
+      "id": "accumulated-overflow",
+      "max_bytes": "encoded fixture frame size",
+      "steps": ["push frame", "push same frame again", "read"],
+      "expected": "second push fails follower with reconnect-to-recover error; queued data is not delivered as healthy output"
+    },
+    {
+      "id": "detach-discards",
+      "max_bytes": 1000,
+      "steps": ["push frame", "close", "push frame", "read"],
+      "expected": "read is done; later output ignored"
+    },
+    {
+      "id": "pre-cancelled",
+      "max_bytes": 1000,
+      "steps": ["push frame", "start read with already-cancelled generation token"],
+      "expected": "no buffered output is delivered to the dead generation"
+    },
+    {
+      "id": "wake-on-cancel",
+      "max_bytes": 1000,
+      "steps": ["start pending read", "cancel generation token"],
+      "expected": "pending read ends without output and without killing terminal producer"
+    },
+    {
+      "id": "finish-then-late-input-failure",
+      "max_bytes": 1000,
+      "steps": ["push frame", "finish", "fail with late write failure", "drain"],
+      "expected": "queued final output drains before completion; late input failure does not replace graceful finish"
+    }
+  ]
+}

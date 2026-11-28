@@ -1,0 +1,262 @@
+{
+  "schema_version": 1,
+  "generated_by": "validate_integration_model_layer.py",
+  "compile_execution": {
+    "performed": false,
+    "reason": " VM/task constraints forbid broad compilation; this audit is static and read-only. No cargo check result is claimed."
+  },
+  "branches": {
+    "main": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0",
+    "lane_api_model": "6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+    "support_llm_typert": "23016aadc765f3f46acc17003e00cef72dd09e2a"
+  },
+  "changed_file_overlap": [
+    "rust/Cargo.lock",
+    "rust/crates/llm/llm/Cargo.toml",
+    "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+    "rust/crates/llm/llm/src/units/u085a/content.rs",
+    "rust/crates/llm/llm/src/units/u085a/error.rs",
+    "rust/crates/llm/llm/src/units/u085a/message.rs",
+    "rust/crates/llm/llm/src/units/u085a/types.rs"
+  ],
+  "checks": [
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "branch-and-manifest-conflict",
+      "description": "lane-api-model and support-llm-typert independently change the same llm/core files, so integration cannot apply both branch tips without a manual semantic merge.",
+      "path": "rust/crates/llm/llm",
+      "line": null,
+      "evidence": {
+        "overlap_files": [
+          "rust/Cargo.lock",
+          "rust/crates/llm/llm/Cargo.toml",
+          "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+          "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "rust/crates/llm/llm/src/units/u085a/error.rs",
+          "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "rust/crates/llm/llm/src/units/u085a/types.rs"
+        ]
+      },
+      "inference": "The intersection proves overlapping diffs, not textual conflict hunks; no merge-tree or checkout was run."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "missing-module-export",
+      "description": "lane-api-model leaves u085a/mod.rs as the generated placeholder, so its assembler/content/error/message/types files are not module-declared or exported.",
+      "branch": "origin/devin/lane-api-model",
+      "path": "rust/crates/llm/llm/src/units/u085a/mod.rs",
+      "line": 3,
+      "inference": "Because Rust only compiles reachable modules, files absent from mod.rs are dead on disk rather than crate API."
+    },
+    {
+      "status": "present",
+      "severity": "info",
+      "category": "missing-module-export",
+      "description": "support-llm-typert does declare and glob-re-export the u085a implementation modules inside the unit.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/mod.rs",
+      "line": 12,
+      "inference": "This fixes lane-api-model's unit-local export omission only; it does not create a stable crate-root API."
+    },
+    {
+      "status": "present",
+      "severity": "high",
+      "category": "missing-module-export",
+      "description": "Neither migration branch exposes the LLM vocabulary at the crate root; consumers must depend on the migration-layout path dsh_llm_llm::units::u085a::*.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/lib.rs",
+      "line": 8,
+      "inference": "The crate documentation itself says the units layout is compatibility scaffolding to be replaced during integration."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "manifest-conflict",
+      "description": "lane-api-model correctly depends on the attachment crate, while support-llm-typert removes that dependency and defines local lookalike ImageAttachmentRef/FileAttachmentRef structs in llm types.",
+      "path": "rust/crates/llm/llm/Cargo.toml + rust/crates/llm/llm/src/units/u085a/types.rs",
+      "line": 49,
+      "evidence": {
+        "lane_import_line": 3,
+        "lane_manifest_line": 9,
+        "support_local_image_line": 49,
+        "support_local_file_line": 62
+      },
+      "inference": "Distinct Rust structs are not type-identical even if their serde field names match; using support verbatim would split the attachment contract across crates."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "streaming-type-contract",
+      "description": "The support LlmAdapter trait omits the TypeScript adapter surface for provider retry policy, sync image pricing/targets, model catalog listing, and one-generation prepareCall binding.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+      "line": 93,
+      "evidence": {
+        "ts_adapter_contract_lines": {
+          "providerRetryPolicy": 205,
+          "imageRequestPricing": 218,
+          "imageRequestTarget": 230,
+          "listModels": 242,
+          "prepareCall": 272
+        }
+      },
+      "inference": "Absent methods are established by static scan; the impact is integration inference from the TypeScript oracle contract."
+    },
+    {
+      "status": "present",
+      "severity": "high",
+      "category": "streaming-type-contract",
+      "description": "The Rust trait models stream setup failure but not mid-stream failure: stream items are bare StreamChunk rather than Result<StreamChunk, LlmError>.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+      "line": 118,
+      "evidence": {
+        "ts_iteration_failure_line": 1107
+      },
+      "inference": "A Rust adapter can emulate failure by yielding a finish chunk, but the type system cannot distinguish transport failure from a legitimate terminal finish; this weakens the oracle's error-normalization boundary."
+    },
+    {
+      "status": "present",
+      "severity": "high",
+      "category": "streaming-type-contract",
+      "description": "ContentBlock is a closed serde enum in the support branch while its comment claims unknown future blocks are retained losslessly; the TypeScript contract is merge-extensible.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/types.rs",
+      "line": 86,
+      "evidence": {
+        "ts_content_block_map_line": 144
+      },
+      "inference": "serde internally tagged enums reject unknown tags unless an explicit catch-all representation exists; no such variant is present in the enum body inspected here."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "streaming-type-contract",
+      "description": "The support llm crate has registry/preparation helpers but no LlmRuntime service and no llm/stream waterfall interception point comparable to the oracle.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+      "line": 133,
+      "evidence": {
+        "ts_runtime_line": 336,
+        "ts_waterfall_line": 78
+      },
+      "inference": "Without the runtime/waterfall seam, retry, replay/routing, remote exposure, and adapter-failure normalization cannot integrate at the oracle's extension point."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "integration-order-compile-blocker",
+      "description": "lane-api-model's llm vocabulary imports dsh_attachment_attachment::units::u009a, but main's u009a is still a placeholder; the attachment implementation currently exists on the lane branch, so lane llm cannot compile against main until u009a is integrated first.",
+      "branch": "origin/devin/lane-api-model",
+      "path": "rust/crates/attachment/attachment/src/units/u009a/mod.rs",
+      "line": 12,
+      "evidence": {
+        "main_placeholder_line": 3,
+        "llm_import_line": 3
+      },
+      "inference": "This is a static compile-order blocker for lane integration, not a cargo-check result: the referenced module path is empty until the lane attachment unit lands."
+    },
+    {
+      "status": "present",
+      "severity": "medium",
+      "category": "streaming-type-contract",
+      "description": "support validation accepts systemPromptUpdate \"replace\", while the TypeScript oracle accepts only \"in-history\".",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm/src/units/u085a/runtime.rs",
+      "line": 440,
+      "evidence": {
+        "ts_validation_line": 792
+      },
+      "inference": "This is a verified validation mismatch; whether \"replace\" is a deliberate native extension is not documented in the inspected branch."
+    },
+    {
+      "status": "present",
+      "severity": "critical",
+      "category": "provider-protocol-mismatch",
+      "description": "support llm-deepseek posts to /chat/completions, but the TypeScript DeepSeek adapter is a Messages API adapter using anthropic-version/beta headers, content-block streaming, replay state, files/images, and request extensions.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+      "line": 625,
+      "evidence": {
+        "ts_messages_headers_line": 156,
+        "ts_content_block_start_line": 124,
+        "ts_replay_finish_line": 175,
+        "rust_replay_none_line": 388
+      },
+      "inference": "The endpoint string and missing wire behavior are facts; production incompatibility is inference from the oracle's Messages-specific contract."
+    },
+    {
+      "status": "present",
+      "severity": "high",
+      "category": "provider-protocol-mismatch",
+      "description": "support SSE decoding converts each arbitrary reqwest byte chunk independently with str::from_utf8, unlike the oracle's TextDecoderStream incremental decoding.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+      "line": 667,
+      "evidence": {
+        "ts_text_decoder_line": 14
+      },
+      "inference": "Because TCP/chunk boundaries need not align to UTF-8 code points, split multibyte sequences can be misreported as malformed streams."
+    },
+    {
+      "status": "present",
+      "severity": "high",
+      "category": "typert-layering-contract",
+      "description": "Remote mux/stream wire contracts are duplicated: support typert-protocol defines its own copy while the already migrated api/gateway unit owns an independent implementation.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/typert/protocol/src/units/u089b/mod.rs",
+      "line": 17,
+      "evidence": {
+        "gateway_protocol_line": 14,
+        "ts_owner_line": 7
+      },
+      "inference": "The duplication is factual; the integration risk is that the copies can drift because neither crate depends on the other."
+    },
+    {
+      "status": "present",
+      "severity": "medium",
+      "category": "typert-layering-contract",
+      "description": "support typert-protocol embeds Connection unary RPC envelopes in the Typert protocol crate, although the TypeScript owner is client/connection and result success values may be absent/undefined.",
+      "branch": "origin/devin/support-llm-typert",
+      "path": "rust/crates/typert/protocol/src/units/u089b/mod.rs",
+      "line": 212,
+      "inference": "serde_json::Value cannot represent a missing success value inside ServerResult::Ok; this must be reconciled with api/gateway's has_value/Option representations before wire integration."
+    }
+  ],
+  "placeholder_units_on_support_branch": [
+    {
+      "path": "rust/crates/llm/llm/src/units/u085b/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/llm/llm/src/units/u085c/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/llm/llm-deepseek/src/units/u087b/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/llm/llm-pi-ai/src/units/u084b/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/llm/llm-pi-ai/src/units/u084c/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/typert/generator/src/units/u086b/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/typert/generator/src/units/u086c/mod.rs",
+      "line": 3
+    },
+    {
+      "path": "rust/crates/typert/generator/src/units/u088/mod.rs",
+      "line": 3
+    }
+  ]
+}

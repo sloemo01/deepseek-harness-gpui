@@ -1,0 +1,13 @@
+{
+  "lane": "overlap-plugin-apps-shell",
+  "status": "complete-with-gaps",
+  "summary": "Created a read-only overlap reconciliation inventory for devin/lane-plugin-apps-shell. Current visible lane head 90d254a557b00b3730e5567374975e2349ba5d28 changes 57 rust files: 29 inside 17 of 33 reassigned support-owned scopes, 11 in retained lane scopes, 16 crate manifests, and deletes rust/migration/shared-support-assignments.json. The ownership snapshot is stale: it lists 24 overlap files at lane head 032efd9c; the current branch adds five more overlap files. Static oracle comparison shows substantive but partial lane implementations for CLI/profile boot, app-boot composition, vendor include/loader startup activation, desktop-host admission/control, desktop update/quit policy, web startup, presets, and Python SDK transport/runtime discovery. Direct support-versus-lane behavioral comparison was impossible because the referenced support worktrees and git objects are absent on this VM.",
+  "artifacts": [
+    "README.md",
+    "overlap-report.json",
+    "overlap-files.csv",
+    "validate_overlap.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Do not merge devin/lane-plugin-apps-shell wholesale: it deletes rust/migration/shared-support-assignments.json and modifies 16 Cargo.toml files outside implementation target_scope directories. Treat all 29 reassigned-scope files as support-owned collision candidates; use the lane only as a donor/reference after owner review. Reconcile vendor include/loader first, then app-boot, presets/bundles, app launchers, and Python SDK. No Rust compilation, broad build, test suite, or git mutation was run."
+}

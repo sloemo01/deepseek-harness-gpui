@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "lane": "harness-plugin-lifecycle",
+  "format": "implementation-neutral behavior fixture specifications. They describe observations a Rust validation harness must make; they are not production code and are not executable by themselves.",
+  "fixtures": [
+    {
+      "id": "F01",
+      "title": "one effect disposes yielded cleanup in reverse order",
+      "invariants": ["REG-001", "REG-002", "DISP-001"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:403-427", "vendor/cordis/src/fiber.ts:455-469"],
+      "setup": "Create one fiber/effect owner. In a single effect body, yield or return cleanup disposers first and second in that order.",
+      "steps": ["Let setup complete.", "Dispose the returned effect or the owning fiber."],
+      "oracle_expected": ["cleanup order is exactly second,first", "each cleanup runs once", "a second dispose call is a no-op or joins the same cleanup"],
+      "negative_control": "Do not use two independent top-level effects in this fixture; their completion ordering is concurrent except for dependency edges."
+    },
+    {
+      "id": "F02",
+      "title": "effect setup failure rolls back cleanup already yielded by that effect",
+      "invariants": ["REG-001", "FAIL-003"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:384-427", "vendor/cordis/src/fiber.ts:532-576"],
+      "setup": "Create a generator effect that yields cleanup first and then throws setup-error. Also create an effect body that returns a non-effect scalar such as 42 in a separate case.",
+      "steps": ["Attempt to register each effect.", "Capture thrown errors and cleanup order."],
+      "oracle_expected": ["the original setup TypeError/error reaches the caller", "cleanup first is rolled back before control returns", "the scalar shape produces TypeError Invalid effect"],
+      "negative_control": "Do not expect unrelated independent effects to be rolled back merely because this effect failed."
+    },
+    {
+      "id": "F03",
+      "title": "disposed fibers reject new effects and settle DISPOSED",
+      "invariants": ["REG-002", "DISP-003", "ACT-004"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:373-382", "vendor/cordis/src/fiber.ts:430-450", "scripts/cordis-core-rc12.spec.ts:108-121"],
+      "setup": "Create one plugin fiber, dispose it, then attempt ctx.effect or listener registration from its context.",
+      "steps": ["Await disposal.", "Attempt new effect registration.", "Inspect state."],
+      "oracle_expected": ["registration throws INACTIVE_EFFECT", "state is DISPOSED", "repeated disposal is safe"]
+    },
+    {
+      "id": "F04",
+      "title": "listener registration order, prepend, once, and automatic removal",
+      "invariants": ["REG-003", "WF-001"],
+      "oracle_evidence": ["vendor/cordis/src/events.ts:267-327"],
+      "setup": "Register ordinary listener normal, then prepended listener first, then once listener once on the same event from owned fibers.",
+      "steps": ["Dispatch once.", "Dispose the owning fiber.", "Dispatch again."],
+      "oracle_expected": ["prepend-controlled listener runs before ordinary registrations", "once listener fires at most once", "listeners owned by the disposed fiber are absent from later dispatches", "listener removal does not remove a different registration with an equal-looking closure identity"]
+    },
+    {
+      "id": "F05",
+      "title": "injected consumer waits for an active provider",
+      "invariants": ["DEP-001", "DEP-002", "REG-005", "FAIL-006"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:625-668", "vendor/cordis/src/reflect.ts:313-349"],
+      "setup": "Mount a consumer declaring service dependency svc before any provider exists. Then mount or activate a provider of svc.",
+      "steps": ["Observe consumer before provider.", "Provide svc.", "Await lifecycle settlement.", "Optionally make the provider availability predicate throw in a separate case."],
+      "oracle_expected": ["consumer begins PENDING rather than executing its body", "after an ACTIVE provider appears, consumer loads and can read svc", "if provider check throws, the error is logged and the dependency remains unavailable"]
+    },
+    {
+      "id": "F06",
+      "title": "provider replacement re-evaluates and reloads dependents",
+      "invariants": ["DEP-002", "DEP-003", "ACT-006"],
+      "oracle_evidence": ["vendor/cordis/src/reflect.ts:351-376", "vendor/cordis/src/fiber.ts:639-668"],
+      "setup": "Mount provider version A and consumer depending on its service. Replace or restart the provider so a new implementation identity/uid is published.",
+      "steps": ["Record consumer activation and cleanup generations.", "Replace provider implementation.", "Await both fibers."],
+      "oracle_expected": ["consumer cleanup for generation A runs", "consumer activation for generation B runs", "consumer does not continue using generation A after settlement", "no dependent is left PENDING when an ACTIVE provider exists"]
+    },
+    {
+      "id": "F07",
+      "title": "provider cleanup waits for dependent teardown while service remains readable",
+      "invariants": ["DISP-002"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:734-768", "vendor/cordis/src/reflect.ts:333-347", "scripts/cordis-core-lifecycle.spec.ts:74-100"],
+      "setup": "Provider publishes svc with alive=true. Consumer injects svc and its cleanup blocks on a gate, reads svc.alive, then records consumer. Provider cleanup records provider and flips alive=false.",
+      "steps": ["Start provider disposal or restart.", "Verify consumer cleanup has started and provider cleanup has not completed.", "Release consumer gate.", "Await all lifecycle work."],
+      "oracle_expected": ["consumer observes svc.alive=true during its teardown", "event order is consumer,provider", "the same ordering holds for provider dispose and restart"]
+    },
+    {
+      "id": "F08",
+      "title": "isolation boundary blocks fallback to injected ancestor service",
+      "invariants": ["DEP-004", "DEP-005"],
+      "oracle_evidence": ["vendor/cordis/src/context.ts:111-130", "scripts/cordis-core-rc12.spec.ts:72-106", "scripts/cordis-core-lifecycle.spec.ts:102-120"],
+      "setup": "Provide svc=outer. In a plugin that injects svc, create a normal child context and an isolated child context for svc, including a case pinned to the parent label.",
+      "steps": ["Read svc in the normal child.", "Read svc in isolated children before providing a local implementation.", "Provide then withdraw a local implementation in the isolated scope."],
+      "oracle_expected": ["normal child reads outer", "isolated child cannot read svc through the topology-sensitive property before local provision", "after withdrawal the isolated scope still does not fall back to outer", "ctx.get remains the optional access path rather than ctx.svc"]
+    },
+    {
+      "id": "F09",
+      "title": "service value writes are provider-owned",
+      "invariants": ["DEP-006"],
+      "oracle_evidence": ["vendor/cordis/src/reflect.ts:281-301"],
+      "setup": "Provider fiber publishes svc. Consumer fiber injects svc.",
+      "steps": ["Provider sets svc to a new value.", "Consumer attempts to set svc.", "Consumer attempts to set neverProvided."],
+      "oracle_expected": ["provider write succeeds", "consumer write to svc fails because the service belongs to another fiber", "write to neverProvided fails without provide"]
+    },
+    {
+      "id": "F10",
+      "title": "service intercept metadata precedence",
+      "invariants": ["DEP-007"],
+      "oracle_evidence": ["vendor/cordis/src/service.ts:78-112", "scripts/cordis-core-rc12.spec.ts:47-70"],
+      "setup": "Service exposes resolved metadata. Inject metadata {a:1,b:1}; outer intercept {b:2}; inner intercept {c:3}. In a second service override mergeIntercept to concatenate tags.",
+      "steps": ["Resolve metadata in the injected child context.", "Resolve metadata through the tagged merge override."],
+      "oracle_expected": ["default shallow merge is {a:1,b:2,c:3}", "ordered custom merge observes values in precedence order inject,outer,inner"]
+    },
+    {
+      "id": "F11",
+      "title": "waterfall middleware ordering, veto, and one-shot next",
+      "invariants": ["WF-001"],
+      "oracle_evidence": ["vendor/cordis/src/events.ts:240-265", "docs/cordis-primer.md:29-35", "scripts/cordis-core-lifecycle.spec.ts:178-188"],
+      "setup": "Register listeners A then B, plus prepended listener P. Each records entry and delegates. Add separate veto and repeated-next cases.",
+      "steps": ["Dispatch with fallback.", "Dispatch with a listener that returns without next.", "Have one listener call the same next twice."],
+      "oracle_expected": ["wrapping order honors prepend/registration order", "values propagate outward through next return values", "veto skips downstream listeners and fallback", "repeated next invocation throws 'next() called multiple times'"]
+    },
+    {
+      "id": "F12",
+      "title": "startup throw is contained in a FAILED fiber and disposal remains complete",
+      "invariants": ["ACT-001", "ACT-002", "ACT-004", "ACT-005", "FAIL-001", "INF-001"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:703-731", "scripts/cordis-core-rc12.spec.ts:108-121"],
+      "setup": "Plugin registers cleanup effect early and then throws startup-error during apply. Capture logger output, fiber state, cleanup timing, and fiber.await() result.",
+      "steps": ["Await fiber settlement and catch the startup error.", "Record whether cleanup already ran before explicit disposal.", "Dispose the fiber.", "Inspect final state and cleanup count."],
+      "oracle_expected": ["the startup error is logged", "fiber.await() rethrows startup-error", "state is FAILED before disposal and DISPOSED after disposal", "cleanup is attempted during the failed activation unload and runs exactly once by the end of disposal"],
+      "oracle_inference_to_check": "Source control flow indicates cleanup is unloaded as part of the failed activation before fiber.await() settles, because the error path changes the epoch and reaches the unload branch. Treat exact timing as a control-flow inference to probe, not a directly tested oracle assertion."
+    },
+    {
+      "id": "F13",
+      "title": "internal/plugin observers can shape dependencies before initial resolution",
+      "invariants": ["ACT-003", "DISP-004"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:327-347", "vendor/cordis/src/fiber.ts:292-336"],
+      "setup": "Install an internal/plugin observer that mutates a newly published fiber's inject map to add svc. Mount the plugin before svc exists.",
+      "steps": ["Observe initial state.", "Provide svc.", "Await settlement.", "Repeat with observer throwing synchronously during publication if publication-failure containment is in scope."],
+      "oracle_expected": ["fiber is initially PENDING because the observer-added dependency is honored", "fiber activates after svc appears", "a synchronous publication failure disposes the new child before the error escapes"],
+      "notes": "The observer-mutation portion is directly documented by source comments at fiber.ts:338-341; use it as a compatibility decision point if Rust does not expose mutable inject maps."
+    },
+    {
+      "id": "F14",
+      "title": "rapid config updates collapse superseded activations",
+      "invariants": ["ACT-006", "ACT-007", "WF-002"],
+      "oracle_evidence": ["scripts/cordis-core-lifecycle.spec.ts:27-72", "vendor/cordis/src/fiber.ts:805-840"],
+      "setup": "Plugin applies numeric config. Activation for value 1 blocks on a gate and registers cleanup. Start update 1, wait until it starts, then start updates 2 and 3 before releasing the gate. Include a variant where activation 1 throws after being superseded.",
+      "steps": ["Release the gate.", "Await all update promises.", "Record applied configs, cleanup configs, state, and effectiveConfig."],
+      "oracle_expected": ["applied configs are [0,1,3], never [...,2]", "cleanup configs before final disposal are [0,1]", "state ends ACTIVE and effectiveConfig is 3", "a superseded activation failure is cleaned up and does not fail the latest activation"]
+    },
+    {
+      "id": "F15",
+      "title": "retained-instance update publication ignores stale and rejected completions",
+      "invariants": ["WF-002"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:805-840", "scripts/cordis-core-lifecycle.spec.ts:122-176"],
+      "setup": "Plugin starts with config 0 and an internal/update listener that can retain the instance by not calling next. Make update 1 blocked/stale, update 2 succeed first, and update 3 reject.",
+      "steps": ["Resolve the blocked older update after update 2.", "Reject update 3.", "Record rawConfig, effectiveConfig, and plugin body invocations."],
+      "oracle_expected": ["effectiveConfig remains 0 until update 2 publishes", "the stale completion for update 1 does not overwrite effectiveConfig 2", "rejected update 3 updates rawConfig but leaves effectiveConfig 2", "the plugin body did not restart merely because retained-instance updates completed"],
+      "negative_control": "If a listener delegates with next(), restart semantics apply; do not conflate vetoed and delegated updates."
+    },
+    {
+      "id": "F16",
+      "title": "config schema validation is synchronous and errors are fiber-local",
+      "invariants": ["WF-003", "ACT-005", "ACT-007", "FAIL-001"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:18-92", "vendor/cordis/src/events.ts:156-160", "scripts/cordis-core-rc12.spec.ts:132-141"],
+      "setup": "Plugin has a standard-schema Config validator. Supply invalid config with a path containing keyed segments, then update with valid config. Include an async validator variant.",
+      "steps": ["Start plugin with invalid config.", "Inspect error type/message/state.", "Update with valid config.", "Run async validator variant."],
+      "oracle_expected": ["invalid config raises ValidationError with 'invalid config' and dotted keyed path such as 0.name", "ValidationError.is recognizes the branded error", "async validation throws TypeError 'Async config validation is not supported'", "a valid update can clear failure and reload the fiber"]
+    },
+    {
+      "id": "F17",
+      "title": "teardown failure containment boundaries",
+      "invariants": ["FAIL-002", "FAIL-004", "DISP-001"],
+      "oracle_evidence": ["vendor/cordis/src/fiber.ts:742-752", "vendor/cordis/src/fiber.ts:149-167", "vendor/cordis/src/fiber.ts:455-469"],
+      "setup": "Create independent top-level effects A then B; A cleanup throws while B cleanup records. In a separate single effect, yield failing cleanup first-registered and recording cleanup second-registered so the failing one runs first in reverse order. Add an internal/plugin disposal observer that throws and another that rejects.",
+      "steps": ["Dispose the owner.", "Capture log errors and whether each cleanup ran."],
+      "oracle_expected": ["independent top-level cleanup B is still attempted even when A fails", "all teardown errors are logged without making Fiber._unload reject", "disposal observer failures are logged and do not break ownership cleanup"],
+      "oracle_control_flow_expectation": "Within one effect, a failing earlier-in-reverse-order disposer interrupts later disposers in that same effect because the reverse chain has no per-disposer catch; do not claim per-effect containment that the source does not implement."
+    },
+    {
+      "id": "F18",
+      "title": "event dispatch failure modes",
+      "invariants": ["FAIL-005"],
+      "oracle_evidence": ["vendor/cordis/src/events.ts:187-265", "scripts/cordis-core-rc12.spec.ts:123-130"],
+      "setup": "For event X register one listener that throws sync-error and one slow listener that records completion. Repeat for symbol-named event S. Also register throwing listeners for emit, serial, bail, and waterfall cases.",
+      "steps": ["Dispatch parallel X and S.", "Dispatch the other modes."],
+      "oracle_expected": ["parallel waits for all listeners and throws AggregateError naming X or Symbol(S)", "the AggregateError contains the listener failures", "emit/serial/bail/waterfall failures propagate through their direct call path rather than using parallel's AggregateError wrapper"]
+    },
+    {
+      "id": "F19",
+      "title": "composition-level startup and reload failure policy",
+      "invariants": ["FAIL-007"],
+      "oracle_evidence": ["packages/boot/app-boot/README.md:95-117", "packages/boot/app-boot/README.md:146-152"],
+      "setup": "Boot a composition with one optional failing entry, one required failing entry, one entry pending on a missing service, and a generation update that removes entries.",
+      "steps": ["Judge startup/reload outcomes.", "Check whether removed fibers complete disposal before the operation settles.", "Inspect startup diagnostics and labels."],
+      "oracle_expected": ["optional entry failure warns and composition continues", "required entry failure rejects boot after disposal with plugin tree diagnostics", "pending optional entries are warnings and can start later when a provider appears", "HMR reload failure keeps prior instance/config", "host preparation failure and plugin tree load failure retain distinct labels"]
+    },
+    {
+      "id": "F20",
+      "title": "loader entry activation, disable, self-dispose persistence, and loader await",
+      "invariants": ["LDR-001", "LDR-002", "LDR-003", "LDR-007"],
+      "oracle_evidence": ["vendor/loader/src/config/entry.ts:92-153", "vendor/loader/src/config/entry.ts:250-276", "vendor/loader/src/index.ts:149-208", "scripts/cordis-entry-commit.spec.ts:46-64"],
+      "setup": "Create a loader tree with an entry whose disabled value is a !!js expression evaluated against loader context, plus a normal enabled entry. Mount a consumer depending on loader with intercept await=true while entries are still initializing.",
+      "steps": ["Observe the dependent while entry tasks are in flight.", "Disable the entry through an options update.", "Re-enable it.", "Dispose the entry root fiber directly.", "Dispose a nested child plugin separately.", "Force an import failure in another entry."],
+      "oracle_expected": ["the await-dependent remains PENDING until loader tasks drain", "disabled update disposes the entry fiber", "re-enabling can initialize the entry again", "direct root-fiber self-disposal persists disabled=true in the entry mutation report", "disposing a nested child does not persist disabled=true", "import failure is logged and creates no fiber"],
+      "negative_control": "Do not treat loader-driven remove/HMR/parent teardown as self-dispose; Loader explicitly excludes those paths."
+    },
+    {
+      "id": "F21",
+      "title": "volatile entry config commits in place without remounting",
+      "invariants": ["LDR-004", "LDR-005", "WF-002", "WF-003"],
+      "oracle_evidence": ["vendor/loader/src/config/entry.ts:155-211", "vendor/loader/README.md:69-75", "scripts/loader-volatile-update.spec.ts:43-131"],
+      "setup": "Mount an entry whose schema has volatile fields at root, nested object, and array paths. Register loader/volatile-update and internal/update observers.",
+      "steps": ["Change only volatile config values.", "Repeat an identical volatile edit.", "Submit an invalid volatile candidate.", "Submit a mixed volatile-plus-ordinary change.", "Change a volatile whole-config reference in a separate case."],
+      "oracle_expected": ["volatile-only edits do not remount and do not invoke internal/update hooks", "effectiveConfig object identity is retained", "all changed volatile references are committed before one loader/volatile-update event carrying every changed path", "an unchanged repeat emits no additional event", "invalid candidates leave running references unchanged and emit no event", "mixed ordinary changes use ordinary update/remount hooks", "whole-config volatility reports the root path []"],
+      "negative_control": "Pending fibers, context changes, non-config option changes, and ordinary effective-value changes must not take the volatile in-place path."
+    },
+    {
+      "id": "F22",
+      "title": "entry group reconciliation disposal and sibling containment",
+      "invariants": ["LDR-006", "FAIL-007"],
+      "oracle_evidence": ["vendor/loader/src/config/group.ts:22-127", "scripts/cordis-loader-rc9.spec.ts:44-61"],
+      "setup": "Create a group containing valid sibling A, valid sibling B, and an entry C that will receive invalid replacement options. Include a removable entry D.",
+      "steps": ["Reconcile the group so C is invalid, D is removed, and A/B remain valid.", "Inspect store membership, disposal, mutation reports, and sibling states.", "Dispose the nested Group service."],
+      "oracle_expected": ["invalid options reject before a new tree mutation and dispose any existing entry with that id after unregistering it", "removal unregisters before disposal and does not produce a self-disable mutation report", "individual create errors are logged while independent sibling reconciliation continues", "disposing the nested Group service stops its children through its Service.init cleanup effect"],
+      "negative_control": "Child reconciliation uses Promise.all; do not require a deterministic completion order among independent entries."
+    }
+  ]
+}

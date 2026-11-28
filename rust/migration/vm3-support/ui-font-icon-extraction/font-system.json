@@ -1,0 +1,1606 @@
+{
+  "facts": {
+    "text_stack_exact": [
+      "-apple-system",
+      "BlinkMacSystemFont",
+      "Segoe UI",
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Microsoft YaHei",
+      "Helvetica Neue",
+      "Helvetica",
+      "Arial",
+      "sans-serif"
+    ],
+    "text_stack_source": "packages/client/ui-theme/src/styles/base.css lines 6-10",
+    "brand_stack_exact": [
+      "Montserrat",
+      "<text stack>"
+    ],
+    "brand_stack_source": "packages/client/ui-theme/src/styles/base.css line 10 and brand-font.css lines 2-24",
+    "code_stack_exact": [
+      "SF Mono",
+      "JetBrains Mono",
+      "Fira Code",
+      "Consolas",
+      "Liberation Mono",
+      "Menlo",
+      "Courier",
+      "PingFang SC",
+      "Microsoft YaHei"
+    ],
+    "code_stack_source": "packages/client/ui-theme/src/styles/base.css lines 11-13; comment lines 3-5 says bare monospace is deliberately omitted because Windows CJK falls back to SimSun",
+    "terminal_stack_exact": [
+      "ui-monospace",
+      "SFMono-Regular",
+      "Menlo",
+      "Consolas",
+      "monospace"
+    ],
+    "terminal_stack_source": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx lines 184-189",
+    "user_font_prepend_contract": "body variables --dsh-font-family-text/code/terminal hold normalized user lists and are prepended to built-in stacks; empty means built-in only",
+    "user_font_prepend_source": "packages/client/ui-theme/src/styles/base.css lines 26-34; theme-settings.ts lines 71-89 and 149-169; terminal.tsx lines 184-189"
+  },
+  "font_size_settings": {
+    "text": {
+      "field": "fontSize",
+      "css_variable": "--dsh-content-font-size",
+      "min": 10,
+      "max": 22,
+      "default": 14,
+      "integer_px": true
+    },
+    "code": {
+      "field": "codeFontSize",
+      "css_variable": "--dsh-code-font-size",
+      "min": 10,
+      "max": 16,
+      "default": 11,
+      "integer_px": true
+    },
+    "terminal": {
+      "field": "terminalFontSize",
+      "css_variable": "--dsh-terminal-font-size",
+      "min": 10,
+      "max": 20,
+      "default": 13,
+      "integer_px": true
+    },
+    "source": "packages/client/ui-theme/src/theme-settings.ts lines 52-69"
+  },
+  "brand_font_faces": [
+    {
+      "family": "Montserrat",
+      "style": "normal",
+      "weight": 300,
+      "font_display": "swap",
+      "format": "woff2",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/brand-font.css",
+        "line": 10
+      },
+      "file": {
+        "path": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+        "sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+        "bytes": 61548
+      }
+    },
+    {
+      "family": "Montserrat",
+      "style": "normal",
+      "weight": 400,
+      "font_display": "swap",
+      "format": "woff2",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/brand-font.css",
+        "line": 2
+      },
+      "file": {
+        "path": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+        "sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+        "bytes": 62008
+      }
+    },
+    {
+      "family": "Montserrat",
+      "style": "normal",
+      "weight": 500,
+      "font_display": "swap",
+      "format": "woff2",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/brand-font.css",
+        "line": 18
+      },
+      "file": {
+        "path": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+        "sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+        "bytes": 62148
+      }
+    }
+  ],
+  "katex": {
+    "dependency_evidence": [
+      {
+        "path": "packages/client/ui-primitives/package.json line 34",
+        "fact": "katex ^0.18.7"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/markdown/MarkdownText.tsx line 25",
+        "fact": "imports katex/dist/katex.min.css"
+      },
+      {
+        "path": "apps/web/katex-fonts.ts lines 11-33",
+        "fact": "Vite transform keeps only WOFF2 URL sources and fails the build if a face lacks one"
+      }
+    ],
+    "installed_distribution_used_for_extraction": "/Users/devin/repos/deepseek-harness/node_modules/.pnpm/katex@0.18.7/node_modules/katex/dist",
+    "faces": [
+      {
+        "family": "KaTeX_AMS",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_AMS-Regular.woff2",
+            "format": "woff2",
+            "sha256": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308",
+            "bytes": 28076
+          },
+          {
+            "file": "KaTeX_AMS-Regular.woff",
+            "format": "woff",
+            "sha256": "30da91e84c893f875e252689faebdc590b2871145e8adc7f9a9d4dbd8ce0b251",
+            "bytes": 33516
+          },
+          {
+            "file": "KaTeX_AMS-Regular.ttf",
+            "format": "truetype",
+            "sha256": "68534840bcfdd2bffb6f0e8deb48684dd01e7f04ea2813267577afb906de1d13",
+            "bytes": 63632
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Caligraphic",
+        "style": "normal",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Caligraphic-Bold.woff2",
+            "format": "woff2",
+            "sha256": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c",
+            "bytes": 6912
+          },
+          {
+            "file": "KaTeX_Caligraphic-Bold.woff",
+            "format": "woff",
+            "sha256": "1ae6bd7475590e97e7f145a89e09ccde322f7a6bc0b91607b1c8b8ee28290fed",
+            "bytes": 7716
+          },
+          {
+            "file": "KaTeX_Caligraphic-Bold.ttf",
+            "format": "truetype",
+            "sha256": "07d8e303ce4fc12b4bb54f1004170dd190a1f3db45d400fe68060df3e0897268",
+            "bytes": 12368
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Caligraphic",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Caligraphic-Regular.woff2",
+            "format": "woff2",
+            "sha256": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b",
+            "bytes": 6908
+          },
+          {
+            "file": "KaTeX_Caligraphic-Regular.woff",
+            "format": "woff",
+            "sha256": "3398dd02302557a793f2863f88e02d96ce10df2abffa07c8e9fa90775116e65c",
+            "bytes": 7656
+          },
+          {
+            "file": "KaTeX_Caligraphic-Regular.ttf",
+            "format": "truetype",
+            "sha256": "ed0b74372feefcbb9c0666b2e210da37b7e49fa7fbbf3eeb11db5f693dacfbb7",
+            "bytes": 12344
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Fraktur",
+        "style": "normal",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Fraktur-Bold.woff2",
+            "format": "woff2",
+            "sha256": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f",
+            "bytes": 11348
+          },
+          {
+            "file": "KaTeX_Fraktur-Bold.woff",
+            "format": "woff",
+            "sha256": "9be7ceb88004ab8ad124082246fbfcca4091e36385d4ec6ed1df67375dad50fb",
+            "bytes": 13296
+          },
+          {
+            "file": "KaTeX_Fraktur-Bold.ttf",
+            "format": "truetype",
+            "sha256": "9163df9c7122432e6495b4229fa9071cf9ae86a758ae5efc4924ec2e1a6dbce1",
+            "bytes": 19584
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Fraktur",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Fraktur-Regular.woff2",
+            "format": "woff2",
+            "sha256": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc",
+            "bytes": 11316
+          },
+          {
+            "file": "KaTeX_Fraktur-Regular.woff",
+            "format": "woff",
+            "sha256": "5e28753be717dac97f559f49bc10be9cf3c124ddcabda6659d11cb68febc6463",
+            "bytes": 13208
+          },
+          {
+            "file": "KaTeX_Fraktur-Regular.ttf",
+            "format": "truetype",
+            "sha256": "1e6f9579e90e2cac37f8f60a597c436e075c114385652b7cbeb0dec0421291b3",
+            "bytes": 19572
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Main",
+        "style": "normal",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Main-Bold.woff2",
+            "format": "woff2",
+            "sha256": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021",
+            "bytes": 25324
+          },
+          {
+            "file": "KaTeX_Main-Bold.woff",
+            "format": "woff",
+            "sha256": "c76c5d696297d51b9cb1639c7da4334f0e7dec81b42b11213b5e25ef671bb822",
+            "bytes": 29912
+          },
+          {
+            "file": "KaTeX_Main-Bold.ttf",
+            "format": "truetype",
+            "sha256": "138ac28d1663b3037e9c5f52371fa5c63d8324f4a38d22cd573e6ea3a3fd0cf8",
+            "bytes": 51336
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Main",
+        "style": "italic",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Main-BoldItalic.woff2",
+            "format": "woff2",
+            "sha256": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b",
+            "bytes": 16780
+          },
+          {
+            "file": "KaTeX_Main-BoldItalic.woff",
+            "format": "woff",
+            "sha256": "a6f7ec0d846ac7ad975adb8959c37ed49b94acbc4ae436db9ce9e20287e4a64c",
+            "bytes": 19412
+          },
+          {
+            "file": "KaTeX_Main-BoldItalic.ttf",
+            "format": "truetype",
+            "sha256": "70ee1f64a20f2048c21940ef46d0144fd215baa953ca69afd1e31e98544f708f",
+            "bytes": 32968
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Main",
+        "style": "italic",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Main-Italic.woff2",
+            "format": "woff2",
+            "sha256": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267",
+            "bytes": 16988
+          },
+          {
+            "file": "KaTeX_Main-Italic.woff",
+            "format": "woff",
+            "sha256": "f1d6ef86f3b11a528bd5185199bd2443ecb2b0dead96d88674b5a2c12be24bdf",
+            "bytes": 19676
+          },
+          {
+            "file": "KaTeX_Main-Italic.ttf",
+            "format": "truetype",
+            "sha256": "0d85ae7cc30f23790a7f1a58c4a112fdca8aae769b6ba11429af1d98b1b6cb3a",
+            "bytes": 33580
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Main",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Main-Regular.woff2",
+            "format": "woff2",
+            "sha256": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866",
+            "bytes": 26272
+          },
+          {
+            "file": "KaTeX_Main-Regular.woff",
+            "format": "woff",
+            "sha256": "c6368d87e8a1a3a5d337623d83d8dc4b868f242a9ad476237d6f8d1e0f168cdc",
+            "bytes": 30772
+          },
+          {
+            "file": "KaTeX_Main-Regular.ttf",
+            "format": "truetype",
+            "sha256": "d0332f52868370fd83ae7fa46470f90c8f2eab2fcf12bc4f88080b340c95a830",
+            "bytes": 53580
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Math",
+        "style": "italic",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Math-BoldItalic.woff2",
+            "format": "woff2",
+            "sha256": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1",
+            "bytes": 16400
+          },
+          {
+            "file": "KaTeX_Math-BoldItalic.woff",
+            "format": "woff",
+            "sha256": "850c0af5c2238497febaf5e461d880bf458c341f42f4f330f1b1ab5698b1998e",
+            "bytes": 18668
+          },
+          {
+            "file": "KaTeX_Math-BoldItalic.ttf",
+            "format": "truetype",
+            "sha256": "f9377ab0271cda59af24bcffbd46a4d0c8a3572ffafdbb38de2ad5ea7b0d5ee5",
+            "bytes": 31196
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Math",
+        "style": "italic",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Math-Italic.woff2",
+            "format": "woff2",
+            "sha256": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264",
+            "bytes": 16440
+          },
+          {
+            "file": "KaTeX_Math-Italic.woff",
+            "format": "woff",
+            "sha256": "8a8d244581371912b8f3f5a23e2437cb2a59cd9bcaebb0346e722c05737a2571",
+            "bytes": 18748
+          },
+          {
+            "file": "KaTeX_Math-Italic.ttf",
+            "format": "truetype",
+            "sha256": "08ce98e51b04d58945a301e639e02b6998af29fdfd61a7b8afdd07bbfc479d4a",
+            "bytes": 31308
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "style": "normal",
+        "weight": "700",
+        "declared_sources": [
+          {
+            "file": "KaTeX_SansSerif-Bold.woff2",
+            "format": "woff2",
+            "sha256": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62",
+            "bytes": 12216
+          },
+          {
+            "file": "KaTeX_SansSerif-Bold.woff",
+            "format": "woff",
+            "sha256": "ece03cfd83e22c212cdef66feb8442d25a083beb988db3f1883f3f9738d750ba",
+            "bytes": 14408
+          },
+          {
+            "file": "KaTeX_SansSerif-Bold.ttf",
+            "format": "truetype",
+            "sha256": "1ece03f79f95277d57dc7f6b435a74e1379b0d46104a8530286b60ff49369ea0",
+            "bytes": 24504
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "style": "italic",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_SansSerif-Italic.woff2",
+            "format": "woff2",
+            "sha256": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a",
+            "bytes": 12028
+          },
+          {
+            "file": "KaTeX_SansSerif-Italic.woff",
+            "format": "woff",
+            "sha256": "91ee67500cc0129aa0ace3ac5c61ff1692102f0f31d02b69347fba35dcb75bf2",
+            "bytes": 14112
+          },
+          {
+            "file": "KaTeX_SansSerif-Italic.ttf",
+            "format": "truetype",
+            "sha256": "3931dd81faed86ba021bb2bbdc36f5bed9a38d6b4f4077aca59b265aa1b02083",
+            "bytes": 22364
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_SansSerif",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_SansSerif-Regular.woff2",
+            "format": "woff2",
+            "sha256": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342",
+            "bytes": 10344
+          },
+          {
+            "file": "KaTeX_SansSerif-Regular.woff",
+            "format": "woff",
+            "sha256": "11e4dc8a6471ff6d6ee561d53d10fde8f7489e798257ff449c5d37c197435605",
+            "bytes": 12316
+          },
+          {
+            "file": "KaTeX_SansSerif-Regular.ttf",
+            "format": "truetype",
+            "sha256": "f36ea897e19f4a2e571d1e900e4e3710e438deb05a842486045ba0a3e616a4ad",
+            "bytes": 19436
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Script",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Script-Regular.woff2",
+            "format": "woff2",
+            "sha256": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b",
+            "bytes": 9644
+          },
+          {
+            "file": "KaTeX_Script-Regular.woff",
+            "format": "woff",
+            "sha256": "d96cdf2b3bdd4d64a8fd5f74a4c467f123a8a73931cd435889f08ffaf9bf947a",
+            "bytes": 10588
+          },
+          {
+            "file": "KaTeX_Script-Regular.ttf",
+            "format": "truetype",
+            "sha256": "1c67f068fea8bb09bf099c088b1cf64bd27516a6e07f4684344873564bb66a67",
+            "bytes": 16648
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Size1",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Size1-Regular.woff2",
+            "format": "woff2",
+            "sha256": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe",
+            "bytes": 5468
+          },
+          {
+            "file": "KaTeX_Size1-Regular.woff",
+            "format": "woff",
+            "sha256": "c943cc986384f59e86bea5fd7dc50a9c4dfe567a7c05eb40d6790720dead97c9",
+            "bytes": 6496
+          },
+          {
+            "file": "KaTeX_Size1-Regular.ttf",
+            "format": "truetype",
+            "sha256": "95b6d2f1a50173bfedb8c63e1d1c99b10427d0a4df4201cb44513b226951a22b",
+            "bytes": 12228
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Size2",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Size2-Regular.woff2",
+            "format": "woff2",
+            "sha256": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd",
+            "bytes": 5208
+          },
+          {
+            "file": "KaTeX_Size2-Regular.woff",
+            "format": "woff",
+            "sha256": "2014c523c3210bcc166648c4d4cc57f05b747df07a24277bf71c51e67dc79e3d",
+            "bytes": 6188
+          },
+          {
+            "file": "KaTeX_Size2-Regular.ttf",
+            "format": "truetype",
+            "sha256": "a6b2099fb555c60e3a0db3a08842ebf1d732c6eb4e4bf44913613bed4fc4e39b",
+            "bytes": 11508
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Size3",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Size3-Regular.woff2",
+            "format": "woff2",
+            "sha256": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995",
+            "bytes": 3624
+          },
+          {
+            "file": "KaTeX_Size3-Regular.woff",
+            "format": "woff",
+            "sha256": "6ab6b62e9b62dae2c00dd90f791bd10950be0ecc3490d7d6045f51c2e8fe0949",
+            "bytes": 4420
+          },
+          {
+            "file": "KaTeX_Size3-Regular.ttf",
+            "format": "truetype",
+            "sha256": "500e04d54f0d51666332c9d2089aa803be22aa878eca539e59fa53c6e522b082",
+            "bytes": 7588
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Size4",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Size4-Regular.woff2",
+            "format": "woff2",
+            "sha256": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0",
+            "bytes": 4928
+          },
+          {
+            "file": "KaTeX_Size4-Regular.woff",
+            "format": "woff",
+            "sha256": "99f9c6750b489c9462bf04900bd3f939df9b829339daaaaa99ef5495cdddea58",
+            "bytes": 5980
+          },
+          {
+            "file": "KaTeX_Size4-Regular.ttf",
+            "format": "truetype",
+            "sha256": "c647367d1dd4e162468717d020e1fc0f1dc5c26ebfdffbe55261713bf88c5877",
+            "bytes": 10364
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      },
+      {
+        "family": "KaTeX_Typewriter",
+        "style": "normal",
+        "weight": "400",
+        "declared_sources": [
+          {
+            "file": "KaTeX_Typewriter-Regular.woff2",
+            "format": "woff2",
+            "sha256": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b",
+            "bytes": 13568
+          },
+          {
+            "file": "KaTeX_Typewriter-Regular.woff",
+            "format": "woff",
+            "sha256": "e14fed02b1aba7ce9f5afd5844b5d0321b22351febc720e0de8b8723527609f7",
+            "bytes": 16028
+          },
+          {
+            "file": "KaTeX_Typewriter-Regular.ttf",
+            "format": "truetype",
+            "sha256": "f01f3e87d9c6a61c0c081ceb577abd864eb00a612f7ac1620dd6915fad2ef5aa",
+            "bytes": 27556
+          }
+        ],
+        "woff2_selected_for_product_bundle": true
+      }
+    ]
+  },
+  "typography_tokens": [
+    {
+      "token": "dsw-font-markdown-h1",
+      "css_variable": "--dsw-font-markdown-h1",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          65,
+          66,
+          67,
+          68,
+          69,
+          70
+        ],
+        "first_line": 65,
+        "last_line": 70
+      },
+      "css_expressions": {
+        "shorthand": "700 calc(21px + var(--dsh-content-font-delta)) / calc(30px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "700",
+        "line_height": "calc(30px + var(--dsh-content-font-delta))",
+        "font_size": "calc(21px + var(--dsh-content-font-delta))",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 21.0,
+        "line_height": 30.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-h2",
+      "css_variable": "--dsw-font-markdown-h2",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          72,
+          73,
+          74,
+          75,
+          76,
+          77
+        ],
+        "first_line": 72,
+        "last_line": 77
+      },
+      "css_expressions": {
+        "shorthand": "700 calc(19px + var(--dsh-content-font-delta)) / calc(28px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "700",
+        "line_height": "calc(28px + var(--dsh-content-font-delta))",
+        "font_size": "calc(19px + var(--dsh-content-font-delta))",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 19.0,
+        "line_height": 28.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-h3",
+      "css_variable": "--dsw-font-markdown-h3",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          79,
+          80,
+          81,
+          82,
+          83,
+          84
+        ],
+        "first_line": 79,
+        "last_line": 84
+      },
+      "css_expressions": {
+        "shorthand": "700 calc(18px + var(--dsh-content-font-delta)) / calc(26px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "700",
+        "line_height": "calc(26px + var(--dsh-content-font-delta))",
+        "font_size": "calc(18px + var(--dsh-content-font-delta))",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 18.0,
+        "line_height": 26.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-h4",
+      "css_variable": "--dsw-font-markdown-h4",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          86,
+          87,
+          88,
+          89,
+          90,
+          91
+        ],
+        "first_line": 86,
+        "last_line": 91
+      },
+      "css_expressions": {
+        "shorthand": "600 var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "calc(24px + var(--dsh-content-font-delta))",
+        "font_size": "var(--dsh-content-font-size, 14px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-base",
+      "css_variable": "--dsw-font-markdown-base",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          93,
+          94,
+          95,
+          96,
+          97,
+          98
+        ],
+        "first_line": 93,
+        "last_line": 98
+      },
+      "css_expressions": {
+        "shorthand": "var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "calc(24px + var(--dsh-content-font-delta))",
+        "font_size": "var(--dsh-content-font-size, 14px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-base-strong",
+      "css_variable": "--dsw-font-markdown-base-strong",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          100,
+          101,
+          102,
+          103,
+          104,
+          105
+        ],
+        "first_line": 100,
+        "last_line": 105
+      },
+      "css_expressions": {
+        "shorthand": "600 var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "calc(24px + var(--dsh-content-font-delta))",
+        "font_size": "var(--dsh-content-font-size, 14px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-base-italic",
+      "css_variable": "--dsw-font-markdown-base-italic",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          107,
+          108,
+          109,
+          110,
+          111,
+          112
+        ],
+        "first_line": 107,
+        "last_line": 112
+      },
+      "css_expressions": {
+        "shorthand": "italic var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "calc(24px + var(--dsh-content-font-delta))",
+        "font_size": "var(--dsh-content-font-size, 14px)",
+        "font_style": "italic"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-base-strong-italic",
+      "css_variable": "--dsw-font-markdown-base-strong-italic",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          114,
+          115,
+          116,
+          117,
+          118,
+          119
+        ],
+        "first_line": 114,
+        "last_line": 119
+      },
+      "css_expressions": {
+        "shorthand": "italic 600 var(--dsh-content-font-size, 14px) / calc(24px + var(--dsh-content-font-delta)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "calc(24px + var(--dsh-content-font-delta))",
+        "font_size": "var(--dsh-content-font-size, 14px)",
+        "font_style": "italic"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-table",
+      "css_variable": "--dsw-font-markdown-table",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          121,
+          122,
+          123,
+          124,
+          125,
+          126
+        ],
+        "first_line": 121,
+        "last_line": 126
+      },
+      "css_expressions": {
+        "shorthand": "var(--dsh-content-font-size-secondary, 13px)/calc(22px + var(--dsh-content-font-delta-secondary, 0px)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "calc(22px + var(--dsh-content-font-delta-secondary, 0px))",
+        "font_size": "var(--dsh-content-font-size-secondary, 13px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 13,
+        "line_height": 22.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-table-head",
+      "css_variable": "--dsw-font-markdown-table-head",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          128,
+          129,
+          130,
+          131,
+          132,
+          133
+        ],
+        "first_line": 128,
+        "last_line": 133
+      },
+      "css_expressions": {
+        "shorthand": "500 var(--dsh-content-font-size-secondary, 13px)/calc(22px + var(--dsh-content-font-delta-secondary, 0px)) var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "calc(22px + var(--dsh-content-font-delta-secondary, 0px))",
+        "font_size": "var(--dsh-content-font-size-secondary, 13px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 13,
+        "line_height": 22.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-small",
+      "css_variable": "--dsw-font-markdown-small",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          135,
+          136,
+          137,
+          138,
+          139,
+          140
+        ],
+        "first_line": 135,
+        "last_line": 140
+      },
+      "css_expressions": {
+        "shorthand": "12px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "20px",
+        "font_size": "12px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-small-strong",
+      "css_variable": "--dsw-font-markdown-small-strong",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          142,
+          143,
+          144,
+          145,
+          146,
+          147
+        ],
+        "first_line": 142,
+        "last_line": 147
+      },
+      "css_expressions": {
+        "shorthand": "600 12px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "20px",
+        "font_size": "12px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-small-italic",
+      "css_variable": "--dsw-font-markdown-small-italic",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          149,
+          150,
+          151,
+          152,
+          153,
+          154
+        ],
+        "first_line": 149,
+        "last_line": 154
+      },
+      "css_expressions": {
+        "shorthand": "italic 12px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "20px",
+        "font_size": "12px",
+        "font_style": "italic"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-small-strong-italic",
+      "css_variable": "--dsw-font-markdown-small-strong-italic",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          156,
+          157,
+          158,
+          159,
+          160,
+          161
+        ],
+        "first_line": 156,
+        "last_line": 161
+      },
+      "css_expressions": {
+        "shorthand": "italic 600 12px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "20px",
+        "font_size": "12px",
+        "font_style": "italic"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-code",
+      "css_variable": "--dsw-font-markdown-code",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          163,
+          164,
+          165,
+          166,
+          167,
+          168
+        ],
+        "first_line": 163,
+        "last_line": 168
+      },
+      "css_expressions": {
+        "shorthand": "calc(12px + var(--dsh-code-font-delta)) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code)",
+        "font_family": "var(--ds-font-family-code)",
+        "font_weight": "400",
+        "line_height": "calc(19px + var(--dsh-code-font-delta))",
+        "font_size": "calc(12px + var(--dsh-code-font-delta))",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 19.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-code-block",
+      "css_variable": "--dsw-font-markdown-code-block",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          170,
+          171,
+          172,
+          173,
+          174,
+          175
+        ],
+        "first_line": 170,
+        "last_line": 175
+      },
+      "css_expressions": {
+        "shorthand": "var(--dsh-code-font-size, 11px) / calc(19px + var(--dsh-code-font-delta)) var(--ds-font-family-code)",
+        "font_family": "var(--ds-font-family-code)",
+        "font_weight": "400",
+        "line_height": "calc(19px + var(--dsh-code-font-delta))",
+        "font_size": "var(--dsh-code-font-size, 11px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 11,
+        "line_height": 19.0
+      }
+    },
+    {
+      "token": "dsw-font-markdown-code-block-small",
+      "css_variable": "--dsw-font-markdown-code-block-small",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          178,
+          179,
+          180,
+          181,
+          182,
+          183
+        ],
+        "first_line": 178,
+        "last_line": 183
+      },
+      "css_expressions": {
+        "shorthand": "var(--dsh-code-font-size, 11px) / calc(16px + var(--dsh-code-font-delta)) var(--ds-font-family-code)",
+        "font_family": "var(--ds-font-family-code)",
+        "font_weight": "400",
+        "line_height": "calc(16px + var(--dsh-code-font-delta))",
+        "font_size": "var(--dsh-code-font-size, 11px)",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 11,
+        "line_height": 16.0
+      }
+    },
+    {
+      "token": "dsw-font-xl-24",
+      "css_variable": "--dsw-font-xl-24",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          185,
+          186,
+          187,
+          188,
+          189,
+          190
+        ],
+        "first_line": 185,
+        "last_line": 190
+      },
+      "css_expressions": {
+        "shorthand": "600 24px/32px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "600",
+        "line_height": "32px",
+        "font_size": "24px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 24.0,
+        "line_height": 32.0
+      }
+    },
+    {
+      "token": "dsw-font-l-20",
+      "css_variable": "--dsw-font-l-20",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          192,
+          193,
+          194,
+          195,
+          196,
+          197
+        ],
+        "first_line": 192,
+        "last_line": 197
+      },
+      "css_expressions": {
+        "shorthand": "500 20px/28px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "28px",
+        "font_size": "20px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 20.0,
+        "line_height": 28.0
+      }
+    },
+    {
+      "token": "dsw-font-m-18",
+      "css_variable": "--dsw-font-m-18",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          199,
+          200,
+          201,
+          202,
+          203,
+          204
+        ],
+        "first_line": 199,
+        "last_line": 204
+      },
+      "css_expressions": {
+        "shorthand": "500 16px/28px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "28px",
+        "font_size": "16px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 16.0,
+        "line_height": 28.0
+      }
+    },
+    {
+      "token": "dsw-font-base-16",
+      "css_variable": "--dsw-font-base-16",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          206,
+          207,
+          208,
+          209,
+          210,
+          211
+        ],
+        "first_line": 206,
+        "last_line": 211
+      },
+      "css_expressions": {
+        "shorthand": "16px/24px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "24px",
+        "font_size": "16px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 16.0,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-base-strong-16",
+      "css_variable": "--dsw-font-base-strong-16",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          213,
+          214,
+          215,
+          216,
+          217,
+          218
+        ],
+        "first_line": 213,
+        "last_line": 218
+      },
+      "css_expressions": {
+        "shorthand": "500 16px/24px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "24px",
+        "font_size": "16px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 16.0,
+        "line_height": 24.0
+      }
+    },
+    {
+      "token": "dsw-font-s-14",
+      "css_variable": "--dsw-font-s-14",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          220,
+          221,
+          222,
+          223,
+          224,
+          225
+        ],
+        "first_line": 220,
+        "last_line": 225
+      },
+      "css_expressions": {
+        "shorthand": "14px/22px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "22px",
+        "font_size": "14px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14.0,
+        "line_height": 22.0
+      }
+    },
+    {
+      "token": "dsw-font-s-strong-14",
+      "css_variable": "--dsw-font-s-strong-14",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          227,
+          228,
+          229,
+          230,
+          231,
+          232
+        ],
+        "first_line": 227,
+        "last_line": 232
+      },
+      "css_expressions": {
+        "shorthand": "500 14px/22px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "22px",
+        "font_size": "14px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 14.0,
+        "line_height": 22.0
+      }
+    },
+    {
+      "token": "dsw-font-xs-13",
+      "css_variable": "--dsw-font-xs-13",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          234,
+          235,
+          236,
+          237,
+          238,
+          239
+        ],
+        "first_line": 234,
+        "last_line": 239
+      },
+      "css_expressions": {
+        "shorthand": "13px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "20px",
+        "font_size": "13px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 13.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-xs-strong-13",
+      "css_variable": "--dsw-font-xs-strong-13",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          241,
+          242,
+          243,
+          244,
+          245,
+          246
+        ],
+        "first_line": 241,
+        "last_line": 246
+      },
+      "css_expressions": {
+        "shorthand": "500 13px/20px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "20px",
+        "font_size": "13px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 13.0,
+        "line_height": 20.0
+      }
+    },
+    {
+      "token": "dsw-font-xxs-12",
+      "css_variable": "--dsw-font-xxs-12",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          248,
+          249,
+          250,
+          251,
+          252,
+          253
+        ],
+        "first_line": 248,
+        "last_line": 253
+      },
+      "css_expressions": {
+        "shorthand": "12px/18px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "18px",
+        "font_size": "12px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 18.0
+      }
+    },
+    {
+      "token": "dsw-font-xxs-strong-12",
+      "css_variable": "--dsw-font-xxs-strong-12",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          255,
+          256,
+          257,
+          258,
+          259,
+          260
+        ],
+        "first_line": 255,
+        "last_line": 260
+      },
+      "css_expressions": {
+        "shorthand": "500 12px/18px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "18px",
+        "font_size": "12px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 12.0,
+        "line_height": 18.0
+      }
+    },
+    {
+      "token": "dsw-font-xxxs-11",
+      "css_variable": "--dsw-font-xxxs-11",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          262,
+          263,
+          264,
+          265,
+          266,
+          267
+        ],
+        "first_line": 262,
+        "last_line": 267
+      },
+      "css_expressions": {
+        "shorthand": "11px/14px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "400",
+        "line_height": "14px",
+        "font_size": "11px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 11.0,
+        "line_height": 14.0
+      }
+    },
+    {
+      "token": "dsw-font-xxxs-strong-11",
+      "css_variable": "--dsw-font-xxxs-strong-11",
+      "source": {
+        "path": "packages/client/ui-theme/src/styles/gradient-shadow-text.css",
+        "lines": [
+          269,
+          270,
+          271,
+          272,
+          273,
+          274
+        ],
+        "first_line": 269,
+        "last_line": 274
+      },
+      "css_expressions": {
+        "shorthand": "500 11px/14px var(--dsw-font-family)",
+        "font_family": "var(--dsw-font-family)",
+        "font_weight": "500",
+        "line_height": "14px",
+        "font_size": "11px",
+        "font_style": "normal"
+      },
+      "default_evaluated_px": {
+        "content_font_size": 14,
+        "code_font_size": 11,
+        "font_size": 11.0,
+        "line_height": 14.0
+      }
+    }
+  ],
+  "observed_font_weight_values_in_source_css": [
+    "300",
+    "400",
+    "500",
+    "510",
+    "600",
+    "650",
+    "inherit"
+  ],
+  "weight_note": "design-platform.css lines 1-3 documents Figma weight 510 as normally rendered 500 because non-variable webfonts snap intermediate weights unpredictably; nevertheless exact source occurrences of 510 and 650 are preserved in font-usage-css.json",
+  "platform_fallback_interpretation": {
+    "browser_verified": "CSS uses ordered font-family lists; unavailable families fall through to later families/generic keywords. User-supplied normalized lists precede built-ins.",
+    "gpui_mapping_inference": "GPUI needs an explicit first-available/native-family resolution because it does not inherit CSS font fallback semantics automatically. Preserve order and per-script fallback for CJK families."
+  }
+}

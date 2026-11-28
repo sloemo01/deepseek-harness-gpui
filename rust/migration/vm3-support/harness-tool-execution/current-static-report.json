@@ -1,0 +1,592 @@
+{
+  "results": [
+    {
+      "area": "subprocess",
+      "id": "SP-ARGV-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-ENV-001",
+      "layer": "provider",
+      "notes": [
+        "crates/subprocess/subprocess/src/lib.rs: absent patterns ['KEY|PASSWORD|SECRET|TOKEN', 'DSH_', 'proxy']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-ENV-002",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-STDIO-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-COLLECT-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-SPILL-001",
+      "layer": "provider",
+      "notes": [
+        "crates/subprocess/subprocess-local/src/local.rs: absent patterns ['spill', '0600|0o600', 'random']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-CANCEL-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-TERM-001",
+      "layer": "provider",
+      "notes": [
+        "crates/subprocess/subprocess-local/src/local.rs: absent patterns ['SIGTERM', 'SIGKILL']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-DRAIN-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-RANGE-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "subprocess",
+      "id": "SP-EXEC-001",
+      "layer": "provider",
+      "notes": [
+        "crates/subprocess/subprocess/src/lib.rs: absent patterns ['resolve_executable|resolveExecutable', 'PATH']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-ARGV-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/shell/shell/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-ARGV-002",
+      "layer": "service",
+      "notes": [
+        "crates/shell/pwsh-local/src/lib.rs: absent patterns ['NoLogo', 'NonInteractive', 'Command']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-RESOLVE-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/shell/shell/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-CWD-001",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash/src/lib.rs: absent patterns ['workingDirectory|working_directory', 'resolve']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-ENV-001",
+      "layer": "service",
+      "notes": [
+        "crates/shell/shell/src/execution.rs: absent patterns ['NO_COLOR|TERM|PAGER']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-ENV-002",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/shell-env/src/lib.rs: absent patterns ['DSH_HOME', 'DSH_SESSION_ID', 'contributor']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-STDIN-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/shell/shell/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-TIMEOUT-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/shell/shell/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-CANCEL-001",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash/src/lib.rs: absent patterns ['TOOL_ABORTED|tool call aborted']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-OUTPUT-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-OUTPUT-002",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/subprocess/subprocess-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-JOBS-001",
+      "layer": "integration",
+      "notes": [
+        "crates/shell/tool-bash/src/lib.rs: absent patterns ['run_in_background', 'promoted', 'jobId']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-JOBS-002",
+      "layer": "integration",
+      "notes": [
+        "crates/jobs/jobs-local/src/lib.rs: absent patterns ['retain', 'settled', 'cursor']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-SANDBOX-001",
+      "layer": "service",
+      "notes": [
+        "crates/shell/bash-sandbox/src/lib.rs: absent patterns ['confine', 'danger-full-access|danger_full_access']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-SANDBOX-002",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash/src/lib.rs: absent patterns ['sandbox_permissions', 'justification']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "SH-ERROR-001",
+      "layer": "service",
+      "notes": [
+        "static probe matched crates/shell/shell/src/execution.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-RESOLVE-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-READ-ARGS-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['readLimit|read_limit', 'offset', 'limit']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-READ-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-READ-002",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['stream', 'totalLines|total_lines', 'presentation']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-READ-META-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['presentationMeta|presentation_meta', 'totalLines|total_lines']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-WRITE-ARGS-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['file_path', 'content']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-WRITE-ATOMIC-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-WRITE-GUARD-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-WRITE-OUTCOME-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-EDIT-ARGS-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['old_string', 'new_string', 'replace_all']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-EDIT-001",
+      "layer": "provider",
+      "notes": [
+        "crates/fs/fs-local/src/local.rs: absent patterns ['\\\\r\\\\n']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-EDIT-GUARD-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs-local/src/local.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-PATCH-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['apply_patch', 'skipped', 'unknown']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-SANDBOX-001",
+      "layer": "tool",
+      "notes": [
+        "crates/fs/tool-fs/src/lib.rs: absent patterns ['sandbox_permissions', 'FS_SANDBOX_DENIED|SandboxDenied']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "fs",
+      "id": "FS-ERROR-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/fs/fs/src/operations.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-REGISTRY-001",
+      "layer": "registry",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/backend.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-BACKEND-001",
+      "layer": "provider",
+      "notes": [
+        "crates/terminal/terminal-bash/src/lib.rs: absent patterns ['noprofile', 'norc', 'backendType|backend_type']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-ENV-001",
+      "layer": "provider",
+      "notes": [
+        "crates/terminal/terminal-bash/src/lib.rs: absent patterns ['DSH_PTY_SESSION_ID', 'PROMPT_COMMAND|NO_COLOR']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-SANDBOX-001",
+      "layer": "provider",
+      "notes": [
+        "crates/terminal/terminal-bash/src/lib.rs: absent patterns ['sandbox', 'confine', 'mode']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-STARTUP-001",
+      "layer": "provider",
+      "notes": [
+        "crates/terminal/terminal-bash/src/lib.rs: absent patterns ['STARTUP_TIMEOUT|startup', 'stdin_read']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-SEND-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/backend.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-READINESS-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/backend.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-CANCEL-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/backend.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-OUTPUT-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/scrollback.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-READ-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/scrollback.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "terminal",
+      "id": "TERM-CLOSE-001",
+      "layer": "provider",
+      "notes": [
+        "static probe matched crates/terminal/terminal/src/backend.rs"
+      ],
+      "runtime_required": true,
+      "status": "static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "TERM-PERSIST-001",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash-persistent/src/lib.rs: absent patterns ['exit code']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "TERM-PERSIST-002",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash-persistent/src/lib.rs: absent patterns ['timeout', 'reset', 'SHELL_RESET|shell was reset']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    },
+    {
+      "area": "shell",
+      "id": "TERM-PERSIST-003",
+      "layer": "tool",
+      "notes": [
+        "crates/shell/tool-bash-persistent/src/lib.rs: absent patterns ['maxOutputChars|max_output', 'truncated']"
+      ],
+      "runtime_required": true,
+      "status": "no-static-evidence"
+    }
+  ],
+  "rust_root": "/Users/devin/repos/deepseek-harness-gpui/rust",
+  "scan_kind": "static-symbol-probe",
+  "summary": {
+    "by_area": {
+      "fs": {
+        "no-static-evidence": 8,
+        "static-evidence": 7
+      },
+      "shell": {
+        "no-static-evidence": 12,
+        "static-evidence": 7
+      },
+      "subprocess": {
+        "no-static-evidence": 4,
+        "static-evidence": 7
+      },
+      "terminal": {
+        "no-static-evidence": 4,
+        "static-evidence": 7
+      }
+    },
+    "counts": {
+      "no-static-evidence": 28,
+      "static-evidence": 28
+    },
+    "total": 56
+  },
+  "warning": "static-evidence is not a runtime parity pass; execute the fixture actions before claiming parity"
+}

@@ -1,0 +1,132 @@
+{
+  "generated_at": "2026-11-28T03:14:17.973235+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "implementation_ref": "origin/devin/lane-api-model @ 6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+  "compilation": "not run; findings are static/read-only analysis",
+  "fact_labels": {
+    "verified": "directly observed in a cited file/ref",
+    "inference": "analysis derived from cited facts; needs owner decision or runtime test"
+  },
+  "ordering_basis": "Verified ownership/state inventory plus oracle dependency direction. Ordering is an inference/recommendation, not a claim that current code already satisfies each prerequisite.",
+  "phases": [
+    {
+      "phase": 0,
+      "name": "ownership freeze and overlap adjudication",
+      "status": "required-before-merge",
+      "items": [
+        "Treat vm1-api-surface as authoritative for its target scopes.",
+        "Adjudicate sdk/client u011b overlap before merging lane-api-model or vm1 work.",
+        "Do not edit implementation scopes, manifests, lockfiles, lanes.json, or ownership files from support lanes."
+      ],
+      "evidence": [
+        "rust/migration/vm3-support/ownership/dsh-ownership-report.json"
+      ]
+    },
+    {
+      "phase": 1,
+      "name": "foundation wire/domain seams",
+      "status": "partially-complete",
+      "items": [
+        "api/gateway u001 is implemented but facade-bound only.",
+        "api/session-controller u002/u003 is implemented but depends on domain service facades.",
+        "credentials/credentials u007a and sdk/protocol u004c exist on lane-api-model.",
+        "Bind canonical PeerId/RpcId identity and Cordis-equivalent service/event contracts."
+      ],
+      "evidence": [
+        "rust/crates/api/gateway/src/units/u001/README.md:23-24",
+        "rust/crates/api/session-controller/src/units/u002/README.md"
+      ]
+    },
+    {
+      "phase": 2,
+      "name": "credentials write seam",
+      "status": "blocking",
+      "items": [
+        "Resolve modify_record versus modify_record_async.",
+        "Bind credential event fan-out.",
+        "Only then validate authorization commit/revoke flows."
+      ],
+      "evidence": [
+        "wire-contract-risks.json: CRED-WRITE-004",
+        "wire-contract-risks.json: CRED-EVENTS-005"
+      ]
+    },
+    {
+      "phase": 3,
+      "name": "host webserver and connection transport",
+      "status": "blocking",
+      "items": [
+        "Implement host/webserver u007c.",
+        "Implement/mount connection mux and gateway stream upgrade at /api/remote.mux.",
+        "Unify unary validation around gateway u001 instead of host/rpc.rs divergence.",
+        "Integrate authentication-token/desktop and static frontend after webserver policies exist."
+      ],
+      "evidence": [
+        "compile-assembly-blockers.json: ASSEMBLY-HOST-001",
+        "compile-assembly-blockers.json: ASSEMBLY-WEBSERVER-002"
+      ]
+    },
+    {
+      "phase": 4,
+      "name": "remote admission",
+      "status": "pending",
+      "items": [
+        "Implement api/remote-access u009a before exposing non-owner remote access."
+      ],
+      "evidence": [
+        "rust/crates/api/gateway/src/units/u001/README.md:26-28"
+      ]
+    },
+    {
+      "phase": 5,
+      "name": "API controllers",
+      "status": "pending",
+      "items": [
+        "Integrate workspace u005a, workspace-files u008b, job u008a, settings u006b, terminal u004a, remotes u010b after gateway/webserver and domain facades are bound.",
+        "Keep controllers behind the completed gateway envelope validators."
+      ],
+      "evidence": [
+        "integration-inventory.json"
+      ]
+    },
+    {
+      "phase": 6,
+      "name": "account integration",
+      "status": "pending",
+      "items": [
+        "Integrate deepseek-account u010a only after credentials/authorization plus webserver/browser-flow dependencies are available.",
+        "deepseek-auth u004a is already substantial and exposes facades for credentials, launch environment, and account credential provider binding."
+      ],
+      "evidence": [
+        "packages/account/deepseek-account/package.json:56-63",
+        "rust/crates/account/deepseek-auth/src/units/u004a/README.md"
+      ]
+    },
+    {
+      "phase": 7,
+      "name": "SDK server then client",
+      "status": "pending",
+      "items": [
+        "Complete sdk/protocol vocabulary first.",
+        "Implement sdk/server u011c after core agent/session/llm/permission/deepseek-auth facades.",
+        "Then validate sdk/client u011b launch/stdio against the server."
+      ],
+      "evidence": [
+        "compile-assembly-blockers.json: ASSEMBLY-SDK-SERVER-005"
+      ]
+    },
+    {
+      "phase": 8,
+      "name": "ACP integration",
+      "status": "pending",
+      "items": [
+        "Decide external ACP schema representation.",
+        "Implement acp u006a after core agent/session/llm/mcp/session-persistence/user-approval seams are stable."
+      ],
+      "evidence": [
+        "compile-assembly-blockers.json: ASSEMBLY-ACP-006"
+      ]
+    }
+  ]
+}

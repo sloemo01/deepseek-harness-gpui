@@ -1,0 +1,14 @@
+{
+  "lane": "compaction-token-accounting-audit",
+  "status": "complete-with-gaps",
+  "summary": "Completed the audit package in the owned lane directory. It includes exact oracle/target citations, 10 prioritized risks, 16 validation fixtures, a dependency-free static scanner/arithmetic checker, a generated scan report, and a CSV risk index. The scanner was syntax-checked and executed; all 30 runnable fixture/arithmetic checks passed, while 22 target-readiness checks remain gaps because the Rust implementation surface is absent or placeholder. No production implementation code was created. Commands run were Python syntax/json checks, scanner execution, CSV generation, and file inspection; no git mutation, Rust compilation, broad build, or writes outside the owned directory occurred.",
+  "artifacts": [
+    "README.md",
+    "audit-findings.json",
+    "validation-fixtures.json",
+    "risk-summary.csv",
+    "validate_static.py",
+    "static-validation-report.json"
+  ],
+  "critical_findings": "Critical findings: (1) all directly relevant migration units remain placeholders, including rust/crates/compaction/compaction/src/units/u027a/mod.rs:1-3, compaction-basic u032a:1-3, tool-result-pruner u025a:1-3, image-offload u034a:1-3, token-meter u090b:1-3, session u023a/u023b/u023c:1-3, and agent-loop u029a:1-3; (2) Rust knows compaction/image event names in rust/crates/core/src/events.rs:16-82 but no production surface fold, positional replacement machinery, message derivation, shadow-price accounting, tool-pairing validation, or TurnSession implementation was found; (3) current Rust ContentBlock at rust/crates/core/agent-loop/src/contracts.rs:208-215 has only Text, Reasoning, and ToolCall, so image/file offload and route pricing cannot be represented; (4) ModelRequest at contracts.rs:164-170 lacks tool_history, and the driver lacks the oracle's pre-step/request-error compaction hooks and request/context emission. High migration hazards include UTF-16 token estimation versus Unicode code-point pruning, exact shadow-price adjacency and nonmonotonic positional ranges, compaction lock/failure brackets, and provider-usage anchoring. The TypeScript oracle has token pressure but no memory-pressure compaction trigger; no such coupling was found in the Rust scan. See audit-findings.json for exact citations and validation-fixtures.json for F01-F16."
+}

@@ -1,0 +1,489 @@
+{
+  "formatVersion": 1,
+  "lane": "harness-config-cordis-js",
+  "status": "verified-against-typescript-oracle",
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "yamlDependency": "yaml 2.9.0",
+    "adapterValidation": "63/63 fixture cases passed using oracle_adapter.sh on this VM"
+  },
+  "conformanceModel": {
+    "mustMatchExactly": [
+      "accept/reject outcome",
+      "expression value semantics including undefined and JavaScript truthiness",
+      "entry validation issue order/messages/paths",
+      "patch composition order/data shape/warning formats",
+      "module error classification",
+      "startup optional-warning versus required-failure policy"
+    ],
+    "mayDifferWhenExplicitlyEncoded": [
+      "JavaScript engine stack strings",
+      "absolute temp paths",
+      "generated id concrete values (but shape and consistency must match)"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "REQ-YAML-001",
+      "area": "yaml-parse",
+      "requirement": "Parse Include YAML with the yaml package YAML 1.2 core schema plus exactly one custom scalar tag, tag:yaml.org,2002:js. Empty documents produce undefined at parseEntryYaml level, before Include file validation.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "parse-empty-document",
+        "parse-core-scalars",
+        "parse-core-nonfinite-and-negative-zero"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:23-37",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:45-63"
+      ]
+    },
+    {
+      "id": "REQ-YAML-002",
+      "area": "yaml-parse",
+      "requirement": "A !!js scalar resolves to a raw object whose own __jsExpr property is the scalar source, including the empty string for an empty tagged scalar. It must not be evaluated during parsing.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "parse-js-scalars"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:23-31"
+      ]
+    },
+    {
+      "id": "REQ-YAML-003",
+      "area": "yaml-parse",
+      "requirement": "The shorthand !js tag is not accepted. Unknown tags, !!js on collections, duplicate keys, forward or unresolved aliases, and additional YAML documents are errors/warnings promoted to failure rather than lossy data.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "parse-rejects-single-bang-js",
+        "parse-rejects-js-on-collection",
+        "parse-rejects-duplicate-key",
+        "parse-rejects-forward-alias",
+        "parse-rejects-unresolved-alias",
+        "parse-rejects-multiple-documents",
+        "parse-resolves-backward-alias"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:45-63",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:418-423"
+      ]
+    },
+    {
+      "id": "REQ-YAML-004",
+      "area": "yaml-parse",
+      "requirement": "Include config-file parsing collects parser errors, parser warnings, and synthetic unresolved-alias errors into ConfigFileError parse issues with one-based line/column locations; parseEntryYaml throws only the first such error.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "parse-rejects-single-bang-js",
+        "parse-rejects-unresolved-alias"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:53-63",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:415-424"
+      ]
+    },
+    {
+      "id": "REQ-YAML-005",
+      "area": "yaml-parse",
+      "requirement": "An Include file must decode to a top-level array. An empty or null document is therefore invalid as a config file even though parseEntryYaml itself returns undefined.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "parse-empty-document"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:436-444"
+      ]
+    },
+    {
+      "id": "REQ-VAL-001",
+      "area": "entry-validation",
+      "requirement": "Entry options are validated before creation or update. Required name must be a non-null string; optional id/group must be string/boolean; disabled must be boolean or a serialized !!js node; a group requires config as an array. Unknown metadata remains accepted.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "validate-minimal-entry",
+        "validate-missing-name",
+        "validate-null-name-is-missing",
+        "validate-disabled-string-rejected",
+        "validate-disabled-js-accepted",
+        "validate-group-requires-config-array",
+        "validate-group-empty-config-accepted",
+        "validate-unknown-metadata-accepted"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:122-162"
+      ]
+    },
+    {
+      "id": "REQ-VAL-002",
+      "area": "entry-validation",
+      "requirement": "Validation preserves exact issue messages and property paths. Deep group validation prefixes child issues with numeric config array indexes. inject array items and isolate values have their exact item-level checks.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "validate-deep-child-path",
+        "validate-inject-item-type",
+        "validate-isolate-value-type"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:131-162"
+      ]
+    },
+    {
+      "id": "REQ-EVAL-001",
+      "area": "js-evaluation",
+      "requirement": "Evaluate expressions with new Function ctx/expr using JavaScript `with (ctx) { return eval(expr) }`. Consequently unambiguous service/config identifiers resolve directly, ctx.get remains available, and JavaScript eval grammar applies verbatim.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "interpolate-service-env-and-direct-identifiers",
+        "disabled-expression-object",
+        "disabled-expression-object-literal-parenthesized"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:3-9"
+      ]
+    },
+    {
+      "id": "REQ-EVAL-002",
+      "area": "js-evaluation",
+      "requirement": "Interpolate recursively through arrays and object values before Loader validation/consumption, but never recursively reinterpret values inside an expression result. Any object passing `value instanceof Object && typeof value.__jsExpr === \"string\"` is an expression node, even with extra keys; null-prototype objects are not.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "interpolate-does-not-recurse-into-expression-result",
+        "interpolate-js-node-duck-type-extra-keys"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:11-32"
+      ]
+    },
+    {
+      "id": "REQ-EVAL-003",
+      "area": "js-evaluation",
+      "requirement": "JavaScript undefined produced inside an object property or array element remains undefined at raw interpolation time. It must not become null, object keys must not be dropped, and array positions must not collapse. Later JSON/schema layers may project it separately, but the compatibility layer must preserve the raw semantics.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "interpolate-preserves-undefined-keys-and-array-slots"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:11-22",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "REQ-EVAL-004",
+      "area": "js-evaluation",
+      "requirement": "Expression evaluation errors propagate unchanged; they are not coerced to undefined, null, or false.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "interpolate-error-propagates",
+        "disabled-expression-error-propagates"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:3-22"
+      ]
+    },
+    {
+      "id": "REQ-EVAL-005",
+      "area": "js-evaluation",
+      "requirement": "Include and Group tree carriers preserve raw nested row expressions. Only the eventual non-carrier row fiber interpolates its config, after injections are ready.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "interpolate-tree-carrier-preserves-row-expressions"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:122-131",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:173-267"
+      ]
+    },
+    {
+      "id": "REQ-DISABLED-001",
+      "area": "disabled",
+      "requirement": "Absent or null disabled means enabled. Boolean false means enabled and boolean true means disabled. Expression values are converted with JavaScript Boolean truthiness: undefined, null, numeric zero including -0, NaN, and empty string are false; nonempty strings, arrays, objects, and nonzero numbers are true.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "disabled-absent-and-null-are-false",
+        "disabled-expression-undefined",
+        "disabled-expression-null",
+        "disabled-expression-number-zero",
+        "disabled-expression-negative-zero",
+        "disabled-expression-NaN",
+        "disabled-expression-empty-string",
+        "disabled-expression-string-zero",
+        "disabled-expression-array",
+        "disabled-expression-object-literal-parenthesized",
+        "disabled-expression-1"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:108-112"
+      ]
+    },
+    {
+      "id": "REQ-DISABLED-002",
+      "area": "disabled",
+      "requirement": "A group entry always reports itself enabled even when its raw disabled option is true. That raw option is still inherited by descendants: a child is disabled if its own options or any owning parent options resolve disabled.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "disabled-group-itself-enabled-but-children-inherit",
+        "disabled-group-false-allows-child"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:92-102"
+      ]
+    },
+    {
+      "id": "REQ-DISABLED-003",
+      "area": "disabled",
+      "requirement": "When walking parents, each inherited disabled expression is evaluated through the child entry whose disabled property is being read (this.evaluate), not through the parent entry object.",
+      "evidenceLevel": "static-source",
+      "fixtureCaseIds": [],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:92-112"
+      ],
+      "notes": "No fixture isolates injected parent/child scope differences; this exact receiver behavior is still normative because it falls directly out of the oracle source."
+    },
+    {
+      "id": "REQ-DISABLED-004",
+      "area": "disabled",
+      "requirement": "A throwing disabled expression is an entry failure with phase \"disabled expression failed\", not a disabled entry. Optional occurrences warn at startup; required occurrences reject startup.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "disabled-expression-error-propagates",
+        "startup-disabled-expression-error-is-entry-failure"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1107-1115",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-001",
+      "area": "overlay-patches",
+      "requirement": "applyPatches structured-clones the base data before changing it. The input entry list is never mutated. Patch objects are mostly read-only, with one deliberate exception: anonymous descendants in replacement group configs receive generated ids written back into the patch object before cloning.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-override-name-guard-and-warnings",
+        "patch-group-config-anonymous-child-gets-generated-id"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:105-130",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:172-178"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-002",
+      "area": "overlay-patches",
+      "requirement": "All bundle/user/home/overlay patch rows are flattened into one applyPatches invocation. Therefore a later layer can target a row inserted by an earlier layer, and patch ordering is exact layer order rather than independent application rounds.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-flattened-layers-see-earlier-inserts"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/profile-context.ts:75-85",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/compatibility-preflight.ts:180-186"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-003",
+      "area": "overlay-patches",
+      "requirement": "Patch target lookup is by truthy id in a global map that includes nested group descendants. A patch name is a guard: if it differs from the target name, warn and skip; it is never assigned as an override. Missing targets and non-insert patches without ids warn.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-override-name-guard-and-warnings"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:136-170"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-004",
+      "area": "overlay-patches",
+      "requirement": "Non-insert patch overrides are assigned shallowly. In particular config replaces the whole prior config rather than merging it; null is assigned as null; later flattened patches win for the same key.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-null-is-assigned-not-deleted-and-later-patch-wins",
+        "patch-group-config-replacement-unmounts-old-children"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:165-170"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-005",
+      "area": "overlay-patches",
+      "requirement": "A truthy insert patch appends a structured clone of insert at root when id is absent, or into the target group config when id targets a group. It warns for a missing target or non-group target. Other fields on an insert patch are ignored. Inserted rows are not recursively assigned generated ids.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-inserts-root-and-group-and-ignores-other-fields"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:136-152"
+      ]
+    },
+    {
+      "id": "REQ-PATCH-006",
+      "area": "overlay-patches",
+      "requirement": "Replacing a group config unmounts old descendant ids before assigning the replacement, then ensures replacement descendants have ids, clones the replacement, and mounts those ids for subsequent patches. Generated ids are eight lowercase hexadecimal digits.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-group-config-replacement-unmounts-old-children",
+        "patch-group-config-anonymous-child-gets-generated-id"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:172-178",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:20-41"
+      ]
+    },
+    {
+      "id": "REQ-RESOLVE-001",
+      "area": "plugin-resolution",
+      "requirement": "Specifiers beginning cordis: bypass module resolution and return loader.builtins after the prefix. Other specifiers use loader.internal.import when a host interception exists; otherwise relative specifiers resolve as URLs beside the config file and bare specifiers use a project-anchored Node ESM resolver.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "resolve-cordis-builtin",
+        "resolve-relative-esm-plugin",
+        "resolve-bare-esm-package",
+        "resolve-bare-package-subpath"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:226-262"
+      ]
+    },
+    {
+      "id": "REQ-RESOLVE-002",
+      "area": "plugin-resolution",
+      "requirement": "When no host resolver exists, createResolve finds the nearest ancestor package.json scope, writes .cordis/resolve.mjs with `export default (specifier) => import.meta.resolve(specifier)`, writes a wildcard .gitignore, caches by scope, and falls back to native import when no scope exists or the helper cannot be written.",
+      "evidenceLevel": "static-source+oracle-probed",
+      "fixtureCaseIds": [
+        "resolve-bare-esm-package",
+        "resolve-bare-package-subpath"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/resolve.ts:1-105"
+      ]
+    },
+    {
+      "id": "REQ-RESOLVE-003",
+      "area": "plugin-resolution",
+      "requirement": "Only failure to resolve/import the configured entry module itself is reclassified as ModuleNotFoundError. A missing dependency nested inside a successfully resolved plugin propagates as the original import error. Windows drive-letter paths are converted with pathToFileURL before import.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "resolve-missing-entry-is-module-not-found",
+        "resolve-missing-nested-dependency-is-import-error"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:222-229",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:243-273"
+      ]
+    },
+    {
+      "id": "REQ-RESOLVE-004",
+      "area": "plugin-resolution",
+      "requirement": "unwrapExports returns nullable input unchanged, first uses `exports.default ?? exports`, then for object/function module namespaces without __esModule returns that value; __esModule namespaces return `exports.default ?? exports`. A CommonJS function exported through module.exports therefore becomes the plugin function and preserves its function name.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "resolve-cjs-default-unwrap"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:229-237"
+      ]
+    },
+    {
+      "id": "REQ-OVERLAY-001",
+      "area": "overlay-files",
+      "requirement": "loadOptionalPatches treats an absent file as no layer and returns undefined. Once present, unreadable, malformed, unknown-tag, or non-array overlay content fails loudly; there is no silent skip.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "overlay-optional-missing-is-no-layer",
+        "overlay-required-missing-fails",
+        "overlay-unknown-tag-fails-parse",
+        "overlay-non-array-fails"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:523-606",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:136-154"
+      ]
+    },
+    {
+      "id": "REQ-OVERLAY-002",
+      "area": "overlay-files",
+      "requirement": "Overlay parsing uses the same Include YAML dialect and preserves !!js nodes. Only names inside insert payloads that are relative or absolute filesystem paths are anchored as file URLs beside the overlay file, recursively through nested inserted group rows. Assertion names on ordinary patch rows remain literal.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "overlay-valid-anchors-inserted-files-and-preserves-js"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:553-606",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:67-127"
+      ]
+    },
+    {
+      "id": "REQ-OVERLAY-003",
+      "area": "overlay-files",
+      "requirement": "Profile patch layer order is bundle layers in declared order, then the profile cordis.patch.yml or initial profile patches, then $DSH_HOME/cordis.patch.yml, then command-line overlay files in order, then the telemetry patch when applicable.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "patch-flattened-layers-see-earlier-inserts"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/profile-context.ts:75-85",
+        "/Users/devin/repos/deepseek-harness/apps/cli/src/profile-boot.ts:210-215"
+      ]
+    },
+    {
+      "id": "REQ-OVERLAY-004",
+      "area": "overlay-files",
+      "requirement": "In profile boot, compatibility preflight composes the patch stack over an empty root list, prepares/intercepts rows, and reduces nonempty output to a single root insert patch passed to the bootstrap Include.",
+      "evidenceLevel": "static-source",
+      "fixtureCaseIds": [],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/compatibility-preflight.ts:180-186",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:767-795"
+      ]
+    },
+    {
+      "id": "REQ-START-001",
+      "area": "startup-errors",
+      "requirement": "Startup audit reads the settled Loader tree. Required ids absent from the tree and disabled required entries are ignored; enabled required entries must reach an active fiber. The hardcoded required-id set includes agent-loop, tool executors, webserver, web-runtime, modules, connection, headless-runner, acp, and sdk-jsonrpc-server.",
+      "evidenceLevel": "static-source+oracle-probed",
+      "fixtureCaseIds": [
+        "startup-required-import-failure-rejects"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:963-978",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235"
+      ]
+    },
+    {
+      "id": "REQ-START-002",
+      "area": "startup-errors",
+      "requirement": "Inactive entries are classified as invalid entry options, failed import, disabled expression failed, failed fiber state/rejection, or pending missing services. If no required entry failed, optional inactivity is a warning and successful siblings remain active; otherwise StartupError rejects with grouped required and optional details.",
+      "evidenceLevel": "oracle-probed",
+      "fixtureCaseIds": [
+        "startup-disabled-expression-error-is-entry-failure",
+        "startup-required-import-failure-rejects"
+      ],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1107-1235"
+      ]
+    },
+    {
+      "id": "REQ-START-003",
+      "area": "startup-errors",
+      "requirement": "The bootstrap Include itself must activate. An unreadable or invalid root config is therefore fatal; Include has a separate ENOENT fallback to initial config only when initial was configured, otherwise missing config throws.",
+      "evidenceLevel": "static-source",
+      "fixtureCaseIds": [],
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:297-306",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1218"
+      ]
+    }
+  ],
+  "knownGaps": [
+    {
+      "id": "GAP-DYNAMIC-UPDATES",
+      "statement": "Runtime update/remount behavior after a disabled expression changes is evidenced in oracle tests but not represented as a machine fixture operation in this corpus.",
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:270-337"
+      ]
+    }
+  ]
+}

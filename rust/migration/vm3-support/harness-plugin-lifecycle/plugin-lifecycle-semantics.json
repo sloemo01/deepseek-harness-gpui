@@ -1,0 +1,662 @@
+{
+  "schema_version": 1,
+  "lane": "harness-plugin-lifecycle",
+  "purpose": "Oracle-derived plugin lifecycle semantics and validation targets for the native Rust/GPUI rewrite. This file is support evidence, not implementation code.",
+  "roots": {
+    "oracle": "/Users/devin/repos/deepseek-harness",
+    "target": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "evidence_policy": "Items with evidence_kind=verified_fact are directly stated or implemented at the cited lines. Items with evidence_kind=inference are conclusions from cited control flow and are labeled as such.",
+  "invariants": [
+    {
+      "id": "REG-001",
+      "category": "registration-effects",
+      "statement": "An effect body may return one disposer, a promise of one, a synchronous iterable of disposers, or an async iterable of disposers; null/undefined mean no cleanup and any other shape is a TypeError.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [98, 123], "symbol": "Disposable/Effect types"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [384, 427], "symbol": "Fiber._execute"}
+      ],
+      "fixtures": ["F01", "F02"]
+    },
+    {
+      "id": "REG-002",
+      "category": "registration-effects",
+      "statement": "ctx.effect()/Fiber.effect() executes immediately, returns a single-shot awaitable disposer, runs the disposers collected by that effect in reverse registration order, and rejects effect creation on a disposed or unloading fiber with CordisError INACTIVE_EFFECT.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [430, 450], "symbol": "Fiber.effect contract"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [452, 589], "symbol": "Fiber.effect implementation"}
+      ],
+      "fixtures": ["F01", "F03"]
+    },
+    {
+      "id": "REG-003",
+      "category": "registration-effects",
+      "statement": "ctx.on() and ctx.once() register listeners as fiber-owned effects; the listener is removed automatically when the owning fiber unloads, prepend controls ordering, and once removes itself before invoking the listener body.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/events.ts", "lines": [267, 327], "symbol": "EventsService.register/on/once"}
+      ],
+      "fixtures": ["F04"]
+    },
+    {
+      "id": "REG-004",
+      "category": "registration-effects",
+      "statement": "ctx.provide(), ctx.accessor(), and ctx.mixin() are effects: their service, accessor, and mixin registrations disappear when the returned disposer or owning fiber teardown runs.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [303, 349], "symbol": "ReflectService.provide"},
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [378, 430], "symbol": "ReflectService.accessor/mixin"}
+      ],
+      "fixtures": ["F04", "F07"]
+    },
+    {
+      "id": "REG-005",
+      "category": "registration-effects",
+      "statement": "Constructing a Service subclass registers the instance under its service name through ctx.reflect.provide(name, this, this[Service.check]), so normal fiber teardown owns service removal.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/service.ts", "lines": [35, 61], "symbol": "Service.constructor"}
+      ],
+      "fixtures": ["F05"]
+    },
+    {
+      "id": "DISP-001",
+      "category": "disposal-order",
+      "statement": "Within one effect, disposal is sequential last-in-first-out. Across independent top-level effects, Fiber._unload starts cleanup through Promise.all after DisposableList.clear() reverses insertion order; completion order between independent effects is concurrent rather than a documented sequential cascade.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [455, 469], "symbol": "per-effect reverse disposal"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [742, 752], "symbol": "Fiber._unload Promise.all"},
+        {"path": "vendor/cordis/src/utils.ts", "lines": [28, 32], "symbol": "DisposableList.clear"}
+      ],
+      "fixtures": ["F01", "F04"],
+      "notes": "Do not overtest completion ordering among independent top-level effects unless a dependency edge exists."
+    },
+    {
+      "id": "DISP-002",
+      "category": "disposal-order",
+      "statement": "A fiber cannot finish unloading while any service it provides still has dependents; dependent fibers unload first, then provider effects are disposed and provider dependency references are released.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [734, 768], "symbol": "Fiber._unload dependent retention"},
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [333, 347], "symbol": "provision disposer waits for dependents"},
+        {"path": "scripts/cordis-core-lifecycle.spec.ts", "lines": [74, 100], "symbol": "retains isolated providers through dependent teardown"}
+      ],
+      "fixtures": ["F07"]
+    },
+    {
+      "id": "DISP-003",
+      "category": "disposal-order",
+      "statement": "Fiber.dispose clears uid, emits internal/plugin again, removes the fiber from its plugin runtime and deletes the runtime when empty, forces the dependency epoch inactive, unloads even pre-activation PENDING effects, waits for in-flight lifecycle work, and settles as DISPOSED.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [292, 324], "symbol": "Fiber constructor disposal effect"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [108, 121], "symbol": "pending and failed fibers settle to DISPOSED"}
+      ],
+      "fixtures": ["F03", "F12"]
+    },
+    {
+      "id": "DISP-004",
+      "category": "disposal-order",
+      "statement": "A child plugin's dispose method is registered as an effect on the parent fiber before the child is published, so parent teardown owns child teardown; synchronous publication failure disposes the child before the error escapes.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [292, 336], "symbol": "child disposer ownership and publication failure rollback"}
+      ],
+      "fixtures": ["F13"]
+    },
+    {
+      "id": "DEP-001",
+      "category": "service-dependencies",
+      "statement": "inject accepts an array of service names or a name-to-intercept-config object; inherited class inject metadata is resolved through the prototype chain when the checkProto marker is present.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/registry.ts", "lines": [12, 19], "symbol": "Inject type"},
+        {"path": "vendor/cordis/src/registry.ts", "lines": [62, 89], "symbol": "Inject.resolve"}
+      ],
+      "fixtures": ["F05"]
+    },
+    {
+      "id": "DEP-002",
+      "category": "service-dependencies",
+      "statement": "A plugin remains PENDING until every declared inject name resolves to an implementation whose provider fiber is ACTIVE and whose optional check predicate passes; the dependency epoch includes the fiber revision and implementation uids.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [625, 650], "symbol": "Fiber._checkImpl/_refresh"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [652, 668], "symbol": "Fiber._setEpoch"}
+      ],
+      "fixtures": ["F05", "F06"]
+    },
+    {
+      "id": "DEP-003",
+      "category": "service-dependencies",
+      "statement": "ReflectService.notify re-checks every registered fiber that injects a changed service in a matching isolation scope, refreshes its epoch, and emits internal/service through a filtered context.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [351, 376], "symbol": "ReflectService.notify"}
+      ],
+      "fixtures": ["F06"]
+    },
+    {
+      "id": "DEP-004",
+      "category": "service-dependencies",
+      "statement": "ctx.isolate(name,label) creates an independent service scope. An isolated context does not fall back to an ancestor injected implementation, even when pinned to the parent label, until a provider in the isolated scope supplies the service.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/context.ts", "lines": [111, 130], "symbol": "Context.isolate"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [72, 106], "symbol": "isolation boundary tests"},
+        {"path": "scripts/cordis-core-lifecycle.spec.ts", "lines": [102, 120], "symbol": "own isolated provisions test"}
+      ],
+      "fixtures": ["F08"]
+    },
+    {
+      "id": "DEP-005",
+      "category": "service-dependencies",
+      "statement": "Direct ctx.<service> access is topology-sensitive: a fiber's own provision resolves directly, while other implementations must be reachable through the fiber ancestry as a committed or declared inject dependency. Missing admission throws 'cannot get property ... without inject', while an admitted but inactive dependency throws 'cannot get required service ... in inactive context'. ctx.get(name, strict) reads the store without that inject requirement and strict mode requires an ACTIVE provider.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [135, 166], "symbol": "locate"},
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [185, 205], "symbol": "proxy get trap"},
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [261, 279], "symbol": "ReflectService.get/_getImpl"}
+      ],
+      "fixtures": ["F08"]
+    },
+    {
+      "id": "DEP-006",
+      "category": "service-dependencies",
+      "statement": "Only the fiber that provided a service may ctx.set() its value; setting an unprovided name or another fiber's service throws.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/reflect.ts", "lines": [281, 301], "symbol": "ReflectService.set"}
+      ],
+      "fixtures": ["F09"]
+    },
+    {
+      "id": "DEP-007",
+      "category": "service-dependencies",
+      "statement": "Service intercept metadata merges injected metadata first, then ancestor context intercepts from rootward to nearest; the default merge is shallow Object.assign and Service.mergeIntercept can override composition.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/service.ts", "lines": [78, 112], "symbol": "Service.mergeIntercept/resolveIntercept"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [47, 70], "symbol": "metadata precedence tests"}
+      ],
+      "fixtures": ["F10"]
+    },
+    {
+      "id": "WF-001",
+      "category": "waterfall-behavior",
+      "statement": "waterfall is around-middleware: listeners run outermost-first in registration order with prepend first; each receives next, returning without next vetoes downstream listeners and fallback, values propagate through next, and invoking the same next twice throws 'next() called multiple times'.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/events.ts", "lines": [75, 87], "symbol": "Context.waterfall contract"},
+        {"path": "vendor/cordis/src/events.ts", "lines": [240, 265], "symbol": "EventsService.waterfall"},
+        {"path": "docs/cordis-primer.md", "lines": [29, 35], "symbol": "Cordis Waterfall Semantics"},
+        {"path": "scripts/cordis-core-lifecycle.spec.ts", "lines": [178, 188], "symbol": "repeated delegation test"}
+      ],
+      "fixtures": ["F11"]
+    },
+    {
+      "id": "WF-002",
+      "category": "waterfall-behavior",
+      "statement": "Non-global internal/update listeners are stored per fiber through the internal/listener interception path, then composed by a global prepended internal/update listener; a listener that does not delegate vetoes restart and can retain the current instance.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/events.ts", "lines": [139, 159], "symbol": "internal/update listener composition"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [798, 840], "symbol": "Fiber.update"},
+        {"path": "scripts/cordis-core-lifecycle.spec.ts", "lines": [122, 176], "symbol": "retained-instance update tests"}
+      ],
+      "fixtures": ["F14", "F15"]
+    },
+    {
+      "id": "WF-003",
+      "category": "waterfall-behavior",
+      "statement": "internal/config is a waterfall whose inner built-in applies the plugin runtime's standard-schema Config validation; async schema validation is unsupported, schema issues throw ValidationError, and issue paths format keyed segments as dotted paths.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/events.ts", "lines": [156, 160], "symbol": "internal/config built-in"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [72, 92], "symbol": "resolveConfig"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [18, 70], "symbol": "ValidationError"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [132, 141], "symbol": "validation path formatting test"}
+      ],
+      "fixtures": ["F16"]
+    },
+    {
+      "id": "ACT-001",
+      "category": "activation-deactivation",
+      "statement": "Supported plugin entrypoint shapes are a function plugin, a class constructor plugin, and an object with apply(ctx,config); registry.resolve returns undefined for anything else and ctx.plugin throws an invalid-plugin error.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/registry.ts", "lines": [91, 146], "symbol": "Plugin types"},
+        {"path": "vendor/cordis/src/registry.ts", "lines": [216, 228], "symbol": "RegistryService.resolve"},
+        {"path": "vendor/cordis/src/registry.ts", "lines": [316, 320], "symbol": "RegistryService.plugin validation"}
+      ],
+      "fixtures": ["F12"]
+    },
+    {
+      "id": "ACT-002",
+      "category": "activation-deactivation",
+      "statement": "Plugin runtimes are keyed by executable callback and shared by every live fiber of that callback; ctx.plugin creates a fiber, wraps it as a PromiseLike that awaits lifecycle settlement, and reuses or creates the runtime record.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/registry.ts", "lines": [135, 145], "symbol": "Plugin.Runtime"},
+        {"path": "vendor/cordis/src/registry.ts", "lines": [316, 336], "symbol": "RegistryService.plugin"}
+      ],
+      "fixtures": ["F12"]
+    },
+    {
+      "id": "ACT-003",
+      "category": "activation-deactivation",
+      "statement": "A new fiber is published through internal/plugin before dependency resolution, allowing observers to extend inject; dependency checks and initial refresh happen only after publication and are skipped when a reentrant parent unload disposed the child.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [327, 347], "symbol": "publication before dependency resolution"}
+      ],
+      "fixtures": ["F13"]
+    },
+    {
+      "id": "ACT-004",
+      "category": "activation-deactivation",
+      "statement": "The lifecycle states are PENDING, LOADING, ACTIVE, FAILED, DISPOSED, and UNLOADING. Derived state is DISPOSED when uid is null, FAILED when _error is set, ACTIVE when the runner epoch is active, otherwise PENDING; transitions emit internal/status and ACTIVE/non-ACTIVE transitions notify owned services.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [169, 184], "symbol": "FiberState"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [602, 623], "symbol": "Fiber._getState/_updateState"}
+      ],
+      "fixtures": ["F05", "F12"]
+    },
+    {
+      "id": "ACT-005",
+      "category": "activation-deactivation",
+      "statement": "Activation validates config, constructs class plugins or invokes function/apply plugins, runs constructor init hooks and symbols.init, commits implementations as dependents before execution, logs startup failure, stores it as _error only when not superseded, and fiber.await() rethrows the stored startup error.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [272, 290], "symbol": "plugin execution runner"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [703, 731], "symbol": "Fiber._reload"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [770, 781], "symbol": "Fiber.await"}
+      ],
+      "fixtures": ["F12", "F16"]
+    },
+    {
+      "id": "ACT-006",
+      "category": "activation-deactivation",
+      "statement": "restart() increments the fiber revision and re-evaluates dependencies/config. Rapid updates collapse superseded activations: the oracle test applies configs [0,1,3] for updates 1,2,3 while activation 1 is blocked, and disposes 0 and 1 before final disposal of 3.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [784, 796], "symbol": "Fiber.restart"},
+        {"path": "scripts/cordis-core-lifecycle.spec.ts", "lines": [27, 51], "symbol": "latest update while loading test"}
+      ],
+      "fixtures": ["F14"]
+    },
+    {
+      "id": "ACT-007",
+      "category": "activation-deactivation",
+      "statement": "A failed fiber recovers only through update(), because _setEpoch returns while _error is set and update() clears _error before restarting or delegating through internal/update.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [652, 657], "symbol": "failed epoch guard"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [805, 840], "symbol": "Fiber.update"}
+      ],
+      "fixtures": ["F14", "F16"]
+    },
+    {
+      "id": "FAIL-001",
+      "category": "failure-containment",
+      "statement": "Permanent plugin startup failure is represented in that fiber: the error is logged, _error makes the state FAILED, and awaiting the fiber rethrows.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [715, 731], "symbol": "startup failure handling"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [108, 121], "symbol": "failed fiber state/dispose test"}
+      ],
+      "fixtures": ["F12"]
+    },
+    {
+      "id": "FAIL-002",
+      "category": "failure-containment",
+      "statement": "Every top-level disposer is attempted during fiber unload; a throwing or rejecting disposer is logged and does not prevent later disposer cleanup from starting.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [742, 752], "symbol": "Fiber._unload cleanup catch"}
+      ],
+      "fixtures": ["F17"]
+    },
+    {
+      "id": "FAIL-003",
+      "category": "failure-containment",
+      "statement": "If effect setup itself throws, the effect is rolled back before the original error is rethrown; async effect failure also triggers disposal and cleanup errors are logged rather than becoming unhandled rejections.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [532, 576], "symbol": "effect setup failure and rejection containment"}
+      ],
+      "fixtures": ["F02"]
+    },
+    {
+      "id": "FAIL-004",
+      "category": "failure-containment",
+      "statement": "internal/plugin disposal notification observers are isolated: dispatch errors, synchronous observer throws, and observer promise rejections are logged without breaking ownership cleanup.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [149, 167], "symbol": "emitPluginDisposed"}
+      ],
+      "fixtures": ["F17"]
+    },
+    {
+      "id": "FAIL-005",
+      "category": "failure-containment",
+      "statement": "parallel waits for all listeners and throws one AggregateError naming the event when any listener rejects or throws; emit, serial, bail, and waterfall do not apply that aggregation layer in the cited implementations.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/events.ts", "lines": [187, 265], "symbol": "event dispatch implementations"},
+        {"path": "scripts/cordis-core-rc12.spec.ts", "lines": [123, 130], "symbol": "parallel AggregateError event-name test"}
+      ],
+      "fixtures": ["F18"]
+    },
+    {
+      "id": "FAIL-006",
+      "category": "failure-containment",
+      "statement": "A throwing service availability check is logged by the provider context and treated as unavailable for the dependent fiber.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [625, 637], "symbol": "Fiber._checkImpl"}
+      ],
+      "fixtures": ["F05"]
+    },
+    {
+      "id": "FAIL-007",
+      "category": "failure-containment",
+      "statement": "At app-boot composition level, entries waiting for services are warnings unless required; removed fibers must finish disposal; reload failure policy preserves prior instances/config for HMR; boot distinguishes host preparation failure from plugin tree load failure and retains structured startup diagnostics.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "packages/boot/app-boot/README.md", "lines": [95, 117], "symbol": "Startup and reload failures"},
+        {"path": "packages/boot/app-boot/README.md", "lines": [146, 152], "symbol": "Update completion and failure labels"}
+      ],
+      "fixtures": ["F19"]
+    },
+    {
+      "id": "FAIL-008",
+      "category": "failure-containment",
+      "statement": "Failure containment is per top-level effect, not per disposer inside one effect: the per-effect reverse chain has no per-disposer catch, so a failing disposer can prevent later disposers in that same effect from running; Fiber._unload catches failures around each independent top-level wrapper.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [455, 469], "symbol": "per-effect reverse chain without catch"},
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [742, 752], "symbol": "top-level unload catch"}
+      ],
+      "fixtures": ["F17"]
+    },
+    {
+      "id": "INF-001",
+      "category": "failure-containment",
+      "statement": "Inference: a permanent non-superseded plugin startup failure does trigger Fiber._unload in the cited control flow: the catch stores _error and changes the runner epoch to INACTIVE, so the final epoch comparison takes the unload branch. Thus cleanup registered before the throw should be attempted before fiber.await() settles. This is control-flow inference rather than a directly cited oracle test assertion.",
+      "evidence_kind": "inference",
+      "oracle_evidence": [
+        {"path": "vendor/cordis/src/fiber.ts", "lines": [703, 731], "symbol": "Fiber._reload catch/updateState control flow"}
+      ],
+      "fixtures": ["F12"]
+    },
+    {
+      "id": "LDR-001",
+      "category": "loader-entry-lifecycle",
+      "statement": "An entry's effective disabled state is true when it or any owning parent entry is disabled; !!js disabled expressions evaluate against the loader context while the raw expression stays in options. Updating an entry to disabled disposes its fiber, and refresh() does nothing for disabled or already-running entries.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/config/entry.ts", "lines": [92, 116], "symbol": "Entry.disabled/_resolveDisabled"},
+        {"path": "vendor/loader/src/config/entry.ts", "lines": [131, 153], "symbol": "Entry.refresh/update disabled path"}
+      ],
+      "fixtures": ["F20"]
+    },
+    {
+      "id": "LDR-002",
+      "category": "loader-entry-lifecycle",
+      "statement": "Entry.init deduplicates concurrent initialization through _initTask, logs import failure without creating a fiber, patches context before registry.plugin on successful import, and notifies the loader service when entry tasks have drained after fiber settlement.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/config/entry.ts", "lines": [250, 276], "symbol": "Entry.init/_init"}
+      ],
+      "fixtures": ["F20"]
+    },
+    {
+      "id": "LDR-003",
+      "category": "loader-entry-lifecycle",
+      "statement": "Loader's internal/plugin observer attaches entry metadata and merges entry-declared inject before dependency resolution. When an entry root fiber disposes itself outside loader removal, HMR/plugin deletion, parent unload, tree teardown, or loader-driven disable paths, Loader persists disabled=true; child plugin disposal is ignored.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/index.ts", "lines": [149, 195], "symbol": "Loader internal/plugin observer"},
+        {"path": "scripts/cordis-entry-commit.spec.ts", "lines": [46, 64], "symbol": "self-disposal mutation report test"}
+      ],
+      "fixtures": ["F20"]
+    },
+    {
+      "id": "LDR-004",
+      "category": "loader-entry-lifecycle",
+      "statement": "Loader orders config processing through internal/config waterfall listeners: a prepended listener traces schema validation back to entry source positions, the built-in schema listener validates the result produced downstream, and Loader's interpolation listener evaluates !!js config before that validation. internal/commit writes schema-simplified config back through the entry tree.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/index.ts", "lines": [104, 147], "symbol": "Loader internal/config/internal/commit listeners"},
+        {"path": "scripts/cordis-loader-rc9.spec.ts", "lines": [70, 86], "symbol": "located entry/config validation test"}
+      ],
+      "fixtures": ["F16", "F21"]
+    },
+    {
+      "id": "LDR-005",
+      "category": "loader-entry-lifecycle",
+      "statement": "A volatile-only config change on an ACTIVE fiber in an unchanged context retains raw config, parses the candidate through internal/config/schema, commits changed volatile references in place without remounting, emits one owner-filtered loader/volatile-update after every value is committed, and bypasses internal/update hooks. Invalid candidates leave running references unchanged; mixed ordinary changes use ordinary update/remount semantics.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/config/entry.ts", "lines": [155, 211], "symbol": "Entry volatile update path"},
+        {"path": "vendor/loader/README.md", "lines": [69, 75], "symbol": "Volatile configuration and update completion"},
+        {"path": "scripts/loader-volatile-update.spec.ts", "lines": [43, 131], "symbol": "volatile update tests"}
+      ],
+      "fixtures": ["F21"]
+    },
+    {
+      "id": "LDR-006",
+      "category": "loader-entry-lifecycle",
+      "statement": "EntryGroup create validates options before creating or replacing entry state; when invalid options carry an existing id, rejection unregisters and disposes that existing entry. remove unregisters before disposal so self-dispose persistence is not triggered, update reconciles child ids concurrently while logging individual create errors, and nested Group stops children as a Service.init cleanup effect.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/config/group.ts", "lines": [22, 37], "symbol": "EntryGroup.create"},
+        {"path": "vendor/loader/src/config/group.ts", "lines": [50, 84], "symbol": "EntryGroup rejection/removal"},
+        {"path": "vendor/loader/src/config/group.ts", "lines": [86, 127], "symbol": "EntryGroup.update/stop/Group"}
+      ],
+      "fixtures": ["F22"]
+    },
+    {
+      "id": "LDR-007",
+      "category": "loader-entry-lifecycle",
+      "statement": "The loader service availability check honors the intercept await flag: dependents remain pending while loader entry tasks are still in flight.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/index.ts", "lines": [57, 70], "symbol": "Loader.Intercept"},
+        {"path": "vendor/loader/src/index.ts", "lines": [204, 208], "symbol": "Loader Service.check"}
+      ],
+      "fixtures": ["F20"]
+    },
+    {
+      "id": "LDR-008",
+      "category": "loader-entry-lifecycle",
+      "statement": "EntryTree.getTasks recursively collects pending entry imports and fiber inertia, loader.await() loops with Promise.allSettled until no tasks remain, entry updates await patch-context/fiber update work, and disabled-entry updates await disposal.",
+      "evidence_kind": "verified_fact",
+      "oracle_evidence": [
+        {"path": "vendor/loader/src/config/tree.ts", "lines": [100, 123], "symbol": "EntryTree.getTasks/await"},
+        {"path": "vendor/loader/src/config/entry.ts", "lines": [118, 129], "symbol": "Entry._patchContext"},
+        {"path": "vendor/loader/README.md", "lines": [73, 75], "symbol": "Update completion"}
+      ],
+      "fixtures": ["F20", "F22"]
+    }
+  ],
+  "target_observations": [
+    {
+      "id": "RT-001",
+      "statement": "The current native Rust Runtime is mount-order based: its comment says providers must be mounted before consumers, mount failure rolls back that activation, and shutdown pops activations newest-first.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/lib.rs", "lines": [220, 282], "symbol": "Runtime"}
+      ]
+    },
+    {
+      "id": "RT-002",
+      "statement": "Rust EffectBag disposes nested effects last-in-first-out, awaits each disposer, catches panics with catch_unwind, and logs failures while continuing.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/lib.rs", "lines": [21, 48], "symbol": "EffectBag"}
+      ]
+    },
+    {
+      "id": "RT-003",
+      "statement": "Rust activation disposal takes the effect bag, sends cancellation before disposing effects, and effect installation after the bag is taken returns ContextError::InactiveEffect.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/lib.rs", "lines": [127, 149], "symbol": "Context cancellation/effect install"},
+        {"path": "rust/crates/cordis/src/lib.rs", "lines": [205, 218], "symbol": "Activation.dispose"}
+      ]
+    },
+    {
+      "id": "RT-004",
+      "statement": "Rust Context.provide_dynamic/provide reject duplicate service keys with ServiceOccupied and register automatic key removal as an effect.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/lib.rs", "lines": [151, 191], "symbol": "Context.provide_key"}
+      ]
+    },
+    {
+      "id": "RT-005",
+      "statement": "The Rust Waterfall helper uses a one-shot FnOnce Next, supports prepend and listener removal as effects, takes a registration snapshot per dispatch, and dropping Next vetoes downstream fallback.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/waterfall.rs", "lines": [4, 19], "symbol": "Next/listener storage"},
+        {"path": "rust/crates/cordis/src/waterfall.rs", "lines": [21, 96], "symbol": "Waterfall on/dispatch"},
+        {"path": "rust/crates/cordis/src/waterfall.rs", "lines": [130, 144], "symbol": "waterfall behavior test"}
+      ]
+    },
+    {
+      "id": "RT-006",
+      "statement": "The JS compatibility bridge worker rolls back JS-side disposers in reverse order on activation failure, captures individual disposer errors while continuing, marks activations inactive before disposal, and shuts down activations in reverse activation order.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/js_bridge/node_worker.rs", "lines": [727, 742], "symbol": "runDisposers"},
+        {"path": "rust/crates/cordis/src/js_bridge/node_worker.rs", "lines": [841, 868], "symbol": "activation failure rollback"},
+        {"path": "rust/crates/cordis/src/js_bridge/node_worker.rs", "lines": [881, 900], "symbol": "dispose/shutdown"}
+      ]
+    },
+    {
+      "id": "RT-007",
+      "statement": "The JS bridge adapter checks entry and module injections before activation and returns MissingDependency immediately; it registers JS disposal as a native effect before publishing JS-provided services so later collision errors roll back the JS activation.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/cordis/src/js_bridge/mod.rs", "lines": [628, 678], "symbol": "JsBridgePlugin.apply"}
+      ]
+    },
+    {
+      "id": "RT-008",
+      "statement": "rust/crates/vendor/cordis/src/units/u097a/mod.rs is still a generated placeholder in the inspected checkout; the substantive implementation observed for this lane is rust/crates/cordis/src plus its js_bridge.",
+      "evidence_kind": "verified_fact",
+      "target_evidence": [
+        {"path": "rust/crates/vendor/cordis/src/units/u097a/mod.rs", "lines": [1, 3], "symbol": "placeholder"},
+        {"path": "rust/crates/vendor/cordis/src/lib.rs", "lines": [1, 7], "symbol": "compatibility layout"}
+      ]
+    }
+  ],
+  "current_static_gaps": [
+    {
+      "id": "GAP-FIBER-STATES",
+      "statement": "No FiberState, internal/status, or equivalent six-state lifecycle machine was found in the inspected Rust cordis implementation.",
+      "impact": "PENDING/ACTIVE/FAILED/UNLOADING observability and recovery semantics cannot be validated as parity yet.",
+      "invariants": ["ACT-004", "ACT-005", "FAIL-001"]
+    },
+    {
+      "id": "GAP-DYNAMIC-DEPENDENCIES",
+      "statement": "The inspected Rust Runtime requires providers to be mounted first and the JS bridge fails missing dependencies immediately; no wait-for-inject, implementation epoch, availability check, or dependency-triggered unload/reload mechanism was found.",
+      "impact": "DEP-002, DEP-003, DISP-002, ACT-006, and ACT-007 require implementation or an explicit compatibility decision.",
+      "invariants": ["DEP-002", "DEP-003", "DISP-002", "ACT-006", "ACT-007"]
+    },
+    {
+      "id": "GAP-UPDATE-CONFIG-WATERFALLS",
+      "statement": "No internal/update or internal/config lifecycle waterfall, volatile retained-instance update, stale publication guard, or standard-schema ValidationError equivalent was found in the inspected Rust cordis implementation.",
+      "impact": "WF-002, WF-003, ACT-006, and ACT-007 cannot be parity-validated.",
+      "invariants": ["WF-002", "WF-003", "ACT-006", "ACT-007"]
+    },
+    {
+      "id": "GAP-ISOLATION-INTERCEPT",
+      "statement": "No service isolation labels, scoped non-fallback lookup, or Service intercept metadata precedence mechanism was found in the inspected Rust cordis implementation.",
+      "impact": "DEP-004, DEP-005, and DEP-007 cannot be parity-validated.",
+      "invariants": ["DEP-004", "DEP-005", "DEP-007"]
+    },
+    {
+      "id": "GAP-EVENT-BUS-MODES",
+      "statement": "A typed Waterfall helper exists, but no general event bus with emit, parallel, serial, bail, listener filters, internal/listener, or AggregateError behavior was found in the inspected Rust cordis implementation.",
+      "impact": "WF-001 is partially represented; REG-003 and FAIL-005 require additional implementation.",
+      "invariants": ["REG-003", "WF-001", "FAIL-005"]
+    },
+    {
+      "id": "GAP-SERVICE-LIFETIME-GRAPH",
+      "statement": "The inspected Rust service map has collision handling and automatic removal, but no implementation uid, availability predicate, committed dependency view, or dependent-retention graph was found.",
+      "impact": "Dependent teardown ordering and service availability checks cannot be parity-validated.",
+      "invariants": ["DEP-002", "DEP-006", "DISP-002", "FAIL-006"]
+    },
+    {
+      "id": "GAP-LOADER-ENTRY-LIFECYCLE",
+      "statement": "The inspected Rust cordis implementation has JS plugin disabled/inject preflight and config interpolation pieces, but no EntryTree/EntryGroup reconciliation, entry root self-dispose persistence, loader availability check, patch-context waterfall, or volatile in-place update lifecycle was found.",
+      "impact": "LDR-001 through LDR-008 cannot be parity-validated beyond narrow JS bridge preflight behavior.",
+      "invariants": ["LDR-001", "LDR-002", "LDR-003", "LDR-004", "LDR-005", "LDR-006", "LDR-007", "LDR-008"]
+    }
+  ],
+  "static_scan_checks": [
+    {
+      "id": "SCAN-LIFO-PANIC",
+      "kind": "presence",
+      "path": "rust/crates/cordis/src/lib.rs",
+      "needles": ["into_iter().rev()", "catch_unwind()"],
+      "meaning": "native EffectBag has LIFO disposal with panic containment"
+    },
+    {
+      "id": "SCAN-CANCELLATION-BEFORE-EFFECTS",
+      "kind": "presence",
+      "path": "rust/crates/cordis/src/lib.rs",
+      "needles": ["send_replace(true)", "effects.dispose().await"],
+      "meaning": "activation cancellation is signalled while disposing effects"
+    },
+    {
+      "id": "SCAN-WATERFALL-FNONCE",
+      "kind": "presence",
+      "path": "rust/crates/cordis/src/waterfall.rs",
+      "needles": ["FnOnce()", "current.insert(0", "retain(|entry| !Arc::ptr_eq"],
+      "meaning": "waterfall next is one-shot and listener registration supports prepend/removal"
+    },
+    {
+      "id": "SCAN-JS-BRIDGE-ROLLBACK",
+      "kind": "presence",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needles": ["splice(0).reverse()", "await runDisposers(activation)", "Array.from(activations.keys()).reverse()"],
+      "meaning": "JS bridge rolls back and shuts down activations in reverse order"
+    },
+    {
+      "id": "SCAN-FIBER-STATE-ABSENT",
+      "kind": "absence",
+      "path": "rust/crates/cordis/src",
+      "needles": ["FiberState", "internal/status"],
+      "meaning": "detect whether a six-state fiber lifecycle machine appears"
+    },
+    {
+      "id": "SCAN-UPDATE-WATERFALL-ABSENT",
+      "kind": "absence",
+      "path": "rust/crates/cordis/src",
+      "needles": ["internal/update", "internal/config"],
+      "meaning": "detect whether lifecycle config/update waterfalls appear"
+    },
+    {
+      "id": "SCAN-ISOLATION-ABSENT",
+      "kind": "absence",
+      "path": "rust/crates/cordis/src",
+      "needles": [".isolate(", "resolveIntercept", "mergeIntercept"],
+      "meaning": "detect whether service isolation/intercept mechanisms appear"
+    },
+    {
+      "id": "SCAN-LOADER-LIFECYCLE-ABSENT",
+      "kind": "absence",
+      "path": "rust/crates/cordis/src",
+      "needles": ["loader/volatile-update", "loader/patch-context", "EntryGroup"],
+      "meaning": "detect whether loader entry-tree lifecycle mechanisms appear"
+    }
+  ]
+}

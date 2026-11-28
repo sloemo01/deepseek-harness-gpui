@@ -1,0 +1,37 @@
+{
+  "schema": "dsh.vm3.stream-script.v1",
+  "id": "server-backpressure-order",
+  "target_scenarios": ["SV-BP-001", "SV-BP-002"],
+  "layer": "gateway-server-mux",
+  "implementation_entry": "crates/api/gateway/src/units/u001/stream_server.rs::serve_remote_stream_mux",
+  "oracle": "packages/api/gateway/tests/stream-server.host.spec.ts lines 412-463 and 514-537",
+  "configuration": {
+    "heartbeat_interval_ms": 2000,
+    "stream_inbox_bytes": 262144,
+    "stream_outbox_bytes": 1,
+    "compression": false
+  },
+  "actors": {
+    "client": "scripted WebSocket client",
+    "writer_gate": "test-only write gate recording enqueue and completion order",
+    "source_a": "push-controlled source a",
+    "source_b": "push-controlled source b",
+    "pull_probe": "records every source pull to distinguish production from write completion"
+  },
+  "steps": [
+    {"step": 1, "action": "open_streams", "streams": ["a", "b"]},
+    {"step": 2, "action": "hold_writer"},
+    {"step": 3, "action": "push", "stream": "a", "value": "a1"},
+    {"step": 4, "action": "wait_until", "detail": "a1 is enqueued but not completed"},
+    {"step": 5, "action": "push", "stream": "a", "value": "a2"},
+    {"step": 6, "action": "push", "stream": "b", "value": "b1"},
+    {"step": 7, "action": "assert_before_release", "detail": "record whether a2/b1 source pulls occur; oracle expects production may continue until connection-wide byte bound is exceeded, not merely because a1 is unwritten"},
+    {"step": 8, "action": "release_writer"},
+    {"step": 9, "action": "assert_order", "expected_values": ["a1", "a2", "b1"], "detail": "exact order assumes pushes in steps 3, 5, 6 were all admitted before backlog paused producers; report actual pull timing separately"},
+    {"step": 10, "action": "assert_resume", "detail": "after queued bytes drop to the bound, waiting producers resume without duplication or loss"}
+  ],
+  "measurement_notes": [
+    "The TypeScript oracle does not wait for a stream's own write unless the connection backlog is over its bound.",
+    "If Rust produces only a1 before release, that is evidence for R-BP-001 rather than a frame-order failure."
+  ]
+}

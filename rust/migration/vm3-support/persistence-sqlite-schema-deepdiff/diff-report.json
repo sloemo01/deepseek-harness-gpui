@@ -1,0 +1,177 @@
+{
+  "lane": "persistence-sqlite-schema-deepdiff",
+  "inputs": {
+    "oracle_revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "target_revision": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+  },
+  "validation": {
+    "ok": true,
+    "fixture_checks": {
+      "session_query": {
+        "passed": 7,
+        "total": 7
+      },
+      "session_segment": {
+        "passed": 16,
+        "total": 16
+      },
+      "storage": {
+        "passed": 6,
+        "total": 6
+      }
+    },
+    "session_segment_ddl": {
+      "all_objects_present": true,
+      "all_normalized_sql_match": true,
+      "all_literal_sql_match": false,
+      "all_columns_match": true,
+      "all_foreign_keys_match": true
+    },
+    "rust_static_facts": {
+      "counts_objects_for_nonempty_check": true,
+      "crate_contains_journal_mode_wal": false,
+      "missing_constants": [],
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/schema.rs",
+      "rollback_failure_ignored_in_init": true,
+      "schema_file_contains_journal_mode_wal": false,
+      "uses_busy_timeout_pragma": true,
+      "uses_synchronous_full": true
+    },
+    "placeholder_state": {
+      "session_persistence_u027b": {
+        "exists": true,
+        "line_count": 3,
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/units/u027b/mod.rs",
+        "placeholder_only": true
+      },
+      "session_persistence_u027c": {
+        "exists": true,
+        "line_count": 3,
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/units/u027c/mod.rs",
+        "placeholder_only": true
+      },
+      "session_query_sqlite": {
+        "exists": true,
+        "line_count": 3,
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session-query/session-query-sqlite/src/units/u033b/mod.rs",
+        "placeholder_only": true
+      },
+      "storage_sqlite": {
+        "exists": true,
+        "line_count": 3,
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/storage/storage-sqlite/src/units/u028c/mod.rs",
+        "placeholder_only": true
+      }
+    }
+  },
+  "summary": {
+    "session_persistence_schema_semantics": "match",
+    "session_persistence_schema_literal_sql": "differs-whitespace-only",
+    "session_persistence_runtime": "critical-gap",
+    "storage_sqlite": "not-implemented",
+    "session_query_sqlite": "not-implemented"
+  },
+  "findings": [
+    {
+      "id": "SQLDIFF-001",
+      "severity": "critical",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Provider operations are not implemented in Rust; u027b/u027c are placeholders.",
+      "evidence": [
+        "rust/crates/session/session-persistence-sqlite/src/units/u027b/mod.rs:1-3",
+        "rust/crates/session/session-persistence-sqlite/src/units/u027c/mod.rs:1-3"
+      ]
+    },
+    {
+      "id": "SQLDIFF-002",
+      "severity": "high",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Rust schema initialization lacks journal_mode=WAL and the oracle busy-retry sequence.",
+      "evidence": [
+        "packages/session/session-persistence-sqlite/src/sqlite.ts:223-234",
+        "rust/crates/session/session-persistence-sqlite/src/schema.rs:81-85"
+      ]
+    },
+    {
+      "id": "SQLDIFF-003",
+      "severity": "high",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Atomic routing publication, file permissions, directory synchronization, and lock integration are absent; only marker codec exists.",
+      "evidence": [
+        "packages/session/session-persistence-sqlite/src/persistence.ts:121-154",
+        "rust/crates/session/session-persistence-sqlite/src/routing.rs:1-78"
+      ]
+    },
+    {
+      "id": "SQLDIFF-004",
+      "severity": "medium",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Fresh nonempty validation differs: oracle checks tables only, Rust counts tables/indexes/triggers/views.",
+      "evidence": [
+        "packages/session/session-persistence-sqlite/src/sqlite.ts:236-240",
+        "rust/crates/session/session-persistence-sqlite/src/schema.rs:107-122"
+      ]
+    },
+    {
+      "id": "SQLDIFF-005",
+      "severity": "medium",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Rust initializer ignores rollback failure and lacks the oracle sticky unknown-outcome store state.",
+      "evidence": [
+        "packages/session/session-persistence-sqlite/src/sqlite.ts:332-358",
+        "rust/crates/session/session-persistence-sqlite/src/schema.rs:147-158"
+      ]
+    },
+    {
+      "id": "SQLDIFF-006",
+      "severity": "low",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "All schema objects semantically match, but sqlite_master literal SQL differs for eight objects due to whitespace/layout.",
+      "evidence": [
+        "validation-report.json:session_segment_ts_vs_rust"
+      ]
+    },
+    {
+      "id": "SQLDIFF-007",
+      "severity": "medium",
+      "status": "verified",
+      "database": "session-persistence-sqlite",
+      "finding": "Rust zstd support is a trait hook with no concrete codec wired in this crate, unlike Node node:zlib; decode is synchronous.",
+      "evidence": [
+        "packages/session/session-persistence-sqlite/src/frame.ts:9-12,52-67",
+        "rust/crates/session/session-persistence-sqlite/src/frame.rs:32-99"
+      ]
+    },
+    {
+      "id": "SQLDIFF-008",
+      "severity": "critical",
+      "status": "verified",
+      "database": "storage-sqlite",
+      "finding": "Entire Rust backend is absent; u028c is a placeholder.",
+      "evidence": [
+        "rust/crates/storage/storage-sqlite/src/units/u028c/mod.rs:1-3"
+      ]
+    },
+    {
+      "id": "SQLDIFF-009",
+      "severity": "critical",
+      "status": "verified",
+      "database": "session-query-sqlite",
+      "finding": "Entire Rust derived FTS index is absent; u033b is a placeholder.",
+      "evidence": [
+        "rust/crates/session-query/session-query-sqlite/src/units/u033b/mod.rs:1-3"
+      ]
+    }
+  ],
+  "oracle_version_policy": {
+    "session_persistence_sqlite": "physical user_version=1 + application_id=0x44535043 exact-match; incompatible refused intact; logical payload format v4; no schema migrations",
+    "storage_sqlite": "physical user_version=1 exact-match; incompatible refused; unit logical versions exact/compatible and atomically restamped on first effective mutation; no schema migrations",
+    "session_query_sqlite": "derived user_version=8 + application_id=0x44534851; recognized stale versions destructively reset after unknown-table/foreign safety checks; no row-preserving migrations"
+  }
+}

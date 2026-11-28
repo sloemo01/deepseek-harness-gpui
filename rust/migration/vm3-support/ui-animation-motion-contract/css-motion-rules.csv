@@ -1,0 +1,267 @@
+package,file,line,selector,contexts,property,value,reduced_motion_context,no_preference_context
+ui-account-notifications,ui-account-notifications/src/client/AccountNotifications.module.css,4,.card,,transition,transform 250ms ease-out,False,False
+ui-account-notifications,ui-account-notifications/src/client/AccountNotifications.module.css,6,.card,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSeat.module.css,70,.introIcon,,animation,"seat-icon-in 0.15s cubic-bezier(0.16, 1, 0.3, 1) both",False,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSeat.module.css,96,.introChar,,animation,seat-char-in 0.4s ease-out forwards,False,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSeat.module.css,114,".introIcon, .introChar",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSection.module.css,59,.card,,transition,"border-color .16s, background .16s",False,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSection.module.css,126,.brokenTip,,transition,opacity .12s,False,False
+ui-agent-preset,ui-agent-preset/src/client/AgentPresetSection.module.css,345,.iconButton::after,,transition,opacity .12s,False,False
+ui-attachment,ui-attachment/src/AttachmentRail.module.css,65,.remove,,transition,opacity 0.2s ease-in-out,False,False
+ui-attachment,ui-attachment/src/AttachmentRail.module.css,87,.remove,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-attachment,ui-attachment/src/DropOverlay.module.css,13,.mask,,animation,fade-in 160ms ease-out,False,False
+ui-attachment,ui-attachment/src/DropOverlay.module.css,23,.mask,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-attachment,ui-attachment/src/FileCard.module.css,36,.spinner,,animation,file-card-spin 0.8s linear infinite,False,False
+ui-attachment,ui-attachment/src/FileCard.module.css,101,.remove,,transition,opacity 0.2s ease-in-out,False,False
+ui-attachment,ui-attachment/src/FileCard.module.css,122,.remove,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-attachment,ui-attachment/src/FileCard.module.css,159,.progressBar,,animation,file-card-progress 1.2s ease-in-out infinite alternate,False,False
+ui-attachment,ui-attachment/src/FileCard.module.css,163,.progressBar[style],,animation,none,False,False
+ui-attachment,ui-attachment/src/MessageImage.module.css,90,.spinner,,animation,spinner-rotate 0.9s linear infinite,False,False
+ui-attachment,ui-attachment/src/MessageImage.module.css,99,.spinner,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-attachment,ui-attachment/src/client/ComposerAttachments.module.css,72,.progressBar,,animation,image-upload-progress 1.2s ease-in-out infinite alternate,False,False
+ui-attachment,ui-attachment/src/client/ComposerAttachments.module.css,76,.progressBar[style],,animation,none,False,False
+ui-attachment,ui-attachment/src/client/ComposerAttachments.module.css,101,.remove,,transition,opacity 0.2s ease-in-out,False,False
+ui-attachment,ui-attachment/src/client/ComposerAttachments.module.css,122,.remove,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-attachment,ui-attachment/src/client/ComposerAttachments.module.css,126,.progressBar,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-chat,ui-chat/src/client/chat/ChatGroupSeat.module.css,20,.title,,transition,color 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/ChatGroupSeat.module.css,59,".activityIcon, .chevron",,transition,opacity 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/ChatGroupSeat.module.css,139,".title, .activityIcon, .chevron",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/ChatGroupSeat.module.css,159,:global([data-chat-motion]) .content > [data-chat-flow-key]:not([data-chat-motion]),,transition,"margin-top 160ms cubic-bezier(0.4, 0, 0.2, 1)",False,False
+ui-chat,ui-chat/src/client/chat/ChatGroupSeat.module.css,164,:global([data-chat-motion]) .content > [data-chat-flow-key]:not([data-chat-motion]),@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,115,".column[data-chat-motion] > :not([data-chat-motion]), .column[data-chat-motion] > :global([data-slot=""conversation.chat.flow""]) > :not([data-chat-motion])",,transition,"margin-top 160ms cubic-bezier(0.4, 0, 0.2, 1)",False,False
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,120,".column[data-input-fold] > :not([data-chat-motion]), .column[data-input-fold] > :global([data-slot=""conversation.chat.flow""]) > :not([data-chat-motion])",,transition,none,False,False
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,127,".column[data-chat-motion] > [data-chat-flow-kind=""turn-process""], .column[data-chat-motion] > :global([data-slot=""conversation.chat.flow""]) > [data-chat-flow-kind=""turn-process""]",,transition,none,False,False
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,133,".column[data-chat-motion] > :not([data-chat-motion]), .column[data-chat-motion] > :global([data-slot=""conversation.chat.flow""]) > :not([data-chat-motion])",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,176,":where(.column > :global([data-slot=""conversation.chat.flow""]) > .flowItem[data-chat-flow-kind=""steering""]) + .running",@media (prefers-reduced-motion: no-preference),animation,"running-enters-slot 140ms cubic-bezier(0.2, 0.8, 0.2, 1)",False,True
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,185,.column[data-input-fold] .running,@media (prefers-reduced-motion: no-preference),animation-duration,0s,False,True
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,262,.runningDivider,@media (prefers-reduced-motion: no-preference),transition,opacity 160ms ease,False,True
+ui-chat,ui-chat/src/client/chat/ChatView.module.css,381,.asideSlot,,transition,"margin-inline-end var(--dsh-chat-end-reserve-transition, 0s)",False,False
+ui-chat,ui-chat/src/client/chat/MessageIconActions.module.css,48,"[data-actions-reveal='hover'] .actions, :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']):has( ~ :is([data-chat-flow-kind='user'], [data-chat-flow-kind='steering']) ) .actions",@media (hover: hover),transition,opacity 80ms ease,False,False
+ui-chat,ui-chat/src/client/chat/MessageItem.module.css,95,.compactionButton,,transition,color 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/MessageItem.module.css,223,.retrySummary::after,,transition,transform 120ms ease,False,False
+ui-chat,ui-chat/src/client/chat/MessageItem.module.css,234,.compactionButton,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,109,.mark::before,,transition,"transform 140ms ease, background-color 140ms ease",False,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,124,.markBusy::before,,animation,dsh-turn-mark-busy 1s ease-in-out infinite,False,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,174,.preview,,animation,dsh-turn-preview-enter 120ms ease-out,False,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,175,.preview,,transition,"top 140ms cubic-bezier(0.2, 0.8, 0.2, 1)",False,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,220,".frame, .scroller, .mark::before, .markBusy::before, .preview",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/TurnNavigator.module.css,221,".frame, .scroller, .mark::before, .markBusy::before, .preview",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-chat,ui-chat/src/client/chat/TurnProcessNodeView.module.css,17,.root,,transition,color 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/TurnProcessNodeView.module.css,36,.chevron,,transition,transform 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/TurnProcessNodeView.module.css,60,".root, .chevron",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-chat,ui-chat/src/client/chat/TurnTriggerNodeView.module.css,6,.root,,transition,background-color 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/TurnTriggerNodeView.module.css,20,.header,,transition,color 100ms ease,False,False
+ui-chat,ui-chat/src/client/chat/TurnTriggerNodeView.module.css,49,".root, .header",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-conversation,ui-conversation/src/client/skeleton/HeroShell.module.css,118,.fishHitbox:hover .fish,@media (hover: hover) and (prefers-reduced-motion: no-preference),animation,hero-fish-swim 1.6s ease-in-out infinite,False,True
+ui-conversation,ui-conversation/src/client/skeleton/InputBar.module.css,110,.cardWorkspaceTrigger::after,,transition,color 100ms ease,False,False
+ui-conversation,ui-conversation/src/client/skeleton/InputBar.module.css,174,.pending,,animation,input-pending 1s ease-in-out infinite alternate,False,False
+ui-conversation,ui-conversation/src/client/skeleton/InputBar.module.css,407,.primary,,transition,background-color 100ms ease,False,False
+ui-conversation,ui-conversation/src/client/skeleton/InputBar.module.css,434,.sendingSpinner,,animation,input-sending 800ms linear infinite,False,False
+ui-conversation,ui-conversation/src/client/skeleton/InputBar.module.css,439,.sendingSpinner,@media (prefers-reduced-motion: reduce),animation-duration,2400ms,True,False
+ui-deliverables,ui-deliverables/src/client/ChangedFiles.module.css,5,button.header,,transition,background-color 120ms ease,False,False
+ui-deliverables,ui-deliverables/src/client/Deliverables.module.css,9,.file,,transition,background-color 120ms ease,False,False
+ui-dockkit,ui-dockkit/src/components/dockkit.module.css,107,.divider::after,,transition,opacity 120ms ease-out,False,False
+ui-dockkit,ui-dockkit/src/components/dockkit.module.css,680,.dockHintCard,,transition,"color 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out",False,False
+ui-dockkit,ui-dockkit/src/components/dockkit.module.css,681,.dockHintCard,,animation,dockHintIn 140ms ease-out,False,False
+ui-dockkit,ui-dockkit/src/components/dockkit.module.css,845,.floatResize::after,,transition,opacity 120ms ease-out,False,False
+ui-input-trigger,ui-input-trigger/src/client/MenuView.module.css,219,.skeletonBar,,animation,"dsh-menu-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite",False,False
+ui-jobs,ui-jobs/src/client/JobsSection.module.css,72,.sectionChevron,,transition,transform 120ms ease,False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,17,.frame[data-animating],,transition,grid-template-columns var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,23,.frame[data-dragging],,transition,none,False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,55,.frame[data-animating],@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,236,.frame[data-animating] .handle,,transition,left var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,240,.frame[data-dragging] .handle,,transition,none,False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,248,".frame[data-rightbar-fullscreen], .frame[data-rightbar-fullscreen] .handle, .frame[data-rightbar-instant], .frame[data-rightbar-instant] .handle",,transition,none,False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,253,.frame[data-animating] .handle,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,295,.frame[data-sidebar-drawer] .sidebarCol,,transition,transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,301,.frame[data-sidebar-drawer][data-sidebar-collapsed] .sidebarCol,,transition,"transform var(--ds-transition-duration-slow) var(--ds-ease-in-out), visibility 0s linear var(--ds-transition-duration-slow)",False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,307,.frame[data-sidebar-drawer][data-sidebar-instant] .sidebarCol,,transition,none,False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,318,.drawerMask,,transition,opacity var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-layout,ui-layout/src/client/AppFrame.module.css,351,".frame[data-sidebar-drawer] .sidebarCol, .frame[data-sidebar-drawer][data-sidebar-collapsed] .sidebarCol, .drawerMask",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-message-feedback,ui-message-feedback/src/client/FeedbackDialog.module.css,26,.chip,,transition,"background-color 120ms ease, border-color 120ms ease, color 120ms ease",False,False
+ui-message-feedback,ui-message-feedback/src/client/FeedbackDialog.module.css,79,.detail,,transition,"border-color 120ms ease, box-shadow 120ms ease",False,False
+ui-message-feedback,ui-message-feedback/src/client/FeedbackDialog.module.css,103,".chip, .detail",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-model-selection,ui-model-selection/src/client/ModelSelect.module.css,85,.chevron,,transition,transform 120ms ease,False,False
+ui-permission-presets,ui-permission-presets/src/client/PermissionSelect.module.css,84,.chevron,,transition,transform 120ms ease,False,False
+ui-plan,ui-plan/src/client/PlanPreview.module.css,21,.card,,transition,background-color 120ms ease,False,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,348,.card[data-plugin-highlight],,animation,dsh-plugin-highlight 2400ms ease-out,False,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,364,.card[data-plugin-highlight],@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,517,.skeletonFill,,animation,"dsh-plugin-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite",False,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,551,.skeletonFill,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,833,.guideChevron,,transition,transform 160ms ease,False,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,1280,.detailsChevron,,transition,transform 160ms ease,False,False
+ui-plugin-manager,ui-plugin-manager/src/client/PluginManagerPage.module.css,1322,.detailsChevron,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-plugin-market,ui-plugin-market/src/client/DiscoverSection.module.css,429,.skeletonFill,,animation,"dsh-market-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite",False,False
+ui-plugin-market,ui-plugin-market/src/client/DiscoverSection.module.css,453,.skeletonFill,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-plugin-recommendations,ui-plugin-recommendations/src/client/Card.module.css,4,.details,,transition,background-color 120ms ease,False,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,17,.indicator,,transition,"background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, opacity 150ms ease-out",False,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,22,.indicator,,animation,indicator-enter 150ms ease-out,False,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,93,.secondDot,,animation,reveal-second-dot 1.5s step-end infinite,False,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,97,.thirdDot,,animation,reveal-third-dot 1.5s step-end infinite,False,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,114,".indicator, .secondDot, .thirdDot",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/ConnectionIndicator.module.css,118,.indicator,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-primitives,ui-primitives/src/DetailDocument.module.css,53,.bar,,animation,"dsh-plugin-detail-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite",False,False
+ui-primitives,ui-primitives/src/DetailDocument.module.css,66,.bar,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/DisclosureRow.module.css,39,.row,,transition,color 100ms ease,False,False
+ui-primitives,ui-primitives/src/DisclosureRow.module.css,83,.iconIdle,,transition,opacity 100ms ease,False,False
+ui-primitives,ui-primitives/src/DisclosureRow.module.css,91,.chevronHover,,transition,opacity 100ms ease,False,False
+ui-primitives,ui-primitives/src/DisclosureRow.module.css,113,.row,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-primitives,ui-primitives/src/HoverCard.module.css,104,.preview,,transition,opacity var(--dsh-hover-preview-fade) linear,False,False
+ui-primitives,ui-primitives/src/HoverCard.module.css,117,.preview,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-primitives,ui-primitives/src/Marquee.module.css,19,.text[data-marquee],,animation,dsh-marquee-arrive 0s var(--dsh-marquee-duration) forwards,False,False
+ui-primitives,ui-primitives/src/Marquee.module.css,29,.text[data-marquee] > .travel,,animation,dsh-marquee-travel var(--dsh-marquee-duration) linear forwards,False,False
+ui-primitives,ui-primitives/src/Marquee.module.css,40,.text[data-marquee],@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/Marquee.module.css,44,.text[data-marquee] > .travel,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/MenuSurface.module.css,54,".surface[data-menu-phase='enter'] > *, .backing[data-menu-phase='enter']",,animation,dsh-context-menu-in var(--dsh-menu-enter) ease-out,False,False
+ui-primitives,ui-primitives/src/MenuSurface.module.css,58,".surface[data-menu-phase='dismiss'] > *, .backing[data-menu-phase='dismiss'], .surface[data-menu-phase='replace'] > *, .backing[data-menu-phase='replace']",,animation,dsh-context-menu-out var(--dsh-menu-dismiss) ease-in both,False,False
+ui-primitives,ui-primitives/src/MenuSurface.module.css,60,".surface[data-menu-phase='replace'] > *, .backing[data-menu-phase='replace']",,animation-duration,var(--dsh-menu-replace),False,False
+ui-primitives,ui-primitives/src/MenuSurface.module.css,64,".surface[data-menu-phase] > *, .backing[data-menu-phase]",@media (prefers-reduced-motion: reduce),animation-duration,0ms,True,False
+ui-primitives,ui-primitives/src/Modal.module.css,29,.mask::after,,animation,modalEnter var(--ds-transition-duration) var(--ds-ease-in-out),False,False
+ui-primitives,ui-primitives/src/Modal.module.css,47,.dialog,,animation,modalEnter var(--ds-transition-duration) var(--ds-ease-in-out),False,False
+ui-primitives,ui-primitives/src/Modal.module.css,56,".mask::after, .dialog",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/QuotePreview.module.css,105,".quoteMark, .closeMark",,transition,opacity 120ms ease,False,False
+ui-primitives,ui-primitives/src/SegmentedControl.module.css,33,.indicator,,transition,transform 160ms ease,False,False
+ui-primitives,ui-primitives/src/SegmentedControl.module.css,53,.tab,,transition,color 120ms ease,False,False
+ui-primitives,ui-primitives/src/SegmentedControl.module.css,79,".indicator, .tab",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-primitives,ui-primitives/src/SegmentedTabs.module.css,18,.indicator,,transition,transform 180ms ease,False,False
+ui-primitives,ui-primitives/src/SegmentedTabs.module.css,32,.tab,,transition,color 180ms ease,False,False
+ui-primitives,ui-primitives/src/SegmentedTabs.module.css,69,".indicator, .tab",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-primitives,ui-primitives/src/StateDot.module.css,44,.spinnerMotion,,animation,dsh-state-dot-spin 1.5s linear infinite,False,False
+ui-primitives,ui-primitives/src/StateDot.module.css,61,.spinnerArc,,animation,dsh-state-dot-dash 1.5s ease-in-out infinite,False,False
+ui-primitives,ui-primitives/src/StateDot.module.css,88,".spinnerMotion, .spinnerArc",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/Switch.module.css,40,.thumb,,transition,transform 120ms ease,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,41,.sweep,,animation-name,dsh-row-shimmer-sweep,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,58,.highlight,,animation-name,dsh-row-shimmer-highlight,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,63,".sweep, .highlight",,animation-duration,1.5s,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,64,".sweep, .highlight",,animation-delay,0.3s,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,65,".sweep, .highlight",,animation-timing-function,"steps(48, end)",False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,66,".sweep, .highlight",,animation-iteration-count,infinite,False,False
+ui-primitives,ui-primitives/src/TextShimmer.module.css,86,".sweep, .highlight",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/Toast.module.css,100,.toast,@media (prefers-reduced-motion: reduce),animation,"dsh-toast-fade 1000ms ease var(--dsh-toast-hold, 3000ms) forwards",True,False
+ui-primitives,ui-primitives/src/Tooltip.module.css,25,.bubble,,animation,tooltip-in 150ms var(--ds-ease-in-out),False,False
+ui-primitives,ui-primitives/src/Tooltip.module.css,66,.bubble,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-primitives,ui-primitives/src/ZoomControls.module.css,27,.panel,,transition,"opacity 160ms ease-in, transform 160ms cubic-bezier(0.4, 0, 1, 1)",False,False
+ui-primitives,ui-primitives/src/ZoomControls.module.css,35,.visible,,transition,"opacity 140ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1)",False,False
+ui-primitives,ui-primitives/src/ZoomControls.module.css,53,".panel, .visible",@media (prefers-reduced-motion: reduce),transition-duration,0.01ms,True,False
+ui-primitives,ui-primitives/src/markdown/MarkdownText.module.css,67,".markdown a, .markdown .fileLink",,transition,box-shadow var(--ds-transition-duration) var(--ds-ease-in-out),False,False
+ui-schedule,ui-schedule/src/client/ScheduleCreateCard.module.css,18,.card,,transition,background-color 120ms ease,False,False
+ui-schedule,ui-schedule/src/client/TaskManagerPage.module.css,226,.searchField,,transition,border-color 0.15s,False,False
+ui-schedule,ui-schedule/src/client/TaskManagerPage.module.css,896,.ruleValueFace,,transition,background 0.15s,False,False
+ui-schedule,ui-schedule/src/client/TaskManagerPage.module.css,975,.ruleInput,,transition,background 0.15s,False,False
+ui-schedule,ui-schedule/src/client/TaskManagerPage.module.css,1132,.instruction,,transition,border-color 0.15s,False,False
+ui-session-panel,ui-session-panel/src/client/SessionPanel.module.css,96,.panel[data-session-panel-motion='enter'],,animation,"dsh-session-panel-enter 160ms cubic-bezier(0.4, 0, 0.2, 1)",False,False
+ui-session-panel,ui-session-panel/src/client/SessionPanel.module.css,100,.panel[data-session-panel-motion='exit'],,animation,"dsh-session-panel-exit 160ms cubic-bezier(0.4, 0, 0.2, 1) forwards",False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,9,.page,,animation,pageEnter 100ms ease-out,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,124,.page button,,transition,"background-color 120ms ease, color 120ms ease, opacity 120ms ease",False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,166,.card,,transition,background-color 120ms ease,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,175,".card::before, .card::after",,transition,"opacity 120ms ease, border-color 120ms ease",False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,196,.selected::after,,animation,borderSweep 14s linear infinite,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,218,.iconsEntering > svg,,animation,iconEnter var(--ds-transition-duration) var(--ds-ease-in-out) both,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,219,.iconsEntering > svg:nth-child(2),,animation-delay,30ms,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,220,.iconsEntering > svg:nth-child(3),,animation-delay,50ms,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,221,.iconsEntering > svg:nth-child(4),,animation-delay,62ms,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,222,.iconsEntering > svg:nth-child(5),,animation-delay,70ms,False,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,307,".page button, .card, .card::before, .card::after",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-settings-account,ui-settings-account/src/client/DesktopOnboarding.module.css,309,".page, .fileIcons > svg, .selected::after",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-settings-account,ui-settings-account/src/client/OnboardingSurface.module.css,16,.onboardingOverlay[data-exiting],,animation,onboardingExit 180ms ease-out forwards,False,False
+ui-settings-account,ui-settings-account/src/client/OnboardingSurface.module.css,27,.onboardingOverlay[data-exiting],@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-settings-account,ui-settings-account/src/client/PlatformOverlay.module.css,106,.spinner,,animation,spin 1s linear infinite,False,False
+ui-settings-account,ui-settings-account/src/client/PlatformOverlay.module.css,120,.spinner,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-settings-account,ui-settings-account/src/client/SignInDialog.module.css,15,.spinner,,animation,spin 1s linear infinite,False,False
+ui-settings-account,ui-settings-account/src/client/SignInDialog.module.css,19,.spinner,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-settings-general,ui-settings-general/src/client/DesktopChannelRow.module.css,70,.spinner,,animation,spin 1s linear infinite,False,False
+ui-settings-general,ui-settings-general/src/client/DesktopUpdateIndicator.module.css,48,.spinner,,animation,spin 1s linear infinite,False,False
+ui-settings-general,ui-settings-general/src/client/DesktopUpdateIndicator.module.css,50,.spinner,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-settings-models,ui-settings-models/src/client/ModelsSection.module.css,449,.customizedSummary::before,,transition,transform 120ms ease,False,False
+ui-settings-models,ui-settings-models/src/client/ModelsSection.module.css,952,".customizedSummary::before, .switchThumb",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,29,:global([data-animating]:not([data-dragging])) .root,,transition,width var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,111,":global([data-windows-titlebar]) .railIn .iconButton, :global([data-windows-titlebar]) .railIn .newSession",,animation,none,False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,143,.root.quietBars,,transition,"--dsh-scrollbar-thumb 200ms linear 500ms, --dsh-scrollbar-thumb-hover 200ms linear 500ms",False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,152,.fading > *,,transition,opacity 150ms var(--ds-ease-in-out),False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,157,.wide,,animation,wide-in 200ms var(--ds-ease-in-out),False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,178,".railIn .iconButton, .railIn .newSessionRow > :global([data-slot='sidebar.session.action']) > *, .railIn .panelList, .railIn .regionArea",,animation,rail-in 150ms var(--ds-ease-in-out) backwards,False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,182,.railIn .footArea,,animation,rail-fade-in 150ms var(--ds-ease-in-out) backwards,False,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,882,":global([data-animating]:not([data-dragging])) .root, .wide, .fading > *, .railIn .iconButton, .railIn .newSessionRow > :global([data-slot='sidebar.session.action']) > *, .railIn .panelList, .railIn .footArea, .railIn .regionArea",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,883,":global([data-animating]:not([data-dragging])) .root, .wide, .fading > *, .railIn .iconButton, .railIn .newSessionRow > :global([data-slot='sidebar.session.action']) > *, .railIn .panelList, .railIn .footArea, .railIn .regionArea",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-sidebar,ui-sidebar/src/client/SidebarRoot.module.css,888,.root.quietBars,@media (prefers-reduced-motion: reduce),transition-duration,0s,True,False
+ui-sidebar-documentpreview,ui-sidebar-documentpreview/src/client/TextPreview.module.css,155,.lineMark,,animation,line-mark-fade 2s ease-in forwards,False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,76,".panel :global([data-dockkit-host='dock']), .panel :global([data-dockkit-empty]), .panel :global([data-dockkit-divider])",,transition,"transform var(--ds-transition-duration-slow) var(--ds-ease-in-out), visibility 0s linear var(--ds-transition-duration-slow)",False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,86,".panel[data-sidebar-right-open] :global([data-dockkit-host='dock']), .panel[data-sidebar-right-open] :global([data-dockkit-empty]), .panel[data-sidebar-right-open] :global([data-dockkit-divider])",,transition,transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,147,".panel :global([data-dockkit-host='dock']), .panel :global([data-dockkit-empty]), .panel :global([data-dockkit-divider]), .panel[data-sidebar-right-open] :global([data-dockkit-host='dock']), .panel[data-sidebar-right-open] :global([data-dockkit-empty]), .panel[data-sidebar-right-open] :global([data-dockkit-divider])",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,276,".panel :global([data-dockkit-pane][data-sidebar-right-flash])::after, .panel :global([data-dockkit-float][data-sidebar-right-flash])",,animation-duration,calc(var(--ds-transition-duration-slow) * 2),False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,277,".panel :global([data-dockkit-pane][data-sidebar-right-flash])::after, .panel :global([data-dockkit-float][data-sidebar-right-flash])",,animation-timing-function,var(--ds-ease-in-out),False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,282,".panel :global([data-dockkit-pane][data-sidebar-right-flash='odd'])::after, .panel :global([data-dockkit-float][data-sidebar-right-flash='odd'])",,animation-name,flashOdd,False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,287,".panel :global([data-dockkit-pane][data-sidebar-right-flash='even'])::after, .panel :global([data-dockkit-float][data-sidebar-right-flash='even'])",,animation-name,flashEven,False,False
+ui-sidebar-right,ui-sidebar-right/src/client/shell/SidebarRight.module.css,303,".panel :global([data-dockkit-pane][data-sidebar-right-flash])::after, .panel :global([data-dockkit-float][data-sidebar-right-flash])",@media (prefers-reduced-motion: reduce),animation-timing-function,step-end,True,False
+ui-sidebar-terminal,ui-sidebar-terminal/src/client/terminal.module.css,18,.screen :global(.xterm .xterm-rows.xterm-focus .xterm-cursor.xterm-cursor-block.xterm-cursor-blink),,animation,terminal-cursor-blink 1s step-end infinite,False,False
+ui-skill,ui-skill/src/client/SkillRow.module.css,16,.row,,transition,color 100ms ease,False,False
+ui-skill,ui-skill/src/client/SkillRow.module.css,53,.iconIdle,,transition,opacity 100ms ease,False,False
+ui-skill,ui-skill/src/client/SkillRow.module.css,61,.chevronHover,,transition,opacity 100ms ease,False,False
+ui-skill,ui-skill/src/client/SkillRow.module.css,177,.inspectButton,,transition,opacity 100ms ease,False,False
+ui-skill,ui-skill/src/client/SkillRow.module.css,209,".row, .iconIdle, .chevronHover, .inspectButton",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-subagent,ui-subagent/src/client/SubagentCatalog.module.css,76,.switcherTrigger svg,,transition,transform 120ms ease,False,False
+ui-subagent,ui-subagent/src/client/SubagentCatalog.module.css,324,.disclosure svg,,transition,transform 120ms ease,False,False
+ui-subagent,ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css,33,.card,,transition,"color 120ms ease-out, background-color 120ms ease-out, border-color 120ms ease-out",False,False
+ui-subagent,ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css,34,.card,,animation,zoneIn 140ms ease-out,False,False
+ui-subagent,ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css,73,.card,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-subagent,ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css,73,.card,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-theme,ui-theme/src/client/FontSizeRow.module.css,163,.expander svg,,transition,transform var(--ds-transition-duration-fast) var(--ds-ease-in-out),False,False
+ui-tool,ui-tool/src/client/tool/components/QuestionToolRow.module.css,19,.panelButton,,transition,background 100ms ease,False,False
+ui-tool,ui-tool/src/client/tool/components/ToolRow.module.css,203,.inspectButton,,transition,opacity 100ms ease,False,False
+ui-tool,ui-tool/src/client/tool/toolviews/bash-sample.module.css,100,.root,,transition,color 100ms ease,False,False
+ui-tool,ui-tool/src/client/tool/toolviews/bash-sample.module.css,111,.root,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-tool,ui-tool/src/client/tool/toolviews/bash-sample.module.css,148,.iconIdle,,transition,opacity 100ms ease,False,False
+ui-tool,ui-tool/src/client/tool/toolviews/bash-sample.module.css,156,.chevronHover,,transition,opacity 100ms ease,False,False
+ui-tool,ui-tool/src/client/tool/toolviews/bash-sample.module.css,229,.inspectButton,,transition,opacity 100ms ease,False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,176,.table tbody tr:not([data-collapsed-summary]):not([data-virtual-spacer]):not([data-history-load]),,transition,"background-color 120ms var(--ds-ease-in-out), opacity 120ms var(--ds-ease-in-out)",False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,248,.requestBoundaryControl::before,,transition,"background 120ms var(--ds-ease-in-out), box-shadow 120ms var(--ds-ease-in-out)",False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,269,.requestBoundaryControl::after,,transition,"opacity 120ms var(--ds-ease-in-out), transform 120ms var(--ds-ease-in-out)",False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,581,".eventColumn, .event, .requestBoundaryControl, .kindSlot, .kindTag, .kindTagIcon, .kindTagLabel, .turnLabelFull, .turnLabelCompact",@media (prefers-reduced-motion: no-preference),transition-duration,180ms,False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,582,".eventColumn, .event, .requestBoundaryControl, .kindSlot, .kindTag, .kindTagIcon, .kindTagLabel, .turnLabelFull, .turnLabelCompact",@media (prefers-reduced-motion: no-preference),transition-timing-function,var(--ds-ease-in-out),False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,587,".eventColumn, .kindSlot",@media (prefers-reduced-motion: no-preference),transition-property,width,False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,591,.event,@media (prefers-reduced-motion: no-preference),transition-property,"padding-right, padding-left",False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,595,.requestBoundaryControl,@media (prefers-reduced-motion: no-preference),transition-property,left,False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,599,.kindTag,@media (prefers-reduced-motion: no-preference),transition-property,"padding-right, padding-left",False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,603,.kindTagIcon,@media (prefers-reduced-motion: no-preference),transition-property,"width, opacity, transform",False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,609,".kindTagLabel, .turnLabelFull, .turnLabelCompact",@media (prefers-reduced-motion: no-preference),transition-property,"max-width, opacity",False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,762,.table tbody tr[data-collapsed-summary],,transition,background-color 120ms var(--ds-ease-in-out),False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,1596,.thinkingChevron,,transition,transform 120ms var(--ds-ease-in-out),False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTable.module.css,1994,.toolCatalogChevron,,transition,transform 100ms var(--ds-ease-in-out),False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryTimeline.module.css,142,".lanes[data-animate-viewport='true'], .turnBoundaries[data-animate-viewport='true']",@media (prefers-reduced-motion: no-preference),transition,left 180ms ease-out,False,True
+ui-trajectory,ui-trajectory/src/client/TrajectoryToolbar.module.css,126,.controlTrack,,transition,background-color 120ms var(--ds-ease-in-out),False,False
+ui-trajectory,ui-trajectory/src/client/TrajectoryToolbar.module.css,138,.controlThumb,,transition,transform 120ms var(--ds-ease-in-out),False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,138,.titlePreview,,animation-fill-mode,both,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,139,.titlePreview,,animation-timeline,--question-copy,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,157,.questionToggle,,animation-name,copy-toggle-shown,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,158,.questionToggle,,animation-fill-mode,both,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,159,.questionToggle,,animation-timeline,--question-copy,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,249,.optionRow,,transition,"background-color 120ms ease, border-color 120ms ease",False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,327,.checkbox::before,,transition,"background-color 120ms ease, border-color 120ms ease",False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,394,.description,,animation-name,description-clipped,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,395,.description,,animation-fill-mode,both,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,396,.description,,animation-timeline,--description-copy,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,413,.descriptionToggle,,animation-name,copy-toggle-shown,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,414,.descriptionToggle,,animation-fill-mode,both,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,415,.descriptionToggle,,animation-timeline,--description-copy,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,426,".questionTitle[data-expanded] .titlePreview, .optionRow[data-expanded] .description",,animation,none,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,443,".questionTitle[data-expanded] .copyToggle, .optionRow[data-expanded] .copyToggle",,animation,none,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,451,".titlePreview, .description",@supports not (animation-timeline: scroll()),animation,none,False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,487,.customRow,,transition,"background-color 120ms ease, border-color 120ms ease",False,False
+ui-user-questions,ui-user-questions/src/client/QuestionComposer.module.css,642,".optionRow, .customRow",@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-workspace,ui-workspace/src/client/rows/Rows.module.css,166,.arrow,,transition,transform 150ms var(--ds-ease-in-out),False,False
+ui-workspace,ui-workspace/src/client/rows/Rows.module.css,479,.arrow,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-workspace,ui-workspace/src/client/rows/Rows.module.css,480,.arrow,@media (prefers-reduced-motion: reduce),transition,none,True,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,82,.root:not(.rail) .sectionHeader.searchSpacingMotion,,transition,"margin-right 180ms var(--ds-ease-in-out), padding-inline 180ms var(--ds-ease-in-out), gap 180ms var(--ds-ease-in-out)",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,104,.sectionLabel,,transition,"max-width 180ms var(--ds-ease-in-out), margin-right 180ms var(--ds-ease-in-out), opacity 120ms var(--ds-ease-in-out), transform 180ms var(--ds-ease-in-out), visibility 0s linear",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,118,.sectionLabelHidden,,transition-delay,"0s, 0s, 0s, 0s, 180ms",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,130,.searchSlot,,transition,"max-width 180ms var(--ds-ease-in-out), padding-left 180ms var(--ds-ease-in-out)",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,149,.headerActions,,transition,"max-width 180ms var(--ds-ease-in-out), opacity 120ms var(--ds-ease-in-out), transform 180ms var(--ds-ease-in-out), visibility 0s linear",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,162,.headerActionsHidden,,transition-delay,"0s, 0s, 0s, 180ms",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,183,.search,,transition,"width 180ms var(--ds-ease-in-out), padding 180ms var(--ds-ease-in-out), border-color 180ms var(--ds-ease-in-out), background-color 180ms var(--ds-ease-in-out)",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,253,.searchInput,,transition,opacity 120ms var(--ds-ease-in-out),False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,380,.wide,,animation,wide-in 200ms var(--ds-ease-in-out),False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,442,".skeletonDot, .skeletonBar",,animation,"search-skeleton 2s cubic-bezier(0.36, 0, 0.64, 1) infinite",False,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,633,.wide,@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,638,".skeletonDot, .skeletonBar",@media (prefers-reduced-motion: reduce),animation,none,True,False
+ui-workspace,ui-workspace/src/client/rows/WorkspaceBrowser.module.css,647,".root:not(.rail) .sectionHeader.searchSpacingMotion, .search, .sectionLabel, .searchSlot, .searchInput, .headerActions",@media (prefers-reduced-motion: reduce),transition,none,True,False
+web,web/src/boot-page.module.css,52,.spinner,,animation,spin 0.8s linear infinite,False,False

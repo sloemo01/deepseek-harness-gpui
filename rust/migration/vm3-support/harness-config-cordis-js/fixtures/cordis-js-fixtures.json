@@ -1,0 +1,2248 @@
+{
+  "formatVersion": 1,
+  "purpose": "Language-neutral compatibility fixtures for DeepSeek Harness cordis.yml, !!js, Loader entry validation/disabled state, overlay patch composition, plugin resolution, and startup error behavior.",
+  "oracle": {
+    "typeScriptCheckout": "/Users/devin/repos/deepseek-harness",
+    "rewriteCheckoutReadOnly": "/Users/devin/repos/deepseek-harness-gpui",
+    "evidence": "Static source citations plus focused oracle probes recorded in oracle-evidence.json. Facts in expectations are oracle behavior, not desired redesign."
+  },
+  "valueEncoding": {
+    "undefined": {
+      "$type": "undefined"
+    },
+    "nonJsonNumber": {
+      "$type": "number",
+      "value": "NaN | Infinity | -Infinity | -0"
+    },
+    "generatedIdWildcard": {
+      "$generatedId": "binding-name; actual must match ^[0-9a-f]{8}$ and repeated bindings must be equal"
+    },
+    "fixtureRootToken": "<FIXTURE_ROOT> is replaced recursively by the absolute path of this fixtures directory before dispatch/comparison"
+  },
+  "adapterProtocol": {
+    "command": "python3 validate_fixtures.py --adapter-cmd <command>",
+    "stdin": "one JSON object: {formatVersion, fixtureRoot, cases:[{id,operation,input}]}",
+    "stdout": "one JSON object: {formatVersion, results:[{id,status:\"ok\",result} OR {id,status:\"error\",error} OR {id,status:\"unsupported\",reason}]}",
+    "notes": [
+      "Adapters must preserve encoded undefined sentinels rather than collapsing them to null or omitting object keys.",
+      "For inspect-plugin, return at least the fields asserted by each fixture; extra fields are ignored unless exact equality is explicitly required.",
+      "For apply-entry-patches, return data, warnings, dataAfter, and patchesAfter so input mutation behavior can be checked."
+    ]
+  },
+  "operations": {
+    "parse-entry-yaml": "Parse text in the Include YAML dialect and return encoded data or parse error metadata.",
+    "validate-entry-options": "Return {issues:[{message,path}]} using validateOptions semantics. Path indexes keep JSON numbers where the JavaScript oracle uses numbers.",
+    "interpolate-config": "Recursively evaluate encoded __jsExpr nodes in a row config against the supplied scope unless carrier is true.",
+    "resolve-disabled": "Evaluate one disabled value and return a boolean or error.",
+    "mount-entry-tree": "Mount the supplied rows with cordis:group and cordis:noop test builtins; return disabled and fiber presence by id.",
+    "apply-entry-patches": "Apply patches to data and return data, raw warning events, and input mutation state.",
+    "inspect-plugin": "Resolve/import enough of a plugin specifier to return resolution, export, and error-classification facts.",
+    "load-overlay-file": "Implement loadOptionalPatches/loadOverlayPatches behavior for a fixture file.",
+    "audit-startup": "Mount rows and apply DSH startup audit policy with the supplied required id set."
+  },
+  "cases": [
+    {
+      "id": "parse-empty-document",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "An empty document parses to undefined; Include later rejects it as a non-array config.",
+      "input": {
+        "text": ""
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "$type": "undefined"
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:45-63",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:436-444"
+      ]
+    },
+    {
+      "id": "parse-core-scalars",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "YAML 1.2 core-schema scalar resolution: binary-looking and yes are strings; hex/octal are integers; capitalized booleans and null forms resolve.",
+      "input": {
+        "text": "binary: 0b101\nhex: 0x10\noctal: 0o17\nyes: yes\ntrueCap: True\nfalseUpper: FALSE\nnullCap: Null\nempty:\n"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "binary": "0b101",
+          "hex": 16,
+          "octal": 15,
+          "yes": "yes",
+          "trueCap": true,
+          "falseUpper": false,
+          "nullCap": null,
+          "empty": null
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:34-37",
+        "/Users/devin/repos/deepseek-harness/docs/upgrade-guide/v0.2.2-rc.3/cordis-loader-entry-validation/guide.md:14"
+      ]
+    },
+    {
+      "id": "parse-core-nonfinite-and-negative-zero",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "Core-schema floats include infinities and NaN, and -0 remains negative zero in the JavaScript oracle.",
+      "input": {
+        "text": "posInf: .inf\nnegInf: -.inf\nnan: .NaN\nnegZero: -0\n"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "posInf": {
+            "$type": "number",
+            "value": "Infinity"
+          },
+          "negInf": {
+            "$type": "number",
+            "value": "-Infinity"
+          },
+          "nan": {
+            "$type": "number",
+            "value": "NaN"
+          },
+          "negZero": {
+            "$type": "number",
+            "value": "-0"
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:34-37"
+      ]
+    },
+    {
+      "id": "parse-js-scalars",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "!!js scalars become raw expression nodes and empty scalars become the empty expression.",
+      "input": {
+        "text": "a: !!js\nb: !!js \"\"\nc: !!js process.env.X\n"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "a": {
+            "__jsExpr": ""
+          },
+          "b": {
+            "__jsExpr": ""
+          },
+          "c": {
+            "__jsExpr": "process.env.X"
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:23-37",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:45-63"
+      ]
+    },
+    {
+      "id": "parse-rejects-single-bang-js",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "!js is an unknown tag warning promoted to a parse failure; only !!js is valid.",
+      "input": {
+        "text": "a: !js x\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLWarning",
+          "code": "TAG_RESOLVE_FAILED",
+          "messageContains": [
+            "Unresolved tag: !js"
+          ],
+          "location": {
+            "line": 1,
+            "column": 4
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:51-61",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:418-423",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:136-144"
+      ]
+    },
+    {
+      "id": "parse-rejects-js-on-collection",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "!!js is a scalar tag; tagging a flow mapping is an unresolved-tag failure.",
+      "input": {
+        "text": "a: !!js {x: 1}\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLWarning",
+          "code": "TAG_RESOLVE_FAILED",
+          "messageContains": [
+            "Unresolved tag: tag:yaml.org,2002:js"
+          ],
+          "location": {
+            "line": 1,
+            "column": 4
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:23-37",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:418-423"
+      ]
+    },
+    {
+      "id": "parse-rejects-duplicate-key",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "Duplicate mapping keys are parse errors, not last-write-wins data.",
+      "input": {
+        "text": "a: 1\na: 2\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLParseError",
+          "code": "DUPLICATE_KEY",
+          "messageContains": [
+            "Map keys must be unique"
+          ],
+          "location": {
+            "line": 2,
+            "column": 1
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:418-423"
+      ]
+    },
+    {
+      "id": "parse-rejects-forward-alias",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "An alias whose anchor appears later receives the custom BAD_ALIAS error.",
+      "input": {
+        "text": "- *x\n- &x 1\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLParseError",
+          "code": "BAD_ALIAS",
+          "messageContains": [
+            "Alias *x must follow its anchor"
+          ],
+          "location": {
+            "line": 1,
+            "column": 3
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:107-130"
+      ]
+    },
+    {
+      "id": "parse-rejects-unresolved-alias",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "An alias with no anchor receives the custom unresolved-alias error.",
+      "input": {
+        "text": "- *x\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLParseError",
+          "code": "BAD_ALIAS",
+          "messageContains": [
+            "Unresolved alias: *x"
+          ],
+          "location": {
+            "line": 1,
+            "column": 3
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:107-130"
+      ]
+    },
+    {
+      "id": "parse-resolves-backward-alias",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "A backward alias resolves to the anchored value.",
+      "input": {
+        "text": "- &x 1\n- *x\n"
+      },
+      "expect": {
+        "status": "ok",
+        "result": [
+          1,
+          1
+        ]
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:107-130"
+      ]
+    },
+    {
+      "id": "parse-rejects-multiple-documents",
+      "area": "yaml",
+      "operation": "parse-entry-yaml",
+      "summary": "parseDocument accepts one document only; a second document is a parse error.",
+      "input": {
+        "text": "---\n- a\n---\n- b\n"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "name": "YAMLParseError",
+          "code": "MULTIPLE_DOCS",
+          "messageContains": [
+            "multiple documents"
+          ],
+          "location": {
+            "line": 3,
+            "column": 1
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/index.ts:53-63"
+      ]
+    },
+    {
+      "id": "validate-minimal-entry",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for minimal entry.",
+      "input": {
+        "options": {
+          "name": "plugin"
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": []
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-missing-name",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for missing name.",
+      "input": {
+        "options": {},
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "name is required",
+              "path": [
+                "name"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-null-name-is-missing",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for null name is missing.",
+      "input": {
+        "options": {
+          "name": null
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "name is required",
+              "path": [
+                "name"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-disabled-string-rejected",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for disabled string rejected.",
+      "input": {
+        "options": {
+          "name": "x",
+          "disabled": "maybe"
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "disabled must be a boolean",
+              "path": [
+                "disabled"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-disabled-js-accepted",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for disabled js accepted.",
+      "input": {
+        "options": {
+          "name": "x",
+          "disabled": {
+            "__jsExpr": "process.env.X"
+          }
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": []
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-group-requires-config-array",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for group requires config array.",
+      "input": {
+        "options": {
+          "name": "x",
+          "group": true
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "config is required",
+              "path": [
+                "config"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-group-empty-config-accepted",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for group empty config accepted.",
+      "input": {
+        "options": {
+          "name": "x",
+          "group": true,
+          "config": []
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": []
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-deep-child-path",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for deep child path.",
+      "input": {
+        "options": {
+          "name": "x",
+          "group": true,
+          "config": [
+            {}
+          ]
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "name is required",
+              "path": [
+                "config",
+                0,
+                "name"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-inject-item-type",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for inject item type.",
+      "input": {
+        "options": {
+          "name": "x",
+          "inject": [
+            3
+          ]
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "inject.0 must be a string",
+              "path": [
+                "inject",
+                0
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-isolate-value-type",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for isolate value type.",
+      "input": {
+        "options": {
+          "name": "x",
+          "isolate": {
+            "a": 1
+          }
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": [
+            {
+              "message": "isolate.a must be true or a string",
+              "path": [
+                "isolate",
+                "a"
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "validate-unknown-metadata-accepted",
+      "area": "entry-validation",
+      "operation": "validate-entry-options",
+      "summary": "Entry option validation exact issue list for unknown metadata accepted.",
+      "input": {
+        "options": {
+          "name": "x",
+          "futureField": {
+            "anything": [
+              1,
+              2
+            ]
+          }
+        },
+        "deep": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "issues": []
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:107-162"
+      ]
+    },
+    {
+      "id": "interpolate-service-env-and-direct-identifiers",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "Config expressions evaluate recursively against the row context; ctx.get, direct service identifiers, and process.env are observable.",
+      "input": {
+        "value": {
+          "model": {
+            "__jsExpr": "ctx.get('answer')"
+          },
+          "direct": {
+            "__jsExpr": "answer"
+          },
+          "env": {
+            "__jsExpr": "process.env.DSH_FIXTURE_ENV"
+          },
+          "nested": [
+            {
+              "__jsExpr": "ctx.answer"
+            }
+          ]
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "model": 42,
+          "direct": 42,
+          "env": "fixture-env",
+          "nested": [
+            42
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:3-22",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:122-131",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:173-204"
+      ]
+    },
+    {
+      "id": "interpolate-preserves-undefined-keys-and-array-slots",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "JavaScript undefined produced inside an object or array remains present as undefined in the oracle; it is not null and object keys are not dropped.",
+      "input": {
+        "value": {
+          "keep": {
+            "__jsExpr": "undefined"
+          },
+          "arr": [
+            {
+              "__jsExpr": "undefined"
+            }
+          ],
+          "empty": {
+            "__jsExpr": ""
+          }
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "keep": {
+            "$type": "undefined"
+          },
+          "arr": [
+            {
+              "$type": "undefined"
+            }
+          ],
+          "empty": {
+            "$type": "undefined"
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:11-22",
+        "/Users/devin/repos/deepseek-harness/vendor/cosmokit/src/misc.ts:43-49"
+      ]
+    },
+    {
+      "id": "interpolate-does-not-recurse-into-expression-result",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "A value returned by an expression is inserted as-is; a __jsExpr-shaped object inside that result is not evaluated recursively.",
+      "input": {
+        "value": {
+          "x": {
+            "__jsExpr": "({__jsExpr:\"1+1\", extra:true})"
+          }
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "x": {
+            "__jsExpr": "1+1",
+            "extra": true
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:11-22"
+      ]
+    },
+    {
+      "id": "interpolate-js-node-duck-type-extra-keys",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "Any ordinary object with a string __jsExpr property is an expression node, even with extra keys.",
+      "input": {
+        "value": {
+          "__jsExpr": "21 * 2",
+          "extra": true
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": 42
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:24-32"
+      ]
+    },
+    {
+      "id": "interpolate-error-propagates",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "Expression evaluation errors propagate; they are not converted to undefined or false.",
+      "input": {
+        "value": {
+          "x": {
+            "__jsExpr": "(() => { throw new Error(\"rejected provider\") })()"
+          }
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "evaluation",
+          "messageContains": [
+            "rejected provider"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:3-22",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:206-267"
+      ]
+    },
+    {
+      "id": "interpolate-tree-carrier-preserves-row-expressions",
+      "area": "js-interpolation",
+      "operation": "interpolate-config",
+      "summary": "Include/Group carriers do not interpolate their own config; nested row expressions stay raw until the target row fiber resolves them.",
+      "input": {
+        "value": {
+          "path": "file:///fixture/cordis.yml",
+          "patches": [
+            {
+              "id": "row",
+              "config": {
+                "value": {
+                  "__jsExpr": "ctx.get('answer')"
+                }
+              }
+            }
+          ]
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        },
+        "carrier": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "path": "file:///fixture/cordis.yml",
+          "patches": [
+            {
+              "id": "row",
+              "config": {
+                "value": {
+                  "__jsExpr": "ctx.get('answer')"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:122-131",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:173-204"
+      ]
+    },
+    {
+      "id": "disabled-expression-undefined",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression undefined.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "undefined"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-null",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression null.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "null"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-number-zero",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression 0.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "0"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-negative-zero",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression -0.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "-0"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-NaN",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression NaN.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "NaN"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-empty-string",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression ''.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "''"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-string-zero",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression '0'.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "'0'"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": true
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-array",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression [].",
+      "input": {
+        "disabled": {
+          "__jsExpr": "[]"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": true
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-object",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "A bare `{}` expression is parsed by eval as an empty block, not an object literal, so it is falsy.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "{}"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-object-literal-parenthesized",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "A parenthesized object literal evaluates as an object and is truthy.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "({})"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": true
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-expression-1",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "JavaScript Boolean truthiness for disabled expression 1.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "1"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": true
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:104-116"
+      ]
+    },
+    {
+      "id": "disabled-absent-and-null-are-false",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "Absent or null disabled metadata is enabled.",
+      "input": {
+        "disabled": null,
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": false
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:108-112",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/utils.ts:122-135"
+      ]
+    },
+    {
+      "id": "disabled-expression-error-propagates",
+      "area": "disabled",
+      "operation": "resolve-disabled",
+      "summary": "A throwing disabled expression is an activation failure input, not a disabled entry.",
+      "input": {
+        "disabled": {
+          "__jsExpr": "JSON.parse('invalid')"
+        },
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "evaluation",
+          "messageContains": [
+            "JSON"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:108-116",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1107-1115",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1218"
+      ]
+    },
+    {
+      "id": "disabled-group-itself-enabled-but-children-inherit",
+      "area": "disabled",
+      "operation": "mount-entry-tree",
+      "summary": "A group-marked entry reports enabled even when its raw disabled is true, but child rows inherit that raw disabled value and do not mount.",
+      "input": {
+        "rows": [
+          {
+            "id": "g",
+            "name": "cordis:group",
+            "group": true,
+            "disabled": true,
+            "config": [
+              {
+                "id": "child",
+                "name": "cordis:noop"
+              }
+            ]
+          }
+        ],
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "entries": {
+            "g": {
+              "disabled": false,
+              "hasFiber": true
+            },
+            "child": {
+              "disabled": true,
+              "hasFiber": false
+            }
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:92-112",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "disabled-group-false-allows-child",
+      "area": "disabled",
+      "operation": "mount-entry-tree",
+      "summary": "With group disabled false, both the group carrier and child row mount.",
+      "input": {
+        "rows": [
+          {
+            "id": "g",
+            "name": "cordis:group",
+            "group": true,
+            "disabled": false,
+            "config": [
+              {
+                "id": "child",
+                "name": "cordis:noop"
+              }
+            ]
+          }
+        ],
+        "scope": {
+          "services": {
+            "answer": 42
+          },
+          "serviceNames": [
+            "answer"
+          ],
+          "env": {
+            "DSH_FIXTURE_ENV": "fixture-env"
+          },
+          "cwd": "<FIXTURE_ROOT>"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "entries": {
+            "g": {
+              "disabled": false,
+              "hasFiber": true
+            },
+            "child": {
+              "disabled": false,
+              "hasFiber": true
+            }
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:92-112",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "patch-override-name-guard-and-warnings",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Patch name is a guard, not an override; matching config is replaced wholesale, nested ids are globally addressable, and misses warn.",
+      "input": {
+        "data": [
+          {
+            "id": "plain",
+            "name": "p",
+            "config": {
+              "x": 1
+            }
+          },
+          {
+            "id": "root",
+            "name": "root",
+            "group": true,
+            "config": [
+              {
+                "id": "child",
+                "name": "c"
+              }
+            ]
+          }
+        ],
+        "patches": [
+          {
+            "id": "plain",
+            "name": "wrong",
+            "config": {
+              "no": 1
+            }
+          },
+          {
+            "id": "plain",
+            "name": "p",
+            "config": {
+              "y": 2
+            },
+            "extra": 3
+          },
+          {
+            "id": "child",
+            "disabled": true
+          },
+          {
+            "id": "missing",
+            "disabled": true
+          },
+          {
+            "disabled": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "plain",
+              "name": "p",
+              "config": {
+                "y": 2
+              },
+              "extra": 3
+            },
+            {
+              "id": "root",
+              "name": "root",
+              "group": true,
+              "config": [
+                {
+                  "id": "child",
+                  "name": "c",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "warnings": [
+            {
+              "format": "patch: name mismatch for %C (expected %C, got %C), skipping",
+              "args": [
+                "plain",
+                "p",
+                "wrong"
+              ]
+            },
+            {
+              "format": "patch: entry %C not found",
+              "args": [
+                "missing"
+              ]
+            },
+            {
+              "format": "patch: id is required for non-insert patches",
+              "args": []
+            }
+          ],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:100-182",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "patch-inserts-root-and-group-and-ignores-other-fields",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Insert patches append cloned rows at root or group config; other fields on an insert patch are ignored.",
+      "input": {
+        "data": [
+          {
+            "id": "root",
+            "name": "root",
+            "group": true,
+            "config": []
+          },
+          {
+            "id": "plain",
+            "name": "p"
+          }
+        ],
+        "patches": [
+          {
+            "insert": [
+              {
+                "id": "new",
+                "name": "n"
+              }
+            ],
+            "disabled": true
+          },
+          {
+            "id": "root",
+            "insert": [
+              {
+                "id": "grand",
+                "name": "g"
+              }
+            ],
+            "config": {
+              "ignored": true
+            }
+          },
+          {
+            "id": "missing",
+            "insert": [
+              {
+                "id": "x",
+                "name": "x"
+              }
+            ]
+          },
+          {
+            "id": "plain",
+            "insert": [
+              {
+                "id": "y",
+                "name": "y"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "root",
+              "name": "root",
+              "group": true,
+              "config": [
+                {
+                  "id": "grand",
+                  "name": "g"
+                }
+              ]
+            },
+            {
+              "id": "plain",
+              "name": "p"
+            },
+            {
+              "id": "new",
+              "name": "n"
+            }
+          ],
+          "warnings": [
+            {
+              "format": "patch insert: entry %C not found",
+              "args": [
+                "missing"
+              ]
+            },
+            {
+              "format": "patch insert: entry %C is not a group",
+              "args": [
+                "plain"
+              ]
+            }
+          ],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:136-152"
+      ]
+    },
+    {
+      "id": "patch-group-config-replacement-unmounts-old-children",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Replacing a group config unmounts old descendant ids; the replacement rows become patch-owned and can themselves be patched by id.",
+      "input": {
+        "data": [
+          {
+            "id": "g",
+            "name": "g",
+            "group": true,
+            "config": [
+              {
+                "id": "old",
+                "name": "o"
+              }
+            ]
+          }
+        ],
+        "patches": [
+          {
+            "id": "g",
+            "config": [
+              {
+                "id": "new",
+                "name": "n"
+              }
+            ]
+          },
+          {
+            "id": "old",
+            "disabled": true
+          },
+          {
+            "id": "new",
+            "disabled": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "g",
+              "name": "g",
+              "group": true,
+              "config": [
+                {
+                  "id": "new",
+                  "name": "n",
+                  "disabled": true
+                }
+              ]
+            }
+          ],
+          "warnings": [
+            {
+              "format": "patch: entry %C not found",
+              "args": [
+                "old"
+              ]
+            }
+          ],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:160-178"
+      ]
+    },
+    {
+      "id": "patch-group-config-anonymous-child-gets-generated-id",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Anonymous children in a replacement group config receive an eight-digit lowercase hex id, written back into the patch object before cloning.",
+      "input": {
+        "data": [
+          {
+            "id": "g",
+            "name": "g",
+            "group": true,
+            "config": []
+          }
+        ],
+        "patches": [
+          {
+            "id": "g",
+            "config": [
+              {
+                "name": "anon"
+              }
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "g",
+              "name": "g",
+              "group": true,
+              "config": [
+                {
+                  "name": "anon",
+                  "id": {
+                    "$generatedId": "anon"
+                  }
+                }
+              ]
+            }
+          ],
+          "warnings": [],
+          "patchesAfter": [
+            {
+              "id": "g",
+              "config": [
+                {
+                  "name": "anon",
+                  "id": {
+                    "$generatedId": "anon"
+                  }
+                }
+              ]
+            }
+          ],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": false
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:20-41",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:172-178",
+        "oracle probe recorded in oracle-evidence.json"
+      ]
+    },
+    {
+      "id": "patch-null-is-assigned-not-deleted-and-later-patch-wins",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "Null in a patch is assigned as null (unlike runtime Entry.merge deletion), and later flattened patches override earlier ones.",
+      "input": {
+        "data": [
+          {
+            "id": "row",
+            "name": "n",
+            "config": {
+              "x": 1
+            },
+            "disabled": false
+          }
+        ],
+        "patches": [
+          {
+            "id": "row",
+            "config": null,
+            "disabled": null
+          },
+          {
+            "id": "row",
+            "disabled": true
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "row",
+              "name": "n",
+              "config": null,
+              "disabled": true
+            }
+          ],
+          "warnings": [],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:165-170",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/entry.ts:63-78"
+      ]
+    },
+    {
+      "id": "patch-flattened-layers-see-earlier-inserts",
+      "area": "overlays",
+      "operation": "apply-entry-patches",
+      "summary": "All layer patches are flattened into one algorithm invocation, so a later patch can target a row inserted by an earlier layer.",
+      "input": {
+        "data": [],
+        "patches": [
+          {
+            "insert": [
+              {
+                "id": "inserted",
+                "name": "n"
+              }
+            ]
+          },
+          {
+            "id": "inserted",
+            "config": {
+              "from": "later"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "data": [
+            {
+              "id": "inserted",
+              "name": "n",
+              "config": {
+                "from": "later"
+              }
+            }
+          ],
+          "warnings": [],
+          "dataInputUnchanged": true,
+          "patchesInputUnchanged": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:616-625",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/profile-context.ts:75-85",
+        "/Users/devin/repos/deepseek-harness/vendor/include/src/patch.ts:136-179"
+      ]
+    },
+    {
+      "id": "resolve-relative-esm-plugin",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "Relative specifiers resolve as URLs beside the including configuration file and expose named export metadata.",
+      "input": {
+        "specifier": "./local-plugin.mjs",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "resolvedUrl": "file://<FIXTURE_ROOT>/project/local-plugin.mjs",
+          "kind": "module",
+          "resolvedName": "fixture-local",
+          "declaredInject": [
+            "answer"
+          ],
+          "hasDefaultExport": false
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:226-273",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:229-237"
+      ]
+    },
+    {
+      "id": "resolve-bare-esm-package",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "Bare package specifiers use Node ESM package resolution from the configuration project, including exports metadata.",
+      "input": {
+        "specifier": "fixture-esm",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "resolvedUrl": "file://<FIXTURE_ROOT>/project/node_modules/fixture-esm/index.mjs",
+          "kind": "module",
+          "resolvedName": "fixture-esm",
+          "declaredInject": [],
+          "hasDefaultExport": false
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:243-262",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/README.md:57-65"
+      ]
+    },
+    {
+      "id": "resolve-bare-package-subpath",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "Bare package subpaths resolve through the package exports map under import conditions.",
+      "input": {
+        "specifier": "fixture-esm/feature",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "resolvedUrl": "file://<FIXTURE_ROOT>/project/node_modules/fixture-esm/feature.mjs",
+          "kind": "module",
+          "resolvedName": "fixture-esm-feature",
+          "declaredInject": [],
+          "hasDefaultExport": false
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:243-262",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/README.md:57-65"
+      ]
+    },
+    {
+      "id": "resolve-cjs-default-unwrap",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "A CommonJS default export is unwrapped before plugin application.",
+      "input": {
+        "specifier": "fixture-cjs",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "kind": "commonjs",
+          "resolvedName": "fixtureCjs",
+          "exportShape": "function",
+          "hasDefaultExport": true
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/index.ts:229-237"
+      ]
+    },
+    {
+      "id": "resolve-cordis-builtin",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "cordis: specifiers bypass filesystem resolution and index loader builtins after the prefix.",
+      "input": {
+        "specifier": "cordis:include",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "builtin": "include"
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:222-229",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:767-785"
+      ]
+    },
+    {
+      "id": "resolve-missing-entry-is-module-not-found",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "A missing entry module is classified as ModuleNotFoundError for the entry specifier.",
+      "input": {
+        "specifier": "./missing.mjs",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "module_not_found",
+          "specifier": "./missing.mjs",
+          "messageContains": [
+            "Cannot find module"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:30-42",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:263-272",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/README.md:65"
+      ]
+    },
+    {
+      "id": "resolve-missing-nested-dependency-is-import-error",
+      "area": "plugin-resolution",
+      "operation": "inspect-plugin",
+      "summary": "A missing module imported by the plugin is not reclassified as the configured entry; the original import failure propagates.",
+      "input": {
+        "specifier": "./broken-dependency.mjs",
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "import",
+          "specifier": "./broken-dependency.mjs",
+          "messageContains": [
+            "missing-fixture-dependency"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:12-20",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/src/config/tree.ts:263-272",
+        "/Users/devin/repos/deepseek-harness/vendor/loader/README.md:65"
+      ]
+    },
+    {
+      "id": "overlay-valid-anchors-inserted-files-and-preserves-js",
+      "area": "overlays",
+      "operation": "load-overlay-file",
+      "summary": "Overlay parsing preserves !!js nodes and rewrites only inserted filesystem plugin names (including nested group children) to file URLs beside the patch.",
+      "input": {
+        "file": "<FIXTURE_ROOT>/overlays/valid.patch.yml",
+        "required": true
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "patches": [
+            {
+              "id": "existing",
+              "name": "./assertion-only.mjs",
+              "config": {
+                "model": {
+                  "__jsExpr": "process.env.DSH_FIXTURE_MODEL"
+                }
+              }
+            },
+            {
+              "insert": [
+                {
+                  "id": "inserted",
+                  "name": "file://<FIXTURE_ROOT>/overlays/inserted.mjs"
+                },
+                {
+                  "id": "nested",
+                  "name": "cordis:group",
+                  "group": true,
+                  "config": [
+                    {
+                      "id": "nested-inserted",
+                      "name": "file://<FIXTURE_ROOT>/overlays/inserted.mjs"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:553-606",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:67-127"
+      ]
+    },
+    {
+      "id": "overlay-optional-missing-is-no-layer",
+      "area": "overlays",
+      "operation": "load-overlay-file",
+      "summary": "An optional missing patch file means no layer.",
+      "input": {
+        "file": "<FIXTURE_ROOT>/overlays/missing.patch.yml",
+        "required": false
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "patches": {
+            "$type": "undefined"
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:523-542"
+      ]
+    },
+    {
+      "id": "overlay-required-missing-fails",
+      "area": "overlays",
+      "operation": "load-overlay-file",
+      "summary": "A required overlay named by the caller fails when absent.",
+      "input": {
+        "file": "<FIXTURE_ROOT>/overlays/missing.patch.yml",
+        "required": true
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "read",
+          "messageContains": [
+            "failed to read overlay"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:544-561"
+      ]
+    },
+    {
+      "id": "overlay-unknown-tag-fails-parse",
+      "area": "overlays",
+      "operation": "load-overlay-file",
+      "summary": "Unknown YAML tags make a present overlay fail before boot.",
+      "input": {
+        "file": "<FIXTURE_ROOT>/overlays/unknown-tag.patch.yml",
+        "required": true
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "parse",
+          "messageContains": [
+            "failed to parse overlay",
+            "Unresolved tag: !js"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:588-606",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:136-144"
+      ]
+    },
+    {
+      "id": "overlay-non-array-fails",
+      "area": "overlays",
+      "operation": "load-overlay-file",
+      "summary": "Overlay files must be top-level arrays.",
+      "input": {
+        "file": "<FIXTURE_ROOT>/overlays/not-array.patch.yml",
+        "required": true
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "validate",
+          "messageContains": [
+            "must be a top-level YAML array of loader patch entries"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:588-606",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/user-patches.spec.ts:146-154"
+      ]
+    },
+    {
+      "id": "startup-disabled-expression-error-is-entry-failure",
+      "area": "error-behavior",
+      "operation": "audit-startup",
+      "summary": "A throwing disabled expression is reported as a failed entry phase, not treated as disabled.",
+      "input": {
+        "rows": [
+          {
+            "id": "bad-expr",
+            "name": "cordis:noop",
+            "disabled": {
+              "__jsExpr": "JSON.parse('invalid')"
+            }
+          },
+          {
+            "id": "good",
+            "name": "cordis:noop"
+          }
+        ],
+        "requiredIds": []
+      },
+      "expect": {
+        "status": "ok",
+        "result": {
+          "startup": "warning",
+          "failures": [
+            {
+              "id": "bad-expr",
+              "phase": "disabled expression failed",
+              "messageContains": [
+                "JSON"
+              ]
+            }
+          ],
+          "active": [
+            "good"
+          ]
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1107-1115",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/app-boot.spec.ts:1189"
+      ]
+    },
+    {
+      "id": "startup-required-import-failure-rejects",
+      "area": "error-behavior",
+      "operation": "audit-startup",
+      "summary": "A required row whose import fails rejects startup; optional siblings can remain active.",
+      "input": {
+        "rows": [
+          {
+            "id": "webserver",
+            "name": "./missing.mjs"
+          },
+          {
+            "id": "good",
+            "name": "cordis:noop"
+          }
+        ],
+        "requiredIds": [
+          "webserver"
+        ],
+        "baseUrl": "file://<FIXTURE_ROOT>/project/"
+      },
+      "expect": {
+        "status": "error",
+        "error": {
+          "kind": "startup",
+          "messageContains": [
+            "startup failed",
+            "webserver",
+            "failed to import"
+          ],
+          "failure": {
+            "id": "webserver",
+            "phase": "failed to import"
+          }
+        }
+      },
+      "citations": [
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1203-1235",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/src/index.ts:1268-1335",
+        "/Users/devin/repos/deepseek-harness/packages/boot/app-boot/tests/app-boot.spec.ts:1253"
+      ]
+    }
+  ]
+}

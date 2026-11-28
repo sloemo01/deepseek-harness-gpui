@@ -1,0 +1,13 @@
+{
+  "lane": "ui-asset-inventory-verify",
+  "status": "complete",
+  "summary": "Verified rust/migration/asset-inventory.json read-only against the TypeScript oracle using git ls-files plus byte/SHA-256 comparison. All 3,608 inventory entries exist and are byte-exact; the 122 standalone icon/image/font files (92 SVG, 16 PNG, 9 WebP, 3 WOFF2, 1 ICO, 1 ICNS) have zero missing and zero extra entries. CSS, YAML, and locale-JSON coverage is exact. Created a reusable validation script, full JSON report, CSV missing list, and README. No git mutations, production implementation edits, or builds/compilations were performed; only python3 -m py_compile and the validation script were run.",
+  "artifacts": [
+    "README.md",
+    "asset-inventory-verification.json",
+    "missing-assets.csv",
+    "validate_asset_inventory.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Concrete asset-adjacent omissions: apps/web/public/manifest.webmanifest (567 bytes; its icons array references the web install PNGs at lines 9-27) and packages/client/ui-theme/src/styles/Montserrat-OFL.txt (4,400 bytes; SIL OFL license, explicitly emitted by apps/web/vite.config.ts lines 33-42) are absent from asset-inventory.json. Standalone visual assets themselves are complete. Under a broader interpretation that treats source-defined SVG/artwork as assets, 56 production-or-generator source files are absent, including 26 high-confidence visual sources; examples are packages/client/ui-primitives/src/icons/artwork.ts (ICON_ARTWORK at line 22, 108 <svg markers), packages/client/ui-primitives/src/code-file-icon-artwork.ts (CODE_FILE_ARTWORK at line 11), and packages/client/ui-schedule/src/client/ScheduleEmptyIllustration.tsx (inline SVG at lines 12-15). These source-defined candidates are heuristic/inference, not proof of intended inventory scope. Dependency-supplied KaTeX WOFF2 fonts are outside tracked apps/packages source assets and need separate packaging validation."
+}

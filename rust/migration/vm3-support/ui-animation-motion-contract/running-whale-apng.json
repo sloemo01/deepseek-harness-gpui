@@ -1,0 +1,51 @@
+{
+  "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+  "bytes": 21631,
+  "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "image_header": {
+    "width_px": 28,
+    "height_px": 28,
+    "bit_depth": 8,
+    "color_type": 4,
+    "compression": 0,
+    "filter": 0,
+    "interlace": 0
+  },
+  "animation_control": {
+    "frame_count": 60,
+    "play_count": 0
+  },
+  "parsed_frame_control_count": 60,
+  "distinct_frame_delays_seconds": [
+    0.05
+  ],
+  "uniform_frame_delay_seconds": 0.05,
+  "nominal_cycle_seconds": 3.0,
+  "play_count_meaning": "0 means infinite repetition in APNG",
+  "first_frame": {
+    "index": 0,
+    "png_sequence": 0,
+    "width_px": 28,
+    "height_px": 28,
+    "x_offset_px": 0,
+    "y_offset_px": 0,
+    "delay_num": 1,
+    "delay_den": 20,
+    "delay_seconds": 0.05,
+    "dispose_op": 0,
+    "blend_op": 0
+  },
+  "last_frame": {
+    "index": 59,
+    "png_sequence": 117,
+    "width_px": 1,
+    "height_px": 1,
+    "x_offset_px": 0,
+    "y_offset_px": 0,
+    "delay_num": 1,
+    "delay_den": 20,
+    "delay_seconds": 0.05,
+    "dispose_op": 0,
+    "blend_op": 0
+  }
+}

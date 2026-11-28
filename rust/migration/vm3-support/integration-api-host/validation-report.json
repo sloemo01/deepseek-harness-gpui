@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-11-28T03:11:36.830729+00:00",
+  "compilation": "not run; static scan only",
+  "checks": [
+    {
+      "id": "host-router-omits-remote-mux",
+      "status": "pass",
+      "evidence": "rust/crates/host/src/lib.rs:95-99",
+      "detail": "The Axum router registers health and unary /api wildcard routes only; no websocket mux route is mounted."
+    },
+    {
+      "id": "host-rpc-missing-required-payload-validation",
+      "status": "pass",
+      "evidence": "rust/crates/host/src/rpc.rs:255-280; packages/client/connection/src/rpc-schema.ts:35-40",
+      "detail": "Host envelope validation checks type/rpcId/method but not payload; the oracle schema requires payload."
+    },
+    {
+      "id": "host-crate-has-no-api-gateway-dependency",
+      "status": "pass",
+      "evidence": "rust/crates/host/Cargo.toml:14-28",
+      "detail": "The current embeddable host cannot directly mount the completed gateway unit without a manifest and adapter change."
+    },
+    {
+      "id": "authorization-calls-local-unimplemented-modify-record",
+      "status": "pass",
+      "evidence": "lane-api-model rust/crates/credentials/authorization/src/units/u005b/mod.rs:464-466; rust/crates/credentials/credentials-local/src/units/u005b/mod.rs:1063-1080",
+      "detail": "Authorization commit uses the trait method that the only local provider implementation explicitly rejects."
+    },
+    {
+      "id": "sdk-protocol-missing-query-completed-notification-type",
+      "status": "pass",
+      "evidence": "lane-api-model rust/crates/sdk/protocol/src/units/u004c/mod.rs; packages/sdk/protocol/src/types.ts:199-213",
+      "detail": "The Rust protocol vocabulary does not name the documented command-completion notification."
+    },
+    {
+      "id": "oracle-payload-required-confirmed",
+      "status": "pass",
+      "evidence": "packages/client/connection/src/rpc-schema.ts:35-40",
+      "detail": "The TypeScript oracle client-request schema includes a required payload field."
+    }
+  ],
+  "status": "pass"
+}

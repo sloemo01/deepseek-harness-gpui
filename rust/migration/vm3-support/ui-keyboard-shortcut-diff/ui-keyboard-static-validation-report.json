@@ -1,0 +1,8 @@
+{
+  "lane": "ui-keyboard-shortcut-diff",
+  "kind": "static-source-validation",
+  "checks": 14,
+  "failures": [],
+  "status": "pass",
+  "note": "Pass means cited static contracts still exist. It is not behavioral parity evidence and no compilation was attempted."
+}

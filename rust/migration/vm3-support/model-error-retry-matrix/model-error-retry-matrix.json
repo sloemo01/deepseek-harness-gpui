@@ -1,0 +1,755 @@
+{
+  "lane": "model-error-retry-matrix",
+  "generated_by": "shared-VM support agent (analysis only; no production code)",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "status_meaning": {
+    "missing": "no corresponding Rust behavior found in target checkout",
+    "partial": "some contract or standalone implementation exists, but integration is absent or incomplete",
+    "partial-divergent": "related Rust behavior exists but violates at least one oracle requirement",
+    "unknown": "not audited because ownership belongs to another lane"
+  },
+  "verification_meaning": "verified-oracle means source/test lines were directly read; target statuses are direct reads where stated. No behavior was executed or compiled by this lane.",
+  "rows": [
+    {
+      "id": "policy-defaults",
+      "category": "retry-policy",
+      "title": "Default provider retry policy",
+      "oracle_behavior": "Omitted retryPolicy resolves to normal mode: maxRetries 5 after the first request; retryable codes EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT; initialDelayMs 500; maxDelayMs 10000; jitterRatio 0.1; returned object and code list frozen.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm/src/retry-policy.ts",
+          "lines": "15-25,155-166"
+        },
+        {
+          "file": "packages/llm/llm/tests/retry-policy.spec.ts",
+          "lines": "13-27"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/units/u085b/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No Rust representation of mode, retryableCodes, resolved immutable policy, or schema validation exists in the migration units.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "cfg-default-policy"
+      ]
+    },
+    {
+      "id": "policy-validation",
+      "category": "retry-policy",
+      "title": "Policy validation and always mode",
+      "oracle_behavior": "normal validates maxRetries as a non-negative safe integer, non-empty unique string retryableCodes, positive finite initial/max delays bounded by MAX_TIMER_DELAY_MS, initial<=max, jitter 0..1, unknown keys, and mode. always carries only backoff while layered normal-only keys are tolerated but ignored.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm/src/retry-policy.ts",
+          "lines": "82-109,121-147,168-200"
+        },
+        {
+          "file": "packages/llm/llm/tests/retry-policy.spec.ts",
+          "lines": "55-117"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/units/u085b/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No fail-loud config resolver exists. The standalone chat_completions client validates only positive initial delay, initial<=max, and jitter 0..1.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "cfg-always-mode",
+        "cfg-invalid-policy"
+      ]
+    },
+    {
+      "id": "executor-ownership",
+      "category": "retry-policy",
+      "title": "Executor is provider-policy driven",
+      "oracle_behavior": "dsh-llm-retry has an intentionally empty config. A retryPolicy key there is a load error directing configuration under each provider; unknown keys fail loud. Providers expose immutable route policy through providerRetryPolicy and prepareCall captures the serving registration policy.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "25-38"
+        },
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "lines": "150-156,971-998"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "1058-1074"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-retry/src/units/u089a/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No executor plugin, listener registration, provider-route policy capture, or rejection surface exists in Rust.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "cfg-executor-rejects-policy"
+      ]
+    },
+    {
+      "id": "adapter-error-normalization",
+      "category": "error-taxonomy",
+      "title": "Adapter throws become terminal finish chunks",
+      "oracle_behavior": "At the final adapter boundary, adapter selection/dispatch/iteration throws are normalized to a finish chunk with kind error, or kind aborted when the caller signal is aborted or code is ABORTED. HarnessError failure facts survive validation; foreign or missing facts degrade to UNKNOWN or Harness-owned code/message. Middleware and consumer failures remain thrown and are not recovery decisions.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm/src/index.ts",
+          "lines": "1045-1077,1169-1177"
+        },
+        {
+          "file": "packages/llm/llm/src/adapter-failure.ts",
+          "lines": "17-29,63-109"
+        }
+      ],
+      "rust_status": "partial",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/contracts.rs",
+          "lines": "216-224,450-474",
+          "note": "FinishReason and ModelStream can carry Failure results"
+        },
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "264-279",
+          "note": "driver reads Err(failure) or terminal Finish error/aborted"
+        }
+      ],
+      "parity_gap": "The stream contract can represent the two failure styles, but no adapter boundary normalization or middleware/consumer distinction is visible in the owned migration units.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "norm-thrown-adapter-error",
+        "norm-inband-finish-error"
+      ]
+    },
+    {
+      "id": "request-error-waterfall",
+      "category": "retry-execution",
+      "title": "Request recovery extension point",
+      "oracle_behavior": "When finish.kind is error or aborted, the loop first durably settles assistant/attempt, then dispatches agent/request-error with turn, step, provider, failure, prepared retryPolicy, and signal. Only action {kind:\"retry\"} repeats the same step; otherwise LlmError.fromFailure ends the turn.",
+      "oracle_evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "lines": "531-554"
+        },
+        {
+          "file": "packages/core/agent/src/runtime-types.ts",
+          "lines": "148-150"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "274-319",
+          "note": "failure is converted directly to work error; no recovery extension point"
+        }
+      ],
+      "parity_gap": "Rust has no request-error waterfall, RequestErrorAction, or retry decision path. Terminal stream failure necessarily ends the turn after settlement.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-divergence",
+      "fixture_ids": [
+        "exec-waterfall-terminal",
+        "exec-retry-decision"
+      ]
+    },
+    {
+      "id": "normal-eligibility-budget",
+      "category": "retry-execution",
+      "title": "Normal eligibility and budget",
+      "oracle_behavior": "normal retries only configured codes. retry count is per provider plus canonical policy key. maxRetries counts retries after the first request; when previousRetry >= maxRetries the failure delegates/terminates. Retry projection resets at step/start and turn/end, so a later step or provider+policy key starts a fresh budget.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "123-135,213-223"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "341-374,557-607"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-retry/src/units/u089a/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No durable projection, policy-key canonicalization, per-provider counter, or bounded retry loop exists.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "exec-budget-exhausted",
+        "exec-provider-budgets-fresh"
+      ]
+    },
+    {
+      "id": "always-composition",
+      "category": "retry-execution",
+      "title": "Always mode and downstream recovery composition",
+      "oracle_behavior": "always retries every model-request failure until success, cancellation, or disposal. It first settles downstream recovery: a downstream retry decision wins; downstream failure is logged and always retry continues as fallback. This fallback is same-provider retry, not provider failover.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "198-212"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "687-725,760-807"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-retry/src/units/u089a/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No unbounded mode, downstream waterfall composition, warning path, or cancellation race handling exists.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "exec-always-unbounded",
+        "exec-downstream-wins",
+        "exec-downstream-throws-fallback"
+      ]
+    },
+    {
+      "id": "backoff-local",
+      "category": "delay-policy",
+      "title": "Local exponential backoff and jitter",
+      "oracle_behavior": "For retry n, exponent min(n-1,1024); base min(initialDelayMs*2^exponent,maxDelayMs); multiplier 1-jitterRatio+2*jitterRatio*random(); final delay min(base*multiplier,maxDelayMs). With initial 500/max10000/jitter0.1, random 0 then 1 yields 450ms and 1100ms for retries 1 and 2. jitterRatio 1 and random 0 can produce zero delay.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "60-65"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "341-395"
+        }
+      ],
+      "rust_status": "partial-divergent",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "55-64,162-215",
+          "note": "same broad formula in standalone client, but integrated retry executor absent"
+        }
+      ],
+      "parity_gap": "The standalone Rust formula is broadly similar, but it is not durable, not provider-route configured, not wired to the agent loop, and uses hardcoded retryability.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "delay-exponential-jitter",
+        "delay-zero-jitter"
+      ]
+    },
+    {
+      "id": "retry-after-policy",
+      "category": "delay-policy",
+      "title": "Provider Retry-After arbitration",
+      "oracle_behavior": "A positive finite providerRetryAfterMs at or below maxDelayMs is used verbatim without jitter. In normal mode an over-cap provider delay delegates/no retry. In always mode an over-cap provider delay falls back to local jittered backoff.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "224-236"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "397-452"
+        }
+      ],
+      "rust_status": "partial-divergent",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "56-63,201-215",
+          "note": "accepts in-cap Retry-After and treats over-cap as no retry in the only mode available"
+        }
+      ],
+      "parity_gap": "No distinction between normal and always over-cap behavior; no durable scheduling event or provider-routed policy.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "delay-retry-after-accepted",
+        "delay-retry-after-overcap-normal",
+        "delay-retry-after-overcap-always"
+      ]
+    },
+    {
+      "id": "durable-schedule-order",
+      "category": "durable-events",
+      "title": "Retry durable event order",
+      "oracle_behavior": "llm/retry is appended before the cancellable wait and contains retryId, turn, step, provider, mode, policyKey, retry, maxRetries only for normal, delayMs, and failure. After the wait succeeds, llm/retry-started is appended before the repeated request. The repeated request is another attempt in the same step, not another step/start.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/types.ts",
+          "lines": "15-48"
+        },
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "159-188"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "207-255"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/src/events.rs",
+          "lines": "42-43",
+          "note": "event type strings exist in known vocabulary"
+        },
+        {
+          "file": "rust/crates/core/agent-loop/src/contracts.rs",
+          "lines": "374-431",
+          "note": "TurnEvent enum has no retry event variant"
+        }
+      ],
+      "parity_gap": "The wire vocabulary reserves the event names, but the Rust loop contract cannot commit them and no retryId/policyKey payload model exists.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-divergence",
+      "fixture_ids": [
+        "durable-retry-event-order",
+        "durable-persistence-roundtrip"
+      ]
+    },
+    {
+      "id": "partial-stream-isolation",
+      "category": "partial-stream-recovery",
+      "title": "Failed partial output is durable but excluded from retry context and tools",
+      "oracle_behavior": "A failed attempt is settled as assistant/attempt before recovery. Partial text/tool chunks remain in that compact stream for diagnostics/replay, but no assistant/message is committed for a failed non-cancelled attempt, no tool/call is logged or executed, and the retried request byte/message context equals the first request without error text or partial output.",
+      "oracle_evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "lines": "489-553"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "292-339,727-758"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/transport-recovery.spec.ts",
+          "lines": "131-166"
+        }
+      ],
+      "rust_status": "partial",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "274-319",
+          "note": "failure yields no content and settles an attempt"
+        },
+        {
+          "file": "rust/crates/core/agent-loop/src/assistant_stream.rs",
+          "lines": "143-181,184-229"
+        }
+      ],
+      "parity_gap": "Rust already suppresses content on failure and can settle an attempt, but because retry is absent there is no verified proof that a repeated request excludes failed chunks or that tool side effects are suppressed across recovery.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "partial-tool-failure-isolated",
+        "partial-wire-disconnect-retried"
+      ]
+    },
+    {
+      "id": "stream-closure-classes",
+      "category": "partial-stream-recovery",
+      "title": "Clean EOF versus disconnect and empty completion",
+      "oracle_behavior": "DeepSeek EOF before message_stop is STREAM_CLOSED; it is offered as a retry choice but deliberately absent from default retryable codes, so the default turn errors without retry. Socket/transport truncation is TRANSPORT and default-retried. A wire-valid stop with zero content blocks is EMPTY_RESPONSE and default-retried.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "157-179"
+        },
+        {
+          "file": "packages/llm/llm/src/retry-policy.ts",
+          "lines": "19-25"
+        },
+        {
+          "file": "packages/llm/llm/tests/retry-policy.spec.ts",
+          "lines": "119-138"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/transport-recovery.spec.ts",
+          "lines": "131-218"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-deepseek/src/units/u087a/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        },
+        {
+          "file": "rust/crates/llm/llm-deepseek/src/units/u087b/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "DeepSeek Messages translation, SSE EOF classification, and EMPTY_RESPONSE production are absent. The standalone OpenAI decoder has EmptyResponse and Network concepts but is not the migrated DeepSeek Messages adapter.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "stream-clean-eof-no-default-retry",
+        "stream-empty-response-retried",
+        "partial-wire-disconnect-retried"
+      ]
+    },
+    {
+      "id": "deepseek-http-classification",
+      "category": "rate-limit-classification",
+      "title": "DeepSeek HTTP/in-band failure classification",
+      "oracle_behavior": "401/403/authentication_error/permission_error=>AUTH; quota wording or 402=>QUOTA; 429/rate_limit_error=>RATE_LIMIT; context wording=>CONTEXT_WINDOW_EXCEEDED; 400/413/invalid_request_error=>INVALID_REQUEST; 5xx/api_error/overloaded_error=>SERVER; other statuses HTTP_<status>; in-band provider errors without status otherwise default SERVER.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-deepseek/src/transport.ts",
+          "lines": "34-54"
+        },
+        {
+          "file": "packages/llm/llm-deepseek/tests/stream.spec.ts",
+          "lines": "129-146"
+        },
+        {
+          "file": "packages/llm/llm-deepseek/tests/runtime.spec.ts",
+          "lines": "1400-1420,1564-1566"
+        }
+      ],
+      "rust_status": "partial-divergent",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions/error.rs",
+          "lines": "113-181",
+          "note": "similar but not identical classification in standalone OpenAI-compatible client"
+        }
+      ],
+      "parity_gap": "Rust standalone classifier differs: any otherwise unclassified HTTP status becomes InvalidRequest, it has no HTTP_<status> preservation, and context/quota phrase recognition is narrower. It also discards provider message/request id. The real DeepSeek adapter units are placeholders.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "classify-deepseek-status-matrix",
+        "classify-quota-vs-rate-limit"
+      ]
+    },
+    {
+      "id": "deepseek-retry-after-parse",
+      "category": "rate-limit-classification",
+      "title": "DeepSeek Retry-After and request identity parsing",
+      "oracle_behavior": "retry-after numeric seconds (including fractional) or a future HTTP date yields providerRetryAfterMs; zero, invalid, non-finite, and past values are omitted. request-id, x-request-id, or x-deepseek-request-id is retained as requestId.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-deepseek/src/transport.ts",
+          "lines": "18-26,48-54"
+        },
+        {
+          "file": "packages/llm/llm-deepseek/tests/runtime.spec.ts",
+          "lines": "1456-1528"
+        }
+      ],
+      "rust_status": "partial-divergent",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions/error.rs",
+          "lines": "72-111",
+          "note": "numeric/date positive parsing exists but no request id and error body limited/opaque"
+        }
+      ],
+      "parity_gap": "Retry-After parsing is close in the standalone client, but request identity retention is missing and integration into LlmFailure is absent.",
+      "severity": "medium",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "classify-retry-after-valid",
+        "classify-retry-after-invalid"
+      ]
+    },
+    {
+      "id": "timeout-classes",
+      "category": "timeout",
+      "title": "Idle timeout and transport classes",
+      "oracle_behavior": "DeepSeek uses idleWatchdog code MESSAGES_IDLE with default streamIdleTimeoutMs 300000 and maps that deadline to TIMEOUT; user cancellation maps ABORTED; other failures TRANSPORT. pi-ai uses code LLM_STREAM_IDLE_TIMEOUT, also default 300000, maps it to TIMEOUT, caller abort to ABORTED, and passes SDK timeoutMs/websocketConnectTimeoutMs through with SDK retries disabled.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-deepseek/src/adapter.ts",
+          "lines": "70-85"
+        },
+        {
+          "file": "packages/llm/llm-deepseek/src/defaults.ts",
+          "lines": "5-6"
+        },
+        {
+          "file": "packages/llm/llm-pi-ai/src/adapter.ts",
+          "lines": "149-166,438-511"
+        },
+        {
+          "file": "packages/llm/llm-pi-ai/src/config.ts",
+          "lines": "47,377-379"
+        },
+        {
+          "file": "packages/util/timeout/src/index.ts",
+          "lines": "65-87,135-212"
+        }
+      ],
+      "rust_status": "partial-divergent",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions.rs",
+          "lines": "99-104",
+          "note": "reqwest connect/read timeout configured"
+        },
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions/error.rs",
+          "lines": "62-70",
+          "note": "reqwest timeout classification"
+        }
+      ],
+      "parity_gap": "Rust standalone client uses reqwest connect/read timeout, not a rearmable per-iteration idle watchdog that heartbeats on SSE comments/events; no MESSAGES_IDLE/LLM_STREAM_IDLE_TIMEOUT equivalent or provider-specific public TIMEOUT message exists.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "timeout-stalled-body-retried",
+        "timeout-ignored-abort-deadline"
+      ]
+    },
+    {
+      "id": "pi-ai-error-classification",
+      "category": "error-taxonomy",
+      "title": "pi-ai terminal error mapping",
+      "oracle_behavior": "pi-ai errors arrive in-band. Classification scans leading status or flattened message: 401/403 AUTH; quota wording QUOTA; 429/rate-limit RATE_LIMIT; 413/400 invalid request; 5xx SERVER; timeout TIMEOUT; stream ended before/without and network/socket/fetch/terminated/premature-close TRANSPORT; otherwise PI_AI_ERROR. stop with no content EMPTY_RESPONSE; missing terminal done/error throws STREAM_CLOSED. No providerRetryAfterMs is produced because pi-ai flattens the original error.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-pi-ai/src/stream.ts",
+          "lines": "34-77,88-153,225-253"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-pi-ai/src/lib.rs",
+          "lines": "1-7",
+          "note": "crate shell only; unit modules are placeholders"
+        }
+      ],
+      "parity_gap": "No pi-ai adapter translation exists, including its distinct text-based classification and lack of structured Retry-After.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "classify-pi-text-matrix",
+        "stream-pi-missing-terminal"
+      ]
+    },
+    {
+      "id": "cancellation-user",
+      "category": "cancellation",
+      "title": "User cancellation during stream/backoff",
+      "oracle_behavior": "Agent.cancel clears inbox unless keepInbox and aborts active work. During streaming, cancellation settles a visible interrupted assistant/message when safe content exists, otherwise assistant/attempt. During retry backoff, cancellation resolves the wait false, suppresses llm/retry-started and the repeat request, and closes turn/end aborted; timers are cleared.",
+      "oracle_evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "lines": "85-108,189-198,489-530"
+        },
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "84-97,185-188"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "985-1056"
+        }
+      ],
+      "rust_status": "partial",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "247-319",
+          "note": "selects cancellation, marks interrupted and settles content/attempt"
+        },
+        {
+          "file": "rust/crates/llm/llm/src/chat_completions/tests.rs",
+          "lines": "210-233",
+          "note": "standalone client cancellation test covers open/body/backoff"
+        }
+      ],
+      "parity_gap": "Interrupted stream settlement exists in Rust, but because durable retry backoff does not exist there is no cancellation-at-retry-event or timer-clearing parity.",
+      "severity": "high",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "cancel-during-backoff",
+        "cancel-during-stream-partial-visible"
+      ]
+    },
+    {
+      "id": "disposal-lifecycle",
+      "category": "cancellation",
+      "title": "Plugin disposal suppresses and drains recovery",
+      "oracle_behavior": "llm-retry disposal removes the listener, aborts its lifetime, prevents stale captured callbacks entering downstream recovery, and awaits active recovery operations. Disposal during backoff leaves exactly one provider request and one step. Registration failure propagates; cancellation/disposal before projection readiness suppresses retry.",
+      "oracle_evidence": [
+        {
+          "file": "packages/llm/llm-retry/src/index.ts",
+          "lines": "195-198,241-257"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "809-884,950-984"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/initialization.spec.ts",
+          "lines": "22-83"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/llm/llm-retry/src/units/u089a/mod.rs",
+          "lines": "1-3",
+          "note": "placeholder only"
+        }
+      ],
+      "parity_gap": "No plugin lifetime, listener disposal, activation race, or drain semantics exist.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-placeholder",
+      "fixture_ids": [
+        "cancel-plugin-dispose-backoff",
+        "init-registration-races"
+      ]
+    },
+    {
+      "id": "provider-fallback",
+      "category": "provider-fallback",
+      "title": "No automatic alternate-provider failover",
+      "oracle_behavior": "There is no built-in alternate-provider fallback action. RequestErrorAction is only retry or undefined, and agent/request cannot change provider/model after step preparation fixes the selection. Retries repeat the same serving provider route/policy. Adapter replacement under the same provider can serve later attempts, while explicit agent.model.select affects later steps and starts a fresh provider+policy retry budget. The word fallback in always-mode tests means fallback to the retry executor after downstream recovery, not failover.",
+      "oracle_evidence": [
+        {
+          "file": "packages/core/agent/src/runtime-types.ts",
+          "lines": "148-150"
+        },
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "lines": "620-646"
+        },
+        {
+          "file": "packages/llm/llm-retry/tests/retry.spec.ts",
+          "lines": "493-607,609-685"
+        }
+      ],
+      "rust_status": "missing",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "156-179",
+          "note": "route immutability check exists, but no recovery action exists"
+        }
+      ],
+      "parity_gap": "Route immutability is present, but no recovery action surface exists at all. This is an absent feature rather than evidence of alternate-provider failover.",
+      "severity": "critical",
+      "verification": "verified-oracle; verified-target-divergence",
+      "fixture_ids": [
+        "fallback-none-terminal",
+        "fallback-explicit-selection-next-step"
+      ]
+    },
+    {
+      "id": "user-visible-retry",
+      "category": "user-visible-errors",
+      "title": "Retry row and terminal failure presentation",
+      "oracle_behavior": "llm/retry events correlate by retryId into one model-retry row. It shows scheduled/active countdown, started, or cancelled state, retry/maximum (\u221e in always), exact delay, and failure reason. terminal turn/end error creates a separate persistent red-dot row with localized special copy for AUTH, quota, account sign-in, sign-out, and interruption; other codes show provider message plus code chip. QUOTA/ACCOUNT_QUOTA also publishes a frame-wide live notice only for live appended events in a retained conversation.",
+      "oracle_evidence": [
+        {
+          "file": "packages/client/ui-chat/src/client/conversation-nodes/retry.ts",
+          "lines": "16-88"
+        },
+        {
+          "file": "packages/client/ui-chat/src/client/conversation-nodes/turn-error.ts",
+          "lines": "32-111"
+        },
+        {
+          "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": "52-61,64-129,132-161"
+        },
+        {
+          "file": "packages/client/ui-chat/src/client/apply.ts",
+          "lines": "105-131"
+        }
+      ],
+      "rust_status": "unknown",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/client",
+          "lines": "n/a",
+          "note": "not audited in this lane; GPUI conversation ownership is elsewhere"
+        }
+      ],
+      "parity_gap": "Out of scope for backend implementation units but required end-to-end acceptance. Do not duplicate UI lanes; consume this as UI acceptance criteria.",
+      "severity": "medium",
+      "verification": "verified-oracle; target-not-audited-by-lane",
+      "fixture_ids": [
+        "ui-retry-row-states",
+        "ui-terminal-error-copy",
+        "ui-quota-notice"
+      ]
+    },
+    {
+      "id": "max-tokens-not-error",
+      "category": "user-visible-errors",
+      "title": "Max tokens is not a retryable failure",
+      "oracle_behavior": "finish kind max-tokens commits the assistant message and returns step end max-tokens; it does not enter agent/request-error. UI uses an amber warning row explaining truncation and suggesting continue. DeepSeek max_tokens maps to max-tokens; truncated tool JSON is pruned by shared assembly rather than retried.",
+      "oracle_evidence": [
+        {
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "lines": "556-577"
+        },
+        {
+          "file": "packages/llm/llm-deepseek/src/translate.ts",
+          "lines": "100-102,163-175"
+        },
+        {
+          "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": "149-161"
+        }
+      ],
+      "rust_status": "partial",
+      "rust_evidence": [
+        {
+          "file": "rust/crates/core/agent-loop/src/driver.rs",
+          "lines": "272-319"
+        },
+        {
+          "file": "rust/crates/core/agent-loop/src/assistant_stream.rs",
+          "lines": "143-181"
+        }
+      ],
+      "parity_gap": "Rust driver recognizes MaxTokens and prunes tool calls in interrupted/max-token content logic, but adapter finish translation is missing; no UI confirmation audited here.",
+      "severity": "medium",
+      "verification": "verified-oracle; verified-target-partial",
+      "fixture_ids": [
+        "finish-max-tokens-no-retry"
+      ]
+    }
+  ]
+}

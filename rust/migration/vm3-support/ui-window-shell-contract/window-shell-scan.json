@@ -1,0 +1,1239 @@
+{
+  "evidence": [
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.geometry",
+      "meaning": "main product window default and minimum geometry",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            266
+          ],
+          "token": "width: 1280"
+        },
+        {
+          "found": true,
+          "lines": [
+            267
+          ],
+          "token": "height: 820"
+        },
+        {
+          "found": true,
+          "lines": [
+            268
+          ],
+          "token": "minWidth: 520"
+        },
+        {
+          "found": true,
+          "lines": [
+            269
+          ],
+          "token": "minHeight: 600"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.darwin_chrome",
+      "meaning": "macOS hiddenInset traffic lights, sidebar vibrancy, transparent page base",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            280
+          ],
+          "token": "titleBarStyle: 'hiddenInset'"
+        },
+        {
+          "found": true,
+          "lines": [
+            281
+          ],
+          "token": "trafficLightPosition: { x: 16, y: 18 }"
+        },
+        {
+          "found": true,
+          "lines": [
+            282
+          ],
+          "token": "vibrancy: 'sidebar'"
+        },
+        {
+          "found": true,
+          "lines": [
+            285
+          ],
+          "token": "visualEffectState: 'active'"
+        },
+        {
+          "found": true,
+          "lines": [
+            286
+          ],
+          "token": "backgroundColor: '#00000000'"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.windows_chrome",
+      "meaning": "Windows hidden titlebar with a 40px native caption overlay",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            273
+          ],
+          "token": "titleBarStyle: 'hidden'"
+        },
+        {
+          "found": true,
+          "lines": [
+            274
+          ],
+          "token": "titleBarOverlay: { height: WINDOWS_TITLEBAR_HEIGHT"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.fullscreen_relay",
+      "meaning": "macOS/Windows fullscreen state is pushed to the document after transitions and reloads",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            307
+          ],
+          "token": "window.on('enter-full-screen'"
+        },
+        {
+          "found": true,
+          "lines": [
+            308
+          ],
+          "token": "window.on('leave-full-screen'"
+        },
+        {
+          "found": true,
+          "lines": [
+            311
+          ],
+          "token": "window.webContents.on('did-finish-load', sendFullscreen)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.vibrancy_reattach_workaround",
+      "meaning": "macOS opaque fallback while minimized or hidden, then material reattachment",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            330
+          ],
+          "token": "window.setVibrancy(null)"
+        },
+        {
+          "found": true,
+          "lines": [
+            333
+          ],
+          "token": "window.setVibrancy('sidebar')"
+        },
+        {
+          "found": true,
+          "lines": [
+            337
+          ],
+          "token": "window.on('minimize', applyBackdrop)"
+        },
+        {
+          "found": true,
+          "lines": [
+            338
+          ],
+          "token": "window.on('hide', applyBackdrop)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.close_hides",
+      "meaning": "closing the primary window hides it rather than stopping the workspace",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            1338
+          ],
+          "token": "window.on('close', (event) =>"
+        },
+        {
+          "found": true,
+          "lines": [
+            374,
+            1340,
+            1501,
+            1549
+          ],
+          "token": "event.preventDefault()"
+        },
+        {
+          "found": true,
+          "lines": [
+            1343
+          ],
+          "token": "hideMainWindow(window)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.fullscreen_hide",
+      "meaning": "macOS fullscreen is exited before hiding",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            1323
+          ],
+          "token": "if (process.platform === 'darwin' && window.isFullScreen())"
+        },
+        {
+          "found": true,
+          "lines": [
+            1326
+          ],
+          "token": "window.setFullScreen(false)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.main.onboarding_min_width",
+      "meaning": "product onboarding temporarily raises the main-window minimum width to 960px",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            961
+          ],
+          "token": "window.setMinimumSize(active ? 960 : 520, 600)"
+        },
+        {
+          "found": true,
+          "lines": [
+            964
+          ],
+          "token": "if (width < 960) window.setSize(960, height)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.shell.window_menu",
+      "meaning": "macOS application shell keeps standard window and application roles in a custom menu",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            1202
+          ],
+          "token": "{ role: 'windowMenu' }"
+        },
+        {
+          "found": true,
+          "lines": [
+            1205
+          ],
+          "token": "{ role: 'hide'"
+        },
+        {
+          "found": true,
+          "lines": [
+            1235
+          ],
+          "token": "{ role: 'quit'"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.shell.tray",
+      "meaning": "Windows tray click/menu reopen path and explicit quit entry",
+      "path": "apps/desktop/src/tray.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            23
+          ],
+          "token": "new Tray(nativeImage.createFromPath(options.iconPath))"
+        },
+        {
+          "found": true,
+          "lines": [
+            25
+          ],
+          "token": "tray.on('click'"
+        },
+        {
+          "found": true,
+          "lines": [
+            35
+          ],
+          "token": "setContextMenu"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.shell.single_instance",
+      "meaning": "single-instance ownership forwards later launches to the primary window",
+      "path": "apps/desktop/src/single-instance.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            5,
+            20
+          ],
+          "token": "requestSingleInstanceLock"
+        },
+        {
+          "found": true,
+          "lines": [
+            24
+          ],
+          "token": "application.on('second-instance', focusOwner)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.shell.deep_link_reopen",
+      "meaning": "dsh://open and platform activation focus or recreate the primary window",
+      "path": "apps/desktop/src/main.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            1499
+          ],
+          "token": "app.setAsDefaultProtocolClient('dsh')"
+        },
+        {
+          "found": true,
+          "lines": [
+            1500
+          ],
+          "token": "app.on('open-url'"
+        },
+        {
+          "found": true,
+          "lines": [
+            1505
+          ],
+          "token": "app.on('activate'"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.windows.caption_menu",
+      "meaning": "Windows caption Application/Edit popup menus preserve editor focus",
+      "path": "apps/desktop/src/preload-menu.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            10
+          ],
+          "token": "installWindowsMenu"
+        },
+        {
+          "found": true,
+          "lines": [
+            29
+          ],
+          "token": "role', 'menubar'"
+        },
+        {
+          "found": true,
+          "lines": [
+            67
+          ],
+          "token": "DESKTOP_IPC.windowsMenu"
+        },
+        {
+          "found": true,
+          "lines": [
+            30,
+            42,
+            66
+          ],
+          "token": "restoreEditor"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.windows.caption_palette_sync",
+      "meaning": "renderer palette and language synchronize the native Windows caption",
+      "path": "apps/desktop/src/preload-windows.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            8
+          ],
+          "token": "syncWindowsAppearance"
+        },
+        {
+          "found": true,
+          "lines": [
+            13
+          ],
+          "token": "--dsh-windows-titlebar-height"
+        },
+        {
+          "found": true,
+          "lines": [
+            45
+          ],
+          "token": "DESKTOP_IPC.windowsAppearance"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.welcome.fixed_window",
+      "meaning": "separate fixed-size centered welcome window",
+      "path": "apps/desktop/src/welcome-window.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            18
+          ],
+          "token": "width: 600"
+        },
+        {
+          "found": true,
+          "lines": [
+            19
+          ],
+          "token": "height: 700"
+        },
+        {
+          "found": true,
+          "lines": [
+            20
+          ],
+          "token": "useContentSize: true"
+        },
+        {
+          "found": true,
+          "lines": [
+            21
+          ],
+          "token": "center: true"
+        },
+        {
+          "found": true,
+          "lines": [
+            22
+          ],
+          "token": "resizable: false"
+        },
+        {
+          "found": true,
+          "lines": [
+            23
+          ],
+          "token": "maximizable: false"
+        },
+        {
+          "found": true,
+          "lines": [
+            24
+          ],
+          "token": "fullscreenable: false"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.welcome.materials",
+      "meaning": "welcome-window platform materials and caption positions",
+      "path": "apps/desktop/src/welcome-window.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            30
+          ],
+          "token": "trafficLightPosition: { x: 21, y: 21 }"
+        },
+        {
+          "found": true,
+          "lines": [
+            31
+          ],
+          "token": "vibrancy: 'menu'"
+        },
+        {
+          "found": true,
+          "lines": [
+            37
+          ],
+          "token": "backgroundMaterial: 'acrylic'"
+        },
+        {
+          "found": true,
+          "lines": [
+            36
+          ],
+          "token": "titleBarOverlay: { color: '#00000000'"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.drag.contract",
+      "meaning": "DOM-order app-region drag/no-drag composition plus recollection pulse",
+      "path": "packages/client/web/src/base.css",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            67
+          ],
+          "token": "html[data-platform='darwin'] [data-window-drag]"
+        },
+        {
+          "found": true,
+          "lines": [
+            68
+          ],
+          "token": "-webkit-app-region: drag"
+        },
+        {
+          "found": true,
+          "lines": [
+            79
+          ],
+          "token": "[data-window-drag-recall]"
+        },
+        {
+          "found": true,
+          "lines": [
+            80,
+            84,
+            91,
+            106
+          ],
+          "token": "-webkit-app-region: no-drag"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.drag.rows",
+      "meaning": "sidebar top strip and logo row own draggable geometry",
+      "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            298
+          ],
+          "token": "data-window-drag>{toggle}</div>"
+        },
+        {
+          "found": true,
+          "lines": [
+            299
+          ],
+          "token": "<div className={css.logoRow} data-window-drag>"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.font_zoom_shortcuts",
+      "meaning": "desktop Cmd/Ctrl plus/minus step all font-size roles instead of Chromium window zoom",
+      "path": "packages/client/ui-theme/src/client/index.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            222,
+            558
+          ],
+          "token": "installFontSizeShortcuts"
+        },
+        {
+          "found": true,
+          "lines": [
+            564
+          ],
+          "token": "['increase', 'Equal', 1]"
+        },
+        {
+          "found": true,
+          "lines": [
+            564
+          ],
+          "token": "['decrease', 'Minus', -1]"
+        },
+        {
+          "found": true,
+          "lines": [
+            585
+          ],
+          "token": "adjust(matched.delta)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "oracle.layout.transient",
+      "meaning": "shell panel layout is transient per window, while right-panel width survives close only in memory",
+      "path": "packages/client/ui-layout/src/client/stores.ts",
+      "side": "oracle",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            13
+          ],
+          "token": "Transient layout preferences"
+        },
+        {
+          "found": true,
+          "lines": [
+            71
+          ],
+          "token": "closing it forgets its drag width"
+        },
+        {
+          "found": true,
+          "lines": [
+            72
+          ],
+          "token": "right panel initializes at 45%"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.main.geometry",
+      "meaning": "GPUI main window explicit centered bounds and minimum size constants",
+      "path": "rust/crates/ui-prelude/src/window.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            16
+          ],
+          "token": "Bounds::centered"
+        },
+        {
+          "found": true,
+          "lines": [
+            16
+          ],
+          "token": "DEFAULT_SIZE.0"
+        },
+        {
+          "found": true,
+          "lines": [
+            25
+          ],
+          "token": "window_min_size"
+        },
+        {
+          "found": true,
+          "lines": [
+            25
+          ],
+          "token": "MIN_SIZE.0"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.main.chrome_options",
+      "meaning": "GPUI titlebar transparency, traffic-light position, and native background mode",
+      "path": "rust/crates/ui-prelude/src/window.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            22
+          ],
+          "token": "appears_transparent"
+        },
+        {
+          "found": true,
+          "lines": [
+            23
+          ],
+          "token": "traffic_light_position"
+        },
+        {
+          "found": true,
+          "lines": [
+            27
+          ],
+          "token": "WindowBackgroundAppearance::Blurred"
+        },
+        {
+          "found": true,
+          "lines": [
+            29
+          ],
+          "token": "WindowBackgroundAppearance::Opaque"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.main.vibrancy_material",
+      "meaning": "post-open macOS material override to sidebar vibrancy",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            814
+          ],
+          "token": "NSVisualEffectMaterial::Sidebar"
+        },
+        {
+          "found": true,
+          "lines": [
+            832
+          ],
+          "token": "apply_sidebar_vibrancy_material();"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.windows.caption_controls",
+      "meaning": "Windows custom caption hit targets for minimize/maximize/close",
+      "path": "rust/crates/ui-prelude/src/window.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            49
+          ],
+          "token": "windows_caption_controls"
+        },
+        {
+          "found": true,
+          "lines": [
+            77
+          ],
+          "token": "WindowControlArea::Min"
+        },
+        {
+          "found": true,
+          "lines": [
+            83
+          ],
+          "token": "WindowControlArea::Max"
+        },
+        {
+          "found": true,
+          "lines": [
+            89
+          ],
+          "token": "WindowControlArea::Close"
+        },
+        {
+          "found": true,
+          "lines": [
+            57
+          ],
+          "token": "WINDOWS_CAPTION_BUTTON_WIDTH"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.drag.contract",
+      "meaning": "custom titlebar drag regions, movement, and double-click zoom/maximize behavior",
+      "path": "rust/crates/ui-prelude/src/components.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            76
+          ],
+          "token": "WindowControlArea::Drag"
+        },
+        {
+          "found": true,
+          "lines": [
+            79
+          ],
+          "token": "window.titlebar_double_click()"
+        },
+        {
+          "found": true,
+          "lines": [
+            81
+          ],
+          "token": "window.start_window_move()"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.main.fullscreen_layout",
+      "meaning": "GPUI layout reads native fullscreen state for traffic-light clearance",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            539
+          ],
+          "token": "window.is_fullscreen()"
+        },
+        {
+          "found": true,
+          "lines": [
+            539
+          ],
+          "token": "leading_chrome_clearance(platform, window.is_fullscreen())"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.main.responsive_resize",
+      "meaning": "window-resize viewport drives sidebar collapse and column layout",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            65,
+            67,
+            85,
+            696
+          ],
+          "token": "window.viewport_size().width"
+        },
+        {
+          "found": true,
+          "lines": [
+            697
+          ],
+          "token": "should_auto_collapse"
+        },
+        {
+          "found": true,
+          "lines": [
+            713
+          ],
+          "token": "compute_columns"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.shell.single_instance",
+      "meaning": "Rust single-instance ownership and activation forwarding on Unix",
+      "path": "rust/crates/host/src/instance.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            19
+          ],
+          "token": "pub enum Activation"
+        },
+        {
+          "found": true,
+          "lines": [
+            26,
+            174,
+            175,
+            176,
+            183
+          ],
+          "token": "deep_link"
+        },
+        {
+          "found": true,
+          "lines": [
+            131,
+            200
+          ],
+          "token": "Claim::Forwarded"
+        },
+        {
+          "found": true,
+          "lines": [
+            139,
+            191
+          ],
+          "token": "Claim::Primary"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.shell.reopen_quit",
+      "meaning": "open-url/reopen focus paths and Cmd-Q host shutdown path",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            860
+          ],
+          "token": "application.on_open_urls"
+        },
+        {
+          "found": true,
+          "lines": [
+            864
+          ],
+          "token": "application.on_reopen"
+        },
+        {
+          "found": true,
+          "lines": [
+            836,
+            866,
+            897
+          ],
+          "token": "focus_primary_window"
+        },
+        {
+          "found": true,
+          "lines": [
+            879
+          ],
+          "token": "KeyBinding::new(\"cmd-q\", Quit, None)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.onboarding.overlay",
+      "meaning": "implementation unit has onboarding as an in-window overlay with macOS drag coverage",
+      "path": "rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            56
+          ],
+          "token": "render_shell_overlay"
+        },
+        {
+          "found": true,
+          "lines": [
+            279
+          ],
+          "token": "account-onboarding-overlay"
+        },
+        {
+          "found": true,
+          "lines": [
+            167,
+            292
+          ],
+          "token": "window_control_area(WindowControlArea::Drag)"
+        }
+      ]
+    },
+    {
+      "all_tokens_found": true,
+      "file_exists": true,
+      "id": "target.typography.zoom_foundation",
+      "meaning": "typography foundation has content/code font sizes but not the complete oracle zoom shortcut contract",
+      "path": "rust/crates/ui-prelude/src/theme.rs",
+      "side": "target",
+      "tokens": [
+        {
+          "found": true,
+          "lines": [
+            301,
+            321,
+            345,
+            346,
+            351,
+            356,
+            373,
+            376,
+            379,
+            392
+          ],
+          "token": "content_font_size"
+        },
+        {
+          "found": true,
+          "lines": [
+            302,
+            322
+          ],
+          "token": "code_font_size"
+        },
+        {
+          "found": true,
+          "lines": [
+            345,
+            404
+          ],
+          "token": "set_content_font_size"
+        },
+        {
+          "found": true,
+          "lines": [
+            346
+          ],
+          "token": "clamp(10.0, 22.0)"
+        }
+      ]
+    }
+  ],
+  "generated_at": "2026-11-28T03:17:44.713848+00:00",
+  "lane": "ui-window-shell-contract",
+  "method": "literal static source-marker scan; no compilation and no runtime validation",
+  "missing_oracle_evidence": [],
+  "missing_target_evidence": [],
+  "roots": {
+    "oracle": "/Users/devin/repos/deepseek-harness",
+    "target": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "scan_file_counts": {
+    "oracle": 246,
+    "target": 466
+  },
+  "scan_scopes": {
+    "oracle": [
+      "apps/desktop/src",
+      "packages/client/web/src",
+      "packages/client/ui-layout/src",
+      "packages/client/ui-sidebar/src",
+      "packages/client/ui-conversation/src",
+      "packages/client/ui-theme/src"
+    ],
+    "target": [
+      "rust/apps/dsh-gpui/src",
+      "rust/crates/ui-prelude/src",
+      "rust/crates/client",
+      "rust/crates/host/src"
+    ]
+  },
+  "scoped_absence_checks": [
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_close_hide_interception",
+      "matches": [],
+      "meaning": "no exact close-hide shell markers in scanned Rust scope",
+      "tokens": [
+        "window.on('close'",
+        "event.preventDefault()",
+        "close_window",
+        "hideMainWindow"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_tray_implementation",
+      "matches": [],
+      "meaning": "no exact Windows tray/background-close markers in scanned Rust scope",
+      "tokens": [
+        "Tray",
+        "system_tray",
+        "background-close-confirmed"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_windows_caption_menu",
+      "matches": [],
+      "meaning": "no exact Windows caption menu markers in scanned Rust scope",
+      "tokens": [
+        "windowsMenu",
+        "menubar",
+        "installWindowsMenu"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_font_zoom_shortcuts",
+      "matches": [],
+      "meaning": "no exact desktop font-size zoom shortcut markers in scanned Rust scope",
+      "tokens": [
+        "fontSize.increase",
+        "fontSize.decrease",
+        "adjustFontSizes",
+        "KeyBinding::new(\"primary-=",
+        "KeyBinding::new(\"primary--"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_vibrancy_reattach_workaround",
+      "matches": [],
+      "meaning": "no exact minimized/hidden vibrancy reattach markers in scanned Rust scope",
+      "tokens": [
+        "setVibrancy",
+        "isMinimized",
+        "is_minimized",
+        "on_minimize",
+        "visualEffectState",
+        "visual_effect_state"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "id": "target.no_integrated_panel_resize",
+      "matches": [],
+      "meaning": "no exact sidebar/right-panel resize-handle integration markers in the current GPUI shell entrypoint",
+      "tokens": [
+        "DragHandle",
+        "resize_sidebar(",
+        "col-resize",
+        "onPointerMove",
+        "on_mouse_move"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_fullscreen_control",
+      "matches": [],
+      "meaning": "no exact shell-driven fullscreen transition/control markers in scanned Rust scope",
+      "tokens": [
+        "set_fullscreen",
+        "setFullScreen",
+        "toggle_fullscreen",
+        "fullscreen-timeout"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_update_overlay",
+      "matches": [],
+      "meaning": "no exact update overlay/mandatory-update shell markers in scanned Rust scope",
+      "tokens": [
+        "mandatory-update",
+        "update-overlay",
+        "prepareDesktopUpdateWindow",
+        "fullscreen-timeout",
+        "DesktopUpdateOverlay"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "target.no_window_geometry_persistence",
+      "matches": [],
+      "meaning": "no exact durable window-geometry markers in scanned Rust scope",
+      "tokens": [
+        "window-state",
+        "windowState",
+        "restoreBounds",
+        "saveBounds",
+        "set_bounds",
+        "get_bounds"
+      ]
+    },
+    {
+      "exact_markers_absent": true,
+      "id": "oracle.no_window_geometry_persistence",
+      "matches": [],
+      "meaning": "no exact durable main-window geometry store markers in scanned oracle scope",
+      "tokens": [
+        "window-state",
+        "windowState",
+        "restoreBounds",
+        "saveBounds"
+      ]
+    }
+  ]
+}

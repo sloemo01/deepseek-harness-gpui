@@ -1,0 +1,859 @@
+{
+  "schemaVersion": 1,
+  "lane": "desktop-update-installer-contract",
+  "generated_by": "static source extraction; no runtime packaging or installation was executed",
+  "fact_kind_meaning": {
+    "verified": "the stated behavior is directly present in the cited TypeScript oracle source or repository documentation; this does not mean the subagent executed it",
+    "inference": "a conclusion drawn from verified evidence and explicitly marked as inference"
+  },
+  "entries": [
+    {
+      "id": "update.release-unit",
+      "category": "update/version",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "The Electron shell, bundled dsh runtime, Desktop Host and pnpm form one exact-version release unit; runtime version selection is never split from a Desktop release. The runtime descriptor schema binds version, host protocol, Electron Node version, pnpm version, platform, architecture, shared packages and final file inventory.",
+      "evidence": [
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "122-132"
+        },
+        {
+          "path": "apps/desktop/src/release.ts",
+          "lines": "6-35"
+        },
+        {
+          "path": "apps/desktop/src/runtime-tree.ts",
+          "lines": "29-37,116-163"
+        }
+      ],
+      "migration_contract": "The Rust/GPUI port needs one versioned release descriptor or an explicitly documented replacement; installer, feed metadata, app version and bundled runtime must remain the same semantic version."
+    },
+    {
+      "id": "update.packaged-gate",
+      "category": "update",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Updater operation is enabled only for packaged applications with resources/app-update.yml. autoDownload and autoInstallOnAppQuit are disabled, so feed discovery never downloads or installs without shell-controlled user authorization.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "60-81"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "286"
+        }
+      ],
+      "migration_contract": "Any native updater must have an explicit packaged-feed gate and must default to no automatic download/install."
+    },
+    {
+      "id": "update.version-comparison",
+      "category": "update/version",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Feed versions must be valid semver and strictly greater than the installed app version. Invalid feed versions are check failures; same/older versions leave the coordinator idle. The updater adapter accepts prereleases but forcibly disables downgrades after setting the channel.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "268-285"
+        },
+        {
+          "path": "apps/desktop/src/updates/electron-updater/channel.ts",
+          "lines": "4-14"
+        },
+        {
+          "path": "apps/desktop/tests/updates/electron-updater/README.md",
+          "lines": "21-23"
+        }
+      ],
+      "migration_contract": "Keep exact semver comparison and never infer availability from string ordering or channel suffix."
+    },
+    {
+      "id": "update.schedule",
+      "category": "update",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Ordinary polling uses a 10 minute base interval, independent \u00b120% jitter by default, monotonic time, doubling after check failures up to a one-hour cap, and success reset. Foreground/resume respect the same due time; manual checks bypass the due time and join in-flight work. Env overrides are validated.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-schedule.ts",
+          "lines": "14-27,53-105"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "1153-1162"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "286-288"
+        }
+      ],
+      "migration_contract": "Polling must be completion-based, monotonic, coalesced, jittered and bounded; wall-clock changes must not trigger storms."
+    },
+    {
+      "id": "update.http-idle-timeout",
+      "category": "update/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Updater HTTP uses an inactivity deadline: 60 seconds without response headers or response bytes fails the operation, while active downloads have no total-duration deadline. DSH_DESKTOP_UPDATE_HTTP_IDLE_TIMEOUT_MS accepts 1000..2147483647.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "70-77"
+        },
+        {
+          "path": "apps/desktop/src/updates/electron-updater/http-executor.ts",
+          "lines": "1-53"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "361-364"
+        }
+      ],
+      "migration_contract": "Implement per-idle-interval cancellation, not a whole-download timeout; preserve proxy/login behavior."
+    },
+    {
+      "id": "update.manual-flow",
+      "category": "update",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Automatic checks do not open dialogs or download packages. Manual checks show checking/failure/no-update state; available releases require a download choice. During downloading/verification the status dialog is a snapshot and closing it does not stop the operation.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "1011-1100"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "286"
+        }
+      ],
+      "migration_contract": "Separate quiet automatic state publication from interactive manual presentation."
+    },
+    {
+      "id": "update.download-authorization",
+      "category": "update",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Downloads are user-authorized and version-bound. A stale confirmation or channel-generation change cannot start a download. Failure leaves the checked target available for explicit retry; no silent retry is performed.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "167-199"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "290,363"
+        },
+        {
+          "path": "apps/desktop/tests/installed-update/README.md",
+          "lines": "82-85"
+        }
+      ],
+      "migration_contract": "Carry a generation/revision through UI confirmation and reject stale actions."
+    },
+    {
+      "id": "update.installation-confirmation",
+      "category": "update/restart",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "A completed download opens a separate install/restart confirmation; download completion alone never authorizes restart. If the product window is hidden, the ordinary confirmation waits until it is shown. Running agents, queued input and running/stopping jobs produce a warning; API reads alone do not.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "783-801"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "290"
+        },
+        {
+          "path": "apps/desktop-host/src/update-tasks.ts",
+          "lines": "8-21"
+        }
+      ],
+      "migration_contract": "Installation approval must be a second explicit user decision after readiness."
+    },
+    {
+      "id": "update.task-admission-lock",
+      "category": "update/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "After approval, the Host locks new HTTP requests with 503, drains admitted requests, rechecks tasks including work created by admitted writes, and reports whether active work remains. Unlock restores admission after refused installation. Control requests have a 10-second deadline.",
+      "evidence": [
+        {
+          "path": "apps/desktop-host/src/update-tasks.ts",
+          "lines": "23-62"
+        },
+        {
+          "path": "apps/desktop/src/host-process.ts",
+          "lines": "304-314"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "736-764"
+        }
+      ],
+      "migration_contract": "The replacement Host needs an equivalent admission fence around all product API traffic, not merely agent cancellation."
+    },
+    {
+      "id": "update.clean-host-stop",
+      "category": "update/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Update handoff requires graceful Host teardown. The shell asks for shutdown, waits 10 seconds, escalates SIGTERM for 5 seconds and SIGKILL for 5 seconds; for update it requires graceful completion, exit code 0 and shutdown acknowledgement. Unclean teardown refuses installation and exposes bounded facts rather than plugin stderr.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/host-process.ts",
+          "lines": "373-399"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "746-760"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "290-294"
+        }
+      ],
+      "migration_contract": "Rust must preserve observable deadlines/escalation semantics or intentionally re-specify them; installation must not proceed on unknown teardown."
+    },
+    {
+      "id": "update.quit-and-install",
+      "category": "update/restart",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Only after beforeRestart succeeds does the coordinator mark the release handed off and call quitAndInstall(true, true). Channel switching and further installation are rejected once installation is active or handed off.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "201-226,118-122"
+        }
+      ],
+      "migration_contract": "The handoff point is irreversible in-process; model it as a distinct state."
+    },
+    {
+      "id": "update.install-failure-recovery",
+      "category": "update/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "If installation preparation or installer launch fails after a clean Host stop, the shell clears installer ownership, restores a replacement Host, reloads the existing application URL because port/cookie/boot injections may differ, and requires a fresh confirmation. Failure to restore enters fatal recovery; mandatory blocking remains active.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "622-674"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "292-294"
+        },
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "84,95"
+        }
+      ],
+      "migration_contract": "Failed handoff needs a tested restore path before any installer-specific work is considered complete."
+    },
+    {
+      "id": "update.windows-restart-activation",
+      "category": "restart/launch",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "NSIS launches the replacement with --updated. On Windows that flag raises/focuses the main window once only when startup enters the workspace directly; startup into Welcome discards it so later login uses normal activation.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "431-432,1475-1481"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "278"
+        }
+      ],
+      "migration_contract": "Preserve installer-to-shell restart signaling and its Welcome/workspace distinction."
+    },
+    {
+      "id": "update.macos-fullscreen",
+      "category": "update/restart",
+      "platforms": [
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "macOS installation preparation leaves fullscreen before confirmation. Window destruction during transition cancels installation; if leave-full-screen is not observed within five seconds, preparation fails before Host shutdown with localized retry guidance.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-window.ts",
+          "lines": "1-34"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "719-722"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "280"
+        }
+      ],
+      "migration_contract": "GPUI/macOS needs an equivalent native fullscreen transition gate."
+    },
+    {
+      "id": "policy.configuration",
+      "category": "update/mandatory-policy",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Mandatory policy is deployment-embedded in packaged builds. Its origin and allowed page/login origins must be exact HTTPS origins without credentials, path, query or fragment; production is anonymous, test uses feishu-test plus explicit auth origins, and policy redirects are rejected.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/mandatory-update-policy.ts",
+          "lines": "15-25,41-94"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "328-347"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "112-116,200-203"
+        }
+      ],
+      "migration_contract": "Do not hardcode or loosely parse service/download origins; validation failures must fail loud."
+    },
+    {
+      "id": "policy.request-retention",
+      "category": "update/mandatory-policy",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Policy requests go to /api/v0/check_client_update with platform, arch, update channel, bundled dsh version, client version, locale and timezone headers; no business credentials or installation ID are used. Only exact protocol success clears a block. Transport, JSON, authentication and protocol failures retain a known block; polling backs off with jitter.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/mandatory-update-policy.ts",
+          "lines": "114-127,160-223"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "345-355"
+        }
+      ],
+      "migration_contract": "Fail-closed semantics are safety-critical: uncertainty must not clear a mandatory block."
+    },
+    {
+      "id": "policy.blocking-ui",
+      "category": "update/mandatory-policy",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "A flattened 40005 blocks plugin mutations and product input through shell-owned mandatory UI. Refresh, approved external download page and copy actions are main-mediated; no renderer-supplied URL or installation authorization is accepted. Policy clearance closes the block.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/mandatory-update-window.ts",
+          "lines": "80-110,147-199,226-241"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "353-359"
+        }
+      ],
+      "migration_contract": "Mandatory policy is a main-process security/state constraint even if UI presentation is shared."
+    },
+    {
+      "id": "channel.storage",
+      "category": "version/channel",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Update channel lives in Electron userData/desktop/settings.json, independently of DSH_HOME. Missing files are explicitly initialized to allowTestAuthPopupWindow=false without overwriting existing files. Reads do not create or repair; unknown fields and unrelated invalid fields survive saves. Channel validates independently as nightly or stable.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/settings-file.ts",
+          "lines": "1-23,68-166"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "298-320"
+        }
+      ],
+      "migration_contract": "Rust shell settings need atomic, schema-tolerant storage outside Harness home and must not overwrite user data on startup."
+    },
+    {
+      "id": "channel.switch-retirement",
+      "category": "version/channel",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "A channel UI switch persists first, increments generation, cancels in-flight check/download, settles operations, discards the old updater target/cache, then selects the new feed and checks it. Persistence failure leaves the prior target intact; cleanup failure suspends updates. Installation preparation rejects switching.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-coordinator.ts",
+          "lines": "109-148,207-211"
+        },
+        {
+          "path": "apps/desktop/src/updates/electron-updater/discard.ts",
+          "lines": "1-62"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "316-322"
+        }
+      ],
+      "migration_contract": "Channel change is a transactional lifecycle operation, not a mutable config variable."
+    },
+    {
+      "id": "launch.single-instance",
+      "category": "launch",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Electron claims the process-lifetime single-instance lock before profile access. A later launch quits and the owner focuses or recreates its primary window. Packaged applications register dsh and dsh://open focuses the window without carrying credentials.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/single-instance.ts",
+          "lines": "1-26"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "1499-1507,1618-1633"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "127"
+        }
+      ],
+      "migration_contract": "Profile ownership must be acquired before touching profile state; deep links must not be treated as authentication carriers."
+    },
+    {
+      "id": "launch.host-authentication",
+      "category": "launch",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Each Desktop launch generates a fresh random credential, sends it privately to the child after starting, receives one ready URL plus startup injections, binds 127.0.0.1 on an OS-assigned port, and attaches the credential only from main-process memory to owned HTTP/WebSocket requests.",
+      "evidence": [
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "40-45"
+        },
+        {
+          "path": "apps/desktop-host/src/index.ts",
+          "lines": "21-40,146-168"
+        },
+        {
+          "path": "apps/desktop/src/main.ts",
+          "lines": "534-557"
+        }
+      ],
+      "migration_contract": "GPUI must keep Host credentials out of renderers and persistent browser storage."
+    },
+    {
+      "id": "installer.per-user-path",
+      "category": "install",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Windows installation is current-user only and refuses per-machine mode/registration. Paths must be fixed local drives, normalized non-root directories with length/character/device-name/reparse-point/protected-folder validation. New destinations must be empty; nonempty destinations must be the registered installation with the expected executable. Writability and disk space are probed.",
+      "evidence": [
+        {
+          "path": "apps/desktop/scripts/installer.nsh",
+          "lines": "33-45"
+        },
+        {
+          "path": "apps/desktop/installer/path.nsh",
+          "lines": "1-169"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "262"
+        }
+      ],
+      "migration_contract": "A Rust installer must not relax path ownership, drive-root, reparse-point or fixed-drive validation."
+    },
+    {
+      "id": "installer.running-app",
+      "category": "install/update",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "The installer checks for the affected executable at startup, after destination selection and before replacement. Interactive use reports a running app and exits 2; update launches retry for forty 250ms intervals (up to 10 seconds), then stop if still running. Same-named apps elsewhere do not block.",
+      "evidence": [
+        {
+          "path": "apps/desktop/scripts/installer.nsh",
+          "lines": "53-54,75,176-212"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "262"
+        },
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "265"
+        }
+      ],
+      "migration_contract": "Process detection must be path-scoped and update-aware."
+    },
+    {
+      "id": "installer.staging-rollback",
+      "category": "install/failure-recovery",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Windows installs extract into a sibling .new-<guid>, move an existing installation to .old-<guid>, then promote with same-volume renames. Errors 5, 32 and 33 retry up to ten times with increasing 250ms delays; other errors stop. Extraction failure leaves the old install intact, promotion failure attempts restoration, and failed restoration preserves the backup plus a diagnostic report. .new/.old residue can remain after power loss.",
+      "evidence": [
+        {
+          "path": "apps/desktop/scripts/installer-directories.nsh",
+          "lines": "15-61,95-168,170-224"
+        },
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "265-268"
+        }
+      ],
+      "migration_contract": "This is the core installed-update safety contract; any replacement installer needs equivalent atomicity and evidence."
+    },
+    {
+      "id": "installer.extraction-failure",
+      "category": "install/failure-recovery",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Extraction uses the pinned 7-Zip helper and a fixed BCJ-compatible payload. Failure writes the complete 7-Zip output to installer-logs/extract-failure-<timestamp>.log in the updater cache, shows first-line guidance with copyable details interactively, and exits 2; silent installs write only the report.",
+      "evidence": [
+        {
+          "path": "apps/desktop/scripts/installer.nsh",
+          "lines": "131-174"
+        },
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "269-271"
+        }
+      ],
+      "migration_contract": "Failure evidence must survive plugin temporary-directory cleanup and never depend on a visible dialog."
+    },
+    {
+      "id": "installer.restart-status",
+      "category": "install/restart",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "During confirmed update restart, a separate rundll32-hosted status window starts in the Windows system directory so it does not pin the installation directory. It belongs to a kill-on-close job; installer does not wait for it, so installation/relaunch continue if it cannot start or hangs.",
+      "evidence": [
+        {
+          "path": "apps/desktop/installer/restart-status.h",
+          "lines": "15-89,96-150"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "260"
+        }
+      ],
+      "migration_contract": "Ancillary UI must never become an installation dependency or lock the install tree."
+    },
+    {
+      "id": "uninstall.data-scope",
+      "category": "install/uninstall",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Windows uninstall removes the installation, Electron user data/product data/updater cache, but never Harness home. DSH_HOME tilde/forward slashes normalize to absolute fixed local paths; UNC/network/removable/relative or unverifiable roots stop deletion. The native remover rejects protected shell folders, overlapping installation/home paths and reparse-point traversal, unlinks reparse points, clears read-only attributes and continues siblings after locked files. --updated or /KEEP_APP_DATA retains app data.",
+      "evidence": [
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "270"
+        },
+        {
+          "path": "apps/desktop/installer/uninstall-data.h",
+          "lines": "28-69,92-179"
+        }
+      ],
+      "migration_contract": "Uninstall data deletion is a security boundary; preserve protective refusal semantics before cosmetic parity."
+    },
+    {
+      "id": "migration.profile-settings",
+      "category": "migration",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "At startup the Desktop project manager validates the runtime descriptor, rewrites only the exact legacy pnpm-workspace.yaml profile-settings form to the current generated form, initializes missing profile files without overwriting existing files, and removes stale link projections. Recovery can disable third-party bundles by backing up cordis.patch.yml under a profile lock.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/project-manager.ts",
+          "lines": "50-90,70-90"
+        },
+        {
+          "path": "apps/desktop/docs/diagnostics/README.md",
+          "lines": "28"
+        }
+      ],
+      "migration_contract": "Migration is narrow and exact-match; it is not a general rewrite of user or profile files."
+    },
+    {
+      "id": "migration.runtime-payload",
+      "category": "migration/packaging",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "The bundled primary-runtime payload carries a runtime.json identity and digest. Matching installations are reused; dependency/archive changes replace the directory only after a complete staged copy, even if Desktop version is unchanged. Failed replacement retains the previous installation; Windows can refuse replacement while an interpreter runs.",
+      "evidence": [
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "110-118"
+        }
+      ],
+      "migration_contract": "Runtime migration needs staged atomic replacement and rollback-by-retention semantics."
+    },
+    {
+      "id": "packaging.targets-artifacts",
+      "category": "packaging",
+      "platforms": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Supported Desktop release targets are macOS arm64, macOS x64 and Windows x64; Linux is not a supported release target. Artifact names include deepseek-harness-<version>-<os>-<arch> plus unsigned/unnotarized suffixes where applicable. The package embeds app id, dsh protocol, exact build version, update channel, mandatory policy metadata, runtime resources and target-specific asar unpacking.",
+      "evidence": [
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "92-104"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "102-127,142-165"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "247-275"
+        }
+      ],
+      "migration_contract": "The Rust rewrite currently has no release-target matrix to preserve; target support must be explicit rather than inherited from GPUI debug builds."
+    },
+    {
+      "id": "packaging.runtime-verification",
+      "category": "packaging",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Packaging verifies desktop-runtime.json schema/version/platform/architecture, shared package versions and complete file bytes/permissions. Payload and Host smokes run against ASAR for every assembled application, including directory and unsigned builds; failures prevent a release completion record.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/runtime-tree.ts",
+          "lines": "206-239"
+        },
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "249-258,289-295"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "204-217"
+        }
+      ],
+      "migration_contract": "A native port cannot qualify packaging without equivalent inventory and post-assembly smoke evidence."
+    },
+    {
+      "id": "packaging.macos-signing",
+      "category": "signing/packaging",
+      "platforms": [
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Signed macOS packaging uses a configured Developer ID identity, hardened runtime and entitlements, signs embedded Mach-O content, verifies deep signature/team/authority, runs parallel App ZIP and DMG lanes, notarizes/staples both forms with container-specific semantics, verifies Gatekeeper acceptance and writes app-update.yml before signing. Unsigned local DMGs are ad-hoc signed, omit update feeds and are not release artifacts.",
+      "evidence": [
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "168-189"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "166-189,218-245"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "204-217"
+        }
+      ],
+      "migration_contract": "The Rust migration must decide how to reproduce codesign/notarization and update-ZIP packaging before claiming macOS release parity."
+    },
+    {
+      "id": "packaging.windows-signing",
+      "category": "signing/packaging",
+      "platforms": [
+        "windows"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Signed Windows packaging uses the configured EV certificate/token SignTool path, derives updater publisherName from certificate CN/O/C, signs with SHA-256 and completes a DigiCert RFC3161 timestamp on isolated copies. Hardware signing is serialized behind an interlock; first failure rejects queued work and requires operator inspection rather than automatic retry. Valid vendor signatures are preserved; final trust, timestamp, certificate and byte equality are required.",
+      "evidence": [
+        {
+          "path": "apps/desktop/windows-signing/README.md",
+          "lines": "78-112"
+        },
+        {
+          "path": "apps/desktop/windows-signing/README.md",
+          "lines": "116-130"
+        },
+        {
+          "path": "apps/desktop/scripts/electron-builder-config.mjs",
+          "lines": "83-101,218-226,247-255"
+        }
+      ],
+      "migration_contract": "Signing failure handling is operational safety behavior, not merely build plumbing."
+    },
+    {
+      "id": "publication.feed-layout",
+      "category": "packaging/update",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Publication targets mac-arm64, mac-x64 and win-x64. Production objects live under dsh-desk/feeds/<target>/ and dsh-desk/bin/<target>/; test inserts a 32 lowercase hex release id. Stable-channel binaries add /stable. Only nightly.yml/nightly-mac.yml or stable.yml/stable-mac.yml is published, with absolute payload URLs, after binary/blockmap uploads. Upload preflight validates completion record, target, environment, channel, version, file size and SHA-512.",
+      "evidence": [
+        {
+          "path": "apps/desktop-publisher/src/desktop-auto-update-environment.mjs",
+          "lines": "13-17,36-46,155-191"
+        },
+        {
+          "path": "apps/desktop/scripts/desktop-upload-plan.ts",
+          "lines": "156-273"
+        },
+        {
+          "path": "apps/desktop/publishing/README.md",
+          "lines": "32-67"
+        }
+      ],
+      "migration_contract": "Feed keys and YAML shape are compatibility surface area for already-installed clients."
+    },
+    {
+      "id": "publication.fixed-download-audit",
+      "category": "packaging/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Fixed dsh-latest downloads are explicit separate uploads, use Content-Disposition attachment with the verified basename, do not publish feeds/tags, and production submits one EdgeOne purge without assuming completion. COS upload audit records plan/events/result, uses streamed single PUTs without automatic retry, treats missing result as unconfirmed, and never records secrets.",
+      "evidence": [
+        {
+          "path": "apps/desktop/publishing/README.md",
+          "lines": "68-90"
+        },
+        {
+          "path": "apps/desktop/scripts/desktop-upload-plan.ts",
+          "lines": "258-269"
+        }
+      ],
+      "migration_contract": "Publication recovery must distinguish unknown remote state from failure; automatic retry can duplicate ambiguous writes."
+    },
+    {
+      "id": "recovery.fatal-dialog",
+      "category": "failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Fatal main/document/preload/renderer/web/backend failures open one native recovery dialog per process with Exit, Restart, optional disable-third-party-plugins backup/restart, and diagnostic report actions. Reports bound error details and Host stderr, retain the ten newest files, and writes are owner-only where supported. There is no startup timeout heuristic or profile-reset action.",
+      "evidence": [
+        {
+          "path": "apps/desktop/docs/diagnostics/README.md",
+          "lines": "22-40"
+        },
+        {
+          "path": "apps/desktop/src/fatal-recovery.ts",
+          "lines": "50-148"
+        }
+      ],
+      "migration_contract": "Update failure recovery depends on this shell-level fatal recovery path."
+    },
+    {
+      "id": "evidence.update-journal",
+      "category": "validation/failure-recovery",
+      "platforms": [
+        "windows",
+        "macos"
+      ],
+      "fact_kind": "verified",
+      "behavior": "Installed-update qualification can opt into an absolute external journal directory. Each process writes a separate JSONL file containing whitelisted milestones/state, integer progress and fixed error classes, explicitly excluding raw diagnostics, URLs and request data; storage failures propagate.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/update-journal.ts",
+          "lines": "1-74"
+        },
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "7-10"
+        },
+        {
+          "path": "apps/desktop/tests/installed-update/README.md",
+          "lines": "92-108"
+        }
+      ],
+      "migration_contract": "Equivalent cross-restart evidence is needed before operator upgrade qualification can be repeated on Rust."
+    }
+  ]
+}

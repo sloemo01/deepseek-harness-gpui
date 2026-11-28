@@ -1,0 +1,371 @@
+{
+  "checks": [
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:compaction-service",
+      "path": "rust/crates/compaction/compaction/src/units/u027a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:compaction-basic",
+      "path": "rust/crates/compaction/compaction-basic/src/units/u032a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:tool-result-pruner",
+      "path": "rust/crates/compaction/compaction-tool-result-pruner/src/units/u025a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:image-offload",
+      "path": "rust/crates/compaction/compaction-image-offload/src/units/u034a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:command-compact",
+      "path": "rust/crates/compaction/command-compact/src/units/u037a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:token-meter",
+      "path": "rust/crates/llm/token-meter/src/units/u090b/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:session-core-a",
+      "path": "rust/crates/core/session/src/units/u023a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:session-core-b",
+      "path": "rust/crates/core/session/src/units/u023b/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:session-core-c",
+      "path": "rust/crates/core/session/src/units/u023c/mod.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "placeholder implementation",
+      "id": "placeholder:agent-loop-unit",
+      "path": "rust/crates/core/agent-loop/src/units/u029a/mod.rs",
+      "status": "gap"
+    },
+    {
+      "id": "marker:surface-fold",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:message-derivation",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:surface-generations",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:tool-pairing",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:compaction-transaction",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:tool-result-pruner",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:image-offload-projection",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:token-estimator",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:pre-step-hook",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:request-error-hook",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "id": "marker:runtime-context",
+      "matched": [],
+      "scan_roots": [
+        "rust/crates/core",
+        "rust/crates/compaction",
+        "rust/crates/llm/token-meter"
+      ],
+      "status": "gap"
+    },
+    {
+      "detail": "agent-loop ContentBlock scan does not show Image and File support",
+      "id": "content-vocabulary:image-file",
+      "path": "rust/crates/core/agent-loop/src/contracts.rs",
+      "status": "gap"
+    },
+    {
+      "detail": "no OS/heap memory-pressure compaction coupling found; oracle pressure is token pressure",
+      "id": "memory-pressure-coupling",
+      "matched": [],
+      "status": "ok"
+    },
+    {
+      "actual": 9,
+      "expected": 9,
+      "id": "fixture-arithmetic:F01:estimateMessage",
+      "status": "ok"
+    },
+    {
+      "actual": 10,
+      "expected": 10,
+      "id": "fixture-arithmetic:F02:estimateMessage",
+      "status": "ok"
+    },
+    {
+      "actual": 6,
+      "expected": 6,
+      "id": "fixture-arithmetic:F03:estimateMessage",
+      "status": "ok"
+    },
+    {
+      "actual": 4,
+      "expected": 4,
+      "id": "fixture-arithmetic:F04:utf8_bytes",
+      "status": "ok"
+    },
+    {
+      "actual": 2,
+      "expected": 2,
+      "id": "fixture-arithmetic:F04:utf16_code_units",
+      "status": "ok"
+    },
+    {
+      "actual": 1,
+      "expected": 1,
+      "id": "fixture-arithmetic:F04:unicode_code_points",
+      "status": "ok"
+    },
+    {
+      "actual": 9,
+      "expected": 9,
+      "id": "fixture-arithmetic:F04:single_user_message_estimate",
+      "status": "ok"
+    },
+    {
+      "actual": 9,
+      "expected": 9,
+      "id": "fixture-arithmetic:F05:first_user_tokens",
+      "status": "ok"
+    },
+    {
+      "actual": 10,
+      "expected": 10,
+      "id": "fixture-arithmetic:F05:assistant_tokens",
+      "status": "ok"
+    },
+    {
+      "actual": 9,
+      "expected": 9,
+      "id": "fixture-arithmetic:F05:replacement_tokens",
+      "status": "ok"
+    },
+    {
+      "actual": 19,
+      "expected": 19,
+      "id": "fixture-arithmetic:F05:shadowed_sum",
+      "status": "ok"
+    },
+    {
+      "actual": -10,
+      "expected": -10,
+      "id": "fixture-arithmetic:F05:replacement_delta",
+      "status": "ok"
+    },
+    {
+      "actual": 39,
+      "expected": 39,
+      "id": "fixture-arithmetic:constants:prune_marker_code_points",
+      "status": "ok"
+    },
+    {
+      "actual": 9000,
+      "expected": 9000,
+      "id": "fixture-arithmetic:F09:measureContent_before",
+      "status": "ok"
+    },
+    {
+      "actual": 5159,
+      "expected": 5159,
+      "id": "fixture-arithmetic:F09:measureContent_after",
+      "status": "ok"
+    },
+    {
+      "actual": 2258,
+      "expected": 2258,
+      "id": "fixture-arithmetic:F09:estimateMessage_before",
+      "status": "ok"
+    },
+    {
+      "actual": 1298,
+      "expected": 1298,
+      "id": "fixture-arithmetic:F09:estimateMessage_after",
+      "status": "ok"
+    },
+    {
+      "actual": -960,
+      "expected": -960,
+      "id": "fixture-arithmetic:F09:surface_delta_tokens",
+      "status": "ok"
+    },
+    {
+      "actual": 42,
+      "expected": 42,
+      "id": "fixture-arithmetic:F10:measureContent_before",
+      "status": "ok"
+    },
+    {
+      "actual": 41,
+      "expected": 41,
+      "id": "fixture-arithmetic:F10:measureContent_after",
+      "status": "ok"
+    },
+    {
+      "actual": 43,
+      "expected": 43,
+      "id": "fixture-arithmetic:F10:utf16_units_before",
+      "status": "ok"
+    },
+    {
+      "actual": 42,
+      "expected": 42,
+      "id": "fixture-arithmetic:F10:utf16_units_after",
+      "status": "ok"
+    },
+    {
+      "actual": 19,
+      "expected": 19,
+      "id": "fixture-arithmetic:F10:estimateMessage_before",
+      "status": "ok"
+    },
+    {
+      "actual": 19,
+      "expected": 19,
+      "id": "fixture-arithmetic:F10:estimateMessage_after",
+      "status": "ok"
+    },
+    {
+      "actual": 217,
+      "expected": 217,
+      "id": "fixture-arithmetic:F12:placeholder_length",
+      "status": "ok"
+    },
+    {
+      "actual": 59,
+      "expected": 59,
+      "id": "fixture-arithmetic:F12:placeholder_tokens",
+      "status": "ok"
+    },
+    {
+      "actual": 52,
+      "expected": 52,
+      "id": "fixture-arithmetic:F12:image_structural",
+      "status": "ok"
+    },
+    {
+      "actual": 56,
+      "expected": 56,
+      "id": "fixture-arithmetic:F12:single_image_user_node_heuristic",
+      "status": "ok"
+    },
+    {
+      "actual": 63,
+      "expected": 63,
+      "id": "fixture-arithmetic:F12:single_image_user_node_route",
+      "status": "ok"
+    }
+  ],
+  "compilation_performed": false,
+  "counts": {
+    "fail": 0,
+    "gap": 22,
+    "ok": 30
+  },
+  "fixtures": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/compaction-token-accounting-audit/validation-fixtures.json",
+  "generated_at": "2026-11-28T03:16:33Z",
+  "schema": "dsh-vm3-compaction-static-validation/v1",
+  "target": "/Users/devin/repos/deepseek-harness-gpui",
+  "target_readiness": "blocked"
+}

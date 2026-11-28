@@ -1,0 +1,709 @@
+{
+  "schema_version": 1,
+  "generated_by": "integration-plugin-system support lane",
+  "status_basis": {
+    "analysis_read_only": true,
+    "compilation_performed": false,
+    "visible_git_refs": [
+      "origin/devin/lane-api-model",
+      "origin/devin/lane-core-runtime",
+      "origin/devin/lane-experimental-a",
+      "origin/devin/lane-experimental-b",
+      "origin/devin/lane-plugin-apps-shell",
+      "origin/devin/lane-ui-conversation-tools",
+      "origin/devin/lane-ui-foundation",
+      "origin/devin/lane-ui-settings-workspace",
+      "origin/devin/support-experimental-forge-ui",
+      "origin/devin/support-llm-typert"
+    ],
+    "ownership_snapshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership/dsh-ownership-report.json"
+  },
+  "verified_facts": {
+    "visible_branch_summary": [
+      {
+        "branch": "origin/devin/lane-api-model",
+        "commit": "6a3eb7fa",
+        "commit_date": "2026-11-27T18:46:52-08:00",
+        "changed_rust_file_count": 47,
+        "plugin_system_changed_file_count": 5,
+        "changed_manifest_count": 11,
+        "touches_lockfile": true,
+        "missing_added_module_export_count": 7
+      },
+      {
+        "branch": "origin/devin/lane-core-runtime",
+        "commit": "f3a28d24",
+        "commit_date": "2026-11-27T18:48:11-08:00",
+        "changed_rust_file_count": 74,
+        "plugin_system_changed_file_count": 1,
+        "changed_manifest_count": 3,
+        "touches_lockfile": false,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-experimental-a",
+        "commit": "d83e2ba7",
+        "commit_date": "2026-11-27T18:45:57-08:00",
+        "changed_rust_file_count": 37,
+        "plugin_system_changed_file_count": 2,
+        "changed_manifest_count": 12,
+        "touches_lockfile": true,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-experimental-b",
+        "commit": "26cbb366",
+        "commit_date": "2026-11-27T18:39:17-08:00",
+        "changed_rust_file_count": 29,
+        "plugin_system_changed_file_count": 2,
+        "changed_manifest_count": 6,
+        "touches_lockfile": true,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-plugin-apps-shell",
+        "commit": "90d254a5",
+        "commit_date": "2026-11-27T18:52:52-08:00",
+        "changed_rust_file_count": 57,
+        "plugin_system_changed_file_count": 51,
+        "changed_manifest_count": 16,
+        "touches_lockfile": false,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-ui-conversation-tools",
+        "commit": "911ba90c",
+        "commit_date": "2026-11-27T18:55:12-08:00",
+        "changed_rust_file_count": 120,
+        "plugin_system_changed_file_count": 1,
+        "changed_manifest_count": 27,
+        "touches_lockfile": false,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-ui-foundation",
+        "commit": "2ad91680",
+        "commit_date": "2026-11-27T18:54:43-08:00",
+        "changed_rust_file_count": 74,
+        "plugin_system_changed_file_count": 3,
+        "changed_manifest_count": 0,
+        "touches_lockfile": false,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/lane-ui-settings-workspace",
+        "commit": "e0b41936",
+        "commit_date": "2026-11-27T18:50:38-08:00",
+        "changed_rust_file_count": 43,
+        "plugin_system_changed_file_count": 3,
+        "changed_manifest_count": 0,
+        "touches_lockfile": false,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/support-experimental-forge-ui",
+        "commit": "4b3d8209",
+        "commit_date": "2026-11-27T18:53:09-08:00",
+        "changed_rust_file_count": 23,
+        "plugin_system_changed_file_count": 2,
+        "changed_manifest_count": 1,
+        "touches_lockfile": true,
+        "missing_added_module_export_count": 0
+      },
+      {
+        "branch": "origin/devin/support-llm-typert",
+        "commit": "23016aad",
+        "commit_date": "2026-11-27T18:52:48-08:00",
+        "changed_rust_file_count": 36,
+        "plugin_system_changed_file_count": 4,
+        "changed_manifest_count": 13,
+        "touches_lockfile": true,
+        "missing_added_module_export_count": 0
+      }
+    ],
+    "plugin_lane_reassigned_overlap_files": [
+      {
+        "file": "rust/apps/cli/src/units/u019a/launch.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/apps/cli/src/units/u019a"
+      },
+      {
+        "file": "rust/apps/cli/src/units/u019a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/apps/cli/src/units/u019a"
+      },
+      {
+        "file": "rust/apps/desktop-host/src/units/u019a/README.md",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/apps/desktop-host/src/units/u019a"
+      },
+      {
+        "file": "rust/apps/desktop-host/src/units/u019a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/apps/desktop-host/src/units/u019a"
+      },
+      {
+        "file": "rust/apps/desktop/src/units/u012a/mod.rs",
+        "support_owner": "vm2-desktop-shell",
+        "scope": "rust/apps/desktop/src/units/u012a"
+      },
+      {
+        "file": "rust/apps/desktop/src/units/u012a/updates.rs",
+        "support_owner": "vm2-desktop-shell",
+        "scope": "rust/apps/desktop/src/units/u012a"
+      },
+      {
+        "file": "rust/apps/desktop/src/units/u012a/window.rs",
+        "support_owner": "vm2-desktop-shell",
+        "scope": "rust/apps/desktop/src/units/u012a"
+      },
+      {
+        "file": "rust/crates/boot/app-boot/src/units/u093a/README.md",
+        "support_owner": "vm2-boot-plugin-system",
+        "scope": "rust/crates/boot/app-boot/src/units/u093a"
+      },
+      {
+        "file": "rust/crates/boot/app-boot/src/units/u093a/environment.rs",
+        "support_owner": "vm2-boot-plugin-system",
+        "scope": "rust/crates/boot/app-boot/src/units/u093a"
+      },
+      {
+        "file": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+        "support_owner": "vm2-boot-plugin-system",
+        "scope": "rust/crates/boot/app-boot/src/units/u093a"
+      },
+      {
+        "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+        "support_owner": "vm2-boot-plugin-system",
+        "scope": "rust/crates/boot/app-boot/src/units/u093a"
+      },
+      {
+        "file": "rust/crates/boot/app-boot/src/units/u093a/profile.rs",
+        "support_owner": "vm2-boot-plugin-system",
+        "scope": "rust/crates/boot/app-boot/src/units/u093a"
+      },
+      {
+        "file": "rust/crates/bundle/acp-app/src/units/u103a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/acp-app/src/units/u103a"
+      },
+      {
+        "file": "rust/crates/bundle/base/src/units/u100a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/base/src/units/u100a"
+      },
+      {
+        "file": "rust/crates/bundle/headless/src/units/u103a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/headless/src/units/u103a"
+      },
+      {
+        "file": "rust/crates/bundle/sdk-app/src/units/u100b/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/sdk-app/src/units/u100b"
+      },
+      {
+        "file": "rust/crates/bundle/sdk-minimal/src/units/u100b/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/sdk-minimal/src/units/u100b"
+      },
+      {
+        "file": "rust/crates/bundle/web-app/src/units/u099c/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/web-app/src/units/u099c"
+      },
+      {
+        "file": "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/bundle/web-app/src/units/u099c"
+      },
+      {
+        "file": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/preset/agent-preset-registry/src/units/u103b"
+      },
+      {
+        "file": "rust/crates/preset/agent-preset/src/units/u102a/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/preset/agent-preset/src/units/u102a"
+      },
+      {
+        "file": "rust/crates/preset/persona/src/units/u103b/mod.rs",
+        "support_owner": "support-app-profiles",
+        "scope": "rust/crates/preset/persona/src/units/u103b"
+      },
+      {
+        "file": "rust/crates/vendor/include/src/units/u102a/mod.rs",
+        "support_owner": "support-plugin-vendor",
+        "scope": "rust/crates/vendor/include/src/units/u102a"
+      },
+      {
+        "file": "rust/crates/vendor/loader/src/units/u101b/mod.rs",
+        "support_owner": "support-plugin-vendor",
+        "scope": "rust/crates/vendor/loader/src/units/u101b"
+      }
+    ],
+    "visible_file_overlaps": {
+      "rust/Cargo.lock": [
+        "origin/devin/lane-api-model",
+        "origin/devin/lane-experimental-a",
+        "origin/devin/lane-experimental-b",
+        "origin/devin/support-experimental-forge-ui",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/Cargo.toml": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/assembler.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/content.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/error.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/message.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/types.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/migration/lanes.json": [
+        "origin/devin/lane-api-model",
+        "origin/devin/lane-core-runtime",
+        "origin/devin/lane-experimental-a",
+        "origin/devin/lane-experimental-b",
+        "origin/devin/lane-plugin-apps-shell",
+        "origin/devin/lane-ui-conversation-tools",
+        "origin/devin/lane-ui-foundation",
+        "origin/devin/lane-ui-settings-workspace",
+        "origin/devin/support-experimental-forge-ui",
+        "origin/devin/support-llm-typert"
+      ]
+    },
+    "cargo_lock_touched_by": [
+      "lane-api-model",
+      "lane-experimental-a",
+      "lane-experimental-b",
+      "support-experimental-forge-ui",
+      "support-llm-typert"
+    ],
+    "llm_u085a_visible_overlap": {
+      "rust/crates/llm/llm/Cargo.toml": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/assembler.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/content.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/error.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/message.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ],
+      "rust/crates/llm/llm/src/units/u085a/types.rs": [
+        "origin/devin/lane-api-model",
+        "origin/devin/support-llm-typert"
+      ]
+    },
+    "lane_api_model_missing_added_module_exports": [
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+        "missing_declaration": "mod assembler; or pub mod assembler;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+        "missing_declaration": "mod call_config; or pub mod call_config;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/content.rs",
+        "missing_declaration": "mod content; or pub mod content;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/error.rs",
+        "missing_declaration": "mod error; or pub mod error;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/message.rs",
+        "missing_declaration": "mod message; or pub mod message;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/retry.rs",
+        "missing_declaration": "mod retry; or pub mod retry;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      },
+      {
+        "file": "rust/crates/llm/llm/src/units/u085a/types.rs",
+        "missing_declaration": "mod types; or pub mod types;",
+        "parent_mod": "rust/crates/llm/llm/src/units/u085a/mod.rs"
+      }
+    ],
+    "plugin_lane_critical_placeholder_scopes": [
+      {
+        "crate_path": "rust/crates/boot/plugin-manager",
+        "mod_path": "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "vm2-boot-plugin-system"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/boot/plugin-manager",
+        "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a"
+      },
+      {
+        "crate_path": "rust/crates/boot/plugin-market",
+        "mod_path": "rust/crates/boot/plugin-market/src/units/u099b/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "vm2-boot-plugin-system"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/boot/plugin-market",
+        "target_scope": "rust/crates/boot/plugin-market/src/units/u099b"
+      },
+      {
+        "crate_path": "rust/crates/extensions/cordis-client-runner",
+        "mod_path": "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "vm2-cordis-runners"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/extensions/cordis-client-runner",
+        "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092"
+      },
+      {
+        "crate_path": "rust/crates/extensions/cordis-host-runner",
+        "mod_path": "rust/crates/extensions/cordis-host-runner/src/units/u095a/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "vm2-boot-plugin-system"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/extensions/cordis-host-runner",
+        "target_scope": "rust/crates/extensions/cordis-host-runner/src/units/u095a"
+      },
+      {
+        "crate_path": "rust/crates/util/official-bundles",
+        "mod_path": "rust/crates/util/official-bundles/src/units/u072b/mod.rs",
+        "owners": [
+          "experimental-a",
+          "support-test-support-util"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/util/official-bundles",
+        "target_scope": "rust/crates/util/official-bundles/src/units/u072b"
+      },
+      {
+        "crate_path": "rust/crates/util/plugin-detail",
+        "mod_path": "rust/crates/util/plugin-detail/src/units/u072b/mod.rs",
+        "owners": [
+          "experimental-a",
+          "support-test-support-util"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/util/plugin-detail",
+        "target_scope": "rust/crates/util/plugin-detail/src/units/u072b"
+      },
+      {
+        "crate_path": "rust/crates/util/plugin-market-index",
+        "mod_path": "rust/crates/util/plugin-market-index/src/units/u075b/mod.rs",
+        "owners": [
+          "experimental-a",
+          "support-test-support-util"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "packages/util/plugin-market-index",
+        "target_scope": "rust/crates/util/plugin-market-index/src/units/u075b"
+      }
+    ],
+    "plugin_lane_vendor_placeholder_scopes": [
+      {
+        "crate_path": "rust/crates/vendor/cordis",
+        "mod_path": "rust/crates/vendor/cordis/src/units/u097a/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/cordis",
+        "target_scope": "rust/crates/vendor/cordis/src/units/u097a"
+      },
+      {
+        "crate_path": "rust/crates/vendor/cosmokit",
+        "mod_path": "rust/crates/vendor/cosmokit/src/units/u101a/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/cosmokit",
+        "target_scope": "rust/crates/vendor/cosmokit/src/units/u101a"
+      },
+      {
+        "crate_path": "rust/crates/vendor/group",
+        "mod_path": "rust/crates/vendor/group/src/units/u100b/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/group",
+        "target_scope": "rust/crates/vendor/group/src/units/u100b"
+      },
+      {
+        "crate_path": "rust/crates/vendor/hmr",
+        "mod_path": "rust/crates/vendor/hmr/src/units/u103b/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/hmr",
+        "target_scope": "rust/crates/vendor/hmr/src/units/u103b"
+      },
+      {
+        "crate_path": "rust/crates/vendor/logger-console",
+        "mod_path": "rust/crates/vendor/logger-console/src/units/u102a/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/logger-console",
+        "target_scope": "rust/crates/vendor/logger-console/src/units/u102a"
+      },
+      {
+        "crate_path": "rust/crates/vendor/schemastery",
+        "mod_path": "rust/crates/vendor/schemastery/src/units/u102b/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/schemastery",
+        "target_scope": "rust/crates/vendor/schemastery/src/units/u102b"
+      },
+      {
+        "crate_path": "rust/crates/vendor/timer",
+        "mod_path": "rust/crates/vendor/timer/src/units/u101b/mod.rs",
+        "owners": [
+          "plugin-apps-shell",
+          "support-plugin-vendor"
+        ],
+        "placeholder": true,
+        "present": true,
+        "source_package": "vendor/timer",
+        "target_scope": "rust/crates/vendor/timer/src/units/u101b"
+      }
+    ],
+    "lanes_json_content": "identical sha256 bd590657543c1077 in all ten visible devin branches (432884 bytes each), so it is a duplicate add rather than a semantic conflict",
+    "config_editor_yaml_edit": "origin/devin/lane-plugin-apps-shell rust/crates/boot/config-editor/Cargo.toml line 14 adds yaml-edit 0.3.6; rust/Cargo.lock on main has no `name = \"yaml-edit\"` entry and the branch does not touch rust/Cargo.lock",
+    "include_str_scan": "final analyzer reports zero missing include_str targets in scanned branch-touched plugin-system unit files"
+  },
+  "inferences_labeled": [
+    "Because support-plugin-vendor, vm2-boot-plugin-system, support-app-profiles, vm2-desktop-shell, vm1-ui-connection-theme, and vm1-ui-schedule-plugin-manager have no visible refs in this checkout, their implementations cannot be compared here; the overlap files are merge-risk inputs, not evidence of content divergence.",
+    "Because no Rust compilation was run, type/API mismatches inside method bodies remain unknown; the blockers below are limited to merge, module-graph, manifest/lock, and placeholder evidence.",
+    "support-llm-typert is the ownership-map current owner of rust/crates/llm/llm/src/units/u085a, so it is the natural canonical input, but the lane-api-model-only call_config.rs and retry.rs must be inspected for unique behavior before discarding them under the preserve-and-reconcile caveat."
+  ],
+  "integration_order": [
+    {
+      "order": 0,
+      "name": "Freeze ownership inputs and preserve overlapping work",
+      "state": "blocked",
+      "actions": [
+        "Do not merge lane-plugin-apps-shell wholesale. First pair every file in plugin_lane_reassigned_overlap_files with the current support owner implementation and record keep/merge/defer decisions.",
+        "Treat original broad-lane implementations as evidence because the ownership report says to preserve and reconcile rather than delete overlap work."
+      ],
+      "evidence": [
+        "ownership/dsh-ownership-report.md lines 4-5 and 13",
+        "ownership/dsh-ownership-report.json line 27031",
+        "ownership/shared-support-assignments.json lines 1234-1242, 4040-4053, and 4190-4208"
+      ]
+    },
+    {
+      "order": 1,
+      "name": "Canonical Cordis runtime and JS bridge substrate",
+      "state": "present-on-main; validate first",
+      "actions": [
+        "Validate rust/crates/cordis before dependent loader/include/boot crates: Plugin, Context service/effect behavior, Runtime mount rollback/shutdown, EvalScope/JsBridge facade."
+      ],
+      "evidence": [
+        "rust/crates/cordis/src/lib.rs lines 1 and 194-203 define Plugin",
+        "rust/crates/cordis/src/lib.rs lines 220-257 define Runtime mount semantics",
+        "vendor/loader/package.json lines 2 and 33 show the TypeScript loader depends on @deepseek-ai/cordis"
+      ]
+    },
+    {
+      "order": 2,
+      "name": "Vendor loader/include plus vendor support crates",
+      "state": "needs-owner-reconciliation",
+      "actions": [
+        "Reconcile lane-plugin-apps-shell implementations of vendor/include u102a and vendor/loader u101b with support-plugin-vendor outputs.",
+        "Complete or intentionally supersede placeholder vendor crates cordis/cosmokit/group/hmr/logger-console/schemastery/timer.",
+        "Expose stable root-level APIs instead of requiring consumers to import units::u101b/u102a implementation paths."
+      ],
+      "evidence": [
+        "origin/devin/lane-plugin-apps-shell:rust/crates/vendor/loader/src/units/u101b/mod.rs lines 17, 39, 250, and 261",
+        "origin/devin/lane-plugin-apps-shell:rust/crates/vendor/include/src/units/u102a/mod.rs lines 1-12 and 45",
+        "rust/crates/vendor/loader/src/lib.rs lines 3-9",
+        "rust/crates/vendor/cordis/src/units/u097a/mod.rs lines 1-3"
+      ]
+    },
+    {
+      "order": 3,
+      "name": "Boot primitives: cmdline, config editor, HMR",
+      "state": "implemented-in-visible-plugin-branch; lock/test validation pending",
+      "actions": [
+        "Integrate cmdline before hmr and web startup because their Rust manifests depend on it.",
+        "Resolve yaml-edit lockfile consistency before any locked/offline build.",
+        "Run focused tests after merge; test-only module path aliases were inspected but not typechecked."
+      ],
+      "evidence": [
+        "origin/devin/lane-plugin-apps-shell:rust/crates/boot/hmr/src/units/u100a/mod.rs lines 3-18",
+        "origin/devin/lane-plugin-apps-shell:rust/crates/boot/config-editor/Cargo.toml lines 8-14",
+        "rust/Cargo.lock lacks yaml-edit"
+      ]
+    },
+    {
+      "order": 4,
+      "name": "Bundle data, presets, profile composition, app boot",
+      "state": "needs-owner-reconciliation",
+      "actions": [
+        "Integrate bundle patch carriers before app-boot because app-boot imports all six bundle unit modules.",
+        "Integrate preset registry/preset/persona factories with app-boot register_presets.",
+        "Reconcile all overlapping support-app-profiles files before choosing final implementations."
+      ],
+      "evidence": [
+        "origin/devin/lane-plugin-apps-shell:rust/crates/boot/app-boot/src/units/u093a/profile.rs lines 20-25 import bundle units and lines 27-35 compose templates",
+        "origin/devin/lane-plugin-apps-shell:rust/crates/boot/app-boot/src/units/u093a/presets.rs lines 7-11 and 43-56",
+        "origin/devin/lane-plugin-apps-shell:rust/crates/boot/app-boot/src/units/u093a/mod.rs lines 25 and 48 export boot/boot_with"
+      ]
+    },
+    {
+      "order": 5,
+      "name": "Plugin manager, plugin market, inventory, runners, utility plugin metadata",
+      "state": "blocked-by-missing-or-invisible-implementations",
+      "actions": [
+        "Wait for or obtain vm2-boot-plugin-system outputs for app-boot/plugin-manager/plugin-market/cordis-host-runner.",
+        "Obtain vm2-cordis-runners output for cordis-client-runner and support-test-support-util outputs for official-bundles/plugin-detail/plugin-market-index.",
+        "Integrate host/plugin-inventory from api-model only after reconciling llm/model dependencies."
+      ],
+      "evidence": [
+        "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs lines 1-3 placeholder",
+        "rust/crates/boot/plugin-market/src/units/u099b/mod.rs lines 1-3 placeholder",
+        "rust/crates/extensions/cordis-client-runner/src/units/u092/mod.rs lines 1-3 placeholder",
+        "rust/crates/extensions/cordis-host-runner/src/units/u095a/mod.rs lines 1-3 placeholder",
+        "ownership/shared-support-assignments.json lines 1234-1242"
+      ]
+    },
+    {
+      "order": 6,
+      "name": "Model/plugin-package inventory prerequisite",
+      "state": "blocked-by-visible-u085a-conflict",
+      "actions": [
+        "Resolve the lane-api-model versus support-llm-typert u085a overlap before integrating plugin-package-inventory-deepseek and any plugin manager dependency on Typert/LLM inventory.",
+        "Add missing module declarations or drop/reconcile the seven unreachable lane-api-model files."
+      ],
+      "evidence": [
+        "origin/devin/lane-api-model:rust/crates/llm/llm/src/units/u085a/mod.rs lines 1-3 remains placeholder",
+        "origin/devin/support-llm-typert:rust/crates/llm/llm/src/units/u085a/mod.rs lines 3-19 declares and re-exports implementation modules",
+        "shared-support-assignments.json lines 2-12 assign u085a to support-llm-typert"
+      ]
+    },
+    {
+      "order": 7,
+      "name": "Application shells and client plugin UI",
+      "state": "after-core-plugin-manager",
+      "actions": [
+        "Integrate apps/cli, desktop-host, desktop, web only after runtime/boot/plugin-manager services exist.",
+        "Integrate client/modules from ui-foundation or vm1-ui-connection-theme, then ui-plugin-manager/u151a from vm1-ui-schedule-plugin-manager and ui-plugin-market from ui-settings-workspace.",
+        "Keep completed baseline u153a/u153b/u153c/u159a behavior connected while replacing unit-path exports."
+      ],
+      "evidence": [
+        "apps/cli/package.json lines 31-40, 48, 53, and 105 show Cordis/app-boot/bundles/runner/plugin-manager dependencies",
+        "ownership/shared-support-assignments.json lines 2210-2217 and 2429-2435",
+        "ownership/dsh-ownership-report.md lines 19-20 list completed baseline units including u153a/u153b/u153c/u159a"
+      ]
+    },
+    {
+      "order": 8,
+      "name": "Final crate-root API cleanup and serialized lock regeneration",
+      "state": "not-started",
+      "actions": [
+        "Replace pub mod units compatibility layout with deliberate crate-root exports after all unit branches are merged.",
+        "Regenerate rust/Cargo.lock once after all manifest mergers; do not merge five independent lockfile edits textually as authoritative state.",
+        "Then run the narrowest cargo check/test set for plugin crates before any workspace-wide check."
+      ],
+      "evidence": [
+        "rust/crates/boot/app-boot/src/lib.rs lines 3-9 and rust/crates/vendor/loader/src/lib.rs lines 3-9 describe the temporary compatibility layout",
+        "visible Cargo.lock overlap is lane-api-model, lane-experimental-a, lane-experimental-b, support-experimental-forge-ui, support-llm-typert"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "ownership-overlap",
+      "severity": "blocking-merge-order",
+      "verified": true,
+      "summary": "24 visible lane-plugin-apps-shell files are in scopes now owned by support lanes; canonical support refs are mostly absent locally."
+    },
+    {
+      "id": "llm-u085a-content-conflict",
+      "severity": "blocking-merge",
+      "verified": true,
+      "summary": "lane-api-model and support-llm-typert both modify overlapping u085a files with different content; lane-api-model additionally leaves seven added files undeclared."
+    },
+    {
+      "id": "cargo-lock-contention",
+      "severity": "blocking-integration-hygiene",
+      "verified": true,
+      "summary": "five visible branches independently edit rust/Cargo.lock; plugin branch adds yaml-edit without a lock entry."
+    },
+    {
+      "id": "plugin-manager-market-placeholders",
+      "severity": "blocking-behavior-not-compile",
+      "verified": true,
+      "summary": "boot plugin-manager/plugin-market and Cordis runners are still placeholders in the plugin branch/main scaffold."
+    },
+    {
+      "id": "unverified-typecheck",
+      "severity": "unknown",
+      "verified": true,
+      "summary": "no cargo check/test was run, per resource constraints; static scans found no missing file-backed module declarations or internal dsh dependency declarations in plugin-system branch-touched units."
+    }
+  ]
+}

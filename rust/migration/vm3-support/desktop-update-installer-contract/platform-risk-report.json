@@ -1,0 +1,312 @@
+{
+  "schemaVersion": 1,
+  "lane": "desktop-update-installer-contract",
+  "generated_by": "static comparison only; no cargo compilation, packaging, installation or runtime update test was run",
+  "oracle_platforms": {
+    "windows": {
+      "release_targets": [
+        "win-x64"
+      ],
+      "highest_risk_contracts": [
+        "NSIS staging/rollback",
+        "running-process detection",
+        "uninstall deletion protection",
+        "EV signing and publisher verification",
+        "restart status process",
+        "--updated activation"
+      ]
+    },
+    "macos": {
+      "release_targets": [
+        "mac-arm64",
+        "mac-x64"
+      ],
+      "highest_risk_contracts": [
+        "Developer ID/hardened runtime signing",
+        "notarized ZIP update lane versus DMG lane",
+        "fullscreen update gate",
+        "Squirrel/electron-updater cache retirement and local server closure"
+      ]
+    },
+    "linux": {
+      "release_targets": [],
+      "oracle_position": "Linux is not a supported Desktop release target; development shell behavior exists but no installer/update parity obligation is established by the oracle packaging guide.",
+      "evidence": [
+        {
+          "path": "apps/desktop/packaging/README.md",
+          "lines": "92-100"
+        }
+      ]
+    }
+  },
+  "current_rust_verified_facts": [
+    {
+      "fact": "Generated migration crates rust/apps/desktop, rust/apps/desktop-host and rust/apps/desktop-publisher contain only placeholder module docs in every inspected unit mod.rs; no production implementation exists there.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/apps/desktop/src/units/u012a/mod.rs",
+          "lines": "1-4"
+        },
+        {
+          "path": "rust/apps/desktop/src/units/u018a/mod.rs",
+          "lines": "1-4"
+        },
+        {
+          "path": "rust/apps/desktop-host/src/units/u019a/mod.rs",
+          "lines": "1-4"
+        },
+        {
+          "path": "rust/apps/desktop-publisher/src/units/u017a/mod.rs",
+          "lines": "1-4"
+        }
+      ]
+    },
+    {
+      "fact": "rust/apps/dsh and rust/apps/dsh-gpui are version 0.0.0 and publish=false; no release version, artifact naming, installer bundle metadata or publication identity is present in those manifests.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/apps/dsh/Cargo.toml",
+          "lines": "1-10"
+        },
+        {
+          "path": "rust/apps/dsh-gpui/Cargo.toml",
+          "lines": "1-10"
+        }
+      ]
+    },
+    {
+      "fact": "The current Rust desktop-host path is Unix-gated in the CLI and non-Unix explicitly reports that desktop-host is unsupported.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/apps/dsh/src/main.rs",
+          "lines": "2,23-26"
+        }
+      ]
+    },
+    {
+      "fact": "rust/apps/dsh/src/desktop.rs directly uses tokio::net::unix OwnedReadHalf/OwnedWriteHalf for its control channel.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/apps/dsh/src/desktop.rs",
+          "lines": "12-17"
+        }
+      ]
+    },
+    {
+      "fact": "The Rust desktop-host answers update-tasks with active=false and a comment that no native task registry exists yet; quit inspection likewise returns false/false. It does not implement oracle task detection or admission locking.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/apps/dsh/src/desktop.rs",
+          "lines": "111-132"
+        }
+      ]
+    },
+    {
+      "fact": "The current GPUI main window options hardcode app_id ai.deepseek.harness and show=true. The oracle uses configured packaging app identity and has startup visibility controlled by Welcome/workspace state.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/crates/ui-prelude/src/window.rs",
+          "lines": "14-39"
+        },
+        {
+          "path": "apps/desktop/README.md",
+          "lines": "218-232"
+        }
+      ]
+    },
+    {
+      "fact": "A static scan of rust/apps/dsh-gpui/src/main.rs found no update coordinator, updater, install, channel, mandatory policy or packaging integration terms. This is a negative static-scan result for that file, not proof of absence in future branches.",
+      "fact_kind": "verified-negative-scan",
+      "evidence": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "1-916",
+          "note": "scan performed in this lane; validation script repeats sentinel scan"
+        }
+      ]
+    },
+    {
+      "fact": "The repository already has a validation-harness gap probe named parity.native_updater_and_mandatory_policy that expects update coordinator evidence in dsh-gpui and reports it missing.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "rust/migration/validation/platform-packaging-harness/src/lib.rs",
+          "lines": "584-588"
+        }
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "id": "RISK-WIN-001",
+      "platform": "windows",
+      "severity": "critical",
+      "fact_kind": "inference",
+      "risk": "Windows release parity is currently blocked end-to-end: desktop-host is Unix-only, task protection is absent, and no NSIS-equivalent install/rollback/uninstall/signing path exists in the Rust workspace.",
+      "basis": [
+        "current_rust_verified_facts[2,3,4]",
+        "installer.staging-rollback",
+        "uninstall.data-scope",
+        "packaging.windows-signing"
+      ],
+      "minimum_evidence_to_close": [
+        "Windows cross-compile or native build evidence",
+        "Host task/admission integration tests",
+        "installer fixture matrix SMK-INS-001..008",
+        "EV signing operator evidence"
+      ]
+    },
+    {
+      "id": "RISK-MAC-001",
+      "platform": "macos",
+      "severity": "critical",
+      "fact_kind": "inference",
+      "risk": "macOS update parity is blocked because no native updater/policy/channel lifecycle exists and no signing/notarization/update-ZIP pipeline exists for Rust artifacts.",
+      "basis": [
+        "current_rust_verified_facts[6,7]",
+        "packaging.macos-signing",
+        "update.macos-fullscreen"
+      ],
+      "minimum_evidence_to_close": [
+        "updater state machine tests",
+        "signed arm64/x64 package verification",
+        "notarized ZIP/DMG lane evidence",
+        "fullscreen fault test"
+      ]
+    },
+    {
+      "id": "RISK-XPLAT-001",
+      "platform": "both",
+      "severity": "critical",
+      "fact_kind": "inference",
+      "risk": "A direct port that updates files without the oracle task-admission lock and graceful teardown can terminate user work or install from an unknown Host state.",
+      "basis": [
+        "update.task-admission-lock",
+        "update.clean-host-stop",
+        "current Rust update-tasks active=false stub"
+      ],
+      "minimum_evidence_to_close": [
+        "SMK-UPD-010..013 passing with real tasks and fault injection"
+      ]
+    },
+    {
+      "id": "RISK-XPLAT-002",
+      "platform": "both",
+      "severity": "critical",
+      "fact_kind": "inference",
+      "risk": "Fail-open mandatory-policy handling would be a security/compliance regression. Any transport or parse ambiguity must retain a known block.",
+      "basis": [
+        "policy.request-retention",
+        "policy.blocking-ui"
+      ],
+      "minimum_evidence_to_close": [
+        "SMK-POL-001..003 plus live-service qualification"
+      ]
+    },
+    {
+      "id": "RISK-XPLAT-003",
+      "platform": "both",
+      "severity": "high",
+      "fact_kind": "inference",
+      "risk": "Version/channel behavior has transactional cache-retirement semantics. A naive settings flag can leak stale downloads or install a target from the prior channel.",
+      "basis": [
+        "channel.switch-retirement",
+        "update.download-authorization"
+      ],
+      "minimum_evidence_to_close": [
+        "SMK-CHN-001..003 and stale confirmation rejection"
+      ]
+    },
+    {
+      "id": "RISK-XPLAT-004",
+      "platform": "both",
+      "severity": "high",
+      "fact_kind": "inference",
+      "risk": "The rewrite has no release identity. 0.0.0 publish=false binaries cannot express oracle semver ordering, feed metadata, fixed downloads, build provenance or upgrade/downgrade behavior.",
+      "basis": [
+        "current_rust_verified_facts[1]",
+        "update.release-unit",
+        "publication.feed-layout"
+      ],
+      "minimum_evidence_to_close": [
+        "versioned packaging plan and generated feed metadata validated against oracle schema"
+      ]
+    },
+    {
+      "id": "RISK-XPLAT-005",
+      "platform": "both",
+      "severity": "high",
+      "fact_kind": "inference",
+      "risk": "Failure recovery is cross-cutting: installer failure requires Host restoration, fatal recovery, bounded diagnostics and update journals. Implementing only download/install happy path leaves no operable recovery story.",
+      "basis": [
+        "update.install-failure-recovery",
+        "recovery.fatal-dialog",
+        "evidence.update-journal"
+      ],
+      "minimum_evidence_to_close": [
+        "SMK-UPD-013 and SMK-REC-001 passing, journal inspection across versions"
+      ]
+    },
+    {
+      "id": "RISK-LNX-001",
+      "platform": "linux",
+      "severity": "medium",
+      "fact_kind": "inference",
+      "risk": "Linux is not an oracle release target, so Linux GPUI behavior should not accidentally define update/installer product scope. If Linux support is later desired it requires a new product/packaging decision rather than parity claims.",
+      "basis": [
+        "oracle_platforms.linux.oracle_position"
+      ],
+      "minimum_evidence_to_close": [
+        "explicit product decision; otherwise document unsupported release status"
+      ]
+    }
+  ],
+  "oracle_open_qualification_gaps": [
+    {
+      "gap": "Signed installed Windows/macOS upgrade, automatic restart and data retention remain operator verification; fixture and file inspection do not certify release.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "105-116"
+        }
+      ]
+    },
+    {
+      "gap": "Live policy origins, gateway behavior, rate limits and deployed policy configuration are pending backend integration.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "113"
+        }
+      ]
+    },
+    {
+      "gap": "Actual installed-upgrade disk pressure, notification permission/focus behavior and some browser/clipboard integration remain unverified in the oracle record.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "114-116"
+        }
+      ]
+    },
+    {
+      "gap": "macOS workspace update path had not completed the Windows workspace-runner qualification at the cited oracle record.",
+      "fact_kind": "verified",
+      "evidence": [
+        {
+          "path": "apps/desktop/tests/README.md",
+          "lines": "95"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "heuristic": true,
+  "results": [
+    {
+      "hits": [
+        {
+          "line": 11,
+          "needle": "dsh-desktop-session",
+          "path": "rust/crates/host/src/authentication.rs"
+        },
+        {
+          "line": 18,
+          "needle": "DesktopSecret",
+          "path": "rust/crates/host/src/authentication.rs"
+        },
+        {
+          "line": 90,
+          "needle": "constant_time_eq",
+          "path": "rust/crates/host/src/authentication.rs"
+        }
+      ],
+      "id": "desktop-private-credential",
+      "missingMarkers": [],
+      "required": true,
+      "state": "present",
+      "surface": "desktop"
+    },
+    {
+      "hits": [
+        {
+          "line": 20,
+          "needle": "pub enum Principal",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 22,
+          "needle": "Owner",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 105,
+          "needle": "pub struct PeerScope",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 108,
+          "needle": "fixed by in-process Host code",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        }
+      ],
+      "id": "peer-principal-fixed-host-side",
+      "missingMarkers": [],
+      "required": true,
+      "state": "present",
+      "surface": "core"
+    },
+    {
+      "hits": [
+        {
+          "line": 268,
+          "needle": "pub trait RemoteAccessPolicy",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 289,
+          "needle": "resource-invalid",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 289,
+          "needle": "remote-access/denied",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 317,
+          "needle": "remote-access/denied",
+          "path": "rust/crates/api/gateway/src/gateway.rs"
+        },
+        {
+          "line": 40,
+          "needle": "is_owner",
+          "path": "rust/crates/api/gateway/src/admission.rs"
+        },
+        {
+          "line": 169,
+          "needle": "is_owner",
+          "path": "rust/crates/api/gateway/src/gateway.rs"
+        }
+      ],
+      "id": "nonowner-access-decision",
+      "missingMarkers": [],
+      "required": true,
+      "state": "present",
+      "surface": "core"
+    },
+    {
+      "hits": [
+        {
+          "line": 1,
+          "needle": "token",
+          "path": "rust/crates/host/authentication-token/src/lib.rs"
+        },
+        {
+          "line": 135,
+          "needle": "token",
+          "path": "rust/apps/dsh-gpui/src/main.rs"
+        }
+      ],
+      "id": "token-v1-browser-cookie",
+      "missingMarkers": [
+        "dsh-auth-",
+        "SameSite=Strict"
+      ],
+      "required": true,
+      "state": "partial",
+      "surface": "web"
+    },
+    {
+      "hits": [
+        {
+          "line": 523,
+          "needle": "409",
+          "path": "rust/crates/host/src/control.rs"
+        },
+        {
+          "line": 345,
+          "needle": "409",
+          "path": "rust/crates/host/src/rpc.rs"
+        }
+      ],
+      "id": "api-connect-v2-independent-peer",
+      "missingMarkers": [
+        "\"/connect\"",
+        "interactions",
+        "conflict"
+      ],
+      "required": true,
+      "state": "partial",
+      "surface": "api/http"
+    },
+    {
+      "hits": [],
+      "id": "remote-cookie-provider",
+      "missingMarkers": [
+        "dsh-remote-",
+        "client-remote-connection",
+        "SameSite=Strict"
+      ],
+      "required": true,
+      "state": "missing",
+      "surface": "remote"
+    },
+    {
+      "hits": [
+        {
+          "line": 243,
+          "needle": "sha256",
+          "path": "rust/crates/host/src/control.rs"
+        },
+        {
+          "line": 97,
+          "needle": "sha256",
+          "path": "rust/crates/client/ui-file-drag/src/units/u168a/transfers.rs"
+        },
+        {
+          "line": 1,
+          "needle": "sha256",
+          "path": "rust/crates/session/session-persistence-sqlite/src/routing.rs"
+        }
+      ],
+      "id": "qr-one-use-login",
+      "missingMarkers": [
+        "login=qr",
+        "invalid-or-expired"
+      ],
+      "required": true,
+      "state": "partial",
+      "surface": "remote"
+    },
+    {
+      "hits": [],
+      "id": "owner-approved-pairing",
+      "missingMarkers": [
+        "/pairing/request",
+        "/pairing/status",
+        "/pairing/cancel",
+        "slow-down"
+      ],
+      "required": true,
+      "state": "missing",
+      "surface": "remote"
+    },
+    {
+      "hits": [],
+      "id": "browser-source-trust-fence",
+      "missingMarkers": [
+        "sec-fetch-site",
+        "trustedHosts",
+        "cross-site",
+        "Host/Origin"
+      ],
+      "required": true,
+      "state": "missing",
+      "surface": "web/core"
+    },
+    {
+      "hits": [
+        {
+          "line": 170,
+          "needle": "provider",
+          "path": "rust/crates/host/src/authentication.rs"
+        }
+      ],
+      "id": "ordered-authentication-providers",
+      "missingMarkers": [
+        "first live Peer",
+        "503",
+        "401"
+      ],
+      "required": true,
+      "state": "partial",
+      "surface": "web/core"
+    },
+    {
+      "hits": [],
+      "id": "liveshare-share-viewer-policy",
+      "missingMarkers": [
+        "share-viewer",
+        "fork-not-permitted",
+        "source-write-unavailable"
+      ],
+      "required": false,
+      "state": "missing",
+      "surface": "remote/experimental-liveshare"
+    },
+    {
+      "hits": [
+        {
+          "line": 14,
+          "needle": "shutdown",
+          "path": "rust/apps/dsh/src/desktop.rs"
+        },
+        {
+          "line": 7,
+          "needle": "shutdown",
+          "path": "rust/apps/dsh/src/main.rs"
+        }
+      ],
+      "id": "sdk-stdio-readiness-gate",
+      "missingMarkers": [
+        "initialize",
+        "SDK server is not initialized"
+      ],
+      "required": false,
+      "state": "partial",
+      "surface": "api/sdk-stdio"
+    },
+    {
+      "hits": [
+        {
+          "line": 24,
+          "needle": "authenticate",
+          "path": "rust/apps/dsh/tests/desktop_host.rs"
+        },
+        {
+          "line": 5,
+          "needle": "authenticate",
+          "path": "rust/apps/dsh/src/desktop.rs"
+        }
+      ],
+      "id": "acp-authenticate-immediate-success",
+      "missingMarkers": [
+        "authMethods",
+        "deepseek-harness-acp"
+      ],
+      "required": false,
+      "state": "partial",
+      "surface": "api/acp-stdio"
+    }
+  ],
+  "schemaVersion": 1,
+  "summary": {
+    "checks": 13,
+    "missing": 4,
+    "partial": 6,
+    "present": 3,
+    "requiredNotPresent": [
+      "token-v1-browser-cookie",
+      "api-connect-v2-independent-peer",
+      "remote-cookie-provider",
+      "qr-one-use-login",
+      "owner-approved-pairing",
+      "browser-source-trust-fence",
+      "ordered-authentication-providers"
+    ]
+  },
+  "targetRoot": "/Users/devin/repos/deepseek-harness-gpui"
+}

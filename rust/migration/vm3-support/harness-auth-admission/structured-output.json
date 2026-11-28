@@ -1,0 +1,14 @@
+{
+  "lane": "harness-auth-admission",
+  "status": "complete",
+  "summary": "Extracted the TypeScript oracle auth/admission matrix into concise README plus machine-readable JSON/CSV. Built and syntax-checked two self-contained static validators. validate_auth_admission_matrix.py passes against /Users/devin/repos/deepseek-harness; scan_rust_auth_admission.py generated a read-only heuristic report for /Users/devin/repos/deepseek-harness-gpui. No production implementation, manifests, ownership files, TypeScript sources/tests, or git state were modified; no builds were run.",
+  "artifacts": [
+    "README.md",
+    "auth-admission-matrix.json",
+    "auth-admission-matrix.csv",
+    "validate_auth_admission_matrix.py",
+    "scan_rust_auth_admission.py",
+    "rust-scan-report.json"
+  ],
+  "critical_findings": "Verified oracle order is route policy -> Host/Origin/Fetch-Metadata source trust before credentials even on anonymous routes -> ordered credential providers -> Host-created Peer principal -> owner-only exact routes or Gateway owner bypass/non-owner RemoteAccess all-resource decision. Token, Desktop, Remote QR/pairing, and /connect all produce owner Peers; principals are never wire-controlled. interactions=answer is event participation only, not authorization. SDK and ACP stdio are process-control trust surfaces; ACP explicitly has authMethods: [] and immediate authenticate success. Experimental LiveShare share-viewer is the only observed production non-owner principal extension and uses resource/role/condition policy. The current Rust scan is lexical rather than behavioral, but it finds desktop credential, principal/Peer, and non-owner Gateway access seams while Token v1 cookies, /connect v2 exchange, Remote cookies/QR/pairing, source-trust fence, and ordered provider authentication are missing or only partially visible; those areas should not be claimed as parity without implementation-specific review/tests."
+}

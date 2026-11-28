@@ -1,0 +1,23 @@
+{
+  "lane": "harness-stream-event-ordering",
+  "status": "complete",
+  "summary": "Created a standalone normalized-JSON stream/event ordering checker, a read-only source parity probe, a machine-readable oracle invariant catalog, a generated source parity report, and nine positive/negative validation scenarios. Validation performed: python3 -m py_compile stream_event_checker.py source_parity_probe.py; python3 stream_event_checker.py --self-test (exit 0, all 9 scenarios pass including 5 expected violations); JSON syntax validation for oracle-invariants.json and source-parity-report.json. source_parity_probe.py was executed and intentionally exited 1 because it found current Rust parity gaps. No production implementation, manifest, ownership file, TypeScript oracle, or git state was modified; no compilation or broad build was run.",
+  "artifacts": [
+    "README.md",
+    "oracle-invariants.json",
+    "stream_event_checker.py",
+    "source_parity_probe.py",
+    "source-parity-report.json",
+    "scenarios/valid-single-attempt.json",
+    "scenarios/valid-retry-two-attempts.json",
+    "scenarios/valid-cancel-interrupted-prefix.json",
+    "scenarios/valid-reconnect-baseline.json",
+    "scenarios/invalid-follow-revision-gap.json",
+    "scenarios/invalid-commit-after-end.json",
+    "scenarios/invalid-stream-mismatch.json",
+    "scenarios/invalid-cancel-tool-call.json",
+    "scenarios/invalid-compact-record.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "Verified source-level Rust parity gaps: (1) TypeScript classifies a skipped assistant-stream revision as RemoteStreamCarrierError at packages/api/session-controller/src/client/transport.ts:241-249, retryable as gateway/carrier-lost, while Rust emits RemoteError::internal at rust/crates/api/session-controller/src/units/u002/transport.rs:277-284; Rust retries only gateway/carrier-lost per rust/crates/api/gateway/src/units/u001/remote_stream.rs:20-31, so this is terminal rather than reconnectable. (2) TypeScript retry recovery uses agent/request-error and durable llm/retry then llm/retry-started events (packages/core/agent-loop/src/agent.ts:538-553; packages/llm/llm-retry/src/index.ts:147-189), but the Rust retry unit is still an explicit placeholder (rust/crates/llm/llm-retry/src/units/u089a/mod.rs:1-3) and rust/crates/core/agent-loop/src/driver.rs:274-312 has no request-error recovery hook. (3) Rust low-level chat retry only retries before any event is published (rust/crates/llm/llm/src/chat_completions.rs:172-215, especially line 201) and emits no durable retry events, structurally unlike the oracle. A further static mismatch needing owner review: Rust compact-stream expansion does not visibly enforce TypeScript exact-key and IEEE safe-integer strictness in rust/crates/api/session-controller/src/units/u002/assistant_stream.rs:261-389. Checker limitation: the full Web ClientAssistantStream publication fold is catalogued but not yet dynamically simulated."
+}

@@ -1,0 +1,896 @@
+{
+  "authentication": {},
+  "connection_rpc_envelope": {
+    "client-request": {
+      "canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "method",
+          "payload"
+        ],
+        "type": "client-request"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 104,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub struct ClientRequest {",
+          "symbol": "ClientRequest"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "endpoint-path-rules": {
+      "canonical": {
+        "channel_prefix": true,
+        "post_only": true,
+        "segment_forbidden": [
+          "",
+          ".",
+          ".."
+        ],
+        "segment_pattern": "^[A-Za-z0-9_$.-]+$"
+      },
+      "confidence": "verified-static-with-regex-semantics-external",
+      "evidence": [
+        {
+          "line": 28,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub fn endpoint_from_path<'a>(channel: &str, pathname: &'a str) -> Option<&'a str> {",
+          "symbol": "endpoint_from_path"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "failure": {
+      "canonical": {
+        "fields": [
+          "code",
+          "message",
+          "details"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 200,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "pub struct RemoteFailure {",
+          "symbol": "RemoteFailure"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "remote-call-payload": {
+      "canonical": {
+        "args_type": "plain-object",
+        "endpoint_segments": [
+          "namespace",
+          "method"
+        ],
+        "payload_exact_fields": [
+          "args"
+        ]
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 353,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub fn parse_remote_call(",
+          "symbol": "parse_remote_call"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "server-response": {
+      "canonical": {
+        "fields": [
+          "type",
+          "rpcId",
+          "result"
+        ],
+        "type": "server-response"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 272,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub struct ServerResponse {",
+          "symbol": "ServerResponse"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "successful-result-attachments": {
+      "canonical": {
+        "binary_part_pattern": "bytes-<index>",
+        "codec": "bytes",
+        "metadata_item_fields": [
+          "path",
+          "codec",
+          "part"
+        ],
+        "metadata_part": "metadata",
+        "transport": "multipart/form-data"
+      },
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 318,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "let part = format!(\"bytes-{index}\");",
+          "symbol": "ServerResponse::encode"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "successful-result-value-optional": {
+      "canonical": true,
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 222,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "/// `value: None` is a method returning `undefined`, so the field is omitted.",
+          "symbol": "RpcResult::write"
+        }
+      ],
+      "extraction": "static-pattern"
+    }
+  },
+  "constants": {
+    "API_PATH": {
+      "canonical": "/api",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "rust/crates/api/gateway/src/unary.rs",
+          "snippet": "pub const API_PATH: &str = \"/api\";",
+          "symbol": "API_PATH"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "API_PATH"
+      }
+    },
+    "REMOTE_EVENT_RESULT_ENDPOINT": {
+      "canonical": "$events/result",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 12,
+          "path": "rust/crates/api/gateway/src/events.rs",
+          "snippet": "pub const REMOTE_EVENT_RESULT_ENDPOINT: &str = \"$events/result\";",
+          "symbol": "REMOTE_EVENT_RESULT_ENDPOINT"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_EVENT_RESULT_ENDPOINT"
+      }
+    },
+    "REMOTE_EVENT_STREAM_ENDPOINT": {
+      "canonical": "$events",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 10,
+          "path": "rust/crates/api/gateway/src/events.rs",
+          "snippet": "pub const REMOTE_EVENT_STREAM_ENDPOINT: &str = \"$events\";",
+          "symbol": "REMOTE_EVENT_STREAM_ENDPOINT"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_EVENT_STREAM_ENDPOINT"
+      }
+    },
+    "REMOTE_STREAM_MUX_PATH": {
+      "canonical": "/api/remote.mux",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "pub const REMOTE_STREAM_MUX_PATH: &str = \"/api/remote.mux\";",
+          "symbol": "REMOTE_STREAM_MUX_PATH"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "name": "REMOTE_STREAM_MUX_PATH"
+      }
+    }
+  },
+  "error_codes": {
+    "gateway/ambiguous-endpoint": {
+      "canonical": "gateway/ambiguous-endpoint",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 49,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "AmbiguousEndpoint => \"gateway/ambiguous-endpoint\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/arguments-invalid": {
+      "canonical": "gateway/arguments-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 50,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ArgumentsInvalid => \"gateway/arguments-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/bad-request": {
+      "canonical": "gateway/bad-request",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 287,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "code: \"gateway/bad-request\".into(),",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/binding-invalid": {
+      "canonical": "gateway/binding-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 51,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "BindingInvalid => \"gateway/binding-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/cancelled": {
+      "canonical": "gateway/cancelled",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 119,
+          "path": "rust/crates/api/session-controller/src/units/u003/wire.rs",
+          "snippet": "\"gateway/cancelled\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/carrier-lost": {
+      "canonical": "gateway/carrier-lost",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 21,
+          "path": "rust/crates/api/gateway/src/units/u001/remote_stream.rs",
+          "snippet": "pub const REMOTE_STREAM_CARRIER_CODE: &str = \"gateway/carrier-lost\";",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/context-failed": {
+      "canonical": "gateway/context-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 52,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextFailed => \"gateway/context-failed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/context-not-found": {
+      "canonical": "gateway/context-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 53,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextNotFound => \"gateway/context-not-found\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/context-unavailable": {
+      "canonical": "gateway/context-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 54,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ContextUnavailable => \"gateway/context-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/definition-unavailable": {
+      "canonical": "gateway/definition-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 55,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "DefinitionUnavailable => \"gateway/definition-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/input-invalid": {
+      "canonical": "gateway/input-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 56,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InputInvalid => \"gateway/input-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/interactions-forbidden": {
+      "canonical": "gateway/interactions-forbidden",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 57,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InteractionsForbidden => \"gateway/interactions-forbidden\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/internal": {
+      "canonical": "gateway/internal",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 587,
+          "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+          "snippet": "RemoteFailure::new(\"gateway/internal\", message, serde_json::json!({}))",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/invocation-unavailable": {
+      "canonical": "gateway/invocation-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 58,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "InvocationUnavailable => \"gateway/invocation-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-failed": {
+      "canonical": "gateway/lookup-failed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 59,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupFailed => \"gateway/lookup-failed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-not-found": {
+      "canonical": "gateway/lookup-not-found",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 60,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupNotFound => \"gateway/lookup-not-found\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/lookup-unavailable": {
+      "canonical": "gateway/lookup-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 61,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "LookupUnavailable => \"gateway/lookup-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/method-unavailable": {
+      "canonical": "gateway/method-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 62,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "MethodUnavailable => \"gateway/method-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/peer-disposed": {
+      "canonical": "gateway/peer-disposed",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 63,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "PeerDisposed => \"gateway/peer-disposed\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/protocol": {
+      "canonical": "gateway/protocol",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 64,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "Protocol => \"gateway/protocol\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/provider-mismatch": {
+      "canonical": "gateway/provider-mismatch",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 65,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ProviderMismatch => \"gateway/provider-mismatch\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/result-invalid": {
+      "canonical": "gateway/result-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 66,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ResultInvalid => \"gateway/result-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/service-unavailable": {
+      "canonical": "gateway/service-unavailable",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 67,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "ServiceUnavailable => \"gateway/service-unavailable\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/signature-invalid": {
+      "canonical": "gateway/signature-invalid",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 68,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "SignatureInvalid => \"gateway/signature-invalid\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    },
+    "gateway/uplink-overflow": {
+      "canonical": "gateway/uplink-overflow",
+      "confidence": "verified-static",
+      "evidence": [
+        {
+          "line": 69,
+          "path": "rust/crates/api/gateway/src/error.rs",
+          "snippet": "UplinkOverflow => \"gateway/uplink-overflow\",",
+          "symbol": "rust-string-literal"
+        }
+      ],
+      "extraction": "static-pattern"
+    }
+  },
+  "format_version": 1,
+  "generated_at": "2026-11-28T03:15:51.769730+00:00",
+  "http_routes": {
+    "/api": {
+      "canonical": "/api",
+      "confidence": "verified-static-literal-route-inference",
+      "evidence": [
+        {
+          "line": 98,
+          "path": "rust/crates/host/src/lib.rs",
+          "snippet": ".route(\"/api/{*endpoint}\", axum::routing::any(rpc::handle))",
+          "symbol": "rust-http-route-literal"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "canonical_path": "/api",
+        "path": "/api/{*endpoint}"
+      }
+    },
+    "/api/remote.mux": {
+      "canonical": "/api/remote.mux",
+      "confidence": "verified-static-literal-route-inference",
+      "evidence": [
+        {
+          "line": 19,
+          "path": "rust/crates/host/src/rpc.rs",
+          "snippet": "pub const REMOTE_STREAM_MUX_PATH: &str = \"/api/remote.mux\";",
+          "symbol": "rust-http-route-literal"
+        }
+      ],
+      "extraction": "static-pattern",
+      "observed": {
+        "canonical_path": "/api/remote.mux",
+        "path": "/api/remote.mux"
+      }
+    }
+  },
+  "remote_event_envelopes": {
+    "frames": {
+      "cancel": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "eventId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 541,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "let object = value.as_object().ok_or(ERROR)?;",
+            "symbol": "parse_remote_event_frame"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "emit": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "event",
+            "args"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 549,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": ".to_owned();",
+            "symbol": "parse_remote_event_frame"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "ready": {
+        "canonical": {
+          "exact_keys": true,
+          "host_required_fields": [
+            "home"
+          ],
+          "required_fields": [
+            "type",
+            "clientId",
+            "host"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 490,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "pub fn parse_remote_event_ready(",
+            "symbol": "parse_remote_event_ready"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "waterfall": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "request_excludes": [
+            "agent",
+            "signal"
+          ],
+          "required_fields": [
+            "type",
+            "event",
+            "eventId",
+            "agentId",
+            "request"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 563,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": ".clone();",
+            "symbol": "parse_remote_event_frame"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    }
+  },
+  "remote_stream_envelopes": {
+    "client": {
+      "cancel": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 317,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "WireParseError(\"api gateway: invalid Remote stream client message\");",
+            "symbol": "parse_remote_stream_client_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "end": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 317,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "WireParseError(\"api gateway: invalid Remote stream client message\");",
+            "symbol": "parse_remote_stream_client_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "item": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "value"
+          ],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 324,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "} else {",
+            "symbol": "parse_remote_stream_client_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "open": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId",
+            "endpoint",
+            "payload"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 335,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "stream_id,",
+            "symbol": "parse_remote_stream_client_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "event_rejection": {
+      "shape": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "code",
+            "details"
+          ],
+          "required_fields": [
+            "name",
+            "message"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 150,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "pub fn parse_remote_event_rejection(value: &Value) -> Result<RemoteEventRejection, WireParseError> {",
+            "symbol": "parse_remote_event_rejection"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "event_result": {
+      "envelope": {
+        "canonical": {
+          "exact_keys": true,
+          "outcome_kinds": [
+            "next",
+            "result",
+            "rejected"
+          ],
+          "required_fields": [
+            "clientId",
+            "eventId",
+            "outcome"
+          ],
+          "result_optional_fields": [
+            "value"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 81,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "pub fn parse_remote_event_result(value: &Value) -> Result<RemoteEventResult, WireParseError> {",
+            "symbol": "parse_remote_event_result"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    },
+    "server": {
+      "end": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 373,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "value: value.get(\"value\").cloned(),",
+            "symbol": "parse_remote_stream_server_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "error": {
+        "canonical": {
+          "error_required_fields": [
+            "code",
+            "message",
+            "details"
+          ],
+          "exact_keys": true,
+          "optional_fields": [],
+          "required_fields": [
+            "type",
+            "streamId",
+            "error"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 379,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "stream_id: valid_id(value.get(\"streamId\")).ok_or(ERROR)?.to_owned(),",
+            "symbol": "parse_remote_stream_server_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      },
+      "item": {
+        "canonical": {
+          "exact_keys": true,
+          "optional_fields": [
+            "value"
+          ],
+          "required_fields": [
+            "type",
+            "streamId"
+          ]
+        },
+        "confidence": "verified-static",
+        "evidence": [
+          {
+            "line": 365,
+            "path": "rust/crates/api/gateway/src/units/u001/protocol.rs",
+            "snippet": "WireParseError(\"api gateway: invalid Remote stream server message\");",
+            "symbol": "parse_remote_stream_server_message"
+          }
+        ],
+        "extraction": "static-pattern"
+      }
+    }
+  },
+  "scan_stats": {
+    "files_scanned": 1667
+  },
+  "sdk_json_rpc": {
+    "client_requests": {},
+    "framing": {},
+    "host_requests": {},
+    "methods": {},
+    "notifications": {}
+  },
+  "source_kind": "rust-rewrite",
+  "source_root": "/Users/devin/repos/deepseek-harness-gpui"
+}

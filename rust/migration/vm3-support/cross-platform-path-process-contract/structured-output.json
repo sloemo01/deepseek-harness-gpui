@@ -1,0 +1,14 @@
+{
+  "lane": "cross-platform-path-process-contract",
+  "status": "complete",
+  "summary": "Created a 48-row validated cross-platform contract matrix covering path normalization, harness/agents home and cache categories, shell selection, environment inheritance/scrubbing, process spawn and termination, platform process inspection, and PTY/terminal behavior. Extracted exact TypeScript oracle citations, recorded a read-only Rust target snapshot, and provided a citation-consistency validator. Validation succeeded for 48 rows across environment, paths, platform, process, shell, and terminal domains. No production implementation files, manifests, lockfiles, tests, or git state were modified.",
+  "artifacts": [
+    "README.md",
+    "contract-matrix.json",
+    "contract-matrix.csv",
+    "target-snapshot.json",
+    "validate_contract_matrix.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Verified oracle facts: child environments scrub credential-shaped KEY/PASSWORD/SECRET/TOKEN and all DSH_* names before explicit restoration; Windows env merging is case-insensitive and uses undefined tombstones; DSH_HOME is explicit config > nonblank env > ~/.dsh, with config/data/state/cache/backup categories under that single root rather than platform XDG roots; bash uses bash -c while pwsh uses Windows-aware executable resolution, fixed noninteractive flags, and a UTF-8 preamble; ordinary processes require managed-range quiescence beyond direct-child exit, with Linux systemd scopes, Windows Job runner, and weaker fallback semantics; POSIX fallback uses detached process groups while Windows uses taskkill/Job behavior; terminals require owner-scoped PTYs, prompt readiness evidence, sanitization, scrollback bounds, exact foreground signaling, and platform-specific Windows SIGINT/ConPTY/teardown handling. Read-only target snapshot at commit 0d376f500048e17aebc1cd098b1e34ea8d4f93a0 shows home-paths, shell-env, launch-environment, and terminal-bash units still placeholder; current subprocess-local code is explicitly unconfined, uses env_clear plus explicit-only env, and immediate Unix SIGKILL rather than the oracle TERM-then-KILL managed-range ladder. These target notes are snapshot/inference risks, not final defect verdicts. Validation commands run: jq empty on both JSON artifacts, python3 -m py_compile validate_contract_matrix.py, and python3 validate_contract_matrix.py (passed 48 rows). No builds or git mutations were run."
+}

@@ -1,0 +1,335 @@
+{
+  "lane": "overlap-ui-conversation-tools",
+  "analyzed_lane_ref": "origin/devin/lane-ui-conversation-tools",
+  "analyzed_lane_head": "911ba90ca7340061a778cba9bb7c537b03b8959f",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "evidence_rule": "Facts below were directly read from the named files. Items marked inference are reconciliation judgments, not observed implementation facts.",
+  "verified_inventory_facts": {
+    "current_overlap_file_count": 41,
+    "ownership_snapshot_overlap_file_count": 39,
+    "ownership_snapshot_head": "5e217a4815ea9a8d1cf05d19cf63e1f584a4a749",
+    "files_added_since_ownership_snapshot": [
+      "rust/crates/mcp/mcp-client/src/units/u106a/mod.rs",
+      "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs"
+    ],
+    "zero_change_support_heads": {
+      "vm2-ui-conversation": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "vm2-ui-chat": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "vm2-fs-shell-terminal": "11b690809265bc02b50f6e292a51bba4e64243bd"
+    },
+    "zero_change_heads_have_placeholders": [
+      "rust/crates/client/ui-conversation/src/units/u117a/mod.rs",
+      "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "rust/crates/fs/tool-fs/src/units/u107a/mod.rs"
+    ],
+    "unavailable_support_heads": {
+      "support-ui-panels": "318c625c68391e209b023735a942c14cd64c27cc",
+      "vm2-execution-runtime": "21747def0bb5bc8a51e24022737eea8ec65f9f0a"
+    },
+    "locale_key_sets_exactly_match": [
+      "rust/crates/client/ui-approval/src/units/u124a/locales.rs (7 keys per language)",
+      "rust/crates/client/ui-chat/src/units/u115a/locales.rs (210 keys per language)",
+      "rust/crates/client/ui-conversation/src/units/u117a/locales.rs (400 keys per language)",
+      "rust/crates/client/ui-message-feedback/src/units/u125c/locales.rs (20 keys per language)",
+      "rust/crates/client/ui-session-panel/src/units/u126b/locales.rs (7 keys per language)",
+      "rust/crates/client/ui-user-questions/src/units/u123a/locales.rs (31 keys per language)"
+    ],
+    "locale_validation_limit": "The validation compares key sets only; it does not prove every translated message string is identical."
+  },
+  "verified_behavior_findings": [
+    {
+      "id": "pending-precedence-inverted",
+      "severity": "high",
+      "scope": "rust/crates/client/ui-session/src/units/u123a",
+      "kind": "verified divergence from TypeScript oracle",
+      "lane_evidence": [
+        "rust/crates/client/ui-session/src/units/u123a/pending.rs lines 32-34: comment says lower precedence wins and stores one closure per domain.",
+        "rust/crates/client/ui-session/src/units/u123a/pending.rs lines 92-105: for_session sorts ascending by (precedence, publication order), so current() chooses the lowest precedence."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-session/src/client/index.ts lines 391-399: public contract says larger values win.",
+        "packages/client/ui-session/src/client/index.ts lines 468-485: publishPendingInteractions replaces the previous winner when precedence >= previous.precedence and publishes a cross-domain map."
+      ],
+      "impact": "Approval/question or other simultaneous pending interactions can be selected in the opposite order, and the Rust port has no cross-domain aggregate equivalent to the oracle snapshot.",
+      "reconciliation": "Do not merge the Rust ordering as-is. Port the oracle cross-domain projection and tie rule, then cover simultaneous domains with a regression test."
+    },
+    {
+      "id": "session-panel-probe-aggregation-inverted",
+      "severity": "high",
+      "scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "kind": "verified divergence from TypeScript oracle",
+      "lane_evidence": [
+        "rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs lines 66-70: dockable requires every attached probe to fit (all())."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-session-panel/src/client/visibility.ts lines 69-74: contract says dockable is true while any probe does.",
+        "packages/client/ui-session-panel/src/client/visibility.ts lines 177-185: report() computes any with an OR accumulation."
+      ],
+      "impact": "A session with multiple mounted probes can incorrectly lose docking when only one probe has room; overlay/pin behavior then diverges.",
+      "reconciliation": "Change aggregation to oracle ANY semantics and add a two-probe regression test before using the lane state machine."
+    },
+    {
+      "id": "conversation-assembler-not-oracle-equivalent",
+      "severity": "high",
+      "scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "kind": "verified divergence and incomplete port",
+      "lane_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs lines 90-105: apply() drops every non-live event whose seq does not advance.",
+        "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs lines 118-142 and following: a hard-coded event-kind fold builds one linear node vector.",
+        "rust/crates/client/ui-conversation/src/units/u117a/README.md lines 21-24: the lane itself documents that durable events whose seq does not advance are dropped."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts lines 198-230: oracle assembler is registry-driven with contexts, targets, dependencies, groups, and views.",
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts lines 245-272: replaceWindow sorts and rebuilds a complete window.",
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts lines 279-292: append handles contiguous tail events and location boundaries rather than dropping all non-increasing seqs globally.",
+        "packages/client/ui-conversation/src/client/conversation/assembler.ts lines 393-471: flush materializes dirty contexts, rebuilds after incremental failure, and publishes per-target views."
+      ],
+      "impact": "History reload, prepend/gap repair, registry-authored node definitions, view targets, dependency revision replay, and failure recovery are absent or behaviorally different.",
+      "reconciliation": "Treat the Rust assembler as a prototype. vm2-ui-conversation should port the oracle assembler contract before dependent UI is accepted; do not resolve conflicts by preferring lane text merely because it exists."
+    },
+    {
+      "id": "chat-process-activity-oracle-mismatches",
+      "severity": "medium",
+      "scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "kind": "verified divergence from TypeScript oracle",
+      "lane_evidence": [
+        "rust/crates/client/ui-chat/src/units/u115a/process.rs lines 98-109: truncation counts Rust chars, not grapheme clusters.",
+        "rust/crates/client/ui-chat/src/units/u115a/process.rs lines 131-143: live detail reparses raw partial JSON and has no sealed/closed lazy ToolArgs semantics.",
+        "rust/crates/client/ui-chat/src/units/u115a/process.rs lines 153-178: summarize has no call-id dedupe, no runningTime comparison, no reasoning fallback, and accepts context_items as an external count."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts lines 27-52: Intl.Segmenter truncates by grapheme cluster.",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts lines 63-84: ToolArgs textPrefix handles incomplete surrogate pairs and unsealed fields.",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts lines 96-128: reasoning supplies fallback detail and closed arguments can fall back to the tool name.",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts lines 136-164: distinct call IDs are counted, the latest running tool wins by time, reasoning fallback is used, and context is counted only when every node is context."
+      ],
+      "impact": "Live process titles/details can differ for emoji/combined graphemes, streaming partial arguments, duplicate recursive calls, simultaneous running tools, context-only groups, and reasoning-only work.",
+      "reconciliation": "Port the oracle semantics into the Rust ToolArgs representation first; do not patch only the Unicode length. Add parity cases for duplicate call IDs, grapheme clusters, partial strings, and reasoning fallback."
+    },
+    {
+      "id": "feedback-resync-and-concurrency-mismatch",
+      "severity": "medium",
+      "scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "kind": "verified divergence from TypeScript oracle",
+      "lane_evidence": [
+        "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs lines 142-195: refresh is a synchronous direct remote.list and resync simply calls refresh.",
+        "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs lines 216-232: mutations synchronously seed and commit; there is no observable subscriber API or async operation tail."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-message-feedback/src/client/controller.ts lines 124-149: refresh collapses concurrent reads, while resync intentionally queues behind mutations to avoid resurrecting stale state.",
+        "packages/client/ui-message-feedback/src/client/controller.ts lines 259-285: mutate serializes operations behind operationTail and re-checks disposal after seeding."
+      ],
+      "impact": "Once the Rust facade is driven asynchronously, reconnect/list ordering and concurrent mutation semantics can violate the oracle even if blocking synchronous unit tests pass.",
+      "reconciliation": "Model the remote as async and port the serialized operation tail semantics, or document and enforce a single-threaded synchronous adapter at the integration boundary; the former is the oracle-compatible path."
+    },
+    {
+      "id": "tool-fs-model-surface-incomplete",
+      "severity": "high",
+      "scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "kind": "verified incomplete port and model-visible divergence",
+      "lane_evidence": [
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs lines 16-21 expose only Read, Write, and Edit operations.",
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs lines 241-279: schemas contain no sandbox_permissions or justification fields.",
+        "rust/crates/fs/tool-fs/src/units/u107a/mod.rs lines 282-313: execute returns canonical JSON only; no render or presentationMeta hook exists in this tool facade."
+      ],
+      "oracle_evidence": [
+        "packages/fs/tool-fs/src contains apply-patch.ts, patch/*, read-image.ts, read-render.ts, diff.ts, sandbox.ts, session-cwd.ts and presentation files in addition to read/write/edit.",
+        "packages/fs/tool-fs/src/write.ts lines 62-85: write registers system-prompt guidance and conditionally advertises sandbox schema fields.",
+        "packages/fs/tool-fs/src/write.ts lines 103-125: oracle render/presentationMeta produce model text and persisted diff metadata, then resolve sandbox policy before execution.",
+        "packages/fs/tool-fs/src/read.ts lines 68-122: read registers system-prompt guidance, model-facing rendering, and presentation metadata."
+      ],
+      "impact": "The Rust overlap is not a drop-in tool-fs migration: model-visible schemas/prompts/results and large parts of the package surface are missing.",
+      "reconciliation": "Use lane code only as a read/write/edit kernel. vm2-fs-shell-terminal must port apply_patch/read_image, sandbox escalation, prompt registration, presentation metadata, session cwd resolution, and output rendering before scope completion."
+    },
+    {
+      "id": "bash-foreground-only",
+      "severity": "high",
+      "scope": "rust/crates/shell/tool-bash/src/units/u111a",
+      "kind": "verified incomplete port and model-visible divergence",
+      "lane_evidence": [
+        "rust/crates/shell/tool-bash/src/units/u111a/mod.rs lines 23-31: accepted args are only description, command, timeoutMs, and workdir.",
+        "rust/crates/shell/tool-bash/src/units/u111a/mod.rs lines 115-173: run constructs one foreground process and waits for it.",
+        "rust/crates/shell/tool-bash/src/units/u111a/mod.rs lines 219-246: schema/output expose only the foreground shape."
+      ],
+      "oracle_evidence": [
+        "packages/shell/tool-bash/src/index.ts lines 1-7: the oracle is job-aware and run_in_background returns a job id.",
+        "packages/shell/tool-bash/src/index.ts lines 63-80: oracle args include run_in_background, sandbox_permissions, and justification.",
+        "packages/shell/tool-bash/src/index.ts lines 531-580: execution handles background jobs, promoted foreground jobs, sandbox policy, presentation, and the no-registry fallback."
+      ],
+      "impact": "Background execution, timeout promotion, job visibility/cancellation, sandbox escalation, spill-path propagation, system-prompt behavior, and terminal/generic presentation are missing.",
+      "reconciliation": "Treat the lane file as a foreground adapter only. Merge it behind the oracle-compatible job-aware bash tool rather than exposing it as the completed bash migration."
+    },
+    {
+      "id": "mcp-stdio-only",
+      "severity": "high",
+      "scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+      "kind": "verified incomplete port",
+      "lane_evidence": [
+        "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs lines 54-67 define only StdioSpec and ClientOptions.",
+        "rust/crates/mcp/mcp-client/src/units/u106a/stdio.rs lines 237-273 spawn or connect one stdio client.",
+        "rust/crates/mcp/mcp-client/src/units/u106a/mod.rs lines 1-4 export only stdio client types and CancellationToken."
+      ],
+      "oracle_evidence": [
+        "packages/mcp/mcp-client/src/index.ts lines 61-97 define the stdio configuration including namespace, templates, startup failure, reconnect, and toolLoading policy.",
+        "packages/mcp/mcp-client/src/index.ts lines 99-139 define Streamable HTTP configuration and the union validated as Config.",
+        "packages/mcp/mcp-client/src/connection.ts lines 38-98 define and validate reconnect policy.",
+        "packages/mcp/mcp-client/src/connection.ts lines 100-140 define the supervised connection handle and startup semantics."
+      ],
+      "impact": "Streamable HTTP, OAuth, namespace/tool registration, config validation, reconnect supervision, status, templates, eager/on-demand tool sync, and plugin activation semantics are absent from the lane overlap.",
+      "reconciliation": "Do not let the lane stdio client close the scope. vm2-execution-runtime can reuse the wire implementation after reviewing protocol behavior, but must own the full config/connection/tool-loading contract."
+    },
+    {
+      "id": "approval-plugin-integration-missing",
+      "severity": "medium",
+      "scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "kind": "verified incomplete port",
+      "lane_evidence": [
+        "rust/crates/client/ui-approval/src/units/u124a/card.rs lines 1-5 describe a target-neutral answer state machine plus GPUI rendering only."
+      ],
+      "oracle_evidence": [
+        "packages/client/ui-approval/src/client/index.ts lines 79-109: apply registers dictionaries, fixed shortcuts, pending interaction publication, a conversation.approval.card factory with a detail child slot, a composer registration, and the approval/request remote waterfall consumer."
+      ],
+      "impact": "The lane card cannot by itself receive or answer approval requests in the composed client.",
+      "reconciliation": "Keep the card/state machine as a candidate component, but support-ui-panels must port composition and remote lifecycle before calling the scope complete."
+    }
+  ],
+  "scope_completeness": [
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117a",
+      "support_owner": "vm2-ui-conversation",
+      "support_state": "zero-change placeholder head visible locally",
+      "lane_overlap": "6 files, 6922 Rust lines; records, hard-coded assembler, l10n/locales, README",
+      "oracle_size": "20514 LOC across 98 source files",
+      "assessment": "partial kernel only; composer/editor/input/service/store/registries/skeleton/user-text and most presentation are absent; assembler diverges materially"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "support_owner": "vm2-ui-chat",
+      "support_state": "zero-change placeholder head visible locally",
+      "lane_overlap": "5 files, 4625 Rust lines dominated by locale tables; process and transcript modules",
+      "oracle_size": "19329 LOC across 127 source files",
+      "assessment": "partial projection/rendering prototype; most chat UI, node definitions, markdown, slots, tool cards, scrolling, and interaction surfaces are absent"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-approval/src/units/u124a",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "4 files, 503 Rust lines",
+      "oracle_size": "852 LOC across 10 source files",
+      "assessment": "meaningful card/state-machine port but missing plugin composition and remote lifecycle"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-message-feedback/src/units/u125c",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "4 files, 804 Rust lines",
+      "oracle_size": "1341 LOC across 13 source files",
+      "assessment": "controller/data-model prototype; missing dialog/actions UI and composition; async concurrency semantics diverge"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-renderer/src/units/u124a",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "2 files, 164 Rust lines",
+      "oracle_size": "3022 LOC across 12 source files",
+      "assessment": "small ownership-rule registry only; scoped slots, bindings, renderer, stores, factories, injection, and app shell behavior are absent"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-session-panel/src/units/u126b",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "4 files, 290 Rust lines",
+      "oracle_size": "2006 LOC across 19 source files",
+      "assessment": "visibility prototype with a verified ANY/ALL behavioral bug; panel sections/probe DOM integration/composition are absent"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-session/src/units/u123a",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "2 files, 149 Rust lines",
+      "oracle_size": "677 LOC across 4 source files",
+      "assessment": "single-domain pending prototype with inverted precedence and no renderer/session service integration"
+    },
+    {
+      "target_scope": "rust/crates/client/ui-user-questions/src/units/u123a",
+      "support_owner": "support-ui-panels",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "5 files, 1072 Rust lines",
+      "oracle_size": "3347 LOC across 14 source files",
+      "assessment": "draft/reply flow logic is a substantial start; composer/review rendering, card registry, remote lifecycle, slots, and persistence adapter integration are absent"
+    },
+    {
+      "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+      "support_owner": "vm2-fs-shell-terminal",
+      "support_state": "zero-change placeholder head visible locally",
+      "lane_overlap": "1 file, 1 Rust line",
+      "oracle_size": "1401 LOC across 3 source files",
+      "assessment": "only a re-export of crate::LocalFileSystem; no new lane implementation inside the unit"
+    },
+    {
+      "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+      "support_owner": "vm2-fs-shell-terminal",
+      "support_state": "zero-change placeholder head visible locally",
+      "lane_overlap": "3 files, 526 Rust lines",
+      "oracle_size": "2468 LOC across 21 source files",
+      "assessment": "read/write/edit kernel only with material model-surface omissions"
+    },
+    {
+      "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+      "support_owner": "vm2-fs-shell-terminal",
+      "support_state": "zero-change placeholder head visible locally",
+      "lane_overlap": "2 files, 286 Rust lines",
+      "oracle_size": "872 LOC across 3 source files",
+      "assessment": "foreground-only adapter; job-aware oracle surface absent"
+    },
+    {
+      "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+      "support_owner": "vm2-execution-runtime",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "2 files, 650 Rust lines",
+      "oracle_size": "3386 LOC across 19 source files",
+      "assessment": "hand-written stdio wire/client prototype only; full MCP plugin contract absent"
+    },
+    {
+      "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104a",
+      "support_owner": "vm2-execution-runtime",
+      "support_state": "nonzero support head not visible locally",
+      "lane_overlap": "1 file, 103 Rust lines",
+      "oracle_size": "5171 LOC across 19 source files",
+      "assessment": "executable resolver plus re-export only; process ownership, runner/control protocol, platform job/scope, terminal, inspection, and output machinery absent"
+    }
+  ],
+  "merge_guidance": {
+    "authoritative_rule": "Support lanes own the implementation target_scope directories. The broad lane's presence in those directories is overlap evidence, not ownership evidence.",
+    "immediate_coordination": [
+      "Freeze further devin/lane-ui-conversation-tools edits in the 13 overlapping support-owned scopes until ownership reconciliation is complete.",
+      "Publish or copy the missing support-ui-panels and vm2-execution-runtime heads/objects before selecting any conflict resolution; their content cannot currently be inspected in the shared target checkout.",
+      "Treat rust/migration/vm3-support/ownership/dsh-ownership-report.json as stale for this lane because the lane advanced from 5e217a4815ea9a8d1cf05d19cf63e1f584a4a749 to 911ba90ca7340061a778cba9bb7c537b03b8959f and added two MCP overlap files after the snapshot."
+    ],
+    "for_zero_change_support_lanes": [
+      "vm2-ui-conversation, vm2-ui-chat, and vm2-fs-shell-terminal have visible heads at 11b690809265bc02b50f6e292a51bba4e64243bd with placeholder unit mod.rs files and zero snapshot changed files; there is no support implementation to three-way diff in this checkout.",
+      "The low-risk path is a path-limited transfer of the lane overlap as a starting patch owned and reviewed by the support lane, not a wholesale cherry-pick: lane commits mix these files with retained scopes and crate manifests.",
+      "Locale tables are the lowest-risk transfer because all six validated key sets match exactly; behavior-heavy modules still require oracle fixes before acceptance."
+    ],
+    "for_unpublished_nonzero_support_lanes": [
+      "Do not overwrite support-ui-panels or vm2-execution-runtime content with lane files while their heads are unavailable.",
+      "After refs are published, perform a three-way per-file reconciliation against the migration base; combine disjoint files, but resolve same-file conflicts using TypeScript oracle semantics rather than recency.",
+      "Prioritize the verified high-severity semantic conflicts before mechanical conflict resolution: pending precedence, panel probe aggregation, assembler window semantics, fs/bash/MCP model surfaces."
+    ],
+    "dependency_order_inference": [
+      "Reconcile ui-session and ui-renderer foundations before approval/question/feedback cards because those cards depend on pending interaction and slot semantics.",
+      "Reconcile ui-conversation records/assembler before ui-chat process/transcript because ui-chat imports dsh_client_ui_conversation::units::u117a records/assembler.",
+      "Reconcile subprocess-local before shell/tool-bash and MCP stdio because those execution clients depend on process cancellation/output semantics.",
+      "Reconcile fs-local and fs observation/sandbox seams before tool-fs because the tool composes provider, observation, and mutation policy."
+    ],
+    "acceptance_tests_recommended": [
+      "pending interactions: simultaneous approval/question domains, equal precedence tie, larger-precedence winner, retraction idempotence, release delegation",
+      "session panel: two probes where exactly one fits; overlay closes when any probe gains room",
+      "chat process: duplicate call IDs, nested calls, latest running by time, grapheme-cluster truncation, unsealed partial string arguments, reasoning fallback, context-only group",
+      "conversation: replaceWindow, prepend older history, duplicate/out-of-order seq handling, registry-defined nodes/views/groups, dependency revision replay, incremental failure rebuild",
+      "feedback: reconnect resync queued behind an in-flight mutation and version-conflict reconciliation",
+      "fs/bash/MCP: schema snapshots including sandbox/background fields, presentationMeta/model rendering, apply_patch/read_image, bash timeout promotion, MCP streamable-http/reconnect/toolLoading"
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "lane": "overlap-experimental-a",
+  "status": "complete-with-gaps",
+  "summary": "Compared origin/devin/lane-experimental-a with the experimental-A support carve-out using the copied ownership maps, the target Rust checkout, and the TypeScript oracle. Created a detailed README, a 14-file machine-readable overlap report, and a read-only validation script (python3 -m py_compile passed). Verified that only 14 of 45 reassigned package entries have overlapping lane modifications; 31 reassigned entries (70,543 oracle LOC) are untouched. Even the 14 overlapping files are mostly partial or divergent. Direct comparison with support implementations was impossible because the relevant support branch refs are not visible in this VM; vm1's visible head object is only an ownership-metadata commit. No builds, tests, or git mutations were run.",
+  "artifacts": [
+    "README.md",
+    "overlap-report.json",
+    "validate_overlap.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Highest-risk findings: (1) timeline u053a contains u053b task logic and has ordering, whitespace-note, checkpoint-source, and durable-storage/tool divergences; (2) worktree projection, generated-name shape, fetch validation/flags, enter semantics, and service/reclamation lifecycle are oracle-incompatible or absent; (3) util/time has inverted four-digit-year API semantics, accepts -00:00, lacks real timezone canonicalization, and omits Cron/RRule/recurrence; (4) util/values lacks refresh/invalid and uses Unicode scalar rather than UTF-16 length semantics, plus value() incorrectly returns strings; (5) file-drag's compatible-extension comparison prefixes a dot despite dotless mime_guess extensions; (6) the lane writes 539 lines of webworker implementation into unassigned u052c while canonical support-owned u052b remains a placeholder. Low-risk salvage candidates are forge-bundle, brand, code-language, deque, home-paths, and output-retention, subject to support-owner review and focused tests. Support target_scope owners must be canonical; do not merge the broad lane wholesale."
+}

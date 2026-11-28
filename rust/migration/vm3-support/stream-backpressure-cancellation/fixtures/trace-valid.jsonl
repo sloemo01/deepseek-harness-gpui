@@ -1,0 +1,14 @@
+{"time_ms":0,"event":"open","stream":"a","generation":1}
+{"time_ms":1,"event":"open","stream":"b","generation":1}
+{"time_ms":2,"event":"produce","stream":"a","generation":1,"seq":1}
+{"time_ms":2,"event":"enqueue_write","stream":"a","generation":1,"seq":1,"bytes":100}
+{"time_ms":3,"event":"write_complete","stream":"a","generation":1,"seq":1}
+{"time_ms":4,"event":"produce","stream":"b","generation":1,"seq":1}
+{"time_ms":4,"event":"enqueue_write","stream":"b","generation":1,"seq":1,"bytes":100}
+{"time_ms":5,"event":"cancel_requested","stream":"b","generation":1}
+{"time_ms":6,"event":"cancel_propagated","stream":"b","generation":1}
+{"time_ms":7,"event":"source_cleanup","stream":"b","generation":1}
+{"time_ms":8,"event":"terminal","stream":"b","generation":1,"kind":"cancelled"}
+{"time_ms":9,"event":"write_complete","stream":"b","generation":1,"seq":1}
+{"time_ms":10,"event":"shutdown_started"}
+{"time_ms":20,"event":"shutdown_complete"}

@@ -1,0 +1,458 @@
+{
+  "schemaVersion": 1,
+  "name": "remote-reconnect-resume-contract-fixtures",
+  "sourceOracle": "/Users/devin/repos/deepseek-harness",
+  "verification": "fixtures transcribed from source/tests by inspection; no TypeScript or Rust build executed",
+  "conventions": {
+    "entry": {
+      "seq": "inclusive first durable cursor",
+      "lastSeq": "optional inclusive final cursor; omitted means seq"
+    },
+    "page": {
+      "entries": "oldest-first durable entries in the page",
+      "hasMore": "whether older history exists",
+      "marker": "fixture identity used to distinguish replacement pages"
+    },
+    "frameTypes": ["opened", "entry", "notification"],
+    "publicationTypes": ["replace", "prepend", "append", "notification"],
+    "terminal": {
+      "carrier-lost": "plain Error with code gateway/carrier-lost; retryable only when locally produced",
+      "none": "stream remains open unless hold is false"
+    },
+    "cursorAlgebra": {
+      "emptyCursor": -1,
+      "compare": "numeric subtraction",
+      "follows": "right === left + 1"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "journal-duplicate-complete-entry",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:313-344",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:287-313",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:412-438"
+      ],
+      "purpose": "A replayed live entry whose complete cursor range is already covered is ignored; the next contiguous entry appends.",
+      "initialRequest": { "limit": 2 },
+      "generations": [
+        {
+          "frames": [
+            { "type": "opened", "cursor": 3, "page": { "marker": "tail", "entries": [{ "seq": 2 }, { "seq": 3 }], "hasMore": true } },
+            { "type": "entry", "entry": { "seq": 3 } },
+            { "type": "entry", "entry": { "seq": 4 } }
+          ],
+          "hold": true
+        }
+      ],
+      "pages": [
+        { "marker": "older", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false }
+      ],
+      "operations": [
+        { "op": "prepend", "request": { "before": 2, "limit": 2 } }
+      ],
+      "expected": {
+        "publications": [
+          { "type": "replace", "pageMarker": "tail", "entries": [{ "seq": 2 }, { "seq": 3 }], "hasMore": true },
+          { "type": "append", "entry": { "seq": 4 } },
+          { "type": "prepend", "pageMarker": "older", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false }
+        ],
+        "failure": null,
+        "followRequests": [{ "limit": 2 }],
+        "pageThroughCursors": [4]
+      }
+    },
+    {
+      "id": "journal-partial-overlap-terminal",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:318-323",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:412-438"
+      ],
+      "purpose": "A live entry whose range starts inside the already-applied cursor range but ends after it is a terminal protocol violation.",
+      "initialRequest": {},
+      "generations": [
+        {
+          "frames": [
+            { "type": "opened", "cursor": 2, "page": { "marker": "initial", "entries": [{ "seq": 0, "lastSeq": 2 }], "hasMore": false } },
+            { "type": "entry", "entry": { "seq": 3, "lastSeq": 5 } },
+            { "type": "entry", "entry": { "seq": 5, "lastSeq": 7 } }
+          ],
+          "hold": true
+        }
+      ],
+      "pages": [],
+      "expected": {
+        "publications": [
+          { "type": "replace", "pageMarker": "initial", "entries": [{ "seq": 0, "lastSeq": 2 }], "hasMore": false },
+          { "type": "append", "entry": { "seq": 3, "lastSeq": 5 } }
+        ],
+        "failureContains": "partially overlapping entry"
+      }
+    },
+    {
+      "id": "journal-live-gap-repair-defers-notification",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:324-344",
+        "packages/api/gateway/src/client/journal-stream.ts:346-402",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:227-250",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:523-541"
+      ],
+      "purpose": "A missed durable seq never publishes as an append. The client reads a replacement page through the required cursor; cursorless notifications wait behind the repair.",
+      "initialRequest": {},
+      "generations": [
+        {
+          "frames": [
+            { "type": "opened", "cursor": 1, "page": { "marker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false } },
+            { "type": "entry", "entry": { "seq": 4 } },
+            { "type": "notification", "notification": "after-gap" }
+          ],
+          "hold": true
+        }
+      ],
+      "pages": [
+        { "marker": "repair", "entries": [{ "seq": 0 }, { "seq": 1 }, { "seq": 2 }, { "seq": 3 }, { "seq": 4 }], "hasMore": false }
+      ],
+      "expected": {
+        "publications": [
+          { "type": "replace", "pageMarker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false },
+          { "type": "replace", "pageMarker": "repair", "entries": [{ "seq": 0 }, { "seq": 1 }, { "seq": 2 }, { "seq": 3 }, { "seq": 4 }], "hasMore": false },
+          { "type": "notification", "notification": "after-gap" }
+        ],
+        "failure": null,
+        "pageThroughCursors": [4]
+      }
+    },
+    {
+      "id": "journal-carrier-reconnect-full-snapshot-dedupes-replay",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:269-311",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:440-473",
+        "packages/api/session-controller/src/types.ts:483-490"
+      ],
+      "purpose": "Carrier loss starts a new physical generation whose opening is a complete current snapshot, not an incremental after-cursor subscription. Replay overlap in that generation is ignored.",
+      "initialRequest": { "limit": 5 },
+      "generations": [
+        {
+          "frames": [
+            { "type": "opened", "cursor": 1, "page": { "marker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false } },
+            { "type": "entry", "entry": { "seq": 2 } }
+          ],
+          "terminal": "carrier-lost"
+        },
+        {
+          "frames": [
+            { "type": "opened", "cursor": 4, "page": { "marker": "replacement", "entries": [{ "seq": 0 }, { "seq": 1 }, { "seq": 2 }, { "seq": 3 }, { "seq": 4 }], "hasMore": false } },
+            { "type": "entry", "entry": { "seq": 3 } },
+            { "type": "entry", "entry": { "seq": 4 } }
+          ],
+          "hold": true
+        }
+      ],
+      "pages": [],
+      "expected": {
+        "publications": [
+          { "type": "replace", "pageMarker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false },
+          { "type": "append", "entry": { "seq": 2 } },
+          { "type": "replace", "pageMarker": "replacement", "entries": [{ "seq": 0 }, { "seq": 1 }, { "seq": 2 }, { "seq": 3 }, { "seq": 4 }], "hasMore": false }
+        ],
+        "failure": null,
+        "followRequests": [{ "limit": 5 }, { "limit": 5 }],
+        "pageThroughCursors": []
+      }
+    },
+    {
+      "id": "journal-regressed-resume-terminal",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:277-294",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:1056-1089"
+      ],
+      "purpose": "A replacement generation may move forward or sideways to a current full snapshot, but its opening cursor must not be behind the last applied durable entry.",
+      "initialRequest": {},
+      "generations": [
+        {
+          "frames": [
+            { "type": "opened", "cursor": 1, "page": { "marker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false } },
+            { "type": "entry", "entry": { "seq": 2 } }
+          ],
+          "terminal": "carrier-lost"
+        },
+        {
+          "frames": [
+            { "type": "opened", "cursor": 1, "page": { "marker": "regressed", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false } }
+          ]
+        }
+      ],
+      "pages": [],
+      "expected": {
+        "publications": [
+          { "type": "replace", "pageMarker": "initial", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false },
+          { "type": "append", "entry": { "seq": 2 } }
+        ],
+        "failureContains": "behind the last applied entry"
+      }
+    },
+    {
+      "id": "journal-malformed-opening-and-pages",
+      "kind": "journal",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/journal-stream.ts:559-587",
+        "packages/api/gateway/tests/journal-stream.client.spec.ts:1030-1054"
+      ],
+      "purpose": "Opening/page validation is strict: entries must be contiguous ranges and the page tail must exactly equal the opening cursor.",
+      "cases": [
+        {
+          "id": "entry-before-opening",
+          "frames": [{ "type": "entry", "entry": { "seq": 0 } }],
+          "failureContains": "entry before its opening cursor"
+        },
+        {
+          "id": "discontinuous-page",
+          "frames": [{ "type": "opened", "cursor": 3, "page": { "marker": "bad", "entries": [{ "seq": 0 }, { "seq": 2 }, { "seq": 3 }], "hasMore": false } }],
+          "failureContains": "page contains discontinuous entries"
+        },
+        {
+          "id": "short-page",
+          "frames": [{ "type": "opened", "cursor": 3, "page": { "marker": "short", "entries": [{ "seq": 0 }, { "seq": 1 }], "hasMore": false } }],
+          "failureContains": "page did not end at its requested cursor"
+        },
+        {
+          "id": "long-page",
+          "frames": [{ "type": "opened", "cursor": 1, "page": { "marker": "long", "entries": [{ "seq": 0 }, { "seq": 1 }, { "seq": 2 }], "hasMore": false } }],
+          "failureContains": "page did not end at its requested cursor"
+        }
+      ]
+    },
+    {
+      "id": "remote-stream-carrier-retry-policy",
+      "kind": "remote-stream",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/remote-stream.ts:98-160",
+        "packages/api/gateway/src/client/remote-stream.ts:163-200",
+        "packages/api/gateway/src/client/stream-client.ts:14-50",
+        "packages/api/gateway/tests/control-retry.client.spec.ts:101-162",
+        "packages/api/gateway/tests/control-retry.client.spec.ts:189-243"
+      ],
+      "purpose": "Retry classification and generation supervision are independent of journal semantics.",
+      "cases": [
+        {
+          "id": "one-isolated-retry-while-host-available",
+          "hostAvailable": true,
+          "generationTerminals": ["carrier-lost:first", "carrier-lost:second"],
+          "expected": { "carrierFailures": ["first", "second"], "terminalCode": "gateway/internal", "terminalMessage": "second" }
+        },
+        {
+          "id": "host-remote-error-with-carrier-code-is-terminal",
+          "hostAvailable": true,
+          "generationTerminals": ["remote-error:gateway/carrier-lost"],
+          "expected": { "carrierFailures": [], "terminal": "same-remote-error" }
+        },
+        {
+          "id": "wait-for-host-generation-while-unavailable",
+          "hostAvailableInitially": false,
+          "generationTerminals": ["carrier-lost:offline"],
+          "thenHostAvailable": true,
+          "nextGenerationValues": ["ready"],
+          "expected": { "items": [{ "generation": 2, "value": "ready" }] }
+        }
+      ]
+    },
+    {
+      "id": "snapshot-stream-generation-shape",
+      "kind": "snapshot-stream",
+      "verifiedFrom": [
+        "packages/api/gateway/src/client/snapshot-stream.ts:25-31",
+        "packages/api/gateway/src/client/snapshot-stream.ts:67-93",
+        "packages/api/session-controller/src/client/transport.ts:118-137"
+      ],
+      "purpose": "Each physical generation has exactly one opening snapshot followed by deltas; the prior domain snapshot remains visible while reconnecting.",
+      "validGeneration": [
+        { "type": "baseline", "value": { "projections": {} } },
+        { "type": "projection", "sessionId": "s1", "seq": 4, "changes": [{ "key": "title", "val": "new" }] }
+      ],
+      "invalidGenerations": [
+        {
+          "id": "update-before-snapshot",
+          "frames": [{ "type": "projection", "sessionId": "s1", "seq": 1, "changes": [] }],
+          "failureContains": "update before its opening snapshot"
+        },
+        {
+          "id": "duplicate-snapshot",
+          "frames": [
+            { "type": "baseline", "value": { "projections": {} } },
+            { "type": "baseline", "value": { "projections": {} } }
+          ],
+          "failureContains": "more than one opening snapshot"
+        }
+      ]
+    },
+    {
+      "id": "assistant-revision-gap-rebaselines",
+      "kind": "assistant-follow",
+      "verifiedFrom": [
+        "packages/api/session-controller/src/client/transport.ts:212-254",
+        "packages/api/session-controller/src/client/sessions/assistant-stream.ts:58-102",
+        "packages/api/session-controller/src/client/sessions/assistant-stream.ts:129-197",
+        "packages/api/session-controller/src/client/sessions/session.ts:849-876",
+        "packages/api/session-controller/tests/transport.client.spec.ts:392-441"
+      ],
+      "purpose": "A skipped process-local assistant revision is treated as carrier loss. The reconnect opening carries a compact baseline; no durable cursor advances because assistant frames are cursorless notifications.",
+      "attemptId": "gapped-attempt",
+      "firstGeneration": [
+        { "type": "snapshot", "cursor": 0, "records": [{ "seq": 0 }], "assistantStream": { "revision": 0 } },
+        { "type": "assistant-stream", "frame": { "type": "start", "attemptId": "gapped-attempt", "revision": 1, "startedAfterSeq": -1, "turn": 1, "step": 1 } },
+        { "type": "assistant-stream", "frame": { "type": "chunk", "attemptId": "gapped-attempt", "revision": 3, "index": 0, "time": 1, "chunk": { "type": "text-delta", "index": 0, "text": "lost predecessor" } } }
+      ],
+      "replacementGeneration": [
+        {
+          "type": "snapshot",
+          "cursor": 0,
+          "records": [{ "seq": 0 }],
+          "assistantStream": {
+            "revision": 3,
+            "activeAttempt": {
+              "attemptId": "gapped-attempt",
+              "startedAfterSeq": -1,
+              "turn": 1,
+              "step": 1,
+              "nextIndex": 1,
+              "stream": [{ "type": "text-chunks", "time0": 1, "index": 0, "dt": [], "texts": ["lost predecessor"] }]
+            }
+          }
+        }
+      ],
+      "expected": {
+        "publicationTypes": ["replace", "assistant-stream", "replace"],
+        "carrierFailureContains": "session assistant stream skipped revision 2",
+        "durablePageReads": 0,
+        "finalBaselineRevision": 3,
+        "reconstructedTransientIndexes": [0]
+      }
+    },
+    {
+      "id": "forwarded-events-pending-waterfall-replacement",
+      "kind": "forwarded-events",
+      "verifiedFrom": [
+        "packages/api/gateway/src/index.ts:521-573",
+        "packages/api/gateway/src/index.ts:679-739",
+        "packages/api/gateway/tests/gateway-stream.host.spec.ts:1514-1540",
+        "packages/api/gateway/src/client/remote-events.ts:139-184"
+      ],
+      "purpose": "Volatile emit frames are not journaled, but an unsettled scoped waterfall keeps one stable eventId and is replayed to a replacement owner Client generation. Cancellation aborts listener work and late results are suppressed.",
+      "actors": {
+        "originalClient": "events-original",
+        "replacementClient": "events-replacement",
+        "eventId": "stable-host-minted-id"
+      },
+      "script": [
+        { "step": "host-push-waterfall", "event": "fixture/approval", "eventId": "stable-host-minted-id" },
+        { "step": "original-client-receives", "frame": { "type": "waterfall", "event": "fixture/approval", "eventId": "stable-host-minted-id", "agentId": "agent", "request": { "prompt": "continue?" } } },
+        { "step": "original-socket-closes-before-result" },
+        { "step": "replacement-client-opens", "firstFrame": { "type": "ready", "clientId": "new-client-id", "host": { "home": "/home/host" } } },
+        { "step": "replacement-client-receives-same-event-id", "frame": { "type": "waterfall", "event": "fixture/approval", "eventId": "stable-host-minted-id", "agentId": "agent", "request": { "prompt": "continue?" } } },
+        { "step": "replacement-result", "outcome": { "kind": "result", "value": "allowed" } }
+      ],
+      "expected": {
+        "hostWaterfallOutcome": { "kind": "result", "value": "allowed" },
+        "eventIdReused": true,
+        "deliveryIdPresent": false,
+        "emitJournalPresent": false
+      }
+    },
+    {
+      "id": "mux-cancellation-network-failure-wire-contract",
+      "kind": "mux-wire",
+      "verifiedFrom": [
+        "packages/api/gateway/src/stream-protocol.ts:234-257",
+        "packages/api/gateway/src/stream-server.ts:134-154",
+        "packages/api/gateway/src/stream-server.ts:187-227",
+        "packages/api/gateway/src/stream-server.ts:255-258",
+        "packages/api/gateway/src/stream-server.ts:291-300",
+        "packages/api/gateway/src/stream-server.ts:339-399",
+        "packages/api/gateway/src/client/stream-client.ts:139-185"
+      ],
+      "purpose": "Standalone wire-level cancellation, heartbeat, duplicate-id, stale-frame, and backpressure expectations for the multiplexed carrier.",
+      "wire": {
+        "path": "/api/remote.mux",
+        "clientMessages": {
+          "open": { "type": "open", "streamId": "s1", "endpoint": "session/follow", "payload": { "args": {} } },
+          "item": { "type": "item", "streamId": "s1", "value": { "uplink": true } },
+          "end": { "type": "end", "streamId": "s1" },
+          "cancel": { "type": "cancel", "streamId": "s1" }
+        },
+        "serverMessages": {
+          "item": { "type": "item", "streamId": "s1", "value": { "downlink": true } },
+          "error": { "type": "error", "streamId": "s1", "error": { "code": "gateway/protocol", "message": "failure", "details": {} } },
+          "end": { "type": "end", "streamId": "s1" }
+        }
+      },
+      "cases": [
+        {
+          "id": "caller-abort-after-open",
+          "script": ["client opens s1", "caller aborts before host terminal frame"],
+          "expected": { "clientSends": [{ "type": "cancel", "streamId": "s1" }], "uplinkPumpStoppedBeforeReplacement": true }
+        },
+        {
+          "id": "host-terminal-crosses-client-cancel",
+          "script": ["host sends end for s1", "client cancel for s1 arrives after removal"],
+          "expected": { "hostDropsStaleCancel": true, "socketStaysOpen": true }
+        },
+        {
+          "id": "duplicate-open",
+          "script": ["client opens s1", "client opens s1 again on same socket"],
+          "expected": { "protocolViolation": "duplicate Remote stream id", "socketCloses": true }
+        },
+        {
+          "id": "heartbeat-timeout",
+          "input": { "heartbeatIntervalMs": 2000, "maxMissedHeartbeats": 2, "peerActivity": "none" },
+          "expected": { "hostSendsPingEachInterval": true, "terminatesWhenMissedCountReaches": 2 }
+        },
+        {
+          "id": "downlink-backpressure",
+          "input": { "streamOutboxBytes": 1048576, "queuedUnwrittenBytes": 1048577 },
+          "expected": { "sourceReadsPause": true, "resumeWhen": ["backlog-at-or-below-limit", "socket-close", "stream-cancelled"] }
+        },
+        {
+          "id": "uplink-overflow",
+          "input": { "streamInboxBytes": 262144, "nextBufferedFrameCausesBytes": 262145 },
+          "expected": { "terminalErrorCode": "gateway/uplink-overflow", "logicalStreamFails": true, "socketMayRemainOpen": true }
+        }
+      ]
+    },
+    {
+      "id": "connection-backoff-schedule-defaults",
+      "kind": "backoff",
+      "verifiedFrom": [
+        "packages/client/connection/src/client/connection.ts:139-147",
+        "packages/client/connection/src/client/connection.ts:178-199",
+        "packages/client/connection/src/client/connection.ts:247-267",
+        "packages/client/connection/src/recovery-config.ts:4-31"
+      ],
+      "purpose": "Default connection retry caps and jitter bounds. The actual delay is uniform in [cap/2, cap); success resets attempt to zero; manual reconnect makes the next retry immediate.",
+      "defaults": {
+        "backoffBaseMs": 500,
+        "backoffFactor": 2,
+        "backoffMaxMs": 10000,
+        "generationReadyWarnMs": 3000,
+        "generationReadyTimeoutMs": 15000
+      },
+      "attempts": [
+        { "attempt": 1, "capMs": 500, "delayMsRange": [250, 500] },
+        { "attempt": 2, "capMs": 1000, "delayMsRange": [500, 1000] },
+        { "attempt": 3, "capMs": 2000, "delayMsRange": [1000, 2000] },
+        { "attempt": 4, "capMs": 4000, "delayMsRange": [2000, 4000] },
+        { "attempt": 5, "capMs": 8000, "delayMsRange": [4000, 8000] },
+        { "attempt": 6, "capMs": 10000, "delayMsRange": [5000, 10000] }
+      ],
+      "expected": {
+        "manualReconnectResetsAttempt": true,
+        "offlineSuspendsAutomaticRetries": true,
+        "successfulReadyResetsAttempt": true
+      }
+    }
+  ]
+}

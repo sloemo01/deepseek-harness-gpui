@@ -1,0 +1,43 @@
+{
+  "scope": "read-only comparison of oracle extraction against the current GPUI checkout; not a build or compile validation",
+  "target_paths": [
+    "rust/crates/ui-prelude/src/generated/icons.rs",
+    "rust/crates/ui-prelude/src/theme.rs",
+    "rust/crates/ui-prelude/src/assets.rs"
+  ],
+  "product_icon_comparison": {
+    "oracle_glyphs": 106,
+    "target_rows": 106,
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "brand_font_byte_comparison": [
+    {
+      "weight": 300,
+      "oracle_path": "packages/client/ui-theme/src/styles/montserrat-light.woff2",
+      "oracle_sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "target_copy_sha256": "da25f1327eb1dcc70c193897b5d7e00d31821d9518c0a49e073ff50d97a3f10a",
+      "same_bytes": true
+    },
+    {
+      "weight": 400,
+      "oracle_path": "packages/client/ui-theme/src/styles/montserrat-regular.woff2",
+      "oracle_sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "target_copy_sha256": "0f4a15e29a9535af580a64db967929a8d6b202fad9a467be390619a591d2c4c5",
+      "same_bytes": true
+    },
+    {
+      "weight": 500,
+      "oracle_path": "packages/client/ui-theme/src/styles/montserrat-medium.woff2",
+      "oracle_sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "target_copy_sha256": "8a81ca6f05cb6831d5487e4b287ce5a625a718c39226b736f155900adc394166",
+      "same_bytes": true
+    }
+  ],
+  "target_font_facts_readonly": {
+    "theme_rs_lines_268_292": "TEXT_FAMILY_STACK uses .SystemUIFont, Segoe UI, PingFang SC, Hiragino Sans GB, Microsoft YaHei, Helvetica Neue, Helvetica, Arial; CODE_FAMILY_STACK matches oracle order; BRAND_FAMILY is Montserrat",
+    "theme_rs_lines_306_323": "platform defaults currently choose .SystemUIFont/Segoe UI/Helvetica for text and SF Mono/Consolas/Liberation Mono for code",
+    "theme_rs_lines_326_343": "resolve_installed picks the first installed family from stacks; missing Montserrat falls back to selected text family",
+    "gap_observed": "the shown Typography struct has text/brand/code only; terminal family and terminal font size are not represented there, despite terminal.tsx oracle defaults"
+  }
+}

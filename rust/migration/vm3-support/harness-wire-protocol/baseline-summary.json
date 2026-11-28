@@ -1,0 +1,59 @@
+{
+  "format_version": 1,
+  "generated_at": "2026-11-28T03:15:52.214562+00:00",
+  "matched_core_surfaces": {
+    "connection_rpc_envelope": [
+      "connection_rpc_envelope/client-request",
+      "connection_rpc_envelope/endpoint-path-rules",
+      "connection_rpc_envelope/failure",
+      "connection_rpc_envelope/remote-call-payload",
+      "connection_rpc_envelope/server-response",
+      "connection_rpc_envelope/successful-result-attachments",
+      "connection_rpc_envelope/successful-result-value-optional"
+    ],
+    "error_code_count": 25,
+    "http_routes": [
+      "http_routes//api",
+      "http_routes//api/remote.mux"
+    ],
+    "remote_event_envelopes": [
+      "remote_event_envelopes/frames/cancel",
+      "remote_event_envelopes/frames/emit",
+      "remote_event_envelopes/frames/ready",
+      "remote_event_envelopes/frames/waterfall"
+    ],
+    "remote_stream_envelopes": [
+      "remote_stream_envelopes/client/cancel",
+      "remote_stream_envelopes/client/end",
+      "remote_stream_envelopes/client/item",
+      "remote_stream_envelopes/client/open",
+      "remote_stream_envelopes/event_rejection/shape",
+      "remote_stream_envelopes/event_result/envelope",
+      "remote_stream_envelopes/server/end",
+      "remote_stream_envelopes/server/error",
+      "remote_stream_envelopes/server/item"
+    ]
+  },
+  "missing_in_rust_by_category": {
+    "authentication": 15,
+    "connection_rpc_envelope": 3,
+    "constants": 4,
+    "error_codes": 142,
+    "http_routes": 18,
+    "sdk_json_rpc": 24
+  },
+  "notable_missing_surfaces": {
+    "authentication_count": 15,
+    "domain_error_code_count": 142,
+    "feature_http_route_count": 18,
+    "sdk_json_rpc_count": 24
+  },
+  "summary": {
+    "blocking_gap_count": 206,
+    "different": 0,
+    "match": 51,
+    "missing-in-oracle": 0,
+    "missing-in-rust": 206,
+    "total_compared": 257
+  }
+}

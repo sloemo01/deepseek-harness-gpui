@@ -1,0 +1,369 @@
+{
+  "format_version": 1,
+  "purpose": "Self-contained positive wire fixtures extracted from the TypeScript oracle. Values use dummy non-secret identifiers only.",
+  "fixtures": {
+    "connection-rpc-request": {
+      "valid": true,
+      "surface": "Connection unary RPC HTTP JSON body",
+      "wire": {
+        "type": "client-request",
+        "rpcId": "rpc-fixture-1",
+        "method": "session/get",
+        "payload": {
+          "args": {
+            "sessionId": "session-fixture"
+          }
+        }
+      },
+      "expect": {
+        "required_fields": ["type", "rpcId", "method", "payload"],
+        "method_matches_endpoint": true
+      },
+      "source": "packages/client/connection/src/rpc.ts:79-85; packages/client/connection/src/rpc-schema.ts:34-40"
+    },
+    "connection-rpc-success-response": {
+      "valid": true,
+      "surface": "Connection unary RPC success envelope",
+      "wire": {
+        "type": "server-response",
+        "rpcId": "rpc-fixture-1",
+        "result": {
+          "ok": true,
+          "value": {
+            "answer": 1
+          }
+        }
+      },
+      "expect": {
+        "required_fields": ["type", "rpcId", "result"],
+        "result_required_fields": ["ok"]
+      },
+      "source": "packages/client/connection/src/rpc.ts:87-95; packages/client/connection/src/rpc-schema.ts:42-47"
+    },
+    "connection-rpc-error-response": {
+      "valid": true,
+      "surface": "Connection unary RPC failure envelope",
+      "wire": {
+        "type": "server-response",
+        "rpcId": "rpc-fixture-1",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "gateway/bad-request",
+            "message": "invalid client-request message",
+            "details": {
+              "issues": []
+            }
+          }
+        }
+      },
+      "expect": {
+        "error_required_fields": ["code", "message", "details"]
+      },
+      "source": "packages/client/connection/src/rpc.ts:18-28; packages/client/connection/src/rpc-schema.ts:9-14"
+    },
+    "connection-rpc-attachment-metadata": {
+      "valid": true,
+      "surface": "Connection unary RPC multipart metadata part",
+      "wire": {
+        "type": "server-response",
+        "rpcId": "rpc-fixture-2",
+        "result": {
+          "ok": true,
+          "value": {
+            "image": null
+          }
+        },
+        "attachments": [
+          {
+            "path": ["image"],
+            "codec": "bytes",
+            "part": "bytes-0"
+          }
+        ]
+      },
+      "expect": {
+        "multipart_form_data": true,
+        "binary_part_name": "bytes-0",
+        "metadata_part_name": "metadata"
+      },
+      "source": "packages/client/connection/src/rpc-host.ts:309-325"
+    },
+    "remote-call-payload": {
+      "valid": true,
+      "surface": "Typert Remote unary endpoint payload after Connection envelope decoding",
+      "wire": {
+        "args": {
+          "sessionId": "session-fixture"
+        }
+      },
+      "expect": {
+        "exact_fields": ["args"],
+        "args_is_plain_object": true,
+        "endpoint_shape": "<namespace>/<method>"
+      },
+      "source": "packages/api/gateway/src/index.ts:1238-1260"
+    },
+    "remote-stream-open": {
+      "valid": true,
+      "surface": "WebSocket mux client frame",
+      "wire": {
+        "type": "open",
+        "streamId": "stream-fixture-1",
+        "endpoint": "session/follow",
+        "payload": {
+          "args": {}
+        }
+      },
+      "expect": {
+        "exact_fields": ["type", "streamId", "endpoint", "payload"]
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:234-245; packages/api/gateway/src/stream-protocol.ts:264-285"
+    },
+    "remote-stream-client-item-without-value": {
+      "valid": true,
+      "surface": "WebSocket mux client frame",
+      "wire": {
+        "type": "item",
+        "streamId": "stream-fixture-1"
+      },
+      "expect": {
+        "required_fields": ["type", "streamId"],
+        "optional_fields": ["value"],
+        "absent_value_distinct_from_null": true
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:242; packages/api/gateway/src/stream-protocol.ts:271-275"
+    },
+    "remote-stream-client-end": {
+      "valid": true,
+      "surface": "WebSocket mux client frame",
+      "wire": {
+        "type": "end",
+        "streamId": "stream-fixture-1"
+      },
+      "expect": {
+        "exact_fields": ["type", "streamId"]
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:243; packages/api/gateway/src/stream-protocol.ts:266-270"
+    },
+    "remote-stream-client-cancel": {
+      "valid": true,
+      "surface": "WebSocket mux client frame",
+      "wire": {
+        "type": "cancel",
+        "streamId": "stream-fixture-1"
+      },
+      "expect": {
+        "exact_fields": ["type", "streamId"]
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:244; packages/api/gateway/src/stream-protocol.ts:266-270"
+    },
+    "remote-stream-server-error": {
+      "valid": true,
+      "surface": "WebSocket mux Host frame",
+      "wire": {
+        "type": "error",
+        "streamId": "stream-fixture-1",
+        "error": {
+          "code": "gateway/protocol",
+          "message": "api gateway: fixture failure",
+          "details": {
+            "endpoint": "session/follow"
+          }
+        }
+      },
+      "expect": {
+        "exact_fields": ["type", "streamId", "error"],
+        "error_exact_fields": ["code", "message", "details"]
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:246-257; packages/api/gateway/src/stream-protocol.ts:293-314"
+    },
+    "remote-event-ready": {
+      "valid": true,
+      "surface": "forwarded Remote event stream opening item",
+      "wire": {
+        "type": "ready",
+        "clientId": "client-fixture-1",
+        "host": {
+          "home": "/home/fixture"
+        }
+      },
+      "expect": {
+        "exact_fields": ["type", "clientId", "host"],
+        "host_exact_fields": ["home"]
+      },
+      "source": "packages/api/gateway/src/client/remote-events.ts:264-279"
+    },
+    "remote-event-emit": {
+      "valid": true,
+      "surface": "forwarded Remote event downlink frame",
+      "wire": {
+        "type": "emit",
+        "event": "fixture/event",
+        "args": []
+      },
+      "expect": {
+        "exact_fields": ["type", "event", "args"]
+      },
+      "source": "packages/api/gateway/src/client/remote-events.ts:289-295"
+    },
+    "remote-event-waterfall": {
+      "valid": true,
+      "surface": "forwarded Remote event downlink frame",
+      "wire": {
+        "type": "waterfall",
+        "event": "fixture/waterfall",
+        "eventId": "event-fixture-1",
+        "agentId": "agent-fixture-1",
+        "request": {
+          "question": "fixture"
+        }
+      },
+      "expect": {
+        "exact_fields": ["type", "event", "eventId", "agentId", "request"],
+        "request_excludes": ["agent", "signal"]
+      },
+      "source": "packages/api/gateway/src/client/remote-events.ts:296-312"
+    },
+    "remote-event-cancel": {
+      "valid": true,
+      "surface": "forwarded Remote event downlink frame",
+      "wire": {
+        "type": "cancel",
+        "eventId": "event-fixture-1"
+      },
+      "expect": {
+        "exact_fields": ["type", "eventId"]
+      },
+      "source": "packages/api/gateway/src/client/remote-events.ts:284-288"
+    },
+    "remote-event-result-rejected": {
+      "valid": true,
+      "surface": "forwarded Remote event result RPC payload inside args",
+      "wire": {
+        "clientId": "client-fixture-1",
+        "eventId": "event-fixture-1",
+        "outcome": {
+          "kind": "rejected",
+          "error": {
+            "name": "Error",
+            "message": "fixture rejection",
+            "code": "FIXTURE_CODE",
+            "details": {
+              "fixture": true
+            }
+          }
+        }
+      },
+      "expect": {
+        "exact_fields": ["clientId", "eventId", "outcome"],
+        "outcome_kinds": ["next", "result", "rejected"],
+        "rejection_required_fields": ["name", "message"],
+        "rejection_optional_fields": ["code", "details"]
+      },
+      "source": "packages/api/gateway/src/stream-protocol.ts:88-138; packages/api/gateway/src/stream-protocol.ts:349-365"
+    },
+    "sdk-jsonrpc-request": {
+      "valid": true,
+      "surface": "SDK newline-delimited JSON-RPC request frame",
+      "wire": {
+        "jsonrpc": "2.0",
+        "id": "req_fixture",
+        "method": "session/query",
+        "params": {
+          "sessionId": "session-fixture",
+          "contentBlocks": []
+        }
+      },
+      "expect": {
+        "line_terminated": true,
+        "terminator": "\\n"
+      },
+      "source": "packages/sdk/protocol/src/transport.ts:126-165; packages/sdk/protocol/src/types.ts:215-225"
+    },
+    "sdk-jsonrpc-error": {
+      "valid": true,
+      "surface": "SDK newline-delimited JSON-RPC error frame",
+      "wire": {
+        "jsonrpc": "2.0",
+        "id": "req_fixture",
+        "error": {
+          "code": -32601,
+          "message": "method not found: fixture/missing"
+        }
+      },
+      "expect": {
+        "method_not_found_code": -32601,
+        "handler_failure_code": -32603
+      },
+      "source": "packages/sdk/protocol/src/transport.ts:232-264"
+    },
+    "browser-auth-cookie-v1-payload": {
+      "valid": true,
+      "surface": "browser authentication cookie JSON payload before base64url/HMAC encoding",
+      "wire": {
+        "version": 1,
+        "authority": "localhost:3000",
+        "issuedAt": 1700000000000,
+        "expiresAt": 1702592000000
+      },
+      "expect": {
+        "exact_fields": ["version", "authority", "issuedAt", "expiresAt"],
+        "cookie_name_prefix": "dsh-auth-",
+        "value_format": "v1.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "base64url-json-payload"
+      },
+      "source": "packages/host/authentication-token/src/browser-auth.ts:41-53; packages/host/authentication-token/src/browser-auth.ts:201-234"
+    },
+    "api-auth-cookie-v2-payload": {
+      "valid": true,
+      "surface": "API operator authentication cookie JSON payload before base64url/HMAC encoding",
+      "wire": {
+        "version": 2,
+        "authority": "localhost:3000",
+        "id": "peer-fixture-1",
+        "issuedAt": 1700000000000,
+        "expiresAt": 1702592000000
+      },
+      "expect": {
+        "exact_fields": ["version", "authority", "id", "issuedAt", "expiresAt"],
+        "connect_path": "/connect",
+        "interactions_values": ["answer", "none"]
+      },
+      "source": "packages/host/authentication-token/src/browser-auth.ts:48-53; packages/host/authentication-token/src/browser-auth.ts:375-409"
+    },
+    "remote-auth-cookie-payload": {
+      "valid": true,
+      "surface": "Remote browser authentication cookie JSON payload before base64url/HMAC encoding",
+      "wire": {
+        "version": 1,
+        "authority": "http://localhost:3000",
+        "issuedAt": 1700000000000,
+        "expiresAt": 1702592000000
+      },
+      "expect": {
+        "exact_fields": ["version", "authority", "issuedAt", "expiresAt"],
+        "cookie_name_prefix": "dsh-remote-",
+        "value_format": "v1.<base64url-json-payload>.<base64url-hmac-sha256>",
+        "hmac_input": "v1.<base64url-json-payload>"
+      },
+      "source": "packages/client/remote-connection/src/remote-auth.ts:29-34; packages/client/remote-connection/src/remote-auth.ts:160-199"
+    },
+    "pairing-ticket-input": {
+      "valid": true,
+      "surface": "anonymous pairing POST JSON body",
+      "wire": {
+        "id": "3f6b1d3c-158f-4f8d-b60a-63f41a5c5d17",
+        "secret": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
+      },
+      "expect": {
+        "exact_fields": ["id", "secret"],
+        "id_format": "uuid",
+        "secret_pattern": "^[A-Za-z0-9_-]{43}$",
+        "operations": ["request", "status", "cancel"],
+        "max_body_bytes": 1024
+      },
+      "source": "packages/client/remote-connection/src/pairing-routes.ts:12-15; packages/client/remote-connection/src/pairing-routes.ts:26-48"
+    }
+  }
+}

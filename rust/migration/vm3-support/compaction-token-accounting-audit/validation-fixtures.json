@@ -1,0 +1,411 @@
+{
+  "schema": "dsh-vm3-compaction-token-accounting-fixtures/v1",
+  "lane": "compaction-token-accounting-audit",
+  "status": "oracle-derived expected behavior; not executable against the inspected placeholder target yet",
+  "oracle_constants": {
+    "chars_per_token": 4,
+    "block_overhead": 4,
+    "role_overhead": 4,
+    "prune_marker": "\n\n[... tool result middle pruned ...]\n\n",
+    "prune_marker_code_points": 39,
+    "prune_defaults": {
+      "thresholdChars": 8192,
+      "headChars": 4096,
+      "tailChars": 1024
+    },
+    "compaction_defaults": {
+      "thresholdRatio": 0.8,
+      "retainRatio": 0.16,
+      "headroomTokens": 65536,
+      "compactionRetries": 1,
+      "maxOverflowRetries": 1,
+      "auto": true
+    },
+    "citations": [
+      "packages/llm/token-meter/src/estimate.ts:12-19",
+      "packages/compaction/compaction-tool-result-pruner/src/config.ts:6-14",
+      "packages/compaction/compaction-basic/src/config.ts:19-24,75-109"
+    ]
+  },
+  "fixtures": [
+    {
+      "id": "F01",
+      "category": "fixed-token-estimator",
+      "title": "Plain text user message uses UTF-16 density plus block and role overhead",
+      "input": {
+        "message": {
+          "role": "user",
+          "content": [{ "type": "text", "text": "abcd" }]
+        }
+      },
+      "derivation": "ceil(4 UTF-16 units / 4) + 4 block overhead + 4 role overhead",
+      "expected": {
+        "estimateMessage": 9
+      },
+      "oracle_citations": ["packages/llm/token-meter/src/estimate.ts:42-63,84-93"],
+      "consumer_citations": ["packages/llm/token-meter/tests/context-breakdown-projection.spec.ts:231"]
+    },
+    {
+      "id": "F02",
+      "category": "fixed-token-estimator",
+      "title": "Tool-call block prices name and arguments separately",
+      "input": {
+        "message": {
+          "role": "assistant",
+          "content": [{ "type": "tool-call", "id": "call-1", "name": "sh", "arguments": "{}" }]
+        }
+      },
+      "derivation": "ceil(2 / 4) + ceil(2 / 4) + 4 block overhead + 4 role overhead",
+      "expected": {
+        "estimateMessage": 10
+      },
+      "oracle_citations": ["packages/llm/token-meter/src/estimate.ts:50-54,90-93"]
+    },
+    {
+      "id": "F03",
+      "category": "fixed-token-estimator",
+      "title": "System message joins trimmed text with two separator characters and no per-block overhead",
+      "input": {
+        "message": {
+          "role": "system",
+          "content": [
+            { "type": "text", "text": "ab" },
+            { "type": "text", "text": "cdef" }
+          ]
+        }
+      },
+      "derivation": "trimmed character length 2 + separator length 2 + trimmed character length 4 = 8; ceil(8 / 4) + 4 role overhead",
+      "expected": {
+        "estimateMessage": 6
+      },
+      "oracle_citations": ["packages/llm/token-meter/src/estimate.ts:65-82,90-93"]
+    },
+    {
+      "id": "F04",
+      "category": "unicode-semantics",
+      "title": "Astral text has different UTF-8, UTF-16, and code-point counts",
+      "input": {
+        "text": "😀",
+        "rust_must_not_use": "str.len() for estimator density",
+        "rust_estimator_count": "encode_utf16().count() equivalent",
+        "rust_pruner_count": "chars().count() equivalent for valid Unicode scalar strings"
+      },
+      "expected": {
+        "utf8_bytes": 4,
+        "utf16_code_units": 2,
+        "unicode_code_points": 1,
+        "estimateMessage_for_single_text_user_message": 9,
+        "tool_pruner_measureContent_for_single_text_block": 1
+      },
+      "oracle_citations": [
+        "packages/llm/token-meter/src/estimate.ts:46-49",
+        "packages/compaction/compaction-tool-result-pruner/src/config.ts:22-29",
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:63-80"
+      ]
+    },
+    {
+      "id": "F05",
+      "category": "shadow-price-fold",
+      "title": "Adjacent compaction summary and replacement update the bounded surface total exactly",
+      "input": {
+        "events": [
+          { "seq": 0, "type": "user/message", "surfaceOp": "append", "data": { "role": "user", "content": [{ "type": "text", "text": "abcd" }] } },
+          { "seq": 1, "type": "assistant/message", "surfaceOp": "append", "data": { "turn": 1, "step": 1, "message": { "role": "assistant", "content": [{ "type": "text", "text": "abcdefgh" }] } } },
+          { "seq": 2, "type": "compaction/summary", "data": { "compactionId": "fixture", "summary": [{ "type": "text", "text": "sum" }], "shadowedRange": { "start": 0, "end": 1 }, "shadowedSeqs": [0, 1], "shadowedTokenCount": 19, "provider": "mock", "model": "mock" } },
+          { "seq": 3, "type": "user/message", "surfaceOp": { "op": "replace", "startSeq": 0, "endSeq": 1 }, "sourceEventSeqs": [0, 1], "data": { "role": "user", "content": [{ "type": "text", "text": "sum" }] } }
+        ]
+      },
+      "derivation": "seq0 tokens 9, seq1 tokens 10, replacement tokens 9; replacement delta = 9 - shadowed 19 = -10",
+      "expected": {
+        "surface_nodes": [3],
+        "surface_tokens_after_fold": 9,
+        "replacement_delta_tokens": -10,
+        "fold_error": null
+      },
+      "oracle_citations": [
+        "packages/llm/token-meter/src/surface-projection.ts:64-95",
+        "packages/compaction/compaction/src/types.ts:74-89"
+      ]
+    },
+    {
+      "id": "F06",
+      "category": "shadow-price-fold",
+      "title": "A mismatched armed shadow price fails loud",
+      "input": {
+        "armed_claim": { "start": 0, "end": 1, "tokens": 19 },
+        "replacement_surfaceOp": { "op": "replace", "startSeq": 0, "endSeq": 0 }
+      },
+      "expected": {
+        "fold_error_contains": "has no adjacent shadow price"
+      },
+      "oracle_citations": ["packages/llm/token-meter/src/surface-projection.ts:89-94"]
+    },
+    {
+      "id": "F07",
+      "category": "shadow-price-fold",
+      "title": "An unclaimed historical replacement folds with zero delta rather than failing",
+      "input": {
+        "armed_claim": null,
+        "replacement_tokens": 9,
+        "surfaceOp": { "op": "replace", "startSeq": 0, "endSeq": 1 }
+      },
+      "expected": {
+        "delta_tokens": 0,
+        "fold_error": null,
+        "semantic_note": "bounded state cannot reconstruct the shadowed range; replay preserves possible drift"
+      },
+      "oracle_citations": ["packages/llm/token-meter/src/surface-projection.ts:84-88"]
+    },
+    {
+      "id": "F08",
+      "category": "positional-span",
+      "title": "shadowedRange is positional and may be numerically inverted",
+      "input": {
+        "surface_nodes_before_second_compaction": [4, 2],
+        "selected_range": { "start": 4, "end": 2 },
+        "shadowedSeqs": [4, 2]
+      },
+      "expected": {
+        "valid positional span": true,
+        "numeric_interval_interpretation": "invalid because start 4 is greater than end 2",
+        "authoritative_order": [4, 2]
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction/src/types.ts:108-119",
+        "packages/compaction/compaction/src/index.ts:168-179",
+        "packages/session/session-format-v3-to-v4/src/relationships.ts:255-264"
+      ]
+    },
+    {
+      "id": "F09",
+      "category": "tool-result-pruning",
+      "title": "Default pruning of a 9000-code-point ASCII tool result",
+      "input": {
+        "config": { "thresholdChars": 8192, "headChars": 4096, "tailChars": 1024 },
+        "text_generator": { "repeat": "x", "code_points": 9000 }
+      },
+      "derivation": "replacement is 4096 x + 39 marker code points + 1024 x = 5159 code points; original fixed message tokens ceil(9000/4)+4+4=2258; replacement fixed message tokens ceil(5159/4)+4+4=1298",
+      "expected": {
+        "measureContent_before": 9000,
+        "measureContent_after": 5159,
+        "charsRemoved": 3841,
+        "replacement_text_shape": "4096 x, exact marker, 1024 x",
+        "estimateMessage_before": 2258,
+        "estimateMessage_after": 1298,
+        "surface_delta_tokens": -960,
+        "compaction_prune_shadowedTokenCount": 2258,
+        "replacement_event_type": "tool/result",
+        "replacement_surfaceOp": "single-node replace",
+        "only_message_content_changes": true
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:76-122,124-181",
+        "packages/compaction/compaction-tool-result-pruner/src/config.ts:6-14",
+        "packages/core/session/src/surface.ts:463-491"
+      ]
+    },
+    {
+      "id": "F10",
+      "category": "tool-result-pruning",
+      "title": "Unicode-boundary pruning can be character-smaller without reducing rounded fixed tokens",
+      "input": {
+        "config": { "thresholdChars": 41, "headChars": 1, "tailChars": 1 },
+        "text": "😀xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy",
+        "text_shape": "emoji + 40 x + y"
+      },
+      "derivation": "code points before 42, after 1+39+1=41; UTF-16 units before 43, after 42; both fixed message estimates are ceil(units/4)+4+4=19",
+      "expected": {
+        "measureContent_before": 42,
+        "measureContent_after": 41,
+        "utf16_units_before": 43,
+        "utf16_units_after": 42,
+        "estimateMessage_before": 19,
+        "estimateMessage_after": 19,
+        "replacement_text_prefix_is_emoji": true,
+        "surrogate_pair_split": false,
+        "token_progress_guaranteed": false
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction-tool-result-pruner/src/index.ts:76-122",
+        "packages/llm/token-meter/src/estimate.ts:42-63",
+        "packages/compaction/compaction-basic/src/index.ts:362-388"
+      ]
+    },
+    {
+      "id": "F11",
+      "category": "image-offload",
+      "title": "Image offload projection marks exact occurrence without replacing the node",
+      "input": {
+        "target_event_type": "user/message",
+        "image_block": {
+          "type": "image",
+          "attachment": {
+            "attachmentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "one.png",
+            "mediaType": "image/png",
+            "bytes": 1,
+            "width": 1,
+            "height": 1
+          }
+        },
+        "image_offload_event": { "targets": [{ "seq": 1, "imageIndexes": [0] }] }
+      },
+      "expected": {
+        "surface_node_identity_unchanged": true,
+        "replaceGeneration_delta": 0,
+        "contentGeneration_delta": 1,
+        "projected_block_has_offloaded_true": true,
+        "durable_event_block_has_no_offloaded": true,
+        "missing_or_repeat_index_error": true
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction-image-offload/src/projection.ts:16-74",
+        "packages/compaction/compaction-image-offload/src/project-message.ts:13-36",
+        "packages/core/session/src/surface.ts:577-600",
+        "packages/compaction/compaction-image-offload/tests/image-offload.spec.ts:149-155"
+      ]
+    },
+    {
+      "id": "F12",
+      "category": "image-route-pricing",
+      "title": "Offloaded image prices as zero visual tokens plus exact placeholder text",
+      "input": {
+        "image_block": {
+          "type": "image",
+          "offloaded": true,
+          "attachment": {
+            "attachmentId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "name": "one.png",
+            "mediaType": "image/png",
+            "bytes": 1,
+            "width": 1,
+            "height": 1
+          }
+        },
+        "access": null
+      },
+      "derivation": "placeholder length is 217 ASCII characters; ceil(217/4)+4=59 text tokens; visualTokens is 0 for an offloaded image-capable DeepSeek occurrence",
+      "expected": {
+        "placeholder_text": "[image omitted to fit request image limits; \"one.png\" (sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa). No local normalized image path is available; ask the user to attach it again if needed.]",
+        "visualTokens": 0,
+        "placeholder_text_tokens_including_block_overhead": 59,
+        "image_structural_heuristic_without_role": 52,
+        "single_image_user_node_heuristic_tokens": 56,
+        "single_image_user_node_route_tokens_with_offload": 63
+      },
+      "oracle_citations": [
+        "packages/llm/llm/src/content.ts:52-56,105-120",
+        "packages/llm/llm-deepseek/src/request-pricing.ts:90-110",
+        "packages/llm/token-meter/src/route-pricing.ts:32-76",
+        "packages/llm/token-meter/src/estimate.ts:29-35"
+      ]
+    },
+    {
+      "id": "F13",
+      "category": "context-overflow-recovery",
+      "title": "Overflow recovery prunes first, compacts a zero-retention balanced range, and retries only after surface progress",
+      "input": {
+        "failure_code": "CONTEXT_WINDOW_EXCEEDED",
+        "surface_replaceGeneration_before": 0,
+        "surface_replaceGeneration_after_recovery": 1,
+        "toolResultPruner_mounted": true
+      },
+      "expected_event_order": [
+        "optional compaction/prune plus tool/result replacement pairs",
+        "compaction/start",
+        "compaction/summary",
+        "user/message compact-checkpoint replacement",
+        "compaction/end",
+        "retried model request"
+      ],
+      "expected": {
+        "retainTokens_for_forced_range": 0,
+        "retry_action": "retry only when replaceGeneration advanced and signal is not aborted",
+        "max_overflow_retries_default": 1,
+        "successful_assistant_message_resets_overflow_retry_sequence": true
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction-basic/src/index.ts:220-272,310-331",
+        "packages/compaction/compaction-basic/src/config.ts:105-108"
+      ]
+    },
+    {
+      "id": "F14",
+      "category": "compaction-transaction",
+      "title": "Successful compaction event ordering and shrink guard",
+      "input": {
+        "summary_succeeds": true,
+        "framed_summary_tokens": 9,
+        "shadowedRouteTokenCount": 19
+      },
+      "expected_event_order": [
+        "compaction/start",
+        "compaction/summary",
+        "user/message compact-checkpoint replacement",
+        "compaction/end"
+      ],
+      "expected": {
+        "summary_and_replace_synchronously_adjacent": true,
+        "user_message_source_kind": "compact-checkpoint",
+        "sourceEventSeqs_include_start_summary_and_every_shadowed_node": true,
+        "shrink_guard_passes": true,
+        "if_framed_summary_tokens_gte_shadowed_route_tokens_then_error_before_replacement": true,
+        "failure_after_start_writes_compaction_end_with_error": true
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction-basic/src/region.ts:205-252,416-428,476-535",
+        "packages/compaction/compaction/src/checkpoint.ts:18-50",
+        "packages/compaction/compaction/src/types.ts:24-89"
+      ]
+    },
+    {
+      "id": "F15",
+      "category": "model-visible-logged-parity",
+      "title": "Every model request is reconstructed from the committed surface",
+      "input": {
+        "admitted_user_text": "continue",
+        "compaction_replacement_committed_before_attempt": true
+      },
+      "expected": {
+        "request_messages_exactly_equal_session_deriveMessages_after_admission": true,
+        "no_request_header_system_field": true,
+        "messages_are_deep_frozen_before_stream": true,
+        "request_includes_toolHistory": true,
+        "sessionId_matches_session": true,
+        "compaction_before_retry_causes_systemUpdates_rebuild_before_request": true,
+        "request_context_records_provider_model_and_optional_contextWindow_systemPromptUpdate": true
+      },
+      "oracle_citations": [
+        "packages/core/agent-loop/src/agent.ts:431-470,645-733",
+        "packages/core/session/src/surface.ts:108-152,200-211",
+        "packages/core/agent-loop/src/runtime-context.ts:69-92"
+        ,
+        "rust/crates/core/agent-loop/src/driver.rs:180-227"
+      ]
+    },
+    {
+      "id": "F16",
+      "category": "tool-pairing",
+      "title": "Compaction cuts cannot split assistant tool calls from their results",
+      "input": {
+        "surface_shape": [
+          "user/message",
+          "assistant/message with one tool-call",
+          "tool/result"
+        ]
+      },
+      "expected": {
+        "balanced_before_assistant_tool_call": true,
+        "balanced_after_assistant_tool_call": false,
+        "balanced_before_tool_result": false,
+        "balanced_after_tool_result": true,
+        "compaction_range_including_call_without_result_rejected": true,
+        "compaction_range_starting_with_result_without_call_rejected": true
+      },
+      "oracle_citations": [
+        "packages/compaction/compaction/src/tool-pairing.ts:28-38,104-126",
+        "packages/compaction/compaction-basic/src/region.ts:355-361"
+      ]
+    }
+  ]
+}

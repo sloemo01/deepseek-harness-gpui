@@ -1,0 +1,1850 @@
+{
+  "oracle_root": "/Users/devin/repos/deepseek-harness/packages/client",
+  "file_count": 233,
+  "motion_rule_count": 266,
+  "keyframe_count": 59,
+  "interaction_rule_count": 573,
+  "keyframes": [
+    {
+      "package": "ui-agent-preset",
+      "file": "ui-agent-preset/src/client/AgentPresetSeat.module.css",
+      "line": 73,
+      "name": "seat-icon-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 74,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 75
+            },
+            {
+              "property": "transform",
+              "value": "scale(0.5)",
+              "line": 76
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 79,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 80
+            },
+            {
+              "property": "transform",
+              "value": "scale(1)",
+              "line": 81
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-agent-preset",
+      "file": "ui-agent-preset/src/client/AgentPresetSeat.module.css",
+      "line": 99,
+      "name": "seat-char-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 100,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 101
+            },
+            {
+              "property": "transform",
+              "value": "translateY(4px)",
+              "line": 102
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 105,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 106
+            },
+            {
+              "property": "transform",
+              "value": "none",
+              "line": 107
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-attachment",
+      "file": "ui-attachment/src/DropOverlay.module.css",
+      "line": 16,
+      "name": "fade-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 17,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 17
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 18,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 18
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-attachment",
+      "file": "ui-attachment/src/FileCard.module.css",
+      "line": 39,
+      "name": "file-card-spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 40,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 40
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-attachment",
+      "file": "ui-attachment/src/FileCard.module.css",
+      "line": 166,
+      "name": "file-card-progress",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 167,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(-70%)",
+              "line": 167
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 168,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(220%)",
+              "line": 168
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-attachment",
+      "file": "ui-attachment/src/MessageImage.module.css",
+      "line": 93,
+      "name": "spinner-rotate",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 94,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 94
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-attachment",
+      "file": "ui-attachment/src/client/ComposerAttachments.module.css",
+      "line": 79,
+      "name": "image-upload-progress",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 80,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(-70%)",
+              "line": 80
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 81,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(220%)",
+              "line": 81
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-chat",
+      "file": "ui-chat/src/client/chat/ChatView.module.css",
+      "line": 189,
+      "name": "running-enters-slot",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 190,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 191
+            },
+            {
+              "property": "translate",
+              "value": "0 calc(-44px - var(--dsh-content-font-delta, 0px))",
+              "line": 192
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 194,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 195
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-chat",
+      "file": "ui-chat/src/client/chat/TurnNavigator.module.css",
+      "line": 197,
+      "name": "dsh-turn-preview-enter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 198,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 198
+            },
+            {
+              "property": "transform",
+              "value": "translateX(-4px)",
+              "line": 198
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 199,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 199
+            },
+            {
+              "property": "transform",
+              "value": "translateX(0)",
+              "line": 199
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-chat",
+      "file": "ui-chat/src/client/chat/TurnNavigator.module.css",
+      "line": 202,
+      "name": "dsh-turn-mark-busy",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "line": 203,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 204
+            }
+          ]
+        },
+        {
+          "selector": "50%",
+          "line": 205,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.35",
+              "line": 205
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-conversation",
+      "file": "ui-conversation/src/client/skeleton/HeroShell.module.css",
+      "line": 101,
+      "name": "hero-fish-swim",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 100%",
+          "line": 102,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "none",
+              "line": 104
+            }
+          ]
+        },
+        {
+          "selector": "35%",
+          "line": 107,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(-4deg) translate(-0.4px, -0.9px)",
+              "line": 108
+            }
+          ]
+        },
+        {
+          "selector": "70%",
+          "line": 111,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(1.6deg) translate(0.3px, 0.2px)",
+              "line": 112
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-conversation",
+      "file": "ui-conversation/src/client/skeleton/InputBar.module.css",
+      "line": 177,
+      "name": "input-pending",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 178,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.35",
+              "line": 178
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 179,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 179
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-conversation",
+      "file": "ui-conversation/src/client/skeleton/InputBar.module.css",
+      "line": 443,
+      "name": "input-sending",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 444,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 444
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-dockkit",
+      "file": "ui-dockkit/src/components/dockkit.module.css",
+      "line": 710,
+      "name": "dockHintIn",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 711,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 712
+            },
+            {
+              "property": "transform",
+              "value": "scale(0.98)",
+              "line": 713
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 716,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 717
+            },
+            {
+              "property": "transform",
+              "value": "none",
+              "line": 718
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-dockkit",
+      "file": "ui-dockkit/src/components/dockkit.module.css",
+      "line": 724,
+      "name": "dockScrimIn",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 725,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 726
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 729,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 730
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-input-trigger",
+      "file": "ui-input-trigger/src/client/MenuView.module.css",
+      "line": 222,
+      "name": "dsh-menu-skeleton",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 223,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 223
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 224,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.6",
+              "line": 224
+            }
+          ]
+        },
+        {
+          "selector": "80%, 100%",
+          "line": 225,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 225
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-plugin-manager",
+      "file": "ui-plugin-manager/src/client/PluginManagerPage.module.css",
+      "line": 351,
+      "name": "dsh-plugin-highlight",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 55%",
+          "line": 352,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-business-primary) 40%, transparent)",
+              "line": 354
+            }
+          ]
+        },
+        {
+          "selector": "100%",
+          "line": 357,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "0 0 0 0 transparent",
+              "line": 358
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-plugin-manager",
+      "file": "ui-plugin-manager/src/client/PluginManagerPage.module.css",
+      "line": 544,
+      "name": "dsh-plugin-skeleton",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 545,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 545
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 546,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.6",
+              "line": 546
+            }
+          ]
+        },
+        {
+          "selector": "80%, 100%",
+          "line": 547,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 547
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-plugin-market",
+      "file": "ui-plugin-market/src/client/DiscoverSection.module.css",
+      "line": 446,
+      "name": "dsh-market-skeleton",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 447,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 447
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 448,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.6",
+              "line": 448
+            }
+          ]
+        },
+        {
+          "selector": "80%, 100%",
+          "line": 449,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 449
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/ConnectionIndicator.module.css",
+      "line": 29,
+      "name": "indicator-enter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 30,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 31
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/ConnectionIndicator.module.css",
+      "line": 100,
+      "name": "reveal-second-dot",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 33.32%",
+          "line": 101,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 101
+            }
+          ]
+        },
+        {
+          "selector": "33.33%, 100%",
+          "line": 102,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 102
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/ConnectionIndicator.module.css",
+      "line": 105,
+      "name": "reveal-third-dot",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 66.65%",
+          "line": 106,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 106
+            }
+          ]
+        },
+        {
+          "selector": "66.66%, 100%",
+          "line": 107,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 107
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/DetailDocument.module.css",
+      "line": 59,
+      "name": "dsh-plugin-detail-skeleton",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 60,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 60
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 61,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.6",
+              "line": 61
+            }
+          ]
+        },
+        {
+          "selector": "80%, 100%",
+          "line": 62,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 62
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Marquee.module.css",
+      "line": 22,
+      "name": "dsh-marquee-arrive",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 23,
+          "declarations": [
+            {
+              "property": "mask-image",
+              "value": "linear-gradient(to right, transparent, #000 12px)",
+              "line": 23
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Marquee.module.css",
+      "line": 32,
+      "name": "dsh-marquee-travel",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 33,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(calc(-1 * var(--dsh-marquee-range)))",
+              "line": 33
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/MenuSurface.module.css",
+      "line": 61,
+      "name": "dsh-context-menu-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 61,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 61
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 61,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 61
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/MenuSurface.module.css",
+      "line": 62,
+      "name": "dsh-context-menu-out",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 62,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 62
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 62,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 62
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Modal.module.css",
+      "line": 50,
+      "name": "modalEnter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 51,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 51
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 52,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 52
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/StateDot.module.css",
+      "line": 64,
+      "name": "dsh-state-dot-spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 65,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 65
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/StateDot.module.css",
+      "line": 68,
+      "name": "dsh-state-dot-dash",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 69,
+          "declarations": [
+            {
+              "property": "stroke-dasharray",
+              "value": "12 150",
+              "line": 70
+            },
+            {
+              "property": "stroke-dashoffset",
+              "value": "0",
+              "line": 71
+            }
+          ]
+        },
+        {
+          "selector": "50%",
+          "line": 74,
+          "declarations": [
+            {
+              "property": "stroke-dasharray",
+              "value": "24 150",
+              "line": 75
+            },
+            {
+              "property": "stroke-dashoffset",
+              "value": "-6",
+              "line": 76
+            }
+          ]
+        },
+        {
+          "selector": "100%",
+          "line": 79,
+          "declarations": [
+            {
+              "property": "stroke-dasharray",
+              "value": "12 150",
+              "line": 80
+            },
+            {
+              "property": "stroke-dashoffset",
+              "value": "0",
+              "line": 81
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/TextShimmer.module.css",
+      "line": 69,
+      "name": "dsh-row-shimmer-sweep",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 70,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(-100%)",
+              "line": 70
+            }
+          ]
+        },
+        {
+          "selector": "66.6667%, 100%",
+          "line": 71,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(100%)",
+              "line": 71
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/TextShimmer.module.css",
+      "line": 74,
+      "name": "dsh-row-shimmer-highlight",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 75,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(100%)",
+              "line": 75
+            }
+          ]
+        },
+        {
+          "selector": "66.6667%, 100%",
+          "line": 76,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "translateX(-100%)",
+              "line": 76
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Toast.module.css",
+      "line": 77,
+      "name": "dsh-toast-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 78,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 79
+            },
+            {
+              "property": "transform",
+              "value": "translate(-50%, -6px)",
+              "line": 80
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 83,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 84
+            },
+            {
+              "property": "transform",
+              "value": "translate(-50%, 0)",
+              "line": 85
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Toast.module.css",
+      "line": 89,
+      "name": "dsh-toast-fade",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 90,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 91
+            },
+            {
+              "property": "visibility",
+              "value": "hidden",
+              "line": 92
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-primitives",
+      "file": "ui-primitives/src/Tooltip.module.css",
+      "line": 60,
+      "name": "tooltip-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 61,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 61
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-session-panel",
+      "file": "ui-session-panel/src/client/SessionPanel.module.css",
+      "line": 294,
+      "name": "dsh-session-panel-enter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 295,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 295
+            },
+            {
+              "property": "transform",
+              "value": "translateX(var(--panel-edge))",
+              "line": 295
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 296,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 296
+            },
+            {
+              "property": "transform",
+              "value": "translateX(0)",
+              "line": 296
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-session-panel",
+      "file": "ui-session-panel/src/client/SessionPanel.module.css",
+      "line": 299,
+      "name": "dsh-session-panel-exit",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 300,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 300
+            },
+            {
+              "property": "transform",
+              "value": "translateX(0)",
+              "line": 300
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 301,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 301
+            },
+            {
+              "property": "transform",
+              "value": "translateX(var(--panel-edge))",
+              "line": 301
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "line": 15,
+      "name": "pageEnter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 16,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 16
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 17,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "line": 206,
+      "name": "borderSweep",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 207,
+          "declarations": [
+            {
+              "property": "--dsh-onboarding-border-angle",
+              "value": "90deg",
+              "line": 207
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 208,
+          "declarations": [
+            {
+              "property": "--dsh-onboarding-border-angle",
+              "value": "450deg",
+              "line": 208
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/DesktopOnboarding.module.css",
+      "line": 224,
+      "name": "iconEnter",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 225,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 225
+            },
+            {
+              "property": "transform",
+              "value": "scale(0.8)",
+              "line": 225
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 226,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 226
+            },
+            {
+              "property": "transform",
+              "value": "scale(1)",
+              "line": 226
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/OnboardingSurface.module.css",
+      "line": 20,
+      "name": "onboardingExit",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 21,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 21
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 22,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/PlatformOverlay.module.css",
+      "line": 119,
+      "name": "spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 119,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 119
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-account",
+      "file": "ui-settings-account/src/client/SignInDialog.module.css",
+      "line": 17,
+      "name": "spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 17,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 17
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-general",
+      "file": "ui-settings-general/src/client/DesktopChannelRow.module.css",
+      "line": 73,
+      "name": "spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 74,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 74
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-settings-general",
+      "file": "ui-settings-general/src/client/DesktopUpdateIndicator.module.css",
+      "line": 49,
+      "name": "spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 49,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 49
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar",
+      "file": "ui-sidebar/src/client/SidebarRoot.module.css",
+      "line": 160,
+      "name": "wide-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 161,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 161
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar",
+      "file": "ui-sidebar/src/client/SidebarRoot.module.css",
+      "line": 185,
+      "name": "rail-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 186,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 187
+            },
+            {
+              "property": "transform",
+              "value": "translateX(49px)",
+              "line": 188
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar",
+      "file": "ui-sidebar/src/client/SidebarRoot.module.css",
+      "line": 192,
+      "name": "rail-fade-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 193,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 193
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar-documentpreview",
+      "file": "ui-sidebar-documentpreview/src/client/TextPreview.module.css",
+      "line": 158,
+      "name": "line-mark-fade",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%, 30%",
+          "line": 159,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 161
+            }
+          ]
+        },
+        {
+          "selector": "100%",
+          "line": 164,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 165
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar-right",
+      "file": "ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+      "line": 290,
+      "name": "flashOdd",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 291,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "var(--sidebar-right-flash-from)",
+              "line": 291
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 292,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "var(--sidebar-right-flash-to)",
+              "line": 292
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar-right",
+      "file": "ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+      "line": 295,
+      "name": "flashEven",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 296,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "var(--sidebar-right-flash-from)",
+              "line": 296
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 297,
+          "declarations": [
+            {
+              "property": "box-shadow",
+              "value": "var(--sidebar-right-flash-to)",
+              "line": 297
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-sidebar-terminal",
+      "file": "ui-sidebar-terminal/src/client/terminal.module.css",
+      "line": 19,
+      "name": "terminal-cursor-blink",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 19,
+          "declarations": [
+            {
+              "property": "background-color",
+              "value": "var(--terminal-cursor)",
+              "line": 19
+            },
+            {
+              "property": "color",
+              "value": "var(--terminal-cursor-accent)",
+              "line": 19
+            }
+          ]
+        },
+        {
+          "selector": "50%",
+          "line": 19,
+          "declarations": [
+            {
+              "property": "background-color",
+              "value": "var(--terminal-cursor-cell-background)",
+              "line": 19
+            },
+            {
+              "property": "color",
+              "value": "var(--terminal-cursor-cell-foreground)",
+              "line": 19
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-subagent",
+      "file": "ui-subagent/src/client/sidebar-chat/SessionDropZone.module.css",
+      "line": 67,
+      "name": "zoneIn",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 68,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 68
+            }
+          ]
+        },
+        {
+          "selector": "to",
+          "line": 69,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 69
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-user-questions",
+      "file": "ui-user-questions/src/client/QuestionComposer.module.css",
+      "line": 142,
+      "name": "question-clipped",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from, to",
+          "line": 143,
+          "declarations": [
+            {
+              "property": "margin-bottom",
+              "value": "calc(-1lh - 2px)",
+              "line": 144
+            },
+            {
+              "property": "clip-path",
+              "value": "inset(0 0 calc(1lh + 2px) 0)",
+              "line": 145
+            },
+            {
+              "property": "mask-image",
+              "value": "linear-gradient(#000, #000), linear-gradient(to right, #000 calc(100% - 56px), transparent calc(100% - 28px))",
+              "line": 146
+            },
+            {
+              "property": "mask-size",
+              "value": "100% 1lh, 100% 1lh",
+              "line": 147
+            },
+            {
+              "property": "mask-position",
+              "value": "0 0, 0 1lh",
+              "line": 148
+            },
+            {
+              "property": "mask-repeat",
+              "value": "no-repeat",
+              "line": 149
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-user-questions",
+      "file": "ui-user-questions/src/client/QuestionComposer.module.css",
+      "line": 399,
+      "name": "description-clipped",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from, to",
+          "line": 400,
+          "declarations": [
+            {
+              "property": "margin-bottom",
+              "value": "calc(-1lh - 2px)",
+              "line": 401
+            },
+            {
+              "property": "clip-path",
+              "value": "inset(0 0 calc(1lh + 2px) 0)",
+              "line": 402
+            },
+            {
+              "property": "mask-image",
+              "value": "linear-gradient(to right, #000 calc(100% - 56px), transparent calc(100% - 28px))",
+              "line": 403
+            },
+            {
+              "property": "mask-size",
+              "value": "100% 1lh",
+              "line": 404
+            },
+            {
+              "property": "mask-repeat",
+              "value": "no-repeat",
+              "line": 405
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-user-questions",
+      "file": "ui-user-questions/src/client/QuestionComposer.module.css",
+      "line": 434,
+      "name": "copy-toggle-shown",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from, to",
+          "line": 435,
+          "declarations": [
+            {
+              "property": "visibility",
+              "value": "visible",
+              "line": 436
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-workspace",
+      "file": "ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+      "line": 383,
+      "name": "wide-in",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "from",
+          "line": 384,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0",
+              "line": 384
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "ui-workspace",
+      "file": "ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+      "line": 456,
+      "name": "search-skeleton",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "0%",
+          "line": 457,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 457
+            }
+          ]
+        },
+        {
+          "selector": "40%",
+          "line": 458,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "0.6",
+              "line": 458
+            }
+          ]
+        },
+        {
+          "selector": "80%, 100%",
+          "line": 459,
+          "declarations": [
+            {
+              "property": "opacity",
+              "value": "1",
+              "line": 459
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "package": "web",
+      "file": "web/src/boot-page.module.css",
+      "line": 69,
+      "name": "spin",
+      "contexts": [],
+      "steps": [
+        {
+          "selector": "to",
+          "line": 70,
+          "declarations": [
+            {
+              "property": "transform",
+              "value": "rotate(360deg)",
+              "line": 70
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parser_warnings": []
+}

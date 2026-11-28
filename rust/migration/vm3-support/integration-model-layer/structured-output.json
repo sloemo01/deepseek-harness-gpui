@@ -1,0 +1,12 @@
+{
+  "lane": "integration-model-layer",
+  "status": "complete-with-gaps",
+  "summary": "Created a read-only integration-readiness audit for llm/typert branches. Neither branch is ready to integrate wholesale: lane-api-model has correct attachment-type direction but leaves u085a module exports unreachable; support-llm-typert is broader but forks attachment identity, compresses separately owned migration units, omits LlmRuntime/llm-stream waterfall semantics, implements a wire-incompatible DeepSeek chat-completions provider, and duplicates api/gateway remote-mux/unary carrier contracts in typert protocol. Created README, machine-readable JSON audit, integration-order CSV, and a self-contained read-only validator script. Validator was syntax-checked and executed. No production implementation files were edited; no git mutations or cargo compilation were run.",
+  "artifacts": [
+    "README.md",
+    "integration-model-layer-audit.json",
+    "integration-order.csv",
+    "validate_integration_model_layer.py"
+  ],
+  "critical_findings": "1) lane-api-model u085a/mod.rs is still a placeholder, so its implementation files are not compiled/exported. 2) lane LLM depends on attachment u009a, which is a placeholder on main, creating a static integration-order compile blocker. 3) lane and support overlap in 7 files including llm core types/message/error/assembler/content and Cargo.lock. 4) support replaces canonical attachment refs with local structs, splitting type identity. 5) support has no LlmRuntime or llm/stream waterfall seam and its adapter stream type cannot distinguish mid-stream typed failures. 6) support DeepSeek posts /chat/completions and lacks Messages API replay/state/content-block behavior; UTF-8 decoding is chunk-local and can falsely fail valid streams. 7) support leaves u085b/u085c/u087b/u084b/u084c/u086b/u086c/u088 as placeholders while placing cross-unit material in first units. 8) Typert protocol duplicates api/gateway carrier wire contracts and cannot represent absent unary success values distinctly from null. Cargo compilation was not run, so compile failure claims are static rather than compiler-confirmed."
+}

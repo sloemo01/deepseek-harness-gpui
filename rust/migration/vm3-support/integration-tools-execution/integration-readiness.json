@@ -1,0 +1,4814 @@
+{
+  "inference": {
+    "compile_readiness": [
+      "No compile failure is claimed: cargo was intentionally not run on this constrained VM.",
+      "A green scaffold check is not readiness evidence because most generated crates expose only units/prelude dependencies; this is also stated by rust/migration/fusion/rust-gpui-integration-plan.md lines 19-23.",
+      "Integration compile cannot be meaningfully rehearsed until the vm2-execution-runtime and vm2-fs-shell-terminal implementations are visible; neither expected remote ref was present in the inspected clone."
+    ],
+    "contract_blockers": [
+      {
+        "affected_examples": [
+          "tool-fs",
+          "tool-bash",
+          "tool-lsp",
+          "tool-web",
+          "mcp-manager",
+          "mcp-resources"
+        ],
+        "evidence": [
+          "fs/fs/u113a/tool_facade.rs lines 69-75: Tool::execute(input, context) -> Result<Value, ToolError>",
+          "core/src/lib.rs lines 212-220: central scaffold ToolSchema uses input_schema",
+          "packages/llm/llm/src/types.ts lines 517-528: oracle ToolSchema uses parameters and is owned by dsh-llm",
+          "lane-core-runtime core/tools/u022a/mod.rs lines 180-186: ToolHandler::execute(call_id,args) -> ToolExecutionOutcome"
+        ],
+        "id": "temporary-tool-facade-mismatch",
+        "severity": "critical"
+      },
+      {
+        "evidence": [
+          "fs/fs/src/operations.rs lines 157-176: synchronous resolve/stat/list/read/write/edit trait",
+          "packages/fs/fs/src/index.ts lines 149-190 and 198-350: async execution-world API with cancellation, streaming/range reads, patch/delete/move and per-call sandbox policy"
+        ],
+        "id": "filesystem-sync-narrow-seam",
+        "severity": "critical"
+      },
+      {
+        "evidence": [
+          "shell/shell/src/execution.rs lines 28-40: sandbox_policy is Option<String>",
+          "shell/shell/src/execution.rs lines 124-143: execute synchronously returns a process object",
+          "packages/shell/shell/src/types.ts lines 61-104 and 111-137: oracle carries structured SandboxExecutionPolicy",
+          "packages/sandbox/sandbox/src/index.ts lines 48-68 and 78-84: policy has mode/workspace/roots/sessionId and is per call"
+        ],
+        "id": "shell-policy-and-async-contract-loss",
+        "severity": "critical"
+      },
+      {
+        "evidence": [
+          "subprocess/subprocess/src/execution.rs lines 10-38: custom watch CancellationToken",
+          "fs/fs/u113a/tool_facade.rs lines 7-13: tokio_util CancellationToken in ToolContext",
+          "terminal/backend.rs line 2 versus terminal/u114b/mod.rs line 5: different token families in adjacent terminal contracts"
+        ],
+        "id": "split-cancellation-types",
+        "severity": "critical"
+      },
+      {
+        "evidence": [
+          "packages/subprocess/subprocess/src/index.ts lines 95-127, packages/shell/shell/src/index.ts lines 36-67, packages/fs/fs/src/index.ts lines 104-107: oracle seams are Cordis services",
+          "rust/migration/fusion/rust-gpui-integration-plan.md lines 31-32: providers must register at profile boot behind service definitions"
+        ],
+        "id": "service-lifecycle-absent",
+        "severity": "high"
+      },
+      {
+        "evidence": [
+          "mcp-client/u106a/stdio.rs lines 250-260: direct tokio::process spawn bypasses subprocess provider seam",
+          "mcp-manager/u109b/README.md lines 7-9: reconnect/backoff, authorization, HTTP transport, SDK negotiation, credential redaction and attachment/model admission are not connected"
+        ],
+        "id": "mcp-local-transport-and-feature-gaps",
+        "severity": "high"
+      },
+      {
+        "evidence": [
+          "web/u109b/mod.rs lines 38-90: provider traits only",
+          "packages/web/web/src/index.ts lines 104-150 and 198-250: oracle WebRuntime owns registration, provider selection, readiness, capping, search and fetch"
+        ],
+        "id": "web-runtime-missing",
+        "severity": "high"
+      },
+      {
+        "evidence": [
+          "terminal/u114b/mod.rs lines 135-154: backend traits",
+          "terminal/u114b/README.md lines 3-5: runtime does not supply the platform PTY backend",
+          "terminal-bash/u113c/mod.rs: placeholder"
+        ],
+        "id": "terminal-backend-missing",
+        "severity": "high"
+      },
+      {
+        "evidence": [
+          "all five SSH scopes and all four PTC scopes are placeholders in the visible branch inventory",
+          "packages/ptc-runtime/ptc-runtime/src/index.ts lines 80-164: oracle requires isolation, owner release, initializer lifecycle, resolve/run split and disposal quiescence"
+        ],
+        "id": "ssh-and-ptc-absent",
+        "severity": "high"
+      }
+    ],
+    "integration_order": [
+      "Freeze canonical core/llm/tool/error/cancellation contracts before execution leaves; the oracle places ToolSchema in dsh-llm and ToolDefinition execution in dsh-tools.",
+      "Port primitive service definitions and pure helpers first: fs-patch, subprocess, sandbox, terminal, lsp, web, mcp-resources/account, ptc-runtime, win32-process.",
+      "Port local providers and transport-independent adapters: fs-local, subprocess-local including interactive/PTY support, sandbox-local/windows-acl, bash/pwsh local, lsp-stdio, web providers, mcp-client stdio, ptc-runtime-node.",
+      "Port policy and sandbox adapters: sandbox-policy, fs-observation-policy, fs-sandbox, bash/pwsh sandbox, shell-env.",
+      "Only then register model-facing tools in the canonical core registry: tool-fs, tool-fs-search, str-replace editor, foreground/persistent bash/pwsh, tool-lsp, tool-web, MCP manager/resources.",
+      "Integrate SSH composition last because ssh and ssh-helper-runtime depend on local fs/subprocess/sandbox plus PTC node; then layer subprocess-ssh, fs-ssh, sandbox-ssh."
+    ]
+  },
+  "lane": "integration-tools-execution",
+  "method": "read-only static inspection; no cargo compilation or git mutation was run",
+  "revisions": {
+    "origin/devin/lane-api-model": "6a3eb7fa64eb0faaebaef6a136174c38ae1a6936",
+    "origin/devin/lane-core-runtime": "f3a28d24eb6f857d1bcc82d21c8e8bd038e7d4a9",
+    "origin/devin/lane-ui-conversation-tools": "911ba90ca7340061a778cba9bb7c537b03b8959f",
+    "origin/gpui-rust-rewrite": "11b690809265bc02b50f6e292a51bba4e64243bd",
+    "origin/main": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+  },
+  "verified_facts": {
+    "branch_visibility": {
+      "support-app-profiles": {
+        "expected_refs": [
+          "origin/devin/support-app-profiles"
+        ],
+        "visible_refs": []
+      },
+      "vm2-execution-runtime": {
+        "expected_refs": [
+          "origin/devin/vm2-execution-runtime",
+          "origin/devin/support-vm2-execution-runtime"
+        ],
+        "visible_refs": []
+      },
+      "vm2-fs-shell-terminal": {
+        "expected_refs": [
+          "origin/devin/vm2-fs-shell-terminal",
+          "origin/devin/support-vm2-fs-shell-terminal"
+        ],
+        "visible_refs": []
+      }
+    },
+    "exact_ownership_entry_count": 46,
+    "missing_provider_implementations": [
+      {
+        "capability": "interactive subprocess provider required by lsp-stdio",
+        "evidence": "lsp-stdio README line 5 says the crate does not supply the local/SSH interactive spawn adapter; production impl search result is empty",
+        "production_implementation_observed": false
+      },
+      {
+        "capability": "terminal PTY backend required by terminal service and persistent shell tools",
+        "evidence": "terminal README lines 3-5 says the runtime does not supply the platform PTY backend; terminal-bash/u113c is a placeholder",
+        "production_implementation_observed": false
+      },
+      {
+        "capability": "web provider selection/runtime service",
+        "evidence": "web/u109b/mod.rs contains provider traits but no WebRuntime symbol; oracle WebRuntime owns registration, selection, readiness, and events",
+        "production_implementation_observed": false
+      }
+    ],
+    "oracle_dependency_edges": {
+      "packages/fs/fs": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs-patch",
+          "@deepseek-ai/dsh-sandbox"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs-patch",
+          "packages/sandbox/sandbox"
+        ],
+        "package": "@deepseek-ai/dsh-fs"
+      },
+      "packages/fs/fs-local": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-brand"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-fs-patch"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/fs/fs-patch"
+        ],
+        "package": "@deepseek-ai/dsh-fs-local"
+      },
+      "packages/fs/fs-observation-policy": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs"
+        ],
+        "package": "@deepseek-ai/dsh-fs-observation-policy"
+      },
+      "packages/fs/fs-patch": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-fs-patch"
+      },
+      "packages/fs/fs-sandbox": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-fs-local",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/fs/fs-local",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy"
+        ],
+        "package": "@deepseek-ai/dsh-fs-sandbox"
+      },
+      "packages/fs/tool-fs": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-attachment",
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-user-approval",
+          "@deepseek-ai/dsh-util-code-language",
+          "@deepseek-ai/dsh-util-values",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-fs-patch",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/fs/fs-patch",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy"
+        ],
+        "package": "@deepseek-ai/dsh-tool-fs"
+      },
+      "packages/fs/tool-fs-search": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-spill",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-util-ripgrep",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-tool-fs-search"
+      },
+      "packages/fs/tool-str-replace-editor": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-tools"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy"
+        ],
+        "package": "@deepseek-ai/dsh-tool-str-replace-editor"
+      },
+      "packages/lsp/lsp": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-lsp"
+      },
+      "packages/lsp/lsp-stdio": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-lsp",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/lsp/lsp",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-lsp-stdio"
+      },
+      "packages/lsp/tool-lsp": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-util-values",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-lsp"
+        ],
+        "internal_dependency_sources": [
+          "packages/lsp/lsp"
+        ],
+        "package": "@deepseek-ai/dsh-tool-lsp"
+      },
+      "packages/mcp/mcp-account": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-mcp-account"
+      },
+      "packages/mcp/mcp-client": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-attachment",
+          "@deepseek-ai/dsh-authorization",
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-credentials",
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-host-webserver",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-scope",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-mcp-resources",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/mcp/mcp-resources",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-mcp-client"
+      },
+      "packages/mcp/mcp-manager": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-credentials",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-typert-protocol",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-mcp-client"
+        ],
+        "internal_dependency_sources": [
+          "packages/mcp/mcp-client"
+        ],
+        "package": "@deepseek-ai/dsh-mcp-manager"
+      },
+      "packages/mcp/mcp-resources": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-scope",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-mcp-resources"
+      },
+      "packages/ptc-runtime/ptc-runtime": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-attachment",
+          "@deepseek-ai/dsh-error"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox"
+        ],
+        "package": "@deepseek-ai/dsh-ptc-runtime"
+      },
+      "packages/ptc-runtime/ptc-runtime-node": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-ptc-runtime",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/ptc-runtime/ptc-runtime",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-ptc-runtime-node"
+      },
+      "packages/sandbox/sandbox": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-sandbox"
+      },
+      "packages/sandbox/sandbox-local": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-windows-acl"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-windows-acl"
+        ],
+        "package": "@deepseek-ai/dsh-sandbox-local"
+      },
+      "packages/sandbox/sandbox-policy": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-session-projection",
+          "@deepseek-ai/dsh-system-prompt"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox"
+        ],
+        "package": "@deepseek-ai/dsh-sandbox-policy"
+      },
+      "packages/sandbox/sandbox-windows-acl": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-lazy-require",
+          "@deepseek-ai/dsh-skill"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-win32-process"
+        ],
+        "internal_dependency_sources": [
+          "packages/subprocess/subprocess",
+          "packages/subprocess/win32-process"
+        ],
+        "package": "@deepseek-ai/dsh-sandbox-windows-acl"
+      },
+      "packages/shell/bash-local": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-timeout"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-shell",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/shell/shell",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-bash-local"
+      },
+      "packages/shell/bash-sandbox": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-bash-local",
+          "@deepseek-ai/dsh-shell"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/shell/bash-local",
+          "packages/shell/shell"
+        ],
+        "package": "@deepseek-ai/dsh-bash-sandbox"
+      },
+      "packages/shell/pwsh-local": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-timeout"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-shell",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/shell/shell",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-pwsh-local"
+      },
+      "packages/shell/pwsh-sandbox": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-pwsh-local",
+          "@deepseek-ai/dsh-shell"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/shell/pwsh-local",
+          "packages/shell/shell"
+        ],
+        "package": "@deepseek-ai/dsh-pwsh-sandbox"
+      },
+      "packages/shell/shell": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-shell"
+      },
+      "packages/shell/shell-env": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-app-boot",
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-home-paths",
+          "@deepseek-ai/dsh-tools"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-shell"
+        ],
+        "internal_dependency_sources": [
+          "packages/shell/shell"
+        ],
+        "package": "@deepseek-ai/dsh-shell-env"
+      },
+      "packages/shell/tool-bash": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-jobs",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-user-approval",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-shell",
+          "@deepseek-ai/dsh-shell-env",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/shell/shell",
+          "packages/shell/shell-env",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-tool-bash"
+      },
+      "packages/shell/tool-bash-persistent": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-terminal"
+        ],
+        "internal_dependency_sources": [
+          "packages/terminal/terminal"
+        ],
+        "package": "@deepseek-ai/dsh-tool-bash-persistent"
+      },
+      "packages/shell/tool-pwsh": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-jobs",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-user-approval",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-shell",
+          "@deepseek-ai/dsh-shell-env",
+          "@deepseek-ai/dsh-subprocess"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/shell/shell",
+          "packages/shell/shell-env",
+          "packages/subprocess/subprocess"
+        ],
+        "package": "@deepseek-ai/dsh-tool-pwsh"
+      },
+      "packages/shell/tool-pwsh-persistent": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-terminal"
+        ],
+        "internal_dependency_sources": [
+          "packages/terminal/terminal"
+        ],
+        "package": "@deepseek-ai/dsh-tool-pwsh-persistent"
+      },
+      "packages/ssh/fs-ssh": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-ssh"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/ssh/ssh"
+        ],
+        "package": "@deepseek-ai/dsh-fs-ssh"
+      },
+      "packages/ssh/sandbox-ssh": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-ssh"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/ssh/ssh"
+        ],
+        "package": "@deepseek-ai/dsh-sandbox-ssh"
+      },
+      "packages/ssh/ssh": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-session-projection",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-fs-local",
+          "@deepseek-ai/dsh-fs-sandbox",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-local",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-subprocess-local"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/fs/fs-local",
+          "packages/fs/fs-sandbox",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-local",
+          "packages/sandbox/sandbox-policy",
+          "packages/subprocess/subprocess",
+          "packages/subprocess/subprocess-local"
+        ],
+        "package": "@deepseek-ai/dsh-ssh"
+      },
+      "packages/ssh/ssh-helper-runtime": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-http-proxy",
+          "@deepseek-ai/dsh-lazy-require",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-scope",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-session-projection",
+          "@deepseek-ai/dsh-skill",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-timeout",
+          "@deepseek-ai/dsh-typert-protocol",
+          "@deepseek-ai/dsh-util-crypto",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-fs",
+          "@deepseek-ai/dsh-fs-local",
+          "@deepseek-ai/dsh-fs-sandbox",
+          "@deepseek-ai/dsh-ptc-runtime",
+          "@deepseek-ai/dsh-ptc-runtime-node",
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-local",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-sandbox-windows-acl",
+          "@deepseek-ai/dsh-ssh",
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-subprocess-local",
+          "@deepseek-ai/dsh-win32-process"
+        ],
+        "internal_dependency_sources": [
+          "packages/fs/fs",
+          "packages/fs/fs-local",
+          "packages/fs/fs-sandbox",
+          "packages/ptc-runtime/ptc-runtime",
+          "packages/ptc-runtime/ptc-runtime-node",
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-local",
+          "packages/sandbox/sandbox-policy",
+          "packages/sandbox/sandbox-windows-acl",
+          "packages/ssh/ssh",
+          "packages/subprocess/subprocess",
+          "packages/subprocess/subprocess-local",
+          "packages/subprocess/win32-process"
+        ],
+        "package": "@deepseek-ai/dsh-ssh-helper-runtime"
+      },
+      "packages/ssh/subprocess-ssh": {
+        "external_dsh_prerequisites": [],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-ssh",
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-subprocess-local"
+        ],
+        "internal_dependency_sources": [
+          "packages/ssh/ssh",
+          "packages/subprocess/subprocess",
+          "packages/subprocess/subprocess-local"
+        ],
+        "package": "@deepseek-ai/dsh-subprocess-ssh"
+      },
+      "packages/subprocess/subprocess": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-http-proxy"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-subprocess"
+      },
+      "packages/subprocess/subprocess-local": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-lazy-require",
+          "@deepseek-ai/dsh-timeout"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-win32-process"
+        ],
+        "internal_dependency_sources": [
+          "packages/subprocess/subprocess",
+          "packages/subprocess/win32-process"
+        ],
+        "package": "@deepseek-ai/dsh-subprocess-local"
+      },
+      "packages/subprocess/win32-process": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-lazy-require"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-win32-process"
+      },
+      "packages/terminal/terminal": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-brand",
+          "@deepseek-ai/dsh-error"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-terminal"
+      },
+      "packages/terminal/terminal-bash": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-lazy-require",
+          "@deepseek-ai/dsh-session",
+          "@deepseek-ai/dsh-working-directory"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-sandbox",
+          "@deepseek-ai/dsh-sandbox-policy",
+          "@deepseek-ai/dsh-pwsh-local",
+          "@deepseek-ai/dsh-subprocess",
+          "@deepseek-ai/dsh-terminal"
+        ],
+        "internal_dependency_sources": [
+          "packages/sandbox/sandbox",
+          "packages/sandbox/sandbox-policy",
+          "packages/shell/pwsh-local",
+          "packages/subprocess/subprocess",
+          "packages/terminal/terminal"
+        ],
+        "package": "@deepseek-ai/dsh-terminal-bash"
+      },
+      "packages/web/tool-web": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-output-retention",
+          "@deepseek-ai/dsh-system-prompt",
+          "@deepseek-ai/dsh-tools",
+          "@deepseek-ai/dsh-util-values"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-web"
+        ],
+        "internal_dependency_sources": [
+          "packages/web/web"
+        ],
+        "package": "@deepseek-ai/dsh-tool-web"
+      },
+      "packages/web/web": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-error",
+          "@deepseek-ai/dsh-package-manifest",
+          "@deepseek-ai/dsh-typert-protocol"
+        ],
+        "internal_dependencies": [],
+        "internal_dependency_sources": [],
+        "package": "@deepseek-ai/dsh-web"
+      },
+      "packages/web/web-deepseek-api": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-credentials",
+          "@deepseek-ai/dsh-deepseek-auth",
+          "@deepseek-ai/dsh-llm",
+          "@deepseek-ai/dsh-session"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-web"
+        ],
+        "internal_dependency_sources": [
+          "packages/web/web"
+        ],
+        "package": "@deepseek-ai/dsh-web-deepseek-api"
+      },
+      "packages/web/web-fetch-http": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-timeout"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-web"
+        ],
+        "internal_dependency_sources": [
+          "packages/web/web"
+        ],
+        "package": "@deepseek-ai/dsh-web-fetch-http"
+      },
+      "packages/web/web-search-deepseek": {
+        "external_dsh_prerequisites": [
+          "@deepseek-ai/dsh-agent",
+          "@deepseek-ai/dsh-credentials",
+          "@deepseek-ai/dsh-deepseek-auth",
+          "@deepseek-ai/dsh-launch-environment",
+          "@deepseek-ai/dsh-session"
+        ],
+        "internal_dependencies": [
+          "@deepseek-ai/dsh-web"
+        ],
+        "internal_dependency_sources": [
+          "packages/web/web"
+        ],
+        "package": "@deepseek-ai/dsh-web-search-deepseek"
+      }
+    },
+    "oracle_dependency_levels": [
+      {
+        "level": 0,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-fs-patch",
+            "source": "packages/fs/fs-patch"
+          },
+          {
+            "name": "@deepseek-ai/dsh-lsp",
+            "source": "packages/lsp/lsp"
+          },
+          {
+            "name": "@deepseek-ai/dsh-mcp-account",
+            "source": "packages/mcp/mcp-account"
+          },
+          {
+            "name": "@deepseek-ai/dsh-mcp-resources",
+            "source": "packages/mcp/mcp-resources"
+          },
+          {
+            "name": "@deepseek-ai/dsh-sandbox",
+            "source": "packages/sandbox/sandbox"
+          },
+          {
+            "name": "@deepseek-ai/dsh-subprocess",
+            "source": "packages/subprocess/subprocess"
+          },
+          {
+            "name": "@deepseek-ai/dsh-terminal",
+            "source": "packages/terminal/terminal"
+          },
+          {
+            "name": "@deepseek-ai/dsh-web",
+            "source": "packages/web/web"
+          },
+          {
+            "name": "@deepseek-ai/dsh-win32-process",
+            "source": "packages/subprocess/win32-process"
+          }
+        ]
+      },
+      {
+        "level": 1,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-fs",
+            "source": "packages/fs/fs"
+          },
+          {
+            "name": "@deepseek-ai/dsh-mcp-client",
+            "source": "packages/mcp/mcp-client"
+          },
+          {
+            "name": "@deepseek-ai/dsh-ptc-runtime",
+            "source": "packages/ptc-runtime/ptc-runtime"
+          },
+          {
+            "name": "@deepseek-ai/dsh-sandbox-policy",
+            "source": "packages/sandbox/sandbox-policy"
+          },
+          {
+            "name": "@deepseek-ai/dsh-sandbox-windows-acl",
+            "source": "packages/sandbox/sandbox-windows-acl"
+          },
+          {
+            "name": "@deepseek-ai/dsh-shell",
+            "source": "packages/shell/shell"
+          },
+          {
+            "name": "@deepseek-ai/dsh-subprocess-local",
+            "source": "packages/subprocess/subprocess-local"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-bash-persistent",
+            "source": "packages/shell/tool-bash-persistent"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-fs-search",
+            "source": "packages/fs/tool-fs-search"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-lsp",
+            "source": "packages/lsp/tool-lsp"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-pwsh-persistent",
+            "source": "packages/shell/tool-pwsh-persistent"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-web",
+            "source": "packages/web/tool-web"
+          },
+          {
+            "name": "@deepseek-ai/dsh-web-deepseek-api",
+            "source": "packages/web/web-deepseek-api"
+          },
+          {
+            "name": "@deepseek-ai/dsh-web-fetch-http",
+            "source": "packages/web/web-fetch-http"
+          },
+          {
+            "name": "@deepseek-ai/dsh-web-search-deepseek",
+            "source": "packages/web/web-search-deepseek"
+          }
+        ]
+      },
+      {
+        "level": 2,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-bash-local",
+            "source": "packages/shell/bash-local"
+          },
+          {
+            "name": "@deepseek-ai/dsh-fs-local",
+            "source": "packages/fs/fs-local"
+          },
+          {
+            "name": "@deepseek-ai/dsh-fs-observation-policy",
+            "source": "packages/fs/fs-observation-policy"
+          },
+          {
+            "name": "@deepseek-ai/dsh-lsp-stdio",
+            "source": "packages/lsp/lsp-stdio"
+          },
+          {
+            "name": "@deepseek-ai/dsh-mcp-manager",
+            "source": "packages/mcp/mcp-manager"
+          },
+          {
+            "name": "@deepseek-ai/dsh-ptc-runtime-node",
+            "source": "packages/ptc-runtime/ptc-runtime-node"
+          },
+          {
+            "name": "@deepseek-ai/dsh-pwsh-local",
+            "source": "packages/shell/pwsh-local"
+          },
+          {
+            "name": "@deepseek-ai/dsh-sandbox-local",
+            "source": "packages/sandbox/sandbox-local"
+          },
+          {
+            "name": "@deepseek-ai/dsh-shell-env",
+            "source": "packages/shell/shell-env"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-fs",
+            "source": "packages/fs/tool-fs"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-str-replace-editor",
+            "source": "packages/fs/tool-str-replace-editor"
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-bash-sandbox",
+            "source": "packages/shell/bash-sandbox"
+          },
+          {
+            "name": "@deepseek-ai/dsh-fs-sandbox",
+            "source": "packages/fs/fs-sandbox"
+          },
+          {
+            "name": "@deepseek-ai/dsh-pwsh-sandbox",
+            "source": "packages/shell/pwsh-sandbox"
+          },
+          {
+            "name": "@deepseek-ai/dsh-terminal-bash",
+            "source": "packages/terminal/terminal-bash"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-bash",
+            "source": "packages/shell/tool-bash"
+          },
+          {
+            "name": "@deepseek-ai/dsh-tool-pwsh",
+            "source": "packages/shell/tool-pwsh"
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-ssh",
+            "source": "packages/ssh/ssh"
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "packages": [
+          {
+            "name": "@deepseek-ai/dsh-fs-ssh",
+            "source": "packages/ssh/fs-ssh"
+          },
+          {
+            "name": "@deepseek-ai/dsh-sandbox-ssh",
+            "source": "packages/ssh/sandbox-ssh"
+          },
+          {
+            "name": "@deepseek-ai/dsh-ssh-helper-runtime",
+            "source": "packages/ssh/ssh-helper-runtime"
+          },
+          {
+            "name": "@deepseek-ai/dsh-subprocess-ssh",
+            "source": "packages/ssh/subprocess-ssh"
+          }
+        ]
+      }
+    ],
+    "oracle_loc": 43208,
+    "owner_summary": [
+      "ui-conversation-tools",
+      "vm2-execution-runtime",
+      "vm2-fs-shell-terminal"
+    ],
+    "package_rollup_inferred_count": 8,
+    "placeholder_scope_count": 27,
+    "placeholder_scopes": [
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-fs-search",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-fs-search/src/direct-call.ts",
+          "packages/fs/tool-fs-search/src/glob.ts",
+          "packages/fs/tool-fs-search/src/grep.ts",
+          "packages/fs/tool-fs-search/src/index.ts",
+          "packages/fs/tool-fs-search/src/presentation.ts",
+          "packages/fs/tool-fs-search/src/ripgrep.d.ts",
+          "packages/fs/tool-fs-search/src/search-core.ts"
+        ],
+        "oracle_loc": 1555,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-fs-search",
+        "target_scope": "rust/crates/fs/tool-fs-search/src/units/u110a",
+        "unit_id": "u110a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-fs-fs-observation-policy = { path = \"../fs-observation-policy\" }"
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 18,
+            "text": "dsh-fs-fs-local = { path = \"../fs-local\" }"
+          },
+          {
+            "line": 19,
+            "text": "tempfile = \"3\""
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-fs",
+        "group": "fs",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-fs/src/patch/execute.ts",
+          "packages/fs/tool-fs/src/patch/index.ts",
+          "packages/fs/tool-fs/src/patch/plan.ts",
+          "packages/fs/tool-fs/src/patch/preflight.ts",
+          "packages/fs/tool-fs/src/patch/types.ts"
+        ],
+        "oracle_loc": 519,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-fs",
+        "target_scope": "rust/crates/fs/tool-fs/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-str-replace-editor",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-str-replace-editor/src/index.ts"
+        ],
+        "oracle_loc": 537,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-str-replace-editor",
+        "target_scope": "rust/crates/fs/tool-str-replace-editor/src/units/u112b",
+        "unit_id": "u112b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-mcp-mcp-account",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/mcp/mcp-account/src/account.ts",
+          "packages/mcp/mcp-account/src/index.ts",
+          "packages/mcp/mcp-account/src/locales.ts",
+          "packages/mcp/mcp-account/src/types.ts"
+        ],
+        "oracle_loc": 555,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/mcp/mcp-account",
+        "target_scope": "rust/crates/mcp/mcp-account/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "futures = { workspace = true }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "thiserror = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio-util = { version = \"0.7\", features = [\"codec\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-mcp-mcp-client",
+        "group": "mcp",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/mcp/mcp-client/src/oauth.ts",
+          "packages/mcp/mcp-client/src/probe.ts",
+          "packages/mcp/mcp-client/src/server-context.ts",
+          "packages/mcp/mcp-client/src/status.ts",
+          "packages/mcp/mcp-client/src/templates.ts",
+          "packages/mcp/mcp-client/src/tool-loading.ts",
+          "packages/mcp/mcp-client/src/tools.ts",
+          "packages/mcp/mcp-client/src/transport.ts",
+          "packages/mcp/mcp-client/src/types.ts"
+        ],
+        "oracle_loc": 1719,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/mcp/mcp-client",
+        "target_scope": "rust/crates/mcp/mcp-client/src/units/u106b",
+        "unit_id": "u106b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/bindings.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/bootstrap.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/config.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/configuration.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/environment.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/execution.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/index.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/json-wire.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/launch.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-json.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-stream.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/persistent-process-entry.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/persistent-process.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/policy-processes.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/process-entry.ts",
+          "packages/ptc-runtime/ptc-runtime-node/tsdown.config.ts"
+        ],
+        "oracle_loc": 1909,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a",
+        "unit_id": "u105a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/async-function.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/index.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/repl.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl-evaluator.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/types.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script-await.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/process.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/protocol.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/rpc.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/worker.ts"
+        ],
+        "oracle_loc": 1859,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105b",
+        "unit_id": "u105b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/evaluation-ended.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/module-hooks.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/vm-modules.ts"
+        ],
+        "oracle_loc": 369,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105c",
+        "unit_id": "u105c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime/src/image.ts",
+          "packages/ptc-runtime/ptc-runtime/src/index.ts",
+          "packages/ptc-runtime/ptc-runtime/src/inspectable-value.ts",
+          "packages/ptc-runtime/ptc-runtime/src/types.ts"
+        ],
+        "oracle_loc": 391,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/tsdown.config.ts"
+        ],
+        "oracle_loc": 16,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a",
+        "unit_id": "u108a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/src/acl-skill.ts",
+          "packages/sandbox/sandbox-windows-acl/src/acl.ts",
+          "packages/sandbox/sandbox-windows-acl/src/ffi.ts",
+          "packages/sandbox/sandbox-windows-acl/src/grant.ts",
+          "packages/sandbox/sandbox-windows-acl/src/index.ts",
+          "packages/sandbox/sandbox-windows-acl/src/path-boundary.ts",
+          "packages/sandbox/sandbox-windows-acl/src/runner.ts",
+          "packages/sandbox/sandbox-windows-acl/src/spawn.ts"
+        ],
+        "oracle_loc": 1766,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108b",
+        "unit_id": "u108b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/src/token.ts",
+          "packages/sandbox/sandbox-windows-acl/src/win32-abi.ts",
+          "packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts"
+        ],
+        "oracle_loc": 428,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108c",
+        "unit_id": "u108c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-pwsh-local",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/pwsh-local/src/index.ts",
+          "packages/shell/pwsh-local/src/resolve.ts"
+        ],
+        "oracle_loc": 528,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/pwsh-local",
+        "target_scope": "rust/crates/shell/pwsh-local/src/units/u108c",
+        "unit_id": "u108c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-pwsh-sandbox",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/pwsh-sandbox/src/helpers.ts",
+          "packages/shell/pwsh-sandbox/src/index.ts"
+        ],
+        "oracle_loc": 320,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/pwsh-sandbox",
+        "target_scope": "rust/crates/shell/pwsh-sandbox/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-shell-env",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/shell-env/src/error.ts",
+          "packages/shell/shell-env/src/index.ts"
+        ],
+        "oracle_loc": 255,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/shell-env",
+        "target_scope": "rust/crates/shell/shell-env/src/units/u114a",
+        "unit_id": "u114a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-shell",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/shell/src/index.ts",
+          "packages/shell/shell/src/render.ts",
+          "packages/shell/shell/src/types.ts"
+        ],
+        "oracle_loc": 377,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/shell",
+        "target_scope": "rust/crates/shell/shell/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-tool-pwsh-persistent",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/tool-pwsh-persistent/src/index.ts"
+        ],
+        "oracle_loc": 500,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/tool-pwsh-persistent",
+        "target_scope": "rust/crates/shell/tool-pwsh-persistent/src/units/u114a",
+        "unit_id": "u114a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-tool-pwsh",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/tool-pwsh/src/background.ts",
+          "packages/shell/tool-pwsh/src/index.ts",
+          "packages/shell/tool-pwsh/src/render.ts"
+        ],
+        "oracle_loc": 946,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/tool-pwsh",
+        "target_scope": "rust/crates/shell/tool-pwsh/src/units/u113b",
+        "unit_id": "u113b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-fs-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/fs-ssh/src/index.ts"
+        ],
+        "oracle_loc": 126,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/fs-ssh",
+        "target_scope": "rust/crates/ssh/fs-ssh/src/units/u113b",
+        "unit_id": "u113b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-sandbox-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/sandbox-ssh/src/index.ts"
+        ],
+        "oracle_loc": 33,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/sandbox-ssh",
+        "target_scope": "rust/crates/ssh/sandbox-ssh/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-ssh-helper-runtime",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/ssh-helper-runtime/src/index.ts"
+        ],
+        "oracle_loc": 39,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/ssh-helper-runtime",
+        "target_scope": "rust/crates/ssh/ssh-helper-runtime/src/units/u106c",
+        "unit_id": "u106c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/ssh/src/helper-entry.ts",
+          "packages/ssh/ssh/src/helper-processes.ts",
+          "packages/ssh/ssh/src/helper.ts",
+          "packages/ssh/ssh/src/index.ts",
+          "packages/ssh/ssh/src/protocol.ts",
+          "packages/ssh/ssh/src/schemas.ts",
+          "packages/ssh/ssh/src/stream-security.ts",
+          "packages/ssh/ssh/tsdown.config.ts"
+        ],
+        "oracle_loc": 1515,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/ssh",
+        "target_scope": "rust/crates/ssh/ssh/src/units/u111b",
+        "unit_id": "u111b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-subprocess-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/subprocess-ssh/src/index.ts"
+        ],
+        "oracle_loc": 345,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/subprocess-ssh",
+        "target_scope": "rust/crates/ssh/subprocess-ssh/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/src/process-inspector.ts",
+          "packages/subprocess/subprocess-local/src/runner-launch.ts",
+          "packages/subprocess/subprocess-local/src/runner-protocol.ts",
+          "packages/subprocess/subprocess-local/src/shell-activity.ts",
+          "packages/subprocess/subprocess-local/src/spawn-runner.ts"
+        ],
+        "oracle_loc": 1799,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104b",
+        "unit_id": "u104b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/src/spawn.ts",
+          "packages/subprocess/subprocess-local/src/terminal.ts",
+          "packages/subprocess/subprocess-local/src/windows-inspector.ts",
+          "packages/subprocess/subprocess-local/src/windows-job.ts"
+        ],
+        "oracle_loc": 1594,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104c",
+        "unit_id": "u104c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-win32-process",
+        "group": "subprocess",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/win32-process/src/abi.ts",
+          "packages/subprocess/win32-process/src/control-stdio.ts",
+          "packages/subprocess/win32-process/src/errors.ts",
+          "packages/subprocess/win32-process/src/ffi.ts",
+          "packages/subprocess/win32-process/src/index.ts",
+          "packages/subprocess/win32-process/src/koffi.ts",
+          "packages/subprocess/win32-process/src/process.ts"
+        ],
+        "oracle_loc": 1195,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/win32-process",
+        "target_scope": "rust/crates/subprocess/win32-process/src/units/u114b",
+        "unit_id": "u114b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-terminal-terminal-bash",
+        "group": "terminal",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/terminal/terminal-bash/src/config.ts",
+          "packages/terminal/terminal-bash/src/index.ts",
+          "packages/terminal/terminal-bash/src/sanitize.ts",
+          "packages/terminal/terminal-bash/src/session.ts"
+        ],
+        "oracle_loc": 1369,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/terminal/terminal-bash",
+        "target_scope": "rust/crates/terminal/terminal-bash/src/units/u113c",
+        "unit_id": "u113c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      }
+    ],
+    "scope_count": 54,
+    "scopes": [
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 11,
+            "text": "tempfile = \"3\""
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs-local",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs-local/src/fsio.ts",
+          "packages/fs/fs-local/src/index.ts",
+          "packages/fs/fs-local/src/win32.ts"
+        ],
+        "oracle_loc": 1401,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 1,
+        "source_package": "packages/fs/fs-local",
+        "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+        "unit_id": "u112a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs-observation-policy",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs-observation-policy/src/index.ts",
+          "packages/fs/fs-observation-policy/src/types.ts"
+        ],
+        "oracle_loc": 170,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 89,
+        "source_package": "packages/fs/fs-observation-policy",
+        "target_scope": "rust/crates/fs/fs-observation-policy/src/units/u112a",
+        "unit_id": "u112a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs-patch",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs-patch/src/apply.ts",
+          "packages/fs/fs-patch/src/index.ts",
+          "packages/fs/fs-patch/src/parse.ts",
+          "packages/fs/fs-patch/src/types.ts"
+        ],
+        "oracle_loc": 350,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "apply.rs",
+          "mod.rs",
+          "parse.rs"
+        ],
+        "rust_files_in_visible_branch": 3,
+        "rust_lines_in_visible_branch_scope": 437,
+        "source_package": "packages/fs/fs-patch",
+        "target_scope": "rust/crates/fs/fs-patch/src/units/u110a",
+        "unit_id": "u110a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-sandbox-sandbox = { path = \"../../sandbox/sandbox\" }"
+          },
+          {
+            "line": 14,
+            "text": "dsh-fs-fs-local = { path = \"../fs-local\" }"
+          },
+          {
+            "line": 15,
+            "text": "tempfile = \"3\""
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs-sandbox",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs-sandbox/src/containment.ts",
+          "packages/fs/fs-sandbox/src/index.ts"
+        ],
+        "oracle_loc": 257,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 126,
+        "source_package": "packages/fs/fs-sandbox",
+        "target_scope": "rust/crates/fs/fs-sandbox/src/units/u113a",
+        "unit_id": "u113a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-core = { path = \"../../core\" }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "tokio-util = \"0.7\""
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs/src/errno.ts",
+          "packages/fs/fs/src/index.ts",
+          "packages/fs/fs/src/types.ts"
+        ],
+        "oracle_loc": 640,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "tool_facade.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 94,
+        "source_package": "packages/fs/fs",
+        "target_scope": "rust/crates/fs/fs/src/units/u113a",
+        "unit_id": "u113a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-fs-search",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-fs-search/src/direct-call.ts",
+          "packages/fs/tool-fs-search/src/glob.ts",
+          "packages/fs/tool-fs-search/src/grep.ts",
+          "packages/fs/tool-fs-search/src/index.ts",
+          "packages/fs/tool-fs-search/src/presentation.ts",
+          "packages/fs/tool-fs-search/src/ripgrep.d.ts",
+          "packages/fs/tool-fs-search/src/search-core.ts"
+        ],
+        "oracle_loc": 1555,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-fs-search",
+        "target_scope": "rust/crates/fs/tool-fs-search/src/units/u110a",
+        "unit_id": "u110a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-fs-fs-observation-policy = { path = \"../fs-observation-policy\" }"
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 18,
+            "text": "dsh-fs-fs-local = { path = \"../fs-local\" }"
+          },
+          {
+            "line": 19,
+            "text": "tempfile = \"3\""
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-tool-fs",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/tool-fs/src/apply-patch-output.ts",
+          "packages/fs/tool-fs/src/apply-patch-presentation.ts",
+          "packages/fs/tool-fs/src/apply-patch.ts",
+          "packages/fs/tool-fs/src/diff.ts",
+          "packages/fs/tool-fs/src/edit.ts",
+          "packages/fs/tool-fs/src/error.ts",
+          "packages/fs/tool-fs/src/image-error.ts",
+          "packages/fs/tool-fs/src/index.ts",
+          "packages/fs/tool-fs/src/mutation-result.ts",
+          "packages/fs/tool-fs/src/read-image.ts",
+          "packages/fs/tool-fs/src/read-render.ts",
+          "packages/fs/tool-fs/src/read-target.ts",
+          "packages/fs/tool-fs/src/read.ts",
+          "packages/fs/tool-fs/src/sandbox.ts",
+          "packages/fs/tool-fs/src/session-cwd.ts",
+          "packages/fs/tool-fs/src/write.ts"
+        ],
+        "oracle_loc": 1949,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "window.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 523,
+        "source_package": "packages/fs/tool-fs",
+        "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+        "unit_id": "u107a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-fs-fs-observation-policy = { path = \"../fs-observation-policy\" }"
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 18,
+            "text": "dsh-fs-fs-local = { path = \"../fs-local\" }"
+          },
+          {
+            "line": 19,
+            "text": "tempfile = \"3\""
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-fs",
+        "group": "fs",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-fs/src/patch/execute.ts",
+          "packages/fs/tool-fs/src/patch/index.ts",
+          "packages/fs/tool-fs/src/patch/plan.ts",
+          "packages/fs/tool-fs/src/patch/preflight.ts",
+          "packages/fs/tool-fs/src/patch/types.ts"
+        ],
+        "oracle_loc": 519,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-fs",
+        "target_scope": "rust/crates/fs/tool-fs/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-fs-tool-str-replace-editor",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/fs/tool-str-replace-editor/src/index.ts"
+        ],
+        "oracle_loc": 537,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/fs/tool-str-replace-editor",
+        "target_scope": "rust/crates/fs/tool-str-replace-editor/src/units/u112b",
+        "unit_id": "u112b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-lsp-lsp = { path = \"../lsp\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 12,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-lsp-lsp-stdio",
+        "group": "lsp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/lsp/lsp-stdio/src/abort.ts",
+          "packages/lsp/lsp-stdio/src/connection.ts",
+          "packages/lsp/lsp-stdio/src/framing.ts",
+          "packages/lsp/lsp-stdio/src/host.ts",
+          "packages/lsp/lsp-stdio/src/index.ts",
+          "packages/lsp/lsp-stdio/src/instance.ts",
+          "packages/lsp/lsp-stdio/src/protocol.ts",
+          "packages/lsp/lsp-stdio/src/translate.ts"
+        ],
+        "oracle_loc": 1757,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "connection.rs",
+          "framing.rs",
+          "mod.rs",
+          "provider.rs",
+          "tests.rs",
+          "translate.rs"
+        ],
+        "rust_files_in_visible_branch": 6,
+        "rust_lines_in_visible_branch_scope": 1403,
+        "source_package": "packages/lsp/lsp-stdio",
+        "target_scope": "rust/crates/lsp/lsp-stdio/src/units/u109a",
+        "unit_id": "u109a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "thiserror = { workspace = true }"
+          },
+          {
+            "line": 12,
+            "text": "tokio-util = \"0.7\""
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-lsp-lsp",
+        "group": "lsp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/lsp/lsp/src/brand.ts",
+          "packages/lsp/lsp/src/index.ts",
+          "packages/lsp/lsp/src/types.ts"
+        ],
+        "oracle_loc": 320,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 334,
+        "source_package": "packages/lsp/lsp",
+        "target_scope": "rust/crates/lsp/lsp/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-lsp-lsp = { path = \"../lsp\" }"
+          },
+          {
+            "line": 12,
+            "text": "percent-encoding = \"2\""
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "url = \"2\""
+          },
+          {
+            "line": 18,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-lsp-tool-lsp",
+        "group": "lsp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/lsp/tool-lsp/src/index.ts",
+          "packages/lsp/tool-lsp/src/render.ts"
+        ],
+        "oracle_loc": 439,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "render.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 470,
+        "source_package": "packages/lsp/tool-lsp",
+        "target_scope": "rust/crates/lsp/tool-lsp/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-mcp-mcp-account",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/mcp/mcp-account/src/account.ts",
+          "packages/mcp/mcp-account/src/index.ts",
+          "packages/mcp/mcp-account/src/locales.ts",
+          "packages/mcp/mcp-account/src/types.ts"
+        ],
+        "oracle_loc": 555,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/mcp/mcp-account",
+        "target_scope": "rust/crates/mcp/mcp-account/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "futures = { workspace = true }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "thiserror = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio-util = { version = \"0.7\", features = [\"codec\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-mcp-mcp-client",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/mcp/mcp-client/src/config.ts",
+          "packages/mcp/mcp-client/src/connection.ts",
+          "packages/mcp/mcp-client/src/credentials.ts",
+          "packages/mcp/mcp-client/src/deadline.ts",
+          "packages/mcp/mcp-client/src/diagnostic.ts",
+          "packages/mcp/mcp-client/src/generation.ts",
+          "packages/mcp/mcp-client/src/host.ts",
+          "packages/mcp/mcp-client/src/index.ts",
+          "packages/mcp/mcp-client/src/oauth-credentials.ts",
+          "packages/mcp/mcp-client/src/oauth-options.ts"
+        ],
+        "oracle_loc": 1667,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "stdio.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 650,
+        "source_package": "packages/mcp/mcp-client",
+        "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+        "unit_id": "u106a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "futures = { workspace = true }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "thiserror = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio-util = { version = \"0.7\", features = [\"codec\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-mcp-mcp-client",
+        "group": "mcp",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/mcp/mcp-client/src/oauth.ts",
+          "packages/mcp/mcp-client/src/probe.ts",
+          "packages/mcp/mcp-client/src/server-context.ts",
+          "packages/mcp/mcp-client/src/status.ts",
+          "packages/mcp/mcp-client/src/templates.ts",
+          "packages/mcp/mcp-client/src/tool-loading.ts",
+          "packages/mcp/mcp-client/src/tools.ts",
+          "packages/mcp/mcp-client/src/transport.ts",
+          "packages/mcp/mcp-client/src/types.ts"
+        ],
+        "oracle_loc": 1719,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/mcp/mcp-client",
+        "target_scope": "rust/crates/mcp/mcp-client/src/units/u106b",
+        "unit_id": "u106b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-mcp-mcp-client = { path = \"../mcp-client\" }"
+          },
+          {
+            "line": 13,
+            "text": "jsonschema = { version = \"0.63\", default-features = false }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "sha2 = \"0.10\""
+          },
+          {
+            "line": 16,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-mcp-mcp-manager",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/mcp/mcp-manager/src/index.ts",
+          "packages/mcp/mcp-manager/src/types.ts"
+        ],
+        "oracle_loc": 751,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "client.rs",
+          "manager.rs",
+          "mod.rs",
+          "tool.rs"
+        ],
+        "rust_files_in_visible_branch": 4,
+        "rust_lines_in_visible_branch_scope": 926,
+        "source_package": "packages/mcp/mcp-manager",
+        "target_scope": "rust/crates/mcp/mcp-manager/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-mcp-mcp-resources",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/mcp/mcp-resources/src/index.ts",
+          "packages/mcp/mcp-resources/src/render.ts",
+          "packages/mcp/mcp-resources/src/tools.ts"
+        ],
+        "oracle_loc": 224,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 333,
+        "source_package": "packages/mcp/mcp-resources",
+        "target_scope": "rust/crates/mcp/mcp-resources/src/units/u108a",
+        "unit_id": "u108a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/bindings.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/bootstrap.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/config.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/configuration.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/environment.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/execution.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/index.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/json-wire.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/launch.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-json.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-ledger.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/output-stream.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/persistent-process-entry.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/persistent-process.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/policy-processes.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/process-entry.ts",
+          "packages/ptc-runtime/ptc-runtime-node/tsdown.config.ts"
+        ],
+        "oracle_loc": 1909,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105a",
+        "unit_id": "u105a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/async-function.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/index.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/repl.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl-evaluator.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/scoped-repl.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/types.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script-await.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/evaluators/vm-script.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/process.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/protocol.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/rpc.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/worker.ts"
+        ],
+        "oracle_loc": 1859,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105b",
+        "unit_id": "u105b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime-node",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/evaluation-ended.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/module-hooks.ts",
+          "packages/ptc-runtime/ptc-runtime-node/src/imports/vm-modules.ts"
+        ],
+        "oracle_loc": 369,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime-node",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime-node/src/units/u105c",
+        "unit_id": "u105c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ptc-runtime-ptc-runtime",
+        "group": "ptc-runtime",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ptc-runtime/ptc-runtime/src/image.ts",
+          "packages/ptc-runtime/ptc-runtime/src/index.ts",
+          "packages/ptc-runtime/ptc-runtime/src/inspectable-value.ts",
+          "packages/ptc-runtime/ptc-runtime/src/types.ts"
+        ],
+        "oracle_loc": 391,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ptc-runtime/ptc-runtime",
+        "target_scope": "rust/crates/ptc-runtime/ptc-runtime/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-sandbox-sandbox = { path = \"../sandbox\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-sandbox-sandbox-local",
+        "group": "sandbox",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/sandbox/sandbox-local/src/index.ts",
+          "packages/sandbox/sandbox-local/src/profiles.ts"
+        ],
+        "oracle_loc": 686,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 163,
+        "source_package": "packages/sandbox/sandbox-local",
+        "target_scope": "rust/crates/sandbox/sandbox-local/src/units/u110b",
+        "unit_id": "u110b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-sandbox-sandbox = { path = \"../sandbox\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-sandbox-sandbox-policy",
+        "group": "sandbox",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/sandbox/sandbox-policy/src/index.ts",
+          "packages/sandbox/sandbox-policy/src/session-mode.ts",
+          "packages/sandbox/sandbox-policy/tsdown.config.ts"
+        ],
+        "oracle_loc": 351,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 107,
+        "source_package": "packages/sandbox/sandbox-policy",
+        "target_scope": "rust/crates/sandbox/sandbox-policy/src/units/u106c",
+        "unit_id": "u106c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/tsdown.config.ts"
+        ],
+        "oracle_loc": 16,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108a",
+        "unit_id": "u108a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/src/acl-skill.ts",
+          "packages/sandbox/sandbox-windows-acl/src/acl.ts",
+          "packages/sandbox/sandbox-windows-acl/src/ffi.ts",
+          "packages/sandbox/sandbox-windows-acl/src/grant.ts",
+          "packages/sandbox/sandbox-windows-acl/src/index.ts",
+          "packages/sandbox/sandbox-windows-acl/src/path-boundary.ts",
+          "packages/sandbox/sandbox-windows-acl/src/runner.ts",
+          "packages/sandbox/sandbox-windows-acl/src/spawn.ts"
+        ],
+        "oracle_loc": 1766,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108b",
+        "unit_id": "u108b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-sandbox-sandbox-windows-acl",
+        "group": "sandbox",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/sandbox/sandbox-windows-acl/src/token.ts",
+          "packages/sandbox/sandbox-windows-acl/src/win32-abi.ts",
+          "packages/sandbox/sandbox-windows-acl/src/workspace-sid.ts"
+        ],
+        "oracle_loc": 428,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/sandbox/sandbox-windows-acl",
+        "target_scope": "rust/crates/sandbox/sandbox-windows-acl/src/units/u108c",
+        "unit_id": "u108c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "thiserror = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-sandbox-sandbox",
+        "group": "sandbox",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/sandbox/sandbox/src/diagnostics.ts",
+          "packages/sandbox/sandbox/src/escalation.ts",
+          "packages/sandbox/sandbox/src/index.ts",
+          "packages/sandbox/sandbox/src/locales.ts",
+          "packages/sandbox/sandbox/src/roots.ts"
+        ],
+        "oracle_loc": 759,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 153,
+        "source_package": "packages/sandbox/sandbox",
+        "target_scope": "rust/crates/sandbox/sandbox/src/units/u110b",
+        "unit_id": "u110b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-shell-shell = { path = \"../shell\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-subprocess-subprocess-local = { path = \"../../subprocess/subprocess-local\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-shell-bash-local",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/shell/bash-local/src/index.ts"
+        ],
+        "oracle_loc": 404,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 28,
+        "source_package": "packages/shell/bash-local",
+        "target_scope": "rust/crates/shell/bash-local/src/units/u110b",
+        "unit_id": "u110b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-sandbox-sandbox = { path = \"../../sandbox/sandbox\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-shell-shell = { path = \"../shell\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-shell-bash-sandbox",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/shell/bash-sandbox/src/helpers.ts",
+          "packages/shell/bash-sandbox/src/index.ts"
+        ],
+        "oracle_loc": 206,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 58,
+        "source_package": "packages/shell/bash-sandbox",
+        "target_scope": "rust/crates/shell/bash-sandbox/src/units/u112b",
+        "unit_id": "u112b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-pwsh-local",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/pwsh-local/src/index.ts",
+          "packages/shell/pwsh-local/src/resolve.ts"
+        ],
+        "oracle_loc": 528,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/pwsh-local",
+        "target_scope": "rust/crates/shell/pwsh-local/src/units/u108c",
+        "unit_id": "u108c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-pwsh-sandbox",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/pwsh-sandbox/src/helpers.ts",
+          "packages/shell/pwsh-sandbox/src/index.ts"
+        ],
+        "oracle_loc": 320,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/pwsh-sandbox",
+        "target_scope": "rust/crates/shell/pwsh-sandbox/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-shell-env",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/shell-env/src/error.ts",
+          "packages/shell/shell-env/src/index.ts"
+        ],
+        "oracle_loc": 255,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/shell-env",
+        "target_scope": "rust/crates/shell/shell-env/src/units/u114a",
+        "unit_id": "u114a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-shell",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/shell/src/index.ts",
+          "packages/shell/shell/src/render.ts",
+          "packages/shell/shell/src/types.ts"
+        ],
+        "oracle_loc": 377,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/shell",
+        "target_scope": "rust/crates/shell/shell/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-terminal-terminal = { path = \"../../terminal/terminal\" }"
+          },
+          {
+            "line": 12,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "uuid = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-shell-tool-bash-persistent",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/shell/tool-bash-persistent/src/index.ts"
+        ],
+        "oracle_loc": 488,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "output.rs",
+          "tests.rs"
+        ],
+        "rust_files_in_visible_branch": 3,
+        "rust_lines_in_visible_branch_scope": 636,
+        "source_package": "packages/shell/tool-bash-persistent",
+        "target_scope": "rust/crates/shell/tool-bash-persistent/src/units/u113a",
+        "unit_id": "u113a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-shell-shell = { path = \"../shell\" }"
+          },
+          {
+            "line": 13,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 14,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 19,
+            "text": "libc = \"0.2\""
+          },
+          {
+            "line": 22,
+            "text": "dsh-shell-bash-local = { path = \"../bash-local\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-shell-tool-bash",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/shell/tool-bash/src/background.ts",
+          "packages/shell/tool-bash/src/index.ts",
+          "packages/shell/tool-bash/src/render.ts"
+        ],
+        "oracle_loc": 872,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 283,
+        "source_package": "packages/shell/tool-bash",
+        "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-tool-pwsh-persistent",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/tool-pwsh-persistent/src/index.ts"
+        ],
+        "oracle_loc": 500,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/tool-pwsh-persistent",
+        "target_scope": "rust/crates/shell/tool-pwsh-persistent/src/units/u114a",
+        "unit_id": "u114a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-shell-tool-pwsh",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/shell/tool-pwsh/src/background.ts",
+          "packages/shell/tool-pwsh/src/index.ts",
+          "packages/shell/tool-pwsh/src/render.ts"
+        ],
+        "oracle_loc": 946,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/shell/tool-pwsh",
+        "target_scope": "rust/crates/shell/tool-pwsh/src/units/u113b",
+        "unit_id": "u113b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-fs-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/fs-ssh/src/index.ts"
+        ],
+        "oracle_loc": 126,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/fs-ssh",
+        "target_scope": "rust/crates/ssh/fs-ssh/src/units/u113b",
+        "unit_id": "u113b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-sandbox-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/sandbox-ssh/src/index.ts"
+        ],
+        "oracle_loc": 33,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/sandbox-ssh",
+        "target_scope": "rust/crates/ssh/sandbox-ssh/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-ssh-helper-runtime",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/ssh-helper-runtime/src/index.ts"
+        ],
+        "oracle_loc": 39,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/ssh-helper-runtime",
+        "target_scope": "rust/crates/ssh/ssh-helper-runtime/src/units/u106c",
+        "unit_id": "u106c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/ssh/src/helper-entry.ts",
+          "packages/ssh/ssh/src/helper-processes.ts",
+          "packages/ssh/ssh/src/helper.ts",
+          "packages/ssh/ssh/src/index.ts",
+          "packages/ssh/ssh/src/protocol.ts",
+          "packages/ssh/ssh/src/schemas.ts",
+          "packages/ssh/ssh/src/stream-security.ts",
+          "packages/ssh/ssh/tsdown.config.ts"
+        ],
+        "oracle_loc": 1515,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/ssh",
+        "target_scope": "rust/crates/ssh/ssh/src/units/u111b",
+        "unit_id": "u111b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-ssh-subprocess-ssh",
+        "group": "ssh",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/ssh/subprocess-ssh/src/index.ts"
+        ],
+        "oracle_loc": 345,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/ssh/subprocess-ssh",
+        "target_scope": "rust/crates/ssh/subprocess-ssh/src/units/u107b",
+        "unit_id": "u107b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/scripts/ensure-spawn-helper.mjs",
+          "packages/subprocess/subprocess-local/src/bin.ts",
+          "packages/subprocess/subprocess-local/src/control-spawn.ts",
+          "packages/subprocess/subprocess-local/src/index.ts",
+          "packages/subprocess/subprocess-local/src/linux-execve.ts",
+          "packages/subprocess/subprocess-local/src/linux-scope-selector.ts",
+          "packages/subprocess/subprocess-local/src/linux-scope.ts",
+          "packages/subprocess/subprocess-local/src/managed-owner.ts",
+          "packages/subprocess/subprocess-local/src/output.ts",
+          "packages/subprocess/subprocess-local/tsdown.config.ts"
+        ],
+        "oracle_loc": 1778,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 103,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104a",
+        "unit_id": "u104a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/src/process-inspector.ts",
+          "packages/subprocess/subprocess-local/src/runner-launch.ts",
+          "packages/subprocess/subprocess-local/src/runner-protocol.ts",
+          "packages/subprocess/subprocess-local/src/shell-activity.ts",
+          "packages/subprocess/subprocess-local/src/spawn-runner.ts"
+        ],
+        "oracle_loc": 1799,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104b",
+        "unit_id": "u104b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": false,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/src/spawn.ts",
+          "packages/subprocess/subprocess-local/src/terminal.ts",
+          "packages/subprocess/subprocess-local/src/windows-inspector.ts",
+          "packages/subprocess/subprocess-local/src/windows-job.ts"
+        ],
+        "oracle_loc": 1594,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": null,
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "inferred_from_package_rollup",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104c",
+        "unit_id": "u104c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-subprocess-subprocess",
+        "group": "subprocess",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/subprocess/subprocess/src/control.ts",
+          "packages/subprocess/subprocess/src/error.ts",
+          "packages/subprocess/subprocess/src/index.ts",
+          "packages/subprocess/subprocess/src/types.ts",
+          "packages/subprocess/subprocess/tsdown.config.ts"
+        ],
+        "oracle_loc": 591,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "interactive.rs",
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 106,
+        "source_package": "packages/subprocess/subprocess",
+        "target_scope": "rust/crates/subprocess/subprocess/src/units/u111c",
+        "unit_id": "u111c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-subprocess-win32-process",
+        "group": "subprocess",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/subprocess/win32-process/src/abi.ts",
+          "packages/subprocess/win32-process/src/control-stdio.ts",
+          "packages/subprocess/win32-process/src/errors.ts",
+          "packages/subprocess/win32-process/src/ffi.ts",
+          "packages/subprocess/win32-process/src/index.ts",
+          "packages/subprocess/win32-process/src/koffi.ts",
+          "packages/subprocess/win32-process/src/process.ts"
+        ],
+        "oracle_loc": 1195,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/subprocess/win32-process",
+        "target_scope": "rust/crates/subprocess/win32-process/src/units/u114b",
+        "unit_id": "u114b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          }
+        ],
+        "changed_in_visible_branch": false,
+        "crate": "dsh-terminal-terminal-bash",
+        "group": "terminal",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": true,
+        "oracle_files": [
+          "packages/terminal/terminal-bash/src/config.ts",
+          "packages/terminal/terminal-bash/src/index.ts",
+          "packages/terminal/terminal-bash/src/sanitize.ts",
+          "packages/terminal/terminal-bash/src/session.ts"
+        ],
+        "oracle_loc": 1369,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 3,
+        "source_package": "packages/terminal/terminal-bash",
+        "target_scope": "rust/crates/terminal/terminal-bash/src/units/u113c",
+        "unit_id": "u113c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-terminal-terminal",
+        "group": "terminal",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/terminal/terminal/src/error.ts",
+          "packages/terminal/terminal/src/index.ts",
+          "packages/terminal/terminal/src/types.ts"
+        ],
+        "oracle_loc": 694,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "registry.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 756,
+        "source_package": "packages/terminal/terminal",
+        "target_scope": "rust/crates/terminal/terminal/src/units/u114b",
+        "unit_id": "u114b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-web-web = { path = \"../web\" }"
+          },
+          {
+            "line": 13,
+            "text": "futures = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "htmd = \"0.6.1\""
+          },
+          {
+            "line": 15,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 17,
+            "text": "url = \"2\""
+          },
+          {
+            "line": 20,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-web-tool-web",
+        "group": "web",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/web/tool-web/src/fetch.ts",
+          "packages/web/tool-web/src/index.ts",
+          "packages/web/tool-web/src/search.ts",
+          "packages/web/tool-web/src/trust.ts",
+          "packages/web/tool-web/src/turndown-plugin-gfm.d.ts"
+        ],
+        "oracle_loc": 1061,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "fetch.rs",
+          "mod.rs",
+          "search.rs"
+        ],
+        "rust_files_in_visible_branch": 3,
+        "rust_lines_in_visible_branch_scope": 836,
+        "source_package": "packages/web/tool-web",
+        "target_scope": "rust/crates/web/tool-web/src/units/u114c",
+        "unit_id": "u114c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-web-web = { path = \"../web\" }"
+          },
+          {
+            "line": 12,
+            "text": "reqwest = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-web-web-deepseek-api",
+        "group": "web",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/web/web-deepseek-api/src/fetch.ts",
+          "packages/web/web-deepseek-api/src/index.ts",
+          "packages/web/web-deepseek-api/src/search.ts",
+          "packages/web/web-deepseek-api/src/transport.ts"
+        ],
+        "oracle_loc": 943,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "search.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 498,
+        "source_package": "packages/web/web-deepseek-api",
+        "target_scope": "rust/crates/web/web-deepseek-api/src/units/u112b",
+        "unit_id": "u112b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-web-web = { path = \"../web\" }"
+          },
+          {
+            "line": 12,
+            "text": "encoding_rs = \"0.8\""
+          },
+          {
+            "line": 13,
+            "text": "reqwest = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-web-web-fetch-http",
+        "group": "web",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/web/web-fetch-http/src/index.ts",
+          "packages/web/web-fetch-http/src/policy.ts",
+          "packages/web/web-fetch-http/src/provider.ts",
+          "packages/web/web-fetch-http/src/transport-failure.ts"
+        ],
+        "oracle_loc": 601,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "policy.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 450,
+        "source_package": "packages/web/web-fetch-http",
+        "target_scope": "rust/crates/web/web-fetch-http/src/units/u112c",
+        "unit_id": "u112c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-web-web = { path = \"../web\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-web-web-deepseek-api = { path = \"../web-deepseek-api\" }"
+          },
+          {
+            "line": 13,
+            "text": "reqwest = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-web-web-search-deepseek",
+        "group": "web",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/web/web-search-deepseek/src/index.ts",
+          "packages/web/web-search-deepseek/src/provider.ts",
+          "packages/web/web-search-deepseek/src/types.ts"
+        ],
+        "oracle_loc": 740,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 215,
+        "source_package": "packages/web/web-search-deepseek",
+        "target_scope": "rust/crates/web/web-search-deepseek/src/units/u108c",
+        "unit_id": "u108c",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "thiserror = { workspace = true }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-web-web",
+        "group": "web",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/web/web/src/index.ts",
+          "packages/web/web/src/types.ts"
+        ],
+        "oracle_loc": 545,
+        "owner": "ui-conversation-tools",
+        "owner_exact": "ui-conversation-tools",
+        "owner_inferred_from_package_rollup": "ui-conversation-tools",
+        "ownership_status": "retained_by_original_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 90,
+        "source_package": "packages/web/web",
+        "target_scope": "rust/crates/web/web/src/units/u109b",
+        "unit_id": "u109b",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      }
+    ],
+    "support_assignment_line_evidence": {
+      "vm2-execution-runtime": "ownership/shared-support-assignments.json lines 1652-1788",
+      "vm2-fs-shell-terminal": "ownership/shared-support-assignments.json lines 1789-1928"
+    },
+    "support_overlap_in_lane_ui_conversation_tools": [
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 11,
+            "text": "tempfile = \"3\""
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-fs-local",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/fs-local/src/fsio.ts",
+          "packages/fs/fs-local/src/index.ts",
+          "packages/fs/fs-local/src/win32.ts"
+        ],
+        "oracle_loc": 1401,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 1,
+        "source_package": "packages/fs/fs-local",
+        "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+        "unit_id": "u112a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-fs-fs-observation-policy = { path = \"../fs-observation-policy\" }"
+          },
+          {
+            "line": 13,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 18,
+            "text": "dsh-fs-fs-local = { path = \"../fs-local\" }"
+          },
+          {
+            "line": 19,
+            "text": "tempfile = \"3\""
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-fs-tool-fs",
+        "group": "fs",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/fs/tool-fs/src/apply-patch-output.ts",
+          "packages/fs/tool-fs/src/apply-patch-presentation.ts",
+          "packages/fs/tool-fs/src/apply-patch.ts",
+          "packages/fs/tool-fs/src/diff.ts",
+          "packages/fs/tool-fs/src/edit.ts",
+          "packages/fs/tool-fs/src/error.ts",
+          "packages/fs/tool-fs/src/image-error.ts",
+          "packages/fs/tool-fs/src/index.ts",
+          "packages/fs/tool-fs/src/mutation-result.ts",
+          "packages/fs/tool-fs/src/read-image.ts",
+          "packages/fs/tool-fs/src/read-render.ts",
+          "packages/fs/tool-fs/src/read-target.ts",
+          "packages/fs/tool-fs/src/read.ts",
+          "packages/fs/tool-fs/src/sandbox.ts",
+          "packages/fs/tool-fs/src/session-cwd.ts",
+          "packages/fs/tool-fs/src/write.ts"
+        ],
+        "oracle_loc": 1949,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "window.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 523,
+        "source_package": "packages/fs/tool-fs",
+        "target_scope": "rust/crates/fs/tool-fs/src/units/u107a",
+        "unit_id": "u107a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "futures = { workspace = true }"
+          },
+          {
+            "line": 12,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 13,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "thiserror = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio-util = { version = \"0.7\", features = [\"codec\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-mcp-mcp-client",
+        "group": "mcp",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/mcp/mcp-client/src/config.ts",
+          "packages/mcp/mcp-client/src/connection.ts",
+          "packages/mcp/mcp-client/src/credentials.ts",
+          "packages/mcp/mcp-client/src/deadline.ts",
+          "packages/mcp/mcp-client/src/diagnostic.ts",
+          "packages/mcp/mcp-client/src/generation.ts",
+          "packages/mcp/mcp-client/src/host.ts",
+          "packages/mcp/mcp-client/src/index.ts",
+          "packages/mcp/mcp-client/src/oauth-credentials.ts",
+          "packages/mcp/mcp-client/src/oauth-options.ts"
+        ],
+        "oracle_loc": 1667,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs",
+          "stdio.rs"
+        ],
+        "rust_files_in_visible_branch": 2,
+        "rust_lines_in_visible_branch_scope": 650,
+        "source_package": "packages/mcp/mcp-client",
+        "target_scope": "rust/crates/mcp/mcp-client/src/units/u106a",
+        "unit_id": "u106a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "async-trait = { workspace = true }"
+          },
+          {
+            "line": 11,
+            "text": "dsh-fs-fs = { path = \"../../fs/fs\" }"
+          },
+          {
+            "line": 12,
+            "text": "dsh-shell-shell = { path = \"../shell\" }"
+          },
+          {
+            "line": 13,
+            "text": "dsh-subprocess-subprocess = { path = \"../../subprocess/subprocess\" }"
+          },
+          {
+            "line": 14,
+            "text": "serde = { workspace = true }"
+          },
+          {
+            "line": 15,
+            "text": "serde_json = { workspace = true }"
+          },
+          {
+            "line": 16,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 19,
+            "text": "libc = \"0.2\""
+          },
+          {
+            "line": 22,
+            "text": "dsh-shell-bash-local = { path = \"../bash-local\" }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-shell-tool-bash",
+        "group": "shell",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/shell/tool-bash/src/background.ts",
+          "packages/shell/tool-bash/src/index.ts",
+          "packages/shell/tool-bash/src/render.ts"
+        ],
+        "oracle_loc": 872,
+        "owner": "vm2-fs-shell-terminal",
+        "owner_exact": "vm2-fs-shell-terminal",
+        "owner_inferred_from_package_rollup": "vm2-fs-shell-terminal",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 283,
+        "source_package": "packages/shell/tool-bash",
+        "target_scope": "rust/crates/shell/tool-bash/src/units/u111a",
+        "unit_id": "u111a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      },
+      {
+        "cargo_dependency_lines": [
+          {
+            "line": 9,
+            "text": "dsh-prelude = { path = \"../../prelude\" }"
+          },
+          {
+            "line": 10,
+            "text": "dsh-subprocess-subprocess = { path = \"../subprocess\" }"
+          },
+          {
+            "line": 11,
+            "text": "tokio = { workspace = true }"
+          },
+          {
+            "line": 14,
+            "text": "rustix = { version = \"1\", features = [\"fs\", \"process\"] }"
+          }
+        ],
+        "changed_in_visible_branch": true,
+        "crate": "dsh-subprocess-subprocess-local",
+        "group": "subprocess",
+        "has_exact_ownership_entry": true,
+        "mod_placeholder": false,
+        "oracle_files": [
+          "packages/subprocess/subprocess-local/scripts/ensure-spawn-helper.mjs",
+          "packages/subprocess/subprocess-local/src/bin.ts",
+          "packages/subprocess/subprocess-local/src/control-spawn.ts",
+          "packages/subprocess/subprocess-local/src/index.ts",
+          "packages/subprocess/subprocess-local/src/linux-execve.ts",
+          "packages/subprocess/subprocess-local/src/linux-scope-selector.ts",
+          "packages/subprocess/subprocess-local/src/linux-scope.ts",
+          "packages/subprocess/subprocess-local/src/managed-owner.ts",
+          "packages/subprocess/subprocess-local/src/output.ts",
+          "packages/subprocess/subprocess-local/tsdown.config.ts"
+        ],
+        "oracle_loc": 1778,
+        "owner": "vm2-execution-runtime",
+        "owner_exact": "vm2-execution-runtime",
+        "owner_inferred_from_package_rollup": "vm2-execution-runtime",
+        "ownership_status": "reassigned_to_support_lane",
+        "public_unit_modules": [
+          "mod.rs"
+        ],
+        "rust_files_in_visible_branch": 1,
+        "rust_lines_in_visible_branch_scope": 103,
+        "source_package": "packages/subprocess/subprocess-local",
+        "target_scope": "rust/crates/subprocess/subprocess-local/src/units/u104a",
+        "unit_id": "u104a",
+        "visible_branch": "origin/devin/lane-ui-conversation-tools"
+      }
+    ]
+  }
+}

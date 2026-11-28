@@ -1,0 +1,13 @@
+{
+  "lane": "workspace-filewatch-fs-contract",
+  "status": "complete",
+  "summary": "Completed compile-free extraction of the workspace/filewatch/filesystem contract into owned support artifacts. Created a detailed README, seven-area contract matrix, 32 machine-readable oracle-verified behavioral fixtures, a self-contained validator, and a generated validation report. Evidence validation passes 102/102 citations. Commands run: python3 -m py_compile validate_contract_surface.py (passed); validate_contract_surface.py --output validation-report.json --no-fail (report generated). No production implementation files, tests, manifests, ownership files, or original TypeScript were edited; no compilation, broad build, or git mutation was performed.",
+  "artifacts": [
+    "README.md",
+    "contract-matrix.json",
+    "fixtures/workspace-filewatch-fs-contract.fixtures.json",
+    "validate_contract_surface.py",
+    "validation-report.json"
+  ],
+  "critical_findings": "Oracle extraction is complete and evidence-backed. Current Rust target gaps are major at this snapshot: validation-report.json shows 10/12 static surface checks failing. Verified directly: rust/crates/fs/fs/src/operations.rs lines 7-21 omit FS_ABORTED/FS_PATCH_MISMATCH/FS_SAME_TARGET/FS_ALREADY_EXISTS equivalents; lines 157-176 expose only resolve/stat/lstat/list/read/write/edit and omit watch, processPath/fileUrl/containment, streaming text, byte ranges, patch, delete, and move. rust/crates/fs/fs-local/src/local.rs lines 15-19 and 87-94 use one global mutex, unlike the oracle per-target-key serialization in packages/fs/fs-local/src/index.ts lines 108-146. rust/crates/fs/fs-local/src/local.rs lines 413-415 strips a UTF-8 BOM while the oracle strict decoder at packages/fs/fs-local/src/fsio.ts lines 352-359 does not, a verified behavioral divergence. u008b workspace-files, u112a fs-observation-policy, u162b directory-node, and u162c search/store units remain three-line placeholders. No static evidence was found for workspace watch feed, ripgrep ignore invocation, DirectoryNode dirty/coalescing lifecycle, or search preferences. Static passes in the report are presence heuristics only and are not behavioral proof."
+}

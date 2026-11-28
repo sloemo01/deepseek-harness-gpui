@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "lane": "harness-auth-admission",
+  "generatedAt": "2026-11-28T03:09:00Z",
+  "oracleRoot": "/Users/devin/repos/deepseek-harness",
+  "targetRoot": "/Users/devin/repos/deepseek-harness-gpui",
+  "status": "oracle-extraction-complete-target-scan-heuristic",
+  "surfaceInterpretation": {
+    "kind": "inference",
+    "note": "The lane wording 'local/remote/desktop/web/API surfaces' is not a named TypeScript matrix. This artifact maps it to: local headless/in-process operation, remote browser login/pairing, Desktop shell-to-Host, the ordinary browser Web surface, and programmatic API surfaces (/connect, SDK stdio, ACP stdio). Experimental LiveShare is included separately because it is the only production-checkout non-owner principal found outside tests."
+  },
+  "crossCuttingInvariants": [
+    {
+      "id": "peer-principal-fixed-host-side",
+      "fact": "A Peer principal is fixed by in-process Host code when the Peer is created; no wire field can set it. The built-in principal is owner; extension principals are credential-free JSON.",
+      "evidence": [
+        {
+          "path": "packages/typert/protocol/src/types.ts",
+          "lines": "450-477",
+          "symbol": "PrincipalMap/PeerScope"
+        }
+      ]
+    },
+    {
+      "id": "webserver-route-policy",
+      "fact": "Web routes use auth policies anonymous, required, or deny; missing auth defaults to required. deny is 403. Without an authorizer, anonymous allows and required denies 503; an allow without a Peer on required is 503, and an aborted Peer is 401.",
+      "evidence": [
+        {
+          "path": "packages/host/webserver/src/index.ts",
+          "lines": "94-111,780-794",
+          "symbol": "WebAuthPolicy/WebAdmission/authorize"
+        }
+      ]
+    },
+    {
+      "id": "source-trust-before-credentials",
+      "fact": "For anonymous and required HTTP/WebSocket routes, Connection first applies the Host/Origin/Fetch-Metadata source fence. Host must be loopback, the listener bind IP literal, or trustedHosts. sec-fetch-site: cross-site is refused. An attached Origin must name the same authority. Source rejection is 403 even for anonymous assets or login routes; trusted unauthenticated access to protected routes is 401.",
+      "evidence": [
+        {
+          "path": "packages/client/connection/src/api-request-trust.ts",
+          "lines": "121-150,160-176",
+          "symbol": "isTrustedApiRequest"
+        },
+        {
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "lines": "87-95,117-120",
+          "symbol": "webserver/authorize listener"
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "lines": "49-50",
+          "symbol": "Browser authentication and request trust"
+        }
+      ]
+    },
+    {
+      "id": "ordered-provider-authentication",
+      "fact": "ConnectionAuthentication tries registered providers in order, uses the first live Peer, lets a provider exception fall through to later providers, returns 503 when verification failed without success, otherwise 401. Credential verification itself does not apply source policy.",
+      "evidence": [
+        {
+          "path": "packages/client/connection/src/authentication.ts",
+          "lines": "36-56",
+          "symbol": "ConnectionAuthentication.authenticate"
+        }
+      ]
+    },
+    {
+      "id": "authenticated-peer-required",
+      "fact": "Every Host RPC method and WebSocket stream requires an authenticated Peer. Token v2 cookies can authenticate either page or API requests; there is no page/API purpose level. Exact Fetch routes bypass Gateway access checks and are owner-only.",
+      "evidence": [
+        {
+          "path": "packages/client/connection/README.md",
+          "lines": "41-43,51-53",
+          "symbol": "Browser authentication and request trust"
+        },
+        {
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "lines": "151-158,196-203",
+          "symbol": "createSharedFetchHandler/register"
+        }
+      ]
+    },
+    {
+      "id": "owner-bypass-and-nonowner-gateway-decision",
+      "fact": "The Gateway never asks remote-access policy for owner. For non-owner calls it validates endpoint arguments, resolves every touched resource, then asks remoteAccess.decide before lookup or Context resolution. Invalid resources deny as resource-invalid; denied calls throw remote-access/denied before activating a Session. Non-owner event forwarding is all-or-nothing and denied/invalid events are dropped for that recipient.",
+      "evidence": [
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "lines": "769-803",
+          "symbol": "prepareInvocation"
+        },
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "lines": "592-613",
+          "symbol": "broadcastRemoteEvent"
+        },
+        {
+          "path": "packages/api/gateway/README.md",
+          "lines": "33-34",
+          "symbol": "Gateway access description"
+        }
+      ]
+    },
+    {
+      "id": "remote-access-decision-rule",
+      "fact": "remoteAccess/follow is always allowed so every Peer reads its own snapshot. Otherwise a non-owner action is allowed only when every listed resource has some binding whose role lists the action and whose condition allows. No policy means no-allow. Policy exceptions collapse to policy-failed. The owner is always allowed.",
+      "evidence": [
+        {
+          "path": "packages/api/remote-access/src/index.ts",
+          "lines": "183-221",
+          "symbol": "RemoteAccessService.decide"
+        }
+      ]
+    },
+    {
+      "id": "remote-access-list-filtering",
+      "fact": "List/filter methods use remoteAccess.allows(resource); outside a Remote invocation it is true, while a non-owner invocation requires a currently allowing binding for the same endpoint action on that resource. Owner results are unfiltered.",
+      "evidence": [
+        {
+          "path": "packages/api/remote-access/src/index.ts",
+          "lines": "224-244",
+          "symbol": "RemoteAccessService.allows"
+        }
+      ]
+    },
+    {
+      "id": "interactions-not-authorization",
+      "fact": "Peer interactions govern forwarded-event participation only and do not grant business permissions. Forwarded-event streams/results require interactions=answer; event results are owner-only and bound to the same Peer. API /connect defaults interactions to none.",
+      "evidence": [
+        {
+          "path": "packages/typert/protocol/src/types.ts",
+          "lines": "476-477",
+          "symbol": "PeerScope.interactions"
+        },
+        {
+          "path": "packages/api/gateway/src/index.ts",
+          "lines": "474-481,511-516,559-562",
+          "symbol": "remote event access"
+        },
+        {
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "lines": "368-386",
+          "symbol": "authorizeConnect"
+        }
+      ]
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "local-headless-cli",
+      "surface": "local",
+      "transport": "none; one command-line process, no GUI/server/browser and no opened ports",
+      "initialCredential": "No client credential. The local invoker controls the process. Model/provider credentials are separate: shipped headless disables managed credential store/account consumers; API-key routes use launch environment, invocation cwd .env, then $DSH_HOME/.env.",
+      "admission": "Command-line invocation itself is the admission boundary. Session adoption is constrained: unknown id fails; live same-id Agent refused; subagent sessions, cwd mismatch, missing cwd, and incompatible/malformed preset records refuse before the task runs.",
+      "peerAndPrincipal": "No network Peer is created by this surface. Operationally it is the local owner.",
+      "postAdmissionAuthorization": "Normal local agent permissions/approval policy apply. No remote-access policy is involved because no Remote wire caller exists.",
+      "revocationExpiry": "Process exit ends access. Stored GUI sign-ins are ignored unless credentials are explicitly restored; this is not a filesystem access boundary.",
+      "evidence": [
+        {
+          "path": "packages/bundle/headless/README.md",
+          "lines": "12,53-58,73-77",
+          "symbol": "Summary/Credentials/Choosing the session identity"
+        }
+      ],
+      "confidence": "verified fact for behavior; surface grouping is inference"
+    },
+    {
+      "id": "in-process-owner-peer",
+      "surface": "local/in-process",
+      "transport": "same-process or shell-owned carrier",
+      "initialCredential": "None. Host code creates the Peer directly.",
+      "admission": "No wire admission. The creator Context owns Peer lifetime.",
+      "peerAndPrincipal": "HostConnectionService creates browserPeer with principal {kind:'owner'}; createPeer can create owner or extension principals but only in-process Host code chooses them.",
+      "postAdmissionAuthorization": "Owner bypasses remote-access checks. Exact routes and event answers remain owner-only where specified.",
+      "revocationExpiry": "Disposing the creator scope or Peer aborts Peer signal and ends Remote streams.",
+      "evidence": [
+        {
+          "path": "packages/client/connection/src/rpc-host.ts",
+          "lines": "78-85,123-130",
+          "symbol": "browserPeer/createPeer"
+        },
+        {
+          "path": "packages/typert/protocol/src/types.ts",
+          "lines": "463-482",
+          "symbol": "PeerScope"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "web-local-browser-token-v1",
+      "surface": "web/local",
+      "transport": "HTTP(S) browser, normally loopback; remote.mux WebSocket for streams",
+      "initialCredential": "Fresh per-process 256-bit launch token placed in the printed/opened root URL as ?token=....",
+      "admission": "GET / with exactly one valid token mints a v1 HMAC-signed authority-bound cookie and redirects 303 to ./. Invalid credential exchange is 401. The request must first pass source-trust checks. Browser cookie payload is v1 with authority, issuedAt, expiresAt; cookie name is dsh-auth-<sha256 authority base64url>; attributes are Max-Age, Path=/, Expires, HttpOnly, SameSite=Strict, plus Secure on HTTPS. Default absolute lifetime is 30 days. Root sign-in expires other generated-authority cookies beyond the 16 most recently issued.",
+      "peerAndPrincipal": "All valid v1 browser cookies authenticate to one plugin-owned shared Peer with principal owner.",
+      "postAdmissionAuthorization": "Owner principal means no remote-access restriction; exact routes are allowed because they are owner-only.",
+      "revocationExpiry": "Cookie expiry and signing-key replacement reject future requests. Plugin reload creates a new shared Peer while still-valid cookies remain accepted; ending the plugin scope ends live connections. No per-browser revocation list is documented.",
+      "evidence": [
+        {
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "lines": "15-34,73-79,186-216,305-365,411-443",
+          "symbol": "BrowserAuth"
+        },
+        {
+          "path": "packages/host/authentication-token/src/index.ts",
+          "lines": "31-42,51-61",
+          "symbol": "token provider/root exchange"
+        },
+        {
+          "path": "packages/host/authentication-token/README.md",
+          "lines": "36-42,82-86",
+          "symbol": "browser token behavior"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "web-public-remote-browser",
+      "surface": "web/remote",
+      "transport": "HTTP(S) through non-loopback bind, trusted hostname, or prefix-stripping reverse proxy",
+      "initialCredential": "Same token cookie flow when a token link is used; alternatively owner-generated QR or owner-approved pairing.",
+      "admission": "The listener never accepts wildcard host configuration; the Host/Origin fence accepts the bind IP itself, while other non-loopback authorities require trusted-host configuration. Advertisement alone grants no trust. Plain HTTP transmits bearer cookies without encryption; TLS is deployment-owned.",
+      "peerAndPrincipal": "Same owner Peer model as the credential issuer: Token v1 shared owner Peer or Remote v1 shared owner Peer.",
+      "postAdmissionAuthorization": "Owner access. Remote browser sign-in methods intentionally grant full owner access.",
+      "revocationExpiry": "Remote cookies have fixed absolute expiry, default 30 days; expiry rejects new requests but does not terminate already-admitted WebSockets. Plugin unload closes its shared Peer and connections independently of Token connections. Issued cookies are not revoked by cancelling a QR.",
+      "evidence": [
+        {
+          "path": "packages/bundle/web-app/README.md",
+          "lines": "70-91",
+          "symbol": "Listening, trust, and public deployments"
+        },
+        {
+          "path": "packages/client/remote-connection/README.md",
+          "lines": "29-33,145-150",
+          "symbol": "remote deployment/known limitations"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "remote-qr-login",
+      "surface": "remote/qr",
+      "transport": "anonymous root page plus same-origin POST to /?login=qr",
+      "initialCredential": "Owner-generated one-use 256-bit token carried only in the URL fragment of the advertised root; never the process launch token. The Host stores only a SHA-256 digest.",
+      "admission": "Only authenticated owner can create, inspect, cancel invitations or read token login links. QR redemption must be POST text/plain with a 43-character base64url body, exact advertised Host, available deployment, valid one-use ticket. GET/HEAD do not redeem. Success atomically consumes the ticket and issues Remote's independent v1 owner cookie; redeemed/expired/cancelled/replaced/pre-restart tickets fail. The anonymous login document carries no application injections or Token value.",
+      "peerAndPrincipal": "RemoteBrowserAuth valid cookies map to one shared Peer with principal owner.",
+      "postAdmissionAuthorization": "Owner access.",
+      "revocationExpiry": "One ticket outstanding per plugin instance; default invitation lifetime 120000 ms. Cancel does not revoke an already issued cookie. Remote cookie fixed expiry default 30 days; corrupt signing record fails activation; deleting/replacing it invalidates old cookies on next activation.",
+      "evidence": [
+        {
+          "path": "packages/client/remote-connection/src/login-tickets.ts",
+          "lines": "26-43,70-79",
+          "symbol": "LoginTickets.create/consume"
+        },
+        {
+          "path": "packages/client/remote-connection/src/host-route.ts",
+          "lines": "25-45,91-106",
+          "symbol": "isQrLogin/handleLogin"
+        },
+        {
+          "path": "packages/client/remote-connection/src/index.ts",
+          "lines": "105-150,212-249,278-283",
+          "symbol": "RemoteConnection"
+        },
+        {
+          "path": "packages/client/remote-connection/src/remote-auth.ts",
+          "lines": "142-170,179-198",
+          "symbol": "RemoteBrowserAuth"
+        },
+        {
+          "path": "packages/client/remote-connection/README.md",
+          "lines": "35-45",
+          "symbol": "Authentication and failures"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "remote-owner-approved-pairing",
+      "surface": "remote/pairing",
+      "transport": "anonymous exact POST routes /pairing/request, /pairing/status, /pairing/cancel",
+      "initialCredential": "Applicant browser generates UUID id plus 43-character random secret before first creation. Host generates separate display code. The display code cannot query, cancel, or collect.",
+      "admission": "Routes are anonymous but pass Host/Origin/Fetch Metadata checks. Bodies are strict JSON {id,secret}, maximum 1 KiB. Repeated creation with same id, secret, authority returns retained ticket without extending expiry or changing decision. Creation is rate-limited and pool-bounded. Owner-only remoteConnection/pairingRequests and decidePairing approve/deny after comparing display code. First approval or denial wins. Approval lets applicant collect the same Remote owner cookie once; lost delivery can retry before expiry and receives same cookie without extending it.",
+      "peerAndPrincipal": "Collected cookie authenticates through Remote provider to shared owner Peer.",
+      "postAdmissionAuthorization": "Owner access; a browser signed in through pairing can approve later requests.",
+      "revocationExpiry": "Process-local tickets expire (default requestTtlMs 300000), cancellation/denial/expiry/shutdown cannot create login. Restart/unload clears tickets without revoking issued cookies.",
+      "evidence": [
+        {
+          "path": "packages/client/remote-connection/src/pairing-routes.ts",
+          "lines": "12-47,59-120,134-163",
+          "symbol": "registerPairingRoutes/handleRequest"
+        },
+        {
+          "path": "packages/client/remote-connection/src/pairing-requests.ts",
+          "lines": "43-74,86-124",
+          "symbol": "PairingRequests"
+        },
+        {
+          "path": "packages/client/remote-connection/src/index.ts",
+          "lines": "252-283",
+          "symbol": "pairing owner methods"
+        },
+        {
+          "path": "packages/client/remote-connection/README.md",
+          "lines": "55-67,81",
+          "symbol": "Pairing requests"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "desktop-private-credential",
+      "surface": "desktop",
+      "transport": "Electron main process forwards to owned loopback Host; WebSocket and HTTP use explicit headers rather than browser cookie jar",
+      "initialCredential": "Parent generates 32 random bytes as canonical 43-character base64url and delivers it once over private parent IPC as {type:'desktop-auth',secret}. Receiver accepts exactly one valid canonical message; duplicate or malformed delivery ends authentication. The credential is in memory only.",
+      "admission": "Host plugin accepts exactly one dsh-desktop-session cookie value matching the secret using timing-safe comparison; duplicates, malformed values, and mismatches are rejected. Desktop forwarding accepts only renderer origin absent or dsh-app://app, strips incoming host/origin/cookie/sec-fetch-site, attaches the private cookie, and withholds set-cookie from responses.",
+      "peerAndPrincipal": "Successful admission reuses one Desktop plugin Peer with principal owner.",
+      "postAdmissionAuthorization": "Owner access for that Desktop lifetime.",
+      "revocationExpiry": "Disposing plugin removes provider and ends Peer. New Host process/handoff uses a new credential. Credential never enters renderer cookie jar.",
+      "evidence": [
+        {
+          "path": "apps/desktop/src/parent-authentication.ts",
+          "lines": "5-38",
+          "symbol": "DesktopParentAuthentication"
+        },
+        {
+          "path": "apps/desktop-host/src/authentication.ts",
+          "lines": "27-70",
+          "symbol": "receiveDesktopSecret"
+        },
+        {
+          "path": "apps/desktop-host/src/index.ts",
+          "lines": "159-168",
+          "symbol": "Desktop startup authentication"
+        },
+        {
+          "path": "packages/host/authentication-desktop/src/index.ts",
+          "lines": "17-42",
+          "symbol": "desktop provider"
+        },
+        {
+          "path": "apps/desktop/src/web-document.ts",
+          "lines": "58-99",
+          "symbol": "forwardWebRequest"
+        },
+        {
+          "path": "packages/host/authentication-desktop/README.md",
+          "lines": "28-35,44-46,68-72",
+          "symbol": "Desktop authentication contract"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "api-http-connect-v2",
+      "surface": "api/http",
+      "transport": "GET /connect then HTTP unary API and /api/remote.mux WebSocket",
+      "initialCredential": "Same process launch token as Web, supplied as ?token=... to /connect. Optional interactions may be declared once as answer or none; default none; repeated/invalid declaration is 400.",
+      "admission": "The exact /connect route is anonymous for route policy but still passes source checks. Valid GET creates an independent API Peer and returns 302 to ./api/remote.mux with a v2 HMAC authority-bound cookie containing that Peer id. Invalid token/method/path/authority receives 401.",
+      "peerAndPrincipal": "Each API Peer is independently created with principal owner and selected interactions. v2 cookie authenticates HTTP and WebSocket requests only while the Peer remains in Token's map.",
+      "postAdmissionAuthorization": "Owner access. interactions=none is the API default and only restricts forwarded-event participation, not business permissions.",
+      "revocationExpiry": "Token permits one mux socket per API Peer. Duplicate attachment returns 409 without revoking first. Socket close, error, or upgrade failure synchronously removes the Peer id/credential before asynchronous Peer disposal; later requests with that cookie are refused. Cookie expiry also rejects new requests. Unused API Peers may remain until Host shutdown if no socket is ever established.",
+      "evidence": [
+        {
+          "path": "packages/host/authentication-token/src/browser-auth.ts",
+          "lines": "368-409,421-443",
+          "symbol": "authorizeConnect/authenticateApi"
+        },
+        {
+          "path": "packages/host/authentication-token/src/index.ts",
+          "lines": "62-151",
+          "symbol": "/connect and mux ownership"
+        },
+        {
+          "path": "packages/host/authentication-token/README.md",
+          "lines": "40-42,52-56",
+          "symbol": "API Peer behavior"
+        },
+        {
+          "path": "packages/client/connection/README.md",
+          "lines": "53-55,82-85",
+          "symbol": "API connect and limitations"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "api-sdk-stdio-jsonrpc",
+      "surface": "api/sdk-stdio",
+      "transport": "newline-delimited JSON-RPC over stdio of a launched harness process",
+      "initialCredential": "No wire credential or authenticate handshake is documented. The launcher/process owner controls stdin/stdout. Model/provider authentication is a separate runtime concern.",
+      "admission": "initialize is the runtime-readiness boundary and must complete before session/prompt; it validates provider/model route, optional reasoningEffort, maxTokens, and capabilities. Input schemas, session ownership, permission mode validation, attachment validation, and command grammar gate individual requests.",
+      "peerAndPrincipal": "No Remote Peer or principal; server owns SDK-created Agents directly in-process.",
+      "postAdmissionAuthorization": "Client can drive SDK-owned sessions subject to protocol validation and configured tool approval/permission policy. approvalRequests only forwards internal approval decisions; it is not client authentication.",
+      "revocationExpiry": "shutdown disposes root runtime and exits; EOF/signals belong to app bin. Requests for disposed agents fail with diagnostics.",
+      "evidence": [
+        {
+          "path": "packages/sdk/server/README.md",
+          "lines": "12,30-36,74-91",
+          "symbol": "SDK server contract"
+        },
+        {
+          "path": "packages/sdk/server/src/index.ts",
+          "lines": "42-109",
+          "symbol": "stdio wiring and initialize boundary"
+        },
+        {
+          "path": "packages/sdk/server/src/server.ts",
+          "lines": "134-160,282-342",
+          "symbol": "HarnessSdkJsonRpcServer initialization gate"
+        }
+      ],
+      "confidence": "verified fact for implementation; trust-boundary phrasing is inference"
+    },
+    {
+      "id": "api-acp-stdio",
+      "surface": "api/acp-stdio",
+      "transport": "standard ACP JSON-RPC over stdio",
+      "initialCredential": "None. initialize advertises authMethods: [] and authenticate immediately succeeds.",
+      "admission": "The server is explicitly for trusted programmatic clients. Standard ACP session and prompt schema validation applies; workspace is canonicalized/validated; stdio MCP entries authorize absolute commands/environment and HTTP entries authorize absolute HTTP(S) URLs/headers. Unsupported surfaces are omitted or rejected.",
+      "peerAndPrincipal": "No Remote Peer or principal; bridge owns ACP sessions directly in-process.",
+      "postAdmissionAuthorization": "Trusted controller may create/resume/list/close sessions, configure model/reasoning, submit/cancel prompts, and answer one-shot permission requests. Permission decisions remain one-shot and fail closed for invalid responses.",
+      "revocationExpiry": "Closing/disposing the bridge or transport closes owned sessions; session/close disposes only the addressed Agent scope.",
+      "evidence": [
+        {
+          "path": "packages/acp/acp/README.md",
+          "lines": "12,55-82",
+          "symbol": "ACP protocol contract"
+        },
+        {
+          "path": "packages/acp/acp/src/index.ts",
+          "lines": "178-197",
+          "symbol": "initialize/authenticate"
+        }
+      ],
+      "confidence": "verified fact"
+    },
+    {
+      "id": "experimental-liveshare-viewer",
+      "surface": "remote/experimental-liveshare",
+      "transport": "viewer reaches separately deployed Liveshare server; server/Relay transports admitted calls to owner Host. OAuth/database/routing are outside this package.",
+      "initialCredential": "Viewer authentication is relay-asserted identity triple plus optional display name; owner Host persists no credential in principal. The principal is {kind:'share-viewer', shareId, actor}.",
+      "admission": "Serving requires existing non-stopped non-expired share and viewerAdmitted(shareId, actor); otherwise bindings are empty and refusals are share-not-found/share-stopped/share-expired/viewer-not-authorized. The owner chooses viewing/bounded writing and independently allows forking; owner host enforces choices.",
+      "peerAndPrincipal": "Non-owner share-viewer principal; this is the only non-test PrincipalMap extension found in the oracle checkout.",
+      "postAdmissionAuthorization": "Gateway applies remote-access policy. Served reader receives global read role, session read role on shared source and own visible forks, workspace follow role for member workspaces. Fork role is conditional on owner allowsFork and revocation. Source prompt/cancel require a drivable mode and usable confined layer. Child prompt/cancel/rename apply only to the reader's own forks; concrete prompt additionally consults fork ceiling. Plugin-exposed endpoints are appended only when offered and owner-selected; unlisted endpoints remain refused.",
+      "revocationExpiry": "Share stop/expiry or viewer admission loss empties bindings. Revoked forks remain readable but write/fork conditions refuse. Owner policy changes recompute snapshots after invalidation.",
+      "evidence": [
+        {
+          "path": "packages/experimental/liveshare/README.md",
+          "lines": "12,28-58",
+          "symbol": "LiveShare summary/enabling"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/host/viewer-principal.ts",
+          "lines": "16-35,46-66",
+          "symbol": "share-viewer principal"
+        },
+        {
+          "path": "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+          "lines": "98-223,309-338,470-556",
+          "symbol": "viewer roles/bindings"
+        }
+      ],
+      "confidence": "verified fact; experimental and excluded from default Web profile"
+    }
+  ],
+  "negativeFindings": [
+    {
+      "fact": "No production non-owner PrincipalMap merge was found outside experimental LiveShare; Token, Desktop, Remote browser, and API /connect all create owner Peers.",
+      "evidenceSearch": "rg 'interface PrincipalMap' and \"principal: { kind:\" over packages/apps excluding tests",
+      "confidence": "verified by repository search on 2026-11-28; search evidence rather than a proof artifact"
+    },
+    {
+      "fact": "Cookies do not encode page-vs-API purpose. v1/v2 distinction is shared-browser versus independent API Peer, not permission level.",
+      "evidence": [
+        {
+          "path": "packages/host/authentication-token/README.md",
+          "lines": "40-42",
+          "symbol": "Token API/browser model"
+        }
+      ]
+    },
+    {
+      "fact": "The Host/Origin fence is not identity and publicUrl advertisement grants no trust or network protection.",
+      "evidence": [
+        {
+          "path": "packages/client/connection/src/api-request-trust.ts",
+          "lines": "1-13",
+          "symbol": "module contract"
+        },
+        {
+          "path": "packages/bundle/web-app/README.md",
+          "lines": "87-91",
+          "symbol": "public deployment warning"
+        }
+      ]
+    }
+  ]
+}

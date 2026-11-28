@@ -1,0 +1,688 @@
+{
+  "schema_version": 1,
+  "lane": "nim-ai-behavior-harness",
+  "generated_at": "2026-11-28T03:10:00Z",
+  "target": {
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "chat_completions_url": "https://integrate.api.nvidia.com/v1/chat/completions",
+    "model": "mistralai/mistral-large-4-1t-a52b",
+    "api_key_env": "NVIDIA_NIM_API_KEY",
+    "wire_api": "openai-chat-completions-sse",
+    "fixed_transport_fields": {
+      "stream": true,
+      "n": 1
+    }
+  },
+  "secret_policy": {
+    "key_source": "environment variable named by api_key_env",
+    "never_print": [
+      "Authorization header values",
+      "API key bytes",
+      "raw provider error bodies"
+    ],
+    "reporting": "reports may include status, error code/type, timings, event counts and redacted structural observations only"
+  },
+  "source_evidence": [
+    {
+      "id": "rust-nim-seam",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions.rs",
+      "lines": "1-7,25-33,75-113,115-158",
+      "facts": [
+        "The Rust client is explicitly documented as an unverified NVIDIA NIM configuration seam.",
+        "ChatConfig carries base_url, model, api_key_env, retry and read_timeout.",
+        "The constructor appends chat/completions to the configured base URL.",
+        "The request inserts model, stream=true and n=1, sends Accept: text/event-stream, and uses a sensitive bearer Authorization header."
+      ]
+    },
+    {
+      "id": "rust-stream-decoder",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/stream.rs",
+      "lines": "10-23,52-74,100-212",
+      "facts": [
+        "Decoder events are ReasoningDelta, TextDelta, ToolCallDelta, completed ToolCall, Usage and Finish.",
+        "Decoder accepts reasoning_content, reasoning and reasoning_text delta fields.",
+        "SSE data [DONE] terminates input; malformed JSON and in-band error objects become ProviderError values.",
+        "Tool argument fragments are concatenated and completed only when they form a JSON object."
+      ]
+    },
+    {
+      "id": "rust-errors-retry-cancel",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/error.rs",
+      "lines": "6-32,51-60,72-96,113-181",
+      "facts": [
+        "ProviderErrorKind includes Auth, Quota, RateLimit, ContextLength, InvalidRequest, Server, Network, Timeout, Parse, EmptyResponse and Cancelled.",
+        "RateLimit, Server, Network, Timeout and EmptyResponse are retryable.",
+        "HTTP 401/403 classify as Auth, 402 as Quota, 429 as RateLimit, 408 as Timeout and 5xx as Server."
+      ]
+    },
+    {
+      "id": "rust-existing-tests",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/llm/llm/src/chat_completions/tests.rs",
+      "lines": "156-233,251-265",
+      "facts": [
+        "Existing unit tests cover retry only before publication and cancellation during open, response body and backoff.",
+        "An existing constructor test verifies that https://integrate.api.nvidia.com/v1/ becomes https://integrate.api.nvidia.com/v1/chat/completions without resolving the API key at construction."
+      ]
+    },
+    {
+      "id": "rust-agent-loop-cancel",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/core/agent-loop/src/driver.rs",
+      "lines": "247-281",
+      "facts": [
+        "The agent loop races stream consumption against cancellation, drops the stream, and preserves visible content with interrupted=true when cancellation occurs."
+      ]
+    },
+    {
+      "id": "rust-model-stream-contract",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/core/agent-loop/src/contracts.rs",
+      "lines": "254-286,450-473",
+      "facts": [
+        "Model streams use BlockStart, TextDelta, ReasoningDelta, ToolCallDelta, BlockEnd, Usage and Finish chunks.",
+        "PreparedModel::stream documents that pending provider work is released when the stream is dropped, including cancellation between chunks."
+      ]
+    },
+    {
+      "id": "nvidia-openapi",
+      "type": "web-reference",
+      "url": "https://docs.api.nvidia.com/nim/reference/mistralai-mistral-large-4-1t-a52b-infer",
+      "retrieved": "2026-11-28",
+      "facts": [
+        "The model endpoint is POST /v1/chat/completions on https://integrate.api.nvidia.com with Bearer authentication.",
+        "The documented model enum is mistralai/mistral-large-4-1t-a52b.",
+        "The endpoint supports text, up to eight images, function tools and streaming; streaming uses data-only SSE chunks until data: [DONE].",
+        "reasoning_effort is none or high; high reasons first and carries reasoning_content separately from final content, while omitted reasoning_effort is served as none.",
+        "max_tokens ranges from 1 through 262144 and includes reasoning plus final answer; small budgets may end during reasoning with null content and finish_reason=length.",
+        "Documented error statuses include 400, 401, 402, 422 and 429.",
+        "The published request schema shown in the retrieved document does not list stream_options."
+      ]
+    },
+    {
+      "id": "ts-ui-reasoning",
+      "type": "oracle-source",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+      "lines": "37-59,73-108",
+      "facts": [
+        "The TypeScript UI separates text and reasoning blocks, renders reasoning in independent disclosures and marks running reasoning while streaming.",
+        "Interrupted assistant content is a frozen partial rendered with a stopped marker."
+      ]
+    },
+    {
+      "id": "ts-ui-stop",
+      "type": "oracle-source",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/stop-sequence.ts",
+      "lines": "1-12,33-52",
+      "facts": [
+        "The TypeScript UI requires two independent Escape presses targeted at the same live turn before invoking cancel."
+      ]
+    },
+    {
+      "id": "ts-ui-turn-data",
+      "type": "oracle-source",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/contract/chat-nodes.ts",
+      "lines": "37-46,76-103",
+      "facts": [
+        "Assistant rows have running, settled or interrupted status.",
+        "Turn token usage can carry uncached input, output, total, cache, reasoning and provider/model route accounting."
+      ]
+    },
+    {
+      "id": "gpui-ui-placeholder",
+      "type": "local-source",
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "lines": "1-3",
+      "facts": [
+        "The inspected GPUI checkout still contains placeholder migration units for ui-chat, so UI observations are checkpoints rather than currently automatable assertions in this checkout."
+      ]
+    }
+  ],
+  "inferences_and_open_questions": [
+    {
+      "id": "usage-streaming-open-question",
+      "statement": "Because stream_options is absent from the retrieved NVIDIA request schema, usage delivery during SSE is an empirical probe, not a guaranteed compatibility requirement.",
+      "confidence": "high"
+    },
+    {
+      "id": "integration-gap",
+      "statement": "In the inspected checkout, repository grep found ChatCompletions referenced only inside rust/crates/llm/llm/src/chat_completions.rs and its tests; no production ModelAdapter consumer is visible yet.",
+      "confidence": "high for this checkout only"
+    },
+    {
+      "id": "model-nondeterminism",
+      "statement": "Exact natural-language output is model behavior rather than transport behavior even with temperature=0 and seed; content assertions use short sentinel prompts and should be reviewed before treating a mismatch as a transport regression.",
+      "confidence": "high"
+    }
+  ],
+  "live_observations": [
+    {
+      "observed_at": "2026-11-28T03:15:26Z",
+      "source": "validate_nim_stream.py --scenario auth-missing,auth-invalid --timeout 15",
+      "facts": [
+        "auth-missing returned HTTP 401 in 53 ms and passed the harness checks",
+        "auth-invalid returned HTTP 401 in 42 ms and passed the harness checks",
+        "no provider error code/type was exposed in the structured error envelope observed by the harness"
+      ]
+    },
+    {
+      "observed_at": "2026-11-28T03:09:33Z",
+      "source": "direct stdlib HTTP parameter isolation using NVIDIA_NIM_API_KEY without printing the key",
+      "facts": [
+        "a minimal streaming request with reasoning_effort omitted returned HTTP 200",
+        "reasoning_effort high returned HTTP 200 and the stream used delta.reasoning_content frames",
+        "reasoning_effort none returned HTTP 400 Invalid request",
+        "seed, temperature and top_p were each accepted when reasoning_effort was omitted",
+        "this observed none rejection conflicts with the retrieved schema enum and is therefore tracked as reasoning-effort-none-probe rather than hard-coded as permanent API behavior"
+      ]
+    },
+    {
+      "observed_at": "2026-11-28T03:12:15Z through 2026-11-28T03:13:52Z",
+      "source": "focused validate_nim_stream.py runs recorded in live-validation-observations.json",
+      "facts": [
+        "text-stream-basic, reasoning-stream-high, tool-call-stream, length-small-budget, cancellation-client-close, malformed-missing-messages, auth-missing and auth-invalid all passed as focused live runs",
+        "requests that omitted reasoning_effort still emitted reasoning_content before content, so live default behavior did not match the retrieved schema statement that omission is served as none",
+        "a 16-token budget was consumed by reasoning before visible content in the first text-stream-basic attempt; raising the sentinel scenario to 128 tokens passed with exact NIM_OK visible content",
+        "tool-call-stream passed, but the forced weather tool arguments arrived in one fragment in this observation rather than exercising multi-fragment concatenation",
+        "usage was absent without stream_options and present when stream_options.include_usage=true was accepted: prompt_tokens=25, completion_tokens=100, total_tokens=125 in the recorded probe",
+        "invalid-model-probe returned HTTP 404",
+        "reasoning-effort-none-probe returned HTTP 400"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "text-stream-basic",
+      "kind": "stream",
+      "severity": "required",
+      "requires_api_key": true,
+      "purpose": "Validate baseline authenticated SSE streaming, exact short instruction following, finish_reason=stop and [DONE] termination.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly NIM_OK and no punctuation."
+          }
+        ],
+        "max_tokens": 128,
+        "temperature": 0,
+        "top_p": 1,
+        "seed": 7,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 200 and content type is text/event-stream",
+        "every non-[DONE] SSE data frame is valid JSON",
+        "no error object appears in a chunk",
+        "at least one nonempty delta.content arrives",
+        "all choice indexes are 0",
+        "exactly one terminal finish_reason is observed and it is stop",
+        "data: [DONE] is observed with no data frames after it",
+        "concatenated visible content stripped of whitespace is NIM_OK"
+      ],
+      "implementation_assertions": [
+        "each nonempty content delta maps to ChatEvent::TextDelta in arrival order",
+        "terminal output includes Finish(FinishReason::Stop)",
+        "no EmptyResponse error occurs"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-live-text-streaming",
+        "ui-finish-settled"
+      ]
+    },
+    {
+      "id": "reasoning-stream-high",
+      "kind": "stream",
+      "severity": "required",
+      "requires_api_key": true,
+      "purpose": "Validate reasoning_effort=high separation and ordering of reasoning_content versus final content.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Think briefly, then reply with exactly NIM_OK."
+          }
+        ],
+        "max_tokens": 128,
+        "temperature": 0,
+        "top_p": 1,
+        "seed": 7,
+        "stream": true,
+        "reasoning_effort": "high"
+      },
+      "api_assertions": [
+        "HTTP status is 200 and SSE remains parseable",
+        "at least one nonempty reasoning_content delta arrives",
+        "at least one nonempty content delta arrives",
+        "the first visible content delta occurs after the last reasoning delta, matching the documented reasoning-first behavior",
+        "terminal finish_reason is stop",
+        "data: [DONE] is observed"
+      ],
+      "implementation_assertions": [
+        "reasoning_content maps to ChatEvent::ReasoningDelta rather than TextDelta",
+        "visible content maps to ChatEvent::TextDelta",
+        "event order preserves SSE arrival order"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-reasoning-disclosure",
+        "ui-live-text-streaming"
+      ]
+    },
+    {
+      "id": "tool-call-stream",
+      "kind": "stream",
+      "severity": "required",
+      "requires_api_key": true,
+      "purpose": "Validate streamed function-tool deltas, argument assembly and finish_reason=tool_calls.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the current weather in Paris, France? Use the available tool."
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_current_weather",
+              "description": "Get current weather for one location.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "description": "City and optional region or country."
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "celsius",
+                      "fahrenheit"
+                    ]
+                  }
+                },
+                "required": [
+                  "location"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "get_current_weather"
+          }
+        },
+        "max_tokens": 128,
+        "temperature": 0,
+        "seed": 7,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 200 and SSE remains parseable",
+        "at least one delta.tool_calls item arrives for tool index 0",
+        "the assembled tool call id is nonempty",
+        "the assembled function name is get_current_weather",
+        "concatenated function arguments parse as one JSON object containing a nonempty location string",
+        "terminal finish_reason is tool_calls",
+        "data: [DONE] is observed"
+      ],
+      "implementation_assertions": [
+        "each fragment maps to ChatEvent::ToolCallDelta",
+        "exactly one completed ChatEvent::ToolCall is emitted before Usage or Finish",
+        "the completed arguments string is valid JSON object text"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-tool-call-card"
+      ]
+    },
+    {
+      "id": "length-small-budget",
+      "kind": "stream",
+      "severity": "required",
+      "requires_api_key": true,
+      "purpose": "Validate the documented small max_tokens behavior, especially length termination during reasoning.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Think through 17 plus 25, then answer with only the number."
+          }
+        ],
+        "max_tokens": 1,
+        "temperature": 0,
+        "seed": 7,
+        "stream": true,
+        "reasoning_effort": "high"
+      },
+      "api_assertions": [
+        "HTTP status is 200 and SSE remains parseable",
+        "terminal finish_reason is length",
+        "data: [DONE] is observed",
+        "visible content may be empty because the budget can end during reasoning"
+      ],
+      "implementation_assertions": [
+        "terminal output includes Finish(FinishReason::Length)",
+        "partial reasoning remains classified as reasoning output rather than visible answer text",
+        "no malformed-tool completion is attempted for partial tool input"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-length-terminated-turn"
+      ]
+    },
+    {
+      "id": "cancellation-client-close",
+      "kind": "cancellation",
+      "severity": "required",
+      "requires_api_key": true,
+      "purpose": "Close the HTTP response after the first model-output delta (reasoning or visible content) of a long stream and verify that client-side cancellation is prompt and does not hang the harness.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write a numbered 100-line mnemonic about careful streaming validation. Do not stop early."
+          }
+        ],
+        "max_tokens": 512,
+        "temperature": 0.2,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 200",
+        "at least one reasoning or visible content delta arrives within the scenario timeout",
+        "closing the response object completes within two seconds",
+        "the harness does not wait for data: [DONE] after close"
+      ],
+      "implementation_assertions": [
+        "CancellationToken cancellation during open, body or backoff yields ProviderErrorKind::Cancelled exactly once and then stream termination, matching the existing unit contract",
+        "dropping the stream releases pending provider work without a background task",
+        "the agent loop commits the visible prefix as interrupted and ignores late chunks"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-cancel-double-escape",
+        "ui-cancelled-partial-answer"
+      ]
+    },
+    {
+      "id": "auth-missing",
+      "kind": "error",
+      "severity": "required",
+      "requires_api_key": false,
+      "auth_mode": "missing",
+      "purpose": "Validate that a missing bearer credential is rejected without exposing sensitive material.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say NIM_OK."
+          }
+        ],
+        "max_tokens": 8,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 401",
+        "no authentication secret appears in the report",
+        "raw provider response body is not copied into the report"
+      ],
+      "implementation_assertions": [
+        "the error classifies as ProviderErrorKind::Auth",
+        "the error is not retried"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-auth-error"
+      ]
+    },
+    {
+      "id": "auth-invalid",
+      "kind": "error",
+      "severity": "required",
+      "requires_api_key": false,
+      "auth_mode": "invalid",
+      "purpose": "Validate rejection of a deliberately invalid bearer credential.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say NIM_OK."
+          }
+        ],
+        "max_tokens": 8,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 401 or 403",
+        "the deliberately invalid credential does not appear in the report",
+        "raw provider response body is not copied into the report"
+      ],
+      "implementation_assertions": [
+        "the error classifies as ProviderErrorKind::Auth",
+        "the error is not retried"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-auth-error"
+      ]
+    },
+    {
+      "id": "malformed-missing-messages",
+      "kind": "error",
+      "severity": "required",
+      "requires_api_key": true,
+      "auth_mode": "valid",
+      "purpose": "Validate schema rejection when the required messages field is omitted.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "max_tokens": 8,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is 400 or 422",
+        "the implementation classifies the failure as InvalidRequest rather than Parse or Network",
+        "raw provider response body is not copied into the report"
+      ],
+      "implementation_assertions": [
+        "the request fails before any public stream event",
+        "the error is not retried because InvalidRequest is non-retryable"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-request-error"
+      ]
+    },
+    {
+      "id": "invalid-model-probe",
+      "kind": "error",
+      "severity": "probe",
+      "requires_api_key": true,
+      "auth_mode": "valid",
+      "purpose": "Record the exact rejection behavior for a model outside the documented enum.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b-invalid-harness-probe",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say NIM_OK."
+          }
+        ],
+        "max_tokens": 8,
+        "stream": true
+      },
+      "api_assertions": [
+        "HTTP status is expected to be one of 400, 404 or 422; any other outcome is reported as a probe mismatch",
+        "raw provider response body is not copied into the report"
+      ],
+      "implementation_assertions": [
+        "the error should classify as InvalidRequest for a 4xx rejection"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-request-error"
+      ]
+    },
+    {
+      "id": "reasoning-effort-none-probe",
+      "kind": "error",
+      "severity": "probe",
+      "requires_api_key": true,
+      "auth_mode": "valid",
+      "purpose": "Record whether the documented reasoning_effort value none is accepted. A 2026-11-28 live probe returned HTTP 400 even though the retrieved schema lists none; omitted reasoning_effort and high were accepted.",
+      "expected_http_statuses": [
+        200,
+        400,
+        422
+      ],
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Say NIM_OK."
+          }
+        ],
+        "max_tokens": 8,
+        "stream": true,
+        "reasoning_effort": "none"
+      },
+      "api_assertions": [
+        "HTTP 200 means the documented value is accepted; HTTP 400 or 422 means it is rejected and conflicts with the retrieved schema",
+        "any other status is reported as a probe mismatch",
+        "raw provider response body is not copied into the report"
+      ],
+      "implementation_assertions": [
+        "basic NIM requests should omit reasoning_effort rather than send none until live acceptance is confirmed",
+        "high may be sent only by an explicit reasoning opt-in"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-request-error"
+      ]
+    },
+    {
+      "id": "usage-default-probe",
+      "kind": "stream",
+      "severity": "probe",
+      "requires_api_key": true,
+      "purpose": "Record whether NVIDIA includes usage in SSE without a stream_options field.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly NIM_OK and no punctuation."
+          }
+        ],
+        "max_tokens": 128,
+        "temperature": 0,
+        "seed": 7,
+        "stream": true
+      },
+      "api_assertions": [
+        "stream succeeds",
+        "report records whether any usage object appeared; absence is an observation rather than a required failure"
+      ],
+      "implementation_assertions": [
+        "if usage appears, decoder emits ChatEvent::Usage before Finish",
+        "if usage does not appear, absence is representable because Usage is optional in the decoder"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-usage-display"
+      ]
+    },
+    {
+      "id": "stream-options-usage-probe",
+      "kind": "stream",
+      "severity": "probe",
+      "requires_api_key": true,
+      "purpose": "Record whether the OpenAI stream_options.include_usage extension is accepted even though it is absent from the retrieved NVIDIA schema.",
+      "payload": {
+        "model": "mistralai/mistral-large-4-1t-a52b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with exactly NIM_OK and no punctuation."
+          }
+        ],
+        "max_tokens": 128,
+        "temperature": 0,
+        "seed": 7,
+        "stream": true,
+        "stream_options": {
+          "include_usage": true
+        }
+      },
+      "api_assertions": [
+        "report records acceptance or rejection status",
+        "if accepted, report records whether usage appeared",
+        "a 400 or 422 is a supported probe outcome because stream_options is absent from the published schema"
+      ],
+      "implementation_assertions": [
+        "the rewrite must not require stream_options for basic NIM streaming unless product configuration explicitly opts into it"
+      ],
+      "ui_checkpoint_ids": [
+        "ui-usage-display"
+      ]
+    }
+  ],
+  "ui_observation_checkpoints": [
+    {
+      "id": "ui-live-text-streaming",
+      "checkpoint": "Visible answer text appears incrementally in arrival order, does not duplicate after finish, and remains selectable after settlement.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx lines 73-95"
+    },
+    {
+      "id": "ui-reasoning-disclosure",
+      "checkpoint": "Reasoning is visually separate from final answer text, shows a running state only while streaming, and remains expandable after settlement without leaking into the answer body.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx lines 57-59 and 97-108"
+    },
+    {
+      "id": "ui-cancel-double-escape",
+      "checkpoint": "One Escape press arms cancellation without stopping the turn; a second independent Escape within the configured interval cancels the same live turn.",
+      "oracle_evidence": "packages/client/ui-conversation/src/client/stop-sequence.ts lines 1-12 and 33-52"
+    },
+    {
+      "id": "ui-cancelled-partial-answer",
+      "checkpoint": "The partial prefix freezes as interrupted with a stopped marker; no late token appears after cancellation and the composer becomes available for the next input.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx lines 41-42 and packages/client/ui-chat/src/client/contract/chat-nodes.ts lines 37-46"
+    },
+    {
+      "id": "ui-auth-error",
+      "checkpoint": "Authentication failure is surfaced as a safe localized error; neither the bearer token nor raw provider HTML/JSON body is rendered.",
+      "oracle_evidence": "rust/crates/llm/llm/src/chat_completions/tests.rs lines 118-145 demonstrates the intended no-provider-message error surface"
+    },
+    {
+      "id": "ui-request-error",
+      "checkpoint": "Invalid request and model errors settle the turn exactly once with a non-retryable error state and no phantom retry output.",
+      "oracle_evidence": "rust/crates/llm/llm/src/chat_completions/error.rs lines 51-60 and 172-177"
+    },
+    {
+      "id": "ui-tool-call-card",
+      "checkpoint": "A forced weather tool call appears as one tool row/card with stable identity, arguments are not executed until complete valid JSON arrives, and finish does not duplicate the row.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx lines 70-76 notes tool heads are grouped into tool rows"
+    },
+    {
+      "id": "ui-usage-display",
+      "checkpoint": "When usage is reported, turn usage shows exact input/output/total accounting and route attribution; when absent, no synthetic zero usage is displayed.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/contract/chat-nodes.ts lines 76-103"
+    },
+    {
+      "id": "ui-finish-settled",
+      "checkpoint": "After finish_reason=stop the assistant row transitions from running to settled exactly once and streaming affordances disappear.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/contract/chat-nodes.ts lines 37-46"
+    },
+    {
+      "id": "ui-length-terminated-turn",
+      "checkpoint": "A length-terminated reasoning-only response is distinguishable from a normal complete answer and does not mislabel partial reasoning as final visible content.",
+      "oracle_evidence": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx lines 81-108 separates reasoning and response rendering"
+    }
+  ]
+}

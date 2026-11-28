@@ -1,0 +1,426 @@
+{
+  "schema": "dsh-vm3-ui-composer-markdown-fixtures/v1",
+  "fact_policy": "All oracle expectations are copied from or directly anchored to inspected TypeScript source/tests. Abstract platform-event fixtures are validation inputs, not claims that the current GPUI implementation supports them.",
+  "paths": {
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "gpui_checkout": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "composer": {
+    "enter_gestures": {
+      "id": "FX-ENTER-GESTURES",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/input/editor/keymap.ts:L318-L341",
+        "apps/web/tests/composer-shortcuts.e2e.ts:L8-L36"
+      ],
+      "gpui_evidence": [
+        "rust/crates/ui-prelude/src/composer.rs:L296-L335",
+        "rust/crates/ui-prelude/src/composer_view.rs:L86-L115"
+      ],
+      "cases": [
+        { "name": "plain enabled", "modifiers": [], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "submit modified=false" },
+        { "name": "control accelerated", "modifiers": ["control"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "submit modified=true" },
+        { "name": "command accelerated", "modifiers": ["command"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "submit modified=true" },
+        { "name": "shift newline", "modifiers": ["shift"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "insert newline" },
+        { "name": "shift during composition", "modifiers": ["shift"], "composing": true, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "insert newline" },
+        { "name": "composition closing", "modifiers": [], "composing": true, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "pass to IME" },
+        { "name": "alt application chord", "modifiers": ["alt"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "pass without mutation" },
+        { "name": "control command application chord", "modifiers": ["control", "command"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "pass without mutation" },
+        { "name": "shift command application chord", "modifiers": ["shift", "command"], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": true, "expected": "pass without mutation" },
+        { "name": "held repeat", "modifiers": [], "composing": false, "repeat": true, "claimed_by_overlay": false, "can_submit": true, "expected": "consume without submit" },
+        { "name": "overlay claim", "modifiers": [], "composing": false, "repeat": false, "claimed_by_overlay": true, "can_submit": true, "expected": "consume without submit" },
+        { "name": "submit unavailable", "modifiers": [], "composing": false, "repeat": false, "claimed_by_overlay": false, "can_submit": false, "expected": "consume without submit" }
+      ]
+    },
+    "text_editing": {
+      "id": "FX-TEXT-EDITING",
+      "initial_text": "one 👩‍💻\n好",
+      "operations": [
+        "move caret to line start",
+        "move left without selection extension",
+        "move left with selection extension",
+        "insert clipboard-style text a\\r\\nb"
+      ],
+      "expected": {
+        "selected_before_insert": "👩‍💻",
+        "selection_direction_before_insert": "reversed",
+        "text_after_insert": "one a\nb\n好"
+      },
+      "gpui_evidence": ["rust/crates/ui-prelude/src/composer.rs:L341-L356"]
+    },
+    "ime_composition": {
+      "id": "FX-IME-COMPOSITION",
+      "initial_text": "a😀z",
+      "operations": [
+        { "op": "select_to_byte_end_of", "text": "a😀" },
+        { "op": "mark_text", "range": null, "text": "😀好", "selected_utf16": [2, 3] },
+        { "op": "mark_text", "range": null, "text": "你", "selected_utf16": null },
+        { "op": "commit_text", "range": null, "text": "你好" },
+        { "op": "undo" }
+      ],
+      "expected": {
+        "after_commit": "a😀你好z",
+        "after_one_undo": "a😀z",
+        "second_undo": "no-op",
+        "marked_range_utf16_after_first_mark": [3, 6],
+        "selection_utf16_after_first_mark": [5, 6]
+      },
+      "gpui_evidence": ["rust/crates/ui-prelude/src/composer.rs:L358-L372"]
+    },
+    "undo_history": {
+      "id": "FX-UNDO-HISTORY",
+      "oracle_expectations": [
+        "typing merges within a 1000 ms window",
+        "paste is its own undo boundary",
+        "asynchronous insertion is an independent undo operation"
+      ],
+      "gpui_current_observations": [
+        "undo stack cap is 100 snapshots",
+        "an IME composition becomes one undo step",
+        "no time-based merge or paste boundary evidence was found"
+      ],
+      "cases": [
+        { "name": "typing merge", "operations": ["type a", "wait 500 ms", "type b", "undo"], "oracle_expected": "both characters are normally one merged typing step", "gpui_expected_current": "implementation-defined separate replace snapshots" },
+        { "name": "paste boundary", "operations": ["type a", "paste bc", "undo"], "oracle_expected": "only pasted bc is removed", "gpui_expected_current": "one replace snapshot removed; exact equivalence requires dedicated implementation" }
+      ]
+    },
+    "paste_text": {
+      "id": "FX-PASTE-TEXT",
+      "cases": [
+        { "name": "placeholder stripping", "input": "before\uE100middle\uFFFCafter", "oracle_expected_inserted": "beforemiddleafter", "gpui_current_expected_inserted": "before\uE100middle\uFFFCafter" },
+        { "name": "crlf normalization", "input": "a\r\nb\rc", "oracle_expected_inserted": "browser/Lexical plain-text newline semantics", "gpui_current_expected_inserted": "a\nb\nc" }
+      ],
+      "oracle_evidence": ["packages/client/ui-conversation/src/client/input/editor/runtime.ts:L41-L48,L245-L267"],
+      "gpui_evidence": ["rust/crates/ui-prelude/src/composer.rs:L158-L163"]
+    },
+    "history_recall": {
+      "id": "FX-HISTORY-RECALL",
+      "prompts": ["First history prompt", "Second history prompt\nwith a second line"],
+      "script": [
+        { "action": "type", "text": "unsent" },
+        { "action": "press", "key": "ArrowUp", "expected_draft": "unsent" },
+        { "action": "clear" },
+        { "action": "press", "key": "ArrowUp", "expected_draft": "Second history prompt\nwith a second line" },
+        { "action": "press", "key": "ArrowUp", "expected_draft": "First history prompt" },
+        { "action": "press", "key": "ArrowDown", "expected_draft": "First history prompt" },
+        { "action": "press", "key": "ArrowDown", "expected_draft": "Second history prompt\nwith a second line" },
+        { "action": "press", "key": "ArrowDown", "expected_draft": "" }
+      ],
+      "oracle_evidence": ["apps/web/tests/composer-history.e2e.ts:L48-L116"]
+    },
+    "submission_policy": {
+      "id": "FX-SUBMISSION-POLICY",
+      "cases": [
+        { "preferred": "queue", "running": false, "gesture": "enter", "steering_available": true, "expected_mode": "queue" },
+        { "preferred": "steer", "running": false, "gesture": "accelerated", "steering_available": true, "expected_mode": "queue" },
+        { "preferred": "queue", "running": true, "gesture": "enter", "steering_available": false, "expected_mode": "queue" },
+        { "preferred": "queue", "running": true, "gesture": "enter", "steering_available": true, "expected_mode": "queue" },
+        { "preferred": "steer", "running": true, "gesture": "enter", "steering_available": true, "expected_mode": "steer" },
+        { "preferred": "queue", "running": true, "gesture": "accelerated", "steering_available": true, "expected_mode": "steer" },
+        { "preferred": "steer", "running": true, "gesture": "accelerated", "steering_available": true, "expected_mode": "queue" }
+      ],
+      "oracle_evidence": ["packages/client/ui-conversation/src/client/input/submission-policy.ts:L18-L39"]
+    },
+    "input_states": {
+      "id": "FX-COMPOSER-STATES",
+      "phases": ["plain", "adjudicating", "claimed", "submitting", "sending"],
+      "read_only_phases": ["adjudicating", "submitting", "sending"],
+      "additional_states": ["removed", "inert/no-session", "owner-blocked", "machineBusy", "workspaceTrigger", "subagent continuable", "subagent non-continuable", "upload denied", "prompt denied", "cancel denied"],
+      "oracle_evidence": ["packages/client/ui-conversation/src/client/contract/input.ts:L318-L339", "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:L154-L175"]
+    },
+    "paste_routing": {
+      "id": "FX-PASTE-ROUTING",
+      "actors": ["main composer", "sidebar composer", "settings dialog", "inert collapsed sidebar"],
+      "cases": [
+        { "name": "focused editor paste", "focus": "sidebar", "paste_origin": "sidebar editor", "expected": "sidebar receives exactly one image" },
+        { "name": "unfocused paste last focus", "focus": "sidebar then blurred", "paste_origin": "document body", "expected": "sidebar receives image" },
+        { "name": "unfocused paste main after main focus", "focus": "main then blurred", "paste_origin": "document body", "expected": "main receives image" },
+        { "name": "settings foreground", "focus": "main then blurred", "paste_origin": "document body while Settings dialog open", "expected": "no composer receives image" },
+        { "name": "collapsed sidebar inert", "focus": "sidebar then collapse", "paste_origin": "document body", "expected": "main receives image" }
+      ],
+      "oracle_evidence": ["packages/client/ui-conversation/src/client/input/file-intake.ts:L1-L99", "apps/web/tests/composer-paste-routing.e2e.ts:L118-L168"]
+    },
+    "drop_files": {
+      "id": "FX-DROP-FILES",
+      "cases": [
+        { "name": "real file drag enters document", "transfer_types": ["Files"], "expected_overlay": true, "expected_drop_effect_when_accepting": "copy" },
+        { "name": "real file drag when refused", "transfer_types": ["Files"], "can_accept_drop": false, "expected_overlay": true, "expected_drop_effect_when_accepting": "none", "expected_intake": false },
+        { "name": "nested dragleave", "sequence": ["dragenter", "dragenter child", "dragleave child"], "expected_overlay": true },
+        { "name": "viewport exit", "sequence": ["dragenter", "dragleave body outside viewport"], "expected_overlay": false },
+        { "name": "directory marker", "files": ["folder"], "webkit_entry_is_directory": true, "expected_directories": ["folder"] }
+      ],
+      "oracle_evidence": ["packages/client/ui-attachment/src/client/drop-events.ts:L1-L94"]
+    },
+    "additional_contract_hooks": [
+      {
+        "id": "FX-PLACEHOLDER-WHITESPACE",
+        "kind": "state_visibility_matrix",
+        "cases": [
+          { "draft": "", "attachments": 0, "claim_active": false, "placeholder_visible": true },
+          { "draft": " ", "attachments": 0, "claim_active": false, "placeholder_visible": false },
+          { "draft": "   ", "attachments": 0, "claim_active": false, "placeholder_visible": false },
+          { "draft": "", "attachments": 1, "claim_active": false, "placeholder_visible": false },
+          { "draft": "", "attachments": 0, "claim_active": true, "placeholder_visible": false }
+        ],
+        "oracle_evidence": ["apps/web/tests/composer-placeholder.e2e.ts:L8-L53"]
+      },
+      {
+        "id": "FX-COMPOSER-PHASES",
+        "kind": "submit_machine_transition_matrix",
+        "transitions": [
+          { "from": "plain", "event": "enter ordinary nonempty", "to": "sending" },
+          { "from": "plain", "event": "enter slash draft", "to": "adjudicating" },
+          { "from": "claimed", "event": "enter", "to": "submitting" },
+          { "from": "sending", "event": "sink-settled ok", "to": "plain", "editor": "clears" },
+          { "from": "sending", "event": "sink-settled failure", "to": "plain", "editor": "unchanged" },
+          { "from": "submitting", "event": "submit-settled failure with command", "to": "claimed" }
+        ],
+        "oracle_evidence": ["packages/client/ui-conversation/src/client/input/machine.ts:L131-L217"]
+      },
+      {
+        "id": "FX-PASTE-FILES",
+        "kind": "clipboard_file_matrix",
+        "cases": [
+          { "clipboard_files": 1, "plain_text": "", "expected_intake_files": 1, "expected_text_inserted": false },
+          { "clipboard_files": 1, "plain_text": "caption", "expected_intake_files": 1, "expected_text_inserted": true },
+          { "clipboard_files": 0, "plain_text": "plain", "expected_intake_files": 0, "expected_text_inserted": true }
+        ],
+        "oracle_evidence": ["packages/client/ui-conversation/src/client/input/editor/keymap.ts:L342-L358"]
+      },
+      {
+        "id": "FX-ATTACHMENT-GATES",
+        "kind": "intake_gate_matrix",
+        "gates": ["upload access denied", "locked", "machine busy", "non-continuable subagent", "missing addFiles", "empty batch", "too many images", "image too large", "message image bytes too large", "mixed child batch"],
+        "oracle_evidence": ["packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:L241-L278"]
+      },
+      {
+        "id": "FX-FOCUS-SELECTION",
+        "kind": "focus_selection_e2e_matrix",
+        "draft": "alpha beta gamma",
+        "selected_text": "beta",
+        "click_points": ["top padding", "row gap", "toolbar gap", "bottom padding"],
+        "oracle_evidence": ["apps/web/tests/composer-focus.e2e.ts:L96-L174"]
+      },
+      {
+        "id": "FX-SCROLL-GEOMETRY",
+        "kind": "scroll_geometry_matrix",
+        "expectations": ["draft scrollport is the only composer text scroller", "wheel inside the scrollport stays local until its edge", "wheel at edge forwards to conversation scrollport", "programmatic focus minimally reveals selection"],
+        "oracle_evidence": ["packages/client/ui-conversation/src/client/input/editor/view-binding.ts:L45-L100"]
+      },
+      {
+        "id": "FX-RICH-DRAFT",
+        "kind": "rich_draft_projection_matrix",
+        "node_types": ["ReferenceChipNode", "CommandChipNode", "TextRefNode", "QuoteNode"],
+        "projection_fields": ["detectText", "clipboardText", "occurrences", "quotes", "selection", "caret", "command"],
+        "oracle_evidence": ["packages/client/ui-conversation/src/client/input/editor/runtime.ts:L70-L93"]
+      }
+    ]
+  },
+  "markdown": {
+    "dom_cases": [
+      {
+        "id": "FX-MD-GFM-CORE",
+        "oracle_case": "headings-and-paragraphs",
+        "source": "# H1 with `code`\n\n## H2\n\n### H3\n\n#### H4\n\n##### H5\n\n###### H6\n\nParagraph one with **strong**, *emphasis*, ~~strike~~, and `inline`.\n\nSetext title\n=========\n\nSecond setext\n---------",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/headings-and-paragraphs.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/headings-and-paragraphs.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-LISTS-TASKS",
+        "oracle_case": "task-lists",
+        "source": "- [x] done with **strong**\n- [ ] pending\n- plain sibling\n\n1. [x] ordered done\n2. [ ] ordered pending",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/task-lists.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/task-lists.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-TABLES",
+        "oracle_case": "table-wide-and-blockquote",
+        "source": "| C1 | C2 | C3 | C4 |\n| --- | --- | --- | --- |\n| a | b | c | d |\n\n> | Q1 | Q2 | Q3 | Q4 |\n> | --- | --- | --- | --- |\n> | a | b | c | d |",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/table-wide-and-blockquote.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/table-wide-and-blockquote.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-CODE-FENCES",
+        "oracle_case": "code-fences",
+        "source": "```ts\nconst answer: number = 42\n```\n\n```\nno language\n```\n\n```unknown-lang\nplain fallback\n```\n\n```ts some=meta\nconst withMeta = true\n```\n\n```\n```\n\n    indented code block\n    second line",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/code-fences.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/code-fences.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-LINKS",
+        "oracle_case": "links-and-autolinks",
+        "source": "[https ok](https://example.com \"with title\") and [mailto ok](mailto:dev@example.com).\n\n[relative dropped](/settings) and [js dropped](javascript:alert(1)) and [upper kept](HTTPS://example.com).\n\n<https://deepseek.com> and bare autolink https://autolink.example.com literal.\n\n中文 https://autolink.example.com/a。后文 ends before CJK punctuation.\n\n[spaces encoded](https://example.com/a b)\n\n[![linked badge](https://example.com/badge.png)](https://example.com/target) image-only anchors carry no leading glyph.",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/links-and-autolinks.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/links-and-autolinks.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-IMAGES",
+        "oracle_case": "images",
+        "source": "![https image](https://example.com/secure.png \"img title\")\n\n![http image](http://example.com/plain.png)\n\n![relative dropped](private.png) and inline ![bad scheme](javascript:alert(1)) end.\n\n![](https://example.com/empty-alt.png)",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/images.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/images.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-REFERENCES",
+        "oracle_case": "reference-links-and-images",
+        "source": "A [full][ref] reference, a [collapsed][] one, and a [shortcut] one.\n\n[missing full][nope], [missing collapsed][], ![missing image][gone].\n\n![ref image][imgref]\n\n[ref]: https://example.com/ref \"ref title\"\n[collapsed]: https://example.com/collapsed\n[shortcut]: https://example.com/shortcut\n[imgref]: https://example.com/ref.png",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/reference-links-and-images.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/reference-links-and-images.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-FOOTNOTES",
+        "oracle_case": "footnotes",
+        "source": "First use[^a] and reuse[^a] and another[^b].\n\n[^a]: Footnote a body with [link](https://example.com).\n\n[^b]: Footnote b first paragraph.\n\n    Second paragraph of b.",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/footnotes.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/footnotes.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-RAW-HTML",
+        "oracle_case": "raw-html-dropped",
+        "source": "<script>globalThis.compromised = true</script>\n\nParagraph with inline <img src=\"x\" onerror=\"boom\"> html and <b>bold tag</b> kept literal?\n\n<div class=\"x\">\nhtml block content\n</div>\n\nafter",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/raw-html-dropped.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/raw-html-dropped.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-MATH",
+        "oracle_case": "math-inline-and-display",
+        "source": "Einstein wrote $E = mc^2$ inline.\n\n$$\n\\frac{\\partial \\mathbf{u}}{\\partial t} + (\\mathbf{u} \\cdot \\nabla)\\mathbf{u} = -\\frac{1}{\\rho}\\nabla p\n$$\n\nBackslash inline \\(\\frac{1}{5}\\) and display:\n\n\\[\\frac{\\pi}{4} < \\theta < \\frac{\\pi}{2}\\]",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/math-inline-and-display.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/math-inline-and-display.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-CJK",
+        "oracle_case": "cjk-strong-and-inline-code-url",
+        "source": "**注意：**内容在标点后直接闭合。\n\n**Notice:**text keeps upstream parsing.\n\n*提醒！*单星号也保持上游行为。\n\n`https://example.com/preview?q=one%20two#result` 与 `curl http://127.0.0.1:3199/` 以及 `javascript:alert(1)`。",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/cjk-strong-and-inline-code-url.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/cjk-strong-and-inline-code-url.streaming.txt"
+        }
+      },
+      {
+        "id": "FX-MD-INLINE-CODE",
+        "oracle_case": "inline-code-with-newline",
+        "source": "Spans `a\nb` across a line.",
+        "expected_snapshots": {
+          "settled": "packages/client/ui-primitives/tests/fixtures/markdown-dom/inline-code-with-newline.settled.txt",
+          "streaming": "packages/client/ui-primitives/tests/fixtures/markdown-dom/inline-code-with-newline.streaming.txt"
+        }
+      }
+    ],
+    "streaming_cases": [
+      {
+        "id": "FX-MD-STREAM-FREEZE",
+        "kind": "prefix_equivalence",
+        "document": "# Title\n\nFirst paragraph with **strong** and `code`.\n\n- list item one\n- list item two\n\n  continuation of item two\n\nSetext heading\n===\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n```ts\nconst x = 1\n\nstill inside the fence\n```\n\n> quote with lazy\ncontinuation line\n\nUses a footnote[^n] twice[^n].\n\n[^n]: The footnote body.\n\nClosing paragraph after enough blocks to freeze everything above.\n\nOne more tail block.",
+        "chunk_sizes": [1, 3, 7, 16],
+        "assertion": "At every prefix, live streaming output equals fresh streaming output; frozen keys remain a stable prefix."
+      },
+      {
+        "id": "FX-MD-STREAM-FENCE",
+        "kind": "open_fence_bounded_parse",
+        "opening": "```ts\n",
+        "line_template": "const value{index} = {index}\n",
+        "line_count": 800,
+        "assertion": "Oracle steady grammar slices remain below 80 bytes and cumulative parsed bytes are below four times final text length."
+      },
+      {
+        "id": "FX-MD-STREAM-REFERENCES",
+        "kind": "late_reference_definition",
+        "head": "[ref]: https://example.com/target\n\nParagraph one keeps the definition company.\n\nParagraph two pushes the freeze boundary.\n\nParagraph three freezes the definition out.\n\n",
+        "tail": "See [the link][ref] for details.",
+        "oracle_streaming_assertion": "the reference may remain literal if the definition froze earlier; settled render resolves it",
+        "gpui_current_assertion": "document_links reset makes the streamed parse resolve the late definition before settle"
+      },
+      {
+        "id": "FX-MD-STREAM-SETTLE",
+        "kind": "streaming_to_settled",
+        "document": "Value $E = mc^2$ inline.\n\nSecond.\n\nThird.\n\nFourth.",
+        "assertion": "Streaming output has no KaTeX element; settled output equals a fresh settled render and contains KaTeX."
+      }
+    ],
+    "file_link_cases": {
+      "id": "FX-MD-FILE-LINKS",
+      "accepted": [
+        { "target": "src/index.ts", "path": "src/index.ts", "options": null },
+        { "target": "src/index.ts:24", "path": "src/index.ts", "options": { "line": 24 } },
+        { "target": "src/index.ts:24:5", "path": "src/index.ts", "options": { "line": 24 } },
+        { "target": "src/index.ts:30-24", "path": "src/index.ts", "options": null },
+        { "target": "../docs/My%20Notes.md#L24-L30", "path": "../docs/My Notes.md", "options": { "line": 24 } },
+        { "target": "C:%5Cwork%5Cfile.ts:2-3", "path": "C:\\work\\file.ts", "options": { "line": 2 } },
+        { "target": "docs/notes%3A24:30", "path": "docs/notes:24", "options": { "line": 30 } },
+        { "target": "docs/notes:24#L3", "path": "docs/notes:24", "options": { "line": 3 } }
+      ],
+      "inert": ["javascript:alert", "data:text/plain,hi", "vbscript:msgbox", "%6Aavascript:alert", "#L2", "file.ts?raw=1", "file%ZZ.ts", "file%00.ts", ":24", "blob:123"],
+      "external_preserved": ["mailto:10086", "https:123", "http:123", "https://example.com:8080", "index.ts:24", "example.com:8080", "localhost:3000", "Makefile:12", "tel:10086", "vscode:open", "file:///etc/passwd:24", "custom.scheme:value:24", "C:123"],
+      "oracle_evidence": ["packages/client/ui-primitives/tests/markdown-file-links.client.spec.tsx:L12-L64,L151-L183"]
+    },
+    "windows_path_cases": {
+      "id": "FX-MD-WINDOWS-PATHS",
+      "cases": [
+        { "target": "D:\\dsh\\toc-agent\\.deploy\\notes.md", "path": "D:\\dsh\\toc-agent\\.deploy\\notes.md" },
+        { "target": "<D:\\My Files\\.config\\a_b.md>", "path": "D:\\My Files\\.config\\a_b.md" },
+        { "target": "D:\\.deploy\\notes.md#L4", "path": "D:\\.deploy\\notes.md", "line": 4 },
+        { "target": "D:/repo\\.github\\ci.yml", "path": "D:/repo\\.github\\ci.yml" },
+        { "target": "D:\\R&amp;D\\a&#32;b.md", "path": "D:\\R&D\\a b.md" },
+        { "target": "docs/\\_draft.md", "path": "docs/_draft.md" }
+      ],
+      "oracle_evidence": ["packages/client/ui-primitives/tests/markdown-file-links.client.spec.tsx:L66-L99"]
+    },
+    "additional_contract_hooks": [
+      {
+        "id": "FX-MD-FILE-MENTIONS",
+        "kind": "inline_file_mention_matrix",
+        "cases": [
+          { "source": "`index.ts`", "resolver_result": "known file", "expected": "button inside code with owner title/label/open" },
+          { "source": "[see `index.ts`][source]\n\n[source]: src/index.ts#L3-L3", "resolver_result": "known file", "expected": "link button only; no nested mention button" },
+          { "source": "`not a file`", "resolver_result": null, "expected": "inert code" }
+        ],
+        "oracle_evidence": ["packages/client/ui-primitives/tests/markdown-file-links.client.spec.tsx:L134-L149"]
+      },
+      {
+        "id": "FX-MD-CODE-HIGHLIGHT",
+        "kind": "syntax_highlight_matrix",
+        "cases": [
+          { "lang": "ts", "streaming": true, "expected": "incremental shiki span tree" },
+          { "lang": "ts", "streaming": false, "expected": "settled shiki HTML or retained unchanged stream tree" },
+          { "lang": "unknown-lang", "expected": "plain pre/code fallback" },
+          { "viewport": "outside", "expected": "plain until viewport gate permits highlighting" }
+        ],
+        "oracle_evidence": ["packages/client/ui-primitives/src/markdown/CodeBlock.tsx:L119-L207"]
+      },
+      {
+        "id": "FX-MD-DIFF",
+        "kind": "diff_fence_matrix",
+        "source": "```diff\n--- a/a.ts\n+++ b/a.ts\n@@ -1 +1 @@\n-old\n+new\n```",
+        "expected_rows": ["meta", "meta", "hunk", "del", "add"],
+        "oracle_evidence": ["packages/client/ui-primitives/src/markdown/CodeBlock.tsx:L71-L98,L227-L230"]
+      },
+      {
+        "id": "FX-MD-VARIANTS",
+        "kind": "typography_variant_matrix",
+        "variants": ["body", "compact"],
+        "expectations": ["compact uses secondary sizing, uniform bold headings and tight spacing", "body uses full document typography", "copying selected formulas writes TeX source"],
+        "oracle_evidence": ["packages/client/ui-primitives/src/markdown/MarkdownText.tsx:L157-L218"]
+      }
+    ]
+  }
+}

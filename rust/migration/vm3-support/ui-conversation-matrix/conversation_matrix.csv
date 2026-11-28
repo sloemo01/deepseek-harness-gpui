@@ -1,0 +1,44 @@
+id,category,screen_control,native_state,parity,integration_state,gap_count,oracle_citations,native_citations
+shell-main-composition,screen/shell,Main conversation panel composition,shell-fixed-composition,low,split evidence: shell is on origin/gpui-rust-rewrite; lane models are on origin/devin/lane-ui-conversation-tools,2,3,2
+session-header-chrome,screen/shell,"Session title, breadcrumb lineage, actions, utilities, corner",shell-mock,low,shell branch evidence only,2,4,1
+conversation-view-tabs,screen/shell,Conversation View tabs and overflow menu,missing-in-lane-and-shell,none,not present in inspected refs,1,4,0
+active-conversation-view,screen/shell,Active conversation view rendering,missing-in-shell,none,shell branch evidence only,1,2,1
+blank-hero,screen/shell,Blank-session hero,shell-mock-partial,medium,shell branch evidence only,2,4,1
+resident-scroll-composer,screen/shell,Conversation scrollport and resident composer,shell-mock-partial,medium,shell branch evidence only,2,2,1
+session-side-panel,screen/shell,Session details side panel,partial-state-only,low,lane branch only,1,5,1
+composer-editor,composer,Draft editor surface,shell-mock-low,low,shell branch evidence only,2,3,2
+composer-keymap,composer,"Enter/newline/accelerated submit, history, paste, Escape and IME guards",shell-mock-low,low,shell branch evidence only,2,5,1
+submit-machine,composer,Submit plane state machine,shell-mock-low,low,shell branch evidence only,1,3,1
+queue-steer-policy,composer,Busy-send queue/steer policy,missing,none,not present in inspected refs,1,3,0
+primary-action-state,composer,Primary send/stop/continue control,shell-mock-low,low,shell branch evidence only,2,3,1
+composer-toolbar-slots,composer,Composer toolbar controls,shell-mock-low,low,shell branch evidence only,2,3,1
+attachments-intake,composer,"Attachment rail, file pick/paste/drop and uploads",missing,none,shell branch evidence only,2,5,1
+draft-persistence,composer,Per-session draft persistence and migration,missing,none,shell branch evidence only,2,2,1
+queue-dock,composer,Queued-message dock,missing,none,not present in inspected refs,1,3,0
+context-meter,composer,Context occupancy meter,missing,none,not present in inspected refs,1,3,0
+event-assembler,transcript/projection,Conversation event assembly,implemented-partial,medium,lane branch only; not observed wired into the GPUI shell,1,2,3
+streaming-assistant,transcript/streaming,Streaming assistant text/reasoning/tool-call accumulation,implemented-partial,medium,lane branch only; not observed wired into the GPUI shell,2,2,2
+running-turn-status,transcript/streaming,Running status and disconnected/paused state,partial-model-only,low,lane branch only; not observed wired into the GPUI shell,2,2,2
+tool-lifecycle,transcript/tools,Tool call lifecycle and nested subcalls,implemented-partial,medium,lane branch only; not observed wired into the GPUI shell,2,3,3
+process-grouping,transcript/tools,Step process grouping and live titles,implemented-partial,high,lane branch only; not observed wired into the GPUI shell,2,2,4
+transcript-row-rendering,transcript/rendering,Chat transcript rows,implemented-low-fidelity,low,lane branch only; not observed wired into the GPUI shell,2,3,2
+assistant-markdown,transcript/markdown,Assistant Markdown rendering,missing-renderer,none,lane branch only; not observed wired into the GPUI shell,1,3,1
+reasoning-presentation,transcript/markdown,Reasoning rows and disclosure,partial-plain-text,low,lane branch only; not observed wired into the GPUI shell,2,2,1
+message-images,transcript/rendering,User and assistant image galleries,missing,none,lane branch only; not observed wired into the GPUI shell,1,2,1
+user-message-rows,transcript/rendering,User/steering bubbles and local echoes,partial-plain-text,low,lane branch only; not observed wired into the GPUI shell,2,3,2
+message-actions,transcript/rendering,Message copy/branch/time/usage action row,missing,none,not present in inspected refs,1,2,0
+retry-error-notices,transcript/rendering,"Retry, turn error, max-token notices",partial-static,low,lane branch only; not observed wired into the GPUI shell,2,2,2
+commands-compaction-history,transcript/rendering,"Command, compaction, inherited-history rows",partial-model-only,low,lane branch only; not observed wired into the GPUI shell,2,2,2
+scroll-navigation,transcript/interaction,"Scrollback loading, tail following, return-to-bottom, turn navigation",shell-scroll-only,low,shell branch evidence only,2,3,2
+text-interaction,transcript/interaction,Transcript text selection interactions,missing,none,not present in inspected refs,1,3,0
+tool-card-tree-ui,transcript/tools,Per-tool card tree and built-in toolviews,placeholder-and-metadata-only,low,lane branch only; not observed wired into the GPUI shell,2,3,3
+approval-takeover,approvals,Approval request composer takeover,implemented-partial-not-wired,medium,lane branch only; not observed wired into the GPUI shell,2,3,2
+approval-card-ui,approvals,Approval card controls and keyboard,implemented-partial,high,lane branch only; not observed wired into the GPUI shell,2,2,3
+feedback-entrypoints,feedback,Feedback entry points,missing-ui,none,lane branch only; not observed wired into the GPUI shell,2,3,1
+feedback-controller,feedback,Versioned feedback mutations,implemented-partial,medium,lane branch only; not observed wired into the GPUI shell,2,3,4
+question-entrypoints,user questions,Question request composer/card entry points,partial-model-only,low,lane branch only; not observed wired into the GPUI shell,2,3,2
+question-composer-flow,user questions,Question composer options/custom/navigation/submission,implemented-state-machine,medium,lane branch only; not observed wired into the GPUI shell,2,4,3
+question-wait-review,user questions,Question countdown/take-time/review/minimize controls,missing-ui,none,lane branch only; not observed wired into the GPUI shell,1,3,1
+question-reply-presentation,user questions,Answered-question transcript reply,implemented-model-not-ui,medium,lane branch only; not observed wired into the GPUI shell,2,3,3
+slot-registry,composition machinery,Slot ownership/render authorization,implemented-simplified,medium,lane branch only; not observed wired into the GPUI shell,2,3,3
+localization,composition machinery,Conversation/question/approval/feedback localization,implemented-data,high,lane branch only; not observed wired into the GPUI shell,2,3,3

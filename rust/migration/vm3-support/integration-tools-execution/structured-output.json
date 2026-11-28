@@ -1,0 +1,14 @@
+{
+  "lane": "integration-tools-execution",
+  "status": "complete-with-gaps",
+  "summary": "Completed read-only integration readiness analysis for fs/shell/subprocess/sandbox/terminal/ssh/lsp/web/mcp/ptc-runtime. Produced a README, machine-readable inventory/blocker JSON, CSV, generator, and validator. Validated 54 migration unit scopes, 5 support-owner overlaps, and 27 placeholders. No production files, manifests, ownership files, git refs, or TypeScript oracle files were modified; no cargo compilation or git mutation was run.",
+  "artifacts": [
+    "README.md",
+    "integration-readiness.json",
+    "scope-inventory.csv",
+    "build_integration_readiness.py",
+    "validate_integration_readiness.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Integration is not ready. The largest execution support branches (vm2-execution-runtime and vm2-fs-shell-terminal) were not visible as remote refs, while lane-ui-conversation-tools contains overlap changes in five support-owned scopes. 27 of 54 relevant unit scopes remain placeholders, including all SSH and PTC scopes, terminal-bash, win32-process, Windows sandbox ACL chunks, PowerShell, tool-fs-search, and SSH helper composition. Critical contract blockers: temporary fs tool facade is incompatible with canonical dsh-llm/dsh-tools contracts; filesystem and shell seams are narrower/synchronous and lose structured per-call sandbox policy; cancellation is split across incompatible token types; service lifecycle registration is absent; MCP stdio bypasses the subprocess provider; WebRuntime, production LSP InteractiveProvider, terminal PTY backend, PTC runtime/backend, and SSH composition are missing. Compile itself was not run by design, so no compile failure is claimed; these are static integration/composition blockers. Validation command result: validated 54 scopes, 5 support overlaps, 27 placeholders."
+}

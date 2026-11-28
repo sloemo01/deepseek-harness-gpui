@@ -1,0 +1,13 @@
+scenario_id,kind,severity,requires_api_key,primary_surface,hard_expectation
+text-stream-basic,stream,required,true,provider SSE + Rust decoder + chat UI,200 data-only SSE; nonempty content; finish stop; [DONE]; exact NIM_OK sentinel
+reasoning-stream-high,stream,required,true,provider reasoning deltas + Rust reasoning events + reasoning UI,reasoning_content arrives before visible content; finish stop
+tool-call-stream,stream,required,true,provider tool deltas + Rust tool assembly + tool UI,forced get_current_weather call; valid JSON arguments; finish tool_calls
+length-small-budget,stream,required,true,provider token truncation + Rust finish mapping + turn UI,max_tokens=1 with high reasoning ends finish length
+cancellation-client-close,cancellation,required,true,HTTP close + Rust cancellation token + interrupted UI,first reasoning or content output observed; close under 2s; no wait for [DONE]
+auth-missing,error,required,false,provider auth rejection + error classification + safe UI,HTTP 401; no secret or raw body in report
+auth-invalid,error,required,false,provider auth rejection + error classification + safe UI,HTTP 401 or 403; invalid probe secret redacted
+malformed-missing-messages,error,required,true,provider schema validation + invalid-request classification,HTTP 400 or 422; no public stream event before failure
+invalid-model-probe,error,probe,true,provider routing/schema behavior,record exact status; expected one of 400/404/422
+reasoning-effort-none-probe,error,probe,true,provider schema conformance for reasoning_effort,record whether documented none is accepted; live 2026-11-28 probe observed HTTP 400
+usage-default-probe,stream,probe,true,provider usage behavior + optional Rust usage event,record whether usage appears without stream_options
+stream-options-usage-probe,stream,probe,true,OpenAI extension compatibility,record acceptance/rejection and usage presence; schema absence means rejection is valid

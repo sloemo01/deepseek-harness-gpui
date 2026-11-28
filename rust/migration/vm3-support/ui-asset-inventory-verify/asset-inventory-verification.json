@@ -1,0 +1,1266 @@
+{
+  "generated_at": "2026-11-28T03:10:10.060399+00:00",
+  "inputs": {
+    "oracle_root": "/Users/devin/repos/deepseek-harness",
+    "inventory": "/Users/devin/repos/deepseek-harness-gpui/rust/migration/asset-inventory.json",
+    "inventory_sha256": "9f0ab06a1e81e65670f6d6c4a84cddbd72c6f48eabeb47b550652846c7ec68a9"
+  },
+  "inventory_integrity": {
+    "declared_count": 3608,
+    "entry_count": 3608,
+    "count_matches_entries": true,
+    "duplicate_path_count": 0,
+    "kind_counts": {
+      "css": 278,
+      "icns": 1,
+      "ico": 1,
+      "json": 2598,
+      "png": 16,
+      "svg": 92,
+      "ts": 133,
+      "webp": 9,
+      "woff2": 3,
+      "yaml": 477
+    },
+    "entries_outside_apps_packages": [],
+    "kind_extension_mismatches": [],
+    "missing_oracle_files": [],
+    "digest_mismatches": []
+  },
+  "static_visual_assets": {
+    "extensions": [
+      "apng",
+      "avif",
+      "bmp",
+      "cur",
+      "gif",
+      "glb",
+      "gltf",
+      "icns",
+      "ico",
+      "jpeg",
+      "jpg",
+      "lottie",
+      "m4v",
+      "mov",
+      "mp4",
+      "otc",
+      "otf",
+      "png",
+      "riv",
+      "svg",
+      "svgz",
+      "tif",
+      "tiff",
+      "ttc",
+      "ttf",
+      "webm",
+      "webp",
+      "woff",
+      "woff2"
+    ],
+    "oracle_count": 122,
+    "oracle_extension_counts": {
+      "icns": 1,
+      "ico": 1,
+      "png": 16,
+      "svg": 92,
+      "webp": 9,
+      "woff2": 3
+    },
+    "inventory_count": 122,
+    "missing_from_inventory": [],
+    "extra_in_inventory": []
+  },
+  "supplementary_asset_files": {
+    "note": "Asset-adjacent tracked files that are not images or fonts themselves.",
+    "entries": [
+      {
+        "path": "apps/web/public/manifest.webmanifest",
+        "kind": "launcher_manifest",
+        "in_inventory": false,
+        "bytes": 567,
+        "sha256": "0684508930a5e3b36e43afc1dc89252a95893a3d66cdfaccb453cc675012715b",
+        "reason": "PWA launcher manifest references install icons"
+      },
+      {
+        "path": "packages/client/ui-theme/src/styles/Montserrat-OFL.txt",
+        "kind": "font_license",
+        "in_inventory": false,
+        "bytes": 4400,
+        "sha256": "861d64229728cd65a98d119612c12769582574d1a092f0b63c8b0fd474e7065f",
+        "reason": "license text accompanying bundled Montserrat font files"
+      }
+    ],
+    "missing_from_inventory": [
+      {
+        "path": "apps/web/public/manifest.webmanifest",
+        "kind": "launcher_manifest",
+        "in_inventory": false,
+        "bytes": 567,
+        "sha256": "0684508930a5e3b36e43afc1dc89252a95893a3d66cdfaccb453cc675012715b",
+        "reason": "PWA launcher manifest references install icons"
+      },
+      {
+        "path": "packages/client/ui-theme/src/styles/Montserrat-OFL.txt",
+        "kind": "font_license",
+        "in_inventory": false,
+        "bytes": 4400,
+        "sha256": "861d64229728cd65a98d119612c12769582574d1a092f0b63c8b0fd474e7065f",
+        "reason": "license text accompanying bundled Montserrat font files"
+      }
+    ]
+  },
+  "source_defined_visual_candidates": {
+    "note": "Heuristic inference: TypeScript/TSX/JS sources with literal SVG/data-image markup or artwork filenames. These are not standalone files in the inventory's static visual extension set; confidence expresses visual relevance, not proof that the inventory contract intended to catalog them.",
+    "candidate_count": 110,
+    "missing_count": 110,
+    "missing_counts_by_area_and_confidence": {
+      "generator:high": 2,
+      "production:high": 24,
+      "production:low": 4,
+      "production:medium": 26,
+      "test:high": 6,
+      "test:low": 28,
+      "test:medium": 20
+    },
+    "missing_from_inventory": [
+      {
+        "path": "apps/plugin-market-generator/tests/discovery.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 19678,
+        "sha256": "244b99d0cf278b6add4fdec37759e9fac8e4ce6259bdcdfd2560a11b53d12edf",
+        "explicit_visual_marker_count": 6,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/plugin-market-generator/tests/git.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 10393,
+        "sha256": "00cc1ff5f634e2276e327527d68aa69c05fcb892155101ee9f7a5921af4976d2",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/scripts/render-app-icons.ts",
+        "in_inventory": false,
+        "area": "generator",
+        "confidence": "high",
+        "bytes": 9168,
+        "sha256": "fd5378404386dc845fa53765cc6cc78e9f7a0395c9dab8f2d3a9310b8b08f9f5",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/account-login.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 11318,
+        "sha256": "da0eb2ebffbf1f91128588ec48b766461055bbfeb06a151f909e4e1c85952205",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/app-icons.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 4255,
+        "sha256": "012f94758daa65a8288a4792edc33702d9d3d84e5e73245f6b2b5018e46eb931",
+        "explicit_visual_marker_count": 3,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/cua-permissions.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 24651,
+        "sha256": "f73e1ec10f8830fdd4cc2931f5ecab2b690cf9b6c5dad18e6807b1d0a54d33c0",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/document-preview.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 120790,
+        "sha256": "d3c34e3b18f87e3603282dbb80d6fdbd16fbd487a669444ca59f2c6e9dd77f1e",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/fixtures/plugins/fixture-icon-skin/client.js",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 749,
+        "sha256": "db4002225b0168b1516bc8dec4e60c8bd992f33228706a43d5056b816d7cfabd",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/markdown-image-refresh.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 5125,
+        "sha256": "35ea2b2bbd1998f85476dbad45bad28bd0c9a19ce2aa163c0bed6ffbeba40a4e",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/open-in-app-menus.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 19155,
+        "sha256": "20f4a21f639c2c326dc948c632000437388065201050c4a76187f2a7935972a9",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/open-in-app-toolbar.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 8196,
+        "sha256": "f37332c767bdea3c2fc358b1c5081f3399c4ccbec986e1b2c8bc901b0f2daf9f",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/plugin-manager.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 104019,
+        "sha256": "3d2dc9fcafd493c4d4da0661e9c78329805e573d7fc94c43849f1d1d798f419e",
+        "explicit_visual_marker_count": 3,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "apps/web/tests/pwa-manifest.e2e.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 10101,
+        "sha256": "49f6c6312f9f8b5a30159eaece15c0872bfff1ec4ae72c62a6d5329cd0f127cd",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/attachment/attachment-local/tests/normalization.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 14784,
+        "sha256": "e7e6dc7f86e6a44585da823b5170e8a57e9797ca30af1a6bb1b0bc67dfa34254",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/boot/app-boot/tests/package-meta.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 30605,
+        "sha256": "8c3d58e4b4e1a9d23f16a7fe8bb9f97eda2d0f25e4592fc243996a1ef2d599f2",
+        "explicit_visual_marker_count": 13,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/boot/plugin-manager/tests/bundle-detail.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 11637,
+        "sha256": "284abce6cd2ffa5bef5bb1a23063fffe979c3de4c219d10971709395f71d05de",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/boot/plugin-market/tests/configuration.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 8054,
+        "sha256": "3bf7ca85977c3965048c042d03f97b1e8ef1de8d1302248f999e5bbba35faba8",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/boot/plugin-market/tests/detail-reader.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 11869,
+        "sha256": "7c5afc9f00bdf9201456b6fe6b742fdc9044be493239e3e08d7aab7a53289ec7",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/modules/tests/package-assets.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 14119,
+        "sha256": "8dabd99b312eeb9314991f4459d7d5db4f9fecef3d673f9aab4d37d9638c51cf",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 8623,
+        "sha256": "d5cd7c0c6c52d0e51ad7185c47c1e042c57b7bc2369c300a35f841269c7a9675",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-approval/tests/ui-approval.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 32629,
+        "sha256": "220640e36af3e2e78ea5371c684fd0acafd4d4430cf88f0d204f9ac2cbb863b0",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-attachment/src/DropOverlay.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 5136,
+        "sha256": "4911dcbd56263e5076564210519574c78dd2d58ce2122f8194c61909fb7b2e51",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-brand-official/src/client/home-whale/artwork.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1209,
+        "sha256": "8f2236aa85b78b931e5bce7bb428cd6c4e8a1de8c0c3aac0d13c452f4c4264e0",
+        "explicit_visual_marker_count": 0,
+        "selection_reason": "filename ends in artwork"
+      },
+      {
+        "path": "packages/client/ui-brand-official/tests/home-whale.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 12431,
+        "sha256": "03447ac513c75bb8f11417aea5d6d37578e0e747410b34601893d15474703f1c",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1238,
+        "sha256": "0ddb0ab3819c0eb3b8a5ab96d8c3d5ada30771fa66d16e594faa5e552161905d",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 7305,
+        "sha256": "05910a5c8c6cf93af50485f328977d1031771fcdd5923ad9da2d16d9423153bd",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 12293,
+        "sha256": "91564f4acdee5155671756ece240fb53d597c39f6056c5fad19452f1dac75d16",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 31808,
+        "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-conversation/tests/input-bar.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 113606,
+        "sha256": "47bbc16b70c490746982b12578f464cce660d260724e4617582df2954f28663e",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-dockkit/src/components/TabPanel.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 25433,
+        "sha256": "204f6e4927786879b1028d3d796a551d169e80930317eabb5cba0ecbe72b61f6",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-input-trigger/tests/menu-view.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 15265,
+        "sha256": "6c1163b08a8f84f0fd429fbe4ef809043e8036015f7845d58bcf443e8df23b59",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-open-in-app/tests/context-menu-actions.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 27612,
+        "sha256": "5691e9486b33fc82154ad063d09033248ba1d658666abf97e2b6bb2d376a4448",
+        "explicit_visual_marker_count": 7,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-open-in-app/tests/context-menus.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 4499,
+        "sha256": "03614965fc4d7871188be33931fd95cfef40c1046635d14853f9b46d3e1c4683",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-open-in-app/tests/open-path-action.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 16073,
+        "sha256": "3f75eb93cf21dea14796188135513b5a59d1c5937565500a9f75eee0e02af302",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-open-in-app/tests/open-path.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 11087,
+        "sha256": "16d9e5122ab29ec13f1f519c0f60a1846eb529f11654d47a5097da8c71d4ef01",
+        "explicit_visual_marker_count": 8,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-plugin-manager/tests/components.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 210635,
+        "sha256": "b8d1a9d72c08b4a17fb2652400240b072ef77c3d6855a265cd6a66796aff7940",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-plugin-manager/tests/detail-store.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 8719,
+        "sha256": "096353e1776943ef8d0bfac196d6f869acb24bb2746d844c5a61082e7341f041",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-plugin-market/tests/market-store.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 32672,
+        "sha256": "fd94cf150439aae86057adfdf31f268399c5c57080c14a5542218235049e430b",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/BrandWordmark.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 16327,
+        "sha256": "6ec19148d54d17bc94f5d636f821b14106adf77d5dd243665f07e0eebdcab2fe",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/CodeFileIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1174,
+        "sha256": "882db02f0af7a6624006166c781cb03119e96febe445278941732a1320ecbbdf",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/FileTypeIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 17036,
+        "sha256": "f92e6ac71b25e3e6de9be891ae11274eb4eca9486cc0f2b6ddc20e5b76a29353",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/FishLogo.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 4486,
+        "sha256": "284e14941ee40ecb3473f424866a2f9370fb28ecdb8e5f1bbd8b1af295e5ddeb",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/JsonTree.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 28932,
+        "sha256": "aa242b6d47270dbef114f671a03d80da603e65c81e2b7126c34696a03db2be10",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/LinkIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 7047,
+        "sha256": "fc103908514e3403055dc676bedead917cf87881aad4e0617223199d757e32cb",
+        "explicit_visual_marker_count": 3,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/PermissionIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 5914,
+        "sha256": "6f9b16f24b55130b805274d0bdda6899d644ace1e747aed151546a9bf93dd447",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/QuotePreview.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 5631,
+        "sha256": "f11936b9429622439796cf35c98f83daaafa62bf744f8857c3c09826a5dd709e",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/SiteGlyph.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 4491,
+        "sha256": "cd5a4fc8644be21fbeca2e9c1359592a412c3920d926a4fa1f0740c68a317158",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/StateDot.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 3030,
+        "sha256": "1e6965a29523ee47df115c5a5f9c13b55a3954451c1bd211ba57f7d87ed6bdf9",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/ZoomControls.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 4991,
+        "sha256": "4c3145daa58c81733b8a1a8f4cf7d544fd00d0b95f7e187a86b79a34d89bb950",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/code-file-icon-artwork.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 57860,
+        "sha256": "1d4c6e8d77f46213258f6bf91acbaa4606cbbe09dff9b3fdc7404a90d5208515",
+        "explicit_visual_marker_count": 15,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/guide-artwork.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 2342,
+        "sha256": "819844fc5c0f7396b7d6c502d14e2e337dfe52a9943f1f7c6536c784b181ee0a",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/icons/artwork.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 84405,
+        "sha256": "b4295b75a2e82f675009decfacb0908cc5eee7718fa036c5b4617f288646f9fc",
+        "explicit_visual_marker_count": 108,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 32178,
+        "sha256": "bb96fc85935c614351982dfb8f9c25c4cdb46bea9d370091b7f347a5e780114a",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/icons/shared-artwork.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 5793,
+        "sha256": "69bcd3f9ff01213fc161e7971ef72b93ff9d02d429cca1d13254c5ecf177adc3",
+        "explicit_visual_marker_count": 5,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/src/plugin-artwork.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 7054,
+        "sha256": "9620e9150ab8f849427fae2fd5ca5d62e319d0d69e932ef5e358b29859935e18",
+        "explicit_visual_marker_count": 5,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/atoms.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 45442,
+        "sha256": "5cd38ad3cb3d174cc78c0b02a3a9a38803a18b9c167281b5cc05b57da373824f",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/context-menu.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 8326,
+        "sha256": "abd776479293ad7f610ac8e726dbb0679f4757aceab96cef00791f7a2907b183",
+        "explicit_visual_marker_count": 7,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/icons.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 17731,
+        "sha256": "39f0bedaefa3593b66c66b298a91858562e7f5647e53b36fc784d115d4645e5f",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/markdown-path-images.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 7840,
+        "sha256": "ef6f2594c7190c45f60cb4296250db6e69d06184244ab18b6d8d67bfe1bee737",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/toast.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 4562,
+        "sha256": "710b2c16af1fec3be72a8d30d3c8475b331caea727a18edba308d52990e62961",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-primitives/tests/tooltip.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 38054,
+        "sha256": "a585bc2336a3b56d0cfb167ddc7209aa54542cc1ab95b717c877d33382efd1c8",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-schedule/src/client/CalendarIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1166,
+        "sha256": "3fc8c567b94dd2c0f290888d46d5b9683355744cab13963839a082b453ec8b30",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-schedule/src/client/RecommendationArtwork.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 4901,
+        "sha256": "65c0d48cbad4e2e13a37e3cf596ed44fa5214fb75e5737635fa6761c5d220d95",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "artwork filename plus literal visual marker"
+      },
+      {
+        "path": "packages/client/ui-schedule/src/client/ScheduleEmptyIllustration.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 6345,
+        "sha256": "a3b81d6f56851a40a10281cc6f1deaab0f6bf39e35b6f4c0b35ca60da52d940a",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-schedule/tests/task-menu.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 19719,
+        "sha256": "efd3b14565d39638d34dba59b318ea0052f6e4c9de919286a58a6963547c75f7",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-secret-mask/src/client/SecretText.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 2950,
+        "sha256": "3d758b9f17e0963d90169eb8016a1e8f55c1b8bdf146514a867209a1418ca03c",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-settings-account/src/client/LogoutIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 616,
+        "sha256": "a9cfd0b06b25f33acf7a62ec30cce958a84d2dba7e13adf8c5c176410a6eb1b4",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-settings-general/tests/section-icon.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 3913,
+        "sha256": "6f07325d40f0b2fbaaf881b13d5a464665b7b0d8f4e5c4e74ad3db5f6796528e",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-settings-models/src/client/ApiKeyInput.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 3147,
+        "sha256": "82677ebfd9871f81a9cac3fae1185c74da1b2daa594f7ffce3747ac55cf4df81",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-shortcuts/src/client/Icons.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 2458,
+        "sha256": "46a8f04cfd45fae1ceb32a86942722da7867d80f705b26c02e3a1b1e6e398578",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-shortcuts/src/client/Reference.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 12650,
+        "sha256": "9d03ce5b99855163ec08d7145cd3bffd165b8475846ec543f5576292087a93d4",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 8244,
+        "sha256": "18376811bc1c44a3cb2658710f64b7cea39948319befd70d34d819e98a2e8ede",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-documentpreview/tests/basic-html.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 3658,
+        "sha256": "18f2455bcb34f1f27ce2700dc9f8d2972749a6bd5ae78a848e71c6bb168bc428",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-documentpreview/tests/document-toolbar.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 18311,
+        "sha256": "ab9a8f90c207a9b85d84e6a8b77178b2af00d05c025d688c5309998f0f76815d",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-documentpreview/tests/markdown-path-images.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "medium",
+        "bytes": 2846,
+        "sha256": "3a3cc9d7c658c4e33b32c47bdc52f159d2a95cf3cabbb3ad41f3fe6994b50d00",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 24605,
+        "sha256": "50aa15ca55e04083e4f17fa6b133d8e45723611cf8dc31cfb757dfd6d51d966a",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideMoreIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1300,
+        "sha256": "f4baf56795f036a188d0b69414a9b33a84d51bff6834dca6031839ecd9f259f2",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideTitle.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 2498,
+        "sha256": "992010da5b0821eef21fb36bcee04ed8828714b64c2f10c4c0f9795cbc8c3e63",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 10187,
+        "sha256": "3eb8cae6b8a2eec6b700de111f964395e0a1ec3879cd0ccdd1900c616dd4df15",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-subagent/src/client/SubagentHeaderLineage.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 10011,
+        "sha256": "d7f62911fedfc9e8287db76c27768b3ebac16bcaced487ab0a4f9a3da06edb56",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-theme/src/client/icon-sprite.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 2680,
+        "sha256": "6611f70b0a892bcd6268b260fa61e00dc460f4f50910d0afa0119e0fa68e377c",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-theme/src/client/index.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 32105,
+        "sha256": "530dcdc40e614ffb9a72986f9d0004f85f6a212794519d972201714b21a52bd4",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-theme/tests/icon-sprite.client.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 6559,
+        "sha256": "fd127847c26b094bcd10d637f445cc30b70f2437645f58f6426f926ca0f2f9a2",
+        "explicit_visual_marker_count": 6,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-trajectory/src/client/TrajectoryTable.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 138568,
+        "sha256": "d00e272310c0a3e93b36609f95903ea010c643e602f1ba8baecc164b63f4afcc",
+        "explicit_visual_marker_count": 6,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/client/ui-trajectory/src/client/TrajectoryToolbar.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 5607,
+        "sha256": "d8fd727b78d72a84eb443b1bba592b0e6ae62d26bfeef6ca7dd0cee62a04e45d",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/client-ui-forge/src/client/ChangeRequestOverview.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 33534,
+        "sha256": "bff0303ee10cf2674afbf950966d6f912a8f7c9a1429e579cdf726965378e9ca",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/client-ui-forge/src/client/ReviewControls.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 12115,
+        "sha256": "ad9fd38d309f4a8f98d0764882a9c80a1d33db3e400d4a4e68602387beaaf047",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/client-ui-forge/src/client/glyphs.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 5190,
+        "sha256": "db2c748bf982340cdac3756e89de0f621d6274f9164d09101f74d0474c0ff3bf",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/client-ui-voice-input/src/client/Waveform.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 1663,
+        "sha256": "c4c6adfa8b60dd5193de92a325d2ba07d670e5021cd7607e3501f843e3b767d3",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/cua-macos/native/generate_icon.mjs",
+        "in_inventory": false,
+        "area": "generator",
+        "confidence": "high",
+        "bytes": 1602,
+        "sha256": "8b05fb65d58399aedcaa224947c1c4a78e5d4988b106ebea19c1e7a26ce1a610",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/cua/tests/access.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 30995,
+        "sha256": "b500c26e230ea9c060b8fe955902bad9ff7ea08ac0e9b5aa41a69e5358b8dd36",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/cua/tests/application-access.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 33073,
+        "sha256": "5056e9eea61f083f12aa7a978277a4a88a0a2b84036c20871765301ba52665a9",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/cua/tests/panel.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 30845,
+        "sha256": "ab9465d05a668be34db2363308c35534fe3c837c67acea6ab6dfa6fd706e1531",
+        "explicit_visual_marker_count": 5,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/liveshare/tests/viewer-global-privacy-artifact.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 13590,
+        "sha256": "5e2e1735dded050f3c7898f9da86cd1bce636a77182a28a97e38869be539a138",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/liveshare/tests/viewer-shell-artifact.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 11763,
+        "sha256": "fddc05735612ed0e7912c0731d2c400d9e45a0c33fd6ddf0c006720ce7331625",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/session-inspector/src/client/views/TypeFilter.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 6869,
+        "sha256": "2a5a32c4ab0c3ad0a4504de51d566bf0e4c4ddfc08198312ebff630ead067f90",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/session-inspector/src/client/views/View.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "medium",
+        "bytes": 6287,
+        "sha256": "13670d8b727c00af02c949b10bb8cc1bbb87392029b795b75109974d223c3e63",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/timeline/src/client/TimelineIcon.tsx",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "high",
+        "bytes": 762,
+        "sha256": "26ac820d14d1a4aebf5fb3d90bf889cc0dffbfec9ff0c7761a78fd1c3d30b2f8",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/timeline/tests/card.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 8875,
+        "sha256": "cd0540d50a03c30ad4f0c80d0c3f5649933945ca8ad8ba66146e6e580d7a82c0",
+        "explicit_visual_marker_count": 4,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/webworker-runtime/tests/client/load-bundle.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 4340,
+        "sha256": "aa86f7a50c4d349ccec45b3a6907bb3fbc89c2ded2b681d2340e0870d5d34fe1",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/experimental/webworker-runtime/tests/package-assets.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 4024,
+        "sha256": "ff2b8e5b463b1e9c7ef72f1f532d3f7ebfb6c26f51d897fc4be19879495a19ec",
+        "explicit_visual_marker_count": 5,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/host/open-in-app/tests/host-routes.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 23974,
+        "sha256": "be67bf10cd23259889a84990832abaa3169f2f57e733e285d1bf3868f4f68ced",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/host/open-in-app/tests/icons.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "high",
+        "bytes": 13599,
+        "sha256": "d3130b97e681134dcccc0aa49537c1d96b9da28605bccd7f174ba1a4c571adcf",
+        "explicit_visual_marker_count": 3,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/test-support/client-runtime/src/snapshot.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "low",
+        "bytes": 3473,
+        "sha256": "5222ac9cf02a1526a4258eef9713d44483ac24d0503373f4d7d65a3671d414c5",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/test-support/client-runtime/tests/runtime.client.spec.tsx",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 44894,
+        "sha256": "466b66a9af839fd71b560b859de6198b47c18fca13c0f247b781ecf1d175c2cf",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/util/native-command/src/file-applications-windows.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "low",
+        "bytes": 13510,
+        "sha256": "b6323edbaa130b3532597c1c46ca806d9e161b50f6420e38692e6b809a80620d",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/util/native-command/src/file-applications.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "low",
+        "bytes": 9981,
+        "sha256": "164d250ef3a949abe652cfad26385ae3dec5124c4c70375469fd921894051227",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/util/native-command/tests/file-applications-linux.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 4272,
+        "sha256": "b0dd5d8b997c78fdd16f00a42fdaf9a7b70bdd833768444eb01aa9ab6d87cd4f",
+        "explicit_visual_marker_count": 1,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/util/official-bundles/src/catalog.generated.ts",
+        "in_inventory": false,
+        "area": "production",
+        "confidence": "low",
+        "bytes": 6066,
+        "sha256": "dff4aed1c7b1819395b45a2bc3ab86e8b6b398c49a8955f0771c83230e235fd4",
+        "explicit_visual_marker_count": 2,
+        "selection_reason": "literal <svg> or data:image marker"
+      },
+      {
+        "path": "packages/util/plugin-market-index/tests/plugin-market-index.spec.ts",
+        "in_inventory": false,
+        "area": "test",
+        "confidence": "low",
+        "bytes": 19990,
+        "sha256": "93871d21a0473622f33bd2d256c7c962213cc294fc131a6fd87f4b1249470987",
+        "explicit_visual_marker_count": 9,
+        "selection_reason": "literal <svg> or data:image marker"
+      }
+    ]
+  },
+  "style_and_locale_crosscheck": {
+    "css": {
+      "oracle_count": 278,
+      "inventory_count": 278,
+      "missing_from_inventory": [],
+      "extra_in_inventory": []
+    },
+    "yaml": {
+      "oracle_count": 477,
+      "inventory_count": 477,
+      "missing_from_inventory": [],
+      "extra_in_inventory": []
+    },
+    "locale_json": {
+      "oracle_count": 2598,
+      "inventory_json_count": 2598,
+      "missing_from_inventory": [],
+      "extra_in_inventory": []
+    },
+    "locale_ts": {
+      "oracle_count": 132,
+      "inventory_ts_count": 133,
+      "missing_from_inventory": [],
+      "inventory_entries_not_matching_locale_heuristic": [
+        "packages/client/locale/src/css-modules.d.ts"
+      ]
+    }
+  },
+  "verdict": {
+    "inventory_entries_byte_exact": true,
+    "static_icons_images_fonts_complete": true,
+    "supplementary_asset_files_complete": false,
+    "production_or_generator_visual_source_candidates_absent": 56,
+    "high_confidence_production_or_generator_visual_source_candidates_absent": 26,
+    "source_defined_visual_catalog_complete_under_broad_interpretation": false
+  }
+}

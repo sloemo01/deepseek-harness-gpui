@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "lane": "nim-ai-behavior-harness",
+  "target": {
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "model": "mistralai/mistral-large-4-1t-a52b"
+  },
+  "secret_note": "A real NVIDIA_NIM_API_KEY was supplied through the environment for authenticated probes. No key value was printed, written or embedded in this file.",
+  "results": [
+    {
+      "scenario": "auth-missing",
+      "command": "python3 validate_nim_stream.py --scenario auth-missing,auth-invalid --timeout 15",
+      "completed_at": "2026-11-28T03:15:26Z",
+      "status": "pass",
+      "http_status": 401,
+      "duration_ms": 53,
+      "important_observations": {
+        "expected_status": 401,
+        "raw_provider_body_copied": false
+      }
+    },
+    {
+      "scenario": "auth-invalid",
+      "command": "python3 validate_nim_stream.py --scenario auth-missing,auth-invalid --timeout 15",
+      "completed_at": "2026-11-28T03:15:26Z",
+      "status": "pass",
+      "http_status": 401,
+      "duration_ms": 42,
+      "important_observations": {
+        "expected_statuses": [401, 403],
+        "raw_provider_body_copied": false
+      }
+    },
+    {
+      "scenario": "text-stream-basic",
+      "command": "python3 validate_nim_stream.py --scenario text-stream-basic --timeout 30",
+      "completed_at": "2026-11-28T03:12:15Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 1495,
+      "important_observations": {
+        "chunk_count": 19,
+        "event_count": 20,
+        "content": "NIM_OK",
+        "content_length": 6,
+        "reasoning_length": 189,
+        "finish_reasons": ["stop"],
+        "usage_seen": false,
+        "sse_non_data_field_count": 0,
+        "frames_after_done": 0
+      }
+    },
+    {
+      "scenario": "reasoning-stream-high",
+      "command": "python3 validate_nim_stream.py --scenario reasoning-stream-high --timeout 30",
+      "completed_at": "2026-11-28T03:12:20Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 1423,
+      "important_observations": {
+        "chunk_count": 14,
+        "event_count": 15,
+        "content": "NIM_OK",
+        "reasoning_length": 122,
+        "last_reasoning_event_position": 12,
+        "first_content_event_position": 13,
+        "finish_reasons": ["stop"],
+        "usage_seen": false
+      }
+    },
+    {
+      "scenario": "tool-call-stream",
+      "command": "python3 validate_nim_stream.py --scenario tool-call-stream --timeout 30",
+      "completed_at": "2026-11-28T03:12:24Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 1743,
+      "important_observations": {
+        "chunk_count": 38,
+        "event_count": 39,
+        "reasoning_length": 431,
+        "tool_index": 0,
+        "tool_name": "get_current_weather",
+        "tool_id_present": true,
+        "tool_argument_fragments": 1,
+        "tool_arguments_length": 29,
+        "tool_arguments_json_object": true,
+        "location_nonempty": true,
+        "finish_reasons": ["tool_calls"],
+        "usage_seen": false
+      }
+    },
+    {
+      "scenario": "length-small-budget",
+      "command": "python3 validate_nim_stream.py --scenario length-small-budget --timeout 30",
+      "completed_at": "2026-11-28T03:12:28Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 792,
+      "important_observations": {
+        "chunk_count": 1,
+        "event_count": 2,
+        "content_length": 0,
+        "reasoning_length": 0,
+        "finish_reasons": ["length"],
+        "usage_seen": false
+      }
+    },
+    {
+      "scenario": "cancellation-client-close",
+      "command": "python3 validate_nim_stream.py --scenario cancellation-client-close --timeout 30",
+      "completed_at": "2026-11-28T03:13:19Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 655,
+      "important_observations": {
+        "events_seen_before_close": 2,
+        "close_elapsed_ms": 0,
+        "waited_for_done_after_close": false,
+        "trigger_output_kind": "reasoning-or-content-delta"
+      }
+    },
+    {
+      "scenario": "malformed-missing-messages",
+      "command": "python3 validate_nim_stream.py --scenario malformed-missing-messages --timeout 20",
+      "completed_at": "2026-11-28T03:13:24Z",
+      "status": "pass",
+      "http_status": 422,
+      "duration_ms": 132,
+      "important_observations": {
+        "expected_statuses": [400, 422],
+        "raw_provider_body_copied": false
+      }
+    },
+    {
+      "scenario": "invalid-model-probe",
+      "command": "python3 validate_nim_stream.py --scenario invalid-model-probe --timeout 30",
+      "completed_at": "2026-11-28T03:13:32Z",
+      "status": "pass",
+      "http_status": 404,
+      "duration_ms": 45,
+      "important_observations": {
+        "expected_statuses": [400, 404, 422],
+        "raw_provider_body_copied": false
+      }
+    },
+    {
+      "scenario": "reasoning-effort-none-probe",
+      "command": "python3 validate_nim_stream.py --scenario reasoning-effort-none-probe --timeout 30",
+      "completed_at": "2026-11-28T03:13:38Z",
+      "status": "pass",
+      "http_status": 400,
+      "duration_ms": 134,
+      "important_observations": {
+        "accepted_outcomes": [200, 400, 422],
+        "schema_conflict": "retrieved schema lists none but live service returned 400"
+      }
+    },
+    {
+      "scenario": "usage-default-probe",
+      "command": "python3 validate_nim_stream.py --scenario usage-default-probe --timeout 30",
+      "completed_at": "2026-11-28T03:13:48Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 9819,
+      "important_observations": {
+        "chunk_count": 24,
+        "event_count": 25,
+        "content": "NIM_OK",
+        "reasoning_length": 245,
+        "finish_reasons": ["stop"],
+        "usage_seen": false
+      }
+    },
+    {
+      "scenario": "stream-options-usage-probe",
+      "command": "python3 validate_nim_stream.py --scenario stream-options-usage-probe --timeout 30",
+      "completed_at": "2026-11-28T03:13:52Z",
+      "status": "pass",
+      "http_status": 200,
+      "duration_ms": 4283,
+      "important_observations": {
+        "chunk_count": 35,
+        "event_count": 36,
+        "content": "NIM_OK",
+        "reasoning_length": 379,
+        "finish_reasons": ["stop"],
+        "usage_seen": true,
+        "usage": {
+          "prompt_tokens": 25,
+          "completion_tokens": 100,
+          "total_tokens": 125
+        }
+      }
+    }
+  ],
+  "cross_scenario_findings": [
+    {
+      "id": "default-reasoning-mismatch",
+      "severity": "critical",
+      "finding": "Requests with reasoning_effort omitted still emitted reasoning_content before visible content. The retrieved documentation says omission is served as none. A 16-token budget was consumed by reasoning and produced finish_reason=length with no visible content; 128 tokens allowed the exact NIM_OK sentinel to complete."
+    },
+    {
+      "id": "reasoning-none-rejected",
+      "severity": "critical",
+      "finding": "reasoning_effort=none returned HTTP 400 even though the retrieved schema lists none. high and omission were accepted."
+    },
+    {
+      "id": "usage-extension-works",
+      "severity": "important",
+      "finding": "stream_options.include_usage=true was accepted even though absent from the retrieved schema. Usage appeared only in that probe; no usage appeared by default."
+    },
+    {
+      "id": "tool-fragmentation-not-exercised",
+      "severity": "important",
+      "finding": "The live forced tool call passed, but arguments arrived in one fragment. Multi-fragment concatenation remains covered only by local decoder tests/fixtures, not by this live observation."
+    },
+    {
+      "id": "small-budget-empty-output",
+      "severity": "important",
+      "finding": "max_tokens=1 with reasoning_effort=high produced finish_reason=length with zero reasoning and zero visible content in the recorded run. This must not be treated as a normal empty-stop response."
+    }
+  ]
+}

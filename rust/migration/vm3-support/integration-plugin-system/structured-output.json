@@ -1,0 +1,13 @@
+{
+  "lane": "integration-plugin-system",
+  "status": "complete-with-gaps",
+  "summary": "Created read-only plugin-system integration analysis artifacts. Key verified findings: (1) devin/lane-plugin-apps-shell at 90d254a5 changes 57 Rust-tree files, 51 plugin-system-relevant files and 16 manifests, but 24 files overlap scopes reassigned to support lanes; see ownership/dsh-ownership-report.json lines 5616-5665 and overlap caveat line 27031. (2) boot/plugin-manager u094a, boot/plugin-market u099b, cordis runners, and plugin metadata utility crates remain placeholders, e.g. rust/crates/boot/plugin-manager/src/units/u094a/mod.rs lines 1-3. (3) Missing module exports are concrete in the LLM prerequisite lane: origin/devin/lane-api-model:rust/crates/llm/llm/src/units/u085a/mod.rs lines 1-3 remains a placeholder while seven added sibling files are undeclared; support-llm-typert implements u085a differently and is assigned ownership in shared-support-assignments.json lines 2-12. (4) Five visible branches independently edit rust/Cargo.lock; lane-plugin-apps-shell adds yaml-edit at rust/crates/boot/config-editor/Cargo.toml line 14 without a lock entry. (5) Static scans of branch-touched plugin-system units found zero missing file-backed mod declarations, zero missing internal dsh dependency declarations, and zero missing include_str targets; no typecheck was run. Produced an ordered integration checklist and machine-readable branch inventory. Validation performed: python3 -m py_compile analyze_plugin_integration.py, JSON syntax checks, read-only git inspection only. Gaps: most support implementation refs are not visible in this checkout and no Cargo compilation was run, so content comparison/typechecking remains for the integrator.",
+  "artifacts": [
+    "README.md",
+    "analyze_plugin_integration.py",
+    "plugin-branch-inventory.json",
+    "plugin-integration-checklist.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "Do not merge lane-plugin-apps-shell wholesale: 24 visible files are in scopes now owned by support-app-profiles, vm2-desktop-shell, vm2-boot-plugin-system, or support-plugin-vendor, and the ownership report says to preserve and reconcile rather than delete overlap work. Resolve the lane-api-model/support-llm-typert u085a conflict before plugin package inventory/plugin manager integration. Serialize Cargo.lock regeneration after manifest merging; yaml-edit is currently absent from the lockfile. Core plugin-manager, plugin-market, Cordis runner, and plugin metadata behavior is still placeholder-only, so the plugin system cannot be behaviorally integrated even though placeholder modules may compile."
+}

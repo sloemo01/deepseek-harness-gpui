@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-28T03:11:31Z",
+  "target": {
+    "root": "/Users/devin/repos/deepseek-harness-gpui",
+    "commit": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+  },
+  "scope_note": "Read-only observations of selected files relevant to this lane. This is not a full implementation audit and does not prove absence outside the cited files.",
+  "verified_observations": [
+    {
+      "id": "TARGET-OBS-01",
+      "observation": "The home-paths migration unit is still a placeholder at the inspected commit.",
+      "evidence": [{"path": "rust/crates/util/home-paths/src/units/u075b/mod.rs", "line_start": 1, "line_end": 3, "must_contain": "Replace this placeholder"}]
+    },
+    {
+      "id": "TARGET-OBS-02",
+      "observation": "The terminal-bash migration unit is still a placeholder at the inspected commit.",
+      "evidence": [{"path": "rust/crates/terminal/terminal-bash/src/units/u113c/mod.rs", "line_start": 1, "line_end": 3, "must_contain": "Replace this placeholder"}]
+    },
+    {
+      "id": "TARGET-OBS-03",
+      "observation": "The shell-env migration unit is still a placeholder at the inspected commit.",
+      "evidence": [{"path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs", "line_start": 1, "line_end": 3, "must_contain": "Replace this placeholder"}]
+    },
+    {
+      "id": "TARGET-OBS-04",
+      "observation": "The launch-environment migration unit is still a placeholder at the inspected commit.",
+      "evidence": [{"path": "rust/crates/util/launch-environment/src/units/u078a/mod.rs", "line_start": 1, "line_end": 3, "must_contain": "Replace this placeholder"}]
+    },
+    {
+      "id": "TARGET-OBS-05",
+      "observation": "The current Rust local execution provider explicitly describes itself as unconfined: Unix stop requests kill the child's process group immediately and other platforms stop only the direct child.",
+      "evidence": [{"path": "rust/crates/subprocess/subprocess-local/src/local.rs", "line_start": 17, "line_end": 19, "must_contain": "unconfined local provider"}]
+    },
+    {
+      "id": "TARGET-OBS-06",
+      "observation": "The current Rust SpawnSpec documents env as explicit-only and carries no ambient-environment field.",
+      "evidence": [{"path": "rust/crates/subprocess/subprocess/src/execution.rs", "line_start": 109, "line_end": 122, "must_contain": "Explicit environment only"}]
+    },
+    {
+      "id": "TARGET-OBS-07",
+      "observation": "The current Rust local provider calls env_clear and then installs only spec.env on spawned commands.",
+      "evidence": [{"path": "rust/crates/subprocess/subprocess-local/src/local.rs", "line_start": 30, "line_end": 43, "must_contain": "env_clear"}]
+    },
+    {
+      "id": "TARGET-OBS-08",
+      "observation": "The current Rust Unix stop path attempts kill_process_group with SIGKILL and then falls back to child.start_kill; it does not stage SIGTERM before SIGKILL in this file.",
+      "evidence": [{"path": "rust/crates/subprocess/subprocess-local/src/local.rs", "line_start": 158, "line_end": 173, "must_contain": "Signal::KILL"}]
+    },
+    {
+      "id": "TARGET-OBS-09",
+      "observation": "The current Rust filesystem provider already implements a display-path layer with tilde-prefix handling, absolute conversion, canonicalized nearest-existing ancestor resolution, and missing-suffix restoration.",
+      "evidence": [{"path": "rust/crates/fs/fs-local/src/local.rs", "line_start": 32, "line_end": 85, "must_contain": "display_path"}]
+    },
+    {
+      "id": "TARGET-OBS-10",
+      "observation": "The current Rust terminal crate defines backend/session traits for cwd, cancellation, send, signals, scrollback reads, status, and close, but the persistent terminal-bash behavior unit is separately still a placeholder.",
+      "evidence": [{"path": "rust/crates/terminal/terminal/src/backend.rs", "line_start": 11, "line_end": 81, "must_contain": "TerminalBackend"}]
+    }
+  ],
+  "inference_or_risk": [
+    {
+      "id": "TARGET-RISK-01",
+      "status": "inference",
+      "statement": "Because SpawnSpec.env is explicit-only and the local provider uses env_clear, the oracle's scrubbed ambient base must be constructed before SpawnSpec creation or added elsewhere; otherwise children will lack PATH/HOME/locale/proxy inheritance expected by the TypeScript contract.",
+      "basis": ["TARGET-OBS-03", "TARGET-OBS-04", "TARGET-OBS-06", "TARGET-OBS-07"],
+      "not_proven": "This does not prove a final product gap because another migration layer may supply a scrubbed base when the placeholder crates are implemented."
+    },
+    {
+      "id": "TARGET-RISK-02",
+      "status": "inference",
+      "statement": "The current local Unix immediate-SIGKILL behavior cannot satisfy the oracle's managed-range TERM-then-KILL grace semantics if it remains the final process implementation.",
+      "basis": ["TARGET-OBS-05", "TARGET-OBS-08"],
+      "not_proven": "This compares one incomplete provider file to the final oracle contract; it is not a claim that no other implementation owner will replace it."
+    },
+    {
+      "id": "TARGET-RISK-03",
+      "status": "inference",
+      "statement": "Windows process containment, Linux systemd scope containment, node-pty/ConPTY allocation, terminal prompt lifecycle, and platform process inspection require dedicated implementation evidence before the corresponding matrix rows can be marked passing.",
+      "basis": ["TARGET-OBS-02", "TARGET-OBS-05", "TARGET-OBS-10"],
+      "not_proven": "The selected-file scan does not prove these behaviors are absent everywhere in the target checkout."
+    },
+    {
+      "id": "TARGET-RISK-04",
+      "status": "inference",
+      "statement": "The existing Rust filesystem path layer is a useful start, but exact tilde-backslash behavior, POSIX physical parent traversal, Windows drive-relative resolution, and Windows file-as-parent repair still need explicit platform probes rather than assumed Rust/Path equivalence.",
+      "basis": ["TARGET-OBS-09"],
+      "not_proven": "Rust path behavior was not executed or compiled in this lane; this is a test-planning risk, not a defect verdict."
+    }
+  ]
+}

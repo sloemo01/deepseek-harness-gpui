@@ -1,0 +1,1180 @@
+{
+  "schema_version": 1,
+  "lane": "ui-scroll-overflow-contract",
+  "generated_at": "2026-11-28T03:15:49.012823+00:00",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "scope_note": "Validation matrix for scroll pinning, virtualization, overflow wrapping/clipping, truncation/ellipsis, resizing, sidebar widths, and long-content behavior across conversation, workspace, settings, layout, and shared primitive UI. It is a contract extraction, not production implementation code.",
+  "target_checkout_limitation": "The read-only target checkout currently has exact three-line placeholders in the relevant target scopes, so this lane cannot assess real GPUI implementation behavior there. See target-scope-baseline.json.",
+  "entries": [
+    {
+      "id": "conv-active-scrollport",
+      "surface": "conversation",
+      "category": "scroll ownership",
+      "priority": "P1",
+      "oracle_contract_summary": "The active conversation uses one vertical scroll body with a stable scrollbar gutter; horizontal handling is left to chat/view-specific rules.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 446,
+          "line_end": 451,
+          "note": "active phase root and scroll body ownership"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 564,
+          "line_end": 581,
+          "note": "scrollBody overflow-y auto, stable gutter, end inset"
+        }
+      ],
+      "oracle_facts_verified": [
+        "`.scrollBody` is the active-phase vertical scroller (`overflow-y: auto`).",
+        "The scroll gutter is reserved unconditionally as `stable`.",
+        "The composer is inside this same scroll body rather than being outside the scrolling context."
+      ],
+      "parity_expectation_inference": "GPUI must have one authoritative vertical transcript scrollport, reserve stable scrollbar width to avoid horizontal drift, and avoid creating a competing composer-level vertical scroller.",
+      "suggested_validation_steps": [
+        "Open a conversation with enough turns to overflow vertically.",
+        "Verify wheel/trackpad scroll moves the transcript while the composer stays visible.",
+        "Toggle enough content to cross the scrollbar threshold and verify the input card does not shift horizontally."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "conv-composer-sticky-floor",
+      "surface": "conversation",
+      "category": "scroll pinning",
+      "priority": "P1",
+      "oracle_contract_summary": "The composer seat is sticky at the scrollport floor, sits above transcript chrome, uses overflow-anchor:none, and paints a fixed 36px fade band.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 596,
+          "line_end": 631,
+          "note": "sticky composer seat geometry, z-order, overflow anchoring, fade"
+        }
+      ],
+      "oracle_facts_verified": [
+        "The seat uses `position: sticky; bottom: 0` and `margin-top: auto`.",
+        "Its z-index is 9, above the back-to-bottom control and transcript sticky chrome.",
+        "`overflow-anchor: none` prevents composer content becoming a browser scroll anchor.",
+        "The fade is fixed at 36px and does not stretch as the draft grows."
+      ],
+      "parity_expectation_inference": "GPUI should pin the composer at the visible bottom even for short and long transcripts, keep it visually above transcript overlays, exclude it from scroll-anchor compensation, and reproduce the fixed-height fade if visual parity is in scope.",
+      "suggested_validation_steps": [
+        "Start with a short transcript: composer rests at bottom rather than directly under content.",
+        "Scroll upward in a long transcript: composer remains visible.",
+        "Stream markdown with sticky code banners: composer precedence remains correct."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "conv-composer-overlay-mode",
+      "surface": "conversation",
+      "category": "scroll ownership",
+      "priority": "P1",
+      "oracle_contract_summary": "Views that elect a composer overlay switch the outer body into a non-scrolling clipping shell; the view owns inner scrolling and the composer becomes absolute.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 634,
+          "line_end": 671,
+          "note": "composer overlay scroller and seat rules"
+        }
+      ],
+      "oracle_facts_verified": [
+        "A composer-overlay body keeps `overflow-y: auto` but is documented as never scrolling because the view owns inner scrollers.",
+        "Scrollbar gutter changes from stable to auto in overlay mode.",
+        "The composer seat becomes `position: absolute` at the bottom and compensates horizontally by the scrollbar width."
+      ],
+      "parity_expectation_inference": "If GPUI supports composer-overlay views, it must not double-scroll the outer body and inner view; the overlay composer must remain bottom-aligned and width-aligned with the normal composer.",
+      "suggested_validation_steps": [
+        "Open a view that uses composer overlay.",
+        "Verify only the view content scrolls.",
+        "Switch between Chat and overlay tabs and verify the input card does not drift sideways."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-horizontal-clip",
+      "surface": "conversation/chat",
+      "category": "overflow clipping",
+      "priority": "P1",
+      "oracle_contract_summary": "The standalone Chat scroller clips horizontal overflow and auto-scrolls vertically; inside the shared conversation scrollport it leaves vertical scrolling to the host while still clipping horizontal overflow.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+          "line_start": 22,
+          "line_end": 38,
+          "note": "standalone chat overflow rules"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+          "line_start": 50,
+          "line_end": 64,
+          "note": "host scrollport mode"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Standalone `.scroll` uses `overflow-x: clip` and `overflow-y: auto`.",
+        "The comment states horizontal scrollable overflow must never be exposed because transient absolutely positioned selection surfaces otherwise make the transcript jitter.",
+        "In `[data-conversation-scroll]`, `.scroll` uses `overflow-y: visible` while retaining `overflow-x: clip`."
+      ],
+      "parity_expectation_inference": "GPUI must never expose a horizontal transcript scrollbar for ordinary chat chrome or selection overlays, while retaining exactly one vertical scrolling owner in embedded and standalone modes.",
+      "suggested_validation_steps": [
+        "Render very long inline content, markdown, and text-selection overlays.",
+        "Verify no horizontal scrollbar or horizontal scroll offset appears in transcript.",
+        "Verify vertical scrolling still works when Chat is hosted by ConversationRoot."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-tail-follow",
+      "surface": "conversation/chat",
+      "category": "scroll pinning",
+      "priority": "P1",
+      "oracle_contract_summary": "Chat bottom-follow is intentional state, not merely ‘currently at bottom’: a 25px tolerance classifies pinned state, growth follows only while pinned, own input force-follows, and reader movement cancels ownership after sampling.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 7,
+          "line_end": 8,
+          "note": "follow threshold and sample interval"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 83,
+          "line_end": 88,
+          "note": "followTail operation"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 155,
+          "line_end": 169,
+          "note": "scroll arrival handling"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 274,
+          "line_end": 278,
+          "note": "follow controller construction with threshold + 1"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts",
+          "line_start": 87,
+          "line_end": 108,
+          "note": "own input and content-growth policy"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts",
+          "line_start": 138,
+          "line_end": 157,
+          "note": "smooth/instant bottom positioning and reduced motion"
+        }
+      ],
+      "oracle_facts_verified": [
+        "`FOLLOW_THRESHOLD` is 24 and the controller is constructed with threshold + 1, so the effective tolerance is 25px.",
+        "A new user/steering/submission input cancels navigation and follows the tail; steering is instant while some own-input paths may be smooth.",
+        "Content growth follows only when `followingTail` remains true.",
+        "Smooth scrolling is suppressed to an instant jump when `prefers-reduced-motion: reduce` matches.",
+        "Reader movement is sampled after 500ms or scrollend before final ownership is committed."
+      ],
+      "parity_expectation_inference": "GPUI must implement pinned-to-bottom as persistent intent with a small tolerance, streaming growth must not yank a deliberately scrolled-up reader to bottom, sending a message must re-pin, and reduced-motion users must not get smooth scrolling.",
+      "suggested_validation_steps": [
+        "Pin at bottom and stream a long response: newest content remains visible.",
+        "Scroll up 200px while streaming: position is retained.",
+        "Send a new message: transcript returns to bottom.",
+        "Enable reduced motion: tail jumps are instant rather than smooth."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-scroll-memory",
+      "surface": "conversation/chat",
+      "category": "scroll persistence",
+      "priority": "P1",
+      "oracle_contract_summary": "Chat scroll memory is semantic: an anchor key plus viewport-relative top, with raw scrollTop fallback; null memory means follow the tail.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 120,
+          "line_end": 134,
+          "note": "restore saved semantic position or tail"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 211,
+          "line_end": 216,
+          "note": "commit null or semantic position"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts",
+          "line_start": 680,
+          "line_end": 725,
+          "note": "capture visible anchor and offsets"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts",
+          "line_start": 788,
+          "line_end": 798,
+          "note": "restore semantic anchor with raw fallback"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Following tail saves null.",
+        "A non-tail reader position saves an anchor key, anchorTop, and scrollTop.",
+        "Restore first locates the semantic anchor and falls back to raw scrollTop when the row is absent."
+      ],
+      "parity_expectation_inference": "GPUI should store per-session semantic scroll positions rather than only pixel offsets, restore the same reading line across session switches/reloads where feasible, and use bottom-follow as the null/default state.",
+      "suggested_validation_steps": [
+        "Scroll to a recognizable mid-history message, switch sessions, return: same message and relative offset are restored.",
+        "At bottom, switch away/back: still bottom-pinned.",
+        "Delete/unload the anchor row if possible: raw fallback does not crash or jump to top."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-history-prepend-preservation",
+      "surface": "conversation/chat",
+      "category": "history scroll anchoring",
+      "priority": "P1",
+      "oracle_contract_summary": "Older-history loading is gesture-aware and preserves a semantic/paging anchor; manual loading pauses tail-follow, while automatic prepend is blocked during touch, inner scrolling, motion, pointer use, or unavailable measurement.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+          "line_start": 116,
+          "line_end": 125,
+          "note": "manual loadEarlier"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+          "line_start": 145,
+          "line_end": 198,
+          "note": "automatic/manual history consumption policy"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts",
+          "line_start": 800,
+          "line_end": 833,
+          "note": "manual paging and semantic preservation entry points"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Manual history loading pauses following before consuming pages.",
+        "Pending history can be consumed as native, preserve, or prepend depending on `historyConsumption()`.",
+        "Touch and inner-scroll modes defer consumption; motion, pointer, and unavailable modes cancel automatic intent.",
+        "Automatic loading is suppressed while the reader follows the tail or the scrollport cannot confirm the history start."
+      ],
+      "parity_expectation_inference": "GPUI infinite history must not visibly jump when older rows prepend, must not fight touch/nested scrolling, and must not auto-load simply because streaming content changes while the user is bottom-pinned.",
+      "suggested_validation_steps": [
+        "Open long history and scroll to top: older rows load without moving the visible row.",
+        "Click/load-earlier control: visible anchor remains stable.",
+        "Repeat during touch/nested process-body scrolling: no premature prepend jump.",
+        "Remain bottom-pinned while streaming: no unwanted upward history loading."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-resize-reconcile",
+      "surface": "conversation/chat",
+      "category": "resize behavior",
+      "priority": "P1",
+      "oracle_contract_summary": "Viewport/content/composer resize events reconcile navigation and either re-follow the tail or refresh the active turn without overriding unsampled reader movement.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115b",
+        "rust/crates/client/ui-chat/src/units/u122b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts",
+          "line_start": 128,
+          "line_end": 137,
+          "note": "resize handling"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-reading.ts",
+          "line_start": 192,
+          "line_end": 197,
+          "note": "onResize policy"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-viewport.ts",
+          "line_start": 134,
+          "line_end": 150,
+          "note": "ResizeObserver over column, scroller, composer"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Resize observations cover the transcript column, outer scroller, and composer seat.",
+        "While following tail, resize re-follows bottom; otherwise it recalculates the visible active turn.",
+        "Pending reader input suppresses automatic resize correction."
+      ],
+      "parity_expectation_inference": "GPUI window, sidebar, font-size, composer-height, and content-width changes must preserve bottom-pinning when pinned and avoid stealing scroll position while a user gesture is still being sampled.",
+      "suggested_validation_steps": [
+        "Pin bottom and resize window narrower/wider: remains at bottom.",
+        "Scroll upward, resize: the same general reading position is retained.",
+        "Grow composer to max height: transcript controls and pinning remain correct."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-transcript-not-virtualized",
+      "surface": "conversation/chat",
+      "category": "virtualization boundary",
+      "priority": "P0",
+      "oracle_contract_summary": "The main transcript is not currently virtualized in the TypeScript oracle; only fixed-pitch turn-rail marks use TanStack Virtual. Chat flow items are documented as possible future natural measurement/mount units.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115a",
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.module.css",
+          "line_start": 100,
+          "line_end": 104,
+          "note": "flowItem future virtualizer comment"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 1,
+          "line_end": 6,
+          "note": "virtual turn rail import/title"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 110,
+          "line_end": 177,
+          "note": "useVirtualizer configuration"
+        }
+      ],
+      "oracle_facts_verified": [
+        "A repo-wide search found `@tanstack/react-virtual` in `TurnNavigator.tsx` and `ui-trajectory`, not in the main Chat transcript flow.",
+        "`flowItem` is explicitly only a neutral future measurement/mount unit for a virtualizer.",
+        "The turn rail uses fixed 10px item sizing, overscan 3, direct transform DOM updates, and includes focused neighbors outside the normal virtual range."
+      ],
+      "parity_expectation_inference": "GPUI parity does not require transcript row virtualization as a behavioral clone, but if GPUI virtualizes for performance it must preserve anchoring, search-hidden rows, keyboard focus, measurement, scroll memory, and streaming growth semantics. The turn rail itself should be virtual or equivalently bounded.",
+      "suggested_validation_steps": [
+        "Inspect behavior with hundreds/thousands of turns: no blank rows or focus loss.",
+        "Use browser find/search-hidden rows if supported.",
+        "Verify scroll restoration and streaming remain correct if rows are virtualized."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-turn-rail-scrolling",
+      "surface": "conversation/chat",
+      "category": "virtualization and overflow",
+      "priority": "P1",
+      "oracle_contract_summary": "The turn rail is a fixed-pitch virtualized ladder inside a capped scrolling frame, with hidden scrollbar, contained chaining, end fades, initial centering on active turn, and no compression of marks.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u115a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 28,
+          "line_end": 39,
+          "note": "pitch, inset, fade, reduced-motion behavior"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 110,
+          "line_end": 177,
+          "note": "virtualizer and focused-range behavior"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line_start": 212,
+          "line_end": 225,
+          "note": "active-turn follow unless pointer inside"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+          "line_start": 21,
+          "line_end": 57,
+          "note": "frame and scroller overflow rules"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Turn spacing is fixed at 10px with 6px rail inset and 24px fade padding.",
+        "The rail frame max height is the smaller of the visible band minus 64px and 420px.",
+        "The inner scroller uses overflow-y auto, `overscroll-behavior: contain`, and hides scrollbars.",
+        "The active mark is initially centered and later revealed if needed, except while the pointer is inside the rail.",
+        "The rail hides entirely in containers up to 900px wide."
+      ],
+      "parity_expectation_inference": "GPUI should bound large turn counts without compressing marks, keep wheel gestures inside the rail from chaining to the transcript, expose scrollability through fades or equivalent affordance, keep active marks visible without fighting pointer use, and hide the rail in narrow layouts.",
+      "suggested_validation_steps": [
+        "Create enough turns to overflow the rail: marks stay fixed pitch and rail scrolls independently.",
+        "Wheel over rail at its end: transcript does not unexpectedly scroll due to chaining.",
+        "Move pointer into rail while active turn changes: rail does not move under pointer.",
+        "Narrow the window below 900px transcript width: rail disappears."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "conv-content-width-resize",
+      "surface": "conversation",
+      "category": "resizing",
+      "priority": "P1",
+      "oracle_contract_summary": "Transcript content width is adaptive by default (64% of column clamped to 680–880px), user-draggable from 640px up to column minus a 176px edge budget, persisted in localStorage, and scaled by one or two depending on end-reserve state.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u117c",
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+          "line_start": 5,
+          "line_end": 14,
+          "note": "width preference constants"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+          "line_start": 23,
+          "line_end": 44,
+          "note": "resolve width and drag scale"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+          "line_start": 87,
+          "line_end": 128,
+          "note": "pointer capture drag lifecycle"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationWidthControls.tsx",
+          "line_start": 160,
+          "line_end": 195,
+          "note": "ResizeObserver publication and persistence"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 332,
+          "line_end": 367,
+          "note": "handle placement and safe zones"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Default width resolves as `max(680, min(columnWidth * 0.64, 880))`.",
+        "Dragged width clamps between 640 and `max(640, columnWidth - 176)`.",
+        "Preference key is `dsh.conversation.contentWidth`; corrupt or absent values are ignored.",
+        "Handles are active only in active phase; wheel events over handles forward vertical scrolling to the scrollport."
+      ],
+      "parity_expectation_inference": "GPUI should reproduce the same content width axis, drag constraints, persistence semantics, edge safety, and wheel forwarding; if localStorage is absent, an equivalent user preference store is needed.",
+      "suggested_validation_steps": [
+        "Drag left/right transcript gutter: width changes symmetrically around center in normal mode.",
+        "Shrink window: width clamps instead of overlapping edge safe zones.",
+        "Reload app: dragged width persists.",
+        "Wheel over the resize strip: transcript scrolls vertically."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "conv-input-autogrow-cap",
+      "surface": "conversation/composer",
+      "category": "long content behavior",
+      "priority": "P1",
+      "oracle_contract_summary": "The composer contenteditable grows in normal flow while exactly one draft scrollport caps at the shared 336px text maximum (14 lines at 24px) and scrolls vertically; text wraps with pre-wrap, break-word, and anywhere.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c",
+        "rust/crates/client/ui-conversation/src/units/u121c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 431,
+          "line_end": 444,
+          "note": "shared composer text max height"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+          "line_start": 142,
+          "line_end": 159,
+          "note": "single scrollport and cap"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+          "line_start": 182,
+          "line_end": 202,
+          "note": "input growth and wrapping"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line_start": 231,
+          "line_end": 239,
+          "note": "draft wheel chaining comment and install"
+        }
+      ],
+      "oracle_facts_verified": [
+        "The shared `--dsh-composer-text-max-height` is 336px.",
+        "`.scroll` is documented as the ONLY scrolling box in the composer.",
+        "The contenteditable uses `white-space: pre-wrap`, `word-break: break-word`, and `overflow-wrap: anywhere`.",
+        "Wheel chaining forwards delta to conversation only when the capped draft cannot move farther in that direction; short drafts never trap the gesture."
+      ],
+      "parity_expectation_inference": "GPUI composer must auto-grow to the same cap, scroll only inside the draft after that, preserve whitespace and break unbreakable strings rather than overflow horizontally, and chain wheel gestures at draft edges exactly once.",
+      "suggested_validation_steps": [
+        "Paste 30 lines: input grows then scrolls internally at cap.",
+        "Paste a long token/URL: wraps rather than widening card.",
+        "Wheel inside short draft: conversation scrolls.",
+        "Wheel inside capped long draft until edge, then conversation scrolls."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "conv-header-truncation",
+      "surface": "conversation",
+      "category": "truncation and wrapping",
+      "priority": "P1",
+      "oracle_contract_summary": "Conversation header breadcrumbs cap segments at 220px with single-line ellipsis; the title cluster clips overflowing actions with a fade instead of becoming scrollable; view tab labels cap at 88px and tabs wrap to additional rows.",
+      "target_scopes": [
+        "rust/crates/client/ui-conversation/src/units/u119c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 84,
+          "line_end": 102,
+          "note": "title cluster clipping and fade"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 120,
+          "line_end": 157,
+          "note": "breadcrumb ellipsis"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 224,
+          "line_end": 238,
+          "note": "tabs wrap"
+        },
+        {
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+          "line_start": 314,
+          "line_end": 314,
+          "note": "tab label ellipsis"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Breadcrumb segments use max-width 220px, overflow hidden, text-overflow ellipsis, nowrap.",
+        "Title cluster uses `overflow: clip` specifically to avoid becoming a scroll container that focus could scroll.",
+        "View tab row and view tabs use flex wrapping.",
+        "Tab labels cap at 88px with ellipsis."
+      ],
+      "parity_expectation_inference": "GPUI header overflow should truncate breadcrumbs/tabs rather than push controls away or create accidental horizontal scrolling; overflow actions should be clipped/faded and remain keyboard-safe.",
+      "suggested_validation_steps": [
+        "Use very long workspace/session names: breadcrumb truncates with ellipsis.",
+        "Narrow header: actions do not overlap or horizontally scroll.",
+        "Open many views: tab row wraps and header grows rather than clipping tabs."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-markdown-overflow",
+      "surface": "conversation/chat",
+      "category": "overflow wrapping",
+      "priority": "P1",
+      "oracle_contract_summary": "Markdown body text wraps anywhere; pre blocks scroll internally; KaTeX and tables cap horizontal overflow in wrappers; wide tables may break out to transcript width while retaining horizontal scrolling and cell min/max widths.",
+      "target_scopes": [
+        "rust/crates/client/ui-primitives/src/units/u133b",
+        "rust/crates/client/ui-chat/src/units/u116b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownText.module.css",
+          "line_start": 5,
+          "line_end": 10,
+          "note": "markdown anywhere wrapping"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownText.module.css",
+          "line_start": 167,
+          "line_end": 171,
+          "note": "pre overflow auto"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownText.module.css",
+          "line_start": 191,
+          "line_end": 206,
+          "note": "KaTeX/table horizontal scroll"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/markdown/MarkdownText.module.css",
+          "line_start": 242,
+          "line_end": 278,
+          "note": "table natural/fill widths and cell bounds"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.module.css",
+          "line_start": 31,
+          "line_end": 51,
+          "note": "wide-table breakout"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Markdown root uses `overflow-wrap: anywhere`.",
+        "`pre` uses `overflow: auto`.",
+        "Table wrappers use max-width 100%, overflow-x auto, and overscroll containment.",
+        "Wide tables use width max-content/max-content, cells min-width 100px and max-width min(30vw, 320px).",
+        "Assistant wide tables can break out of the message column to use transcript width."
+      ],
+      "parity_expectation_inference": "GPUI markdown must distinguish inline wrapping from block-level horizontal scrolling: prose and inline code should not force horizontal scrolling, while code blocks/tables/math may scroll locally; wide-table breakout must not overflow the whole window.",
+      "suggested_validation_steps": [
+        "Paste a long unbroken prose token: wraps.",
+        "Paste long code line: code block scrolls horizontally without moving transcript.",
+        "Render 6-column table: local horizontal scroll and no window overflow.",
+        "Narrow viewport: table cells respect min/max and no sideways shift occurs."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "chat-user-message-bounds",
+      "surface": "conversation/chat",
+      "category": "long content behavior",
+      "priority": "P1",
+      "oracle_contract_summary": "User message stacks are right-aligned and capped to the smaller of 70.2% of the chat content axis and 82% of available width; attachment cards are fixed 240px with ellipsis for filename/metadata.",
+      "target_scopes": [
+        "rust/crates/client/ui-chat/src/units/u120b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+          "line_start": 3,
+          "line_end": 21,
+          "note": "user row and width cap"
+        },
+        {
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.module.css",
+          "line_start": 306,
+          "line_end": 358,
+          "note": "attachment row/card and ellipsis"
+        }
+      ],
+      "oracle_facts_verified": [
+        "The 525px figma cap is expressed as `contentWidth * 0.702`, also capped at 82%.",
+        "File cards are fixed 240px wide and use one-line ellipsis for filename and metadata."
+      ],
+      "parity_expectation_inference": "GPUI user bubbles and attachments should preserve proportional width caps and truncate fixed card metadata rather than overflow or resize unpredictably.",
+      "suggested_validation_steps": [
+        "Send a long message at default width: bubble is about 525px max on the default 748px axis.",
+        "Drag transcript wider/narrower: bubble cap tracks axis but stays within 82%.",
+        "Attach a file with a very long name: card remains 240px and ellipsizes."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "workspace-list-scroll",
+      "surface": "workspace",
+      "category": "scroll ownership",
+      "priority": "P1",
+      "oracle_contract_summary": "The expanded workspace section is capped to one shell viewport; after shell navigation scrolls away, the section list becomes its own vertical scroller, with horizontal overflow hidden and stable scrollbar gutter. While the shell can still scroll downward, the nested list disables its own user scrolling.",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u163b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+          "line_start": 12,
+          "line_end": 26,
+          "note": "section height cap"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+          "line_start": 336,
+          "line_end": 367,
+          "note": "listArea scroller and container scroll-state rule"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Expanded root max-height is `100cqh`; search-expanded state is exactly `100cqh`.",
+        "List area uses overflow-x hidden, overflow-y auto, and stable gutter in expanded mode.",
+        "A container scroll-state rule switches list overflow-y to hidden while the sidebar viewport can still scroll down."
+      ],
+      "parity_expectation_inference": "GPUI workspace/sidebar nesting must prioritize outer navigation scrolling first, then transfer scrolling to the session list, without horizontal leakage or gutter jitter.",
+      "suggested_validation_steps": [
+        "Make sidebar content taller than viewport: wheel first moves outer navigation.",
+        "Reach the workspace list boundary: list scrolls internally.",
+        "Use a short list: no unnecessary inner scrollbar.",
+        "Verify no horizontal scrollbar with long row content."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "workspace-row-truncation-marquee",
+      "surface": "workspace",
+      "category": "truncation/ellipsis",
+      "priority": "P1",
+      "oracle_contract_summary": "Workspace/session titles and search rows use single-line ellipsis; hovered session titles marquee the hidden overflow at 30px/s after an 8px minimum threshold, drop the resting ellipsis, fade clipping edges, and reduced motion jumps to the far edge.",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u163b",
+        "rust/crates/client/ui-workspace/src/units/u165b",
+        "rust/crates/client/ui-primitives/src/units/u131a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+          "line_start": 60,
+          "line_end": 109,
+          "note": "search row ellipsis"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+          "line_start": 181,
+          "line_end": 217,
+          "note": "session/project title ellipsis"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+          "line_start": 299,
+          "line_end": 324,
+          "note": "hover ellipsis removal"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Marquee.tsx",
+          "line_start": 10,
+          "line_end": 16,
+          "note": "threshold and speed"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Marquee.tsx",
+          "line_start": 57,
+          "line_end": 69,
+          "note": "marquee contract"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/Marquee.module.css",
+          "line_start": 1,
+          "line_end": 47,
+          "note": "ellipsis, masks, reduced motion"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Resting rows use overflow hidden, text-overflow ellipsis, nowrap.",
+        "Search workspace names are capped at 40% when a snippet exists and 100% when alone.",
+        "Marquee ignores overflow of at most 8px and otherwise travels at 0.03 px/ms (30px/s).",
+        "Touch pointer entry does not trigger marquee.",
+        "Reduced motion shows the far edge immediately."
+      ],
+      "parity_expectation_inference": "GPUI row truncation should include discoverability for hidden long titles, either exact marquee parity or an approved equivalent; touch/reduced-motion behavior must not rely on animation.",
+      "suggested_validation_steps": [
+        "Create long session title: resting row ellipsizes.",
+        "Hover with mouse: text reveals to far edge smoothly and returns on leave.",
+        "Overflow only 5px: no jitter marquee.",
+        "Use touch modality: actions visible but no hover marquee dependency.",
+        "Enable reduced motion: far edge appears without animation."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "workspace-search-reveal-scroll",
+      "surface": "workspace",
+      "category": "scroll navigation",
+      "priority": "P1",
+      "oracle_contract_summary": "Search navigation reveals a row with scrollIntoView block nearest, expands ancestor groups first, then acknowledges the reveal request.",
+      "target_scopes": [
+        "rust/crates/client/ui-workspace/src/units/u165b",
+        "rust/crates/client/ui-workspace/src/units/u165c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "line_start": 563,
+          "line_end": 567,
+          "note": "scrollIntoView nearest on reveal"
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line_start": 379,
+          "line_end": 385,
+          "note": "expand ancestors for reveal"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Reveal uses `scrollIntoView({ block: nearest })`.",
+        "Workspace expansion state is raised for the reveal group and ancestors before row display."
+      ],
+      "parity_expectation_inference": "GPUI search-to-row navigation should minimally scroll the nested list/shell so the target is visible and must expand containing groups before attempting reveal.",
+      "suggested_validation_steps": [
+        "Search for a session inside collapsed workspace groups.",
+        "Activate result: groups expand and row becomes visible with minimal scrolling.",
+        "Repeat for first/last row in long list: no overscroll jump or hidden target."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "settings-panel-scroll",
+      "surface": "settings",
+      "category": "scroll ownership",
+      "priority": "P1",
+      "oracle_contract_summary": "Settings uses a fixed 824×min(800px, viewport minus air) modal; navigation and options scroll independently, with the panel clipping overflow and the options column owning long section content.",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 98,
+          "line_end": 132,
+          "note": "fixed panel geometry and clipping"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 162,
+          "line_end": 169,
+          "note": "nav vertical scrolling"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 258,
+          "line_end": 265,
+          "note": "options vertical scrolling"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Panel width is 824px, max-width viewport minus 48px, height min(800px, viewport minus top/bottom air).",
+        "Panel overflow is hidden.",
+        "Nav list scrolls vertically; options area scrolls vertically.",
+        "The comments state fixed height avoids resizing under the pointer on nav clicks."
+      ],
+      "parity_expectation_inference": "GPUI settings should keep the modal stable across section switches and independently scroll nav/content rather than resizing to content or leaking overflow outside the rounded panel.",
+      "suggested_validation_steps": [
+        "Open a long settings section: options scroll while nav remains stable.",
+        "Switch sections with different content heights: panel dimensions do not change.",
+        "Create many nav entries if possible: nav scrolls independently."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "settings-narrow-nav",
+      "surface": "settings",
+      "category": "responsive overflow",
+      "priority": "P1",
+      "oracle_contract_summary": "Below 768px in browser-like shells, settings becomes full viewport and the vertical nav rail becomes a horizontal strip with hidden scrollbar, no scroll chaining, minimum 108px cells, and focus scrollIntoView nearest in both axes.",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 267,
+          "line_end": 341,
+          "note": "narrow full-viewport panel and horizontal nav"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line_start": 83,
+          "line_end": 99,
+          "note": "nav focus scrollIntoView nearest"
+        }
+      ],
+      "oracle_facts_verified": [
+        "The narrow media rule applies below 768px except Windows custom captions and macOS native titlebars.",
+        "Horizontal nav uses overflow-x auto, overflow-y hidden, overscroll-behavior none, and hides scrollbars.",
+        "Cells have min-width 108px.",
+        "Focused nav buttons scroll into view with block/inline nearest."
+      ],
+      "parity_expectation_inference": "GPUI narrow settings must switch geometry rather than squeezing the desktop rail, allow horizontal nav overflow without visual scrollbar noise or chaining, and keep keyboard-focused cells visible.",
+      "suggested_validation_steps": [
+        "Resize browser shell below 768px: panel fills viewport and nav is horizontal.",
+        "Tab through nav: focused offscreen cell scrolls into view.",
+        "Scroll horizontal nav at edge: background/content does not chain-scroll.",
+        "On desktop platform chrome: verify platform exception matches product target."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "settings-labels-truncation",
+      "surface": "settings",
+      "category": "truncation/ellipsis",
+      "priority": "P1",
+      "oracle_contract_summary": "Settings navigation labels ellipsize in a flexible min-width-zero cell; narrow title text also ellipsizes; settings document action labels are capped at 180px with ellipsis.",
+      "target_scopes": [
+        "rust/crates/client/ui-settings-general/src/units/u158b"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 207,
+          "line_end": 213,
+          "note": "nav label ellipsis"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.module.css",
+          "line_start": 292,
+          "line_end": 297,
+          "note": "narrow nav title ellipsis"
+        },
+        {
+          "path": "packages/client/ui-settings-general/src/client/SettingsDocumentAction.module.css",
+          "line_start": 3,
+          "line_end": 15,
+          "note": "document action label cap"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Desktop nav labels are flex 1, min-width 0, nowrap ellipsis.",
+        "Narrow nav labels become flex none.",
+        "Document action labels cap at 180px."
+      ],
+      "parity_expectation_inference": "GPUI settings labels should prefer truncation over overlapping controls, while keeping flexible layout constraints so close/action controls remain clickable.",
+      "suggested_validation_steps": [
+        "Use long localized section labels: nav ellipsizes without widening panel.",
+        "Narrow viewport with long Settings title: title truncates rather than pushing close button offscreen."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "layout-sidebar-widths",
+      "surface": "layout/sidebar",
+      "category": "sidebar widths and resizing",
+      "priority": "P1",
+      "oracle_contract_summary": "Left sidebar width defaults to 280px, user drag clamps to 264–420px, collapsed rail is 56px, drawer mode starts below 768px, auto-collapse below 1024px; closing forgets drag width while responsive collapse preserves it.",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-layout/src/client/columns.ts",
+          "line_start": 10,
+          "line_end": 31,
+          "note": "width constants"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/stores.ts",
+          "line_start": 69,
+          "line_end": 76,
+          "note": "store contract comments"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/stores.ts",
+          "line_start": 103,
+          "line_end": 124,
+          "note": "sidebar actions"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+          "line_start": 170,
+          "line_end": 196,
+          "note": "responsive collapse/drawer state"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+          "line_start": 253,
+          "line_end": 260,
+          "note": "drag base updates"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Constants: center min 400, sidebar min 264, max 420, default 280, collapsed 56, drawer breakpoint 768, auto-collapse 1024.",
+        "Closing through wide toggle forgets custom width and reopening restores default; narrow responsive collapse only flips an override and preserves width.",
+        "Crossing auto-collapse/drawer breakpoints clears the narrow override."
+      ],
+      "parity_expectation_inference": "GPUI shell geometry must reproduce these width constraints and responsive state distinctions, especially not losing a user width merely because a window resize temporarily auto-collapses the sidebar.",
+      "suggested_validation_steps": [
+        "Drag sidebar below/above bounds: clamps at 264/420.",
+        "Close and reopen wide: returns to 280 default.",
+        "Narrow below 1024 then re-widen: previous width returns.",
+        "Below 768 browser shell: sidebar becomes overlay drawer rather than squeezing center."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "layout-column-competition",
+      "surface": "layout/sidebar",
+      "category": "resizing",
+      "priority": "P1",
+      "oracle_contract_summary": "Column solving protects the center at 400px while a right panel is open; the right panel shrinks or loses its track first, and only without that track may center fall below 400px. Right panel defaults to 45% frame width, min 300px, max 70% frame.",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-layout/src/client/columns.ts",
+          "line_start": 1,
+          "line_end": 5,
+          "note": "normal column geometry policy"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/columns.ts",
+          "line_start": 26,
+          "line_end": 31,
+          "note": "rightbar constants"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/columns.ts",
+          "line_start": 55,
+          "line_end": 64,
+          "note": "computeColumns algorithm"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/stores.ts",
+          "line_start": 125,
+          "line_end": 138,
+          "note": "rightbar width actions"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Rightbar minimum is 300px, default ratio .45, max ratio .7.",
+        "computeColumns removes the right track when available space after sidebar and center minimum is below 300.",
+        "Center width is `max(0, viewport - sidebar - rightbar)`."
+      ],
+      "parity_expectation_inference": "GPUI window resizing must arbitrate columns in the same priority order and never let a right panel preference permanently crush the center when space is insufficient.",
+      "suggested_validation_steps": [
+        "Open right panel and narrow window: right track shrinks/disappears before center goes below 400.",
+        "Widen again: saved right panel width preference is restored subject to clamps.",
+        "Drag right panel: clamps at 300 and 70% viewport."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "layout-drag-and-transitions",
+      "surface": "layout/sidebar",
+      "category": "resizing",
+      "priority": "P1",
+      "oracle_contract_summary": "Frame drag handles are 8px hit strips centered on borders with pointer capture and rAF-throttled updates; drag disables track easing, while discrete open/close transitions are eased and reduced motion disables them.",
+      "target_scopes": [
+        "rust/crates/client/ui-layout/src/units/u147a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+          "line_start": 62,
+          "line_end": 126,
+          "note": "DragHandle implementation"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.tsx",
+          "line_start": 202,
+          "line_end": 218,
+          "note": "drag and transition policy comments"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.module.css",
+          "line_start": 11,
+          "line_end": 24,
+          "note": "track transition rules"
+        },
+        {
+          "path": "packages/client/ui-layout/src/client/AppFrame.module.css",
+          "line_start": 214,
+          "line_end": 241,
+          "note": "handle geometry and transition suppression"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Drag updates report dx against a frozen drag-start width and are rAF-throttled.",
+        "CSS disables grid/handle transitions while `data-dragging` is present.",
+        "Handles are 8px wide, centered with -4px margin, z-index 11, and touch-action none."
+      ],
+      "parity_expectation_inference": "GPUI resizing should track the pointer without animation lag or compounding deltas, preserve touch/pointer capture behavior, and use animation only for discrete open/close rather than live resizing.",
+      "suggested_validation_steps": [
+        "Drag either frame divider slowly/quickly: column follows pointer without rubber-banding.",
+        "Release outside original hit strip due to capture: final width still commits once.",
+        "Toggle sidebar/right panel: transition is smooth unless reduced motion is enabled."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "rightbar-panel-overflow",
+      "surface": "sidebar/right panel",
+      "category": "overflow clipping",
+      "priority": "P1",
+      "oracle_contract_summary": "The right sidebar panel is absolutely positioned at the frame edge with width supplied as a CSS variable; hidden docked items slide off-edge, and overflow is clipped without making the panel a scroll container so fixed floating children escape.",
+      "target_scopes": [
+        "rust/crates/client/ui-sidebar-right/src/units/u161c"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "line_start": 31,
+          "line_end": 55,
+          "note": "panel width and overflow clip contract"
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "line_start": 69,
+          "line_end": 99,
+          "note": "docked item slide and starting style"
+        }
+      ],
+      "oracle_facts_verified": [
+        "The panel width is `--dsh-sidebar-right-panel-width`.",
+        "`overflow: clip` prevents hidden docked items widening frame scrollable overflow.",
+        "The comment explicitly says clip avoids making the panel a scroll container and does not clip fixed floating children whose containing block is the viewport.",
+        "Only docked grid items/dividers translate; the common panel remains untransformed so fixed floating children escape."
+      ],
+      "parity_expectation_inference": "GPUI right-panel hide/show must not create phantom horizontal scrolling, and floating panes/menus must not be clipped merely because docked content is clipped for overflow control.",
+      "suggested_validation_steps": [
+        "Open enough right-panel splits to exceed width and hide panel: no horizontal shell scroll appears.",
+        "Open a floating pane/menu while docked content is hidden/shown: it remains visible.",
+        "Toggle panel repeatedly: slide state does not trap keyboard focus offscreen."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    },
+    {
+      "id": "quote-preview-popover",
+      "surface": "conversation/shared primitive",
+      "category": "truncation and overflow",
+      "priority": "P2",
+      "oracle_contract_summary": "Compact quote previews measure actual inline clipping with ResizeObserver; only clipped excerpts (or summary replacements) open a viewport-fitting scrollable popover.",
+      "target_scopes": [
+        "rust/crates/client/ui-primitives/src/units/u131a"
+      ],
+      "evidence": [
+        {
+          "path": "packages/client/ui-primitives/src/QuotePreview.tsx",
+          "line_start": 50,
+          "line_end": 55,
+          "note": "quote preview contract"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/QuotePreview.tsx",
+          "line_start": 56,
+          "line_end": 72,
+          "note": "scrollWidth/clientWidth ResizeObserver measurement"
+        },
+        {
+          "path": "packages/client/ui-primitives/src/QuotePreview.tsx",
+          "line_start": 114,
+          "line_end": 131,
+          "note": "hover card enablement and popover content"
+        }
+      ],
+      "oracle_facts_verified": [
+        "Clipping is measured as `source.scrollWidth > source.clientWidth`.",
+        "Measurement is repeated with ResizeObserver.",
+        "Hover popover is disabled only when there is no summary and no measured truncation."
+      ],
+      "parity_expectation_inference": "GPUI quote/file-reference chips should expose full content only when actually truncated or semantically summarized, and should reevaluate truncation after width/font changes.",
+      "suggested_validation_steps": [
+        "Insert short quote: no unnecessary popover.",
+        "Insert long quote and resize composer/message width: popover availability updates.",
+        "Open popover: full text wraps/scrolls within viewport rather than overflowing."
+      ],
+      "fact_status": "oracle facts are directly verified from cited TypeScript/CSS; parity expectation is an inference that the Rust/GPUI rewrite must preserve those user-visible semantics unless product deliberately changes them."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+tree,category,files,matches,source_files_scanned
+rust,listeners,35,81,1667
+rust,timers,4,5,1667
+rust,tasks_processes,25,65,1667
+rust,streams_queues,19,28,1667
+rust,watchers,10,24,1667
+rust,caches_collections,64,243,1667
+rust,cleanup,56,190,1667
+typescript,listeners,525,1404,2870
+typescript,timers,113,162,2870
+typescript,tasks_processes,90,191,2870
+typescript,streams_queues,203,746,2870
+typescript,watchers,37,67,2870
+typescript,caches_collections,1012,4999,2870
+typescript,cleanup,653,1932,2870

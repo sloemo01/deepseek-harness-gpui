@@ -1,0 +1,28 @@
+{
+  "lane": "harness-config-cordis-js",
+  "status": "complete-with-gaps",
+  "summary": "Extracted and fixture-encoded TypeScript cordis.yml/!!js semantics across YAML parsing, entry validation, interpolation, disabled inheritance, patch composition, overlays, plugin resolution, and startup errors. Added a standalone Python fixture validator, 63-case corpus, fixture plugins/overlays, normative requirements, oracle evidence, and a TypeScript-oracle reference adapter. Validation passed: selftest 17 passed/0 failed/46 adapter-delegated; oracle adapter 63 passed/0 failed/0 missing/0 unsupported. Runtime disabled-update remount behavior is documented as a known gap rather than fixture-encoded.",
+  "artifacts": [
+    "README.md",
+    "compatibility-requirements.json",
+    "oracle-evidence.json",
+    "validate_fixtures.py",
+    "oracle_adapter.mts",
+    "oracle_adapter.sh",
+    "fixtures/cordis-js-fixtures.json",
+    "fixtures/project/package.json",
+    "fixtures/project/local-plugin.mjs",
+    "fixtures/project/default-plugin.mjs",
+    "fixtures/project/broken-dependency.mjs",
+    "fixtures/project/node_modules/fixture-esm/package.json",
+    "fixtures/project/node_modules/fixture-esm/index.mjs",
+    "fixtures/project/node_modules/fixture-esm/feature.mjs",
+    "fixtures/project/node_modules/fixture-cjs/package.json",
+    "fixtures/project/node_modules/fixture-cjs/index.cjs",
+    "fixtures/overlays/valid.patch.yml",
+    "fixtures/overlays/not-array.patch.yml",
+    "fixtures/overlays/unknown-tag.patch.yml",
+    "fixtures/overlays/inserted.mjs"
+  ],
+  "critical_findings": "Key oracle facts: raw interpolation preserves undefined object keys/array elements; bare `{}` evals as a block and is falsy while `({})` is truthy; Include/Group carriers preserve nested expressions; groups report themselves enabled while children inherit raw disabled; patches are flattened, name is a guard, config replacement is wholesale, null is assigned, and generated ids can mutate replacement group config in patch objects; only configured-entry resolution failure becomes ModuleNotFoundError while nested dependency failures propagate; optional missing overlays are no layer but present malformed overlays fail loudly; optional startup inactivity warns while enabled required failures reject. Static Rust review suggests the partial bridge currently conflicts with raw undefined semantics: rust/crates/cordis/src/js_bridge/mod.rs:133-158 maps undefined to null and :487-490 omits undefined object fields, while node_worker.rs:630-645 sanitizes nested undefined similarly; this is static inference, not a Rust runtime probe. Known gap: dynamic disabled-expression update/remount behavior is evidenced in oracle tests but not yet a machine fixture operation."
+}

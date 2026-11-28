@@ -1,0 +1,1563 @@
+{
+  "schema_version": 1,
+  "lane": "workspace-filewatch-fs-contract",
+  "generated_by": "vm3 support agent",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_target_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "evidence_status_meaning": {
+    "oracle-verified": "behavior is directly stated by cited TypeScript production source and/or tests",
+    "migration-inference": "a recommendation inferred from the oracle; no inference entries are used in this fixture file"
+  },
+  "scope_units": [
+    {
+      "unit": "u008b",
+      "target_scope": "rust/crates/api/workspace-files/src/units/u008b",
+      "oracle_package": "packages/api/workspace-files"
+    },
+    {
+      "unit": "u112a",
+      "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+      "oracle_package": "packages/fs/fs-local"
+    },
+    {
+      "unit": "u112a",
+      "target_scope": "rust/crates/fs/fs-observation-policy/src/units/u112a",
+      "oracle_package": "packages/fs/fs-observation-policy"
+    },
+    {
+      "unit": "u113a",
+      "target_scope": "rust/crates/fs/fs/src/units/u113a",
+      "oracle_package": "packages/fs/fs"
+    },
+    {
+      "unit": "u162b",
+      "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162b",
+      "oracle_package": "packages/client/ui-sidebar-files"
+    },
+    {
+      "unit": "u162c",
+      "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162c",
+      "oracle_package": "packages/client/ui-sidebar-files"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "fs.error-taxonomy.errno-mapping",
+      "area": "fs-error-semantics",
+      "status": "oracle-verified",
+      "title": "Stable filesystem error vocabulary and errno mapping",
+      "given": "A backend or tool boundary catches host filesystem failures.",
+      "when": "the failure is classified for consumers and wire validators",
+      "then": {
+        "codes": [
+          "FS_NOT_FOUND",
+          "FS_NOT_DIRECTORY",
+          "FS_NOT_TEXT",
+          "FS_NOT_REGULAR_FILE",
+          "FS_TOO_LARGE",
+          "FS_PERMISSION_DENIED",
+          "FS_SANDBOX_DENIED",
+          "FS_IO_ERROR",
+          "FS_STALE_VERSION",
+          "FS_NOT_OBSERVED",
+          "FS_AMBIGUOUS_EDIT",
+          "FS_EDIT_NOT_FOUND",
+          "FS_ABORTED",
+          "FS_PATCH_MISMATCH",
+          "FS_SAME_TARGET",
+          "FS_ALREADY_EXISTS"
+        ],
+        "errno_mapping": {
+          "ENOENT": "FS_NOT_FOUND",
+          "ENOTDIR": "FS_NOT_FOUND",
+          "EACCES": "FS_PERMISSION_DENIED",
+          "EPERM": "FS_PERMISSION_DENIED",
+          "EISDIR": "FS_NOT_REGULAR_FILE",
+          "other errno": "FS_IO_ERROR"
+        },
+        "non_errno_or_existing_FsError": "passes through unchanged as a defect/typed error"
+      },
+      "implementation_expectations": [
+        "Expose every FS_* code in a machine-routable Rust error enum or wire string mapping.",
+        "Preserve the errno classification exactly before narrower local handling."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "lines": [
+            189,
+            210
+          ],
+          "quote": "FS_ERROR_CODES"
+        },
+        {
+          "path": "packages/fs/fs/src/errno.ts",
+          "lines": [
+            18,
+            32
+          ],
+          "quote": "case 'ENOENT'"
+        }
+      ]
+    },
+    {
+      "id": "fs.identity.target-version-opacity",
+      "area": "fs-error-semantics",
+      "status": "oracle-verified",
+      "title": "Target keys and versions are opaque freshness identities",
+      "given": "A model/plugin supplied path is resolved by the filesystem provider.",
+      "when": "the provider returns target identity and later freshness metadata",
+      "then": {
+        "target_key": "opaque; consumers must not parse or manufacture it",
+        "version": "opaque; consumers must not interpret it",
+        "absent_observation": "authorizes only guarded create, never edit"
+      },
+      "implementation_expectations": [
+        "Represent target keys/versions as opaque typed values in Rust even if the local backend uses realpath strings internally."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "lines": [
+            11,
+            45
+          ],
+          "quote": "MUST NOT parse"
+        },
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "lines": [
+            47,
+            55
+          ],
+          "quote": "absent observation"
+        }
+      ]
+    },
+    {
+      "id": "fs.service.surface",
+      "area": "fs-error-semantics",
+      "status": "oracle-verified",
+      "title": "Filesystem service surface includes watching, streaming, ranged bytes, patching, deletion and moves",
+      "given": "A capability-compatible Rust filesystem trait is being designed.",
+      "when": "the TypeScript service definition is taken as the oracle",
+      "then": {
+        "required_operations": [
+          "watch",
+          "resolve",
+          "processPath",
+          "processPathFromHostPath",
+          "fileUrl",
+          "contains",
+          "stat",
+          "lstat",
+          "readText",
+          "streamText",
+          "readBytes",
+          "readByteRange",
+          "listDir",
+          "writeText",
+          "editText",
+          "patchText",
+          "deleteFile",
+          "moveFile"
+        ],
+        "default_watch": "rejects as unsupported with FS_IO_ERROR when provider cannot watch"
+      },
+      "implementation_expectations": [
+        "Do not treat the currently partial Rust trait as complete merely because read/write/edit compile."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            104,
+            122
+          ],
+          "quote": "watch(target"
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            149,
+            181
+          ],
+          "quote": "processPath"
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            198,
+            269
+          ],
+          "quote": "streamText"
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            283,
+            378
+          ],
+          "quote": "moveFile"
+        }
+      ]
+    },
+    {
+      "id": "fs.resolve.symlink-alias-stable-key",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Symlink aliases share target identity and writes hit the real file",
+      "given": "real.txt exists and link.txt symlinks to it in the same workspace.",
+      "when": "both names are resolved and a versioned edit is made through link.txt",
+      "then": {
+        "target_keys": "viaLink.targetKey == viaReal.targetKey",
+        "display_paths": "displayPath retains the requested spelling",
+        "write_effect": "real.txt contents change; link itself is preserved",
+        "stale_detection": "a version invalidated through either spelling is stale through the other"
+      },
+      "implementation_expectations": [
+        "Canonicalize existing final symlinks for identity and I/O while preserving display spelling separately."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            63,
+            72
+          ],
+          "quote": "share one targetKey"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            851,
+            873
+          ],
+          "quote": "write the real target"
+        }
+      ]
+    },
+    {
+      "id": "fs.resolve.absent-ancestor-stable-key",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Absent paths derive keys from nearest real ancestor and remain stable across creation",
+      "given": "a symlinked workspace root exists but sub/file.txt and intermediate directories do not",
+      "when": "the path is resolved before creation and again after creating it through the real path",
+      "then": {
+        "target_keys": "before.targetKey == after.targetKey",
+        "mechanism": "realpath nearest existing ancestor and append missing suffix",
+        "blank_path": "FS_NOT_FOUND"
+      },
+      "implementation_expectations": [
+        "Implement canonical identity for absent paths, not only for existing files."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            179,
+            228
+          ],
+          "quote": "nearest existing ancestor"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            79,
+            93
+          ],
+          "quote": "keeps the key stable across create"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            95,
+            97
+          ],
+          "quote": "rejects a blank path"
+        }
+      ]
+    },
+    {
+      "id": "fs.resolve.physical-parent-traversal",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Parent traversal after a symlink is physical on POSIX",
+      "given": "lexical/link points at physical/nested and cwd is lexical/link/..",
+      "when": "created.txt is resolved",
+      "then": {
+        "posix_target": "physical/created.txt rather than lexical/created.txt",
+        "missing_traversal": "missing/../created.txt is FS_NOT_FOUND",
+        "windows": "native Windows resolution follows platform semantics and has its own tests"
+      },
+      "implementation_expectations": [
+        "Preserve platform-sensitive behavior explicitly; do not apply POSIX lexical path normalization on Windows."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            163,
+            169
+          ],
+          "quote": "physicalSpelling"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            130,
+            141
+          ],
+          "quote": "resolves parent traversal after a symlink"
+        }
+      ]
+    },
+    {
+      "id": "fs.probe.enotdir-is-absent",
+      "area": "fs-error-semantics",
+      "status": "oracle-verified",
+      "title": "A file-valued path ancestor means absence for probes but structured failure for resolve",
+      "given": "afile is a regular file",
+      "when": "afile/child.txt is probed or resolved",
+      "then": {
+        "probe": "null/absent rather than raw ENOTDIR",
+        "resolve": "FsError FS_NOT_FOUND with parent-not-directory diagnostic",
+        "list": "missing target FS_NOT_FOUND; file target FS_NOT_DIRECTORY"
+      },
+      "implementation_expectations": [
+        "Map ErrorKind::NotADirectory contextually: absence in probe/stat, structured resolve failure in resolution."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            32,
+            40
+          ],
+          "quote": "ENOTDIR"
+        },
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            243,
+            255
+          ],
+          "quote": "the target is absent"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            143,
+            151
+          ],
+          "quote": "structured FsError"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            193,
+            196
+          ],
+          "quote": "not a raw throw"
+        }
+      ]
+    },
+    {
+      "id": "fs.lstat.final-symlink-visible",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "lstat exposes the final symlink before resolution follows it",
+      "given": "real.txt exists and link.txt points at it",
+      "when": "probeNoFollow/lstat inspects both paths",
+      "then": {
+        "real": "type file",
+        "link": "type symlink with its own version/size",
+        "absent_or_enotdir": "undefined/null",
+        "normal_resolve": "still follows symlinks after this gate"
+      },
+      "implementation_expectations": [
+        "Keep symlink_metadata/lstat separate from canonical stat; do not collapse both into one metadata kind."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "lines": [
+            85,
+            98
+          ],
+          "quote": "without following the final path component"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            199,
+            211
+          ],
+          "quote": "reports symlinks without following them"
+        },
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            200,
+            214
+          ],
+          "quote": "lstat"
+        }
+      ]
+    },
+    {
+      "id": "fs.list.stable-direct-children",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Directory listing is direct, stable, content-free and follows child link targets",
+      "given": "a directory contains alpha.md, zeta.md, dir-skill and a dangling symlink",
+      "when": "listDir runs",
+      "then": {
+        "ordering": "stable name order",
+        "entries": "name, resolved target, cheap type/version/size metadata only",
+        "symlink_type": "child reports destination type; dangling/broken target reports other without version",
+        "file_content": "never read"
+      },
+      "implementation_expectations": [
+        "Rust sorting must define one documented stable ordering across platforms; oracle uses localeCompare in TypeScript, so choose and test an equivalent ordering policy deliberately."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/types.ts",
+          "lines": [
+            100,
+            115
+          ],
+          "quote": "must not read file contents"
+        },
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            297,
+            344
+          ],
+          "quote": "stable name order"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            237,
+            255
+          ],
+          "quote": "stable order without reading content"
+        }
+      ]
+    },
+    {
+      "id": "fs.read.text-binary-utf8",
+      "area": "large-file-handling",
+      "status": "oracle-verified",
+      "title": "Text reads reject non-regular files, invalid UTF-8 and NUL-binary samples",
+      "given": "small text, binary containing NUL, invalid UTF-8 bytes, and a directory exist",
+      "when": "readText is called on each target",
+      "then": {
+        "small_text": "returned byte-for-byte with no normalization",
+        "directory": "FS_NOT_REGULAR_FILE",
+        "missing": "FS_NOT_FOUND",
+        "nul_in_first_8192": "FS_NOT_TEXT binary file",
+        "invalid_utf8": "FS_NOT_TEXT invalid UTF-8 text"
+      },
+      "implementation_expectations": [
+        "Rust UTF-8 validation must sample the first 8192 bytes for NUL and use strict/full-input validation."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            389,
+            404
+          ],
+          "quote": "BINARY_SAMPLE_BYTES"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            340,
+            357
+          ],
+          "quote": "rejects binary and invalid UTF-8"
+        }
+      ]
+    },
+    {
+      "id": "fs.read.stream-cross-chunk",
+      "area": "large-file-handling",
+      "status": "oracle-verified",
+      "title": "Large text reads stream chunks without whole-file retention",
+      "given": "a large regular UTF-8 file exists",
+      "when": "streamText is consumed chunk by chunk",
+      "then": {
+        "memory": "never holds whole file in memory",
+        "utf8": "decoder handles sequences split across chunks and rejects invalid input",
+        "binary_scan": "first 8192 bytes scanned for NUL",
+        "abort": "mid-stream abort maps to FS_ABORTED"
+      },
+      "implementation_expectations": [
+        "Implement an async/streaming Rust API rather than emulating streamText by read_to_end."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            488,
+            523
+          ],
+          "quote": "never holds the whole file in memory"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            682,
+            696
+          ],
+          "quote": "mid-stream abort"
+        }
+      ]
+    },
+    {
+      "id": "fs.read.bytes-cap-and-window",
+      "area": "large-file-handling",
+      "status": "oracle-verified",
+      "title": "Raw byte reads enforce exact caps and windows without hidden truncation",
+      "given": "a file of known size exists and maxBytes or a byte range is supplied",
+      "when": "readBytes/readByteRange runs",
+      "then": {
+        "readBytes_at_cap": "succeeds",
+        "readBytes_above_cap": "FS_TOO_LARGE before or during content I/O",
+        "growth_after_stat": "FS_TOO_LARGE; no unbounded buffering",
+        "byte_range": "returns [offset, offset+length), short at EOF and empty at/past EOF",
+        "range_length_zero": "empty"
+      },
+      "implementation_expectations": [
+        "Use the window/cap as the transfer bound; reject oversize instead of truncating."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs/src/index.ts",
+          "lines": [
+            236,
+            260
+          ],
+          "quote": "never buffers the whole file"
+        },
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            417,
+            448
+          ],
+          "quote": "content exceeds"
+        },
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            450,
+            486
+          ],
+          "quote": "at most `length` long"
+        }
+      ]
+    },
+    {
+      "id": "workspace.read.page-cap-not-file-cap",
+      "area": "large-file-handling",
+      "status": "oracle-verified",
+      "title": "Workspace text paging caps the selected page, not the complete file",
+      "given": "huge.txt is far above the page byte cap",
+      "when": "a small late line window is read",
+      "then": {
+        "page_above_cap": "workspace-file/too-large; nothing returned shortened",
+        "exact_cap": "allowed because cap is inclusive",
+        "newline_bytes": "newlines between page lines count toward cap",
+        "large_file_small_page": "succeeds and reports complete file bytes separately",
+        "nul": "page-level NUL scan rejects the page even after backend sample"
+      },
+      "implementation_expectations": [
+        "Implement paging by streaming only through the first character past the requested page."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/index.ts",
+          "lines": [
+            99,
+            117
+          ],
+          "quote": "file itself has no size cap"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read.spec.ts",
+          "lines": [
+            186,
+            213
+          ],
+          "quote": "caps the page, not the file"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read.spec.ts",
+          "lines": [
+            222,
+            236
+          ],
+          "quote": "detection is per page"
+        }
+      ]
+    },
+    {
+      "id": "workspace.readbytes.full-and-window-caps",
+      "area": "large-file-handling",
+      "status": "oracle-verified",
+      "title": "Workspace byte reads distinguish full-file caps from bounded windows",
+      "given": "a binary file larger than maxFileBytes exists",
+      "when": "readBytes with and without range runs",
+      "then": {
+        "full_file": "larger than maxFileBytes fails workspace-file/too-large",
+        "window": "a range within maxBytes succeeds even in a much larger file",
+        "window_above_cap": "refused, not shortened",
+        "binary_bytes": "NUL and invalid UTF-8 round-trip as raw bytes"
+      },
+      "implementation_expectations": [
+        "Keep text validation out of byte reads while preserving exact byte bounds."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/index.ts",
+          "lines": [
+            288,
+            320
+          ],
+          "quote": "complete-file cap applies"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+          "lines": [
+            48,
+            48
+          ],
+          "quote": "huge.bin"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+          "lines": [
+            89,
+            89
+          ],
+          "quote": "round-trip as bytes"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read-bytes.spec.ts",
+          "lines": [
+            112,
+            121
+          ],
+          "quote": "rather than shortening"
+        }
+      ]
+    },
+    {
+      "id": "fs.write.atomic-staging",
+      "area": "atomic-writes",
+      "status": "oracle-verified",
+      "title": "Writes stage owner-only content in a sibling private directory and publish atomically",
+      "given": "an existing file with mode 0640 is replaced on POSIX",
+      "when": "writeFileAtomic runs",
+      "then": {
+        "staging_location": "private random sibling directory in target parent",
+        "staging_modes": "directory 0700 and temp file 0600 on POSIX",
+        "publish": "write+fsync before rename/secure replacement; target mode preserved/restored",
+        "residue": "no .tmp staging residue after success",
+        "parent_dirs": "created recursively",
+        "windows": "existing target DACL copied before content and replacement preserves security"
+      },
+      "implementation_expectations": [
+        "Use same-directory staging and atomic rename/no-clobber publication; same-directory is required for atomic rename semantics."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            588,
+            604
+          ],
+          "quote": "private, synced staging file"
+        },
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            635,
+            669
+          ],
+          "quote": "chmod(stagingDir, 0o700)"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            725,
+            747
+          ],
+          "quote": "owner-only temp file"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            765,
+            784
+          ],
+          "quote": "secure replacement"
+        }
+      ]
+    },
+    {
+      "id": "fs.write.guarded-create-race",
+      "area": "atomic-writes",
+      "status": "oracle-verified",
+      "title": "createIfAbsent uses no-clobber publication and never replaces a competitor",
+      "given": "a target is absent at preflight",
+      "when": "a competitor creates a file or directory while staging is in progress",
+      "then": {
+        "file_competitor": "write fails FS_NOT_OBSERVED and competitor bytes remain",
+        "directory_competitor": "write fails FS_NOT_REGULAR_FILE",
+        "dangling_symlink_competitor": "write fails FS_NOT_REGULAR_FILE and link remains",
+        "diagnostic_path": "uses unresolved displayPath, not canonical staging key"
+      },
+      "implementation_expectations": [
+        "A preflight existence check alone is insufficient; publication itself must be no-clobber."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            652,
+            657
+          ],
+          "quote": "linkFile(tempPath, absolutePath)"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            468,
+            511
+          ],
+          "quote": "preserves a competitor"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/fsio.spec.ts",
+          "lines": [
+            866,
+            886
+          ],
+          "quote": "guarded publication finds a competitor"
+        }
+      ]
+    },
+    {
+      "id": "fs.write.version-serialization",
+      "area": "atomic-writes",
+      "status": "oracle-verified",
+      "title": "Guarded writes and edits serialize per target and exactly one concurrent mutation wins",
+      "given": "two writes or edits use the same observed version concurrently",
+      "when": "the provider processes them",
+      "then": {
+        "result": "one succeeds, other rejects FS_STALE_VERSION",
+        "lock_scope": "per targetKey; distinct keys remain independent",
+        "lock_cleanup": "locks release after success and failure",
+        "write_vs_edit": "same one-winner rule across mutation kinds"
+      },
+      "implementation_expectations": [
+        "Do not substitute one global mutex without an explicit concurrency regression decision: the oracle contract is per-target serialization."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "lines": [
+            108,
+            146
+          ],
+          "quote": "Per-targetKey tail promise"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            688,
+            701
+          ],
+          "quote": "two concurrent guarded writes"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            800,
+            848
+          ],
+          "quote": "concurrent write vs edit"
+        }
+      ]
+    },
+    {
+      "id": "fs.write.diff-basis-bounds",
+      "area": "atomic-writes",
+      "status": "oracle-verified",
+      "title": "Overwrite diff basis is optional, LF-normalized, and exclusively byte-bounded on both sides",
+      "given": "diffBasisMaxBytes is configured (default 10 MiB)",
+      "when": "an overwrite occurs",
+      "then": {
+        "create": "before null",
+        "both_sides_below_limit": "before is old LF-normalized text and after new LF-normalized text",
+        "either_side_at_or_above_limit": "before null but write still succeeds",
+        "binary_or_invalid_utf8_prior": "before null but write succeeds",
+        "utf8_measurement": "byte length, not character count"
+      },
+      "implementation_expectations": [
+        "The exclusive edge (size == limit declines basis) is part of the contract."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "lines": [
+            217,
+            248
+          ],
+          "quote": "diffBasisMaxBytes"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            582,
+            660
+          ],
+          "quote": "AT the whole-file bound"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            641,
+            649
+          ],
+          "quote": "UTF-8 byte length"
+        }
+      ]
+    },
+    {
+      "id": "fs.edit.crlf-and-literal-semantics",
+      "area": "atomic-writes",
+      "status": "oracle-verified",
+      "title": "Literal edits normalize diff text to LF but restore dominant CRLF storage",
+      "given": "a CRLF file contains a unique OLD marker",
+      "when": "editText replaces OLD with NEW",
+      "then": {
+        "before_after": "LF-normalized applied-hunk basis",
+        "disk": "original dominant CRLF line endings restored, without doubling CR",
+        "stale_precedence": "version guard checked before literal match",
+        "missing_target": "FS_STALE_VERSION even unguarded",
+        "match_failures": "empty/no match FS_EDIT_NOT_FOUND; multiple matches FS_AMBIGUOUS_EDIT unless replaceAll"
+      },
+      "implementation_expectations": [
+        "Normalize only CRLF pairs; lone CR remains untouched."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/fsio.ts",
+          "lines": [
+            709,
+            739
+          ],
+          "quote": "Line ending style"
+        },
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "lines": [
+            257,
+            284
+          ],
+          "quote": "Stale guard before literal matching"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            713,
+            731
+          ],
+          "quote": "keeps the original CRLF endings"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/filesystem.spec.ts",
+          "lines": [
+            771,
+            787
+          ],
+          "quote": "ambiguous matches"
+        }
+      ]
+    },
+    {
+      "id": "fs.observation.policy",
+      "area": "fs-error-semantics",
+      "status": "oracle-verified",
+      "title": "Observation policy turns reads/mutations into per-session CAS intents",
+      "given": "fs-observation-policy is mounted and fs/observed events carry an actor with agent.session",
+      "when": "write/edit/delete intent waterfalls run",
+      "then": {
+        "write_unobserved_or_absent": "createIfAbsent",
+        "write_present": "replaceIfVersion at observed version",
+        "edit_delete_unobserved": "FS_NOT_OBSERVED",
+        "edit_delete_absent": "FS_NOT_FOUND",
+        "mutation_observation": "refreshes basis so immediate follow-up needs no reread",
+        "owner_isolation": "state keyed weakly/opaquely by session object; one owner does not authorize another",
+        "slot": "single-slot first-wins, listeners do not call next"
+      },
+      "implementation_expectations": [
+        "Model owner identity without reading session internals; opaque identity keys are part of the contract."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-observation-policy/src/index.ts",
+          "lines": [
+            61,
+            97
+          ],
+          "quote": "Decide the write intent"
+        },
+        {
+          "path": "packages/fs/fs-observation-policy/tests/policy.spec.ts",
+          "lines": [
+            116,
+            177
+          ],
+          "quote": "multi-owner isolation"
+        },
+        {
+          "path": "packages/fs/fs-observation-policy/tests/policy.spec.ts",
+          "lines": [
+            179,
+            217
+          ],
+          "quote": "first-wins"
+        }
+      ]
+    },
+    {
+      "id": "watch.local.file-and-directory",
+      "area": "filewatch",
+      "status": "oracle-verified",
+      "title": "Local watch observes exact file through parent or direct entries of a directory",
+      "given": "LocalFileSystem.watch is asked to observe a file, missing file, or directory",
+      "when": "the watcher initializes",
+      "then": {
+        "file_or_missing": "watches parent directory at depth 0 and filters events to exact target path",
+        "directory": "watches directory itself at depth 0 and direct children trigger",
+        "initial_events": "ignoreInitial true",
+        "close": "returned close awaits watcher.close",
+        "cancel_before_ready": "no watcher or acquired watcher closes before rejection",
+        "watcher_errors": "Error values pass through; non-Error values normalize to Error"
+      },
+      "implementation_expectations": [
+        "Depth is zero: a directory watch is not recursive."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/fs/fs-local/src/index.ts",
+          "lines": [
+            75,
+            97
+          ],
+          "quote": "ignoreInitial: true, depth: 0"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/watch.spec.ts",
+          "lines": [
+            39,
+            87
+          ],
+          "quote": "watches a directory itself"
+        },
+        {
+          "path": "packages/fs/fs-local/tests/watch.spec.ts",
+          "lines": [
+            89,
+            145
+          ],
+          "quote": "initialization is cancelled"
+        }
+      ]
+    },
+    {
+      "id": "workspace.changes.host-frames",
+      "area": "filewatch",
+      "status": "oracle-verified",
+      "title": "Host changes streams ready first, then fresh target metadata per invalidation",
+      "given": "a workspaceFiles.changes generation is open for a file or directory",
+      "when": "watcher callbacks and fs/observed events arrive",
+      "then": {
+        "ready": "emitted only after watcher initialization",
+        "queue": "observations during resolution/initialization are retained",
+        "freshness": "every pulled invalidation stats current target metadata; observed versions are not replayed",
+        "absence": "stat absence yields change.absent true",
+        "filter": "only matching targetKey invalidations are statted/emitted",
+        "multi_generation": "same target generations are independent",
+        "directory_scope": "outside directory rejected before watch; outside file allowed under read authority"
+      },
+      "implementation_expectations": [
+        "Instrumented fs/observed invalidations and OS watch callbacks converge in the same queue."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/changes.ts",
+          "lines": [
+            39,
+            109
+          ],
+          "quote": "yield { kind: 'ready' }"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/changes.spec.ts",
+          "lines": [
+            110,
+            179
+          ],
+          "quote": "queued during root resolution"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/changes.spec.ts",
+          "lines": [
+            230,
+            263
+          ],
+          "quote": "stats each queued invalidation"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/changes.spec.ts",
+          "lines": [
+            405,
+            430
+          ],
+          "quote": "outside file"
+        }
+      ]
+    },
+    {
+      "id": "workspace.changes.errors-and-unsupported",
+      "area": "filewatch",
+      "status": "oracle-verified",
+      "title": "Watch setup/runtime failures have precise stream semantics",
+      "given": "a backend cannot initialize watching or the watcher later fails",
+      "when": "changes is consumed",
+      "then": {
+        "initialization_failure": "RemoteError workspace-file/watch-unsupported with path details",
+        "unsupported": "does not prevent normal file reads",
+        "runtime_failure": "original watcher error rejects the stream after ready",
+        "cleanup": "acquired watcher close is awaited before terminal reporting",
+        "client_directory_fallback": "ui tree treats watch-unsupported as no auto-watch but still performs initial/manual lists"
+      },
+      "implementation_expectations": [
+        "Distinguish initialization wrapper errors from post-ready watcher errors."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/changes.ts",
+          "lines": [
+            78,
+            89
+          ],
+          "quote": "watch-unsupported"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/changes.spec.ts",
+          "lines": [
+            293,
+            341
+          ],
+          "quote": "unsupported watching"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+          "lines": [
+            124,
+            130
+          ],
+          "quote": "watch-unsupported"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+          "lines": [
+            264,
+            281
+          ],
+          "quote": "lists after watch-unsupported"
+        }
+      ]
+    },
+    {
+      "id": "workspace.changes.client-feed-sharing",
+      "area": "filewatch",
+      "status": "oracle-verified",
+      "title": "Client change feed shares one Host stream per session/path and filters by bound host path",
+      "given": "multiple resources follow the same requested path in one session",
+      "when": "followers arrive, stat/bind absolute paths, and leave",
+      "then": {
+        "stream_sharing": "one Host stream per Session+requested path; first follower opens, last disposes",
+        "ready_ack": "ready frames are accepted and redelivery after reconnect causes a refresh",
+        "pre_binding": "before stat binding, target invalidations may trigger retry",
+        "post_binding": "queued/live frames filtered by normalized host absolute path",
+        "successor": "a replacement stream waits for predecessor close",
+        "terminal_failure": "followers end quietly retaining last metadata"
+      },
+      "implementation_expectations": [
+        "Normalize backslashes to slashes before comparing host paths."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/client/change-feed.ts",
+          "lines": [
+            1,
+            11
+          ],
+          "quote": "One Host `changes` subscription"
+        },
+        {
+          "path": "packages/api/workspace-files/src/client/change-feed.ts",
+          "lines": [
+            153,
+            183
+          ],
+          "quote": "case 'ready'"
+        },
+        {
+          "path": "packages/api/workspace-files/src/client/change-feed.ts",
+          "lines": [
+            219,
+            267
+          ],
+          "quote": "first follower starts"
+        },
+        {
+          "path": "packages/api/workspace-files/src/client/change-feed.ts",
+          "lines": [
+            224,
+            228
+          ],
+          "quote": "a successor waits for its predecessor"
+        }
+      ]
+    },
+    {
+      "id": "workspace.list.containment-and-links",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Workspace listing is workspace-scoped but final directory links are resolved deliberately",
+      "given": "workspace contains regular entries, symlinked children, an inside directory link, and an outside escape link",
+      "when": "workspaceFiles.list runs",
+      "then": {
+        "root_path": "workspace-relative empty path for root",
+        "hidden": "hidden entries are listed by Host",
+        "child_links": "symlink child type is destination type; dangling is other",
+        "inside_directory_link": "listing follows it and reports canonical workspace path",
+        "outside_or_traversal": "workspace-file/outside-workspace",
+        "dangling_directory_link": "workspace-file/not-directory kind symlink",
+        "cap": "entries cut at maxEntries and truncated true only above cap"
+      },
+      "implementation_expectations": [
+        "lstat the requested final component first; only directory/symlink pass the list gate, then containment is checked after canonical resolution."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/index.ts",
+          "lines": [
+            335,
+            368
+          ],
+          "quote": "final link"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/list.spec.ts",
+          "lines": [
+            27,
+            80
+          ],
+          "quote": "symlink child"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/list.spec.ts",
+          "lines": [
+            82,
+            140
+          ],
+          "quote": "outside-workspace"
+        }
+      ]
+    },
+    {
+      "id": "workspace.read.lstat-file-gate",
+      "area": "symlink-path-behavior",
+      "status": "oracle-verified",
+      "title": "Workspace reads/stat reject every final symlink but allow outside regular files under read authority",
+      "given": "inside and outside regular files plus symlinks exist",
+      "when": "workspaceFiles.read/stat runs",
+      "then": {
+        "relative_outside_file": "may be read",
+        "symlink_to_outside": "workspace-file/not-regular-file kind symlink",
+        "symlink_back_inside": "also rejected",
+        "directory": "workspace-file/not-regular-file kind directory",
+        "missing": "workspace-file/not-found",
+        "provider_refusal": "backend sandbox refusal is preserved"
+      },
+      "implementation_expectations": [
+        "This is intentionally stricter than list: a symlink-to-file is never read through the workspace file API."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/index.ts",
+          "lines": [
+            496,
+            519
+          ],
+          "quote": "entry.type !== 'file'"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/read.spec.ts",
+          "lines": [
+            139,
+            166
+          ],
+          "quote": "rejects a symlink even"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/stat.spec.ts",
+          "lines": [
+            65,
+            72
+          ],
+          "quote": "refuses symlinks"
+        }
+      ]
+    },
+    {
+      "id": "workspace.search.ignore-and-exclusions",
+      "area": "ignore-rules",
+      "status": "oracle-verified",
+      "title": "Workspace search composes hidden, VCS, ignore-file and literal exclusion rules",
+      "given": "a workspace contains hidden files, .gitignore files, VCS internals, symlinks, empty dirs and excluded names",
+      "when": "workspaceFiles.search executes packaged ripgrep",
+      "then": {
+        "query": "case-insensitive substring on basename unless query contains /, then workspace-relative path",
+        "hidden": "hidden omitted unless includeHidden",
+        "respectGitignore_true": "native rg rules incl nested/parent .gitignore, .git/info/exclude, global excludes and .ignore",
+        "respectGitignore_false": "--no-ignore applies no ignore files",
+        "vcs": " internals of .git/.svn/.hg/.bzr/.jj/.sl always excluded",
+        "exclusions": "literal names at any depth or exact root-relative paths; glob chars escaped",
+        "links_empty_dirs": "symlinks and empty directories absent; directories are inferred ancestors of files",
+        "ordering": "depth then workspace-relative path",
+        "caps": "matches truncates; excess listed files or rg exit 2 marks incomplete"
+      },
+      "implementation_expectations": [
+        "Pass --no-config first and preserve lossless NUL-delimited /-separated paths."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/api/workspace-files/src/search.ts",
+          "lines": [
+            35,
+            53
+          ],
+          "quote": "VCS metadata never contributes"
+        },
+        {
+          "path": "packages/api/workspace-files/src/search.ts",
+          "lines": [
+            77,
+            100
+          ],
+          "quote": "--files"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/search.spec.ts",
+          "lines": [
+            92,
+            144
+          ],
+          "quote": "ignore files"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/search-rg.spec.ts",
+          "lines": [
+            72,
+            146
+          ],
+          "quote": "does not return empty directories"
+        }
+      ]
+    },
+    {
+      "id": "workspace.search.ui-default-preferences",
+      "area": "ignore-rules",
+      "status": "oracle-verified",
+      "title": "Files panel search preferences have literal validation and defaults",
+      "given": "the user edits workspace search exclusion preferences",
+      "when": "rules are normalized, stored and sent to Host search",
+      "then": {
+        "defaults": [
+          ".git",
+          ".hg",
+          ".next",
+          ".pnpm-store",
+          ".svn",
+          ".turbo",
+          ".yarn",
+          "build",
+          "coverage",
+          "dist",
+          "node_modules",
+          ".DS_Store",
+          ".Spotlight-V100",
+          ".Trashes",
+          ".fseventsd",
+          "Thumbs.db",
+          "desktop.ini",
+          "$RECYCLE.BIN",
+          "System Volume Information"
+        ],
+        "default_switches": "showHidden false, respectGitignore true",
+        "normalization": "trim, backslashes to slashes, collapse repeated slashes, drop leading ./ and trailing slash/whitespace",
+        "invalid": "empty, NUL, absolute, dot/dot-dot segment, glob metacharacter",
+        "duplicates": "adding existing normalized path moves/enables it at top",
+        "storage": "missing/mistyped fields default independently; invalid/duplicate stored rules dropped"
+      },
+      "implementation_expectations": [
+        "UI exclusion rules are literal, not glob patterns; Host escaping must preserve that."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+          "lines": [
+            42,
+            65
+          ],
+          "quote": "DEFAULT_EXCLUDED_PATHS"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+          "lines": [
+            69,
+            97
+          ],
+          "quote": "normalizeRulePath"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+          "lines": [
+            159,
+            185
+          ],
+          "quote": "Read preferences back"
+        }
+      ]
+    },
+    {
+      "id": "tree.node.lifecycle-refresh",
+      "area": "file-tree-refresh",
+      "status": "oracle-verified",
+      "title": "DirectoryNode waits for watch readiness, coalesces dirty notifications, and owns subtree lifetimes",
+      "given": "a file tree expands directories in the sidebar",
+      "when": "watch frames and manual/auto refresh controls arrive",
+      "then": {
+        "initial_list": "starts only after watch ready",
+        "one_watch": "one watch per expanded directory",
+        "coalesce": "notifications during a list cause one subsequent reread",
+        "auto_off": "changes mark dirty but do not reread; re-enabling refreshes dirty nodes",
+        "manual": "manual refresh consumes dirty state without enabling automatic refresh",
+        "collapse": "collapses missing/non-directory children, aborts subtree, awaits reads and watch release",
+        "close": "close aborts and settles all owned work",
+        "unsupported": "watch-unsupported falls back to initial list and keeps manual refresh without failure reporting"
+      },
+      "implementation_expectations": [
+        "A dirty flag plus in-flight read promise is the behavioral core; do not drop invalidations that race read completion."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+          "lines": [
+            27,
+            35
+          ],
+          "quote": "readiness triggers the initial listing"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+          "lines": [
+            88,
+            116
+          ],
+          "quote": "refreshTree"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/directory-node.ts",
+          "lines": [
+            118,
+            155
+          ],
+          "quote": "readAgain"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+          "lines": [
+            160,
+            219
+          ],
+          "quote": "coalesces notifications"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts",
+          "lines": [
+            93,
+            117
+          ],
+          "quote": "collapsing a directory aborts its subtree"
+        }
+      ]
+    },
+    {
+      "id": "tree.store.refresh-retention",
+      "area": "file-tree-refresh",
+      "status": "oracle-verified",
+      "title": "Tree store retains last good entries during refresh and prunes disappeared directories",
+      "given": "a directory level was previously ready",
+      "when": "a refresh starts, completes, or fails",
+      "then": {
+        "refresh_start": "ready entries remain visible and level marked refreshing",
+        "refresh_success": "new listing replaces old; directories now absent or non-directories have descendants and expansion state pruned",
+        "refresh_failure": "if previously ready, entries remain with failure attached; otherwise level becomes failed",
+        "descendant_failure": "failure of parent ends refreshing marks below because they were not listed",
+        "collapse_reopen": "collapsed level keeps prior listing for immediate redraw"
+      },
+      "implementation_expectations": [
+        "This is UI state reconciliation independent of filesystem event delivery."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": [
+            73,
+            85
+          ],
+          "quote": "keeps its last listing"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": [
+            325,
+            380
+          ],
+          "quote": "directories.has(entry.name)"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": [
+            381,
+            394
+          ],
+          "quote": "collapsed level keeps"
+        }
+      ]
+    },
+    {
+      "id": "tree.hidden-filtering",
+      "area": "file-tree-refresh",
+      "status": "oracle-verified",
+      "title": "Host listings include hidden entries but the drawn tree filters them by preference",
+      "given": "a listing contains dotfiles/dot-directories and nested levels loaded while hidden entries were shown",
+      "when": "workspaceEntries converts levels with showHidden false",
+      "then": {
+        "host": "hidden entries are present in list results",
+        "default_ui": "entries whose basename starts with . are omitted",
+        "hidden_directory": "all kept levels below a hidden directory are omitted with it",
+        "empty_after_filter": "directory state reports omitted hidden entries rather than empty",
+        "windows_search": "rg may additionally treat hidden file attribute as hidden, unlike tree basename rule"
+      },
+      "implementation_expectations": [
+        "Do not implement hidden filtering in Host directory listing; it is presentation/search behavior."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+          "lines": [
+            1,
+            15
+          ],
+          "quote": "hidden entries are left out"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+          "lines": [
+            60,
+            87
+          ],
+          "quote": "hiddenPrefixes"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/search-rules.ts",
+          "lines": [
+            222,
+            233
+          ],
+          "quote": "isHiddenEntry"
+        },
+        {
+          "path": "packages/api/workspace-files/tests/list.spec.ts",
+          "lines": [
+            28,
+            40
+          ],
+          "quote": ".hidden"
+        }
+      ]
+    },
+    {
+      "id": "tree.path-keys-and-reveal",
+      "area": "file-tree-refresh",
+      "status": "oracle-verified",
+      "title": "Tree paths are absolute UI keys with slash joining and Windows case-insensitive reveal matching",
+      "given": "a pane tree is rooted at an absolute workspace path",
+      "when": "entries are keyed and a tab file is revealed",
+      "then": {
+        "child_key": "parent trailing separators stripped then / + entry name",
+        "root_key": "root trailing separators stripped; POSIX / becomes empty key and C:\\ becomes C:",
+        "windows_case": "drive/UNC roots match entry names case-insensitively when locating reveal target",
+        "dot_segments": "relativeFileOf refuses empty, . or .. segments",
+        "listing_spelling": "tree retains entry name spelling from Host listing"
+      },
+      "implementation_expectations": [
+        "These are UI keys, not canonical filesystem identities; keep them separate from FsTarget keys."
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": [
+            169,
+            180
+          ],
+          "quote": "childPath"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/workspace-tree.ts",
+          "lines": [
+            40,
+            58
+          ],
+          "quote": "treeRootOf"
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": [
+            192,
+            247
+          ],
+          "quote": "Windows root"
+        }
+      ]
+    }
+  ]
+}

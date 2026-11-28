@@ -1,0 +1,3816 @@
+{
+  "schema": "dsh.ui-workspace-matrix/v1",
+  "lane": "ui-workspace-matrix",
+  "purpose": "screen/control/state/layout/interaction inventory for validating GPUI parity of workspace, files, terminal, browser, document preview, deliverables, and their shared right-sidebar shell",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "gpui_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "ownership_note": "Oracle target scopes and owners read from copied ownership files; this lane writes only validation artifacts and never edits implementation scopes.",
+  "verified_gpui_snapshot": {
+    "finding": "Every primary target scope inspected for these surfaces is still a three-line migration placeholder in /Users/devin/repos/deepseek-harness-gpui; consequently every row is an oracle baseline whose GPUI parity is not yet observable in that checkout.",
+    "scopes": {
+      "shell": {
+        "target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "workspace": {
+        "target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "files": {
+        "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "terminal": {
+        "target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "browser": {
+        "target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "document-preview": {
+        "target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3"
+        }
+      },
+      "deliverables": {
+        "target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+        "placeholder_evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3"
+        }
+      }
+    }
+  },
+  "matrix": [
+    {
+      "id": "shell.right.tab-dispatch",
+      "surface": "shell",
+      "screen": "Right sidebar panel",
+      "control_or_region": "registered tab title and body dispatch",
+      "control_type": "slot-driven region",
+      "states": [
+        "registered kind renders title/body",
+        "missing kind shows unavailable fallback",
+        "retained body remains mounted across visibility changes",
+        "hidden session unmounted visually but stable container keyed by session"
+      ],
+      "layout": "Each tab title and body is a stable keyed slot container in a DockLayout; panel body fills available height and clips overflow.",
+      "interactions": [
+        "tab kind registry selects implementation",
+        "body fallback communicates absent plugin instead of blank pane",
+        "occurrence identity separates repeated tabs of one kind"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-right-tab]",
+        "[data-sidebar-right-occurrence]",
+        "[data-sidebar-right-unavailable]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "lines": "207-248",
+          "symbols": [
+            "TabSlot",
+            "bodiesFor"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "lines": "206-216",
+          "symbols": [
+            ".tabTitle",
+            ".tabBody"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "registered body and title appear in correct tab occurrence",
+        "unknown kind produces a visible unavailable state",
+        "retained tab state survives hide/show"
+      ]
+    },
+    {
+      "id": "shell.right.fullscreen-toggle",
+      "surface": "shell",
+      "screen": "Right sidebar panel chrome",
+      "control_or_region": "fullscreen/push mode toggle",
+      "control_type": "icon button",
+      "states": [
+        "push",
+        "fullscreen",
+        "hover tooltip with shortcut",
+        "keyboard shortcut exposure"
+      ],
+      "layout": "Panel is absolutely positioned at the frame's right edge; fullscreen width is viewport width plus 1px while push mode uses measured panel width.",
+      "interactions": [
+        "click toggles fullscreen/push",
+        "tooltip exposes pane.fullscreen.toggle shortcut",
+        "button's aria-label changes with next action"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-right-mode]",
+        "aria-label chrome.toFullscreen/chrome.exitFullscreen"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "lines": "276-308",
+          "symbols": [
+            "PanelChrome"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "lines": "342-379",
+          "symbols": [
+            "SidebarPanel"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "lines": "37-53",
+          "symbols": [
+            ".panel"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "lines": "101-112",
+          "symbols": [
+            "fullscreen max-width"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "control exists once per panel chrome",
+        "mode attribute and visual width follow state",
+        "shortcut metadata is preserved"
+      ]
+    },
+    {
+      "id": "shell.right.collapse-expand",
+      "surface": "shell",
+      "screen": "Right sidebar panel/rail",
+      "control_or_region": "collapse and expand controls",
+      "control_type": "paired icon buttons",
+      "states": [
+        "expanded",
+        "collapsed",
+        "opening transition",
+        "mobile expanded button remains visible",
+        "desktop expanded button removes itself"
+      ],
+      "layout": "Collapsed panel slides its dock contents off the right edge using transform; expanded panel slides in. Expand affordance lives outside the expanded desktop panel.",
+      "interactions": [
+        "collapse click toggles expanded off",
+        "expand click sets expanded on",
+        "transitionend clears opening state",
+        "keyboard shortcut sidebar.right.toggle is exposed"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-right-toggle]",
+        "[data-sidebar-right-expand]",
+        "[data-sidebar-right-open]",
+        "[data-sidebar-right-opening]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "lines": "296-338",
+          "symbols": [
+            "collapse button",
+            "opening state"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/ExpandButton.tsx",
+          "lines": "34-50",
+          "symbols": [
+            "ExpandButton"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "lines": "59-97",
+          "symbols": [
+            "closed/open transforms"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "collapsed panel is not interactive",
+        "expand/collapse state persists per session",
+        "opening animation does not duplicate or lose tab focus"
+      ]
+    },
+    {
+      "id": "shell.right.docking",
+      "surface": "shell",
+      "screen": "Right sidebar docking surface",
+      "control_or_region": "dock split, close, drag, float, and dock restoration",
+      "control_type": "DockLayout composite",
+      "states": [
+        "zero/one/two docked panes",
+        "horizontal drop zones",
+        "floating tabs",
+        "flash highlight on reveal",
+        "close-eligible and close-ineligible tabs"
+      ],
+      "layout": "Docked panes fill the right column; floating descendants remain accessible even while docked chrome is hidden. Split is horizontal and capped at two panes.",
+      "interactions": [
+        "tab close only when eligible",
+        "pane split only when enough room",
+        "floating tab can return to active docked pane",
+        "reveal flashes target pane"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-dockkit-host]",
+        "[data-dockkit-pane]",
+        "[data-dockkit-float]",
+        "[data-sidebar-right-flash]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx",
+          "lines": "359-378",
+          "symbols": [
+            "DockLayout props"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/service.ts",
+          "lines": "285-318",
+          "symbols": [
+            "ISidebarRight docking methods"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.module.css",
+          "lines": "231-302",
+          "symbols": [
+            "flash styling"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-right/src/units/u161a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "split and close enablement matches oracle",
+        "floating/docked movement preserves tab content and focus",
+        "flash is visible but non-destructive"
+      ]
+    },
+    {
+      "id": "workspace.header.wide-rail",
+      "surface": "workspace",
+      "screen": "Workspace/session browser",
+      "control_or_region": "section header, labels, and rail variant",
+      "control_type": "layout region",
+      "states": [
+        "wide",
+        "collapsed rail",
+        "workspace grouping label",
+        "flat sessions label",
+        "search expansion hides label/actions"
+      ],
+      "layout": "Wide header is a 36px flex row with label, expanding search slot, view options, and add button. Rail uses 36px square buttons and keeps only add/search affordances.",
+      "interactions": [
+        "wide/rail switch follows left sidebar width",
+        "search expansion animates spacing only for gesture-driven expansion",
+        "add region hides when no directory flow is available"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-workspace-header]",
+        "[data-sidebar-list-area]",
+        ".root.rail"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1231-1363",
+          "symbols": [
+            "WorkspaceBrowser header"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+          "lines": "66-112",
+          "symbols": [
+            ".sectionHeader",
+            ".sectionLabel"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+          "lines": "291-325",
+          "symbols": [
+            ".rail rules"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "wide and rail geometry match the oracle",
+        "labels and controls disappear/appear in the same search states",
+        "no dead add control without picker support"
+      ]
+    },
+    {
+      "id": "workspace.search.expand-input",
+      "surface": "workspace",
+      "screen": "Workspace/session browser",
+      "control_or_region": "session search button, expanding input, clear button",
+      "control_type": "composite search control",
+      "states": [
+        "collapsed",
+        "expanded empty",
+        "expanded with query",
+        "outside-click collapse only when empty",
+        "Escape clears and collapses"
+      ],
+      "layout": "Collapsed control is a circular icon; expansion consumes header width with the input and clear button.",
+      "interactions": [
+        "click search expands/focuses",
+        "shortcut request can expand sidebar then focus input",
+        "typing sanitizes and caps query at 500 code units",
+        "clear button empties and collapses"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label search.sessions.aria",
+        "placeholder search.placeholder",
+        "aria-label search.clear",
+        "aria-expanded"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1084-1222",
+          "symbols": [
+            "search state",
+            "focusSearch",
+            "debounce"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1239-1293",
+          "symbols": [
+            "search input and clear"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1145-1185",
+          "symbols": [
+            "rail focus and outside dismissal"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "focus lands in input after rail expansion",
+        "Escape and outside-click behavior match",
+        "query survives wide/rail collapse rather than being silently dropped"
+      ]
+    },
+    {
+      "id": "workspace.search.results",
+      "surface": "workspace",
+      "screen": "Workspace/session browser search results",
+      "control_or_region": "merged local/remote result tree",
+      "control_type": "results list",
+      "states": [
+        "loading skeletons",
+        "ready local+content matches",
+        "no matches",
+        "truncated has-more notice",
+        "archived result",
+        "selected current session"
+      ],
+      "layout": "Results replace the normal tree in the same scroll area; rows are 48px minimum with title plus workspace/snippet metadata.",
+      "interactions": [
+        "result click opens session and reveals it in normal tree",
+        "archived result click explains non-openable state",
+        "hover unarchive restores an archived result when permitted",
+        "remote search is debounced 250ms and abortable"
+      ],
+      "selectors_or_test_hooks": [
+        "role=tree aria-label search.results.aria",
+        "role=status search.pending",
+        "[data-row-key]",
+        ".searchResultRow"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "795-899",
+          "symbols": [
+            "SearchResults"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1187-1222",
+          "symbols": [
+            "remote search lifecycle"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "416-483",
+          "symbols": [
+            "SearchResultItem"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "skeleton counts follow whether local results already exist",
+        "result metadata and archived treatment match",
+        "hasMore text uses resultLimit",
+        "opening a result clears query and collapses search"
+      ]
+    },
+    {
+      "id": "workspace.view-options",
+      "surface": "workspace",
+      "screen": "Workspace/session browser",
+      "control_or_region": "view options menu",
+      "control_type": "menu button",
+      "states": [
+        "group by workspace",
+        "group by workspace-tree",
+        "group flat",
+        "order manual",
+        "order updated",
+        "hide/show/only archived"
+      ],
+      "layout": "Portal menu anchored at header end, dense, minimum width 200px, with labels and separators for three independent choices.",
+      "interactions": [
+        "click opens/closes",
+        "selecting a grouping/order/filter applies immediately and closes menu",
+        "selectedIds show one choice in each section"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label viewOptions.label",
+        ".viewOptionsMenu"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "142-204",
+          "symbols": [
+            "ViewOptionsMenu"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css",
+          "lines": "60-64",
+          "symbols": [
+            ".viewOptionsMenu"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "all nine choices exist in correct sections",
+        "three selected states can coexist",
+        "archived filter mapping default/show/only is exact"
+      ]
+    },
+    {
+      "id": "workspace.tree.groups",
+      "surface": "workspace",
+      "screen": "Workspace/session browser tree",
+      "control_or_region": "workspace group rows and ungrouped bucket",
+      "control_type": "tree rows",
+      "states": [
+        "expanded/collapsed",
+        "active descendant",
+        "real workspace",
+        "ungrouped synthetic bucket",
+        "workspace drag reorder allowed only with access",
+        "empty group/list"
+      ],
+      "layout": "Workspace rows are 32px treeitems with folder and chevron glyphs, title, hover actions, and child sessions. Workspace-tree mode nests registered ancestors; flat mode bypasses grouping.",
+      "interactions": [
+        "click toggles expansion",
+        "context menu targets workspace",
+        "new-session button starts in that workspace",
+        "drag workspace reorders groups when access allows",
+        "hover card shows path/creation metadata and copy"
+      ],
+      "selectors_or_test_hooks": [
+        "role=treeitem",
+        "aria-expanded",
+        "data-row-key=workspace:*",
+        "aria-label actions.newSession.aria"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "171-280",
+          "symbols": [
+            "ProjectRowItem",
+            "ProjectRow"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "1386-1439",
+          "symbols": [
+            "flat versus SessionTree dispatch"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.module.css",
+          "lines": "112-124",
+          "symbols": [
+            ".projectRow"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "workspace and ungrouped capabilities differ exactly",
+        "tree nesting and expansion persistence match",
+        "new-session action is absent when endpoint access is unavailable"
+      ]
+    },
+    {
+      "id": "workspace.session-row.states",
+      "surface": "workspace",
+      "screen": "Workspace/session browser tree",
+      "control_or_region": "session row status, pin, archive, blank, selected presentation",
+      "control_type": "tree row",
+      "states": [
+        "idle",
+        "running",
+        "subagents running",
+        "waiting approval",
+        "plan review",
+        "waiting answer",
+        "unread completion",
+        "failed",
+        "pinned",
+        "archived",
+        "blank",
+        "selected/current"
+      ],
+      "layout": "Each session row is a 32px treeitem: leading status/slot, title marquee, relative time or compact pending label, pin marker, and hover action strip.",
+      "interactions": [
+        "status priority: pending interaction, running/subagents, completion reminder, idle",
+        "archived rows suppress idle/unread markers and are grayed",
+        "blank rows omit timestamp/actions",
+        "pinned rows show noninteractive pin indicator"
+      ],
+      "selectors_or_test_hooks": [
+        "role=treeitem",
+        "aria-selected",
+        "aria-description archivedNotOpenable",
+        "data-row-key=session:*",
+        ".pinIndicator"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "287-374",
+          "symbols": [
+            "sessionStatuses",
+            "SessionStatusDots",
+            "PinnedIndicator"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "486-629",
+          "symbols": [
+            "SessionNodeItem state and row structure"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "650-678",
+          "symbols": [
+            "trailing details and actions"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "all status precedence combinations match oracle",
+        "archived/blank/selected visual states are exact",
+        "compact trailing label replaces timestamp only for pending interactions"
+      ]
+    },
+    {
+      "id": "workspace.session-row.interactions",
+      "surface": "workspace",
+      "screen": "Workspace/session browser tree",
+      "control_or_region": "session row activation, rename, context menu, drag/drop",
+      "control_type": "interactive row",
+      "states": [
+        "click open",
+        "unmodified Enter/Space open",
+        "double-click title rename when armed",
+        "context menu open",
+        "manual reorder drag",
+        "copy drag into another workspace",
+        "drop before/after marker"
+      ],
+      "layout": "The whole row activates; nested action strip stops propagation. Drag preview follows row text; pinned rows reorder only inside pinned block.",
+      "interactions": [
+        "click opens unless archived, which notifies non-openable",
+        "title double-click requires prior detail-1 press since window focus",
+        "drag disabled for blank/archived or missing endpoint access",
+        "drop persists manual ordering"
+      ],
+      "selectors_or_test_hooks": [
+        "tabIndex=0",
+        "draggable",
+        ".dropBefore/.dropAfter",
+        "aria-label actions.session.aria"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "539-619",
+          "symbols": [
+            "activation and drag wiring"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "630-678",
+          "symbols": [
+            "double-click rename and action strip"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "415-438",
+          "symbols": [
+            "commitSessionDrag"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "972-980",
+          "symbols": [
+            "guardedOpen"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "keyboard activation ignores modified keys and nested controls",
+        "rename arming does not fire after window blur",
+        "drag/drop constraints and drop markers match",
+        "archived click never navigates"
+      ]
+    },
+    {
+      "id": "workspace.session-hover-card",
+      "surface": "workspace",
+      "screen": "Workspace/session browser tree",
+      "control_or_region": "session hover card",
+      "control_type": "delayed hover card",
+      "states": [
+        "idle hidden until 800ms hover",
+        "menu-open suppresses card",
+        "drag-active suppresses card",
+        "archived line present only for archived",
+        "copy title feedback"
+      ],
+      "layout": "Hover card contains full title, abbreviated cwd, relative updated time, contributed sections, status lines, and archive notice.",
+      "interactions": [
+        "hover opens after delay",
+        "copy control copies title except blank/untitled-empty case",
+        "slot sidebar.session.row.hover can contribute session-specific sections"
+      ],
+      "selectors_or_test_hooks": [
+        "copyLabel copy",
+        "copiedLabel hover.copied",
+        ".hoverContent"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "376-414",
+          "symbols": [
+            "SessionHoverContent"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/Rows.tsx",
+          "lines": "681-697",
+          "symbols": [
+            "HoverCard wiring"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "card fields and ordering match",
+        "live status appears on archived hover even when row marker is blank",
+        "hover is disabled exactly while menu/drag is active"
+      ]
+    },
+    {
+      "id": "workspace.session-menu.verbs",
+      "surface": "workspace",
+      "screen": "Workspace/session context menu",
+      "control_or_region": "pin, rename, read state, fork, copy id, archive/unarchive",
+      "control_type": "context menu contributions",
+      "states": [
+        "endpoint-permitted visible",
+        "endpoint-denied hidden",
+        "archived hides pin/read and switches archive label",
+        "reading disabled while backend not ready"
+      ],
+      "layout": "Menu order: pin 100, rename 200, read-state 250, fork 300, copy id 450 with separator, archive 600 with separator and afterContent.",
+      "interactions": [
+        "run callbacks act on captured session",
+        "labels toggle with current pin/unread/archive state",
+        "shortcut command ids attach where defined"
+      ],
+      "selectors_or_test_hooks": [
+        "menu item ids pin/rename/mark/fork/copy/archive"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/context-menus.tsx",
+          "lines": "22-86",
+          "symbols": [
+            "registerSessionMenus"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "ordering, visibility, labels, and endpoint gating match",
+        "archive and pin never appear for disallowed states",
+        "copy session id remains always available"
+      ]
+    },
+    {
+      "id": "workspace.empty-archived",
+      "surface": "workspace",
+      "screen": "Workspace/session browser tree",
+      "control_or_region": "empty session list and archived-only recovery",
+      "control_type": "empty state",
+      "states": [
+        "no sessions",
+        "archived-only filter empty",
+        "non-archived empty"
+      ],
+      "layout": "Centered glyph plus explanatory line; archived-only adds a text button returning to hide-archived/default view.",
+      "interactions": [
+        "click view-others changes archived filter to default"
+      ],
+      "selectors_or_test_hooks": [
+        "data-row-key=empty",
+        ".emptyAction"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "lines": "297-310",
+          "symbols": [
+            "EmptySessions"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "correct icon/copy per filter",
+        "recovery action appears only for archived-only"
+      ]
+    },
+    {
+      "id": "workspace.add-picker",
+      "surface": "workspace",
+      "screen": "Workspace picker popover",
+      "control_or_region": "workspace list/search/add flow",
+      "control_type": "anchored menu plus modal",
+      "states": [
+        "loading pending",
+        "ready with one/multiple workspaces",
+        "add-only",
+        "no flow means no menu or dead add",
+        "flow busy disables entries",
+        "adoption busy",
+        "folder error dialog"
+      ],
+      "layout": "Popover lists up to six visible workspace rows, disambiguating duplicate names with path suffixes; add action pins below list. Error modal has Cancel and Choose again.",
+      "interactions": [
+        "select workspace emits pick",
+        "add opens composed directory flow",
+        "single add-only entry auto-opens flow",
+        "flow cancel closes only flow",
+        "retry reopens flow when occupant available"
+      ],
+      "selectors_or_test_hooks": [
+        "role=status picker.loading",
+        "role=alert modal error",
+        "title folderError.title",
+        "footer folderError.retry"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "lines": "65-155",
+          "symbols": [
+            "WorkspacePickFlow state/menu entries"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "lines": "162-218",
+          "symbols": [
+            "adopt/open/select flow"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "lines": "220-259",
+          "symbols": [
+            "Menu and error Modal"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "duplicate path suffixes remain visible while title truncates",
+        "flowBusy gates every menu action",
+        "missing flow never leaves a dead retry/add",
+        "loading stays until baseline settles"
+      ]
+    },
+    {
+      "id": "workspace.dialogs.rename-delete",
+      "surface": "workspace",
+      "screen": "Workspace browser dialogs",
+      "control_or_region": "rename and delete workspace modals",
+      "control_type": "modal forms",
+      "states": [
+        "rename editing",
+        "rename conflict",
+        "rename backend error",
+        "renaming in-flight",
+        "delete confirmation",
+        "delete pending",
+        "delete backend error"
+      ],
+      "layout": "Rename modal contains one labelled text input plus Cancel/Rename footer; delete modal contains destructive-style confirm plus Cancel.",
+      "interactions": [
+        "Enter in rename input confirms when valid",
+        "cancel closes without mutation",
+        "confirm disables while operation pending",
+        "errors render role=alert"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label field.workspaceName",
+        "role=alert",
+        "role=status delete.pending"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceDialogs.tsx",
+          "lines": "14-141",
+          "symbols": [
+            "WorkspaceDialogs"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "conflict and remote error are distinct",
+        "input validation and pending disabled states match",
+        "delete copy/action hierarchy matches"
+      ]
+    },
+    {
+      "id": "workspace.archive-confirm",
+      "surface": "workspace",
+      "screen": "Archive session confirmation",
+      "control_or_region": "stop running work and archive dialog",
+      "control_type": "modal",
+      "states": [
+        "no request hidden",
+        "confirmation open",
+        "archiving pending",
+        "error",
+        "activity families turn/subagent/job/schedule/other"
+      ],
+      "layout": "Modal lists each running-work family and uses outline Cancel plus destructive-styled confirm.",
+      "interactions": [
+        "cancel blocked while archiving",
+        "confirm invokes stop-and-archive then settles",
+        "error remains in dialog after rejection"
+      ],
+      "selectors_or_test_hooks": [
+        "role=status archive.confirm.pending",
+        "role=alert",
+        "aria-label archive.confirm.activity"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/ArchiveSession.tsx",
+          "lines": "45-123",
+          "symbols": [
+            "SessionArchiveConfirmDialog",
+            "ArchiveConfirmForm"
+          ]
+        },
+        {
+          "path": "packages/client/ui-workspace/src/client/session-actions/ArchiveSession.tsx",
+          "lines": "125-142",
+          "symbols": [
+            "activityLine"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-workspace/src/units/u163a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-workspace/src/units/u163a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "activity lines/pluralization match families",
+        "pending and error states are not lost on rerender",
+        "cancel invariance during archiving is preserved"
+      ]
+    },
+    {
+      "id": "files.page.header",
+      "surface": "files",
+      "screen": "Files page",
+      "control_or_region": "workspace path, reload, search toggle, external actions",
+      "control_type": "page header",
+      "states": [
+        "workspace available",
+        "no workspace",
+        "search bar open/closed",
+        "auto-refresh control exists but hidden in current product surface"
+      ],
+      "layout": "Files page is full-height column: 38px header across pane then flex content containing always-shown navigator.",
+      "interactions": [
+        "path context menu targets directory",
+        "reload refreshes pane tree and binds tab refresh command",
+        "search toggles bar or focuses existing search",
+        "file open targets current pane unless floating"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-state=no-workspace]",
+        "[data-files-path]",
+        "[data-files-reload]",
+        "[data-files-search-toggle]",
+        "[data-files-content]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.tsx",
+          "lines": "40-122",
+          "symbols": [
+            "FilesBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.module.css",
+          "lines": "1-25",
+          "symbols": [
+            ".page/.content"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.module.css",
+          "lines": "170-209",
+          "symbols": [
+            ".header/.path"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "no-workspace page contains only status copy",
+        "header controls and context target match",
+        "open behavior differs correctly for floating versus docked pane"
+      ]
+    },
+    {
+      "id": "files.navigator.toggle",
+      "surface": "files",
+      "screen": "Document preview header / files navigator",
+      "control_or_region": "navigator show/hide toggle",
+      "control_type": "icon button",
+      "states": [
+        "open",
+        "closed",
+        "hidden when no workspace"
+      ],
+      "layout": "Toggle sits at end of document preview header; files page itself has none because its navigator is always shown.",
+      "interactions": [
+        "click writes pane-level open preference shared by every file tab in pane",
+        "Escape-close returns keyboard focus through face registration"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-navigator-toggle]",
+        "aria-expanded"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/NavigatorToggle.tsx",
+          "lines": "1-67",
+          "symbols": [
+            "NavigatorToggle"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "folder open/close glyph matches state",
+        "pane-level persistence is shared",
+        "control is absent without cwd"
+      ]
+    },
+    {
+      "id": "files.navigator.layout-resize",
+      "surface": "files",
+      "screen": "Workspace navigator beside preview",
+      "control_or_region": "adaptive navigator and resize separator",
+      "control_type": "resizable aside",
+      "states": [
+        "push >=560px row",
+        "overlay 400-559px",
+        "fill <400px",
+        "fullscreen media <768px forces fill",
+        "dragging",
+        "keyboard resize"
+      ],
+      "layout": "Default width 260px, minimum 180px; push leaves at least 320px preview plus 16px card margins, overlay leaves 120px row remainder. Fill covers row and hides body.",
+      "interactions": [
+        "pointer drag primary button resizes within clamp",
+        "ArrowLeft widens by 20px, ArrowRight narrows, Home minimum, End maximum",
+        "mode changes as measured row width changes"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-navigator]",
+        "[data-files-navigator-mode]",
+        "[data-files-navigator-resize]",
+        "role=separator"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "60-78",
+          "symbols": [
+            "RESIZE_STEP",
+            "navigatorMode"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "277-348",
+          "symbols": [
+            "geometry and separator interactions"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": "18-58",
+          "symbols": [
+            "DEFAULT_NAVIGATOR_WIDTH",
+            "navigatorGeometry"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/navigator-layout.ts",
+          "lines": "4-7",
+          "symbols": [
+            "FILL_BELOW",
+            "FULLSCREEN_QUERY"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.module.css",
+          "lines": "27-113",
+          "symbols": [
+            "navigator modes"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FilesBody.module.css",
+          "lines": "115-163",
+          "symbols": [
+            "push/overlay styling"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "pixel breakpoints and width clamps match exactly",
+        "covered body is visibility-hidden but remains laid out",
+        "separator hidden in fill/mobile modes",
+        "ARIA valuemin/max/now track geometry"
+      ]
+    },
+    {
+      "id": "files.tree.rows",
+      "surface": "files",
+      "screen": "Workspace navigator tree",
+      "control_or_region": "directory/file/other rows",
+      "control_type": "tree/list composite",
+      "states": [
+        "directory collapsed/expanded",
+        "openable file",
+        "current file",
+        "hidden subdued",
+        "file without viewer disabled",
+        "other entry disabled",
+        "search highlight"
+      ],
+      "layout": "Directories first then natural case-insensitive numeric name order; rows have icon, name, optional accessory slot, and nested ul for expanded directory.",
+      "interactions": [
+        "directory click toggles expansion",
+        "file click opens resource",
+        "context menu props attach to directory/openable file",
+        "query occurrences use mark elements"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-entry]",
+        "[data-files-path]",
+        "aria-expanded",
+        "aria-current",
+        "aria-disabled",
+        "mark"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "lines": "21-112",
+          "symbols": [
+            "TreeEntry types and input"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "lines": "140-193",
+          "symbols": [
+            "ordering"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "lines": "204-270",
+          "symbols": [
+            "Name and Entry"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "implied parent directories are synthesized",
+        "current row receives aria-current/ref",
+        "no-viewer rows use localized title and do not activate",
+        "sort stability matches oracle"
+      ]
+    },
+    {
+      "id": "files.tree.level-states",
+      "surface": "files",
+      "screen": "Workspace navigator tree",
+      "control_or_region": "directory loading/failure/empty/hidden/truncated notes",
+      "control_type": "state rows",
+      "states": [
+        "loading",
+        "failure with existing entries",
+        "empty",
+        "hidden-only omitted",
+        "unmatched search empty suppressed",
+        "truncated"
+      ],
+      "layout": "Notes render as rows inside the affected directory level while known entries still display.",
+      "interactions": [
+        "refresh can retain old listing while refreshing",
+        "failure line is localized before reaching tree",
+        "truncated notice appears after entries"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-row=loading]",
+        "[data-files-row=failed]",
+        "[data-files-row=empty]",
+        "[data-files-row=hidden-only]",
+        "[data-files-row=truncated]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "lines": "273-299",
+          "symbols": [
+            "Level"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": "73-100",
+          "symbols": [
+            "LevelState",
+            "FilesTreeState"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "all note kinds and ordering match",
+        "failure does not erase known entries",
+        "hidden-only and search-unmatched cases are distinguished"
+      ]
+    },
+    {
+      "id": "files.search.bar",
+      "surface": "files",
+      "screen": "Workspace navigator search",
+      "control_or_region": "settings, query input, hidden toggle, clear",
+      "control_type": "search bar composite",
+      "states": [
+        "blank query",
+        "query present",
+        "showHidden on/off",
+        "settings draft open/closed",
+        "IME composition protected"
+      ],
+      "layout": "42px bar above tree contains one bordered input-like field with 24px icon controls; status live region below it.",
+      "interactions": [
+        "typing starts pane search",
+        "clear empties query and refocuses input",
+        "Escape with nonempty query clears unless settings/menu handled it",
+        "ArrowDown enters first row and ArrowUp from first row returns to field"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-search]",
+        "[data-files-search-settings-toggle]",
+        "[data-files-show-hidden]",
+        "[data-files-search-clear]",
+        "[data-files-search-status]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "93-109",
+          "symbols": [
+            "moveAlongRows"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "286-305",
+          "symbols": [
+            "Escape handling"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "349-396",
+          "symbols": [
+            "search bar and live status"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "focus traversal follows visual order",
+        "IME composition is never treated as Escape/arrow navigation",
+        "clear/control visibility exactly matches query and preference state"
+      ]
+    },
+    {
+      "id": "files.search.results-states",
+      "surface": "files",
+      "screen": "Workspace navigator search results",
+      "control_or_region": "search status, result tree, notes, failure retry",
+      "control_type": "results region",
+      "states": [
+        "pending spinner",
+        "found count",
+        "empty with filter hint",
+        "truncated",
+        "incomplete",
+        "failed with retry",
+        "query highlight"
+      ],
+      "layout": "Result tree replaces normal tree in same scroll body; notes appear below result rows, while live status stays above.",
+      "interactions": [
+        "retry re-runs failed Host search",
+        "info button opens click tooltip naming active filters",
+        "scroll offset is restored per view",
+        "result directories start expanded"
+      ],
+      "selectors_or_test_hooks": [
+        "data-files-view=search/tree",
+        "[data-files-row=search-empty]",
+        "[data-files-search-hint]",
+        "[data-files-row=search-truncated]",
+        "[data-files-row=search-incomplete]",
+        "[data-files-row=search-failed]",
+        "[data-files-search-retry]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "111-162",
+          "symbols": [
+            "SearchNotes",
+            "SearchFailure"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "397-428",
+          "symbols": [
+            "result rendering"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/store.ts",
+          "lines": "102-130",
+          "symbols": [
+            "FilesSearchResult"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "empty-hint combinations hidden/excluded/ignored map exactly",
+        "truncated and incomplete are independent",
+        "failure offers retry and role=alert reason"
+      ]
+    },
+    {
+      "id": "files.search.settings",
+      "surface": "files",
+      "screen": "Workspace navigator search settings",
+      "control_or_region": "exclusion-rules dialog",
+      "control_type": "floating dialog",
+      "states": [
+        "default rules",
+        "modified rules with restore",
+        "respectGitignore immediate",
+        "invalid add",
+        "rule enabled/disabled",
+        "focus inside/outside"
+      ],
+      "layout": "Panel floats below search field; add field fixed above scrollable rule list; new rules go to top.",
+      "interactions": [
+        "magnifier toggles open/close",
+        "Enter adds valid rule",
+        "checkbox toggles rule",
+        "trash removes",
+        "restore resets order/list",
+        "Escape or focus loss closes and saves draft"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-files-search-settings]",
+        "[data-files-settings-restore]",
+        "[data-files-respect-gitignore]",
+        "[data-files-rule]",
+        "role=dialog",
+        "role=alert"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-files/src/client/SearchSettings.tsx",
+          "lines": "1-155",
+          "symbols": [
+            "SearchSettings"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-files/src/units/u162a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "gitignore saves immediately while rules save only on close",
+        "invalid reason is announced",
+        "focus moves to add input when a control disappears",
+        "close through trigger does not double-close"
+      ]
+    },
+    {
+      "id": "terminal.guide.shell-menu",
+      "surface": "terminal",
+      "screen": "Right sidebar guide",
+      "control_or_region": "terminal launch card and shell selector",
+      "control_type": "guide card plus menu",
+      "states": [
+        "loading shells",
+        "ready choices",
+        "failed discovery",
+        "empty host shell list",
+        "remembered selected shell"
+      ],
+      "layout": "Card uses large ghost main button with terminal artwork, title, description, shortcut keys, and small chevron menu beside title.",
+      "interactions": [
+        "main click opens terminal with remembered shell",
+        "chevron loads shell choices cancellably",
+        "select writes preference and opens terminal with explicit shellPath",
+        "failure menu retry re-queries"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-right-guide-entry=terminal]",
+        "aria-label shell",
+        "aria-haspopup=menu"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx",
+          "lines": "24-83",
+          "symbols": [
+            "TerminalGuide"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "menu states and retry behavior match",
+        "selection opens replacement terminal tab",
+        "shortcut keys remain visible"
+      ]
+    },
+    {
+      "id": "terminal.body.missing",
+      "surface": "terminal",
+      "screen": "Terminal tab",
+      "control_or_region": "missing-terminal empty state and new button",
+      "control_type": "empty state",
+      "states": [
+        "missingTerminal",
+        "other terminal exists",
+        "creation in progress implicit"
+      ],
+      "layout": "Centered terminal glyph, alert message, and medium primary New terminal button.",
+      "interactions": [
+        "new button replaces current tab with a fresh terminal tab"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-terminal]",
+        "role=alert",
+        "button new"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "lines": "24-45",
+          "symbols": [
+            "TerminalBody missingTerminal"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "empty artwork/copy/button hierarchy matches",
+        "replacement semantics preserved"
+      ]
+    },
+    {
+      "id": "terminal.body.connection-states",
+      "surface": "terminal",
+      "screen": "Terminal tab",
+      "control_or_region": "connection/status bar actions",
+      "control_type": "status toolbar",
+      "states": [
+        "idle",
+        "loading",
+        "creating",
+        "connecting",
+        "disconnected",
+        "failed",
+        "exited with code",
+        "unavailable",
+        "closed",
+        "read-only",
+        "retry/reconnect",
+        "control takeover"
+      ],
+      "layout": "Status is a wrapping horizontal bar above flexible xterm screen; errors render below as alert.",
+      "interactions": [
+        "retry refreshes when no terminal info",
+        "reconnect connects existing info",
+        "read-only Control button connects for control",
+        "ended terminal offers New terminal"
+      ],
+      "selectors_or_test_hooks": [
+        "role=status",
+        "role=alert",
+        "data-sidebar-terminal"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "lines": "46-69",
+          "symbols": [
+            "status/action derivation"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.module.css",
+          "lines": "1-7",
+          "symbols": [
+            ".root/.screen/.status/.error/.empty"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "exact phase precedence and labels match",
+        "read-only takeover appears only connected+running+not writable",
+        "exit code fallback em dash behavior retained"
+      ]
+    },
+    {
+      "id": "terminal.screen.xterm",
+      "surface": "terminal",
+      "screen": "Terminal tab screen",
+      "control_or_region": "xterm emulator integration",
+      "control_type": "terminal viewport",
+      "states": [
+        "snapshot frame",
+        "incremental frame",
+        "visible/hidden",
+        "writable/read-only",
+        "theme font/color update",
+        "IME/key/paste/mouse gesture window"
+      ],
+      "layout": "Screen flexes to fill remaining pane with padding and hidden overflow; xterm grid is fitted within host maxCols/maxRows and scrollback environment.",
+      "interactions": [
+        "input data writes to model with typed flag only within 250ms of input gesture and not focus-report escape",
+        "ResizeObserver fits visible writable screen",
+        "revision acknowledged only after xterm write callback",
+        "visible writable terminal autofocuses"
+      ],
+      "selectors_or_test_hooks": [
+        ".xterm",
+        ".xterm-viewport",
+        "textarea aria-label terminal.title"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "lines": "72-121",
+          "symbols": [
+            "input gesture constants",
+            "TerminalScreen setup"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "lines": "122-180",
+          "symbols": [
+            "resize/render/theme/focus effects"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx",
+          "lines": "191-200",
+          "symbols": [
+            "fitScreen"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "snapshot resets/resizes before write",
+        "font family/size changes refit grid",
+        "read-only terminal uses host cols/rows",
+        "cursor theme variants match CSS"
+      ]
+    },
+    {
+      "id": "terminal.title.rename-badges",
+      "surface": "terminal",
+      "screen": "Terminal tab chrome",
+      "control_or_region": "live title inline rename and badges",
+      "control_type": "tab title",
+      "states": [
+        "normal",
+        "editing",
+        "agent controlled",
+        "sandbox read-only",
+        "sandbox workspace-write",
+        "empty/cancelled edit"
+      ],
+      "layout": "Terminal icon, badge before title, then title or input in docked/floating tab chip.",
+      "interactions": [
+        "double-click chip starts rename",
+        "input focused/select-all",
+        "Enter commits on blur",
+        "Escape cancels",
+        "nonempty changed trim commits rename",
+        "pointer/click events do not trigger tab drag"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label rename",
+        ".badge"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalTitle.tsx",
+          "lines": "14-70",
+          "symbols": [
+            "TerminalTitle"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "agent badge precedence over sandbox badge",
+        "IME composition does not commit/cancel",
+        "double-click listener attaches to dockkit chip"
+      ]
+    },
+    {
+      "id": "terminal.recovery.retry",
+      "surface": "terminal",
+      "screen": "Session header",
+      "control_or_region": "terminal recovery retry",
+      "control_type": "small text button",
+      "states": [
+        "restore pending/success hidden",
+        "restore failure visible",
+        "retry in flight"
+      ],
+      "layout": "Unobtrusive button contributed to session header actions only after recovery lookup failure.",
+      "interactions": [
+        "click clears error and retries restore",
+        "button title carries detailed failure"
+      ],
+      "selectors_or_test_hooks": [
+        "title recoveryFailed",
+        "button retryRecovery"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-terminal/src/client/TerminalRecovery.tsx",
+          "lines": "18-29",
+          "symbols": [
+            "TerminalRecovery"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-terminal/src/units/u168c",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "successful retry removes control",
+        "failure detail stays localized in tooltip"
+      ]
+    },
+    {
+      "id": "browser.toolbar.navigation",
+      "surface": "browser",
+      "screen": "Browser tab",
+      "control_or_region": "back/forward/reload/address/go/external/sandbox controls",
+      "control_type": "toolbar",
+      "states": [
+        "no target",
+        "loading",
+        "canGoBack true/false",
+        "canGoForward true/false",
+        "unknown address",
+        "sandbox on/off/unsupported"
+      ],
+      "layout": "38px horizontal toolbar; flexible address box with go button overlaid at end; content fills remainder.",
+      "interactions": [
+        "back/forward/reload invoke provider",
+        "submitting address loads draft",
+        "external opens current non-unknown URL in new noopener window",
+        "sandbox toggle remounts/reloads policy where provider supports it"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label back/forward/reload/address.placeholder/go/external/sandbox.*",
+        "aria-pressed sandbox",
+        "aria-busy content"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+          "lines": "72-110",
+          "symbols": [
+            "BrowserBody toolbar"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/Browser.module.css",
+          "lines": "1-119",
+          "symbols": [
+            "toolbar and address layout"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "disabled states exactly follow frame and mountEpoch",
+        "go control remains submittable while empty so validation can report empty",
+        "unknown address cannot external-open"
+      ]
+    },
+    {
+      "id": "browser.address.validation",
+      "surface": "browser",
+      "screen": "Browser tab address bar",
+      "control_or_region": "HTTP(S)-only address parsing and validation errors",
+      "control_type": "validated input",
+      "states": [
+        "empty invalid",
+        "syntax invalid",
+        "protocol refused",
+        "credentials refused",
+        "application-origin refused",
+        "implicit https",
+        "explicit http/https accepted",
+        "over 16KiB invalid"
+      ],
+      "layout": "Rejected input remains in draft and a failure banner appears below toolbar; accepted target is canonical URL plus hostname title.",
+      "interactions": [
+        "input edits draft without navigating",
+        "form submit parses and loads",
+        "browser navigation revisions resync draft unless edited"
+      ],
+      "selectors_or_test_hooks": [
+        "role=alert error.empty/invalid/protocol/credentials/application-origin",
+        ".addressChanged"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/browser/url.ts",
+          "lines": "1-45",
+          "symbols": [
+            "parseBrowserAddress"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+          "lines": "72-77",
+          "symbols": [
+            "draft/target/failure derivation"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+          "lines": "87-98",
+          "symbols": [
+            "input"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "all five refusal classes are distinct",
+        "credentials and app-origin are blocked even for https",
+        "no non-http(s) scheme navigates"
+      ]
+    },
+    {
+      "id": "browser.content.states",
+      "surface": "browser",
+      "screen": "Browser tab content",
+      "control_or_region": "start/loading/restore/failure/unknown states",
+      "control_type": "content viewport overlays",
+      "states": [
+        "empty start",
+        "loading",
+        "load failure with optional code/description",
+        "restorable previous target",
+        "unknown provider-controlled address",
+        "sandbox-off warning"
+      ],
+      "layout": "Viewport fills content; placeholder and restore card are absolute overlays; restore shows previous title and URL plus primary Restore button.",
+      "interactions": [
+        "restore reloads retained target",
+        "reload command binding refreshes current tab",
+        "failure banners are status/alert depending source"
+      ],
+      "selectors_or_test_hooks": [
+        ".viewport",
+        ".restore",
+        ".placeholder",
+        ".failure",
+        ".sandboxWarning",
+        ".limit",
+        "aria-label restore.previous"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx",
+          "lines": "111-130",
+          "symbols": [
+            "content state rendering"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/Browser.module.css",
+          "lines": "120-241",
+          "symbols": [
+            "content/restore/failure layout"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "start versus loading copy chosen correctly",
+        "restore overlay disabled until mount epoch commits",
+        "sandbox warning only when explicitly off"
+      ]
+    },
+    {
+      "id": "browser.presentation.providers",
+      "surface": "browser",
+      "screen": "Browser tab content carrier",
+      "control_or_region": "iframe and Electron webview presentations",
+      "control_type": "embedded browser surface",
+      "states": [
+        "web iframe",
+        "desktop webview",
+        "iframe sandboxed",
+        "iframe unsandboxed",
+        "webview attachment mounted/unmounted"
+      ],
+      "layout": "Both carriers fill the viewport. Iframe uses data-sidebar-browser-frame=iframe, referrerPolicy no-referrer, fixed sandbox token list when enabled; webview uses lease/partition attributes and allowpopups.",
+      "interactions": [
+        "iframe load/error callbacks keyed by revision",
+        "remount replays prepared document",
+        "webview attach/detach emits mounted/unmounted exactly"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-sidebar-browser-frame=iframe]",
+        "[data-sidebar-browser-frame=webview]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/IframePresentation.ts",
+          "lines": "6-8",
+          "symbols": [
+            "WEB_BROWSER_SANDBOX"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/view/IframePresentation.ts",
+          "lines": "66-88",
+          "symbols": [
+            "IframePresentation.render"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebviewPresentation.ts",
+          "lines": "47-81",
+          "symbols": [
+            "createElement/present/show"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-browser/src/units/u169b",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "sandbox token list exactly matches",
+        "cross-origin content is never inspected",
+        "webview lease/partition are preserved",
+        "remount does not duplicate listeners"
+      ]
+    },
+    {
+      "id": "doc.frame.layout",
+      "surface": "document-preview",
+      "screen": "Document preview common frame",
+      "control_or_region": "path header, tools, handoff, navigator toggle/content seats",
+      "control_type": "layout frame",
+      "states": [
+        "unsupported",
+        "loading",
+        "text/content",
+        "all states keep frame stable"
+      ],
+      "layout": "Banner above 38px path header; content row below. Navigator seat is after preview content and toggle seat at header end in every state.",
+      "interactions": [
+        "path context menu receives file target including optional line",
+        "navigator open replaces current tab with file resource",
+        "DOM/focus/scroll survive state transitions because seats stay mounted"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-textpreview-path]",
+        "[data-textpreview-content]",
+        "[data-files-navigator-row]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/PreviewFrame.tsx",
+          "lines": "1-82",
+          "symbols": [
+            "PreviewFrame",
+            "NavigatorSeat",
+            "NavigatorToggleSeat"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css",
+          "lines": "1-69",
+          "symbols": [
+            ".preview/.header/.content"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "frame structure is identical across all preview states",
+        "handoff slot position stable before navigator toggle",
+        "context menu line parameter propagates"
+      ]
+    },
+    {
+      "id": "doc.registry.selection",
+      "surface": "document-preview",
+      "screen": "Document preview common owner",
+      "control_or_region": "viewer registry and automatic/manual renderer selection",
+      "control_type": "menu plus registry state",
+      "states": [
+        "zero candidates",
+        "one candidate",
+        "multiple candidates",
+        "binary suffix suppresses text fallback",
+        "unviewable known binary",
+        "external priority beats builtin",
+        "longest suffix wins"
+      ],
+      "layout": "Viewer menu appears only with multiple candidates and sits in header before wrap/reload tools; menu is dense portal aligned end.",
+      "interactions": [
+        "click menu opens candidate list",
+        "select persists renderer choice for tab",
+        "automatic default is first sorted candidate"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-document-viewer-menu]",
+        "data-document-preview=<renderer id>"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/document/registry.ts",
+          "lines": "5-33",
+          "symbols": [
+            "DocumentPreviewDefinition"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/document/registry.ts",
+          "lines": "35-68",
+          "symbols": [
+            "matchingDocumentPreviews",
+            "binaryDocumentPath"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "79-91",
+          "symbols": [
+            "candidate selection"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "298-317",
+          "symbols": [
+            "viewer menu"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "fallback plain text only when allowed",
+        "manual invalid renderer id falls back to first candidate",
+        "extension ranking is exact"
+      ]
+    },
+    {
+      "id": "doc.states.unsupported-loading-failure",
+      "surface": "document-preview",
+      "screen": "Document preview body",
+      "control_or_region": "unsupported/loading/failure/empty recourse states",
+      "control_type": "status regions",
+      "states": [
+        "unviewable unsupported",
+        "resource unavailable",
+        "loading",
+        "renderer unavailable",
+        "partial-content failure with retry",
+        "empty failure retry",
+        "empty failure open externally"
+      ],
+      "layout": "Centered empty states use file type icon and explanatory line; partial failure is a compact inline status below already loaded content.",
+      "interactions": [
+        "retry reloads or loads next page depending state",
+        "unpreviewable contributions receive absolute file owner",
+        "no controls for paths with nothing to show"
+      ],
+      "selectors_or_test_hooks": [
+        "data-textpreview-state=unsupported/loading/text",
+        "[data-textpreview-unsupported]",
+        "[data-textpreview-failed]",
+        "[data-textpreview-retry]",
+        "[data-document-loading]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "227-254",
+          "symbols": [
+            "unsupported/loading branches"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "388-435",
+          "symbols": [
+            "content/failure branches"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/LoadingIndicator.tsx",
+          "lines": "11-15",
+          "symbols": [
+            "LoadingIndicator"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "failure recourse open/retry/none matches classification",
+        "metadata failure banner does not duplicate empty-body failure",
+        "loading label is role=status"
+      ]
+    },
+    {
+      "id": "doc.toolbar.controls",
+      "surface": "document-preview",
+      "screen": "Document preview header",
+      "control_or_region": "wrap, renderer actions, auto-refresh, reload, handoff",
+      "control_type": "toolbar controls",
+      "states": [
+        "wrap on/off only when renderer consumes it",
+        "changed file banner",
+        "metadata failure banner",
+        "auto-refresh control hidden",
+        "reload enabled only when readable",
+        "host handoff when absolute path known"
+      ],
+      "layout": "Controls are 28px icon buttons at header end; viewer label button can be wider up to 160px.",
+      "interactions": [
+        "wrap toggle clears stale line mark",
+        "reload command binds tab refresh",
+        "auto-refresh reloads observed changed version when enabled",
+        "changed banner Reload now invokes same reload"
+      ],
+      "selectors_or_test_hooks": [
+        "data-textpreview-tool=wrap/auto-refresh/reload",
+        "[data-textpreview-changed]",
+        "[data-textpreview-meta-failed]",
+        "[data-textpreview-reload-now]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "185-201",
+          "symbols": [
+            "reload/auto-refresh lifecycle"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "261-367",
+          "symbols": [
+            "banner and tools"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.module.css",
+          "lines": "314-355",
+          "symbols": [
+            ".tool/.viewerTool"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "wrap aria-pressed and icon direction match",
+        "hidden auto-refresh remains absent from visible accessibility tree as in oracle",
+        "handoff appears only with absolute path"
+      ]
+    },
+    {
+      "id": "doc.text.paging-scroll-line",
+      "surface": "document-preview",
+      "screen": "Plain text document preview",
+      "control_or_region": "paged text body, scroll restoration, line navigation, load more",
+      "control_type": "scrollable text viewport",
+      "states": [
+        "initial first page",
+        "loaded pages",
+        "eof",
+        "loading next",
+        "line target",
+        "line mark fading",
+        "remembered scrollTop",
+        "shortened content clamp"
+      ],
+      "layout": "Plain text is pre blocks split by page; each line has stable data line number. Body scrolls and loads next page at bottom.",
+      "interactions": [
+        "scroll records offset",
+        "bottom hit loads next page",
+        "line navigation loads until target then scrolls/marks it",
+        "remount restores highest valid remembered offset",
+        "Load more button manually fetches next page"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-textpreview-plain]",
+        "[data-textpreview-page]",
+        "[data-textpreview-line]",
+        "[data-textpreview-target]",
+        "[data-textpreview-more]",
+        "data-textpreview-wrap"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/text/TextBody.tsx",
+          "lines": "7-34",
+          "symbols": [
+            "TextBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "138-183",
+          "symbols": [
+            "scroll restore and line navigation"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "369-386",
+          "symbols": [
+            "scroll capture"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/TextPreview.tsx",
+          "lines": "436-446",
+          "symbols": [
+            "load more"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "line numbers and target attributes exact",
+        "no duplicate page fetch while loading/eof/failure",
+        "scroll is recorded only for main scrollport and not layout clamp"
+      ]
+    },
+    {
+      "id": "doc.code.viewer",
+      "surface": "document-preview",
+      "screen": "Code document preview",
+      "control_or_region": "syntax-highlighted code viewer",
+      "control_type": "code block",
+      "states": [
+        "streaming incomplete",
+        "eof complete",
+        "wrap on/off",
+        "copy available",
+        "line numbers"
+      ],
+      "layout": "CodeBlock fills renderer and owns internal scrollport binding; text outside byte delivery renders nothing.",
+      "interactions": [
+        "copy button copies accumulated text",
+        "toolbar wrap/unwrap labels localized",
+        "language derives from file suffix"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-code-preview]",
+        "data-wrap"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/code/CodeBody.tsx",
+          "lines": "13-35",
+          "symbols": [
+            "CodeBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/code/index.ts",
+          "lines": "15-24",
+          "symbols": [
+            "code registration"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "language and streaming flags match file/content",
+        "lineNumbers stay enabled",
+        "scrollportRef reaches CodeBlock content"
+      ]
+    },
+    {
+      "id": "doc.markdown.viewer",
+      "surface": "document-preview",
+      "screen": "Markdown document preview",
+      "control_or_region": "markdown renderer with frontmatter",
+      "control_type": "rich text document",
+      "states": [
+        "streaming incomplete",
+        "eof complete",
+        "frontmatter present/absent",
+        "frontmatter fields chunk loading/fallback",
+        "relative image resolution"
+      ],
+      "layout": "Markdown document uses frontmatter metadata box above body; field-list failure preserves verbatim YAML pre block.",
+      "interactions": [
+        "code blocks expose copy and wrap labels",
+        "relative image paths resolve against absolute file path",
+        "non-text content returns null"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-document-markdown]",
+        "[data-document-frontmatter]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/markdown/MarkdownBody.tsx",
+          "lines": "13-24",
+          "symbols": [
+            "lazy FrontmatterFields"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/markdown/MarkdownBody.tsx",
+          "lines": "27-71",
+          "symbols": [
+            "MarkdownBody",
+            "FrontmatterBox"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "YAML is not duplicated in body",
+        "fallback chunk behavior preserves source",
+        "streaming flag follows eof"
+      ]
+    },
+    {
+      "id": "doc.html.viewer",
+      "surface": "document-preview",
+      "screen": "HTML document preview",
+      "control_or_region": "static/interactive sandboxed iframe",
+      "control_type": "iframe document",
+      "states": [
+        "interactive enabled with packed resources",
+        "interactive disabled static srcDoc",
+        "loading pack",
+        "pack/decode failure",
+        "malformed UTF-8 failure"
+      ],
+      "layout": "Iframe fills preview area. Interactive mode uses Blob URL and sandbox=allow-scripts; static mode uses srcDoc and empty sandbox.",
+      "interactions": [
+        "content replacement replaces browsing context",
+        "related resources are registered and then retained as resource set",
+        "mode change retires running scripts"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-html-preview]",
+        "iframe title frame"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/html/HtmlBody.tsx",
+          "lines": "34-69",
+          "symbols": [
+            "HtmlFrame"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/html/HtmlBody.tsx",
+          "lines": "76-103",
+          "symbols": [
+            "HtmlBody",
+            "BasicHtmlFrame"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "sandbox attributes exact per mode",
+        "object URLs revoked",
+        "resource registration occurs only after successful interactive pack"
+      ]
+    },
+    {
+      "id": "doc.zoom.shared",
+      "surface": "document-preview",
+      "screen": "Zoomable document preview",
+      "control_or_region": "shared zoom controls and pinch/wheel gestures",
+      "control_type": "floating zoom viewport",
+      "states": [
+        "fit-width",
+        "fixed scale",
+        "controls hidden",
+        "controls revealed near bottom",
+        "controls active pinned visible",
+        "pinch settling"
+      ],
+      "layout": "Viewport owns scrollport; controls float in bottom reveal zone. Fit-width only shrinks content wider than viewport, never enlarges beyond actual size.",
+      "interactions": [
+        "Ctrl+wheel/pinch zooms around pointer anchor",
+        "zoom settles after 120ms into fixed preference",
+        "buttons/menu set zoom/fit",
+        "pointer leaving hides controls after 420ms"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-document-zoom-frame]",
+        "[data-document-zoom-mode]",
+        "[data-document-zoom-scrollport]",
+        "[data-document-zoom-surface]",
+        "[data-document-zoom-reveal-zone]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+          "lines": "8-10",
+          "symbols": [
+            "timing constants"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+          "lines": "30-34",
+          "symbols": [
+            "fitWidthZoom"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+          "lines": "55-151",
+          "symbols": [
+            "state and controls"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/zoom/ZoomViewport.tsx",
+          "lines": "171-211",
+          "symbols": [
+            "wheel handling and layout"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "zoom clamp anchors scroll correctly",
+        "fit-width measurement responds to resize",
+        "control visibility timers and interaction pinning match"
+      ]
+    },
+    {
+      "id": "doc.image.viewer",
+      "surface": "document-preview",
+      "screen": "Image document preview",
+      "control_or_region": "image render, pan, drag-out, context menu",
+      "control_type": "zoomable image",
+      "states": [
+        "unsupported suffix/content",
+        "object URL loading",
+        "decode failed",
+        "ready",
+        "fit-width/fixed zoom"
+      ],
+      "layout": "Rounded image surface centered in zoom viewport at intrinsic aspect ratio.",
+      "interactions": [
+        "image drag uses file-drag payload",
+        "mouse drag pans image within surface",
+        "context menu target carries image kind/path/url/mediaType",
+        "object URL revoked on replacement/unmount"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-image-preview]",
+        "[data-document-zoom-surface]",
+        "alt preview"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.tsx",
+          "lines": "17-26",
+          "symbols": [
+            "IMAGE_MEDIA_TYPES"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.tsx",
+          "lines": "65-122",
+          "symbols": [
+            "ImageBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/image/ImageBody.tsx",
+          "lines": "124-180",
+          "symbols": [
+            "LoadedImage"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "SVG remains static image and text-readable fallback",
+        "load/error state visibility exact",
+        "file name/media type propagate"
+      ]
+    },
+    {
+      "id": "doc.pdf.viewer",
+      "surface": "document-preview",
+      "screen": "PDF document preview",
+      "control_or_region": "PDF pages, text layer, zoom, retry",
+      "control_type": "zoomable paginated canvas",
+      "states": [
+        "document loading",
+        "unsupported non-bytes",
+        "open failed/worker failed/password",
+        "page placeholder",
+        "page rendering",
+        "page ready",
+        "page failure retry",
+        "current page visibility"
+      ],
+      "layout": "Vertical sequence of page canvases inside shared zoom viewport; selectable text layer overlays canvas.",
+      "interactions": [
+        "IntersectionObserver requests/render pages with 100% vertical root margin",
+        "visibility updates stored current page",
+        "retry reopens document or rerenders page",
+        "Ctrl-wheel zoom rerenders visible pages"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-pdf-preview]",
+        "[data-pdf-page]",
+        "[data-pdf-text]",
+        "canvas role=img"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/pdf.tsx",
+          "lines": "45-103",
+          "symbols": [
+            "PdfBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/pdf.tsx",
+          "lines": "105-207",
+          "symbols": [
+            "PdfPage"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/pdf.tsx",
+          "lines": "209-213",
+          "symbols": [
+            "failureText"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "password/worker errors have distinct copy",
+        "cancelled render tasks serialize before rerender",
+        "devicePixelRatio and zoom scale canvas",
+        "page restoration preference survives tab unmount"
+      ]
+    },
+    {
+      "id": "doc.excel.viewer",
+      "surface": "document-preview",
+      "screen": "Spreadsheet document preview",
+      "control_or_region": "read-only workbook surface",
+      "control_type": "spreadsheet grid",
+      "states": [
+        "loading",
+        "invalid/tooLarge/timeout/encoding error",
+        "unsupported feature notice",
+        "formula warning",
+        "ready sheets"
+      ],
+      "layout": "FortuneSheet workbook fills preview with formula bar and sheet tabs but no toolbar/editing; unsupported-feature note above workbook.",
+      "interactions": [
+        "parse can be cancelled",
+        "error retry reparses",
+        "formula warning opens click tooltip",
+        "pane resize forwards window resize so canvas remeasures",
+        "cell context menu only copy"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-excel-preview]",
+        "[data-excel-unsupported-notice]",
+        "[data-excel-formula-warning]"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/excel/excel.tsx",
+          "lines": "21-68",
+          "symbols": [
+            "ExcelBody"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "read-only flags exact",
+        "unsupported feature names localized and joined correctly",
+        "workbook language follows locale",
+        "no editing/recalculation"
+      ]
+    },
+    {
+      "id": "doc.office.viewer",
+      "surface": "document-preview",
+      "screen": "Office document preview",
+      "control_or_region": "conversion lifecycle and embedded PDF",
+      "control_type": "converted document",
+      "states": [
+        "conversion loading",
+        "conversion failure retry",
+        "converted PDF ready",
+        "missing fonts warning closed/open"
+      ],
+      "layout": "Office conversion result is retained per tab then rendered through private PDF slot; font warning is a toolbar button with anchored nonmodal details dialog.",
+      "interactions": [
+        "retry invokes renderer reload",
+        "font warning toggles details",
+        "Escape/outside/blur close details and refocus or dismiss appropriately",
+        "conversion request cancellation follows tab lifetime"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-office-font-warning]",
+        "role=dialog missingFontsTitle",
+        "data-textpreview-failed"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/OfficeBody.tsx",
+          "lines": "44-78",
+          "symbols": [
+            "OfficeBody"
+          ]
+        },
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/FontNotice.tsx",
+          "lines": "20-65",
+          "symbols": [
+            "FontNotice"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-sidebar-documentpreview/src/units/u164a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "converted bytes pass to PDF viewer with same scrollport",
+        "font count/list exact",
+        "only one conversion revision is held"
+      ]
+    },
+    {
+      "id": "deliverables.present-row",
+      "surface": "deliverables",
+      "screen": "Conversation tool row",
+      "control_or_region": "present tool call disclosure",
+      "control_type": "tool row",
+      "states": [
+        "preparing",
+        "running",
+        "ok",
+        "error",
+        "stopped interrupted",
+        "expanded output",
+        "no details nonexpandable"
+      ],
+      "layout": "Single DisclosureRow with deliver-doc icon, collapsed status and comma-joined file paths; expanded content is preformatted output plus optional inspect button.",
+      "interactions": [
+        "row click toggles only when details exist",
+        "inspect button invokes tool inspector",
+        "partial streaming JSON remains raw"
+      ],
+      "selectors_or_test_hooks": [
+        "data-tool=present",
+        "data-state=preparing/running/ok/error/stopped",
+        ".inspect"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/PresentRow.tsx",
+          "lines": "14-59",
+          "symbols": [
+            "fileNames",
+            "PresentRow",
+            "StartedPresentRow"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "state mapping exact including interrupted",
+        "file names extraction never throws on malformed JSON",
+        "output content concatenation matches"
+      ]
+    },
+    {
+      "id": "deliverables.changed-card",
+      "surface": "deliverables",
+      "screen": "Conversation turn tail",
+      "control_or_region": "changed-files summary card",
+      "control_type": "card/list composite",
+      "states": [
+        "single file",
+        "multi file",
+        "binary",
+        "oversized",
+        "collapsed over four rows",
+        "expanded",
+        "hover preview loading/error/ready"
+      ],
+      "layout": "Card header has file tile, title, added/deleted counts, and preview hint. Multi-file rows sit below; hover preview width anchors to card and opens after 500ms.",
+      "interactions": [
+        "header opens review at first file",
+        "row opens review at that original index",
+        "hover mounts diff preview only while open",
+        "fold toggle expands/collapses list"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-changed-files]",
+        "data-single",
+        "[data-changes-hover-preview]",
+        "[data-changes-preview-path]",
+        "aria-expanded"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "lines": "17-28",
+          "symbols": [
+            "COLLAPSED_ROWS",
+            "Counts"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "lines": "30-106",
+          "symbols": [
+            "ChangedFiles"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ChangedFiles.tsx",
+          "lines": "108-122",
+          "symbols": [
+            "ChangedFilePreview"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "single-file has no visible list but still hover preview",
+        "row counts and binary/oversized precedence exact",
+        "hidden full path is available through aria-describedby"
+      ]
+    },
+    {
+      "id": "deliverables.presented-cards",
+      "surface": "deliverables",
+      "screen": "Conversation turn tail",
+      "control_or_region": "presented file cards and native action slots",
+      "control_type": "file card row/grid",
+      "states": [
+        "host capabilities loading null",
+        "host error with retry",
+        "host unavailable",
+        "action opening/revealing",
+        "error/revealError/nativeUnavailable",
+        "single vs multiple"
+      ],
+      "layout": "Horizontal/file-card row with icon, name, description/status, preview hint, and independent action area avoiding nested buttons.",
+      "interactions": [
+        "card preview click opens sidebar file preview",
+        "context menu targets file",
+        "contributed native actions execute through durable actionUrl",
+        "host retry reloads capability probe",
+        "description falls back to extension or File"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-presented-files-row]",
+        "[data-presented-file]",
+        "[data-presented-description]",
+        "data-error"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "lines": "89-121",
+          "symbols": [
+            "host status and cards"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/PresentedFileCard.tsx",
+          "lines": "13-58",
+          "symbols": [
+            "PresentedFileCard"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/file-actions.ts",
+          "lines": "1-27",
+          "symbols": [
+            "slot contract"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "directory reveal uses distinct opening/error copy",
+        "status replaces description only during phases",
+        "host error does not remove file cards"
+      ]
+    },
+    {
+      "id": "deliverables.presented-fold",
+      "surface": "deliverables",
+      "screen": "Conversation turn tail",
+      "control_or_region": "presented-files expand/collapse control",
+      "control_type": "text toggle button",
+      "states": [
+        "four or fewer files no toggle",
+        "more than four collapsed",
+        "expanded"
+      ],
+      "layout": "Collapsed list shows first four cards; toggle is full-width chevron text button under row.",
+      "interactions": [
+        "click toggles expanded",
+        "aria label includes total count"
+      ],
+      "selectors_or_test_hooks": [
+        "aria-label presented.expandAria/collapseAria",
+        ".toggle"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "lines": "21-22",
+          "symbols": [
+            "COLLAPSED_PRESENTED_COUNT"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "lines": "89-92",
+          "symbols": [
+            "collapse selection"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/Deliverables.tsx",
+          "lines": "123-129",
+          "symbols": [
+            "toggle"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "threshold is exactly greater than four",
+        "total count never changes while toggling"
+      ]
+    },
+    {
+      "id": "deliverables.review.selector",
+      "surface": "deliverables",
+      "screen": "Changes review tab",
+      "control_or_region": "changed-file selector menu",
+      "control_type": "menu button",
+      "states": [
+        "summary loading",
+        "summary missing",
+        "ready zero files",
+        "selected file",
+        "navigated index valid",
+        "navigated index out of range fallback first"
+      ],
+      "layout": "38px header: flexible path selector, counts, then tools. Menu rows pair path with per-file counts.",
+      "interactions": [
+        "click opens menu",
+        "select stores tab-local index and closes",
+        "navigation params apply once per revision",
+        "tab close forgets store record"
+      ],
+      "selectors_or_test_hooks": [
+        "[data-changes-review]",
+        "data-review-state=loading/missing/ready",
+        "[data-review-file]",
+        "aria-haspopup=menu"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.tsx",
+          "lines": "73-114",
+          "symbols": [
+            "state/summary/index derivation"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.tsx",
+          "lines": "115-132",
+          "symbols": [
+            "selector"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.module.css",
+          "lines": "2-18",
+          "symbols": [
+            "selector layout"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "out-of-range index fallback is first file",
+        "summary paths stay relative to turn cwd",
+        "selected menu id matches current index"
+      ]
+    },
+    {
+      "id": "deliverables.review.tools",
+      "surface": "deliverables",
+      "screen": "Changes review tab",
+      "control_or_region": "split/wrap/open-file/native actions",
+      "control_type": "toolbar buttons and slot",
+      "states": [
+        "unified",
+        "split",
+        "nowrap",
+        "wrap",
+        "native available",
+        "native pending",
+        "native unavailable"
+      ],
+      "layout": "28px square buttons at header end; split icon rotates 90 degrees when pressed.",
+      "interactions": [
+        "split/wrap toggles persist per review tab",
+        "open-file resolves turn cwd then opens file resource in sidebar",
+        "native action slot receives actionUrl/availability/pending and callback"
+      ],
+      "selectors_or_test_hooks": [
+        "data-review-tool=split/wrap/open-file",
+        "aria-pressed"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.tsx",
+          "lines": "133-157",
+          "symbols": [
+            "tools"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/ReviewTab.module.css",
+          "lines": "19-27",
+          "symbols": [
+            "tool layout"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "open-file path resolution uses session cwd plus turn cwd exactly",
+        "native action contribution is slot-based not hardcoded",
+        "toggle state survives tab remount until close"
+      ]
+    },
+    {
+      "id": "deliverables.diff.states",
+      "surface": "deliverables",
+      "screen": "Changes review diff body",
+      "control_or_region": "comparison loading/missing/error/binary/oversized/notes",
+      "control_type": "status and note regions",
+      "states": [
+        "loading",
+        "missing",
+        "error retry",
+        "binary",
+        "oversized",
+        "created",
+        "deleted",
+        "unchanged",
+        "coarse",
+        "truncated at 5000 rendered lines"
+      ],
+      "layout": "Status lines occupy body padding; notes appear above hunks in tertiary copy.",
+      "interactions": [
+        "error retry reloads comparison",
+        "created/deleted/unchanged derive from before/after/hunks",
+        "only one primary note appears"
+      ],
+      "selectors_or_test_hooks": [
+        "data-diff-note",
+        "data-diff-coarse",
+        "data-diff-truncated",
+        "role=status"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "111-158",
+          "symbols": [
+            "renderedHunks",
+            "noteOf",
+            "FileDiff"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "220-230",
+          "symbols": [
+            "TextDiff notes"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "5000-line budget is exact across hunk boundaries",
+        "binary/oversized never render text rows",
+        "error includes retry button"
+      ]
+    },
+    {
+      "id": "deliverables.diff.unified",
+      "surface": "deliverables",
+      "screen": "Changes review diff body",
+      "control_or_region": "unified diff rows",
+      "control_type": "code comparison table",
+      "states": [
+        "addition",
+        "deletion",
+        "context",
+        "syntax highlighted when available",
+        "wrap on/off",
+        "one-sided addition/deletion only"
+      ],
+      "layout": "Unified rows are grid columns old line no, new line no, sign, text; hunk headers use @@ -old,count +new,count @@.",
+      "interactions": [
+        "horizontal scroll for nowrap",
+        "wrap uses pre-wrap/overflow-wrap anywhere",
+        "one-sided comparisons force unified even when split selected"
+      ],
+      "selectors_or_test_hooks": [
+        "data-review-view=unified",
+        "data-review-wrap",
+        "data-diff-line=add/del/context",
+        "data-diff-hunk-header",
+        "data-diff-code"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "60-77",
+          "symbols": [
+            "hunkRows"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "165-168",
+          "symbols": [
+            "hunkHeader"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "246-253",
+          "symbols": [
+            "unified rows"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.module.css",
+          "lines": "15-29",
+          "symbols": [
+            "unified layout/colors"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "line numbering exact for context/add/del",
+        "sign column uses +/-/space",
+        "syntax spans preserve text exactly",
+        "one-sided override implemented"
+      ]
+    },
+    {
+      "id": "deliverables.diff.split",
+      "surface": "deliverables",
+      "screen": "Changes review diff body",
+      "control_or_region": "side-by-side diff columns",
+      "control_type": "synchronized split comparison",
+      "states": [
+        "split aligned rows",
+        "empty opposite cells",
+        "split+wrap inline two-cell rows",
+        "split+nowrap independent visual columns with synchronized scroll"
+      ],
+      "layout": "No-wrap split uses two grid columns each horizontally scrollable, with vertical border; wrap mode uses paired cells in each row.",
+      "interactions": [
+        "scrolling either column mirrors scrollLeft/scrollTop to peer without feedback loop",
+        "deletion run aligns row-by-row with following addition run",
+        "context spans both sides"
+      ],
+      "selectors_or_test_hooks": [
+        "data-review-view=split",
+        "data-diff-side=left/right",
+        "data-diff-line=add/del/context"
+      ],
+      "oracle_evidence": [
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "79-109",
+          "symbols": [
+            "splitRows"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "169-218",
+          "symbols": [
+            "SplitColumns"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.tsx",
+          "lines": "231-245",
+          "symbols": [
+            "split row rendering"
+          ]
+        },
+        {
+          "path": "packages/client/ui-deliverables/src/client/FileDiff.module.css",
+          "lines": "6-18",
+          "symbols": [
+            "split grid/columns"
+          ]
+        }
+      ],
+      "gpui_target_scope": "rust/crates/client/ui-deliverables/src/units/u167a",
+      "gpui_observation": {
+        "status": "placeholder-only-at-inspected-snapshot",
+        "evidence": {
+          "path": "rust/crates/client/ui-deliverables/src/units/u167a/mod.rs",
+          "lines": "1-3",
+          "finding": "verified placeholder only: line 3 says to replace it with the Rust implementation owned by the unit"
+        }
+      },
+      "fact_classification": "verified-oracle-fact",
+      "parity_checks_when_gpui_lands": [
+        "paired deletion/addition alignment exact",
+        "scroll synchronization avoids feedback",
+        "empty cells use correct subdued background",
+        "line height stays fixed in nowrap split"
+      ]
+    }
+  ],
+  "document_renderers": [
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/text",
+      "extensions": [],
+      "binary_extensions": [],
+      "loading": "text-pages",
+      "wrap": true,
+      "source_lines": true,
+      "priority": "builtin",
+      "notes": "fallback implementation; extensions intentionally empty",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/text/index.ts",
+          "lines": "15-23",
+          "symbols": [
+            "textBodyDefinition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/code",
+      "extensions": {
+        "dynamic_constant": "CODE_HIGHLIGHT_EXTENSIONS"
+      },
+      "binary_extensions": [],
+      "loading": "text-pages",
+      "wrap": true,
+      "source_lines": true,
+      "priority": "builtin",
+      "notes": "extension list is owned by dsh-util-code-language and re-exported by ui-primitives",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/code/index.ts",
+          "lines": "15-24",
+          "symbols": [
+            "code registration"
+          ]
+        },
+        {
+          "path": "packages/client/ui-primitives/src/code-highlighting.ts",
+          "lines": "10-10",
+          "symbols": [
+            "CODE_HIGHLIGHT_EXTENSIONS re-export"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/markdown",
+      "extensions": [
+        "md",
+        "markdown"
+      ],
+      "binary_extensions": [],
+      "loading": "text-pages",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "markdown wrap is controlled inside primitive rather than document wrap preference",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/markdown/index.ts",
+          "lines": "16-17",
+          "symbols": [
+            "markdownDefinition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/image",
+      "extensions": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "bmp",
+        "ico",
+        "svg"
+      ],
+      "binary_extensions": [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "bmp",
+        "ico"
+      ],
+      "loading": "bytes-complete",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "svg is image-renderable but intentionally not binary, preserving text fallback",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/image/index.ts",
+          "lines": "17-35",
+          "symbols": [
+            "IMAGE_EXTENSIONS",
+            "imageBodyDefinition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/pdf",
+      "extensions": [
+        "pdf"
+      ],
+      "binary_extensions": [
+        "pdf"
+      ],
+      "loading": "bytes-complete",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "complete bytes feed pdf.js runtime",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/pdf/index.ts",
+          "lines": "22-23",
+          "symbols": [
+            "pdfBodyDefinition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/excel",
+      "extensions": [
+        "xlsx",
+        "xls",
+        "csv",
+        "tsv"
+      ],
+      "binary_extensions": [
+        "xlsx",
+        "xls"
+      ],
+      "loading": "bytes-complete",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "csv/tsv remain text-readable alternatives while workbook binary types suppress plain text fallback",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/excel/index.ts",
+          "lines": "17-20",
+          "symbols": [
+            "excel registration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/html",
+      "extensions": [
+        "html",
+        "htm"
+      ],
+      "binary_extensions": [],
+      "loading": "bytes-complete",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "HTML is bytes-complete but not declared binary, so plain text remains a viewer choice",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/html/index.ts",
+          "lines": "19-20",
+          "symbols": [
+            "htmlBodyDefinition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "@deepseek-ai/dsh-client-ui-sidebar-documentpreview/office",
+      "extensions": [
+        "doc",
+        "docx",
+        "ppt",
+        "pptx"
+      ],
+      "binary_extensions": [
+        "doc",
+        "docx",
+        "ppt",
+        "pptx"
+      ],
+      "loading": "renderer",
+      "wrap": false,
+      "source_lines": false,
+      "priority": "builtin",
+      "notes": "renderer-owned conversion produces PDF bytes for nested PDF slot",
+      "evidence": [
+        {
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/office/index.ts",
+          "lines": "33-44",
+          "symbols": [
+            "office registration"
+          ]
+        }
+      ]
+    }
+  ]
+}

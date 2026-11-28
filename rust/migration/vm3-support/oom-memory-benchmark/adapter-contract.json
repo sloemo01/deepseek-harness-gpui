@@ -1,0 +1,58 @@
+{
+  "schema": "dsh-oom-adapter-contract/v1",
+  "purpose": "Implementation-neutral black-box contract between the memory benchmark harness and native Rust/GPUI integration adapters.",
+  "invocation": {
+    "argv": [
+      "<adapter>",
+      "--scenario",
+      "<scenario-name>",
+      "--fixture-root",
+      "<generated-fixture-directory>",
+      "--report",
+      "<report-output.json>",
+      "--sample-index",
+      "<zero-based integer>"
+    ],
+    "working_directory": "private empty temporary directory supplied by the runner",
+    "network": "loopback mock providers only; external network is forbidden",
+    "environment": {
+      "required": [],
+      "forbidden_to_override": ["acceptance thresholds", "fixture seed", "sample count"]
+    }
+  },
+  "adapter_requirements": [
+    "run a release build, never a debug build or development watch mode",
+    "use a private storage root per sample and remove it after measurement unless the report records a preservation reason",
+    "execute the scenario through production Host/UI/persistence/stream/process APIs rather than copying product algorithms into the adapter",
+    "use mock providers, mock peer endpoints, and fixed fault injection; no external network or recorded user session",
+    "measure Host and UI process-tree RSS separately when both exist",
+    "count compressed transport bytes, expanded frame bytes, producer queue bytes, and consumer drain bytes separately where the scenario names them",
+    "compare semantic replay by cursor, not by screenshot alone: provider messages, attachments, tool outputs, cursor pages, compaction checkpoints, and next-turn outcomes must be exact for the scenario",
+    "report untrusted or unverifiable containment as a failed boolean instead of silently omitting the metric",
+    "reap every child it starts and report live owned descendants plus unreaped direct children"
+  ],
+  "report_schema": {
+    "schema": "dsh-oom-memory-report/v1",
+    "scenario": "one key from acceptance-thresholds.json scenarios",
+    "release_build": true,
+    "platform": "example: macos-arm64, windows-x64, linux-x64",
+    "fixture_manifest_sha256": "SHA-256 of manifest.json in the generated fixture root",
+    "adapter": {"name": "implementation-owned adapter identifier", "revision": "source revision or build identifier"},
+    "samples": [
+      {
+        "index": 0,
+        "started_at": "RFC3339 timestamp",
+        "duration_ms": 0,
+        "memory_samples_jsonl_sha256": "optional digest of memory_sampler.py output",
+        "metrics": {"metric-name": "number or boolean required by acceptance-thresholds.json"}
+      }
+    ]
+  },
+  "runner_expectations": {
+    "samples_per_scenario": 3,
+    "sample_processes": "fresh for every sample",
+    "calibration_runners": ["macos-arm64", "windows-x64", "linux-x64"],
+    "quick_scale": "harness smoke only; never qualification evidence",
+    "qualification_scale": "required before native Desktop memory acceptance"
+  }
+}

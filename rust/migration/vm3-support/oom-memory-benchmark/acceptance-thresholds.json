@@ -1,0 +1,188 @@
+{
+  "schema": "dsh-oom-acceptance/v1",
+  "status": "proposed-pre-calibration",
+  "method": {
+    "samples_required": 3,
+    "sample_independence": "fresh release-build host/UI process tree and private storage root per sample",
+    "numeric_aggregation": "median across samples for threshold comparison; the worst sample is reported as a diagnostic",
+    "boolean_aggregation": "all samples must be true",
+    "memory_scaling": "memory and dimensionless ratios are never time-scaled",
+    "seed": 873421
+  },
+  "scenarios": {
+    "long-session-soak": {
+      "priority": "P0.1",
+      "source": "fusion P0.1",
+      "input": {
+        "primary_events": 250000,
+        "idle_sessions": 50,
+        "mock_requests": 500,
+        "request_mix": ["success", "cancel", "timeout"],
+        "watermark_events": 125000,
+        "tool_output_pattern": "multi-MiB outputs interleaved through normal turns"
+      },
+      "required_metrics": {
+        "host_peak_rss_mib": {"kind": "number", "max": 768, "source": "fusion P0.1"},
+        "host_idle_growth_125k_to_250k_mib": {"kind": "number", "max": 64, "source": "fusion P0.1"},
+        "cursor_pages_exact": {"kind": "boolean", "source": "fusion P0.1"},
+        "provider_messages_exact": {"kind": "boolean", "source": "fusion P0.1"},
+        "attachments_exact": {"kind": "boolean", "source": "fusion P0.1"},
+        "next_turn_outcomes_exact": {"kind": "boolean", "source": "fusion P0.1"},
+        "retain_all_control_exceeds_limit": {"kind": "boolean", "source": "fusion P0.1 control requirement"}
+      },
+      "diagnostic_metrics": ["retained_request_bytes_mib", "active_reader_count", "compaction_checkpoint_count"]
+    },
+    "cold-corpus-rebuild": {
+      "priority": "P0.2",
+      "source": "fusion P0.2",
+      "input": {
+        "decoded_corpus_mib": 1024,
+        "cache_invalidation": true,
+        "concurrent_indexing": true,
+        "oversized_frames": 1,
+        "corrupt_sessions": 1
+      },
+      "required_metrics": {
+        "scratch_inflight_decode_mib": {"kind": "number", "max": 64, "source": "fusion P0.2"},
+        "healthy_first_page_p95_ms": {"kind": "number", "max": 2000, "source": "fusion P0.2"},
+        "no_repeated_whole_corpus_decode": {"kind": "boolean", "source": "fusion P0.2"},
+        "healthy_search_results_exact": {"kind": "boolean", "source": "fusion P0.2"},
+        "bad_record_typed_failure": {"kind": "boolean", "source": "fusion P0.2"},
+        "write_failure_retries_finite": {"kind": "boolean", "source": "fusion P0.2"},
+        "no_false_durability_ack": {"kind": "boolean", "source": "fusion P0.2"},
+        "older_released_files_unmodified": {"kind": "boolean", "source": "fusion P0.2"}
+      },
+      "diagnostic_metrics": ["host_peak_rss_mib", "decoded_bytes", "indexed_bytes", "quarantined_record_count"]
+    },
+    "gpui-transcript-media": {
+      "priority": "P0.3/P1.2",
+      "source": "fusion P0.3 plus lane-proposed media-cache inputs",
+      "input": {
+        "events": 250000,
+        "watermark_events": 125000,
+        "tall_code_blocks": true,
+        "bursty_deltas": true,
+        "images": 24,
+        "views": 3,
+        "hidden_terminals": 2,
+        "open_close_cycles": 20
+      },
+      "required_metrics": {
+        "ui_rss_growth_125k_to_250k_mib": {"kind": "number", "max": 128, "source": "fusion P0.3"},
+        "input_to_visible_p95_ms": {"kind": "number", "max": 50, "source": "fusion P0.3"},
+        "cursor_tail_continuity_exact": {"kind": "boolean", "source": "fusion P0.3"},
+        "view_recovery_non_destructive": {"kind": "boolean", "source": "fusion P0.3"},
+        "draft_anchor_preserved": {"kind": "boolean", "source": "fusion P0.3"},
+        "recovery_attempts_capped": {"kind": "boolean", "source": "fusion P0.3"},
+        "backend_survives_view_failure": {"kind": "boolean", "source": "fusion P0.3"},
+        "media_cache_cap_enforced": {"kind": "boolean", "source": "fusion P1.2"}
+      },
+      "diagnostic_metrics": ["ui_peak_rss_mib", "decoded_image_bytes_mib", "glyph_cache_bytes_mib", "temp_file_count_delta", "handle_count_delta"]
+    },
+    "stream-backpressure": {
+      "priority": "P0.4",
+      "source": "fusion P0.4",
+      "input": {
+        "stream_rate_mib_per_s": 10,
+        "slow_peer_reads": false,
+        "slow_peer_answers_heartbeats": true,
+        "healthy_peer_reads": true,
+        "frame_cases": ["oversized", "empty", "keepalive-only", "transport-failure"]
+      },
+      "required_metrics": {
+        "queued_per_peer_mib": {"kind": "number", "max": 2, "source": "fusion P0.4"},
+        "aggregate_queue_mib": {"kind": "number", "max": 16, "source": "fusion P0.4"},
+        "producer_reader_release_ms": {"kind": "number", "max": 1000, "source": "fusion P0.4"},
+        "healthy_peer_progresses": {"kind": "boolean", "source": "fusion P0.4"},
+        "durable_replay_exact_after_reconnect": {"kind": "boolean", "source": "fusion P0.4"},
+        "producer_released_after_cancel": {"kind": "boolean", "source": "fusion P0.4"},
+        "reader_released_after_cancel": {"kind": "boolean", "source": "fusion P0.4"},
+        "oversized_frame_typed_failure": {"kind": "boolean", "source": "fusion P0.4"},
+        "empty_stream_exact": {"kind": "boolean", "source": "fusion P0.4"},
+        "keepalive_not_semantic_progress": {"kind": "boolean", "source": "fusion P0.4"}
+      },
+      "diagnostic_metrics": ["codec_queue_mib", "socket_queue_mib", "expanded_buffer_mib", "provider_bytes", "consumer_bytes"]
+    },
+    "process-shutdown-recovery": {
+      "priority": "P0.5",
+      "source": "fusion P0.5",
+      "input": {
+        "process_types": ["shell", "pty", "lsp", "mcp", "native-worker"],
+        "faults": ["leader-exit", "term-ignoring-grandchild", "inherited-pipes", "failed-launch", "cancel", "graceful-quit", "owner-crash"],
+        "restart_faults": ["append", "drain"]
+      },
+      "required_metrics": {
+        "quit_deadline_ms": {"kind": "number", "max": 5000, "source": "fusion P0.5"},
+        "live_owned_descendants": {"kind": "number", "max": 0, "source": "fusion P0.5"},
+        "unreaped_direct_children": {"kind": "number", "max": 0, "source": "fusion P0.5"},
+        "unrelated_control_process_running": {"kind": "boolean", "source": "fusion P0.5"},
+        "unverifiable_containment_surfaced": {"kind": "boolean", "source": "fusion P0.5"},
+        "valid_prefix_recovered": {"kind": "boolean", "source": "fusion P0.5"},
+        "interrupted_sessions_resumed": {"kind": "boolean", "source": "fusion P0.5"},
+        "healthy_workspaces_usable": {"kind": "boolean", "source": "fusion P0.5"}
+      },
+      "diagnostic_metrics": ["handle_count_delta", "thread_count_delta", "cleanup_rejection_count"]
+    },
+    "compaction-cancel-resume": {
+      "priority": "P0.1-derived",
+      "source": "lane inference from fusion host-retention impact; no numeric threshold is attributed to the oracle",
+      "input": {
+        "history_events": 250000,
+        "compaction_rounds": 20,
+        "faults": ["summary-timeout", "connection-reset", "operator-cancel", "checkpoint-write-failure"],
+        "large_tool_outputs": true
+      },
+      "required_metrics": {
+        "host_peak_rss_mib": {"kind": "number", "max": 768, "source": "lane inference: reuse P0.1 host ceiling"},
+        "no_silent_model_input_truncation": {"kind": "boolean", "source": "fusion inference line: do not silently truncate model-visible input"},
+        "failed_compaction_bounded": {"kind": "boolean", "source": "fusion host-retention impact"},
+        "cancel_releases_provider_request": {"kind": "boolean", "source": "fusion host-retention impact"},
+        "checkpoint_generation_cursor_exact": {"kind": "boolean", "source": "fusion P0.1"},
+        "resume_after_failed_compaction_exact": {"kind": "boolean", "source": "fusion host-retention impact"}
+      },
+      "diagnostic_metrics": ["summary_input_bytes", "summary_output_bytes", "provider_request_retained_bytes_mib", "compaction_duration_ms"]
+    },
+    "spill-terminal-attachments": {
+      "priority": "P1.2-derived",
+      "source": "fusion P1.2 plus TypeScript terminal benchmark comparison inputs",
+      "input": {
+        "terminal_output_mib": 5,
+        "terminal_chunk_bytes": 16,
+        "retained_terminal_window_mib": 4,
+        "large_paste_mib": 64,
+        "attachments": 12,
+        "attachment_mib_each": 4,
+        "open_close_cycles": 20
+      },
+      "required_metrics": {
+        "terminal_retained_mib": {"kind": "number", "max": 16, "source": "oracle-derived comparison: TypeScript terminal-io MAX_RETAINED_HEAP_BYTES"},
+        "configured_count_byte_caps_enforced": {"kind": "boolean", "source": "fusion P1.2"},
+        "lazy_full_output_access": {"kind": "boolean", "source": "fusion P1.2"},
+        "spill_full_typed_error": {"kind": "boolean", "source": "fusion P1.2"},
+        "acknowledged_spill_data_readable_after_cancel": {"kind": "boolean", "source": "fusion P1.2"},
+        "no_leaked_handles_or_temp_files": {"kind": "boolean", "source": "fusion P1.2"}
+      },
+      "diagnostic_metrics": ["spill_bytes", "spill_file_count", "attachment_cache_mib", "paste_undo_mib", "handle_count_delta", "temp_file_count_delta"]
+    },
+    "idle-pressure-observability": {
+      "priority": "P1.1/P2.1",
+      "source": "fusion P1.1 and P2.1",
+      "input": {
+        "duration_minutes": 15,
+        "missing_roots": true,
+        "live_fallback_owned_processes": true,
+        "idle_views": 25
+      },
+      "required_metrics": {
+        "quiescent_host_cpu_percent_of_one_core": {"kind": "number", "max": 2, "source": "fusion P1.1"},
+        "fixed_cadence_full_process_scan_absent": {"kind": "boolean", "source": "fusion P1.1"},
+        "bounded_retry_owner_per_root": {"kind": "boolean", "source": "fusion P1.1"},
+        "metadata_subprocess_cap_enforced": {"kind": "boolean", "source": "fusion P1.1"},
+        "distinct_structured_diagnostics": {"kind": "boolean", "source": "fusion P2.1"},
+        "prompt_bodies_absent_by_default": {"kind": "boolean", "source": "fusion P2.1"},
+        "timeout_not_misclassified_as_oom": {"kind": "boolean", "source": "fusion P2.1"}
+      },
+      "diagnostic_metrics": ["host_quiescent_rss_mib", "ui_quiescent_rss_mib", "queue_bytes", "decode_work_bytes", "child_count", "handle_count"]
+    }
+  }
+}

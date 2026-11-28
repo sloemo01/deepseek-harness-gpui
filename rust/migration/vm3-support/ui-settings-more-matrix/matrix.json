@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "lane": "ui-settings-more-matrix",
+  "status": "source-mapped",
+  "oracleRoot": "/Users/devin/repos/deepseek-harness",
+  "scopeNote": "Static click/source map of shipped Web-client More and Settings information architecture. Dynamic plugin registrations are represented as extension points; this file separates facts read from source from validation inferences.",
+  "locales": {
+    "verifiedDictionaries": ["zh", "en", "ja", "es", "fr", "de", "ru", "pt"],
+    "evidence": [
+      {"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 105, "symbol": "ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt })"},
+      {"path": "packages/client/ui-settings-account/src/client/locales.ts", "line": 5, "symbol": "export const en"}
+    ]
+  },
+  "surfaces": [
+    {
+      "id": "more.left-sidebar-panel-menu",
+      "kind": "more-menu",
+      "hierarchy": "Sidebar > panel navigation > More",
+      "availability": "Rendered only while sidebar.panellist.actions has registrations. The fixed workspace panel is never offered as a menu entry; unpinned entries are filtered out of the visible rail/list and are the rows shown inside More.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 120, "symbol": "function PanelMoreMenu"},
+        {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 387, "symbol": "panels.filter(({ id }) => id === FIXED_PANEL_ID || !hasEntryActions || !unpinned.includes(id))"},
+        {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 403, "symbol": "hasEntryActions && ("},
+        {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 407, "symbol": "entries={panels.filter"}
+      ],
+      "controls": [
+        {"id": "launcher", "label": "panels.more / English More", "control": "panel-row button with AppsAdd glyph, aria-haspopup=menu, aria-expanded, tooltip; wide mode also shows text", "behavior": "toggles a portaled autofocusing Menu and records product analytics menu_name=more position=sidebar", "states": ["wide", "collapsed rail", "open", "closed"], "evidence": [{"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 124, "symbol": "aria-haspopup=\"menu\""}, {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 129, "symbol": "trackEntryClick"}]},
+        {"id": "entry-row", "label": "dynamic panel label", "control": "menu item with optional panel icon and active check", "behavior": "dismisses menu and opens/selects the captured panel", "states": ["active", "inactive"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 41, "symbol": "moreEntries.map"}, {"path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "line": 409, "symbol": "onOpen"}]},
+        {"id": "pin-row-action", "label": "entryCustomization.pin", "control": "small pin menuitem button beside each sidebar entry", "behavior": "dismisses menu and pins that panel back into the visible panel list", "states": ["hover/focus", "disabled never set in source"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 53, "symbol": "pinAnchor"}, {"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 55, "symbol": "onPinnedChange(entry.id, true)"}]},
+        {"id": "browse-plugins", "label": "entryCustomization.install", "control": "menu item with plugin pinwheel icon", "behavior": "opens Plugins main list through pluginNavigation.openList", "states": ["present only when pluginNavigation service exists", "separator after entries when any"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 39, "symbol": "usePluginNavigation"}, {"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 62, "symbol": "browsePlugins"}, {"path": "packages/client/ui-entry-customization/src/client/index.ts", "line": 39, "symbol": "pluginNavigation.openList"}]},
+        {"id": "create-plugin", "label": "entryCustomization.create", "control": "menu item with plus icon", "behavior": "starts or appends to a Creator-mode draft using agentPreset=cordis and a region-specific prompt; does not send it", "states": ["always present in this registration", "region=sidebar"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 66, "symbol": "createPlugin"}, {"path": "packages/client/ui-entry-customization/src/client/index.ts", "line": 43, "symbol": "startSession"}]}
+      ],
+      "edgeStates": ["no More launcher when the action slot has no registrations", "fixed panel cannot be unpinned or moved into More", "collapsed rail keeps icon-only launcher and tooltip", "menu contents are slot-contributed and therefore extensible"]
+    },
+    {
+      "id": "more.conversation-view-tabs",
+      "kind": "more-menu",
+      "hierarchy": "Conversation > session header > view tab strip > overflow More",
+      "availability": "Shown when the session has more than one view and conversation.session.header.views.actions has registrations. Width observer keeps at least one visible tab and computes visibleViewLimit=floor((rowWidth-48)/120); fixed/pinned preferred tabs fill visible slots and all remaining views enter More.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 28, "symbol": "function ViewsMoreMenu"},
+        {"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 121, "symbol": "visibleViewLimit"},
+        {"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 141, "symbol": "const { visibleTabs, moreTabs"},
+        {"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 248, "symbol": "session.moreViews"}
+      ],
+      "controls": [
+        {"id": "launcher", "label": "session.moreViews / More conversation views", "control": "small ellipsis button with tooltip", "behavior": "opens portaled autofocus menu", "states": ["closed", "open", "current-in-more active treatment"], "evidence": [{"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 35, "symbol": "viewsMoreActive"}]},
+        {"id": "overflow-view-row", "label": "dynamic view label", "control": "menu item", "behavior": "selects the view; active row carries check/current state", "states": ["active", "inactive"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/EntryMenuContent.tsx", "line": 42, "symbol": "current={entry.active === true}"}]},
+        {"id": "browse-plugins", "label": "entryCustomization.install", "control": "menu item", "behavior": "same Plugins navigation action as sidebar region", "states": ["conditional on pluginNavigation"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/index.ts", "line": 59, "symbol": "conversation.session.header.views.actions"}]},
+        {"id": "create-plugin", "label": "entryCustomization.create", "control": "menu item", "behavior": "starts Creator draft with region=conversation prompt", "states": ["always present in this registration"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/index.ts", "line": 59, "symbol": "injected('conversation')"}]}
+      ],
+      "edgeStates": ["active tab can be inside overflow and is reflected on launcher", "pinned views are preferred but can still overflow on narrow widths", "long tab labels get tooltips only when estimated width exceeds 88px", "ResizeObserver absence falls back to initial width calculation"]
+    },
+    {
+      "id": "more.conversation-session-header-actions",
+      "kind": "more-menu",
+      "hierarchy": "Conversation > session header > utilities > More actions",
+      "availability": "Context-menu button for target kind sessionHeader. Contributions are exact-kind registrations; workspace session-row actions registered for target session do not automatically appear here.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx", "line": 217, "symbol": "contextMenu.button"},
+        {"path": "packages/client/ui-context-menu/src/client/registry.ts", "line": 63, "symbol": "providers.filter(p => p.kind === target.kind)"}
+      ],
+      "controls": [
+        {"id": "copy-markdown", "label": "session-log-download.menu.copyMarkdown", "control": "menu item with copy icon", "behavior": "copies session as Markdown; disabled while copy is in flight; outcome becomes root toast", "states": ["idle", "copying/disabled", "success/failure toast"], "evidence": [{"path": "packages/session-query/session-log-export/src/client/index.ts", "line": 66, "symbol": "menu.copyMarkdown"}]},
+        {"id": "download-log", "label": "session-log-download.menu.download", "control": "menu item with download icon", "behavior": "starts ZIP download flow; disabled while that session is downloading; modal reports detailed progress/failure", "states": ["idle", "downloading/disabled", "dialog"], "evidence": [{"path": "packages/session-query/session-log-export/src/client/index.ts", "line": 68, "symbol": "menu.download"}]},
+        {"id": "feedback", "label": "session-log-download.menu.feedback", "control": "menu item with feedback icon and separator", "behavior": "opens session feedback dialog when feedbackUi is available", "states": ["hidden when feedback plugin absent", "available"], "evidence": [{"path": "packages/session-query/session-log-export/src/client/index.ts", "line": 74, "symbol": "session-log-download.feedback"}]},
+        {"id": "open-in-app", "label": "open-in-app.menu.openIn", "control": "submenu of detected applications with application icons", "behavior": "launches the session checkout directory in chosen app and remembers successful choice", "states": ["hidden without directory or applications", "busy disables all launchers", "separatorBefore in header target"], "evidence": [{"path": "packages/client/ui-open-in-app/src/client/session-open-with.ts", "line": 24, "symbol": "resolve"}, {"path": "packages/client/ui-open-in-app/src/client/session-open-with.ts", "line": 34, "symbol": "id: 'openWith'"}, {"path": "packages/client/ui-open-in-app/src/client/session-open-with.ts", "line": 46, "symbol": "target of ['session', 'sessionHeader']"}]}
+      ],
+      "edgeStates": ["asynchronous contributions can disappear or fail and menu reports failure through registry", "menu occurrence captures clicked session identity", "selection cancels/disposes occurrence before running action"]
+    },
+    {
+      "id": "more.right-sidebar-guide",
+      "kind": "more-menu",
+      "hierarchy": "Right sidebar > Guide tab > More card",
+      "availability": "Shown while sidebar.right.tab.guide.actions has registrations. Its entries represent right-sidebar guide entries not already visible/pinned.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx", "line": 101, "symbol": "function GuideMoreMenu"},
+        {"path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx", "line": 114, "symbol": "sidebar.right.tab.guide.actions"}
+      ],
+      "controls": [
+        {"id": "launcher", "label": "guide more label", "control": "card-like entry with custom GuideMoreIcon, aria-haspopup=menu", "behavior": "opens end-aligned portaled menu at least anchor width", "states": ["open", "closed"], "evidence": [{"path": "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx", "line": 106, "symbol": "minWidthFromAnchor"}]},
+        {"id": "entry-rows-and-footer", "label": "dynamic entries + install + create", "control": "same EntryMenuContent rows as other regions", "behavior": "opens selected guide entry or Plugins/Creator draft; creation prompt uses region=rightbar", "states": ["plugin navigation conditional", "active check for open entry"], "evidence": [{"path": "packages/client/ui-entry-customization/src/client/index.ts", "line": 63, "symbol": "sidebar.right.tab.guide.actions"}]}
+      ],
+      "edgeStates": ["opening a page already in the pane reveals it and closes guide", "menu is absent when no actions are registered"]
+    },
+    {
+      "id": "more.automation-task-detail",
+      "kind": "more-menu",
+      "hierarchy": "Automation > task detail > header actions > ellipsis",
+      "availability": "Present for an existing task beside pause/resume and close controls.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-schedule/src/client/TaskDetail.tsx", "line": 337, "symbol": "aria-label={t('detail.more')}"}
+      ],
+      "controls": [
+        {"id": "run-now", "label": "host.run", "control": "menu item", "behavior": "queues an immediate run", "states": ["disabled while run held", "disabled with explanatory interval when delivery floor applies", "execution pending notice"], "evidence": [{"path": "packages/client/ui-schedule/src/client/TaskDetail.tsx", "line": 343, "symbol": "host.runAfterInterval"}]},
+        {"id": "delete", "label": "delete.action", "control": "menu item", "behavior": "closes menu, restores focus to More button, opens delete confirmation", "states": ["disabled while busy/dirty/execution active/not authoritative"], "evidence": [{"path": "packages/client/ui-schedule/src/client/TaskDetail.tsx", "line": 347, "symbol": "setMenuOpen(false)"}, {"path": "packages/client/ui-schedule/src/client/TaskDetail.tsx", "line": 352, "symbol": "delete.action"}]}
+      ],
+      "edgeStates": ["detail can be stale/missing, dirty, non-authoritative, execution-active, or conflicted; pause/resume and menu item disabled states derive from those", "Escape during pending input is captured by detail before close"]
+    },
+    {
+      "id": "more.automation-list-clear",
+      "kind": "more-menu",
+      "hierarchy": "Automation > task list > search tools > More task actions",
+      "availability": "Rendered only when status filter is not active and endedCount > 0.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx", "line": 263, "symbol": "id: 'clear-inactive'"},
+        {"path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx", "line": 277, "symbol": "aria-label={t('list.more')}"}
+      ],
+      "controls": [
+        {"id": "clear-inactive", "label": "clear.action / clear.pending", "control": "danger menu item with trash icon", "behavior": "opens count-aware destructive confirmation; confirm clears ended/inactive tasks", "states": ["hidden by filter/count", "disabled while clearing or catalog not ready", "confirmation blocks dismissal while clearing"], "evidence": [{"path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx", "line": 357, "symbol": "open={clearConfirm}"}, {"path": "packages/client/ui-schedule/src/client/TaskManagerPage.tsx", "line": 361, "symbol": "Dismissal waits"}]}
+      ],
+      "edgeStates": ["Escape closing confirmation must not also close detail", "focus returns toward trigger after flow"]
+    },
+    {
+      "id": "more.secondary-local-controls",
+      "kind": "secondary-more-inventory",
+      "hierarchy": "Feature-local secondary More/disclosure controls outside the primary navigation shell",
+      "availability": "Small feature-local controls found by scanning aria labels and localized more-copy usage. They are not one shared navigation pattern, but they must not be confused with the shell-level More menus.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx", "line": 148, "symbol": "aria-label={t('path.more')"},
+        {"path": "packages/experimental/client-ui-forge/src/client/review-page/ReviewDetail.tsx", "line": 141, "symbol": "function MoreMenu"},
+        {"path": "packages/experimental/client-ui-forge/src/client/ViewOptionsMenu.tsx", "line": 40, "symbol": "export function ViewOptionsMenu"},
+        {"path": "packages/experimental/client-ui-forge/src/client/DiffFile.tsx", "line": 700, "symbol": "function FileMenu"}
+      ],
+      "controls": [
+        {"id": "open-target-split-menu", "label": "path.more", "control": "chevron half of split Open/Reveal button", "behavior": "refreshes applications on first open, lists detected applications with icons, shows unavailable row on failure, and for files includes Reveal footer/default", "states": ["hidden when no menu entries", "busy/disabled", "preferred application default copy", "application lookup failure disabled row"], "evidence": [{"path": "packages/client/ui-open-in-app/src/client/OpenTargetButton.tsx", "line": 148, "symbol": "aria-label={t('path.more')"}]},
+        {"id": "font-settings-disclosure", "label": "fontSize.more / More font settings", "control": "expander on the General font-size stepper", "behavior": "reveals the nested font-family and role-size rows; starts collapsed on each mount", "states": ["collapsed", "expanded aria-expanded/aria-controls"], "evidence": [{"path": "packages/client/ui-theme/src/client/FontSizeRow.tsx", "line": 87, "symbol": "aria-label={t('fontSize.more')"}, {"path": "packages/client/ui-theme/src/client/FontSettingsGroup.tsx", "line": 34, "symbol": "FontSettingsGroup"}]},
+        {"id": "long-list-disclosures", "label": "list.more / list.less", "control": "non-menu disclosure buttons in Subagents and Agent team lists", "behavior": "unfolds entries beyond FOLD_LIMIT and then collapses them again", "states": ["folded with omitted count", "unfolded"], "evidence": [{"path": "packages/client/ui-subagent/src/client/SubagentsSection.tsx", "line": 114, "symbol": "t('list.more'"}, {"path": "packages/client/ui-agent-team/src/client/TeamBoard.tsx", "line": 146, "symbol": "t('list.more'"}]},
+        {"id": "forge-review-more", "label": "reviewPage.more", "control": "ellipsis menu on experimental Forge change-review page", "behavior": "open in browser, copy link, refresh/retry status", "states": ["open", "closed", "uses injected link/copy/retry actions"], "evidence": [{"path": "packages/experimental/client-ui-forge/src/client/review-page/ReviewDetail.tsx", "line": 141, "symbol": "function MoreMenu"}]},
+        {"id": "forge-toolbar-view-options", "label": "diff.moreOptions", "control": "responsive changes-toolbar ellipsis menu", "behavior": "contains whichever controls are folded at current toolbar level: expand/collapse all, split, wrap, hide tests, lens choices, refresh, then plugin toolbar rows", "states": ["hidden when nothing folds", "fold levels 1/2/3 change contents", "selected ids for active modes", "expansion disabled with no files"], "evidence": [{"path": "packages/experimental/client-ui-forge/src/client/ViewOptionsMenu.tsx", "line": 40, "symbol": "export function ViewOptionsMenu"}]},
+        {"id": "forge-file-more", "label": "diff.moreActions", "control": "per-file ellipsis menu in experimental diff view", "behavior": "runs file-specific handler actions and appends plugin-contributed file-menu rows while menu is open", "states": ["open", "closed", "dynamic action list", "plugin rows conditional"], "evidence": [{"path": "packages/experimental/client-ui-forge/src/client/DiffFile.tsx", "line": 700, "symbol": "function FileMenu"}]}
+      ],
+      "edgeStates": ["these controls are feature-local and mostly experimental or disclosure UI; parity implementation should reuse menu/focus behavior but not merge them into Settings navigation", "responsive Forge toolbar menu contents are dynamic by measured fold level"]
+    },
+    {
+      "id": "more.account-menu",
+      "kind": "more-menu",
+      "hierarchy": "Sidebar footer > account/More launcher > menu",
+      "availability": "Registered when remote access account/watch is available. Signed-out wide launcher shows an ellipsis icon and localized label More; signed-in launcher shows avatar and profile/contact label. It replaces the settings shell fallback launcher as the single settings.launcher slot occupant.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-settings-account/src/client/index.ts", "line": 315, "symbol": "settings.launcher"},
+        {"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 59, "symbol": "<Menu"},
+        {"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 66, "symbol": "IconEllipsisOutlineMedium"},
+        {"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 67, "symbol": "t('more')"}
+      ],
+      "controls": [
+        {"id": "settings", "label": "settings.account.settings / Settings", "control": "menu item with settings icon and optional settings shortcut", "behavior": "closes menu, returns focus to trigger, opens Settings", "states": ["available signed in or out"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 70, "symbol": "id: 'settings'"}, {"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 78, "symbol": "openSettings()"}]},
+        {"id": "feedback-contact", "label": "settings.account.contactUs / Feedback", "control": "menu item with paper-plane icon", "behavior": "opens external support questionnaire with sampled account/build/environment", "states": ["available signed in or out"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 72, "symbol": "id: 'contact'"}]},
+        {"id": "sign-in", "label": "settings.account.signIn", "control": "menu item with user icon; signed-out only", "behavior": "starts browser sign-in and may render SignInDialog", "states": ["signed-out only", "login phases initializing/waiting-browser/exchanging/committing/failed/expired"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 74, "symbol": "id: 'signin'"}, {"path": "packages/client/ui-settings-account/src/client/SignInDialog.tsx", "line": 214, "symbol": "const active"}]},
+        {"id": "sign-out", "label": "settings.account.signOut", "control": "menu item with logout icon; signed-in only", "behavior": "checks running account tasks then opens impact-aware confirmation", "states": ["signed-in only", "busy disabled", "running impact true/false/unknown", "failure alert"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountMenu.tsx", "line": 73, "symbol": "id: 'signout'"}, {"path": "packages/client/ui-settings-account/src/client/SignOutDialog.tsx", "line": 303, "symbol": "signOutUnknownDescription"}]},
+        {"id": "account-notification-stack", "label": "server notifications", "control": "non-modal stacked cards above account row with action buttons and close", "behavior": "foreground card reports visibility after paint; app_route opens account settings; dismiss animates out", "states": ["active only while account menu is active", "expired displayUntil filtered", "foreground/background depth"], "evidence": [{"path": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx", "line": 30, "symbol": "AccountNotifications"}, {"path": "packages/client/ui-account-notifications/src/client/AccountNotifications.tsx", "line": 83, "symbol": "liveNotices"}]}
+      ],
+      "edgeStates": ["session-expired and model-sign-in-required toasts originate in launcher", "opening Settings refreshes account only on false-to-open edge", "sign-out task impact check failure uses unknown copy rather than pretending safety"]
+    },
+    {
+      "id": "settings.shell",
+      "kind": "settings-shell",
+      "hierarchy": "Sidebar footer > Settings account menu item or shortcut > modal Settings",
+      "availability": "Registered when settings/describe access exists. Shortcut settings.open is primary+comma on desktop; primary+alt+comma on web. Modal closes by close button, mask click, Escape/modal layer, or onboarding takeover.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 208, "symbol": "settings/describe"},
+        {"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 215, "symbol": "settings.open"},
+        {"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 59, "symbol": "function SettingsPanel"},
+        {"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 123, "symbol": "export function SettingsRoot"}
+      ],
+      "controls": [
+        {"id": "dialog-frame", "label": "settings.title / Settings", "control": "portaled role=dialog aria-modal=true panel", "behavior": "centered modal; below 768px browser it fills viewport and rail becomes horizontal", "states": ["wide desktop modal", "small-browser full viewport", "open/closed"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 75, "symbol": "role=\"dialog\""}]},
+        {"id": "navigation-rail", "label": "dynamic section labels", "control": "vertical nav buttons or horizontal strip on small viewport", "behavior": "select active section; unknown/missing active id falls back to first row at render", "states": ["active aria-current", "inactive", "registration unmounted underneath"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 62, "symbol": "rows[0]?.id"}, {"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 83, "symbol": "rows.map"}]},
+        {"id": "section-icons", "label": "section glyph", "control": "slot override or fallback icon", "behavior": "known ids account/models/agent-presets/plugins/archived-sessions/remote-connection use specialized fallback icons; unknown ids use gear", "states": ["active/inactive inline slot props"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 35, "symbol": "function navIcon"}]},
+        {"id": "close", "label": "settings.close / Close", "control": "header close button with visually hidden localized text", "behavior": "closes modal", "states": ["normal"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 105, "symbol": "css.close"}]},
+        {"id": "open-document", "label": "settings.openDocument / Open configuration file", "control": "optional settings.action slot contribution", "behavior": "opens settings document when Host document integration exists; failure copy exists", "states": ["present only when documentInjected defined", "error"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 252, "symbol": "SettingsDocumentAction"}]},
+        {"id": "connection-indicator", "label": "connection error/connecting/connected", "control": "pill beside launcher", "behavior": "shows connecting with minimum 800ms visibility and recovered confirmation for 2000ms; reconnect action available", "states": ["connecting", "disconnected", "recovered", "hidden"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 216, "symbol": "connectionIndicator"}, {"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 251, "symbol": "ConnectionIndicator"}]},
+        {"id": "desktop-update-indicator", "label": "desktop.update.*", "control": "update pill/entry beside launcher", "behavior": "opens desktop update flow; hidden while connection indicator wins except installing phase", "states": ["available/checking/downloading/verifying/installing/ready/error"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 260, "symbol": "DesktopUpdateIndicator"}]},
+        {"id": "onboarding", "label": "ordered settings.onboarding steps", "control": "slot-mounted full onboarding surface", "behavior": "empty Hero sessions derive active onboarding; explicit launcher can open a step; appearing step closes Settings panel", "states": ["implicit", "explicit", "completed per empty-Hero episode", "mounted-but-deciding renders null"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 145, "symbol": "onboardingActive"}, {"path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx", "line": 276, "symbol": "settings.onboarding"}]}
+      ],
+      "edgeStates": ["registrations may disappear while open; render falls back to first section", "panel is portalled beside #root so onboarding inert ownership cannot leave it interactive behind mask", "small viewport layout change is CSS-owned but called out in source comments"]
+    },
+    {
+      "id": "settings.section.general",
+      "kind": "settings-section",
+      "hierarchy": "Settings > General",
+      "availability": "Always registered by ui-settings-general as order 0; item rows are ordered slot contributions and several are conditional.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 272, "symbol": "settings.section"},
+        {"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 274, "symbol": "id: 'general'"}
+      ],
+      "controls": [
+        {"id": "permission", "order": -20, "label": "Permission default", "control": "dropdown menu of Host-advertised presets", "behavior": "sets default preset for subsequently created sessions", "states": ["unavailable => null row", "loading/saving busy", "not writable disabled", "error replaces description role=alert", "full-access selection opens RiskConfirmation with acknowledgement checkbox"], "evidence": [{"path": "packages/client/ui-permission-presets/src/client/index.ts", "line": 169, "symbol": "id: 'permission'"}, {"path": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx", "line": 58, "symbol": "state.status === 'unavailable'"}, {"path": "packages/client/ui-permission-presets/src/client/PermissionRow.tsx", "line": 105, "symbol": "RiskConfirmation"}]},
+        {"id": "language", "order": 0, "label": "language.title / Language", "control": "selector pill opening locale menu", "behavior": "persists active registered locale", "states": ["selected", "menu open", "fallback label is raw active id if missing from options"], "evidence": [{"path": "packages/client/locale/src/client/index.ts", "line": 622, "symbol": "id: 'language'"}, {"path": "packages/client/locale/src/client/LanguageRow.tsx", "line": 42, "symbol": "<Menu"}]},
+        {"id": "appearance", "order": 10, "label": "appearance.title / Appearance", "control": "three aria-pressed cubes Light/Dark/System with icons", "behavior": "writes persisted theme preference; selection follows preference not resolved theme", "states": ["light selected", "dark selected", "system selected"], "evidence": [{"path": "packages/client/ui-theme/src/client/index.ts", "line": 630, "symbol": "id: 'appearance'"}, {"path": "packages/client/ui-theme/src/client/AppearanceRow.tsx", "line": 100, "symbol": "CUBES"}]},
+        {"id": "font-size", "order": 11, "label": "font size + More font settings", "control": "text font-size stepper plus disclosure chevron; expanded region contains text/code/terminal font-family inputs and code/terminal steppers", "behavior": "integer px steppers honor role min/max; families commit normalized comma-separated list on blur/Enter; empty restores default", "states": ["collapsed on every mount", "expanded", "min/max disabled arrows", "IME composition Enter ignored"], "evidence": [{"path": "packages/client/ui-theme/src/client/index.ts", "line": 639, "symbol": "id: 'font-size'"}, {"path": "packages/client/ui-theme/src/client/FontSettingsGroup.tsx", "line": 34, "symbol": "FontSettingsGroup"}, {"path": "packages/client/ui-theme/src/client/FontSizeRow.tsx", "line": 52, "symbol": "fontSize >= max"}, {"path": "packages/client/ui-theme/src/client/FontFamilyRow.tsx", "line": 91, "symbol": "isComposing"}]},
+        {"id": "transcript-view", "order": 12, "label": "Work details display, collapse timing, folded replies", "control": "up to three selector rows", "behavior": "persists work detail mode compact/standard/detailed/verbose, collapse timing completion/next-input, folded replies all/final", "states": ["folded-replies selector omitted in verbose mode"], "evidence": [{"path": "packages/client/ui-chat/src/client/apply.ts", "line": 212, "symbol": "id: 'transcript-view'"}, {"path": "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx", "line": 81, "symbol": "mode !== 'verbose'"}]},
+        {"id": "developer-tools", "order": 15, "label": "developerTools.title / Show coding view", "control": "switch", "behavior": "writes shared developer tool visibility and analytics when accepted value changes", "states": ["busy disabled", "failure alert", "on/off"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 87, "symbol": "id: 'developer-tools'"}, {"path": "packages/client/ui-settings-general/src/client/DeveloperToolsRow.tsx", "line": 24, "symbol": "<Switch"}]},
+        {"id": "shortcuts", "order": 16, "label": "Keyboard shortcuts", "control": "row button Edit shortcuts", "behavior": "opens searchable editable shortcut reference modal", "states": ["tooltip includes global shortcut when bound"], "evidence": [{"path": "packages/client/ui-shortcuts/src/client/index.ts", "line": 43, "symbol": "id: 'shortcuts'"}, {"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 55, "symbol": "ShortcutsRow"}]},
+        {"id": "link-opening", "order": 17, "label": "Web link default opening method", "control": "selector sidebar/new-tab", "behavior": "persists default destination for Chat HTTP(S) links", "states": ["row returns null when built-in browser unavailable"], "evidence": [{"path": "packages/client/ui-chat/src/client/apply.ts", "line": 174, "symbol": "id: 'link-opening'"}, {"path": "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx", "line": 33, "symbol": "if (!browserAvailable) return null"}]},
+        {"id": "composer-enter", "order": 20, "label": "Busy-state send behavior", "control": "selector queue/steer", "behavior": "persists plain Enter and send-button behavior while agent runs; Cmd/Ctrl+Enter is inverse behavior", "states": ["queue", "steer", "menu open"], "evidence": [{"path": "packages/client/ui-conversation/src/client/apply.ts", "line": 195, "symbol": "id: 'composer-enter'"}, {"path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx", "line": 31, "symbol": "OPTIONS"}]},
+        {"id": "performance-usage", "order": 30, "label": "Performance and usage", "control": "selector compact/detailed", "behavior": "persists detail level for performance and usage information", "states": ["compact", "detailed"], "evidence": [{"path": "packages/client/ui-chat/src/client/apply.ts", "line": 201, "symbol": "id: 'performance-usage'"}, {"path": "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx", "line": 24, "symbol": "OPTIONS"}]},
+        {"id": "action-cards", "order": 40, "label": "Personalized recommendations", "control": "switch plus info tooltip", "behavior": "writes action-cards enabled only when config namespace is served; refused/failed write preserves accepted value and shows error", "states": ["conditional on configForms service", "not ready/not writable/busy disabled", "failure alert"], "evidence": [{"path": "packages/client/ui-action-cards/src/client/mount.ts", "line": 60, "symbol": "id: 'action-cards'"}, {"path": "packages/client/ui-action-cards/src/client/SettingsRow.tsx", "line": 47, "symbol": "<Switch"}]},
+        {"id": "session-log-upload", "order": 90, "label": "Upload Session Log when using official model API", "control": "switch", "behavior": "writes upload preference; mutation result survives Settings as toast", "states": ["conditional on namespace served", "busy/not ready/not writable disabled", "saved success toast", "failure toast"], "evidence": [{"path": "packages/client/ui-settings-session-log/src/client/index.ts", "line": 37, "symbol": "settings.general.item"}, {"path": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx", "line": 34, "symbol": "<Switch"}]},
+        {"id": "desktop-update-channel", "order": 95, "label": "Update channel", "control": "stable/development selector", "behavior": "writes Electron updater channel configuration", "states": ["desktop protocol bridge only", "undefined/unavailable", "busy spinner", "read/apply error alert", "configuration result toast can persist 10s with View details"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 115, "symbol": "id: 'desktop-update-channel'"}, {"path": "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx", "line": 33, "symbol": "busy"}, {"path": "packages/client/ui-settings-general/src/client/DesktopChannelRow.tsx", "line": 64, "symbol": "DesktopChannelToast"}]},
+        {"id": "current-version", "order": 100, "label": "Current version", "control": "read-only build version row", "behavior": "renders embedded DSH_CLIENT_VERSION", "states": ["omits itself when build metadata is undefined"], "evidence": [{"path": "packages/client/ui-settings-general/src/client/index.ts", "line": 103, "symbol": "id: 'current-version'"}, {"path": "packages/client/ui-settings-general/src/client/CurrentVersionRow.tsx", "line": 9, "symbol": "DSH_CLIENT_VERSION"}]}
+      ],
+      "edgeStates": ["all rows are slot ordered, so deployment/plugin composition can add or remove rows", "several rows depend on Host capabilities rather than static product presence"]
+    },
+    {
+      "id": "settings.nested.shortcut-reference",
+      "kind": "nested-panel",
+      "hierarchy": "Settings > General > Keyboard shortcuts > Edit shortcuts",
+      "availability": "Modal overlay independent of Settings modal; also command shortcuts.open.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 74, "symbol": "ShortcutReference"}
+      ],
+      "controls": [
+        {"id": "search", "label": "Search shortcuts", "control": "search input with clear button", "behavior": "filters grouped catalog by TextSearchIndex relevance", "states": ["empty result role=status", "loading aria-busy"], "evidence": [{"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 174, "symbol": "placeholder={t('search')}"}, {"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 204, "symbol": "matches.length === 0"}]},
+        {"id": "groups", "label": "application/input/menus/approval", "control": "grouped rows of command label plus key badges", "behavior": "core actions use explicit product order before grouped alphabetical/id ordering", "states": ["fixed bindings read-only", "modified commands editable"], "evidence": [{"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 27, "symbol": "coreActionOrder"}, {"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 181, "symbol": "group"}]},
+        {"id": "inline-editor", "label": "record/reset/clear/review/retry-save", "control": "inline physical-key recorder and action buttons", "behavior": "captures physical keydown/up, validates conflicts/platform rules, revision-aware save", "states": ["busy", "stale revision with review", "not ready/unreadable", "unsupported key", "too many keys", "conflict", "native recording failure", "IME/dead-key handling"], "evidence": [{"path": "packages/client/ui-shortcuts/src/client/Editor.tsx", "line": 25, "symbol": "ShortcutEditor"}, {"path": "packages/client/ui-shortcuts/src/client/Editor.tsx", "line": 114, "symbol": "too-many-keys"}, {"path": "packages/client/ui-shortcuts/src/client/Editor.tsx", "line": 167, "symbol": "clear"}]},
+        {"id": "reset-all", "label": "reset-all + modified count", "control": "footer button then confirmation modal", "behavior": "revision-aware reset of all modified shortcuts", "states": ["disabled when none modified/not ready/busy", "saved/stale/write-failed feedback toast"], "evidence": [{"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 207, "symbol": "resetAll"}, {"path": "packages/client/ui-shortcuts/src/client/Reference.tsx", "line": 215, "symbol": "reset-title"}]}
+      ],
+      "edgeStates": ["closing is staged: reset confirmation first, inline editor second, reference third", "unreadable configuration produces toast when opening", "desktop chord recording has platform-specific focus/blur/composition cleanup"]
+    },
+    {
+      "id": "settings.section.account",
+      "kind": "settings-section",
+      "hierarchy": "Settings > Account",
+      "availability": "Navigation section order -10 is registered only while account snapshot status is credential-stored; signed-out users still use More menu sign-in/onboarding rather than a persistent Account nav item.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-settings-account/src/client/index.ts", "line": 322, "symbol": "credential-stored"},
+        {"path": "packages/client/ui-settings-account/src/client/index.ts", "line": 327, "symbol": "id: 'account'"}
+      ],
+      "controls": [
+        {"id": "identity-card", "label": "profile name/contact/status", "control": "avatar, name, status, external account information link", "behavior": "shows signed-in profile and avatar status", "states": ["avatar loading/failed/ready", "profile loading/unavailable", "stream failed", "active sign-in phases"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 156, "symbol": "identity"}, {"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 167, "symbol": "accountInfo"}]},
+        {"id": "active-sign-in-actions", "label": "Open browser / Cancel", "control": "external authorize link and cancel button", "behavior": "continues or cancels active sign-in attempt", "states": ["committing disables cancel", "expired/failed status"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 171, "symbol": "active &&"}]},
+        {"id": "balance", "label": "Topped-up balance", "control": "read-only amounts or Platform link", "behavior": "formats positive wallets by currency; failed/unavailable balance still links to Platform", "states": ["loading", "signed-out copy", "unavailable link", "multi-currency"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 179, "symbol": "balanceCard"}]},
+        {"id": "bonus-balance", "label": "Granted balance", "control": "conditional read-only row", "behavior": "shown while balance unread or positive bonus wallets exist; hidden for ready zero bonus", "states": ["loading", "positive", "zero hidden", "unavailable link"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 190, "symbol": "showBonusRow"}]},
+        {"id": "usage-topup", "label": "More > View usage / Top up", "control": "two external/embedded Platform links", "behavior": "desktop signed-in opens embedded shared native Platform page; otherwise opens new browser tab", "states": ["desktop embedded", "browser external", "state missing aria-disabled"], "evidence": [{"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 205, "symbol": "more"}, {"path": "packages/client/ui-settings-account/src/client/AccountSection.tsx", "line": 210, "symbol": "topUp"}]}
+      ],
+      "edgeStates": ["signed-out/inactive compact panel branch exists in component even though nav registration is credential-gated", "platform page ownership is released when signing out or unmounting", "quota notice can point users to Settings > Account"]
+    },
+    {
+      "id": "settings.section.models",
+      "kind": "settings-section",
+      "hierarchy": "Settings > Models",
+      "availability": "Order 10. Content waits for controller/useSnapshot/operations/schema/t injection; read-only notice appears when ready but not writable.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-settings-models/src/client/index.ts", "line": 143, "symbol": "settings.section"},
+        {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 238, "symbol": "ModelsSection"},
+        {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 419, "symbol": "readOnly"}
+      ],
+      "controls": [
+        {"id": "provider-rows", "label": "configured providers", "control": "cards with display name, custom tag, credential status dot/account signed-in status, Edit and optional Remove", "behavior": "one editor card at a time; account provider has no edit button because model overrides live in cordis.patch.yml", "states": ["provider error alert", "credential configured/missing dot", "custom declared tag", "first-run setup card until dismissed", "read-only"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 428, "symbol": "configured.map"}, {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 460, "symbol": "const open"}, {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 507, "symbol": "deepseek-account"}]},
+        {"id": "add-provider", "label": "Add provider", "control": "full-width add button opening card with Catalog/Custom segmented modes when both offered", "behavior": "catalog selects addable provider then ProviderEditor; custom uses CustomProviderCard; visited panels stay mounted and busy either side locks mode switch", "states": ["catalog exhausted disabled with reason", "custom unavailable disabled", "only one mode shows title instead of segmented control", "writes locked until snapshot ready"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 570, "symbol": "addBlock"}, {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 577, "symbol": "SegmentedControl"}, {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 676, "symbol": "CustomProviderCard"}]},
+        {"id": "provider-editor-credential", "label": "API key", "control": "write-only ApiKeyInput plus help tooltip and optional clear saved credential", "behavior": "stores credential under reference after settings write; blank retains stored key except explicit clear workflow", "states": ["saved masked", "missing fallback", "detected hidden/visible fallback", "key required by protocol", "whitespace-only invalid", "read-only/busy disabled"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 489, "symbol": "ApiKeyInput"}, {"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 513, "symbol": "credentialHint"}]},
+        {"id": "provider-editor-advanced", "label": "Custom settings disclosure", "control": "details/summary fold with display name, base URL, protocol select for declared pi-ai routes, retry policy editor, model list editor", "behavior": "writes minimal path operations against stored settings revision, not a wholesale redraw", "states": ["fold closed hides invalid retry detail but emits error outside", "unknown namespace disables Apply", "settings conflict", "model failure disables Apply", "endpoint interrogation busy"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 519, "symbol": "<details"}, {"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 599, "symbol": "RetryPolicyEditor"}, {"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 619, "symbol": "DeepSeekModelsEditor"}, {"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 628, "symbol": "ModelListEditor"}, {"path": "packages/client/ui-settings-models/src/client/ProviderEditor.tsx", "line": 673, "symbol": "EditorFooter"}]},
+        {"id": "custom-provider-create", "label": "Custom provider", "control": "route id, display name, base URL, wire protocol, API key, model list", "behavior": "revision-checked create then credential write; after profile commit retry writes only credential", "states": ["route invalid/taken", "base URL invalid", "protocol requires key", "no models", "settings conflict", "fields frozen after profile commit"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx", "line": 451, "symbol": "CustomProviderCard"}, {"path": "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx", "line": 493, "symbol": "ready"}, {"path": "packages/client/ui-settings-models/src/client/CustomProviderCard.tsx", "line": 533, "symbol": "writeSettings"}]},
+        {"id": "delete-provider", "label": "Remove", "control": "confirmation modal with cancel and destructive confirm", "behavior": "deletes removable provider; copy differs when credential reference will also be removed", "states": ["deleting disables both buttons", "failure inside modal"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 723, "symbol": "<Modal"}, {"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 739, "symbol": "cancel"}]},
+        {"id": "saved-provider-notice", "label": "savedProvider", "control": "aria-live polite status", "behavior": "announced only after refreshed directory contains post-save identity", "states": ["hidden", "visible"], "evidence": [{"path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx", "line": 420, "symbol": "savedNotice"}]}
+      ],
+      "edgeStates": ["refresh can drop a catalog draft provider while preserving typed key draft as long as namespace remains writable", "a draft editor closing discards the other editor because only one card exists", "deepseek-account row exists only while account lists models", "unknown settings path renders explicit host-inconsistency error"]
+    },
+    {
+      "id": "settings.section.agent-presets",
+      "kind": "settings-section",
+      "hierarchy": "Settings > Agent presets",
+      "availability": "Order 20; built-in coding-tool presets are hidden when developer/coding view preference is off.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-agent-preset/src/client/index.ts", "line": 283, "symbol": "settings.section"},
+        {"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 64, "symbol": "AgentPresetSection"}
+      ],
+      "controls": [
+        {"id": "preset-cards", "label": "built-in and custom groups", "control": "card buttons with name/id/description/tag and aria-pressed default state", "behavior": "clicking non-default healthy card makes it default", "states": ["in use", "saving disabled", "broken badge/reason role=alert", "truncated description tooltip only when measured truncation"], "evidence": [{"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 113, "symbol": "builtInGroup"}, {"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 127, "symbol": "makeDefault"}]},
+        {"id": "mode-help", "label": "Mode explanation / How to use", "control": "ghost buttons on cards with guide content", "behavior": "opens PresetGuideDialog at requested page", "states": ["explanation page", "usage page"], "evidence": [{"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 145, "symbol": "modeExplanation"}, {"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 164, "symbol": "PresetGuideDialog"}]},
+        {"id": "view-composition", "label": "View", "control": "browse icon button then read-only modal pre block", "behavior": "loads declared YAML/composition; Escape/close returns focus to invoking button", "states": ["available even for broken preset", "loading/error content state owned by store"], "evidence": [{"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 153, "symbol": "view(row.id)"}, {"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 165, "symbol": "<Modal"}]},
+        {"id": "creator-draft", "label": "creatorDraft", "control": "plus button in custom group", "behavior": "starts Creator-mode conversation draft and closes Settings", "states": ["absent when conversation flow or cordis preset unavailable", "disabled while saving", "custom group stays visible even empty"], "evidence": [{"path": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx", "line": 88, "symbol": "creatorButton"}]}
+      ],
+      "edgeStates": ["section-level error role=alert", "viewer closes on unmount to avoid leaked modal state", "broken preset cannot become default but can still be inspected"]
+    },
+    {
+      "id": "settings.section.plugins-redirect",
+      "kind": "settings-section",
+      "hierarchy": "Settings > Plugins",
+      "availability": "Order 15 navigation entry has no Settings page body. Selecting it closes Settings and opens Plugins panel Installed list.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-plugin-manager/src/client/index.ts", "line": 176, "symbol": "settings.section"},
+        {"path": "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx", "line": 681, "symbol": "PluginsSettingsLink"}
+      ],
+      "controls": [
+        {"id": "redirect", "label": "settingsEntry / Plugins", "control": "nav item only", "behavior": "mounting is selection: close settings then pluginNavigation.openList", "states": ["renders null"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginsSettingsLink.tsx", "line": 683, "symbol": "close()"}]}
+      ],
+      "edgeStates": ["if Plugins navigation service is absent the registration itself is not produced by this effect path", "this is navigation, not a nested settings form"]
+    },
+    {
+      "id": "settings.plugin-manager-and-more",
+      "kind": "nested-panel",
+      "hierarchy": "Settings > Plugins redirect > Plugins panel > Installed/Discover tabs > package/item detail; Installed > Extensions > More > Experimental plugins",
+      "availability": "Plugins panel is also a left-sidebar panel. Settings entry simply routes here.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1600, "symbol": "PluginManagerPage body"},
+        {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1638, "symbol": "const more = ordered"},
+        {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1658, "symbol": "showsMoreList"}
+      ],
+      "controls": [
+        {"id": "toolbar", "label": "Plugins title/info/refresh/add", "control": "info tooltip, refresh button, Add plugin split primary+menu", "behavior": "refresh reloads package state; add menu offers Install existing plus slot-contributed add actions", "states": ["loading/unavailable/refreshing", "install already running changes button to View task", "update note tone"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 74, "symbol": "AddPluginMenu"}, {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1741, "symbol": "refresh"}]},
+        {"id": "tabs", "label": "Installed plus contributed tabs", "control": "SegmentedTabs", "behavior": "contributed tab disappears => falls back to Installed", "states": ["installed", "contributed", "missing fallback"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1611, "symbol": "tabs.some"}]},
+        {"id": "extensions-more", "label": "More / Experimental plugins", "control": "small More button in Extensions group, then back chevron + Experimental plugins page", "behavior": "shows ranked optional official bundles; enabling one pins it to main list without reordering neighbours", "states": ["More hidden when no eligible bundles", "detail opened from More returns to More", "main-list pinned enabled bundles hidden from experimental-only posture"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1709, "symbol": "moreAction"}, {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1722, "symbol": "moreHead"}, {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 133, "symbol": "pinnedToMainList"}]},
+        {"id": "package-cards", "label": "Basic/Extensions/Installed bundles", "control": "cards with artwork, state summary, enable switch, update badge/highlight", "behavior": "open detail or toggle bundle", "states": ["busy", "highlight 2400ms after install", "row phases pending/loading/active/failed/unloading", "image decode fallback artwork"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 803, "symbol": "HIGHLIGHT_MS"}, {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 854, "symbol": "PHASE_KEYS"}]},
+        {"id": "package-detail", "label": "package detail", "control": "back, enable switch, uninstall/update, bundle detail section, row list with per-row switches/configure", "behavior": "row switches write profile patch when addressable; configuration opens row page or settings-section form", "states": ["read-only row lock reason tooltip", "missing package drops back to cards", "refresh error retry", "activation slot after enable"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 932, "symbol": "RowSwitch"}, {"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1800, "symbol": "PackageDetail"}]},
+        {"id": "install-dialog", "label": "Install plugin", "control": "modal form for package spec/version/registry with guide and folded pnpm output", "behavior": "installs existing package or tracks running install task", "states": ["input validation", "registry choices", "pending/running", "failure kinds", "supply-chain minimumReleaseAge substitution message"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1936, "symbol": "InstallDialog"}]},
+        {"id": "update-dialog", "label": "Update plugin", "control": "version modal with output fold", "behavior": "runs selected update", "states": ["running", "failed", "output collapsed/expanded"], "evidence": [{"path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx", "line": 1927, "symbol": "UpdateDialog"}]}
+      ],
+      "edgeStates": ["package read failure can show retry while stale cards remain", "client module graph sync notice is independent of Host package state", "all toast hold durations depend on message length 3-8s"]
+    },
+    {
+      "id": "settings.plugin-configuration-forms",
+      "kind": "settings-form-framework",
+      "hierarchy": "Plugins > package/item detail > configuration form",
+      "availability": "Plugin-provided. Stable web-app contributors include shell, agent-loop, subagent and web-search. Official/experimental bundle or row configuration also includes account connectors, timeline, Forge worktrees, chain-of-thought translation, voice input and computer-use permissions; future plugin packages use the same slots.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/ui-primitives/src/settings-form/SettingsForm.tsx", "line": 50, "symbol": "SettingsForm"},
+        {"path": "packages/client/ui-plugin-manager/src/client/config-ledger.ts", "line": 52, "symbol": "SLOTS"}
+      ],
+      "controls": [
+        {"id": "form-frame", "label": "plugin settings form", "control": "field area plus single Save footer", "behavior": "edits are staged; leaving page discards them; Save is sole write", "states": ["namespace unavailable replaces controls", "read-only notice", "invalid/dirty/saving save disabled", "save failure line"], "evidence": [{"path": "packages/client/ui-primitives/src/settings-form/SettingsForm.tsx", "line": 55, "symbol": "!state.available"}, {"path": "packages/client/ui-primitives/src/settings-form/SettingsForm.tsx", "line": 62, "symbol": "state.failed"}]},
+        {"id": "value-field", "label": "generic value field", "control": "text input with label, optional numeric keypad hint, help disclosure, overridden tag and reset", "behavior": "reset stages clearing back to composition layer; input never silently rewrites invalid text", "states": ["invalid swaps hint for invalid label and aria-invalid", "overridden", "disabled"], "evidence": [{"path": "packages/client/ui-primitives/src/settings-form/fields.tsx", "line": 49, "symbol": "SettingsValueField"}]},
+        {"id": "secret-field", "label": "generic credential field", "control": "password input with configured/unconfigured tag", "behavior": "write-only; blank draft writes nothing and keeps stored key", "states": ["configured", "unconfigured", "disabled"], "evidence": [{"path": "packages/client/ui-primitives/src/settings-form/fields.tsx", "line": 125, "symbol": "SettingsSecretField"}]},
+        {"id": "shell", "label": "Shell executor", "control": "numeric timeoutMs and maxOutputBytes fields", "behavior": "staged plugin config", "states": ["read-only/writable"], "evidence": [{"path": "packages/client/ui-settings-shell/src/client/ShellCard.tsx", "line": 27, "symbol": "SettingsForm"}]},
+        {"id": "agent-loop", "label": "Agent loop", "control": "numeric maxParallelToolCalls field", "behavior": "staged plugin config", "states": ["read-only/writable"], "evidence": [{"path": "packages/client/ui-settings-agent-loop/src/client/AgentLoopCard.tsx", "line": 82, "symbol": "SettingsForm"}]},
+        {"id": "subagent", "label": "Subagent", "control": "depth/capacity numeric fields with help; model-selection switch and grouped provider/model checkboxes", "behavior": "depth/capacity validate whole-number bounds; model selection controls whether users may choose subagent models", "states": ["catalog loading/error/retry/partial/empty", "selected unavailable models grouped separately", "at least one required invalid", "conflict notice", "read-only/saving disabled"], "evidence": [{"path": "packages/client/ui-settings-subagent/src/client/SubagentLimitsFields.tsx", "line": 19, "symbol": "SubagentLimitsFields"}, {"path": "packages/client/ui-settings-subagent/src/client/SubagentModelSelectionFields.tsx", "line": 22, "symbol": "SubagentModelSelectionFields"}]},
+        {"id": "web-search", "label": "Web search and fetch", "control": "independent Search and Fetch provider dropdowns; DeepSeek result count and billing selectors; legacy secret/baseURL/maxUses fields", "behavior": "provider descriptions/hints follow selection; billing menu locks when advanced endpoint fields override it", "states": ["provider list failure retry", "missing provider label", "automatic search hint", "plugin provider hint", "selectionBlocked", "credential writability independent of settings writability"], "evidence": [{"path": "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx", "line": 395, "symbol": "WebSearchCard"}, {"path": "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx", "line": 420, "symbol": "search.kind === 'deepseek'"}, {"path": "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx", "line": 432, "symbol": "search.kind === 'legacy'"}, {"path": "packages/client/ui-settings-web-search/src/client/WebSearchCard.tsx", "line": 542, "symbol": "BillingField"}]},
+        {"id": "connector-account", "label": "Connector account section", "control": "Host-driven account title, state dot/status, action buttons, notes and optional confirmation modal", "behavior": "button commands start or cancel connector-account operations; buttons disabled while busy or disconnected; detail badges and activation prompts use separate plugin-manager slots", "states": ["Host account absent => null", "phase tone", "busy/disconnected disabled", "failure role=alert with joined details", "confirmation open"], "evidence": [{"path": "packages/client/ui-connector-account/src/client/components.tsx", "line": 107, "symbol": "ConnectorAccountSectionEntry"}, {"path": "packages/client/ui-connector-account/src/client/index.ts", "line": 31, "symbol": "plugins.bundle.config"}]},
+        {"id": "timeline", "label": "Timeline settings", "control": "language/progress-decimal selectors; segmented-progress/replace-todo/auto-open/reports switches; reminder numeric input; report hierarchy editor; global/level/task prompt textareas with reset and character counts", "behavior": "staged edits show unsaved/up-to-date/save-failed status; discard drops draft; hierarchy rows edit period/unit, delete levels, add up to five levels bounded by history", "states": ["loading/unavailable", "read-only", "saving", "invalid reminder/period/prompt", "level remove disabled at one row", "add disabled at five/history/invalid/read-only"], "evidence": [{"path": "packages/experimental/timeline/src/client/Settings.tsx", "line": 91, "symbol": "export function Settings"}, {"path": "packages/experimental/timeline/src/client/index.ts", "line": 119, "symbol": "plugins.bundle.config"}]},
+        {"id": "forge-worktree", "label": "Forge worktree retention", "control": "single switch Retain worktree on archive inside shared SettingsForm", "behavior": "staged true/false string edit for worktree row configuration", "states": ["summary view text only", "not writable/saving disabled", "unavailable/read-only/save-failed framework states"], "evidence": [{"path": "packages/experimental/client-ui-forge/src/client/WorktreeSettings.tsx", "line": 26, "symbol": "export function WorktreeSettings"}, {"path": "packages/experimental/client-ui-forge/src/client/mount.ts", "line": 533, "symbol": "plugins.row.config"}]},
+        {"id": "translation", "label": "Chain-of-thought translation", "control": "privacy/payment notices, provider select with override reset, target-language value field", "behavior": "refreshes provider eligibility on mount; missing provider remains as disabled option and emits availability notice", "states": ["paid versus anonymous notice", "missing provider", "invalid provider/language", "overridden fields", "not writable/saving disabled"], "evidence": [{"path": "packages/experimental/client-ui-cot-translation/src/client/TranslationSettings.tsx", "line": 35, "symbol": "export function TranslationSettings"}, {"path": "packages/experimental/client-ui-cot-translation/src/client/mount.ts", "line": 105, "symbol": "plugins.bundle.config"}]},
+        {"id": "voice-input", "label": "Voice input preparation", "control": "microphone picker with live level meter, provider and language selects, per-provider preparation cards with prepare/cancel/source controls", "behavior": "configure writes speech provider/language immediately; preparation cards track Host-owned download/setup steps", "states": ["loading catalog", "disconnected selectors disabled", "saving", "configuration failure role=alert", "device unavailable/missing", "preparation unprepared/running/failed/cancelled/ready"], "evidence": [{"path": "packages/experimental/client-ui-voice-input/src/client/PreparationCard.tsx", "line": 132, "symbol": "export function VoicePreparation"}, {"path": "packages/experimental/client-ui-voice-input/src/client/MicrophonePicker.tsx", "line": 33, "symbol": "export function MicrophonePicker"}, {"path": "packages/experimental/client-ui-voice-input/src/client/mount.ts", "line": 57, "symbol": "plugins.bundle.config"}]},
+        {"id": "computer-use", "label": "Computer-use permissions", "control": "platform permission guidance, default-preset and persistent-PTC controls, permission request/open-system-settings buttons, allowed/blocked application lists with revoke/retry", "behavior": "refresh runs on mount and window focus; activation modal prompts only while system permissions need attention", "states": ["Darwin accessibility/screen-recording granted/denied/unknown", "Windows locked/capture availability", "query/application/icon errors with retry", "transitioning/busy aria-busy", "empty applications", "persistent approval availability"], "evidence": [{"path": "packages/experimental/cua/src/client/PermissionPanel.tsx", "line": 171, "symbol": "export function PermissionPanel"}, {"path": "packages/experimental/cua/src/client/mount.ts", "line": 70, "symbol": "plugins.bundle.config"}]}
+      ],
+      "edgeStates": ["plugin-provided sections may appear even when package row/bundle has no direct config; plugin manager mirrors settings.section registrations by module ownership", "unsupported dynamic plugins cannot be enumerated statically"]
+    },
+    {
+      "id": "settings.section.remote-connection",
+      "kind": "settings-section",
+      "hierarchy": "Settings > Remote connection",
+      "availability": "Order 25, browser only: apply returns before registration when globalThis.dshDesktop exists. Extensions slot can append independently registered options.",
+      "evidenceType": "verified",
+      "evidence": [
+        {"path": "packages/client/remote-connection/src/client/index.ts", "line": 37, "symbol": "dshDesktop"},
+        {"path": "packages/client/remote-connection/src/client/index.ts", "line": 75, "symbol": "id: 'remote-connection'"},
+        {"path": "packages/client/remote-connection/src/client/RemoteConnectionSettings.tsx", "line": 966, "symbol": "RemoteConnectionSettings"}
+      ],
+      "controls": [
+        {"id": "deployment-notice", "label": "availability warning or address description", "control": "intro text or caution with numbered remediation steps", "behavior": "explains unavailable remote deployment prerequisite", "states": ["available", "unavailable variants", "initial loading spinner"], "evidence": [{"path": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx", "line": 35, "symbol": "ConnectionNotice"}]},
+        {"id": "access-address", "label": "Access address", "control": "code preview plus Copy link button", "behavior": "copies credential-bearing login URL when allowed, otherwise deployment URL; copy outcome toast outside Settings", "states": ["copying disabled", "credential warning after copied", "http warning", "load error + retry"], "evidence": [{"path": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx", "line": 98, "symbol": "AccessAddressCard"}]},
+        {"id": "qr-login", "label": "QR login", "control": "Generate/Regenerate, Cancel, QR SVG, countdown timer", "behavior": "creates/cancels login ticket and polls state", "states": ["creating/cancelling busy overlay", "expired caution", "used/replaced notices", "load/status failure retry", "credential warning", "http warning"], "evidence": [{"path": "packages/client/remote-connection/src/client/RemoteConnectionSection.tsx", "line": 51, "symbol": "QrLoginCard"}]},
+        {"id": "pairing-requests", "label": "Pairing approvals", "control": "request cards with split pairing code, source IP, Approve and Deny", "behavior": "decides browser pairing request; outcome toast survives leaving Settings", "states": ["feature only when remoteConnection/pairingRequests access exists", "loading spinner", "read failed + retry", "busy disables decisions", "source IP unknown", "permission caution when requests exist"], "evidence": [{"path": "packages/client/remote-connection/src/client/PairingRequests.tsx", "line": 31, "symbol": "PairingRequests"}, {"path": "packages/client/remote-connection/src/client/PairingRequests.tsx", "line": 65, "symbol": "decide(request.id"}]}
+      ],
+      "edgeStates": ["leaving section resets copied-link warning through onLeave", "section content renders pairing even during initial deployment load", "QR details can be retained after ticket disappears when retainDetails is true"]
+    }
+  ],
+  "extensionPoints": [
+    {"name": "sidebar.panellist.actions", "owner": "ui-sidebar", "meaning": "rows in left-sidebar More menu"},
+    {"name": "conversation.session.header.views.actions", "owner": "ui-conversation", "meaning": "rows in view-overflow More menu"},
+    {"name": "sidebar.right.tab.guide.actions", "owner": "ui-sidebar-right", "meaning": "rows in right-guide More menu"},
+    {"name": "sessionHeader context-menu target", "owner": "ui-context-menu", "meaning": "ordered asynchronous session header More actions"},
+    {"name": "settings.section", "owner": "ui-settings-general factory", "meaning": "settings navigation/page contributions; unknown plugin sections are possible"},
+    {"name": "settings.general.item", "owner": "General section", "meaning": "ordered rows inside General"},
+    {"name": "settings.models.provider-card/footer", "owner": "Models section", "meaning": "provider-specific keyed cards and footer extensions"},
+    {"name": "settings.remoteConnection.content/extensions", "owner": "Remote connection section", "meaning": "main content and appended options"},
+    {"name": "plugins.item/bundle.config/row.config/tab/detail.*", "owner": "ui-plugin-manager", "meaning": "plugin-provided configuration pages, tabs, badges, actions and detail sections"}
+  ],
+  "verifiedNonFacts": [
+    "No production settings.section registration with id archived-sessions was found; the id only has a nav icon fallback and test fixture usage.",
+    "Settings section order is registration metadata, not hardcoded in SettingsRoot; plugin composition can alter the complete navigation set.",
+    "Provider-scoped reasoning effort is intentionally absent in Models editors because effort is per-model."
+  ],
+  "inferences": [
+    {
+      "statement": "For GPUI parity, every control state listed here should be treated as required when the corresponding Host capability is present; conditional rows should be absent only under the same capability predicate, not merely because they are unimplemented.",
+      "basis": "The TypeScript implementation consistently gates by capability/access/config service rather than by static layout.",
+      "confidence": "high"
+    },
+    {
+      "statement": "The archived-sessions icon fallback suggests a historical or anticipated section id, but current source provides no shipped section to clone.",
+      "basis": "Only SettingsRoot fallback and a shell test fixture mention the id.",
+      "confidence": "medium"
+    }
+  ]
+}

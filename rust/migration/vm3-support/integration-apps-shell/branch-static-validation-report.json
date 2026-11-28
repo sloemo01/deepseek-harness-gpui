@@ -1,0 +1,3590 @@
+{
+  "app_surfaces": [
+    {
+      "dependencies": [
+        "dsh-boot-app-boot",
+        "dsh-boot-cmdline",
+        "dsh-cordis",
+        "dsh-prelude",
+        "tempfile"
+      ],
+      "member": "apps/cli",
+      "package_name": "dsh-app-cli",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-host",
+        "dsh-prelude",
+        "dsh-ui-prelude",
+        "url"
+      ],
+      "member": "apps/desktop",
+      "package_name": "dsh-app-desktop",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-host",
+        "dsh-prelude"
+      ],
+      "member": "apps/desktop-host",
+      "package_name": "dsh-app-desktop-host",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-prelude"
+      ],
+      "member": "apps/desktop-publisher",
+      "package_name": "dsh-app-desktop-publisher",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "anyhow",
+        "dsh-host",
+        "dsh-prelude",
+        "tokio",
+        "tracing",
+        "tracing-subscriber",
+        "uuid"
+      ],
+      "member": "apps/dsh",
+      "package_name": "dsh",
+      "targets": [
+        "src/main.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-host",
+        "dsh-ui-prelude",
+        "gpui",
+        "tokio"
+      ],
+      "member": "apps/dsh-gpui",
+      "package_name": "dsh-gpui",
+      "targets": [
+        "src/main.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-prelude"
+      ],
+      "member": "apps/plugin-market-generator",
+      "package_name": "dsh-app-plugin-market-generator",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-prelude",
+        "dsh-ui-prelude"
+      ],
+      "member": "apps/web",
+      "package_name": "dsh-app-web",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-prelude",
+        "serde",
+        "thiserror"
+      ],
+      "member": "python/sdk",
+      "package_name": "dsh-python-sdk",
+      "targets": [
+        "src/lib.rs"
+      ]
+    },
+    {
+      "dependencies": [
+        "dsh-prelude"
+      ],
+      "member": "python/sdk-runtime",
+      "package_name": "dsh-python-sdk-runtime",
+      "targets": [
+        "src/lib.rs"
+      ]
+    }
+  ],
+  "cargo_focus_edges": [
+    {
+      "consumer": "apps/cli",
+      "dependency": "dsh-boot-app-boot",
+      "focus_edge": true,
+      "provider": "crates/boot/app-boot"
+    },
+    {
+      "consumer": "apps/cli",
+      "dependency": "dsh-boot-cmdline",
+      "focus_edge": true,
+      "provider": "crates/boot/cmdline"
+    },
+    {
+      "consumer": "crates/boot/hmr",
+      "dependency": "dsh-boot-cmdline",
+      "focus_edge": true,
+      "provider": "crates/boot/cmdline"
+    },
+    {
+      "consumer": "crates/bundle/web-app",
+      "dependency": "dsh-boot-cmdline",
+      "focus_edge": true,
+      "provider": "crates/boot/cmdline"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-acp-app",
+      "focus_edge": true,
+      "provider": "crates/bundle/acp-app"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-base",
+      "focus_edge": true,
+      "provider": "crates/bundle/base"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-headless",
+      "focus_edge": true,
+      "provider": "crates/bundle/headless"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-sdk-app",
+      "focus_edge": true,
+      "provider": "crates/bundle/sdk-app"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-sdk-minimal",
+      "focus_edge": true,
+      "provider": "crates/bundle/sdk-minimal"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-bundle-web-app",
+      "focus_edge": true,
+      "provider": "crates/bundle/web-app"
+    },
+    {
+      "consumer": "apps/cli",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/boot/cmdline",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/boot/config-editor",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/boot/hmr",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/bundle/web-app",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/extensions/creation-recommendations",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/extensions/plugin-recommendations",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/preset/agent-preset",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/preset/agent-preset-registry",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/preset/persona",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/vendor/include",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/vendor/loader",
+      "dependency": "dsh-cordis",
+      "focus_edge": false,
+      "provider": "crates/cordis"
+    },
+    {
+      "consumer": "crates/extensions/creation-recommendations",
+      "dependency": "dsh-extensions-plugin-recommendations",
+      "focus_edge": true,
+      "provider": "crates/extensions/plugin-recommendations"
+    },
+    {
+      "consumer": "apps/desktop",
+      "dependency": "dsh-host",
+      "focus_edge": false,
+      "provider": "crates/host"
+    },
+    {
+      "consumer": "apps/desktop-host",
+      "dependency": "dsh-host",
+      "focus_edge": false,
+      "provider": "crates/host"
+    },
+    {
+      "consumer": "apps/dsh",
+      "dependency": "dsh-host",
+      "focus_edge": false,
+      "provider": "crates/host"
+    },
+    {
+      "consumer": "apps/dsh-gpui",
+      "dependency": "dsh-host",
+      "focus_edge": false,
+      "provider": "crates/host"
+    },
+    {
+      "consumer": "apps/cli",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/desktop",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/desktop-host",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/desktop-publisher",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/dsh",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/plugin-market-generator",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "apps/web",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/cmdline",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/config-editor",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/hmr",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/plugin-manager",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/plugin-market",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/acp-app",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/base",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/headless",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/sdk-app",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/sdk-minimal",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/bundle/web-app",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/cordis-client-runner",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/cordis-host-runner",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/creation-recommendations",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/plugin-recommendations",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/tool-cordis",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/extensions/ui-cordis",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/preset/agent-preset",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/preset/agent-preset-registry",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/preset/persona",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/cordis",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/cosmokit",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/group",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/hmr",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/include",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/loader",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/logger-console",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/schemastery",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/vendor/timer",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "python/sdk",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "python/sdk-runtime",
+      "dependency": "dsh-prelude",
+      "focus_edge": false,
+      "provider": "crates/prelude"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-preset-agent-preset",
+      "focus_edge": true,
+      "provider": "crates/preset/agent-preset"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-preset-agent-preset-registry",
+      "focus_edge": true,
+      "provider": "crates/preset/agent-preset-registry"
+    },
+    {
+      "consumer": "crates/preset/agent-preset",
+      "dependency": "dsh-preset-agent-preset-registry",
+      "focus_edge": true,
+      "provider": "crates/preset/agent-preset-registry"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-preset-persona",
+      "focus_edge": true,
+      "provider": "crates/preset/persona"
+    },
+    {
+      "consumer": "apps/desktop",
+      "dependency": "dsh-ui-prelude",
+      "focus_edge": false,
+      "provider": "crates/ui-prelude"
+    },
+    {
+      "consumer": "apps/dsh-gpui",
+      "dependency": "dsh-ui-prelude",
+      "focus_edge": false,
+      "provider": "crates/ui-prelude"
+    },
+    {
+      "consumer": "apps/web",
+      "dependency": "dsh-ui-prelude",
+      "focus_edge": false,
+      "provider": "crates/ui-prelude"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-vendor-include",
+      "focus_edge": true,
+      "provider": "crates/vendor/include"
+    },
+    {
+      "consumer": "crates/boot/config-editor",
+      "dependency": "dsh-vendor-include",
+      "focus_edge": true,
+      "provider": "crates/vendor/include"
+    },
+    {
+      "consumer": "crates/boot/app-boot",
+      "dependency": "dsh-vendor-loader",
+      "focus_edge": true,
+      "provider": "crates/vendor/loader"
+    },
+    {
+      "consumer": "crates/bundle/web-app",
+      "dependency": "dsh-vendor-loader",
+      "focus_edge": true,
+      "provider": "crates/vendor/loader"
+    },
+    {
+      "consumer": "crates/preset/agent-preset",
+      "dependency": "dsh-vendor-loader",
+      "focus_edge": true,
+      "provider": "crates/vendor/loader"
+    },
+    {
+      "consumer": "crates/preset/persona",
+      "dependency": "dsh-vendor-loader",
+      "focus_edge": true,
+      "provider": "crates/vendor/loader"
+    }
+  ],
+  "cargo_provider_first_order": [
+    "apps/desktop",
+    "apps/desktop-host",
+    "apps/desktop-publisher",
+    "apps/dsh",
+    "apps/dsh-gpui",
+    "apps/plugin-market-generator",
+    "apps/web",
+    "crates/boot/cmdline",
+    "crates/boot/plugin-manager",
+    "crates/boot/plugin-market",
+    "crates/bundle/acp-app",
+    "crates/bundle/base",
+    "crates/bundle/headless",
+    "crates/bundle/sdk-app",
+    "crates/bundle/sdk-minimal",
+    "crates/extensions/cordis-client-runner",
+    "crates/extensions/cordis-host-runner",
+    "crates/extensions/plugin-recommendations",
+    "crates/extensions/tool-cordis",
+    "crates/extensions/ui-cordis",
+    "crates/preset/agent-preset-registry",
+    "crates/vendor/cordis",
+    "crates/vendor/cosmokit",
+    "crates/vendor/group",
+    "crates/vendor/hmr",
+    "crates/vendor/include",
+    "crates/vendor/loader",
+    "crates/vendor/logger-console",
+    "crates/vendor/schemastery",
+    "crates/vendor/timer",
+    "python/sdk",
+    "python/sdk-runtime",
+    "crates/boot/hmr",
+    "crates/extensions/creation-recommendations",
+    "crates/boot/config-editor",
+    "crates/bundle/web-app",
+    "crates/preset/agent-preset",
+    "crates/preset/persona",
+    "crates/boot/app-boot",
+    "apps/cli"
+  ],
+  "cargo_unordered_or_cyclic": [],
+  "commit": "90d254a557b00b3730e5567374975e2349ba5d28",
+  "member_count": 422,
+  "parsed_member_count": 422,
+  "problems": [],
+  "ref": "origin/devin/lane-plugin-apps-shell",
+  "repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "summary": {
+    "placeholder_unit_members": 385,
+    "problem_count": 0,
+    "warning_count": 385,
+    "workspace_packages_missing_from_lock": 0
+  },
+  "warnings": [
+    {
+      "kind": "placeholder_units",
+      "member": "apps/desktop",
+      "units": [
+        "u012b",
+        "u012c",
+        "u012d",
+        "u013a",
+        "u013b",
+        "u013c",
+        "u013d",
+        "u014a",
+        "u014b",
+        "u014c",
+        "u015a",
+        "u015b",
+        "u015c",
+        "u015d",
+        "u016a",
+        "u016b",
+        "u016c",
+        "u018a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "apps/desktop-publisher",
+      "units": [
+        "u017a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "apps/plugin-market-generator",
+      "units": [
+        "u019b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "apps/web",
+      "units": [
+        "u017b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/account/deepseek-account",
+      "units": [
+        "u010a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/acp/acp",
+      "units": [
+        "u006a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/job-controller",
+      "units": [
+        "u008a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/remote-access",
+      "units": [
+        "u009a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/remotes",
+      "units": [
+        "u010b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/session-controller",
+      "units": [
+        "u010b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/settings-controller",
+      "units": [
+        "u006b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/terminal-controller",
+      "units": [
+        "u004b",
+        "u004c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/workspace-controller",
+      "units": [
+        "u005a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/api/workspace-files",
+      "units": [
+        "u008b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/attachment/attachment",
+      "units": [
+        "u009a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/attachment/attachment-local",
+      "units": [
+        "u009b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/boot/app-boot",
+      "units": [
+        "u093b",
+        "u093c",
+        "u093d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/boot/plugin-manager",
+      "units": [
+        "u094a",
+        "u094b",
+        "u094c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/boot/plugin-market",
+      "units": [
+        "u099b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/browser-use/browser-use",
+      "units": [
+        "u108a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/config",
+      "units": [
+        "u144a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/connection",
+      "units": [
+        "u139a",
+        "u139b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/file-upload",
+      "units": [
+        "u167a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/hmr",
+      "units": [
+        "u137a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/locale",
+      "units": [
+        "u145a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/modules",
+      "units": [
+        "u137a",
+        "u137b",
+        "u137c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/product-analytics",
+      "units": [
+        "u143a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/remote-connection",
+      "units": [
+        "u134a",
+        "u134b",
+        "u134c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/resources",
+      "units": [
+        "u136a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/script-realm",
+      "units": [
+        "u135a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/script-realm-iframe",
+      "units": [
+        "u143a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/shortcuts",
+      "units": [
+        "u144a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/store",
+      "units": [
+        "u139b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-account-notifications",
+      "units": [
+        "u140a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-action-cards",
+      "units": [
+        "u142a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-agent-team",
+      "units": [
+        "u157a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-approval",
+      "units": [
+        "u124a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-attachment",
+      "units": [
+        "u146a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-brand-official",
+      "units": [
+        "u144a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-chat",
+      "units": [
+        "u115a",
+        "u115b",
+        "u115c",
+        "u116a",
+        "u116b",
+        "u116c",
+        "u116d",
+        "u120a",
+        "u120b",
+        "u120c",
+        "u120d",
+        "u122a",
+        "u122b",
+        "u122c",
+        "u126a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-commands",
+      "units": [
+        "u144b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-connector-account",
+      "units": [
+        "u139c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-context-menu",
+      "units": [
+        "u138a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-conversation",
+      "units": [
+        "u117a",
+        "u117b",
+        "u117c",
+        "u118a",
+        "u118b",
+        "u119a",
+        "u119b",
+        "u119c",
+        "u121a",
+        "u121b",
+        "u121c",
+        "u125a",
+        "u125b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-creation-recommendations",
+      "units": [
+        "u141a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-deliverables",
+      "units": [
+        "u167a",
+        "u167b",
+        "u167c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-directory-picker-browse",
+      "units": [
+        "u145b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-directory-picker-native",
+      "units": [
+        "u134c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-dockkit",
+      "units": [
+        "u128a",
+        "u128b",
+        "u128c",
+        "u128d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-entry-customization",
+      "units": [
+        "u139c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-file-actions",
+      "units": [
+        "u166a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-goal",
+      "units": [
+        "u141a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-input-trigger",
+      "units": [
+        "u141b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-jobs",
+      "units": [
+        "u158a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-layout",
+      "units": [
+        "u147a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-message-feedback",
+      "units": [
+        "u125c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-model-selection",
+      "units": [
+        "u142b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-open-in-app",
+      "units": [
+        "u169a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-permission-presets",
+      "units": [
+        "u147b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-plan",
+      "units": [
+        "u146b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-plugin-manager",
+      "units": [
+        "u151a",
+        "u151b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-plugin-market",
+      "units": [
+        "u157a",
+        "u157b",
+        "u157c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-primitives",
+      "units": [
+        "u129a",
+        "u129b",
+        "u129c",
+        "u130a",
+        "u130b",
+        "u130c",
+        "u131a",
+        "u131b",
+        "u131c",
+        "u133a",
+        "u133b",
+        "u133c",
+        "u146c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-reference",
+      "units": [
+        "u147c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-renderer",
+      "units": [
+        "u124a",
+        "u124b",
+        "u124c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-schedule",
+      "units": [
+        "u148a",
+        "u148b",
+        "u148c",
+        "u148d",
+        "u149a",
+        "u149b",
+        "u149c",
+        "u160b",
+        "u160c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-secret-mask",
+      "units": [
+        "u140a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-session",
+      "units": [
+        "u123a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-session-panel",
+      "units": [
+        "u126b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-session-status",
+      "units": [
+        "u145c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-account",
+      "units": [
+        "u152a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-general",
+      "units": [
+        "u158a",
+        "u158b",
+        "u158c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-models",
+      "units": [
+        "u150a",
+        "u150b",
+        "u150c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-shell",
+      "units": [
+        "u159b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-subagent",
+      "units": [
+        "u159b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-settings-web-search",
+      "units": [
+        "u160c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-shortcuts",
+      "units": [
+        "u142c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar",
+      "units": [
+        "u168b",
+        "u168c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar-browser",
+      "units": [
+        "u169b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar-documentpreview",
+      "units": [
+        "u164a",
+        "u164b",
+        "u164c",
+        "u166a",
+        "u166b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar-files",
+      "units": [
+        "u162a",
+        "u162b",
+        "u162c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar-right",
+      "units": [
+        "u161a",
+        "u161b",
+        "u161c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-sidebar-terminal",
+      "units": [
+        "u168c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-slots",
+      "units": [
+        "u143b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-subagent",
+      "units": [
+        "u156a",
+        "u156b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-theme",
+      "units": [
+        "u138a",
+        "u138b",
+        "u138c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-tool",
+      "units": [
+        "u127a",
+        "u127b",
+        "u127c",
+        "u127d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-trajectory",
+      "units": [
+        "u132a",
+        "u132b",
+        "u132c",
+        "u135b",
+        "u135c",
+        "u136b",
+        "u140b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-user-questions",
+      "units": [
+        "u123a",
+        "u123b",
+        "u123c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-workflow-run",
+      "units": [
+        "u156c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/ui-workspace",
+      "units": [
+        "u163a",
+        "u163b",
+        "u163c",
+        "u165a",
+        "u165b",
+        "u165c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/client/web",
+      "units": [
+        "u143c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/compaction/command-compact",
+      "units": [
+        "u037a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/compaction/compaction",
+      "units": [
+        "u027a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/compaction/compaction-basic",
+      "units": [
+        "u032a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/compaction/compaction-image-offload",
+      "units": [
+        "u034a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/compaction/compaction-tool-result-pruner",
+      "units": [
+        "u025a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/computer-use/computer-use",
+      "units": [
+        "u114a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/cli-account",
+      "units": [
+        "u028a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/dingtalk",
+      "units": [
+        "u036a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/feishu",
+      "units": [
+        "u026a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/linear",
+      "units": [
+        "u038a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/notion",
+      "units": [
+        "u037a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/tencent-docs",
+      "units": [
+        "u039a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/tencent-meeting",
+      "units": [
+        "u036a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/upstream-skills",
+      "units": [
+        "u042a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/connector/wecom",
+      "units": [
+        "u033a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/agent-instructions",
+      "units": [
+        "u028b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/file-reference",
+      "units": [
+        "u039a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/file-reference-local",
+      "units": [
+        "u030a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/harness-dev-context",
+      "units": [
+        "u033a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/session-reference",
+      "units": [
+        "u035a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/time-context",
+      "units": [
+        "u031a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/context/tmux-context",
+      "units": [
+        "u024a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/agent",
+      "units": [
+        "u031b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/agent-default-model",
+      "units": [
+        "u041a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/agent-loop",
+      "units": [
+        "u029a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/agent-tool-presentation",
+      "units": [
+        "u027a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/scope",
+      "units": [
+        "u041a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/session",
+      "units": [
+        "u023a",
+        "u023b",
+        "u023c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/system-prompt",
+      "units": [
+        "u042a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/tool-executor-native",
+      "units": [
+        "u024a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/tool-executor-ptc",
+      "units": [
+        "u035b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/core/tools",
+      "units": [
+        "u022a",
+        "u022b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/credentials/authorization",
+      "units": [
+        "u005b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/credentials/credentials",
+      "units": [
+        "u007a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/credentials/credentials-local",
+      "units": [
+        "u005b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/deliverables/deliverable-file-references",
+      "units": [
+        "u026a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/deliverables/tool-present",
+      "units": [
+        "u022b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/deliverables/workspace-changes",
+      "units": [
+        "u040a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/document/office-kit",
+      "units": [
+        "u037a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/document/tool-office",
+      "units": [
+        "u039a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/api-speech-to-text",
+      "units": [
+        "u071a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/auto-review",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/badge-skill-bundle",
+      "units": [
+        "u070a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/browser-use-chrome-devtools-mcp",
+      "units": [
+        "u070a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/browser-use-playwright-mcp",
+      "units": [
+        "u066a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/browser-use-runtime",
+      "units": [
+        "u071a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/browser-use-stagehand-native",
+      "units": [
+        "u080a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/claude-code-mods",
+      "units": [
+        "u063a",
+        "u063b",
+        "u063c",
+        "u063d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/client-ui-claude-code-mods",
+      "units": [
+        "u074a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/client-ui-cot-translation",
+      "units": [
+        "u074a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/client-ui-forge",
+      "units": [
+        "u044",
+        "u048a",
+        "u048b",
+        "u048c",
+        "u050a",
+        "u050b",
+        "u050c",
+        "u051a",
+        "u051b",
+        "u051c",
+        "u054a",
+        "u054b",
+        "u054c",
+        "u056a",
+        "u056b",
+        "u056c",
+        "u067a",
+        "u067b",
+        "u067c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/client-ui-stats",
+      "units": [
+        "u055a",
+        "u055b",
+        "u055c",
+        "u072a",
+        "u072b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/client-ui-voice-input",
+      "units": [
+        "u077a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/computer-use-cua-driver-mcp",
+      "units": [
+        "u073a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/computer-use-cua-driver-native",
+      "units": [
+        "u074a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cot-translation-bundle",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cua",
+      "units": [
+        "u045a",
+        "u045b",
+        "u045c",
+        "u045d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cua-bundle",
+      "units": [
+        "u080a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cua-macos",
+      "units": [
+        "u080a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cua-mcp",
+      "units": [
+        "u077b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/cua-windows",
+      "units": [
+        "u079a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/deepseek-chat-import",
+      "units": [
+        "u071a",
+        "u071b",
+        "u071c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/forge",
+      "units": [
+        "u075a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/forge-bundle",
+      "units": [
+        "u083a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/forge-github",
+      "units": [
+        "u069a",
+        "u069b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/forge-gitlab",
+      "units": [
+        "u073a",
+        "u073b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/forge-session",
+      "units": [
+        "u082a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/hook-protocol",
+      "units": [
+        "u082b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/hooks-claude-code",
+      "units": [
+        "u073b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/hooks-codex",
+      "units": [
+        "u082b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/inspector",
+      "units": [
+        "u046a",
+        "u046b",
+        "u046c",
+        "u047a",
+        "u047b",
+        "u047c",
+        "u062a",
+        "u062b",
+        "u062c",
+        "u066a",
+        "u066b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/inspector-profile",
+      "units": [
+        "u083a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/liveshare",
+      "units": [
+        "u049a",
+        "u049b",
+        "u049c",
+        "u049d",
+        "u058a",
+        "u058b",
+        "u058c",
+        "u058d",
+        "u059a",
+        "u059b",
+        "u059c",
+        "u061a",
+        "u061b",
+        "u061c",
+        "u065a",
+        "u065b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/liveshare-protocol",
+      "units": [
+        "u083a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/plugin-market-bundle",
+      "units": [
+        "u070a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/ralph-bundle",
+      "units": [
+        "u070a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/session-inspector",
+      "units": [
+        "u068a",
+        "u068b",
+        "u068c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/session-search",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/session-title-all-prompts-llm",
+      "units": [
+        "u081a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/session-titles-bundle",
+      "units": [
+        "u083a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/skill-badge",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/speech-to-text",
+      "units": [
+        "u081a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/speech-to-text-sensevoice",
+      "units": [
+        "u077b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/subagent-oar",
+      "units": [
+        "u080b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/terminal-bundle",
+      "units": [
+        "u066b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/terminal-panel",
+      "units": [
+        "u083a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/timeline",
+      "units": [
+        "u053a",
+        "u053b",
+        "u053c",
+        "u057a",
+        "u057b",
+        "u057c",
+        "u074b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/tool-ralph",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/tool-session-query",
+      "units": [
+        "u080b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/tool-subagent-oar",
+      "units": [
+        "u069b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/tool-terminal",
+      "units": [
+        "u078a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/tool-worktree",
+      "units": [
+        "u068c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/translator",
+      "units": [
+        "u075b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/voice-input-bundle",
+      "units": [
+        "u076a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/webhook",
+      "units": [
+        "u070a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/webhook-github",
+      "units": [
+        "u069c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/webworker-packer",
+      "units": [
+        "u081a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/webworker-runtime",
+      "units": [
+        "u052a",
+        "u052b",
+        "u052c",
+        "u060a",
+        "u060b",
+        "u060c",
+        "u064a",
+        "u064b",
+        "u064c",
+        "u076b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/experimental/worktree",
+      "units": [
+        "u079b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/extensions/cordis-client-runner",
+      "units": [
+        "u092",
+        "u096a",
+        "u096b",
+        "u096c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/extensions/cordis-host-runner",
+      "units": [
+        "u095a",
+        "u095b",
+        "u095c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/extensions/tool-cordis",
+      "units": [
+        "u091",
+        "u101a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/extensions/ui-cordis",
+      "units": [
+        "u098a",
+        "u098b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/feedback/command-feedback",
+      "units": [
+        "u004c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/feedback/message-feedback",
+      "units": [
+        "u011a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/fs",
+      "units": [
+        "u113a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/fs-local",
+      "units": [
+        "u112a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/fs-observation-policy",
+      "units": [
+        "u112a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/fs-patch",
+      "units": [
+        "u110a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/fs-sandbox",
+      "units": [
+        "u113a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/tool-fs",
+      "units": [
+        "u107a",
+        "u107b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/tool-fs-search",
+      "units": [
+        "u110a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/fs/tool-str-replace-editor",
+      "units": [
+        "u112b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/goal/command-goal",
+      "units": [
+        "u035b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/goal/goal",
+      "units": [
+        "u039b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/goal/goal-round-driver",
+      "units": [
+        "u029b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/goal/tool-goal",
+      "units": [
+        "u037b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/guard/repeat-tool-reminder",
+      "units": [
+        "u040a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/guard/timeout-policy",
+      "units": [
+        "u042a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/authentication-desktop",
+      "units": [
+        "u007a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/authentication-token",
+      "units": [
+        "u010c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/directory-picker",
+      "units": [
+        "u011a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/directory-picker-auto",
+      "units": [
+        "u005b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/directory-picker-browse",
+      "units": [
+        "u005c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/directory-picker-native",
+      "units": [
+        "u008c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/frontend-static",
+      "units": [
+        "u009b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/open-in-app",
+      "units": [
+        "u007b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/plugin-inventory",
+      "units": [
+        "u008c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/product-telemetry-otel",
+      "units": [
+        "u006b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/host/webserver",
+      "units": [
+        "u007c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/identity/anonymous-user-id",
+      "units": [
+        "u010c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/action-cards",
+      "units": [
+        "u011a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/commands",
+      "units": [
+        "u007c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/permission-presets",
+      "units": [
+        "u006b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/tool-ask-user",
+      "units": [
+        "u008c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/user-approval",
+      "units": [
+        "u009c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/interaction/user-questions",
+      "units": [
+        "u006c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/jobs/jobs",
+      "units": [
+        "u042b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/jobs/jobs-local",
+      "units": [
+        "u039c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/jobs/tool-jobs",
+      "units": [
+        "u037b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/deepseek-llm-api-extensions",
+      "units": [
+        "u089a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm",
+      "units": [
+        "u085a",
+        "u085b",
+        "u085c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm-deepseek",
+      "units": [
+        "u087a",
+        "u087b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm-deepseek-account",
+      "units": [
+        "u090a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm-deepseek-api-key",
+      "units": [
+        "u090a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm-pi-ai",
+      "units": [
+        "u084a",
+        "u084b",
+        "u084c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/llm-retry",
+      "units": [
+        "u089a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/plugin-package-inventory-deepseek",
+      "units": [
+        "u089a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/llm/token-meter",
+      "units": [
+        "u090b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/lsp/lsp",
+      "units": [
+        "u111a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/lsp/lsp-stdio",
+      "units": [
+        "u109a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/lsp/tool-lsp",
+      "units": [
+        "u111a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/mcp/mcp-account",
+      "units": [
+        "u107b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/mcp/mcp-client",
+      "units": [
+        "u106a",
+        "u106b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/mcp/mcp-manager",
+      "units": [
+        "u109b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/mcp/mcp-resources",
+      "units": [
+        "u108a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/plan/plan-mode",
+      "units": [
+        "u032b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ptc-runtime/ptc-runtime",
+      "units": [
+        "u107b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ptc-runtime/ptc-runtime-node",
+      "units": [
+        "u105a",
+        "u105b",
+        "u105c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sandbox/sandbox",
+      "units": [
+        "u110b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sandbox/sandbox-local",
+      "units": [
+        "u110b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sandbox/sandbox-policy",
+      "units": [
+        "u106c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sandbox/sandbox-windows-acl",
+      "units": [
+        "u108a",
+        "u108b",
+        "u108c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/schedule/schedule",
+      "units": [
+        "u024a",
+        "u024b",
+        "u024c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/schedule/tool-schedule",
+      "units": [
+        "u026a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sdk/client",
+      "units": [
+        "u011b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sdk/protocol",
+      "units": [
+        "u004c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/sdk/server",
+      "units": [
+        "u011c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session-query/session-log-export",
+      "units": [
+        "u030b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session-query/session-query",
+      "units": [
+        "u026b",
+        "u026c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session-query/session-query-sqlite",
+      "units": [
+        "u033b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session-query/tool-session-list",
+      "units": [
+        "u031c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/message-quotes",
+      "units": [
+        "u042b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-checkpoint-policy",
+      "units": [
+        "u038a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format",
+      "units": [
+        "u034a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format-catalog",
+      "units": [
+        "u030c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format-v0-to-v1",
+      "units": [
+        "u025a",
+        "u025b",
+        "u025c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format-v1-to-v2",
+      "units": [
+        "u042c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format-v2-to-v3",
+      "units": [
+        "u027a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-format-v3-to-v4",
+      "units": [
+        "u034b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-log-deepseek",
+      "units": [
+        "u032b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-persistence",
+      "units": [
+        "u034c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-persistence-jsonl",
+      "units": [
+        "u020a",
+        "u020b",
+        "u020c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-persistence-sqlite",
+      "units": [
+        "u027b",
+        "u027c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-projection",
+      "units": [
+        "u038a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-projection-cache",
+      "units": [
+        "u031c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-stats",
+      "units": [
+        "u028c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-telemetry",
+      "units": [
+        "u038a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-telemetry-otel",
+      "units": [
+        "u036a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-title",
+      "units": [
+        "u037c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-title-first-prompt-llm",
+      "units": [
+        "u025c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-title-llm",
+      "units": [
+        "u027c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/session-turn-outline",
+      "units": [
+        "u032b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/tool-session-control",
+      "units": [
+        "u023c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/session/working-directory",
+      "units": [
+        "u030c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/settings/settings",
+      "units": [
+        "u041a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/bash-local",
+      "units": [
+        "u110b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/bash-sandbox",
+      "units": [
+        "u112b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/pwsh-local",
+      "units": [
+        "u108c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/pwsh-sandbox",
+      "units": [
+        "u109b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/shell",
+      "units": [
+        "u109b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/shell-env",
+      "units": [
+        "u114a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/tool-bash",
+      "units": [
+        "u111a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/tool-bash-persistent",
+      "units": [
+        "u113a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/tool-pwsh",
+      "units": [
+        "u113b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/shell/tool-pwsh-persistent",
+      "units": [
+        "u114a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/skill/skill",
+      "units": [
+        "u031c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/skill/skill-filesystem",
+      "units": [
+        "u040b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/skill/skill-office",
+      "units": [
+        "u028c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/skill/tool-skill",
+      "units": [
+        "u039c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/skill/tool-workspace-dependencies",
+      "units": [
+        "u033c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/spill/spill",
+      "units": [
+        "u029b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/spill/spill-local",
+      "units": [
+        "u038b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/spill/spill-policy",
+      "units": [
+        "u029b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ssh/fs-ssh",
+      "units": [
+        "u113b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ssh/sandbox-ssh",
+      "units": [
+        "u111a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ssh/ssh",
+      "units": [
+        "u111b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ssh/ssh-helper-runtime",
+      "units": [
+        "u106c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/ssh/subprocess-ssh",
+      "units": [
+        "u107b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/storage/storage",
+      "units": [
+        "u034c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/storage/storage-domain",
+      "units": [
+        "u032c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/storage/storage-json",
+      "units": [
+        "u029b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/storage/storage-sqlite",
+      "units": [
+        "u028c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent",
+      "units": [
+        "u021a",
+        "u021b",
+        "u021c",
+        "u021d"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-acp",
+      "units": [
+        "u040b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-claude-code",
+      "units": [
+        "u030c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-codex",
+      "units": [
+        "u041b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-dsh-sdk",
+      "units": [
+        "u025c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-fork-in-process",
+      "units": [
+        "u040b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/subagent-spawn-in-process",
+      "units": [
+        "u036b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/tool-subagent",
+      "units": [
+        "u033c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subagent/tool-subagent-control",
+      "units": [
+        "u035c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subprocess/subprocess",
+      "units": [
+        "u111c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subprocess/subprocess-local",
+      "units": [
+        "u104a",
+        "u104b",
+        "u104c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/subprocess/win32-process",
+      "units": [
+        "u114b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/team/agent-team",
+      "units": [
+        "u041c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/team/tool-agent-team",
+      "units": [
+        "u041c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/telemetry/otel",
+      "units": [
+        "u040c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/terminal/terminal",
+      "units": [
+        "u114b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/terminal/terminal-bash",
+      "units": [
+        "u113c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/agent-loop-testkit",
+      "units": [
+        "u067c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/client-runtime",
+      "units": [
+        "u070a",
+        "u070b",
+        "u070c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/llm-mock-server",
+      "units": [
+        "u081b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/llm-replay",
+      "units": [
+        "u083b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/loader-smoke",
+      "units": [
+        "u079b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/remote-mock",
+      "units": [
+        "u078a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/session-snapshot",
+      "units": [
+        "u043a",
+        "u043b",
+        "u043c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/test-support/tool-testkit",
+      "units": [
+        "u072b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/todo/tool-todo",
+      "units": [
+        "u026c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/typert/generator",
+      "units": [
+        "u086a",
+        "u086b",
+        "u086c",
+        "u088"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/typert/loader",
+      "units": [
+        "u089a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/typert/protocol",
+      "units": [
+        "u089b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/typert/registry",
+      "units": [
+        "u090c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/atomic-write",
+      "units": [
+        "u077b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/brand",
+      "units": [
+        "u080b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/chunked-list",
+      "units": [
+        "u074c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/code-language",
+      "units": [
+        "u073c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/crypto",
+      "units": [
+        "u083b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/deque",
+      "units": [
+        "u082b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/error",
+      "units": [
+        "u077b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/file-drag",
+      "units": [
+        "u067c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/home-paths",
+      "units": [
+        "u075b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/http-proxy",
+      "units": [
+        "u081b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/launch-environment",
+      "units": [
+        "u078a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/lazy-require",
+      "units": [
+        "u077b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/native-command",
+      "units": [
+        "u082c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/official-bundles",
+      "units": [
+        "u072b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/output-retention",
+      "units": [
+        "u083b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/package-manifest",
+      "units": [
+        "u079b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/plugin-detail",
+      "units": [
+        "u072b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/plugin-market-index",
+      "units": [
+        "u075b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/ripgrep",
+      "units": [
+        "u075b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/text-search",
+      "units": [
+        "u078a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/time",
+      "units": [
+        "u078b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/timeout",
+      "units": [
+        "u068c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/values",
+      "units": [
+        "u079c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/util/workspace-path",
+      "units": [
+        "u076c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/cordis",
+      "units": [
+        "u097a",
+        "u097b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/cosmokit",
+      "units": [
+        "u101a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/group",
+      "units": [
+        "u100b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/hmr",
+      "units": [
+        "u103b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/logger-console",
+      "units": [
+        "u102a"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/schemastery",
+      "units": [
+        "u102b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/vendor/timer",
+      "units": [
+        "u101b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/web/tool-web",
+      "units": [
+        "u114c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/web/web",
+      "units": [
+        "u109b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/web/web-deepseek-api",
+      "units": [
+        "u112b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/web/web-fetch-http",
+      "units": [
+        "u112c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/web/web-search-deepseek",
+      "units": [
+        "u108c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/workflow/tool-workflow",
+      "units": [
+        "u035c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/workflow/workflow",
+      "units": [
+        "u036b"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/workflow/workflow-ptc",
+      "units": [
+        "u038c"
+      ]
+    },
+    {
+      "kind": "placeholder_units",
+      "member": "crates/workspace/workspace",
+      "units": [
+        "u036b"
+      ]
+    }
+  ],
+  "workspace_packages_missing_from_lock": []
+}

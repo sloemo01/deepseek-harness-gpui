@@ -1,0 +1,305 @@
+{
+  "checks": [
+    {
+      "commands": [
+        "cargo run --manifest-path rust/Cargo.toml -p dsh -- --help"
+      ],
+      "evidence": [
+        "rust/apps/dsh/Cargo.toml:2: name = \"dsh\"",
+        "rust/apps/dsh/Cargo.toml:8: [[bin]]",
+        "rust/apps/dsh/Cargo.toml:9: name = \"dsh\"",
+        "rust/apps/dsh-gpui/Cargo.toml:2: name = \"dsh-gpui\"",
+        "rust/apps/dsh-gpui/Cargo.toml:8: [[bin]]",
+        "rust/apps/dsh-gpui/Cargo.toml:9: name = \"dsh-gpui\""
+      ],
+      "fact_kind": "verified",
+      "id": "rust.binary-entrypoints",
+      "status": "pass",
+      "summary": "Rust checkout declares two binary entrypoints: `dsh` and `dsh-gpui`.",
+      "surface": "cli+desktop"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/apps/dsh/Cargo.toml:3: version = \"0.0.0\"",
+        "rust/apps/dsh/Cargo.toml:6: publish = false",
+        "rust/apps/dsh-gpui/Cargo.toml:3: version = \"0.0.0\"",
+        "rust/apps/dsh-gpui/Cargo.toml:6: publish = false"
+      ],
+      "fact_kind": "verified",
+      "id": "rust.distribution-metadata",
+      "status": "blocker",
+      "summary": "Rust executables are internal 0.0.0, publish=false crates; no npm/cargo release metadata, installer bundle metadata, or artifact naming pipeline exists.",
+      "surface": "packaging"
+    },
+    {
+      "commands": [
+        "cargo run --manifest-path rust/Cargo.toml -p dsh -- --help"
+      ],
+      "evidence": [
+        "rust/apps/dsh/src/config.rs:4: pub const USAGE: &str =",
+        "rust/apps/dsh/src/config.rs:65: \"--no-open\" => {}",
+        "rust/apps/dsh/src/config.rs:66: _ => anyhow::bail!(\"unknown argument {arg:?}\\n{USAGE}\"),",
+        "rust/apps/dsh/src/config.rs:70: Some(\"web\") => Ok(Command::Serve(options)),",
+        "rust/apps/dsh/src/config.rs:71: Some(name) => anyhow::bail!(\"profile {name:?} is not supported by the Rust Host\"),",
+        "rust/apps/dsh/src/config.rs:72: None => anyhow::bail!(\"--profile <name> is required\\n{USAGE}\"),",
+        "packages/bundle/web-app/src/startup.ts:3: * family (`--host`, `--port`, `--public-url`, `--trusted-host`, `--no-open`, TLS)",
+        "packages/bundle/web-app/src/startup.ts:14: import { parsePublicUrl } from './public-url.ts'",
+        "packages/bundle/web-app/src/startup.ts:34: * `--public-url`, absent when not specified: the advertised HTTP(S) root.",
+        "packages/bundle/web-app/src/startup.ts:38: /** Explicit `--trusted-host` authorities, in argument order. */",
+        "packages/bundle/web-app/src/startup.ts:67: .option('--public-url <url>', 'advertise this HTTP(S) root in the printed, opened, runtime-context, and DSH_WEB_URL forms; grants no trust')",
+        "packages/bundle/web-app/src/startup.ts:68: .option('--trusted-host <authority...>', 'extra authority the /api browser-trust fence accepts (host or host:port; repeatable)')",
+        "packages/bundle/web-app/src/startup.ts:69: .option('--tls-cert <file>', 'PEM server certificate chain; requires --tls-key')",
+        "packages/bundle/web-app/src/startup.ts:70: .option('--tls-key <file>', 'unencrypted PEM private key; requires --tls-cert')",
+        "apps/cli/README.md:13: | `dsh --profile acp` | Serve automation clients over ACP stdio until disconnect. |",
+        "apps/cli/README.md:14: | `dsh --profile headless \"job\"` | Run one fresh persisted session, print the final answer, and exit. |",
+        "apps/cli/README.md:15: | `dsh --profile sdk` | Serve SDK clients over JSON-RPC stdio until shutdown or disconnect. |",
+        "apps/cli/README.md:16: | `dsh --profile sdk-minimal` | Serve SDK clients with the standalone minimal agent tree. |",
+        "apps/cli/README.md:29: dsh --profile headless \"run the tests\""
+      ],
+      "fact_kind": "verified",
+      "id": "cli.profile-and-web-flag-parity",
+      "status": "blocker",
+      "summary": "Rust CLI accepts only `web`, `--host`, `--port`, `--no-open`, and `desktop-host`; it lacks oracle Web flags `--public-url`, `--trusted-host`, paired TLS flags, browser opening, and the headless/sdk/sdk-minimal/acp profile launches.",
+      "surface": "cli+web"
+    },
+    {
+      "commands": [
+        "cargo run --manifest-path rust/Cargo.toml -p dsh -- web --host 127.0.0.1 --port 3080 --no-open"
+      ],
+      "evidence": [
+        "rust/crates/host/src/lib.rs:97: .route(\"/health\", get(health))",
+        "rust/crates/host/src/lib.rs:98: .route(\"/api/{*endpoint}\", axum::routing::any(rpc::handle))",
+        "rust/crates/host/frontend-static/src/lib.rs:1: //! Rust migration crate for `packages/host/frontend-static`.",
+        "rust/crates/host/frontend-static/src/lib.rs:7: pub mod units;",
+        "packages/bundle/web-app/cordis.patch.yml:198: host: !!js ctx.webStartup.host ?? '127.0.0.1'",
+        "packages/bundle/web-app/cordis.patch.yml:199: port: !!js ctx.webStartup.port ?? 3080",
+        "packages/bundle/web-app/cordis.patch.yml:217: openBrowser: !!js ctx.webStartup.openBrowser"
+      ],
+      "fact_kind": "verified",
+      "id": "web.frontend-serving",
+      "status": "blocker",
+      "summary": "Rust Host routes only `/health` and `/api/*`; `frontend-static` is still the generated placeholder, so `dsh web` cannot serve the browser UI shell or static assets.",
+      "surface": "web"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/apps/dsh/src/main.rs:2: #[cfg(unix)]",
+        "rust/apps/dsh/src/main.rs:23: #[cfg(unix)]",
+        "rust/apps/dsh/src/main.rs:26: anyhow::bail!(\"desktop-host is not supported on this platform\");",
+        "rust/apps/dsh/src/main.rs:83: #[cfg(unix)]",
+        "rust/apps/dsh/src/main.rs:85: #[cfg(unix)]",
+        "rust/apps/dsh/src/main.rs:91: #[cfg(unix)]",
+        "rust/apps/dsh/src/main.rs:104: #[cfg(unix)]",
+        "apps/desktop/packaging/README.md:97: pnpm run package:desktop:win:x64",
+        "apps/desktop/packaging/README.md:100: The macOS arm64 command requires Apple Silicon. The macOS x64 command runs on Intel macOS or Apple Silicon with Rosetta. The Windows x64 command requires Windows x64. Linux is not a supported Desktop release target.",
+        "apps/desktop/packaging/README.md:159: pnpm run package:desktop:win:x64:unsigned",
+        "apps/desktop/packaging/README.md:164: Run `pnpm install --frozen-lockfile`, then `pnpm run package:desktop:win:x64:unsigned --check` to validate configuration and tooling before the full command above. Packaging performs its own complete build and isolated runtime smoke without an online model. Stage logs remain under `.desktop-build/packaging-runs/`; a successful build alone does not qualify the installer. Dependency installation and runtime preparation need access to npm, GitHub release assets and nodejs.org; use the existing registry and proxy configuration when the network requires it. Caches and tool locations belong to the build machine, not tracked personal paths."
+      ],
+      "fact_kind": "verified",
+      "id": "desktop-host.windows-support",
+      "status": "blocker",
+      "summary": "`dsh desktop-host` is Unix-only in the Rust CLI; non-Unix explicitly errors, while the oracle Desktop product ships a Windows x64 target.",
+      "surface": "desktop"
+    },
+    {
+      "commands": [
+        "cargo check --manifest-path rust/Cargo.toml -p dsh-host --no-default-features --target x86_64-pc-windows-msvc"
+      ],
+      "evidence": [
+        "rust/crates/host/src/supervisor.rs:557: async fn read_events(shared: Weak<Shared>, mut reader: BufReader<tokio::net::unix::OwnedReadHalf>) {"
+      ],
+      "fact_kind": "inference",
+      "id": "desktop-host.windows-compile-risk",
+      "status": "risk",
+      "summary": "`read_events` is not cfg-gated but names `tokio::net::unix::OwnedReadHalf`; because Tokio's Unix socket module is Unix-only, a Windows `cargo check` is expected to fail before runtime packaging can start. Not compiler-verified in this constrained VM.",
+      "surface": "desktop"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/crates/host/src/instance.rs:15: pub const DEEP_LINK_SCHEME: &str = \"dsh\";",
+        "rust/crates/host/src/instance.rs:27: matches!(url, \"dsh://open\" | \"dsh://open/\").then_some(Activation::Focus)",
+        "rust/crates/host/src/instance.rs:111: pub fn claim(directory: &Path, activation: &Activation) -> io::Result<Claim> {",
+        "rust/crates/host/src/instance.rs:123: // SAFETY: flock on a descriptor we own.",
+        "rust/crates/host/src/instance.rs:124: if unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {",
+        "rust/apps/dsh-gpui/src/launch.rs:46: match instance::claim(&instance_directory(), &Activation::Focus) {",
+        "rust/apps/dsh-gpui/src/launch.rs:95: pub fn open_urls(&self, urls: Vec<String>) {"
+      ],
+      "fact_kind": "verified",
+      "id": "desktop.single-instance-and-deep-link",
+      "status": "gap",
+      "summary": "macOS/Linux single-instance ownership and exact `dsh://open[/]` filtering are partially implemented with flock+Unix socket, but there is no Windows named-mutex/named-pipe path and no packaged `CFBundleURLTypes`/registry registration yet.",
+      "surface": "desktop"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:824: fn open_main_window(cx: &mut App) {",
+        "rust/apps/dsh-gpui/src/main.rs:844: None => open_main_window(cx),",
+        "rust/apps/dsh-gpui/src/main.rs:879: KeyBinding::new(\"cmd-q\", Quit, None),",
+        "rust/apps/dsh-gpui/src/main.rs:883: cx.on_action(move |_: &Quit, cx| {",
+        "rust/apps/dsh-gpui/src/main.rs:912: launch.start_backend();",
+        "rust/apps/dsh-gpui/src/main.rs:913: open_main_window(cx);",
+        "rust/apps/dsh-gpui/src/launch.rs:24: const QUIT_DEADLINE: Duration = Duration::from_secs(21);",
+        "rust/apps/dsh-gpui/src/launch.rs:86: pub fn start_backend(&self) {",
+        "rust/apps/dsh-gpui/src/launch.rs:115: pub fn quit(&self) -> impl Future<Output = ()> + Send + 'static {",
+        "rust/apps/dsh-gpui/src/launch.rs:120: match tokio::time::timeout(QUIT_DEADLINE, backend.close()).await {",
+        "apps/desktop/packaging/README.md:259: Windows release qualification also runs [directory and replacement checks](../scripts/smoke-windows.ps1) manually after the Desktop build. Set `$Makensis`, `$SevenZip`, and `$PluginDir` to the pinned builder\u2019s NSIS compiler, 7-Zip executable, and x86-unicode NSIS plugin directory; pass the prepared `window-frame.dll` as `-FrameLibrary` to exercise the native extraction path and its failure report as well. From the repository root, run the command below. It verifies directory replacement and rollback, and both locked-file replacement modes; it is not part of the unit-test lane.",
+        "apps/desktop/packaging/README.md:303: Keep the generated installer, its version and packaging records together. Review signatures and runtime checks before installation, then follow the [installed-update qualification procedure](../tests/installed-update/README.md) for installed launch and upgrade evidence. The [Desktop test record](../tests/README.md) owns verification limits; a successful workflow alone does not establish production preset, new-workstation or installed-upgrade acceptance."
+      ],
+      "fact_kind": "verified",
+      "id": "desktop.release-lifecycle",
+      "status": "blocker",
+      "summary": "The GPUI shell now starts a supervised backend and handles activations, but release lifecycle remains incomplete: close-hides-window, task-aware quit confirmation, Windows tray/background notice, native menus",
+      "surface": "desktop"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/apps/dsh-gpui/Info.plist (absent)",
+        "rust/apps/dsh-gpui/entitlements.plist (absent)",
+        "rust/apps/dsh-gpui/resources/icon.icns (absent)",
+        "rust/apps/dsh-gpui/resources/icon.ico (absent)",
+        "rust/packaging/README.md (absent)",
+        "apps/desktop/scripts/electron-builder-config.mjs:111: protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],",
+        "apps/desktop/scripts/electron-builder-config.mjs:123: artifactName: `deepseek-harness-\\${version}-\\${os}-\\${arch}${output.suffix}.\\${ext}`,",
+        "apps/desktop/scripts/electron-builder-config.mjs:166: mac: {",
+        "apps/desktop/scripts/electron-builder-config.mjs:247: win: {",
+        "apps/desktop/scripts/electron-builder-config.mjs:261: nsis: {"
+      ],
+      "fact_kind": "verified",
+      "id": "desktop.native-packaging-pipeline",
+      "status": "blocker",
+      "summary": "No Rust-native `.app` bundle, Info.plist, entitlements, icon, DMG, NSIS, updater-feed, or packaging script surface exists under `rust/`; every artifact requirement currently lives only in the TypeScript/Electron oracle.",
+      "surface": "packaging"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/crates/ui-prelude/src/window.rs:31: app_id: Some(\"ai.deepseek.harness\".into()),",
+        "apps/desktop/scripts/desktop-release-environment.mjs:63: export function resolveDesktopAppId(env) {",
+        "apps/desktop/scripts/desktop-release-environment.mjs:66: throw new Error(`desktop release environment: ${DESKTOP_APP_ID_ENV} must be a reverse-DNS identifier`)",
+        "apps/desktop/scripts/electron-builder-config.mjs:110: appId,",
+        "apps/desktop/scripts/electron-builder-config.mjs:113: dshDesktopAppId: appId,"
+      ],
+      "fact_kind": "verified",
+      "id": "desktop.app-id-configurability",
+      "status": "blocker",
+      "summary": "GPUI window creation hardcodes `ai.deepseek.harness`; the oracle requires environment-supplied reverse-DNS `DSH_DESKTOP_APP_ID` and uses it consistently for bundles, updates, and ownership.",
+      "surface": "packaging"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/crates/ui-prelude/src/assets.rs:16: \"fonts/montserrat-light.woff2\",",
+        "rust/crates/ui-prelude/src/assets.rs:17: include_bytes!(\"../../../../packages/client/ui-theme/src/styles/montserrat-light.woff2\"),",
+        "rust/crates/ui-prelude/src/assets.rs:218: pub fn register_brand_fonts(cx: &mut App) -> Result<()> {",
+        "rust/crates/ui-prelude/src/assets.rs:219: cx.text_system().add_fonts(",
+        "rust/crates/ui-prelude/src/lib.rs:49: eprintln!(\"dsh-ui-prelude: brand fonts unavailable: {error:#}\");"
+      ],
+      "fact_kind": "inference",
+      "id": "desktop.brand-font-native-loading",
+      "status": "risk",
+      "summary": "Raw WOFF2 bytes are passed to `TextSystem::add_fonts`; native CoreText/DirectWrite font loading commonly requires TTF/OTF. Runtime visual validation is required before packaging because failure currently only logs and falls back.",
+      "surface": "desktop"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:824: fn open_main_window(cx: &mut App) {",
+        "rust/apps/dsh-gpui/src/main.rs:844: None => open_main_window(cx),",
+        "rust/apps/dsh-gpui/src/main.rs:849: fn main() {",
+        "rust/apps/dsh-gpui/src/main.rs:913: open_main_window(cx);",
+        "apps/desktop/scripts/electron-builder-config.mjs:114: dshDesktopUpdateChannel: update?.channel ?? 'nightly',",
+        "apps/desktop/scripts/electron-builder-config.mjs:274: publish: update === undefined ? null : [{ provider: 'generic', url: update.publicUrl, channel: update.channel }],"
+      ],
+      "fact_kind": "verified",
+      "id": "desktop.updater",
+      "status": "blocker",
+      "summary": "No native updater coordinator, channel settings, signed feed verification, mandatory-update modal, or installer handoff is present in `dsh-gpui`.",
+      "surface": "packaging"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "apps/desktop/packaging/README.md:95: pnpm run package:desktop:mac:arm64",
+        "apps/desktop/packaging/README.md:97: pnpm run package:desktop:win:x64",
+        "apps/desktop/packaging/README.md:100: The macOS arm64 command requires Apple Silicon. The macOS x64 command runs on Intel macOS or Apple Silicon with Rosetta. The Windows x64 command requires Windows x64. Linux is not a supported Desktop release target.",
+        "apps/desktop/packaging/README.md:159: pnpm run package:desktop:win:x64:unsigned",
+        "apps/desktop/packaging/README.md:164: Run `pnpm install --frozen-lockfile`, then `pnpm run package:desktop:win:x64:unsigned --check` to validate configuration and tooling before the full command above. Packaging performs its own complete build and isolated runtime smoke without an online model. Stage logs remain under `.desktop-build/packaging-runs/`; a successful build alone does not qualify the installer. Dependency installation and runtime preparation need access to npm, GitHub release assets and nodejs.org; use the existing registry and proxy configuration when the network requires it. Caches and tool locations belong to the build machine, not tracked personal paths.",
+        "apps/desktop/packaging/README.md:173: pnpm run package:desktop:mac:arm64:unsigned",
+        "apps/desktop/packaging/README.md:218: pnpm run package:desktop:mac:arm64:dir",
+        "apps/desktop/scripts/electron-builder-config.mjs:186: format: 'ULMO',",
+        "apps/desktop/scripts/electron-builder-config.mjs:255: target: ['nsis'],",
+        "apps/desktop/scripts/electron-builder-config.mjs:259: target: ['AppImage'],"
+      ],
+      "fact_kind": "verified",
+      "id": "oracle.artifact-matrix",
+      "status": "oracle",
+      "summary": "Oracle artifact matrix: macOS arm64/x64 signed DMG plus update ZIP/metadata; Windows x64 signed NSIS EXE; Linux is explicitly not a supported Desktop release target despite an AppImage builder entry.",
+      "surface": "packaging"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "apps/desktop/scripts/desktop-release-environment.mjs:7: export const MACOS_SIGNING_IDENTITY_ENV = 'DSH_DESKTOP_MACOS_SIGNING_IDENTITY'",
+        "apps/desktop/scripts/desktop-release-environment.mjs:17: const APPLE_API_KEY_ENV = 'APPLE_API_KEY'",
+        "apps/desktop/scripts/desktop-release-environment.mjs:18: const APPLE_API_KEY_ID_ENV = 'APPLE_API_KEY_ID'",
+        "apps/desktop/scripts/desktop-release-environment.mjs:24: const APPLE_KEYCHAIN_PROFILE_ENV = 'APPLE_KEYCHAIN_PROFILE'",
+        "apps/desktop/scripts/desktop-release-environment.mjs:83: throw new Error(`desktop release environment: ${MACOS_TEAM_ID_ENV} must contain 10 uppercase letters or digits`)",
+        "apps/desktop/scripts/desktop-release-environment.mjs:103: const apiKeyValues = [env[APPLE_API_KEY_ENV], env[APPLE_API_KEY_ID_ENV], env[APPLE_API_ISSUER_ENV]]",
+        "apps/desktop/scripts/desktop-release-environment.mjs:106: appleApiKey: requireEnvironmentValue(env, APPLE_API_KEY_ENV),",
+        "apps/desktop/scripts/desktop-release-environment.mjs:107: appleApiKeyId: requireEnvironmentValue(env, APPLE_API_KEY_ID_ENV),",
+        "apps/desktop/.env.windows.example:23: DSH_DESKTOP_WINDOWS_CER_FILE=",
+        "apps/desktop/.env.windows.example:24: DSH_DESKTOP_WINDOWS_SIGNTOOL=",
+        "apps/desktop/.env.windows.example:25: DSH_DESKTOP_WINDOWS_KEY_CONTAINER=",
+        "apps/desktop/.env.windows.example:26: DSH_DESKTOP_WINDOWS_TOKEN_PIN=",
+        "apps/desktop/windows-signing/README.md:18: - [Signing and timestamp completion](#windows-ev-signing)",
+        "apps/desktop/windows-signing/README.md:84: Fill in `.env.windows` with `DSH_DESKTOP_WINDOWS_CER_FILE` (public EV leaf certificate), `DSH_DESKTOP_WINDOWS_SIGNTOOL` (SafeNet-compatible SignTool), `DSH_DESKTOP_WINDOWS_KEY_CONTAINER` (matching private-key container), and `DSH_DESKTOP_WINDOWS_TOKEN_PIN` (Token Password). The private key stays on the USB token; keep the certificate and local credential file out of Git.",
+        "apps/desktop/windows-signing/README.md:92: ## Signing and timestamp completion",
+        "apps/desktop/windows-signing/README.md:96: Signed Windows builds run a supervised signing preflight before compilation or dependency preparation. Static configuration, certificate validity, audit storage, compiler availability and any retained signing interlock are checked without token access. The local .NET Framework C# compiler creates a small private probe; the production signer signs it once, and verification requires the configured certificate and a timestamp before building continues. The probe is never executed. The overall 60-second preflight deadline includes timestamp attempts; deadline expiry, hardware signing errors and verification failures stop the run without another hardware attempt. Success proves the current signing path works, not that the PIN was independently authenticated: SafeNet may reuse login state. Do not log out or repeat authentication to test the PIN. `--check`, preparation-only and `--unsigned` modes do not run this hardware preflight; unsigned artifacts remain ineligible for release upload. Automated regression tests use a fake signer; release operators qualify real hardware separately.",
+        "apps/desktop/windows-signing/README.md:100: Insert and unlock the token before packaging. The electron-builder hook passes each artifact to the CRLF `scripts/windows-sign.cmd`, which invokes the configured SignTool once with `/f`, SafeNet `/kc \"[{{PIN}}]=container\"`, `/csp \"eToken Base Cryptographic Provider\"`, a SHA-256 file digest, without a timestamp. The hook then completes a DigiCert SHA-256 RFC 3161 timestamp on isolated copies without signing credentials. The hook never substitutes electron-builder's bundled SignTool and never retries a failed signing request. Windows release packaging fails instead of emitting unsigned artifacts when the SignTool, certificate, container, PIN, token, or signature is unavailable.",
+        "apps/desktop/windows-signing/README.md:102: Timestamp completion retries only a normally exited timestamp command returning failure or warning, at most three times with one- and two-second delays. Each attempt starts from the same verified primary signature. Launch errors, uncertain termination and verification failures stop immediately. SignTool operates on short private paths; publication copies verified bytes to the target volume before atomic replacement. Final Windows trust, certificate, timestamp and normalized full-file equality are required. Exhaustion stops packaging and preserves evidence without another hardware call. See the [signature completion decision](../../../.agents/notes/implemented/process/2026-09-17-windows-signature-completion.md).",
+        "apps/desktop/windows-signing/README.md:110: Windows package commands print `DESKTOP_PACKAGING_RECORD` with a unique directory under `.desktop-build/packaging-runs/`. Each run retains `run.json`, timestamped `events.jsonl`, redacted `stdout.log` and `stderr.log`, and `result.json`. A signing failure also writes `fatal.json` and notifies the parent through stderr; the supervisor immediately requests termination of its stage process tree and waits for exit. Failed stages cannot start subsequent stages or create a release completion record. Journal failures also stop the run. Termination errors remain failures and require operator inspection; a missing final record means completion was not established.",
+        "apps/desktop/windows-signing/README.md:112: Hardware signing requires a supervised run. Before invoking the command interpreter, the signer atomically acquires `%USERPROFILE%/.dsh-desktop-signing/attempt.json` and records the attempt. Only successful signing followed by verification of the configured primary signature releases that file; timestamps are completed afterward without hardware access. Failure, interruption, an existing interlock, or unavailable audit storage prevents further hardware access, including from another signer instance, process, or checkout under the same Windows account. There is no timed recovery or automatic retry. An administrator must inspect the retained evidence and token state before explicitly authorizing interlock recovery; logging into the token or replacing a PIN file does not clear it. The records distinguish signing intent, command-interpreter PID, and completion; they do not measure internal CSP/token authentication attempts. Command arguments, PINs, and credential environments are not recorded. Independent Windows accounts and unrelated signing programs are outside this interlock."
+      ],
+      "fact_kind": "verified",
+      "id": "oracle.signing-notarization-requirements",
+      "status": "oracle",
+      "summary": "macOS signing requires a nonempty Developer ID identity without its prefix, a 10-character Team ID, local p12 credentials, hardened runtime, and exactly one complete notarization credential strategy; Windows requires SHA-256 Authenticode with public certificate, SafeNet-compatible SignTool, key container, PIN, and timestamping.",
+      "surface": "signing"
+    },
+    {
+      "commands": [],
+      "evidence": [
+        "packages/bundle/web-app/src/startup.ts:3: * family (`--host`, `--port`, `--public-url`, `--trusted-host`, `--no-open`, TLS)",
+        "packages/bundle/web-app/src/startup.ts:34: * `--public-url`, absent when not specified: the advertised HTTP(S) root.",
+        "packages/bundle/web-app/src/startup.ts:38: /** Explicit `--trusted-host` authorities, in argument order. */",
+        "packages/bundle/web-app/src/startup.ts:64: .option('--host <host>', 'bind address: one concrete IPv4 or IPv6 literal of a local interface; wildcard addresses are rejected')",
+        "packages/bundle/web-app/src/startup.ts:65: .option('--no-open', 'do not open the Web UI in the default browser')",
+        "packages/bundle/web-app/src/startup.ts:66: .option('--port <port>', 'listen port; pass 0 to let the OS pick a free one')",
+        "packages/bundle/web-app/src/startup.ts:67: .option('--public-url <url>', 'advertise this HTTP(S) root in the printed, opened, runtime-context, and DSH_WEB_URL forms; grants no trust')",
+        "packages/bundle/web-app/src/startup.ts:68: .option('--trusted-host <authority...>', 'extra authority the /api browser-trust fence accepts (host or host:port; repeatable)')"
+      ],
+      "fact_kind": "verified",
+      "id": "oracle.web-launch-contract",
+      "status": "oracle",
+      "summary": "Oracle Web launch supports concrete non-wildcard bind address, port including 0, no-open, public URL, trusted host authorities, and paired TLS certificate/key.",
+      "surface": "web"
+    }
+  ],
+  "compile_performed": false,
+  "generated_at": "2026-11-28T03:05:28.846138+00:00",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "read_only": true,
+  "repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "summary": {
+    "blocker": 8,
+    "gap": 1,
+    "oracle": 3,
+    "pass": 1,
+    "risk": 2
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "commit": "90d254a557b00b3730e5567374975e2349ba5d28",
+  "members_with_missing_references": [],
+  "method": "scan branch Rust source for dsh_<crate>:: references and compare with manifest dependency keys (hyphen/underscore normalized); heuristic, not rustc name resolution",
+  "ref": "origin/devin/lane-plugin-apps-shell"
+}

@@ -1,0 +1,336 @@
+{
+  "lane": "ui-window-shell-contract",
+  "generated_by": "manual source extraction plus validate_window_shell.py literal scan",
+  "method": "Static source review only. No compilation, execution, OS-window runtime probing, screenshots, or accessibility/UI hit-test validation were performed on the contended shared VM.",
+  "evidence_classes": {
+    "verified_source": "The cited source text directly contains the behavior or configuration.",
+    "verified_scoped_absence": "The exact marker is absent from the scan scope reported in window-shell-scan.json; this is not a claim about toolkit defaults.",
+    "inference": "A conclusion drawn from cited dependency documentation or from conditional compilation; validate at runtime before treating as behavior.",
+    "unknown": "The reviewed source does not establish runtime behavior."
+  },
+  "roots": {
+    "oracle": "/Users/devin/repos/deepseek-harness",
+    "target": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "entries": [
+    {
+      "id": "main.geometry",
+      "area": "main window geometry and resizing",
+      "oracle_contract": "The primary BrowserWindow is constructed at 1280x820 with a 520x600 minimum. The oracle does not pass center, x, y, resizable, minimizable, maximizable, or fullscreenable for the main window.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "264-297", "note": "BrowserWindow constructor options"}
+      ],
+      "target_static_state": "GPUI main_window_options explicitly creates centered windowed bounds at 1280x820 and sets a 520x600 minimum. It does not expose resizable/min/max/fullscreen capability flags in the reviewed options.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "15-35", "note": "Bounds::centered, WindowBounds::Windowed, window_min_size"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/metrics.rs", "lines": "146-156", "note": "DEFAULT_SIZE, MIN_SIZE, traffic-light and caption metrics"}
+      ],
+      "parity": "partial",
+      "parity_notes": "Size and minimum match literally. Initial position is a configuration difference: GPUI explicitly centers while the oracle does not request centering. Electron's installed type documentation says center defaults to false; runtime OS placement still requires validation.",
+      "inference_evidence": [
+        {"kind": "inference", "path": "apps/desktop/node_modules/electron/electron.d.ts", "lines": "4228-4231", "note": "Electron center default false"},
+        {"kind": "inference", "path": "apps/desktop/node_modules/electron/electron.d.ts", "lines": "4359-4363", "note": "Electron resizable default true"}
+      ]
+    },
+    {
+      "id": "main.window_controls",
+      "area": "minimize maximize fullscreen capability",
+      "oracle_contract": "The main oracle window inherits Electron defaults for resizable/minimizable/maximizable/fullscreenable because it does not override them. macOS includes the standard windowMenu role; Windows uses native titleBarOverlay controls.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "264-297", "note": "no capability overrides in constructor"},
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1201-1203", "note": "macOS windowMenu role"},
+        {"kind": "inference", "path": "apps/desktop/node_modules/electron/electron.d.ts", "lines": "4269-4275,4302-4310,4317-4325,4359-4363", "note": "Electron defaults are true for fullscreenable/maximizable/minimizable/resizable"}
+      ],
+      "target_static_state": "GPUI declares native hit-test areas Min, Max, and Close only inside the Windows custom caption control strip. No direct fullscreen toggle action or window-state command is present in the shell entrypoint scan.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "47-93", "note": "46x40 caption controls using WindowControlArea"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "scoped_absence_checks", "note": "no close-window or shell menu markers; absence scan does not cover OS default shortcuts"}
+      ],
+      "parity": "unknown-runtime",
+      "parity_notes": "Static source establishes Windows hit areas but not actual minimize/maximize/fullscreen runtime behavior, macOS zoom-button behavior, or Linux wm behavior. Runtime validation is required."
+    },
+    {
+      "id": "mac.chrome_material",
+      "area": "macOS titlebar traffic lights vibrancy transparency",
+      "oracle_contract": "macOS main windows use hiddenInset, traffic lights at (16,18), vibrancy 'sidebar', visualEffectState 'active', and a fully transparent window background so sidebar vibrancy is visible through the page.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "277-287", "note": "hiddenInset/vibrancy/transparent background"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1157-1178", "note": "startup test pins titlebar material options"},
+        {"kind": "verified_source", "path": "packages/client/web/src/base.css", "lines": "41-51", "note": "html and body transparent on darwin"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/AppFrame.module.css", "lines": "85-152", "note": "transparent frame, translucent sidebar layers, opaque center"}
+      ],
+      "target_static_state": "GPUI sets a transparent titlebar on non-Linux, macOS traffic-light position (16,18), blurred window background on macOS, transparent root clear color, sidebar tint/wash layers, opaque center, then mutates every NSVisualEffectView it finds to NSVisualEffectMaterial::Sidebar after opening.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "15-35", "note": "titlebar transparency, traffic lights, blurred background"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/theme.rs", "lines": "204-211", "note": "transparent window_background on macOS"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "272-297", "note": "sidebar tint/wash and opaque alternatives"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "789-833", "note": "post-open NSVisualEffectMaterial::Sidebar override"}
+      ],
+      "parity": "partial",
+      "parity_notes": "Core traffic-light position, transparency, and sidebar material intent match. The target source has no visualEffectState equivalent and uses a broad post-open Cocoa traversal rather than a scoped GPUI-native material option; runtime compositing quality and inactive-window appearance remain unverified."
+    },
+    {
+      "id": "mac.vibrancy_minimize_hide_workaround",
+      "area": "macOS minimize/hide vibrancy reattachment",
+      "oracle_contract": "When the macOS window is minimized or hidden, the oracle removes vibrancy and paints the theme fallback; on restore/show it restores sidebar vibrancy and transparent black to cover an Electron material-reattachment gap.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "320-341", "note": "applyBackdrop listeners"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1289-1318", "note": "test pins minimize/hide/restore/show color and vibrancy transitions"}
+      ],
+      "target_static_state": "No exact minimized/hidden vibrancy workaround markers were found in the scanned Rust scope.",
+      "target_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_vibrancy_reattach_workaround", "note": "exact-marker scan over rust/apps/dsh-gpui/src, rust/crates/ui-prelude/src, rust/crates/client, rust/crates/host/src"}
+      ],
+      "parity": "gap",
+      "parity_notes": "This is a high-risk visual parity gap because the oracle documents an Electron bug workaround whose need may or may not transfer to GPUI. It first needs runtime reproduction; if GPUI does not exhibit the AppKit reattachment gap, record that as an intentional non-port rather than copying dead logic."
+    },
+    {
+      "id": "fullscreen.state_layout",
+      "area": "fullscreen state and chrome clearance",
+      "oracle_contract": "On macOS and Windows the main process sends windowFullscreen on enter/leave and after every document load. The preload mirrors it onto html[data-fullscreen], causing CSS overlay/top clearance and macOS leading clearance to drop hidden-native-control space.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "302-312", "note": "transition and did-finish-load relay"},
+        {"kind": "verified_source", "path": "apps/desktop/src/preload-platform.ts", "lines": "19-33", "note": "data-fullscreen mirror"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/AppFrame.module.css", "lines": "117-121,179-190", "note": "fullscreen top clearance and 84px leading clearance"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1256-1287", "note": "test pins relay on transitions/reload and no Linux relay"}
+      ],
+      "target_static_state": "GPUI render code reads window.is_fullscreen() directly when computing leading_chrome_clearance; macOS clearance constants are 160 windowed and 84 fullscreen.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "525-577", "note": "header clearance uses window.is_fullscreen()"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "38-45", "note": "leading_chrome_clearance"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/metrics.rs", "lines": "151-154", "note": "160px and 84px constants"}
+      ],
+      "parity": "partial",
+      "parity_notes": "The numeric clearance contract matches. What is not established statically is whether entering/leaving fullscreen invalidates and re-renders the GPUI view at the correct time. That is runtime behavior, not an IPC requirement in GPUI."
+    },
+    {
+      "id": "fullscreen.close_and_update",
+      "area": "fullscreen lifecycle transitions",
+      "oracle_contract": "Closing a macOS fullscreen main window first exits fullscreen and then hides it, avoiding an empty black space. Update installation preparation also exits macOS fullscreen and fails after a bounded five-second missing-transition timeout.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1322-1330", "note": "hideMainWindow fullscreen exit"},
+        {"kind": "verified_source", "path": "apps/desktop/src/update-window.ts", "lines": "7-34", "note": "five-second update fullscreen exit timeout"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1841-1856", "note": "test pins close-fullscreen-hide behavior"}
+      ],
+      "target_static_state": "No close-hide interception, close_window marker, set_fullscreen marker, or update-window equivalent was found in the scanned Rust shell scope.",
+      "target_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_close_hide_interception", "note": "exact-marker absence in scanned Rust scope"}
+      ],
+      "parity": "gap",
+      "parity_notes": "The target has no oracle-equivalent close-hide lifecycle at all, so the specialized fullscreen-exit path is absent as a consequence."
+    },
+    {
+      "id": "drag.regions",
+      "area": "custom titlebar drag regions",
+      "oracle_contract": "On macOS, explicit data-window-drag rows own drag geometry; DOM-order no-drag boxes subtract portals and controls. Sidebar top strip/logo row and the conversation header are marked. A recall watcher pulses app-region values because Electron can retain stale drag rects.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "packages/client/web/src/base.css", "lines": "53-115", "note": "one drag declaration, no-drag subtraction, recall pulse"},
+        {"kind": "verified_source", "path": "packages/client/web/src/window-drag/regions.ts", "lines": "1-15,36-64,78-92", "note": "executable geometry contract"},
+        {"kind": "verified_source", "path": "packages/client/web/src/window-drag/recall.ts", "lines": "1-20,54-64,76-101", "note": "stale-rect recollection watcher"},
+        {"kind": "verified_source", "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx", "lines": "298-299", "note": "top strip and logo row marks"},
+        {"kind": "verified_source", "path": "packages/client/ui-conversation/src/client/skeleton/ConversationHeader.tsx", "lines": "18", "note": "conversation header mark"}
+      ],
+      "target_static_state": "GPUI WindowDragRegion uses WindowControlArea::Drag, titlebar_double_click on double-click, and start_window_move on non-Windows single press. The shell applies drag regions to the macOS sidebar strip, logo row, rail, and conversation header.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/components.rs", "lines": "73-87", "note": "WindowDragRegion implementation"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "309-340", "note": "sidebar top strip/logo row drag regions"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "368-386", "note": "collapsed rail drag region"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "546-577", "note": "conversation header drag region"}
+      ],
+      "parity": "partial",
+      "parity_notes": "The named row coverage and double-click intent match. Exact hit-testing subtraction around buttons, overlays, drawer masks, and scrolling content cannot be inferred from the DOM-specific oracle and needs native GPUI hit-test validation. The Electron stale-rect recall watcher is not expected to port literally."
+    },
+    {
+      "id": "windows.caption_shell",
+      "area": "Windows hidden titlebar caption and content shape",
+      "oracle_contract": "Windows uses titleBarStyle hidden plus a native titleBarOverlay of height 40, initially colored from the theme fallback. The renderer marks html[data-windows-titlebar], reserves 40px above the frame, draws a draggable caption band, rounds only the content area top-left corner by 16px, and synchronizes caption color/symbol color from computed theme CSS.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "271-276", "note": "hidden titlebar and overlay construction"},
+        {"kind": "verified_source", "path": "apps/desktop/src/windows-layout.ts", "lines": "1-4", "note": "WINDOWS_TITLEBAR_HEIGHT = 40"},
+        {"kind": "verified_source", "path": "apps/desktop/src/preload-windows.ts", "lines": "7-62", "note": "marker, CSS variable, palette observer, windowsAppearance IPC"},
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1310-1319", "note": "validated setTitleBarOverlay updates"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/AppFrame.module.css", "lines": "26-52,105-121", "note": "caption padding, drag band, content radius, fullscreen clearance"}
+      ],
+      "target_static_state": "GPUI uses appears_transparent on Windows and draws three custom 46x40 caption controls with native Min/Max/Close hit areas. It does not show evidence of theme-driven caption color synchronization or a separate draggable full-width caption band outside the conversation header.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "20-30,47-93", "note": "transparent titlebar and caption controls"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "575-577", "note": "caption controls appended to conversation header on Windows"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_windows_caption_menu", "note": "menu markers absent; palette synchronization was established by source review, not a scan token"}
+      ],
+      "parity": "partial",
+      "parity_notes": "The 40px caption height and native control hit areas match the oracle geometry, but the oracle's Application/Edit caption menus, full caption drag composition, palette synchronization, and exact 16px content-corner composition are not established in the current shell entrypoint."
+    },
+    {
+      "id": "windows.caption_menu",
+      "area": "Windows caption menus",
+      "oracle_contract": "The Windows caption contains Application and Edit menu buttons in a shadow-DOM menubar at the caption row. Native popups are requested through windowsMenu IPC, coordinates are multiplied by the current Chromium zoom factor, keyboard ArrowLeft/ArrowRight moves between buttons, ArrowDown opens, and editor focus/selection is restored.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/preload-menu.ts", "lines": "6-113", "note": "caption menu implementation"},
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1277-1308", "note": "windowsMenu IPC validation, native popup construction, zoom-scaled coordinates"}
+      ],
+      "target_static_state": "No exact Windows caption menu markers were found in the scanned Rust scope.",
+      "target_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_windows_caption_menu", "note": "exact-marker absence"}
+      ],
+      "parity": "gap",
+      "parity_notes": "This is not just visual chrome: it carries application/edit commands and focus restoration. The zoom-factor multiplication is Electron-specific coordinate mapping, not evidence of a user zoom feature."
+    },
+    {
+      "id": "windows.tray_close",
+      "area": "Windows tray and close-to-background",
+      "oracle_contract": "Windows creates a tray icon for the whole run. Clicking it or choosing Open refocuses the hidden window; Quit uses the normal quit path. The first close asks for background confirmation and persists a background-close-confirmed marker under userData; afterwards close hides while the Host keeps running.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1252-1263", "note": "tray and background notice construction"},
+        {"kind": "verified_source", "path": "apps/desktop/src/tray.ts", "lines": "17-48", "note": "tray click/menu/dispose"},
+        {"kind": "verified_source", "path": "apps/desktop/src/background-notice.ts", "lines": "1-56", "note": "one-time acknowledgement and persistent marker"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1773-1795", "note": "test pins close-to-tray and Host survival"}
+      ],
+      "target_static_state": "No tray/background-close markers were found in the scanned Rust scope, and no close-hide interception was found.",
+      "target_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_tray_implementation,target.no_close_hide_interception", "note": "exact-marker absence"}
+      ],
+      "parity": "gap",
+      "parity_notes": "The Rust single-instance implementation is Unix-only as currently invoked, so the Windows tray/reopen/background lifecycle is both unimplemented and lacking the oracle's single-instance basis on Windows."
+    },
+    {
+      "id": "shell.close_hide_quit",
+      "area": "close hide quit lifecycle",
+      "oracle_contract": "Primary-window close is prevented and converted to hide unless quitting/installer/session-ending. The workspace document and Host continue. Quit is separately confirmed after Host task inspection; approved quit hides windows, disposes tray/dialogs/platform views, closes the Host, drains operation reports, then quits. macOS window-all-closed does not quit; other platforms do.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1331-1358", "note": "close-hide ownership"},
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1505-1557", "note": "activate/window-all-closed/before-quit and finishQuit"},
+        {"kind": "verified_source", "path": "apps/desktop/src/quit-confirmation.ts", "lines": "15-21,50-95", "note": "Host inspection and confirmation copy decision"}
+      ],
+      "target_static_state": "Cmd-Q invokes Launch::quit, waits for backend close with a 21-second upper bound, then cx.quit. focus_primary_window can activate/recreate a window on open-url/reopen. No close-hide interception or quit-confirmation evidence was found.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "835-847,873-890", "note": "focus/reopen and Cmd-Q action"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/launch.rs", "lines": "22-24,113-130", "note": "backend close timeout and quit future"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_close_hide_interception", "note": "exact-marker absence"}
+      ],
+      "parity": "gap",
+      "parity_notes": "Backend teardown exists, but user-visible close/hide/confirmation semantics do not. Whether GPUI's default close destroys the window or exits the app was not established and must be runtime-tested before choosing the interception point."
+    },
+    {
+      "id": "shell.activation_single_instance",
+      "area": "single instance deep link reopen",
+      "oracle_contract": "The oracle claims Electron single-instance ownership before profile lifecycle; later launches focus the owner. dsh://open or dsh://open/ focuses the primary window; macOS activate with no visible windows focuses/recreates it.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/single-instance.ts", "lines": "16-26", "note": "single-instance ownership"},
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "1483-1507", "note": "focusPrimaryWindow, open-url, activate"}
+      ],
+      "target_static_state": "Rust implements a Unix socket/flock owner, forwards only a Focus activation, accepts only dsh://open or dsh://open/, and handles open_urls/reopen by focusing or recreating the primary window. The call in launch.rs is cfg(unix); no Windows implementation is present in this file.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/host/src/instance.rs", "lines": "14-28,105-144", "note": "deep-link mapping and Unix owner claim"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/launch.rs", "lines": "41-57", "note": "cfg(unix) claim invocation"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "849-915", "note": "open_urls, on_reopen, startup window"}
+      ],
+      "parity": "partial",
+      "parity_notes": "macOS/Unix activation intent matches statically. Windows single-instance behavior is a verified conditional-compilation gap. OS registration of the dsh scheme is packaging/launch territory and was not re-audited here."
+    },
+    {
+      "id": "linux.chrome",
+      "area": "Linux platform shell",
+      "oracle_contract": "The oracle does not apply hidden titlebar, vibrancy, transparent background, fullscreen relay, or a custom Windows caption on Linux. It still creates the same 1280x820/520x600 BrowserWindow and an edit/application menu structure.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/main.ts", "lines": "264-297,302-312", "note": "platform conditional construction and relay"},
+        {"kind": "verified_source", "path": "apps/desktop/tests/main-startup.spec.ts", "lines": "1157-1178,1279-1287", "note": "tests pin no Linux titlebar/vibrancy/fullscreen relay"}
+      ],
+      "target_static_state": "Platform::current maps non-macOS/non-Windows to Linux. Linux gets appears_transparent=false, opaque window background, no vibrancy, no custom titlebar flag, and no collapsed rail in the workspace-layout helper.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/theme.rs", "lines": "58-86", "note": "platform mapping and flags"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/window.rs", "lines": "20-30", "note": "Linux opaque/nontransparent options"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/workspace_layout.rs", "lines": "232-241", "note": "non-vibrancy/non-custom-titlebar platform keeps a collapsed rail"}
+      ],
+      "parity": "partial",
+      "parity_notes": "Basic chrome/material conditionals align. Linux native menu, window-control behavior, and actual compositing are runtime/toolkit dependent and were not validated."
+    },
+    {
+      "id": "layout.resize_response",
+      "area": "window resizing and internal shell resizing",
+      "oracle_contract": "The frame measures its own width with ResizeObserver+rAF. Sidebar auto-collapses below 1024px and drawer mode below 768px except Windows titlebar mode. Discrete track changes animate, while live window resize and active drags are instant. Sidebar/right panel drag handles write clamped widths at pointer cadence.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/AppFrame.tsx", "lines": "143-175,202-260,336-340", "note": "measurement, drag state, handles"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/AppFrame.module.css", "lines": "11-24,214-255", "note": "transition and handle behavior"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/stores.ts", "lines": "103-128", "note": "clamped sidebar/rightbar actions and breakpoint override reset"}
+      ],
+      "target_static_state": "The shell reads viewport width during render, auto-collapses using should_auto_collapse, computes columns, and renders a drawer mask/panel. sidebar_width is initialized to the default and read, but the shell entrypoint scan found no resize-handle integration markers. WorkspaceLayout has resize_sidebar/resize_right_panel helpers but the current shell does not use that type.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "55-77,694-768", "note": "viewport/auto-collapse/compute_columns/drawer rendering"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/workspace_layout.rs", "lines": "128-180", "note": "unused layout helper resize APIs"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_integrated_panel_resize", "note": "no DragHandle/resize_sidebar/col-resize/mouse-move integration markers in apps/dsh-gpui/src/main.rs"}
+      ],
+      "parity": "partial",
+      "parity_notes": "Responsive width reaction exists in rudimentary form. User resizing of sidebar/right panel, exact breakpoint behavior, transition suppression, right-panel fullscreen/docking concessions, and motion parity are incomplete or unintegrated."
+    },
+    {
+      "id": "zoom.font_scaling",
+      "area": "zoom and font scaling",
+      "oracle_contract": "Desktop does not implement Chromium window zoom as the product zoom contract. Fixed desktop primary+Equal (and primary+Shift+Equal) / primary+Minus shortcuts step text, code, and terminal font sizes together by 1px, clamped per role, persisted in one settings mutation, ignoring repeat/composition/default-prevented input and terminal regions. Web retains browser zoom.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "packages/client/ui-theme/README.md", "lines": "36", "note": "product-facing contract summary"},
+        {"kind": "verified_source", "path": "packages/client/ui-theme/src/client/index.ts", "lines": "283-303,557-587", "note": "one-mutation adjustment and fixed shortcut registration/input filter"},
+        {"kind": "verified_source", "path": "packages/client/ui-theme/src/theme-settings.ts", "lines": "23-61", "note": "text 10-22 default 14, code 10-16 default 11, terminal 10-20 default 13"}
+      ],
+      "target_static_state": "The target typography foundation has content and code font sizes with content clamping 10-22 and defaults 14/11. It has no terminal font-size field in Typography, no fixed shortcut registration in the shell keybinding list, and no settings mutation/persistence evidence in the scan.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/theme.rs", "lines": "294-347", "note": "Typography fields and content clamp"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "873-880", "note": "current keybinding list contains sidebar/new/tab/escape/cmd-q only"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_font_zoom_shortcuts", "note": "exact-marker absence"}
+      ],
+      "parity": "gap",
+      "parity_notes": "The foundation's text/code ranges are aligned, but the user-visible zoom-equivalent shortcut, terminal role, durable mutation, repeat filtering, and terminal-region exclusion are missing."
+    },
+    {
+      "id": "welcome.window",
+      "area": "welcome window chrome",
+      "oracle_contract": "The sign-in welcome UI is a separate fixed-size 600x700 content-sized centered window, non-resizable/non-maximizable/non-fullscreenable. macOS uses hidden titlebar, traffic lights at (21,21), menu vibrancy, active visual effects, transparent background. Windows uses hidden titlebar, transparent 42px overlay, acrylic background. Linux uses opaque white and default chrome.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/welcome-window.ts", "lines": "16-48", "note": "all fixed window/material options"},
+        {"kind": "verified_source", "path": "apps/desktop/src/welcome-window.ts", "lines": "116-130", "note": "navigation denial and show only after load"}
+      ],
+      "target_static_state": "The current GPUI shell opens only one main window. A settings-account implementation unit contains onboarding/welcome as an in-window overlay with platform drag regions, but it is not evidence of the oracle's separate fixed-size welcome window.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "824-833", "note": "open_main_window opens the shell window"},
+        {"kind": "verified_source", "path": "rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs", "lines": "55-60,264-294", "note": "in-window overlay implementation unit"},
+        {"kind": "verified_source", "path": "window-shell-scan.json", "lines": "target.shell.reopen_quit", "note": "the scan's only open-window evidence is the main shell path"}
+      ],
+      "parity": "divergence-or-gap",
+      "parity_notes": "This may be an intentional architecture change or an unimplemented migration piece; the source alone does not say. Do not treat the in-window onboarding unit as proof of welcome-window parity because its size, window ownership, material, and lifecycle differ."
+    },
+    {
+      "id": "persistence.window_and_layout",
+      "area": "persistence",
+      "oracle_contract": "No durable main-window geometry store was found in the scanned oracle scope. Shell layout preferences are explicitly transient: closing the sidebar forgets its drag width; right-panel width survives close only in the in-memory store. Font sizes are durable through Host-backed settings. Windows close-to-background acknowledgement is durable in a marker file.",
+      "oracle_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "oracle.no_window_geometry_persistence", "note": "no window-state/windowState/restoreBounds/saveBounds exact markers in scanned oracle scope"},
+        {"kind": "verified_source", "path": "packages/client/ui-layout/src/client/stores.ts", "lines": "12-15,69-76", "note": "transient layout preferences and width semantics"},
+        {"kind": "verified_source", "path": "packages/client/ui-theme/src/client/index.ts", "lines": "320-342", "note": "durable settings adoption after writes"},
+        {"kind": "verified_source", "path": "apps/desktop/src/background-notice.ts", "lines": "8-15,41-52", "note": "persistent background-close marker"}
+      ],
+      "target_static_state": "No durable window-geometry markers were found in the scanned Rust scope. HarnessShell layout state is in-memory. Typography has setters but no settings-backend mutation evidence in the shell. No background-close marker exists because the tray lifecycle is absent.",
+      "target_evidence": [
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_window_geometry_persistence", "note": "exact-marker absence"},
+        {"kind": "verified_source", "path": "rust/apps/dsh-gpui/src/main.rs", "lines": "41-77", "note": "in-memory HarnessShell state initialization"},
+        {"kind": "verified_source", "path": "rust/crates/ui-prelude/src/theme.rs", "lines": "294-347", "note": "typography state and setter only"}
+      ],
+      "parity": "partial",
+      "parity_notes": "Both sides lack durable window geometry, so do not invent a geometry persistence requirement. The target matches transient layout conceptually but misses oracle-durable font settings and Windows background acknowledgement because those features are absent."
+    },
+    {
+      "id": "overlays.update_shell",
+      "area": "shell-owned update overlays",
+      "oracle_contract": "Shell update/mandatory-update UI is not a separate native window in the normal path: isolated WebContentsView overlays are attached inside the product window, transparent, resized with the owner, inset below the 40px caption on Windows, and block owner keyboard input while preserving native caption operability.",
+      "oracle_evidence": [
+        {"kind": "verified_source", "path": "apps/desktop/src/update-overlay.ts", "lines": "35-83", "note": "WebContentsView overlay geometry/input lifecycle"},
+        {"kind": "verified_source", "path": "apps/desktop/src/mandatory-update-window.ts", "lines": "50-58,114-116", "note": "embedded Windows vs separate surface owner choice"}
+      ],
+      "target_static_state": "No mandatory-update or update-overlay Rust markers were found during source review. The settings-account overlay implementation demonstrates a GPUI in-window overlay pattern, but it is account/onboarding-specific and not an update shell contract.",
+      "target_evidence": [
+        {"kind": "verified_source", "path": "rust/crates/client/ui-settings-account/src/units/u152b/onboarding.rs", "lines": "55-60", "note": "window-root overlay pattern in an unrelated feature"},
+        {"kind": "verified_scoped_absence", "path": "window-shell-scan.json", "lines": "target.no_update_overlay", "note": "exact-marker absence in scanned Rust scope"}
+      ],
+      "parity": "gap",
+      "parity_notes": "Treat as open implementation scope, not as evidence that GPUI cannot express the pattern."
+    }
+  ]
+}

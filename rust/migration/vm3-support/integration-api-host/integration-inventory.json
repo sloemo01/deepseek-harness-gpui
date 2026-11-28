@@ -1,0 +1,1868 @@
+{
+  "generated_at": "2026-11-28T03:11:36.777189+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "lane_ref_inspected": "origin/devin/lane-api-model",
+  "compilation": "not run; static scan only",
+  "rows": [
+    {
+      "source_package": "packages/account/deepseek-account",
+      "crate": "dsh-account-deepseek-account",
+      "target": "rust/crates/account/deepseek-account",
+      "target_scope": "rust/crates/account/deepseek-account/src/units/u010a",
+      "unit_id": "u010a",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1575,
+      "oracle_files": [
+        "packages/account/deepseek-account/src/client-metadata.ts",
+        "packages/account/deepseek-account/src/details.ts",
+        "packages/account/deepseek-account/src/index.ts",
+        "packages/account/deepseek-account/src/logout.ts",
+        "packages/account/deepseek-account/src/notifications.ts",
+        "packages/account/deepseek-account/src/protocol.ts",
+        "packages/account/deepseek-account/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-authorization",
+          "short_name": "authorization",
+          "section": "peerDependencies",
+          "line": 60
+        },
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "peerDependencies",
+          "line": 58
+        },
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 61
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-webserver",
+          "short_name": "host-webserver",
+          "section": "peerDependencies",
+          "line": 62
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "peerDependencies",
+          "line": 63
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-values",
+          "short_name": "util-values",
+          "section": "peerDependencies",
+          "line": 59
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/account/deepseek-auth",
+      "crate": "dsh-account-deepseek-auth",
+      "target": "rust/crates/account/deepseek-auth",
+      "target_scope": "rust/crates/account/deepseek-auth/src/units/u004a",
+      "unit_id": "u004a",
+      "owner": "api-model",
+      "ownership_status": "completed_baseline",
+      "oracle_loc": 372,
+      "oracle_files": [
+        "packages/account/deepseek-auth/src/index.ts",
+        "packages/account/deepseek-auth/src/types.ts"
+      ],
+      "main_state": {
+        "state": "implemented",
+        "rust_files": 5,
+        "rust_loc": 1159,
+        "has_readme": true
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 5,
+        "rust_loc": 1159,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 41
+        },
+        {
+          "package": "@deepseek-ai/dsh-deepseek-account",
+          "short_name": "deepseek-account",
+          "section": "peerDependencies",
+          "line": 42
+        },
+        {
+          "package": "@deepseek-ai/dsh-error",
+          "short_name": "error",
+          "section": "peerDependencies",
+          "line": 43
+        },
+        {
+          "package": "@deepseek-ai/dsh-launch-environment",
+          "short_name": "launch-environment",
+          "section": "peerDependencies",
+          "line": 44
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/acp/acp",
+      "crate": "dsh-acp-acp",
+      "target": "rust/crates/acp/acp",
+      "target_scope": "rust/crates/acp/acp/src/units/u006a",
+      "unit_id": "u006a",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1786,
+      "oracle_files": [
+        "packages/acp/acp/src/codec.ts",
+        "packages/acp/acp/src/content.ts",
+        "packages/acp/acp/src/index.ts",
+        "packages/acp/acp/src/mcp.ts",
+        "packages/acp/acp/src/model-control.ts",
+        "packages/acp/acp/src/session.ts",
+        "packages/acp/acp/src/updates.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 36
+        },
+        {
+          "package": "@deepseek-ai/dsh-agent",
+          "short_name": "agent",
+          "section": "peerDependencies",
+          "line": 41
+        },
+        {
+          "package": "@deepseek-ai/dsh-attachment",
+          "short_name": "attachment",
+          "section": "peerDependencies",
+          "line": 42
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm",
+          "short_name": "llm",
+          "section": "peerDependencies",
+          "line": 43
+        },
+        {
+          "package": "@deepseek-ai/dsh-mcp-client",
+          "short_name": "mcp-client",
+          "section": "peerDependencies",
+          "line": 44
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 45
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-persistence",
+          "short_name": "session-persistence",
+          "section": "peerDependencies",
+          "line": 46
+        },
+        {
+          "package": "@deepseek-ai/dsh-token-meter",
+          "short_name": "token-meter",
+          "section": "peerDependencies",
+          "line": 47
+        },
+        {
+          "package": "@deepseek-ai/dsh-user-approval",
+          "short_name": "user-approval",
+          "section": "peerDependencies",
+          "line": 48
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/gateway",
+      "crate": "dsh-api-gateway",
+      "target": "rust/crates/api/gateway",
+      "target_scope": "rust/crates/api/gateway/src/units/u001",
+      "unit_id": "u001",
+      "owner": "api-model",
+      "ownership_status": "completed_baseline",
+      "oracle_loc": 5744,
+      "oracle_files": [
+        "packages/api/gateway/src/access.ts",
+        "packages/api/gateway/src/client/index.ts",
+        "packages/api/gateway/src/client/journal-stream.ts",
+        "packages/api/gateway/src/client/remote-events.ts",
+        "packages/api/gateway/src/client/remote-stream.ts",
+        "packages/api/gateway/src/client/snapshot-stream.ts",
+        "packages/api/gateway/src/client/stream-client.ts",
+        "packages/api/gateway/src/index.ts",
+        "packages/api/gateway/src/remote-error-codes.ts",
+        "packages/api/gateway/src/stream-protocol.ts",
+        "packages/api/gateway/src/stream-server.ts",
+        "packages/api/gateway/src/types.ts",
+        "packages/api/gateway/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "implemented",
+        "rust_files": 16,
+        "rust_loc": 7940,
+        "has_readme": true
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 16,
+        "rust_loc": 7940,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 66
+        },
+        {
+          "package": "@deepseek-ai/dsh-timeout",
+          "short_name": "timeout",
+          "section": "dependencies",
+          "line": 67
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "dependencies",
+          "line": 70
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/job-controller",
+      "crate": "dsh-api-job-controller",
+      "target": "rust/crates/api/job-controller",
+      "target_scope": "rust/crates/api/job-controller/src/units/u008a",
+      "unit_id": "u008a",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1004,
+      "oracle_files": [
+        "packages/api/job-controller/src/client/index.ts",
+        "packages/api/job-controller/src/client/model.ts",
+        "packages/api/job-controller/src/client/service.ts",
+        "packages/api/job-controller/src/index.ts",
+        "packages/api/job-controller/src/observe.ts",
+        "packages/api/job-controller/src/rows.ts",
+        "packages/api/job-controller/src/types.ts",
+        "packages/api/job-controller/src/wake.ts",
+        "packages/api/job-controller/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "dependencies",
+          "line": 74
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/remote-access",
+      "crate": "dsh-api-remote-access",
+      "target": "rust/crates/api/remote-access",
+      "target_scope": "rust/crates/api/remote-access/src/units/u009a",
+      "unit_id": "u009a",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1080,
+      "oracle_files": [
+        "packages/api/remote-access/src/client/index.ts",
+        "packages/api/remote-access/src/client/mount.ts",
+        "packages/api/remote-access/src/client/state.ts",
+        "packages/api/remote-access/src/client/when-allowed.ts",
+        "packages/api/remote-access/src/index.ts",
+        "packages/api/remote-access/src/snapshot.ts",
+        "packages/api/remote-access/src/types.ts",
+        "packages/api/remote-access/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "dependencies",
+          "line": 74
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/remotes",
+      "crate": "dsh-api-remotes",
+      "target": "rust/crates/api/remotes",
+      "target_scope": "rust/crates/api/remotes/src/units/u010b",
+      "unit_id": "u010b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 486,
+      "oracle_files": [
+        "packages/api/remotes/src/client/index.ts",
+        "packages/api/remotes/src/index.ts",
+        "packages/api/remotes/src/remote-events.ts",
+        "packages/api/remotes/src/types.ts",
+        "packages/api/remotes/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 58
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-values",
+          "short_name": "util-values",
+          "section": "dependencies",
+          "line": 59
+        },
+        {
+          "package": "@deepseek-ai/dsh-scope",
+          "short_name": "scope",
+          "section": "peerDependencies",
+          "line": 63
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/session-controller",
+      "crate": "dsh-api-session-controller",
+      "target": "rust/crates/api/session-controller",
+      "target_scope": "rust/crates/api/session-controller/src/units/u002",
+      "unit_id": "u002",
+      "owner": "api-model",
+      "ownership_status": "completed_baseline",
+      "oracle_loc": 9702,
+      "oracle_files": [
+        "packages/api/session-controller/src/agent.ts",
+        "packages/api/session-controller/src/archived-session-gate.ts",
+        "packages/api/session-controller/src/assistant-stream.ts",
+        "packages/api/session-controller/src/catalog.ts",
+        "packages/api/session-controller/src/client/contract/events.ts",
+        "packages/api/session-controller/src/client/contract/session.ts",
+        "packages/api/session-controller/src/client/contract/sessions.ts",
+        "packages/api/session-controller/src/client/contract/snapshot.ts",
+        "packages/api/session-controller/src/client/index.ts",
+        "packages/api/session-controller/src/client/ordered-baseline.ts",
+        "packages/api/session-controller/src/client/scope.ts",
+        "packages/api/session-controller/src/client/session-wire-event.ts",
+        "packages/api/session-controller/src/client/sessions/assistant-stream.ts",
+        "packages/api/session-controller/src/client/sessions/buffered-pages.ts",
+        "packages/api/session-controller/src/client/sessions/directories.ts",
+        "packages/api/session-controller/src/client/sessions/facets.ts",
+        "packages/api/session-controller/src/client/sessions/history-records.ts",
+        "packages/api/session-controller/src/client/sessions/lineage.ts",
+        "packages/api/session-controller/src/client/sessions/manager.ts",
+        "packages/api/session-controller/src/client/sessions/notifier.ts",
+        "packages/api/session-controller/src/client/sessions/projection-store.ts",
+        "packages/api/session-controller/src/client/sessions/remotes.ts",
+        "packages/api/session-controller/src/client/sessions/service.ts",
+        "packages/api/session-controller/src/client/sessions/session.ts",
+        "packages/api/session-controller/src/client/time-zone.ts",
+        "packages/api/session-controller/src/client/transport.ts",
+        "packages/api/session-controller/src/commands.ts",
+        "packages/api/session-controller/src/continuation.ts",
+        "packages/api/session-controller/src/control.ts",
+        "packages/api/session-controller/src/file-references.ts",
+        "packages/api/session-controller/src/history.ts",
+        "packages/api/session-controller/src/history/assistant-stream.ts",
+        "packages/api/session-controller/src/history/controller.ts",
+        "packages/api/session-controller/src/history/listener.ts",
+        "packages/api/session-controller/src/index.ts",
+        "packages/api/session-controller/src/list.ts",
+        "packages/api/session-controller/src/media-references.ts",
+        "packages/api/session-controller/src/remote-events.ts",
+        "packages/api/session-controller/src/session-resource.ts",
+        "packages/api/session-controller/src/skill-catalog.ts",
+        "packages/api/session-controller/src/state/controller.ts",
+        "packages/api/session-controller/src/state/listener.ts",
+        "packages/api/session-controller/src/types.ts",
+        "packages/api/session-controller/src/web/controller.ts",
+        "packages/api/session-controller/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "implemented",
+        "rust_files": 19,
+        "rust_loc": 6910,
+        "has_readme": true
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 19,
+        "rust_loc": 6910,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 82
+        },
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 83
+        },
+        {
+          "package": "@deepseek-ai/dsh-timeout",
+          "short_name": "timeout",
+          "section": "dependencies",
+          "line": 84
+        },
+        {
+          "package": "@deepseek-ai/dsh-agent",
+          "short_name": "agent",
+          "section": "peerDependencies",
+          "line": 91
+        },
+        {
+          "package": "@deepseek-ai/dsh-agent-default-model",
+          "short_name": "agent-default-model",
+          "section": "peerDependencies",
+          "line": 92
+        },
+        {
+          "package": "@deepseek-ai/dsh-agent-preset-registry",
+          "short_name": "agent-preset-registry",
+          "section": "peerDependencies",
+          "line": 93
+        },
+        {
+          "package": "@deepseek-ai/dsh-api-gateway",
+          "short_name": "api-gateway",
+          "section": "peerDependencies",
+          "line": 55
+        },
+        {
+          "package": "@deepseek-ai/dsh-attachment",
+          "short_name": "attachment",
+          "section": "peerDependencies",
+          "line": 95
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 96
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-file-upload",
+          "short_name": "client-file-upload",
+          "section": "peerDependencies",
+          "line": 56
+        },
+        {
+          "package": "@deepseek-ai/dsh-commands",
+          "short_name": "commands",
+          "section": "peerDependencies",
+          "line": 98
+        },
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 99
+        },
+        {
+          "package": "@deepseek-ai/dsh-file-reference",
+          "short_name": "file-reference",
+          "section": "peerDependencies",
+          "line": 100
+        },
+        {
+          "package": "@deepseek-ai/dsh-fs",
+          "short_name": "fs",
+          "section": "peerDependencies",
+          "line": 101
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm",
+          "short_name": "llm",
+          "section": "peerDependencies",
+          "line": 102
+        },
+        {
+          "package": "@deepseek-ai/dsh-native-command",
+          "short_name": "native-command",
+          "section": "peerDependencies",
+          "line": 103
+        },
+        {
+          "package": "@deepseek-ai/dsh-scope",
+          "short_name": "scope",
+          "section": "peerDependencies",
+          "line": 104
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 105
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-persistence",
+          "short_name": "session-persistence",
+          "section": "peerDependencies",
+          "line": 106
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-projection",
+          "short_name": "session-projection",
+          "section": "peerDependencies",
+          "line": 107
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-projection-cache",
+          "short_name": "session-projection-cache",
+          "section": "peerDependencies",
+          "line": 108
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-query",
+          "short_name": "session-query",
+          "section": "peerDependencies",
+          "line": 109
+        },
+        {
+          "package": "@deepseek-ai/dsh-session-title",
+          "short_name": "session-title",
+          "section": "peerDependencies",
+          "line": 110
+        },
+        {
+          "package": "@deepseek-ai/dsh-settings",
+          "short_name": "settings",
+          "section": "peerDependencies",
+          "line": 111
+        },
+        {
+          "package": "@deepseek-ai/dsh-skill",
+          "short_name": "skill",
+          "section": "peerDependencies",
+          "line": 112
+        },
+        {
+          "package": "@deepseek-ai/dsh-subagent",
+          "short_name": "subagent",
+          "section": "peerDependencies",
+          "line": 113
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "peerDependencies",
+          "line": 114
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-registry",
+          "short_name": "typert-registry",
+          "section": "peerDependencies",
+          "line": 115
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-time",
+          "short_name": "util-time",
+          "section": "peerDependencies",
+          "line": 116
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-values",
+          "short_name": "util-values",
+          "section": "peerDependencies",
+          "line": 117
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-workspace-path",
+          "short_name": "util-workspace-path",
+          "section": "peerDependencies",
+          "line": 118
+        },
+        {
+          "package": "@deepseek-ai/dsh-working-directory",
+          "short_name": "working-directory",
+          "section": "peerDependencies",
+          "line": 120
+        },
+        {
+          "package": "@deepseek-ai/dsh-workspace",
+          "short_name": "workspace",
+          "section": "peerDependencies",
+          "line": 119
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/settings-controller",
+      "crate": "dsh-api-settings-controller",
+      "target": "rust/crates/api/settings-controller",
+      "target_scope": "rust/crates/api/settings-controller/src/units/u006b",
+      "unit_id": "u006b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 461,
+      "oracle_files": [
+        "packages/api/settings-controller/src/credentials.ts",
+        "packages/api/settings-controller/src/index.ts",
+        "packages/api/settings-controller/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-agent-preset-registry",
+          "short_name": "agent-preset-registry",
+          "section": "peerDependencies",
+          "line": 58
+        },
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 59
+        },
+        {
+          "package": "@deepseek-ai/dsh-native-command",
+          "short_name": "native-command",
+          "section": "peerDependencies",
+          "line": 60
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 61
+        },
+        {
+          "package": "@deepseek-ai/dsh-settings",
+          "short_name": "settings",
+          "section": "peerDependencies",
+          "line": 62
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "peerDependencies",
+          "line": 63
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/terminal-controller",
+      "crate": "dsh-api-terminal-controller",
+      "target": "rust/crates/api/terminal-controller",
+      "target_scope": "rust/crates/api/terminal-controller/src/units/u004a",
+      "unit_id": "u004a",
+      "owner": "api-model",
+      "ownership_status": "completed_baseline",
+      "oracle_loc": 2864,
+      "oracle_files": [
+        "packages/api/terminal-controller/src/agent.ts",
+        "packages/api/terminal-controller/src/client/bindings.ts",
+        "packages/api/terminal-controller/src/client/close-requests.ts",
+        "packages/api/terminal-controller/src/client/index.ts",
+        "packages/api/terminal-controller/src/client/inventory.ts",
+        "packages/api/terminal-controller/src/client/model.ts",
+        "packages/api/terminal-controller/src/client/retention.ts",
+        "packages/api/terminal-controller/src/client/roster.ts",
+        "packages/api/terminal-controller/src/client/shell-preference.ts",
+        "packages/api/terminal-controller/src/index.ts",
+        "packages/api/terminal-controller/src/retention.ts",
+        "packages/api/terminal-controller/src/screen.ts",
+        "packages/api/terminal-controller/src/shells.ts",
+        "packages/api/terminal-controller/src/stream.ts",
+        "packages/api/terminal-controller/src/terminal.ts",
+        "packages/api/terminal-controller/src/types.ts",
+        "packages/api/terminal-controller/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "metadata-only",
+        "rust_files": 1,
+        "rust_loc": 26,
+        "has_readme": true
+      },
+      "lane_api_model_state": {
+        "state": "metadata-only",
+        "rust_files": 1,
+        "rust_loc": 26,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 58
+        },
+        {
+          "package": "@deepseek-ai/dsh-lazy-require",
+          "short_name": "lazy-require",
+          "section": "dependencies",
+          "line": 59
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "dependencies",
+          "line": 60
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-values",
+          "short_name": "util-values",
+          "section": "dependencies",
+          "line": 61
+        },
+        {
+          "package": "@deepseek-ai/dsh-subprocess",
+          "short_name": "subprocess",
+          "section": "peerDependencies",
+          "line": 68
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/workspace-controller",
+      "crate": "dsh-api-workspace-controller",
+      "target": "rust/crates/api/workspace-controller",
+      "target_scope": "rust/crates/api/workspace-controller/src/units/u005a",
+      "unit_id": "u005a",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1970,
+      "oracle_files": [
+        "packages/api/workspace-controller/src/client/index.ts",
+        "packages/api/workspace-controller/src/client/model.ts",
+        "packages/api/workspace-controller/src/client/service.ts",
+        "packages/api/workspace-controller/src/commands.ts",
+        "packages/api/workspace-controller/src/default-directory.ts",
+        "packages/api/workspace-controller/src/default-workspace.ts",
+        "packages/api/workspace-controller/src/directory-picker.ts",
+        "packages/api/workspace-controller/src/feed.ts",
+        "packages/api/workspace-controller/src/index.ts",
+        "packages/api/workspace-controller/src/types.ts",
+        "packages/api/workspace-controller/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 78
+        },
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 79
+        },
+        {
+          "package": "@deepseek-ai/dsh-native-command",
+          "short_name": "native-command",
+          "section": "dependencies",
+          "line": 80
+        },
+        {
+          "package": "@deepseek-ai/dsh-api-gateway",
+          "short_name": "api-gateway",
+          "section": "peerDependencies",
+          "line": 51
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 52
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-directory-picker",
+          "short_name": "host-directory-picker",
+          "section": "peerDependencies",
+          "line": 88
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 89
+        },
+        {
+          "package": "@deepseek-ai/dsh-storage-domain",
+          "short_name": "storage-domain",
+          "section": "peerDependencies",
+          "line": 90
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "peerDependencies",
+          "line": 91
+        },
+        {
+          "package": "@deepseek-ai/dsh-workspace",
+          "short_name": "workspace",
+          "section": "peerDependencies",
+          "line": 92
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/api/workspace-files",
+      "crate": "dsh-api-workspace-files",
+      "target": "rust/crates/api/workspace-files",
+      "target_scope": "rust/crates/api/workspace-files/src/units/u008b",
+      "unit_id": "u008b",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1657,
+      "oracle_files": [
+        "packages/api/workspace-files/src/changes.ts",
+        "packages/api/workspace-files/src/client/change-feed.ts",
+        "packages/api/workspace-files/src/client/index.ts",
+        "packages/api/workspace-files/src/client/provider.ts",
+        "packages/api/workspace-files/src/client/remote.ts",
+        "packages/api/workspace-files/src/client/types.ts",
+        "packages/api/workspace-files/src/index.ts",
+        "packages/api/workspace-files/src/search.ts",
+        "packages/api/workspace-files/src/types.ts",
+        "packages/api/workspace-files/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-deque",
+          "short_name": "deque",
+          "section": "dependencies",
+          "line": 56
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "dependencies",
+          "line": 57
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-ripgrep",
+          "short_name": "util-ripgrep",
+          "section": "dependencies",
+          "line": 60
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/credentials/authorization",
+      "crate": "dsh-credentials-authorization",
+      "target": "rust/crates/credentials/authorization",
+      "target_scope": "rust/crates/credentials/authorization/src/units/u005b",
+      "unit_id": "u005b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 541,
+      "oracle_files": [
+        "packages/credentials/authorization/src/index.ts",
+        "packages/credentials/authorization/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 493,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 41
+        },
+        {
+          "package": "@deepseek-ai/dsh-error",
+          "short_name": "error",
+          "section": "peerDependencies",
+          "line": 42
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": [
+        "dsh-credentials-credentials"
+      ]
+    },
+    {
+      "source_package": "packages/credentials/credentials-local",
+      "crate": "dsh-credentials-credentials-local",
+      "target": "rust/crates/credentials/credentials-local",
+      "target_scope": "rust/crates/credentials/credentials-local/src/units/u005b",
+      "unit_id": "u005b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 930,
+      "oracle_files": [
+        "packages/credentials/credentials-local/src/index.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 1202,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-atomic-write",
+          "short_name": "atomic-write",
+          "section": "peerDependencies",
+          "line": 35
+        },
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "peerDependencies",
+          "line": 36
+        },
+        {
+          "package": "@deepseek-ai/dsh-home-paths",
+          "short_name": "home-paths",
+          "section": "peerDependencies",
+          "line": 38
+        },
+        {
+          "package": "@deepseek-ai/dsh-launch-environment",
+          "short_name": "launch-environment",
+          "section": "peerDependencies",
+          "line": 37
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": [
+        "dsh-credentials-credentials"
+      ]
+    },
+    {
+      "source_package": "packages/credentials/credentials",
+      "crate": "dsh-credentials-credentials",
+      "target": "rust/crates/credentials/credentials",
+      "target_scope": "rust/crates/credentials/credentials/src/units/u007a",
+      "unit_id": "u007a",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 485,
+      "oracle_files": [
+        "packages/credentials/credentials/src/api-key.ts",
+        "packages/credentials/credentials/src/index.ts",
+        "packages/credentials/credentials/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 298,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 46
+        },
+        {
+          "package": "@deepseek-ai/dsh-launch-environment",
+          "short_name": "launch-environment",
+          "section": "peerDependencies",
+          "line": 39
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/authentication-desktop",
+      "crate": "dsh-host-authentication-desktop",
+      "target": "rust/crates/host/authentication-desktop",
+      "target_scope": "rust/crates/host/authentication-desktop/src/units/u007a",
+      "unit_id": "u007a",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 42,
+      "oracle_files": [
+        "packages/host/authentication-desktop/src/index.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 72,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 31
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/authentication-token",
+      "crate": "dsh-host-authentication-token",
+      "target": "rust/crates/host/authentication-token",
+      "target_scope": "rust/crates/host/authentication-token/src/units/u010c",
+      "unit_id": "u010c",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 629,
+      "oracle_files": [
+        "packages/host/authentication-token/src/browser-auth.ts",
+        "packages/host/authentication-token/src/index.ts",
+        "packages/host/authentication-token/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-credentials",
+          "short_name": "credentials",
+          "section": "dependencies",
+          "line": 30
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 35
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-webserver",
+          "short_name": "host-webserver",
+          "section": "peerDependencies",
+          "line": 36
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/directory-picker-auto",
+      "crate": "dsh-host-directory-picker-auto",
+      "target": "rust/crates/host/directory-picker-auto",
+      "target_scope": "rust/crates/host/directory-picker-auto/src/units/u005b",
+      "unit_id": "u005b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 217,
+      "oracle_files": [
+        "packages/host/directory-picker-auto/src/index.ts",
+        "packages/host/directory-picker-auto/src/probe.ts",
+        "packages/host/directory-picker-auto/src/resolve.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-launch-environment",
+          "short_name": "launch-environment",
+          "section": "dependencies",
+          "line": 57
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 37
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-ui-directory-picker-browse",
+          "short_name": "client-ui-directory-picker-browse",
+          "section": "peerDependencies",
+          "line": 38
+        },
+        {
+          "package": "@deepseek-ai/dsh-client-ui-directory-picker-native",
+          "short_name": "client-ui-directory-picker-native",
+          "section": "peerDependencies",
+          "line": 39
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-directory-picker-browse",
+          "short_name": "host-directory-picker-browse",
+          "section": "peerDependencies",
+          "line": 40
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-directory-picker-native",
+          "short_name": "host-directory-picker-native",
+          "section": "peerDependencies",
+          "line": 41
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-webserver",
+          "short_name": "host-webserver",
+          "section": "peerDependencies",
+          "line": 42
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/directory-picker-browse",
+      "crate": "dsh-host-directory-picker-browse",
+      "target": "rust/crates/host/directory-picker-browse",
+      "target_scope": "rust/crates/host/directory-picker-browse/src/units/u005c",
+      "unit_id": "u005c",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 339,
+      "oracle_files": [
+        "packages/host/directory-picker-browse/src/index.ts",
+        "packages/host/directory-picker-browse/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-host-directory-picker",
+          "short_name": "host-directory-picker",
+          "section": "dependencies",
+          "line": 35
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/directory-picker-native",
+      "crate": "dsh-host-directory-picker-native",
+      "target": "rust/crates/host/directory-picker-native",
+      "target_scope": "rust/crates/host/directory-picker-native/src/units/u008c",
+      "unit_id": "u008c",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 812,
+      "oracle_files": [
+        "packages/host/directory-picker-native/src/index.ts",
+        "packages/host/directory-picker-native/src/native-picker.ts",
+        "packages/host/directory-picker-native/src/win32-dialog-bindings.ts",
+        "packages/host/directory-picker-native/src/win32-dialog-host.ts",
+        "packages/host/directory-picker-native/src/win32-dialog-logic.ts",
+        "packages/host/directory-picker-native/src/win32-dialog-worker.ts",
+        "packages/host/directory-picker-native/src/win32-dialog.ts",
+        "packages/host/directory-picker-native/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-host-directory-picker",
+          "short_name": "host-directory-picker",
+          "section": "dependencies",
+          "line": 40
+        },
+        {
+          "package": "@deepseek-ai/dsh-native-command",
+          "short_name": "native-command",
+          "section": "dependencies",
+          "line": 41
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/directory-picker",
+      "crate": "dsh-host-directory-picker",
+      "target": "rust/crates/host/directory-picker",
+      "target_scope": "rust/crates/host/directory-picker/src/units/u011a",
+      "unit_id": "u011a",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 154,
+      "oracle_files": [
+        "packages/host/directory-picker/src/index.ts",
+        "packages/host/directory-picker/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/frontend-static",
+      "crate": "dsh-host-frontend-static",
+      "target": "rust/crates/host/frontend-static",
+      "target_scope": "rust/crates/host/frontend-static/src/units/u009b",
+      "unit_id": "u009b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 153,
+      "oracle_files": [
+        "packages/host/frontend-static/src/index.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-client-connection",
+          "short_name": "client-connection",
+          "section": "peerDependencies",
+          "line": 36
+        },
+        {
+          "package": "@deepseek-ai/dsh-host-webserver",
+          "short_name": "host-webserver",
+          "section": "peerDependencies",
+          "line": 35
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/open-in-app",
+      "crate": "dsh-host-open-in-app",
+      "target": "rust/crates/host/open-in-app",
+      "target_scope": "rust/crates/host/open-in-app/src/units/u007b",
+      "unit_id": "u007b",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1682,
+      "oracle_files": [
+        "packages/host/open-in-app/src/catalog.ts",
+        "packages/host/open-in-app/src/icons.ts",
+        "packages/host/open-in-app/src/index.ts",
+        "packages/host/open-in-app/src/internals.ts",
+        "packages/host/open-in-app/src/resolver.ts",
+        "packages/host/open-in-app/src/shared.ts",
+        "packages/host/open-in-app/tsdown.config.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-launch-environment",
+          "short_name": "launch-environment",
+          "section": "dependencies",
+          "line": 44
+        },
+        {
+          "package": "@deepseek-ai/dsh-native-command",
+          "short_name": "native-command",
+          "section": "dependencies",
+          "line": 45
+        },
+        {
+          "package": "@deepseek-ai/dsh-subprocess",
+          "short_name": "subprocess",
+          "section": "dependencies",
+          "line": 46
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/plugin-inventory",
+      "crate": "dsh-host-plugin-inventory",
+      "target": "rust/crates/host/plugin-inventory",
+      "target_scope": "rust/crates/host/plugin-inventory/src/units/u008c",
+      "unit_id": "u008c",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 198,
+      "oracle_files": [
+        "packages/host/plugin-inventory/src/index.ts",
+        "packages/host/plugin-inventory/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 146,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-agent-preset-registry",
+          "short_name": "agent-preset-registry",
+          "section": "peerDependencies",
+          "line": 57
+        },
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "peerDependencies",
+          "line": 58
+        },
+        {
+          "package": "@deepseek-ai/dsh-typert-protocol",
+          "short_name": "typert-protocol",
+          "section": "peerDependencies",
+          "line": 59
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/product-telemetry-otel",
+      "crate": "dsh-host-product-telemetry-otel",
+      "target": "rust/crates/host/product-telemetry-otel",
+      "target_scope": "rust/crates/host/product-telemetry-otel/src/units/u006b",
+      "unit_id": "u006b",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 121,
+      "oracle_files": [
+        "packages/host/product-telemetry-otel/src/index.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-otel",
+          "short_name": "otel",
+          "section": "peerDependencies",
+          "line": 42
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/host/webserver",
+      "crate": "dsh-host-webserver",
+      "target": "rust/crates/host/webserver",
+      "target_scope": "rust/crates/host/webserver/src/units/u007c",
+      "unit_id": "u007c",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 991,
+      "oracle_files": [
+        "packages/host/webserver/src/index.ts",
+        "packages/host/webserver/src/injections.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/sdk/client",
+      "crate": "dsh-sdk-client",
+      "target": "rust/crates/sdk/client",
+      "target_scope": "rust/crates/sdk/client/src/units/u011b",
+      "unit_id": "u011b",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1438,
+      "oracle_files": [
+        "packages/sdk/client/src/api.ts",
+        "packages/sdk/client/src/client.ts",
+        "packages/sdk/client/src/dispose.ts",
+        "packages/sdk/client/src/index.ts",
+        "packages/sdk/client/src/launch.ts",
+        "packages/sdk/client/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 217,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 32
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm",
+          "short_name": "llm",
+          "section": "peerDependencies",
+          "line": 36
+        },
+        {
+          "package": "@deepseek-ai/dsh-sdk-protocol",
+          "short_name": "sdk-protocol",
+          "section": "peerDependencies",
+          "line": 37
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 38
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": [
+        "dsh-sdk-protocol"
+      ]
+    },
+    {
+      "source_package": "packages/sdk/protocol",
+      "crate": "dsh-sdk-protocol",
+      "target": "rust/crates/sdk/protocol",
+      "target_scope": "rust/crates/sdk/protocol/src/units/u004c",
+      "unit_id": "u004c",
+      "owner": "api-model",
+      "ownership_status": "retained_by_original_lane",
+      "oracle_loc": 577,
+      "oracle_files": [
+        "packages/sdk/protocol/src/index.ts",
+        "packages/sdk/protocol/src/transport.ts",
+        "packages/sdk/protocol/src/types.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "implemented",
+        "rust_files": 1,
+        "rust_loc": 653,
+        "has_readme": true
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-commands",
+          "short_name": "commands",
+          "section": "peerDependencies",
+          "line": 32
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm",
+          "short_name": "llm",
+          "section": "peerDependencies",
+          "line": 33
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 34
+        },
+        {
+          "package": "@deepseek-ai/dsh-subagent",
+          "short_name": "subagent",
+          "section": "peerDependencies",
+          "line": 35
+        },
+        {
+          "package": "@deepseek-ai/dsh-user-questions",
+          "short_name": "user-questions",
+          "section": "peerDependencies",
+          "line": 37
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    },
+    {
+      "source_package": "packages/sdk/server",
+      "crate": "dsh-sdk-server",
+      "target": "rust/crates/sdk/server",
+      "target_scope": "rust/crates/sdk/server/src/units/u011c",
+      "unit_id": "u011c",
+      "owner": "vm1-api-surface",
+      "ownership_status": "reassigned_to_support_lane",
+      "oracle_loc": 1274,
+      "oracle_files": [
+        "packages/sdk/server/src/index.ts",
+        "packages/sdk/server/src/process-events.ts",
+        "packages/sdk/server/src/query-activity.ts",
+        "packages/sdk/server/src/query-content.ts",
+        "packages/sdk/server/src/query-input.ts",
+        "packages/sdk/server/src/server.ts",
+        "packages/sdk/server/src/user-questions.ts"
+      ],
+      "main_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "lane_api_model_state": {
+        "state": "placeholder",
+        "rust_files": 1,
+        "rust_loc": 3,
+        "has_readme": false
+      },
+      "oracle_internal_dependencies": [
+        {
+          "package": "@deepseek-ai/dsh-brand",
+          "short_name": "brand",
+          "section": "dependencies",
+          "line": 35
+        },
+        {
+          "package": "@deepseek-ai/dsh-agent",
+          "short_name": "agent",
+          "section": "peerDependencies",
+          "line": 40
+        },
+        {
+          "package": "@deepseek-ai/dsh-attachment",
+          "short_name": "attachment",
+          "section": "peerDependencies",
+          "line": 41
+        },
+        {
+          "package": "@deepseek-ai/dsh-commands",
+          "short_name": "commands",
+          "section": "peerDependencies",
+          "line": 42
+        },
+        {
+          "package": "@deepseek-ai/dsh-deepseek-auth",
+          "short_name": "deepseek-auth",
+          "section": "peerDependencies",
+          "line": 56
+        },
+        {
+          "package": "@deepseek-ai/dsh-goal",
+          "short_name": "goal",
+          "section": "peerDependencies",
+          "line": 43
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm",
+          "short_name": "llm",
+          "section": "peerDependencies",
+          "line": 44
+        },
+        {
+          "package": "@deepseek-ai/dsh-llm-deepseek-api-key",
+          "short_name": "llm-deepseek-api-key",
+          "section": "peerDependencies",
+          "line": 45
+        },
+        {
+          "package": "@deepseek-ai/dsh-permission-presets",
+          "short_name": "permission-presets",
+          "section": "peerDependencies",
+          "line": 46
+        },
+        {
+          "package": "@deepseek-ai/dsh-schedule",
+          "short_name": "schedule",
+          "section": "peerDependencies",
+          "line": 47
+        },
+        {
+          "package": "@deepseek-ai/dsh-scope",
+          "short_name": "scope",
+          "section": "peerDependencies",
+          "line": 48
+        },
+        {
+          "package": "@deepseek-ai/dsh-sdk-protocol",
+          "short_name": "sdk-protocol",
+          "section": "peerDependencies",
+          "line": 49
+        },
+        {
+          "package": "@deepseek-ai/dsh-session",
+          "short_name": "session",
+          "section": "peerDependencies",
+          "line": 50
+        },
+        {
+          "package": "@deepseek-ai/dsh-subagent",
+          "short_name": "subagent",
+          "section": "peerDependencies",
+          "line": 51
+        },
+        {
+          "package": "@deepseek-ai/dsh-user-approval",
+          "short_name": "user-approval",
+          "section": "peerDependencies",
+          "line": 52
+        },
+        {
+          "package": "@deepseek-ai/dsh-user-questions",
+          "short_name": "user-questions",
+          "section": "peerDependencies",
+          "line": 53
+        },
+        {
+          "package": "@deepseek-ai/dsh-util-time",
+          "short_name": "util-time",
+          "section": "peerDependencies",
+          "line": 54
+        },
+        {
+          "package": "@deepseek-ai/dsh-working-directory",
+          "short_name": "working-directory",
+          "section": "peerDependencies",
+          "line": 55
+        }
+      ],
+      "main_manifest_internal_dependencies": [],
+      "lane_api_model_manifest_internal_dependencies": []
+    }
+  ]
+}

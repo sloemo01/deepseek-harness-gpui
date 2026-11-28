@@ -1,0 +1,7 @@
+{"time_ms":0,"event":"open","stream":"a","generation":1}
+{"time_ms":1,"event":"produce","stream":"a","generation":1,"seq":1}
+{"time_ms":1,"event":"enqueue_write","stream":"a","generation":1,"seq":1,"bytes":100}
+{"time_ms":10,"event":"cancel_requested","stream":"a","generation":1}
+{"time_ms":20,"event":"cancel_propagated","stream":"a","generation":1}
+{"time_ms":200,"event":"source_cleanup","stream":"a","generation":1}
+{"time_ms":201,"event":"terminal","stream":"a","generation":1,"kind":"cancelled"}

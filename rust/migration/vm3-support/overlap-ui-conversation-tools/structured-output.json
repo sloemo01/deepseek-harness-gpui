@@ -1,0 +1,14 @@
+{
+  "lane": "overlap-ui-conversation-tools",
+  "status": "complete-with-gaps",
+  "summary": "Completed read-only overlap inventory and oracle reconciliation for devin/lane-ui-conversation-tools at 911ba90ca7340061a778cba9bb7c537b03b8959f. Found 41 current overlapping files across 13 support-owned scopes (the copied ownership report is stale at 39 because two MCP files were added after its lane head). Built a reproducible collector, exact CSV/JSON inventories, locale key validation, curated divergence evidence, completeness assessment, and merge guidance. No production implementation, manifests, ownership files, TypeScript oracle files, or git refs were modified; no broad build or Rust compilation was run.",
+  "artifacts": [
+    "README.md",
+    "collect_overlap.py",
+    "overlap-report.json",
+    "overlap-files.csv",
+    "reconciliation-assessment.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "High-confidence gaps: (1) support-ui-panels head 318c625c68391e209b023735a942c14cd64c27cc and vm2-execution-runtime head 21747def0bb5bc8a51e24022737eea8ec65f9f0a are nonzero but unavailable in the shared checkout, so their implementations could not be diffed and must not be overwritten; (2) vm2-ui-conversation, vm2-ui-chat, and vm2-fs-shell-terminal are visible at zero-change placeholder head 11b690809265bc02b50f6e292a51bba4e64243bd, so lane files are currently the only implementation evidence for those scopes; (3) verified oracle mismatches include inverted pending-interaction precedence in rust/crates/client/ui-session/src/units/u123a/pending.rs lines 32-105 versus packages/client/ui-session/src/client/index.ts lines 391-485, inverted session-panel probe aggregation in visibility.rs lines 66-70 versus visibility.ts lines 69-74 and 177-185, non-equivalent conversation assembler behavior in assembler.rs lines 90-142 versus assembler.ts lines 198-272 and 393-471, chat process unicode/lazy-args/dedupe/latest-running mismatches in process.rs lines 98-178 versus process-activity.ts lines 27-164, unserialized feedback resync in controller.rs lines 142-195 versus controller.ts lines 124-149 and 259-285, and major incomplete model surfaces for tool-fs, bash, and MCP. Locale key sets match exactly for all six UI locale tables, but message text was not fully validated."
+}

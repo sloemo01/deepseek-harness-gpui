@@ -1,0 +1,45 @@
+{
+  "lane": "ui-keyboard-shortcut-diff",
+  "factuality": "verified oracle registrations; Primary means Meta on macOS and Control on Windows/Linux; omitted profiles have no default binding",
+  "sources": [
+    "packages/client/ui-workspace/src/client/shortcuts.ts:74-146",
+    "packages/client/ui-layout/src/client/index.ts:354-367",
+    "packages/client/ui-sidebar-right/src/client/shortcuts.ts:421-491",
+    "packages/client/ui-sidebar-files/src/client/index.ts:131-139",
+    "packages/client/ui-sidebar-browser/src/client/index.ts:47-55",
+    "packages/client/ui-sidebar-terminal/src/client/index.ts:55-63",
+    "packages/client/ui-open-in-app/src/client/index.ts:86-94",
+    "packages/client/ui-settings-general/src/client/index.ts:214-223",
+    "packages/client/ui-shortcuts/src/client/index.ts:47-57",
+    "packages/client/ui-theme/src/client/index.ts:560-586",
+    "packages/client/ui-shortcuts/src/client/fixed.ts:505-511"
+  ],
+  "commands": [
+    {"id":"session.new","code":"KeyN","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"session.search","code":"KeyK","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"workspace.add","code":"KeyO","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"session.rename","code":"KeyG","desktop":{"macos":["primary","alt"],"windows":["primary","alt"],"linux":["primary","alt"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"session.fork","code":"KeyF","desktop":{"macos":["primary","alt"],"windows":["primary","alt"],"linux":["primary","alt"]},"web":{"macos":["primary","shift"],"windows":["primary","shift"]}},
+    {"id":"session.archive","code":"KeyA","desktop":{"macos":["primary","shift"],"windows":["primary","shift"],"linux":["primary","shift"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"session.toggleRead","code":"KeyU","desktop":{"macos":["primary","shift"],"windows":["primary","shift"]},"web":{"macos":["primary","shift"],"windows":["primary","shift"]}},
+    {"id":"sidebar.left.toggle","code":"KeyB","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"sidebar.right.toggle","code":"KeyB","desktop":{"macos":["primary","alt"],"windows":["primary","alt"],"linux":["primary","alt"]},"web":{"macos":["primary","shift"],"windows":["primary","shift"]}},
+    {"id":"workspace.files","code":"KeyP","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"browser.new","code":"KeyT","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"terminal.new","code":"Backquote","desktop":{"macos":["control"],"windows":["control"],"linux":["control"]},"web":{"macos":["control"],"windows":["control"]}},
+    {"id":"workspace.openLocal","code":"KeyO","desktop":{"macos":["primary","alt"],"windows":["primary","alt"],"linux":["primary","alt"]},"web":{"macos":["primary","shift"],"windows":["primary","shift"]}},
+    {"id":"pane.split","code":"Backslash","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary"],"windows":["primary"]}},
+    {"id":"pane.fullscreen.toggle","code":"Enter","desktop":{"macos":["primary","alt"],"windows":["primary","alt"],"linux":["primary","alt"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"page.close","code":"KeyW","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"page.refresh","code":"KeyR","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"windows":["primary","alt"]}},
+    {"id":"settings.open","code":"Comma","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary","alt"],"windows":["primary","alt"]}},
+    {"id":"shortcuts.open","code":"Slash","desktop":{"macos":["primary"],"windows":["primary"],"linux":["primary"]},"web":{"macos":["primary"],"windows":["primary"],"linux":["primary"]}}
+  ],
+  "fixed_commands": [
+    {"id":"fontSize.increase","runtime":"desktop only","bindings":[{"code":"Equal","modifiers":["primary"]},{"code":"Equal","modifiers":["primary","shift"]}]},
+    {"id":"fontSize.decrease","runtime":"desktop only","bindings":[{"code":"Minus","modifiers":["primary"]}]},
+    {"id":"fixed.move","runtime":"all","bindings":[{"code":"ArrowUp","modifiers":[]},{"code":"ArrowDown","modifiers":[]}]},
+    {"id":"fixed.select","runtime":"all","bindings":[{"code":"Enter","modifiers":[]}]},
+    {"id":"fixed.dismiss","runtime":"all","bindings":[{"code":"Escape","modifiers":[]}]}
+  ]
+}

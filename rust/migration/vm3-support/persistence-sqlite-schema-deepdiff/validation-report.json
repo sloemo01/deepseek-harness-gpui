@@ -1,0 +1,1403 @@
+{
+  "fixtures": {
+    "session_query": {
+      "checks": [
+        {
+          "detail": [],
+          "name": "persistent_object_inventory_exact",
+          "ok": true
+        },
+        {
+          "detail": [],
+          "name": "temporary_object_inventory_exact",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "application_id",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "user_version",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "search_state_singleton",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "live_persisted_check",
+          "ok": true
+        },
+        {
+          "detail": [
+            [
+              "s",
+              0
+            ]
+          ],
+          "name": "fts5_query_operational",
+          "ok": true
+        }
+      ],
+      "database": "session-query-sqlite",
+      "main_objects": {
+        "table:persisted_docs": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "text",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "session_id",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "seq",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "type",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "time",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "surface",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "codepoint_length",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs",
+          "sql": "CREATE VIRTUAL TABLE persisted_docs USING fts5(\n  text, session_id UNINDEXED, seq UNINDEXED, type UNINDEXED, time UNINDEXED,\n  surface UNINDEXED, codepoint_length UNINDEXED, tokenize = 'unicode61'\n)",
+          "tbl_name": "persisted_docs",
+          "type": "table"
+        },
+        "table:persisted_docs_config": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "k",
+              "notnull": true,
+              "pk": 1,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "v",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs_config",
+          "sql": "CREATE TABLE 'persisted_docs_config'(k PRIMARY KEY, v) WITHOUT ROWID",
+          "tbl_name": "persisted_docs_config",
+          "type": "table"
+        },
+        "table:persisted_docs_content": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "c0",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "c1",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "c2",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "c3",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "c4",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "c5",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 7,
+              "default": null,
+              "name": "c6",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs_content",
+          "sql": "CREATE TABLE 'persisted_docs_content'(id INTEGER PRIMARY KEY, c0, c1, c2, c3, c4, c5, c6)",
+          "tbl_name": "persisted_docs_content",
+          "type": "table"
+        },
+        "table:persisted_docs_data": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "block",
+              "notnull": false,
+              "pk": 0,
+              "type": "BLOB"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs_data",
+          "sql": "CREATE TABLE 'persisted_docs_data'(id INTEGER PRIMARY KEY, block BLOB)",
+          "tbl_name": "persisted_docs_data",
+          "type": "table"
+        },
+        "table:persisted_docs_docsize": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "sz",
+              "notnull": false,
+              "pk": 0,
+              "type": "BLOB"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs_docsize",
+          "sql": "CREATE TABLE 'persisted_docs_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
+          "tbl_name": "persisted_docs_docsize",
+          "type": "table"
+        },
+        "table:persisted_docs_idx": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "segid",
+              "notnull": true,
+              "pk": 1,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "term",
+              "notnull": true,
+              "pk": 2,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "pgno",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_docs_idx",
+          "sql": "CREATE TABLE 'persisted_docs_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+          "tbl_name": "persisted_docs_idx",
+          "type": "table"
+        },
+        "table:persisted_sessions": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "version",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "created_at",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "cwd",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "parent_session",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "seed_length",
+              "notnull": false,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "delegation_depth",
+              "notnull": false,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 7,
+              "default": null,
+              "name": "agent_preset",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 8,
+              "default": null,
+              "name": "revision",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 9,
+              "default": null,
+              "name": "generation",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "persisted_sessions",
+          "sql": "CREATE TABLE persisted_sessions (\n  id TEXT PRIMARY KEY, version INTEGER NOT NULL, created_at INTEGER NOT NULL,\n  cwd TEXT, parent_session TEXT, seed_length INTEGER, delegation_depth INTEGER,\n  agent_preset TEXT, revision TEXT NOT NULL, generation INTEGER NOT NULL\n) STRICT",
+          "tbl_name": "persisted_sessions",
+          "type": "table"
+        },
+        "table:search_state": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "singleton",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "global_generation",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "search_state",
+          "sql": "CREATE TABLE search_state (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), global_generation INTEGER NOT NULL) STRICT",
+          "tbl_name": "search_state",
+          "type": "table"
+        }
+      },
+      "ok": true,
+      "temp_objects": {
+        "table:live_docs": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "text",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "session_id",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "seq",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "type",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "time",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "surface",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "codepoint_length",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs",
+          "sql": "CREATE VIRTUAL TABLE live_docs USING fts5(\n  text, session_id UNINDEXED, seq UNINDEXED, type UNINDEXED, time UNINDEXED,\n  surface UNINDEXED, codepoint_length UNINDEXED, tokenize = 'unicode61'\n)",
+          "tbl_name": "live_docs",
+          "type": "table"
+        },
+        "table:live_docs_config": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "k",
+              "notnull": true,
+              "pk": 1,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "v",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs_config",
+          "sql": "CREATE TABLE 'live_docs_config'(k PRIMARY KEY, v) WITHOUT ROWID",
+          "tbl_name": "live_docs_config",
+          "type": "table"
+        },
+        "table:live_docs_content": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "c0",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "c1",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "c2",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "c3",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "c4",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "c5",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            },
+            {
+              "cid": 7,
+              "default": null,
+              "name": "c6",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs_content",
+          "sql": "CREATE TABLE 'live_docs_content'(id INTEGER PRIMARY KEY, c0, c1, c2, c3, c4, c5, c6)",
+          "tbl_name": "live_docs_content",
+          "type": "table"
+        },
+        "table:live_docs_data": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "block",
+              "notnull": false,
+              "pk": 0,
+              "type": "BLOB"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs_data",
+          "sql": "CREATE TABLE 'live_docs_data'(id INTEGER PRIMARY KEY, block BLOB)",
+          "tbl_name": "live_docs_data",
+          "type": "table"
+        },
+        "table:live_docs_docsize": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": false,
+              "pk": 1,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "sz",
+              "notnull": false,
+              "pk": 0,
+              "type": "BLOB"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs_docsize",
+          "sql": "CREATE TABLE 'live_docs_docsize'(id INTEGER PRIMARY KEY, sz BLOB)",
+          "tbl_name": "live_docs_docsize",
+          "type": "table"
+        },
+        "table:live_docs_idx": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "segid",
+              "notnull": true,
+              "pk": 1,
+              "type": ""
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "term",
+              "notnull": true,
+              "pk": 2,
+              "type": ""
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "pgno",
+              "notnull": false,
+              "pk": 0,
+              "type": ""
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_docs_idx",
+          "sql": "CREATE TABLE 'live_docs_idx'(segid, term, pgno, PRIMARY KEY(segid, term)) WITHOUT ROWID",
+          "tbl_name": "live_docs_idx",
+          "type": "table"
+        },
+        "table:live_sessions": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "id",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "version",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "created_at",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "cwd",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "parent_session",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 5,
+              "default": null,
+              "name": "seed_length",
+              "notnull": false,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 6,
+              "default": null,
+              "name": "delegation_depth",
+              "notnull": false,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 7,
+              "default": null,
+              "name": "agent_preset",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 8,
+              "default": null,
+              "name": "fingerprint",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 9,
+              "default": null,
+              "name": "persisted",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 10,
+              "default": null,
+              "name": "generation",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "live_sessions",
+          "sql": "CREATE TABLE live_sessions (\n  id TEXT PRIMARY KEY, version INTEGER NOT NULL, created_at INTEGER NOT NULL,\n  cwd TEXT, parent_session TEXT, seed_length INTEGER, delegation_depth INTEGER,\n  agent_preset TEXT, fingerprint TEXT NOT NULL, persisted INTEGER NOT NULL CHECK (persisted IN (0, 1)),\n  generation INTEGER NOT NULL\n) STRICT",
+          "tbl_name": "live_sessions",
+          "type": "table"
+        }
+      }
+    },
+    "session_segment": {
+      "checks": [
+        {
+          "detail": [],
+          "name": "object_inventory_exact",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "application_id",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "user_version",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "strict_tables",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "segment_ancestors_without_rowid",
+          "ok": true
+        },
+        {
+          "detail": [
+            [
+              "s0",
+              5
+            ],
+            [
+              "s1",
+              10
+            ]
+          ],
+          "name": "ancestor_trigger_transitive_rows",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "frames_no_update",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "frames_no_delete",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "segments_no_reparent",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "segment_self_parent_check",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "negative_base_seq_check",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "frame_range_check",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "frame_codec_check",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "segment_fk_enforced",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "exclusive_trace_head_unique",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "exclusive_trace_head_index",
+          "ok": true
+        }
+      ],
+      "database": "session-persistence-sqlite",
+      "objects": {
+        "index:exclusive_trace_head": {
+          "name": "exclusive_trace_head",
+          "sql": "CREATE UNIQUE INDEX exclusive_trace_head ON traces(tail_segment_uuid)",
+          "tbl_name": "traces",
+          "type": "index"
+        },
+        "table:frames": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "segment_uuid",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "start_seq",
+              "notnull": true,
+              "pk": 2,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "end_seq",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "codec",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 4,
+              "default": null,
+              "name": "payload",
+              "notnull": true,
+              "pk": 0,
+              "type": "BLOB"
+            }
+          ],
+          "foreign_keys": [
+            {
+              "from": "segment_uuid",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "segments",
+              "to": "segment_uuid"
+            }
+          ],
+          "name": "frames",
+          "sql": "CREATE TABLE frames (\n      segment_uuid TEXT NOT NULL REFERENCES segments(segment_uuid),\n      start_seq INTEGER NOT NULL CHECK(start_seq >= 0), end_seq INTEGER NOT NULL CHECK(end_seq > start_seq),\n      codec INTEGER NOT NULL CHECK(codec IN (0, 1)), payload BLOB NOT NULL, PRIMARY KEY(segment_uuid, start_seq)\n    ) STRICT",
+          "tbl_name": "frames",
+          "type": "table"
+        },
+        "table:segment_ancestors": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "segment_uuid",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "ancestor_uuid",
+              "notnull": true,
+              "pk": 2,
+              "type": "TEXT"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "end_seq",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [
+            {
+              "from": "ancestor_uuid",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "segments",
+              "to": "segment_uuid"
+            },
+            {
+              "from": "segment_uuid",
+              "id": 1,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "segments",
+              "to": "segment_uuid"
+            }
+          ],
+          "name": "segment_ancestors",
+          "sql": "CREATE TABLE segment_ancestors (\n      segment_uuid TEXT NOT NULL REFERENCES segments(segment_uuid),\n      ancestor_uuid TEXT NOT NULL REFERENCES segments(segment_uuid),\n      end_seq INTEGER NOT NULL CHECK(end_seq >= 0),\n      PRIMARY KEY(segment_uuid, ancestor_uuid), CHECK(segment_uuid != ancestor_uuid)\n    ) STRICT, WITHOUT ROWID",
+          "tbl_name": "segment_ancestors",
+          "type": "table"
+        },
+        "table:segments": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "segment_uuid",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "parent_segment_uuid",
+              "notnull": false,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "parent_end_seq",
+              "notnull": false,
+              "pk": 0,
+              "type": "INTEGER"
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "base_seq",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [
+            {
+              "from": "parent_segment_uuid",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "segments",
+              "to": "segment_uuid"
+            }
+          ],
+          "name": "segments",
+          "sql": "CREATE TABLE segments (\n      segment_uuid TEXT PRIMARY KEY, parent_segment_uuid TEXT REFERENCES segments(segment_uuid), parent_end_seq INTEGER,\n      base_seq INTEGER NOT NULL CHECK(base_seq >= 0),\n      CHECK((parent_segment_uuid IS NULL AND parent_end_seq IS NULL AND base_seq = 0)\n        OR (parent_segment_uuid IS NOT NULL AND parent_end_seq IS NOT NULL AND parent_end_seq >= 0 AND parent_segment_uuid != segment_uuid))\n    ) STRICT",
+          "tbl_name": "segments",
+          "type": "table"
+        },
+        "table:traces": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "trace_uuid",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "header",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 2,
+              "default": null,
+              "name": "tail_segment_uuid",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            },
+            {
+              "cid": 3,
+              "default": null,
+              "name": "inherited_count",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [
+            {
+              "from": "tail_segment_uuid",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "segments",
+              "to": "segment_uuid"
+            }
+          ],
+          "name": "traces",
+          "sql": "CREATE TABLE traces (\n      trace_uuid TEXT PRIMARY KEY, header TEXT NOT NULL,\n      tail_segment_uuid TEXT NOT NULL REFERENCES segments(segment_uuid),\n      inherited_count INTEGER NOT NULL CHECK(inherited_count >= 0)\n    ) STRICT",
+          "tbl_name": "traces",
+          "type": "table"
+        },
+        "trigger:ancestors_no_delete": {
+          "name": "ancestors_no_delete",
+          "sql": "CREATE TRIGGER ancestors_no_delete BEFORE DELETE ON segment_ancestors\n      BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END",
+          "tbl_name": "segment_ancestors",
+          "type": "trigger"
+        },
+        "trigger:ancestors_no_update": {
+          "name": "ancestors_no_update",
+          "sql": "CREATE TRIGGER ancestors_no_update BEFORE UPDATE ON segment_ancestors\n      BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END",
+          "tbl_name": "segment_ancestors",
+          "type": "trigger"
+        },
+        "trigger:frames_no_delete": {
+          "name": "frames_no_delete",
+          "sql": "CREATE TRIGGER frames_no_delete BEFORE DELETE ON frames BEGIN SELECT RAISE(ABORT, 'frames are append-only'); END",
+          "tbl_name": "frames",
+          "type": "trigger"
+        },
+        "trigger:frames_no_update": {
+          "name": "frames_no_update",
+          "sql": "CREATE TRIGGER frames_no_update BEFORE UPDATE ON frames BEGIN SELECT RAISE(ABORT, 'frames are append-only'); END",
+          "tbl_name": "frames",
+          "type": "trigger"
+        },
+        "trigger:segments_index_ancestors": {
+          "name": "segments_index_ancestors",
+          "sql": "CREATE TRIGGER segments_index_ancestors AFTER INSERT ON segments WHEN NEW.parent_segment_uuid IS NOT NULL BEGIN\n      INSERT INTO segment_ancestors VALUES (NEW.segment_uuid, NEW.parent_segment_uuid, NEW.parent_end_seq);\n      INSERT INTO segment_ancestors SELECT NEW.segment_uuid, ancestor_uuid, end_seq\n        FROM segment_ancestors WHERE segment_uuid = NEW.parent_segment_uuid;\n    END",
+          "tbl_name": "segments",
+          "type": "trigger"
+        },
+        "trigger:segments_no_reparent": {
+          "name": "segments_no_reparent",
+          "sql": "CREATE TRIGGER segments_no_reparent BEFORE UPDATE OF parent_segment_uuid, parent_end_seq, base_seq ON segments\n      BEGIN SELECT RAISE(ABORT, 'segment ancestry is immutable'); END",
+          "tbl_name": "segments",
+          "type": "trigger"
+        }
+      },
+      "ok": true
+    },
+    "storage": {
+      "checks": [
+        {
+          "detail": [
+            "table:u_specimen_records",
+            "table:unit_globals",
+            "table:units"
+          ],
+          "name": "object_inventory_exact",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "strict_tables",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "user_version",
+          "ok": true
+        },
+        {
+          "detail": [
+            {
+              "from": "unit",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "units",
+              "to": "name"
+            }
+          ],
+          "name": "unit_globals_fk_no_action",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "unit_globals_fk_enforced",
+          "ok": true
+        },
+        {
+          "detail": null,
+          "name": "record_key_text_pk",
+          "ok": true
+        }
+      ],
+      "database": "storage-sqlite",
+      "objects": {
+        "table:u_specimen_records": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "key",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "value",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "u_specimen_records",
+          "sql": "CREATE TABLE \"u_specimen_records\" (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT",
+          "tbl_name": "u_specimen_records",
+          "type": "table"
+        },
+        "table:unit_globals": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "unit",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "value",
+              "notnull": true,
+              "pk": 0,
+              "type": "TEXT"
+            }
+          ],
+          "foreign_keys": [
+            {
+              "from": "unit",
+              "id": 0,
+              "match": "NONE",
+              "on_delete": "NO ACTION",
+              "on_update": "NO ACTION",
+              "seq": 0,
+              "table": "units",
+              "to": "name"
+            }
+          ],
+          "name": "unit_globals",
+          "sql": "CREATE TABLE unit_globals (unit TEXT PRIMARY KEY REFERENCES units(name), value TEXT NOT NULL) STRICT",
+          "tbl_name": "unit_globals",
+          "type": "table"
+        },
+        "table:units": {
+          "columns": [
+            {
+              "cid": 0,
+              "default": null,
+              "name": "name",
+              "notnull": true,
+              "pk": 1,
+              "type": "TEXT"
+            },
+            {
+              "cid": 1,
+              "default": null,
+              "name": "version",
+              "notnull": true,
+              "pk": 0,
+              "type": "INTEGER"
+            }
+          ],
+          "foreign_keys": [],
+          "name": "units",
+          "sql": "CREATE TABLE units (name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT",
+          "tbl_name": "units",
+          "type": "table"
+        }
+      },
+      "ok": true
+    }
+  },
+  "ok": true,
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_placeholder_state": {
+    "session_persistence_u027b": {
+      "exists": true,
+      "line_count": 3,
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/units/u027b/mod.rs",
+      "placeholder_only": true
+    },
+    "session_persistence_u027c": {
+      "exists": true,
+      "line_count": 3,
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/units/u027c/mod.rs",
+      "placeholder_only": true
+    },
+    "session_query_sqlite": {
+      "exists": true,
+      "line_count": 3,
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session-query/session-query-sqlite/src/units/u033b/mod.rs",
+      "placeholder_only": true
+    },
+    "storage_sqlite": {
+      "exists": true,
+      "line_count": 3,
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/storage/storage-sqlite/src/units/u028c/mod.rs",
+      "placeholder_only": true
+    }
+  },
+  "session_segment_ts_vs_rust": {
+    "all_columns_match": true,
+    "all_foreign_keys_match": true,
+    "all_literal_sql_match": false,
+    "all_normalized_sql_match": true,
+    "all_objects_present": true,
+    "object_comparisons": [
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": true,
+        "normalized_sql_match": true,
+        "object": "index:exclusive_trace_head",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "table:frames",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "table:segment_ancestors",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "table:segments",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "table:traces",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "trigger:ancestors_no_delete",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "trigger:ancestors_no_update",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": true,
+        "normalized_sql_match": true,
+        "object": "trigger:frames_no_delete",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": true,
+        "normalized_sql_match": true,
+        "object": "trigger:frames_no_update",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "trigger:segments_index_ancestors",
+        "oracle_present": true,
+        "rust_present": true
+      },
+      {
+        "columns_match": true,
+        "foreign_keys_match": true,
+        "literal_sql_match": false,
+        "normalized_sql_match": true,
+        "object": "trigger:segments_no_reparent",
+        "oracle_present": true,
+        "rust_present": true
+      }
+    ],
+    "oracle_ddl_source": "packages/session/session-persistence-sqlite/src/sqlite.ts createSchema/createAncestrySchema",
+    "rust_ddl_source": "rust/crates/session/session-persistence-sqlite/src/schema.rs constants",
+    "rust_static_facts": {
+      "counts_objects_for_nonempty_check": true,
+      "crate_contains_journal_mode_wal": false,
+      "missing_constants": [],
+      "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/session/session-persistence-sqlite/src/schema.rs",
+      "rollback_failure_ignored_in_init": true,
+      "schema_file_contains_journal_mode_wal": false,
+      "uses_busy_timeout_pragma": true,
+      "uses_synchronous_full": true
+    }
+  },
+  "target_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "tool": "validate_sqlite_schemas.py"
+}

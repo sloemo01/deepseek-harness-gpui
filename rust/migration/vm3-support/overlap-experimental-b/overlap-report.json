@@ -1,0 +1,2130 @@
+{
+  "behavior_findings": [
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-TIMEOUT-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            233
+          ],
+          "path": "rust/crates/util/timeout/src/units/u068c/mod.rs",
+          "pattern": "pub async fn next",
+          "verified": true
+        },
+        {
+          "lines": [
+            250
+          ],
+          "path": "rust/crates/util/timeout/src/units/u068c/mod.rs",
+          "pattern": "() = self.token.cancelled() => Err(self.state.reason.clone())",
+          "verified": true
+        },
+        {
+          "lines": [
+            304
+          ],
+          "path": "rust/crates/util/timeout/src/units/u068c/mod.rs",
+          "pattern": "upstream.cancelled().await",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            77
+          ],
+          "path": "packages/util/timeout/src/index.ts",
+          "pattern": "never shortens the wait",
+          "verified": true
+        },
+        {
+          "lines": [
+            163
+          ],
+          "path": "packages/util/timeout/src/index.ts",
+          "pattern": "async next<T>",
+          "verified": true
+        },
+        {
+          "lines": [
+            174
+          ],
+          "path": "packages/util/timeout/src/index.ts",
+          "pattern": "Promise.race",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Represent the timeout expiry independently from the fused upstream/token notification. next() may lose only to this watchdog's own timeout; upstream cancellation must remain ordinary cancellation and must not be misclassified as TimeoutReason.",
+      "scope": "rust/crates/util/timeout/src/units/u068c",
+      "severity": "high",
+      "summary": "IdleWatchdog upstream cancellation is returned as the watchdog TimeoutReason; the oracle requires upstream cancellation never to settle or shorten the demand wait."
+    },
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-RIPGREP-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            82
+          ],
+          "path": "rust/crates/util/ripgrep/src/units/u075b/mod.rs",
+          "pattern": "PathBuf::from(\"rg\")",
+          "verified": true
+        },
+        {
+          "lines": [
+            60
+          ],
+          "path": "rust/crates/util/ripgrep/src/units/u075b/mod.rs",
+          "pattern": "to `rg` on PATH",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            11
+          ],
+          "path": "packages/util/ripgrep/src/index.ts",
+          "pattern": "No system executable or remote fallback is used",
+          "verified": true
+        },
+        {
+          "lines": [
+            21
+          ],
+          "path": "packages/util/ripgrep/src/index.ts",
+          "pattern": "@vscode/ripgrep",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Do not merge the PATH fallback as parity behavior. Resolve a packaged sidecar or fail resolution loudly; any development-only fallback needs an explicit integration decision outside the unit semantics.",
+      "scope": "rust/crates/util/ripgrep/src/units/u075b",
+      "severity": "high",
+      "summary": "The Rust port silently falls back to `rg` on PATH although the oracle explicitly forbids a system executable fallback."
+    },
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            919
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "closest a safe-Rust axum transport comes to destroying the socket",
+          "verified": true
+        },
+        {
+          "lines": [
+            988
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "with_graceful_shutdown",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            453
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "response.destroy()",
+          "verified": true
+        },
+        {
+          "lines": [
+            735
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "server.closeAllConnections()",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Use or add a transport seam that can abort/destroy sockets for connection_reset, stream_disconnect, and partial_disconnect, and can close stalled connections during server close. Until then the mock cannot validate the oracle's reset-recovery behavior.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "high",
+      "summary": "Forced-reset mock behaviors are not wire-faithful: the lane implementation closes a streaming channel cleanly and documents that axum cannot distinguish this from a clean end."
+    },
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-002",
+      "lane_evidence": [
+        {
+          "lines": [
+            856
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "path: \"/v1/messages\".to_string()",
+          "verified": true
+        },
+        {
+          "lines": [
+            978
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "\"/v1/messages\",",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            672
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "path.endsWith('/v1/messages')",
+          "verified": true
+        },
+        {
+          "lines": [
+            667
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "const path = new URL",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Route by the oracle suffix rule and store the request URI path in MockLlmRequestRecord.path before comparing implementations.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "high",
+      "summary": "Messages routing and request records lose oracle path behavior: the oracle accepts any POST path ending in `/v1/messages` and records the original path, while the lane registers only exact `/v1/messages` and hardcodes that path in every record."
+    },
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-003",
+      "lane_evidence": [
+        {
+          "lines": [
+            640
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "\"wrong_content_type\" | \"success\"",
+          "verified": true
+        },
+        {
+          "lines": [
+            889,
+            927
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": ".header(\"content-type\", \"text/event-stream; charset=utf-8\")",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            538
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "openSse(response, 'application/json')",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Carry a content-type in BehaviorResult and assert the wrong_content_type wire header in focused tests.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "medium",
+      "summary": "`wrong_content_type` is collapsed into the normal SSE response path; the lane always emits `text/event-stream` for streaming outcomes instead of `application/json` for that behavior."
+    },
+    {
+      "classification": "verified-gap",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-004",
+      "lane_evidence": [
+        {
+          "lines": [
+            132
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "pub struct MockLlmServerOptions",
+          "verified": true
+        },
+        {
+          "absent_pattern": "on_event",
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            153,
+            189
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "readonly onEvent?",
+          "verified": true
+        },
+        {
+          "lines": [
+            291
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "function emit",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Add observer telemetry with observer-failure containment, or document a deliberate native test-harness API replacement and update consumers accordingly.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "high",
+      "summary": "The Rust server has no usable onEvent telemetry observer: the oracle option and emit path are absent even though event types exist in Rust."
+    },
+    {
+      "classification": "verified-gap",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-005",
+      "lane_evidence": [
+        {
+          "absent_pattern": "parse_mock_llm_cli_args",
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "verified": true
+        },
+        {
+          "absent_pattern": "connection_refused",
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            147
+          ],
+          "path": "packages/test-support/llm-mock-server/src/cli.ts",
+          "pattern": "export function parseMockLlmCliArgs",
+          "verified": true
+        },
+        {
+          "lines": [
+            16,
+            86,
+            87
+          ],
+          "path": "packages/test-support/llm-mock-server/src/cli.ts",
+          "pattern": "CONNECTION_REFUSED_BEHAVIOR",
+          "verified": true
+        },
+        {
+          "lines": [
+            9,
+            28
+          ],
+          "path": "packages/test-support/llm-mock-server/src/bin.ts",
+          "pattern": "startMockLlmServer",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Port the CLI parser and entrypoint or explicitly split CLI ownership before accepting either implementation as complete.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "high",
+      "summary": "The CLI half of the TypeScript unit is absent: no parseMockLlmCliArgs equivalent, usage text, connection-refused pseudo-behavior, bin entry, or native binary target exists in the lane crate."
+    },
+    {
+      "classification": "inference-risk",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-006",
+      "lane_evidence": [
+        {
+          "lines": [
+            146,
+            195
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "HashMap<String, f64>",
+          "verified": true
+        },
+        {
+          "lines": [
+            320
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "for (behavior, weight) in configured",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            56,
+            253
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "DEFAULT_MOCK_LLM_RANDOM_WEIGHTS",
+          "verified": true
+        },
+        {
+          "lines": [
+            255
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "Object.entries(configuredWeights)",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Use an ordered map/vector preserving author order, then compare seeded sequences against the TypeScript oracle. This is an inference-risk because the unordered implementation may coincidentally match for some seeds.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "medium",
+      "summary": "Random behavior order is unlikely to be seed-compatible: the oracle iterates insertion-ordered object entries, while the lane stores weights in HashMap and iterates unordered entries."
+    },
+    {
+      "classification": "verified-divergence",
+      "evidence_verified": true,
+      "id": "EXPB-MOCK-007",
+      "lane_evidence": [
+        {
+          "lines": [
+            702
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "let midpoint = (resolved.tool_arguments.len() / 2).max(1)",
+          "verified": true
+        },
+        {
+          "lines": [
+            711
+          ],
+          "path": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+          "pattern": "resolved.tool_arguments[..midpoint]",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            457
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "const midpoint = Math.max(1, Math.floor(options.toolArguments.length / 2))",
+          "verified": true
+        },
+        {
+          "lines": [
+            460
+          ],
+          "path": "packages/test-support/llm-mock-server/src/index.ts",
+          "pattern": "options.toolArguments.slice(0, midpoint)",
+          "verified": true
+        }
+      ],
+      "reconciliation": "At minimum make slicing Unicode-safe; for exact oracle parity define how UTF-16-offset splitting is represented in Rust and add non-ASCII cases.",
+      "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "severity": "medium",
+      "summary": "Tool argument splitting uses byte offsets in Rust but UTF-16 string offsets in TypeScript; non-ASCII valid JSON can split differently and can panic at a non-character boundary."
+    },
+    {
+      "classification": "verified-gap",
+      "evidence_verified": true,
+      "id": "EXPB-ATOMIC-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            315
+          ],
+          "path": "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+          "pattern": "pub struct FileLockOptions",
+          "verified": true
+        },
+        {
+          "lines": [
+            319
+          ],
+          "path": "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+          "pattern": "pub wait_ms: Option<u64>",
+          "verified": true
+        },
+        {
+          "absent_pattern": "pub signal",
+          "path": "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            203
+          ],
+          "path": "packages/util/atomic-write/src/index.ts",
+          "pattern": "signal?: AbortSignal",
+          "verified": true
+        },
+        {
+          "lines": [
+            268,
+            288
+          ],
+          "path": "packages/util/atomic-write/src/index.ts",
+          "pattern": "throwIfAborted",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Add a Rust cancellation-token option and test cancellation before, during, and after acquisition; reconcile this API with whichever support implementation owns the final crate.",
+      "scope": "rust/crates/util/atomic-write/src/units/u077b",
+      "severity": "medium",
+      "summary": "File-lock acquisition cancellation is absent: the oracle's FileLockOptions.signal is checked before acquisition/operation and during waits, but the lane options contain only wait_ms."
+    },
+    {
+      "classification": "verified-gap",
+      "evidence_verified": true,
+      "id": "EXPB-MANIFEST-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            217
+          ],
+          "path": "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+          "pattern": "pub struct DshClientModuleManifest",
+          "verified": true
+        },
+        {
+          "lines": [
+            73
+          ],
+          "path": "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+          "pattern": "pub enum LocalizedText",
+          "verified": true
+        },
+        {
+          "lines": [
+            15,
+            52,
+            115,
+            133,
+            169,
+            178
+          ],
+          "path": "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+          "pattern": "#[serde(crate = \"dsh_prelude::serde\", default)]",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            10
+          ],
+          "path": "packages/util/package-manifest/src/client-module.ts",
+          "pattern": "export interface ClientModuleStylesheetDescriptor",
+          "verified": true
+        },
+        {
+          "lines": [
+            34
+          ],
+          "path": "packages/util/package-manifest/src/client-module.ts",
+          "pattern": "export type ClientModuleFactory",
+          "verified": true
+        },
+        {
+          "lines": [
+            44
+          ],
+          "path": "packages/util/package-manifest/src/types.ts",
+          "pattern": "readonly en: string",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Decide whether the Rust crate is a pure manifest schema or owns the JS bridge metadata. If pure schema, enforce required fields and localized-text invariants at parser boundaries; if bridge metadata is in scope, port the full type surface.",
+      "scope": "rust/crates/util/package-manifest/src/units/u079b",
+      "severity": "medium",
+      "summary": "Client-module artifact types are only skeletal: factory, meta factory, stylesheet descriptor/context, and bundle require shapes are not represented; serde defaults also weaken oracle-required name/version/platform/patch fields and the required English localized-text fallback."
+    },
+    {
+      "classification": "verified-gap",
+      "evidence_verified": true,
+      "id": "EXPB-LAUNCHENV-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            148
+          ],
+          "path": "rust/crates/util/launch-environment/src/units/u078a/mod.rs",
+          "pattern": "pub fn process_environment_snapshot",
+          "verified": true
+        },
+        {
+          "absent_pattern": "DSH_LAUNCH_ENVIRONMENT_KEY",
+          "path": "rust/crates/util/launch-environment/src/units/u078a/mod.rs",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            106,
+            115
+          ],
+          "path": "packages/util/launch-environment/src/index.ts",
+          "pattern": "DSH_LAUNCH_ENVIRONMENT_KEY",
+          "verified": true
+        },
+        {
+          "lines": [
+            114
+          ],
+          "path": "packages/util/launch-environment/src/index.ts",
+          "pattern": "export function launchEnvironmentOf",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Wire the snapshot into the native context/composition seam when that seam exists; do not treat process_environment_snapshot as proof of launcher integration.",
+      "scope": "rust/crates/util/launch-environment/src/units/u078a",
+      "severity": "medium",
+      "summary": "The Cordis integration surface is absent: the oracle exports DSH_LAUNCH_ENVIRONMENT_KEY and launchEnvironmentOf(ctx), while the lane supplies only a process-environment fallback helper."
+    },
+    {
+      "classification": "integration-note",
+      "evidence_verified": true,
+      "id": "EXPB-TEXTSEARCH-001",
+      "lane_evidence": [
+        {
+          "absent_pattern": "pub use units::u078a::*",
+          "path": "rust/crates/util/text-search/src/lib.rs",
+          "verified": true
+        },
+        {
+          "lines": [
+            329
+          ],
+          "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+          "pattern": "pub struct TextSearchIndex",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            240
+          ],
+          "path": "packages/util/text-search/src/index.ts",
+          "pattern": "export class TextSearchIndex",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Whichever implementation survives must expose the intended crate-root API or update all consumers to the versioned unit path deliberately.",
+      "scope": "rust/crates/util/text-search/src/units/u078a",
+      "severity": "high",
+      "summary": "The lane implements the unit but does not re-export it from the crate root, unlike the other completed utility crates in the same branch."
+    },
+    {
+      "classification": "inference-risk",
+      "evidence_verified": true,
+      "id": "EXPB-TEXTSEARCH-002",
+      "lane_evidence": [
+        {
+          "lines": [
+            13
+          ],
+          "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+          "pattern": "exact numeric output differs",
+          "verified": true
+        },
+        {
+          "lines": [
+            220
+          ],
+          "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+          "pattern": "fn subsequence_score",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            240
+          ],
+          "path": "packages/util/text-search/src/index.ts",
+          "pattern": "export class TextSearchIndex",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Build a small oracle case matrix around prefix/substring/subsequence/camel/unspaced-script ties before selecting or merging implementations. Treat output-order divergence as unproven rather than verified.",
+      "scope": "rust/crates/util/text-search/src/units/u078a",
+      "severity": "medium",
+      "summary": "The port explicitly states that exact fuzzy numeric scores differ from fuzzysort. Tier ordering is claimed to be preserved, but result ordering parity is not proven by the implementation evidence."
+    },
+    {
+      "classification": "integration-note",
+      "evidence_verified": true,
+      "id": "EXPB-CHUNKED-001",
+      "lane_evidence": [
+        {
+          "lines": [
+            79
+          ],
+          "path": "rust/crates/util/chunked-list/src/units/u074c/mod.rs",
+          "pattern": "pub fn validate_chunked_list",
+          "verified": true
+        }
+      ],
+      "oracle_evidence": [
+        {
+          "lines": [
+            52
+          ],
+          "path": "packages/util/chunked-list/src/index.ts",
+          "pattern": "export function chunkedListSchema",
+          "verified": true
+        }
+      ],
+      "reconciliation": "Every durable/checkpoint reader must call validation immediately after deserialization, or the final implementation should use a deserializer that enforces the invariant itself.",
+      "scope": "rust/crates/util/chunked-list/src/units/u074c",
+      "severity": "medium",
+      "summary": "Checkpoint validation is manual rather than schema-composed: serde can deserialize structurally invalid empty/oversized chunks unless callers invoke validate_chunked_list."
+    }
+  ],
+  "generated_by": "validate_overlap.py",
+  "inferences_and_limits": [
+    "No Rust compilation or test execution was performed, per resource constraints; compile correctness is unverified.",
+    "Only origin/devin/support-experimental-forge-ui is visible as a support implementation ref in the target repository. Most sparse support-lane heads named in the ownership snapshot are not objects in this repository, so direct support-vs-lane behavior diffs are impossible here. The vm1 snapshot head hash is present only because it is the shared ownership-assignment commit; object presence is not evidence of an implementation commit.",
+    "Static oracle comparison can prove the listed divergences/gaps, but absence of additional findings is not proof of parity.",
+    "Fuzzy-search ordering and seeded random-order notes are inference risks because runtime case matrices were not executed."
+  ],
+  "inputs": {
+    "base_head": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0",
+    "base_ref": "origin/main",
+    "lane_head": "26cbb36671ab17fd21b20aa98ddc2ecfb755300c",
+    "lane_ref": "origin/devin/lane-experimental-b",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness",
+    "ownership_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership",
+    "ownership_generated_at": "2026-11-28T02:57:49.734247Z",
+    "target_repo": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "readonly_validation_only": true,
+  "schema": "dsh-vm3-overlap-experimental-b-v1",
+  "validation": {
+    "failed_evidence_ids": [],
+    "ok": true
+  },
+  "verified_facts": {
+    "adjacent_lane_integration_files": [
+      "rust/crates/test-support/llm-mock-server/Cargo.toml",
+      "rust/crates/test-support/llm-mock-server/src/lib.rs",
+      "rust/crates/util/atomic-write/Cargo.toml",
+      "rust/crates/util/atomic-write/src/lib.rs",
+      "rust/crates/util/chunked-list/Cargo.toml",
+      "rust/crates/util/chunked-list/src/lib.rs",
+      "rust/crates/util/crypto/src/lib.rs",
+      "rust/crates/util/error/src/lib.rs",
+      "rust/crates/util/launch-environment/src/lib.rs",
+      "rust/crates/util/package-manifest/src/lib.rs",
+      "rust/crates/util/ripgrep/Cargo.toml",
+      "rust/crates/util/ripgrep/src/lib.rs",
+      "rust/crates/util/text-search/Cargo.toml",
+      "rust/crates/util/timeout/Cargo.toml",
+      "rust/crates/util/timeout/src/lib.rs",
+      "rust/crates/util/workspace-path/src/lib.rs"
+    ],
+    "exact_target_scope_overlap_files": [
+      "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+      "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+      "rust/crates/util/chunked-list/src/units/u074c/mod.rs",
+      "rust/crates/util/crypto/src/units/u083b/mod.rs",
+      "rust/crates/util/error/src/units/u077b/mod.rs",
+      "rust/crates/util/launch-environment/src/units/u078a/mod.rs",
+      "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+      "rust/crates/util/ripgrep/src/units/u075b/mod.rs",
+      "rust/crates/util/text-search/src/units/u078a/mod.rs",
+      "rust/crates/util/timeout/src/units/u068c/mod.rs",
+      "rust/crates/util/workspace-path/src/units/u076c/mod.rs"
+    ],
+    "lane_diff_file_count_under_relevant_roots": 27,
+    "lane_diff_files": [
+      "rust/crates/test-support/llm-mock-server/Cargo.toml",
+      "rust/crates/test-support/llm-mock-server/src/lib.rs",
+      "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+      "rust/crates/util/atomic-write/Cargo.toml",
+      "rust/crates/util/atomic-write/src/lib.rs",
+      "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+      "rust/crates/util/chunked-list/Cargo.toml",
+      "rust/crates/util/chunked-list/src/lib.rs",
+      "rust/crates/util/chunked-list/src/units/u074c/mod.rs",
+      "rust/crates/util/crypto/src/lib.rs",
+      "rust/crates/util/crypto/src/units/u083b/mod.rs",
+      "rust/crates/util/error/src/lib.rs",
+      "rust/crates/util/error/src/units/u077b/mod.rs",
+      "rust/crates/util/launch-environment/src/lib.rs",
+      "rust/crates/util/launch-environment/src/units/u078a/mod.rs",
+      "rust/crates/util/package-manifest/src/lib.rs",
+      "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+      "rust/crates/util/ripgrep/Cargo.toml",
+      "rust/crates/util/ripgrep/src/lib.rs",
+      "rust/crates/util/ripgrep/src/units/u075b/mod.rs",
+      "rust/crates/util/text-search/Cargo.toml",
+      "rust/crates/util/text-search/src/units/u078a/mod.rs",
+      "rust/crates/util/timeout/Cargo.toml",
+      "rust/crates/util/timeout/src/lib.rs",
+      "rust/crates/util/timeout/src/units/u068c/mod.rs",
+      "rust/crates/util/workspace-path/src/lib.rs",
+      "rust/crates/util/workspace-path/src/units/u076c/mod.rs"
+    ],
+    "lane_nonplaceholder_scope_count": 11,
+    "lane_nonplaceholder_scopes": [
+      "rust/crates/test-support/llm-mock-server/src/units/u081b",
+      "rust/crates/util/atomic-write/src/units/u077b",
+      "rust/crates/util/chunked-list/src/units/u074c",
+      "rust/crates/util/crypto/src/units/u083b",
+      "rust/crates/util/error/src/units/u077b",
+      "rust/crates/util/launch-environment/src/units/u078a",
+      "rust/crates/util/package-manifest/src/units/u079b",
+      "rust/crates/util/ripgrep/src/units/u075b",
+      "rust/crates/util/text-search/src/units/u078a",
+      "rust/crates/util/timeout/src/units/u068c",
+      "rust/crates/util/workspace-path/src/units/u076c"
+    ],
+    "main_placeholder_scope_count": 49,
+    "original_experimental_b_package_entries": 49,
+    "ownership_overlap_file_count_at_snapshot": 11,
+    "ownership_overlap_files_at_snapshot": [
+      {
+        "file": "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs",
+        "scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/atomic-write/src/units/u077b/mod.rs",
+        "scope": "rust/crates/util/atomic-write/src/units/u077b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/chunked-list/src/units/u074c/mod.rs",
+        "scope": "rust/crates/util/chunked-list/src/units/u074c",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/crypto/src/units/u083b/mod.rs",
+        "scope": "rust/crates/util/crypto/src/units/u083b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/error/src/units/u077b/mod.rs",
+        "scope": "rust/crates/util/error/src/units/u077b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/launch-environment/src/units/u078a/mod.rs",
+        "scope": "rust/crates/util/launch-environment/src/units/u078a",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/package-manifest/src/units/u079b/mod.rs",
+        "scope": "rust/crates/util/package-manifest/src/units/u079b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/ripgrep/src/units/u075b/mod.rs",
+        "scope": "rust/crates/util/ripgrep/src/units/u075b",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+        "scope": "rust/crates/util/text-search/src/units/u078a",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/timeout/src/units/u068c/mod.rs",
+        "scope": "rust/crates/util/timeout/src/units/u068c",
+        "support_owner": "support-test-support-util"
+      },
+      {
+        "file": "rust/crates/util/workspace-path/src/units/u076c/mod.rs",
+        "scope": "rust/crates/util/workspace-path/src/units/u076c",
+        "support_owner": "support-test-support-util"
+      }
+    ],
+    "reassigned_scope_inventory": [
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/auto-review/src/index.ts",
+          "packages/experimental/auto-review/src/locales.ts"
+        ],
+        "oracle_loc": 872,
+        "source_package": "packages/experimental/auto-review",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/auto-review/src/units/u076a",
+        "unit_id": "u076a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/browser-use-stagehand-native/src/error.ts",
+          "packages/experimental/browser-use-stagehand-native/src/index.ts",
+          "packages/experimental/browser-use-stagehand-native/src/launch.ts",
+          "packages/experimental/browser-use-stagehand-native/src/native.ts",
+          "packages/experimental/browser-use-stagehand-native/src/worker-client.ts",
+          "packages/experimental/browser-use-stagehand-native/src/worker-rpc.ts",
+          "packages/experimental/browser-use-stagehand-native/src/worker.ts",
+          "packages/experimental/browser-use-stagehand-native/tsdown.config.ts"
+        ],
+        "oracle_loc": 752,
+        "source_package": "packages/experimental/browser-use-stagehand-native",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a",
+        "unit_id": "u080a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/claude-code-mods/src/api.ts",
+          "packages/experimental/claude-code-mods/src/chain.ts",
+          "packages/experimental/claude-code-mods/src/define-mod.ts",
+          "packages/experimental/claude-code-mods/src/elements.ts",
+          "packages/experimental/claude-code-mods/src/engine.ts",
+          "packages/experimental/claude-code-mods/src/host-ops.ts",
+          "packages/experimental/claude-code-mods/src/values.ts"
+        ],
+        "oracle_loc": 1857,
+        "source_package": "packages/experimental/claude-code-mods",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/claude-code-mods/src/units/u063b",
+        "unit_id": "u063b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/client-ui-claude-code-mods/src/client/Band.module.css",
+          "packages/experimental/client-ui-claude-code-mods/src/client/Band.tsx",
+          "packages/experimental/client-ui-claude-code-mods/src/client/index.ts",
+          "packages/experimental/client-ui-claude-code-mods/src/client/locales.ts",
+          "packages/experimental/client-ui-claude-code-mods/src/client/mount.ts",
+          "packages/experimental/client-ui-claude-code-mods/src/css-modules.d.ts",
+          "packages/experimental/client-ui-claude-code-mods/src/index.ts",
+          "packages/experimental/client-ui-claude-code-mods/tsdown.config.ts"
+        ],
+        "oracle_loc": 473,
+        "source_package": "packages/experimental/client-ui-claude-code-mods",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/client-ui-claude-code-mods/src/units/u074a",
+        "unit_id": "u074a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/client-ui-forge/src/client/ChangeRequestCard.tsx",
+          "packages/experimental/client-ui-forge/src/client/ChangeRequestOverview.tsx",
+          "packages/experimental/client-ui-forge/src/client/ChangeRequestsSection.tsx",
+          "packages/experimental/client-ui-forge/src/client/ChangesTab.module.css",
+          "packages/experimental/client-ui-forge/src/client/ChangesTab.tsx",
+          "packages/experimental/client-ui-forge/src/client/DiffFile.tsx",
+          "packages/experimental/client-ui-forge/src/client/EnvironmentRows.tsx",
+          "packages/experimental/client-ui-forge/src/client/ReviewControls.tsx",
+          "packages/experimental/client-ui-forge/src/client/WorktreeProgress.module.css",
+          "packages/experimental/client-ui-forge/src/client/WorktreeToggle.module.css",
+          "packages/experimental/client-ui-forge/src/client/WorktreeToggle.tsx",
+          "packages/experimental/client-ui-forge/src/client/code-selection.ts",
+          "packages/experimental/client-ui-forge/src/client/diff-rows.ts",
+          "packages/experimental/client-ui-forge/src/client/file-tree.ts",
+          "packages/experimental/client-ui-forge/src/client/forge-copy.ts",
+          "packages/experimental/client-ui-forge/src/client/format.ts",
+          "packages/experimental/client-ui-forge/src/client/index.ts",
+          "packages/experimental/client-ui-forge/src/client/menu-search.ts",
+          "packages/experimental/client-ui-forge/src/client/mount.ts",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewChat.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewDetail.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewLabels.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewList.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewNav.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewPage.module.css",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewPage.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/ReviewStatus.tsx",
+          "packages/experimental/client-ui-forge/src/client/review-page/host-stream.ts",
+          "packages/experimental/client-ui-forge/src/client/review-page/review-mount.ts",
+          "packages/experimental/client-ui-forge/src/client/review-page/review-store.ts",
+          "packages/experimental/client-ui-forge/src/client/review-queue.ts",
+          "packages/experimental/client-ui-forge/src/client/section-reach.ts",
+          "packages/experimental/client-ui-forge/src/client/session-list.ts",
+          "packages/experimental/client-ui-forge/src/client/slots.ts",
+          "packages/experimental/client-ui-forge/src/client/source.ts",
+          "packages/experimental/client-ui-forge/src/client/toolbar-fold.ts",
+          "packages/experimental/client-ui-forge/src/client/worktree-settings-form.ts",
+          "packages/experimental/client-ui-forge/src/diff.ts",
+          "packages/experimental/client-ui-forge/src/layers.ts",
+          "packages/experimental/client-ui-forge/src/parse.ts",
+          "packages/experimental/client-ui-forge/src/types.ts",
+          "packages/experimental/client-ui-forge/src/worktree.ts"
+        ],
+        "oracle_loc": 13224,
+        "source_package": "packages/experimental/client-ui-forge",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-ui",
+        "target_scope": "rust/crates/experimental/client-ui-forge/src/units/u048a",
+        "unit_id": "u048a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/client-ui-stats/src/client/StatsView.tsx",
+          "packages/experimental/client-ui-stats/src/client/index.ts",
+          "packages/experimental/client-ui-stats/src/client/locales.ts",
+          "packages/experimental/client-ui-stats/src/client/stats-aggregate.ts",
+          "packages/experimental/client-ui-stats/src/client/stats-compaction.ts",
+          "packages/experimental/client-ui-stats/src/client/stats-contract.ts",
+          "packages/experimental/client-ui-stats/src/client/stats-definition.ts",
+          "packages/experimental/client-ui-stats/src/client/stats-event.ts",
+          "packages/experimental/client-ui-stats/src/css-modules.d.ts",
+          "packages/experimental/client-ui-stats/src/index.ts",
+          "packages/experimental/client-ui-stats/tsdown.config.ts"
+        ],
+        "oracle_loc": 3346,
+        "source_package": "packages/experimental/client-ui-stats",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/client-ui-stats/src/units/u055b",
+        "unit_id": "u055b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/computer-use-cua-driver-native/src/error.ts",
+          "packages/experimental/computer-use-cua-driver-native/src/index.ts"
+        ],
+        "oracle_loc": 183,
+        "source_package": "packages/experimental/computer-use-cua-driver-native",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a",
+        "unit_id": "u074a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/cua-bundle/src/index.ts"
+        ],
+        "oracle_loc": 2,
+        "source_package": "packages/experimental/cua-bundle",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/cua-bundle/src/units/u080a",
+        "unit_id": "u080a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/cua-mcp/src/consent.ts",
+          "packages/experimental/cua-mcp/src/index.ts",
+          "packages/experimental/cua-mcp/src/projection.ts",
+          "packages/experimental/cua-mcp/src/server.ts"
+        ],
+        "oracle_loc": 585,
+        "source_package": "packages/experimental/cua-mcp",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/cua-mcp/src/units/u077b",
+        "unit_id": "u077b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/cua-windows/native/generate-protocol.ts",
+          "packages/experimental/cua-windows/src/guidance.ts",
+          "packages/experimental/cua-windows/src/index.ts",
+          "packages/experimental/cua-windows/src/native-build.ts",
+          "packages/experimental/cua-windows/src/native-runtime.ts",
+          "packages/experimental/cua-windows/src/native-transport.ts",
+          "packages/experimental/cua-windows/src/windows-host.ts"
+        ],
+        "oracle_loc": 773,
+        "source_package": "packages/experimental/cua-windows",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/cua-windows/src/units/u079a",
+        "unit_id": "u079a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/cua/src/client/ApplicationApproval.tsx",
+          "packages/experimental/cua/src/client/PermissionPanel.module.css",
+          "packages/experimental/cua/src/client/PermissionPanel.tsx",
+          "packages/experimental/cua/src/client/controller.ts",
+          "packages/experimental/cua/src/client/index.ts",
+          "packages/experimental/cua/src/client/locales.ts",
+          "packages/experimental/cua/src/client/mount.ts",
+          "packages/experimental/cua/tsdown.config.ts"
+        ],
+        "oracle_loc": 1120,
+        "source_package": "packages/experimental/cua",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/cua/src/units/u045a",
+        "unit_id": "u045a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/deepseek-chat-import/src/archive.ts",
+          "packages/experimental/deepseek-chat-import/src/conversation.ts",
+          "packages/experimental/deepseek-chat-import/src/css-modules.d.ts",
+          "packages/experimental/deepseek-chat-import/src/format.ts",
+          "packages/experimental/deepseek-chat-import/src/importer.ts",
+          "packages/experimental/deepseek-chat-import/src/index.ts",
+          "packages/experimental/deepseek-chat-import/src/protocol.ts",
+          "packages/experimental/deepseek-chat-import/src/types.ts",
+          "packages/experimental/deepseek-chat-import/src/upload.ts",
+          "packages/experimental/deepseek-chat-import/tsdown.config.ts"
+        ],
+        "oracle_loc": 1967,
+        "source_package": "packages/experimental/deepseek-chat-import",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/deepseek-chat-import/src/units/u071a",
+        "unit_id": "u071a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/forge-github/src/commands.ts",
+          "packages/experimental/forge-github/src/commits.ts",
+          "packages/experimental/forge-github/src/compare.ts",
+          "packages/experimental/forge-github/src/description.ts",
+          "packages/experimental/forge-github/src/gh.ts",
+          "packages/experimental/forge-github/src/graphql.ts",
+          "packages/experimental/forge-github/src/index.ts",
+          "packages/experimental/forge-github/src/mutation.ts",
+          "packages/experimental/forge-github/src/overview.ts",
+          "packages/experimental/forge-github/src/provider.ts",
+          "packages/experimental/forge-github/src/pull-request-node.ts",
+          "packages/experimental/forge-github/src/review-writes.ts",
+          "packages/experimental/forge-github/src/review.ts",
+          "packages/experimental/forge-github/src/threads.ts",
+          "packages/experimental/forge-github/src/urls.ts",
+          "packages/experimental/forge-github/src/viewed.ts",
+          "packages/experimental/forge-github/src/viewer.ts"
+        ],
+        "oracle_loc": 3238,
+        "source_package": "packages/experimental/forge-github",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/forge-github/src/units/u069a",
+        "unit_id": "u069a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/forge-gitlab/src/api.ts",
+          "packages/experimental/forge-gitlab/src/commands.ts",
+          "packages/experimental/forge-gitlab/src/commits.ts",
+          "packages/experimental/forge-gitlab/src/diff.ts",
+          "packages/experimental/forge-gitlab/src/glab.ts",
+          "packages/experimental/forge-gitlab/src/index.ts",
+          "packages/experimental/forge-gitlab/src/overview.ts",
+          "packages/experimental/forge-gitlab/src/pool.ts",
+          "packages/experimental/forge-gitlab/src/position.ts",
+          "packages/experimental/forge-gitlab/src/provider.ts"
+        ],
+        "oracle_loc": 1599,
+        "source_package": "packages/experimental/forge-gitlab",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/forge-gitlab/src/units/u073a",
+        "unit_id": "u073a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/forge/src/index.ts",
+          "packages/experimental/forge/src/keys.ts",
+          "packages/experimental/forge/src/schedule.ts",
+          "packages/experimental/forge/src/types.ts"
+        ],
+        "oracle_loc": 1986,
+        "source_package": "packages/experimental/forge",
+        "static_completeness": null,
+        "support_owner": "support-experimental-forge-backends",
+        "target_scope": "rust/crates/experimental/forge/src/units/u075a",
+        "unit_id": "u075a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/inspector/assets/devtools/connect.js",
+          "packages/experimental/inspector/scripts/build-devtools.ts",
+          "packages/experimental/inspector/scripts/devtools/inputs.ts",
+          "packages/experimental/inspector/scripts/devtools/source.ts",
+          "packages/experimental/inspector/src/client/bottom/keyboard.ts",
+          "packages/experimental/inspector/src/client/bottom/locales.ts",
+          "packages/experimental/inspector/src/client/bottom/page.module.css",
+          "packages/experimental/inspector/src/client/bottom/page.tsx",
+          "packages/experimental/inspector/src/client/bottom/resize.tsx",
+          "packages/experimental/inspector/src/client/bridge/controller.ts",
+          "packages/experimental/inspector/src/client/bridge/dispatcher.ts",
+          "packages/experimental/inspector/src/client/bridge/lifecycle.ts",
+          "packages/experimental/inspector/src/client/bridge/locales.ts",
+          "packages/experimental/inspector/src/client/bridge/rpc.ts",
+          "packages/experimental/inspector/src/client/bridge/transport.ts",
+          "packages/experimental/inspector/src/client/cdp/debugger.ts",
+          "packages/experimental/inspector/src/client/cdp/errors.ts",
+          "packages/experimental/inspector/src/client/cdp/heap-profiler.ts",
+          "packages/experimental/inspector/src/client/cdp/index.ts",
+          "packages/experimental/inspector/src/client/cdp/objects.ts",
+          "packages/experimental/inspector/src/client/cdp/profiler.ts",
+          "packages/experimental/inspector/src/client/cdp/runtime.ts",
+          "packages/experimental/inspector/src/client/cdp/sources.ts",
+          "packages/experimental/inspector/src/client/cdp/stack.ts",
+          "packages/experimental/inspector/src/client/index.ts",
+          "packages/experimental/inspector/src/client/inspection/cordis.ts",
+          "packages/experimental/inspector/src/client/inspection/network.ts",
+          "packages/experimental/inspector/src/css-modules.d.ts",
+          "packages/experimental/inspector/src/host/bridge/controller.ts",
+          "packages/experimental/inspector/src/host/bridge/dispatcher.ts",
+          "packages/experimental/inspector/src/host/bridge/publisher.ts",
+          "packages/experimental/inspector/src/host/bridge/rpc.ts",
+          "packages/experimental/inspector/src/host/bridge/transport.ts",
+          "packages/experimental/inspector/src/host/cdp/console.ts",
+          "packages/experimental/inspector/src/host/cdp/debugger.ts",
+          "packages/experimental/inspector/src/host/cdp/errors.ts",
+          "packages/experimental/inspector/src/host/cdp/heap-profiler.ts",
+          "packages/experimental/inspector/src/host/cdp/index.ts",
+          "packages/experimental/inspector/src/host/cdp/objects.ts",
+          "packages/experimental/inspector/src/host/cdp/profiler.ts",
+          "packages/experimental/inspector/src/host/cdp/properties.ts",
+          "packages/experimental/inspector/src/host/cdp/runtime.ts",
+          "packages/experimental/inspector/src/host/cdp/sources.ts",
+          "packages/experimental/inspector/src/host/cdp/stack.ts",
+          "packages/experimental/inspector/src/host/index.ts",
+          "packages/experimental/inspector/src/host/inspection/cordis.ts",
+          "packages/experimental/inspector/src/host/inspection/network.ts",
+          "packages/experimental/inspector/src/host/inspection/realm.ts",
+          "packages/experimental/inspector/src/host/plugin.ts",
+          "packages/experimental/inspector/src/shared/bridge/codec.ts",
+          "packages/experimental/inspector/src/shared/bridge/ids.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/control.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/cordis.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/network.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/query/commands.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/query/frames.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/query/index.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/runtime/frames.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/runtime/index.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/runtime/value-codec.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/sources/commands.ts",
+          "packages/experimental/inspector/src/shared/bridge/messages/sources/index.ts",
+          "packages/experimental/inspector/src/shared/bridge/publisher.ts",
+          "packages/experimental/inspector/src/shared/bridge/query-reader.ts",
+          "packages/experimental/inspector/src/shared/bridge/rpc.ts",
+          "packages/experimental/inspector/src/shared/bridge/validation.ts",
+          "packages/experimental/inspector/src/shared/bridge/version.ts",
+          "packages/experimental/inspector/src/shared/cdp/capabilities.ts",
+          "packages/experimental/inspector/src/shared/cdp/console.ts",
+          "packages/experimental/inspector/src/shared/cdp/debugger.ts",
+          "packages/experimental/inspector/src/shared/cdp/errors.ts",
+          "packages/experimental/inspector/src/shared/cdp/ids.ts",
+          "packages/experimental/inspector/src/shared/cdp/index.ts",
+          "packages/experimental/inspector/src/shared/cdp/operations.ts",
+          "packages/experimental/inspector/src/shared/cdp/property.ts",
+          "packages/experimental/inspector/src/shared/cdp/remote-object.ts",
+          "packages/experimental/inspector/src/shared/cdp/sources.ts",
+          "packages/experimental/inspector/src/shared/cordis/collector.ts",
+          "packages/experimental/inspector/src/shared/cordis/ids.ts",
+          "packages/experimental/inspector/src/shared/cordis/object-reference.ts",
+          "packages/experimental/inspector/src/shared/cordis/observer.ts",
+          "packages/experimental/inspector/src/shared/cordis/projector.ts",
+          "packages/experimental/inspector/src/shared/cordis/publisher.ts",
+          "packages/experimental/inspector/src/shared/cordis/reader.ts",
+          "packages/experimental/inspector/src/shared/dispose.ts",
+          "packages/experimental/inspector/src/shared/identity.ts",
+          "packages/experimental/inspector/src/shared/index.ts",
+          "packages/experimental/inspector/src/shared/json.ts",
+          "packages/experimental/inspector/src/shared/network/event-source.ts",
+          "packages/experimental/inspector/src/shared/network/observation.ts",
+          "packages/experimental/inspector/src/shared/service.ts",
+          "packages/experimental/inspector/src/shared/validation.ts",
+          "packages/experimental/inspector/src/shared/web.ts",
+          "packages/experimental/inspector/src/worker/bridge/session.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/debugger/cdp-params.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/debugger/index.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/dom/index.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/native.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/runtime/index.ts",
+          "packages/experimental/inspector/src/worker/cdp/domains/runtime/session.ts",
+          "packages/experimental/inspector/src/worker/cdp/ids.ts",
+          "packages/experimental/inspector/src/worker/cdp/protocol.ts",
+          "packages/experimental/inspector/src/worker/cdp/target.ts",
+          "packages/experimental/inspector/src/worker/entry.ts",
+          "packages/experimental/inspector/src/worker/inspection/cordis-query.ts",
+          "packages/experimental/inspector/src/worker/inspection/cordis-store.ts",
+          "packages/experimental/inspector/src/worker/inspection/network-store.ts",
+          "packages/experimental/inspector/src/worker/inspection/query-router.ts",
+          "packages/experimental/inspector/src/worker/inspection/realm.ts",
+          "packages/experimental/inspector/src/worker/realms/client/bridge.ts",
+          "packages/experimental/inspector/src/worker/realms/client/console.ts",
+          "packages/experimental/inspector/src/worker/realms/client/debugger.ts",
+          "packages/experimental/inspector/src/worker/realms/client/scripts.ts",
+          "packages/experimental/inspector/src/worker/realms/host/console.ts",
+          "packages/experimental/inspector/src/worker/realms/host/index.ts",
+          "packages/experimental/inspector/src/worker/realms/host/runtime.ts",
+          "packages/experimental/inspector/src/worker/realms/host/scripts.ts",
+          "packages/experimental/inspector/src/worker/realms/host/sources.ts",
+          "packages/experimental/inspector/src/worker/realms/host/values.ts",
+          "packages/experimental/inspector/tsdown.config.ts"
+        ],
+        "oracle_loc": 8636,
+        "source_package": "packages/experimental/inspector",
+        "static_completeness": null,
+        "support_owner": "vm1-experimental-inspector",
+        "target_scope": "rust/crates/experimental/inspector/src/units/u046a",
+        "unit_id": "u046a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/liveshare/src/client/ShareDialog.module.css",
+          "packages/experimental/liveshare/src/client/ShareDialog.tsx",
+          "packages/experimental/liveshare/src/client/ShareEditPanel.tsx",
+          "packages/experimental/liveshare/src/client/owner-login.ts",
+          "packages/experimental/liveshare/src/client/viewer-status-banner.ts",
+          "packages/experimental/liveshare/src/client/viewer-status.ts",
+          "packages/experimental/liveshare/src/css-modules.d.ts",
+          "packages/experimental/liveshare/src/fork-lineage.ts",
+          "packages/experimental/liveshare/src/host/base64-url.ts",
+          "packages/experimental/liveshare/src/host/bundle-titles.ts",
+          "packages/experimental/liveshare/src/host/fork-ceiling.ts",
+          "packages/experimental/liveshare/src/host/fork-enforcement.ts",
+          "packages/experimental/liveshare/src/host/fork-errors.ts",
+          "packages/experimental/liveshare/src/host/fork-registry.ts",
+          "packages/experimental/liveshare/src/host/owner-credential-file.ts",
+          "packages/experimental/liveshare/src/host/owner-types.ts",
+          "packages/experimental/liveshare/src/host/relay-authority.ts",
+          "packages/experimental/liveshare/src/host/relay-fetch.ts",
+          "packages/experimental/liveshare/src/host/relay-h2-idle.ts",
+          "packages/experimental/liveshare/src/host/relay-url.ts",
+          "packages/experimental/liveshare/src/host/share-operations.ts",
+          "packages/experimental/liveshare/src/host/share-remote.ts",
+          "packages/experimental/liveshare/src/host/shareable-catalog.ts",
+          "packages/experimental/liveshare/src/host/source-sessions.ts",
+          "packages/experimental/liveshare/src/host/tunnel-supervision.ts",
+          "packages/experimental/liveshare/src/host/tunnel-worker.ts",
+          "packages/experimental/liveshare/src/host/viewer-access-policy.ts",
+          "packages/experimental/liveshare/src/host/viewer-assets.ts",
+          "packages/experimental/liveshare/src/host/viewer-capability-selection.ts",
+          "packages/experimental/liveshare/src/host/viewer-capability-types.ts",
+          "packages/experimental/liveshare/src/host/viewer-fork.ts",
+          "packages/experimental/liveshare/src/host/viewer-lifecycle.ts",
+          "packages/experimental/liveshare/src/host/viewer-principal.ts",
+          "packages/experimental/liveshare/src/host/viewer-read.ts",
+          "packages/experimental/liveshare/src/host/wire-json.ts",
+          "packages/experimental/liveshare/src/index.ts",
+          "packages/experimental/liveshare/src/owner-gateway/cli.ts",
+          "packages/experimental/liveshare/src/owner-gateway/pending-rpc.ts",
+          "packages/experimental/liveshare/src/owner-gateway/registration-url.ts",
+          "packages/experimental/liveshare/src/owner-gateway/relay-refusal.ts",
+          "packages/experimental/liveshare/src/owner-gateway/retry-backoff.ts",
+          "packages/experimental/liveshare/src/owner-gateway/worker.ts",
+          "packages/experimental/liveshare/src/owner-identity.ts",
+          "packages/experimental/liveshare/src/read-budgets.ts",
+          "packages/experimental/liveshare/src/share-api-types.ts",
+          "packages/experimental/liveshare/src/viewer-channel.ts",
+          "packages/experimental/liveshare/tsdown.config.ts"
+        ],
+        "oracle_loc": 9963,
+        "source_package": "packages/experimental/liveshare",
+        "static_completeness": null,
+        "support_owner": "support-experimental-liveshare",
+        "target_scope": "rust/crates/experimental/liveshare/src/units/u049d",
+        "unit_id": "u049d"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/session-inspector/src/client/index.ts",
+          "packages/experimental/session-inspector/src/client/locales.ts",
+          "packages/experimental/session-inspector/src/css-modules.d.ts",
+          "packages/experimental/session-inspector/src/index.ts",
+          "packages/experimental/session-inspector/tsdown.config.ts"
+        ],
+        "oracle_loc": 493,
+        "source_package": "packages/experimental/session-inspector",
+        "static_completeness": null,
+        "support_owner": "vm1-experimental-inspector",
+        "target_scope": "rust/crates/experimental/session-inspector/src/units/u068a",
+        "unit_id": "u068a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/speech-to-text/src/index.ts",
+          "packages/experimental/speech-to-text/src/types.ts",
+          "packages/experimental/speech-to-text/src/wave.ts",
+          "packages/experimental/speech-to-text/tsdown.config.ts"
+        ],
+        "oracle_loc": 373,
+        "source_package": "packages/experimental/speech-to-text",
+        "static_completeness": null,
+        "support_owner": "support-experimental-cua-voice-browser",
+        "target_scope": "rust/crates/experimental/speech-to-text/src/units/u081a",
+        "unit_id": "u081a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/timeline/src/checkpoint.ts",
+          "packages/experimental/timeline/src/client/DetailHeader.tsx",
+          "packages/experimental/timeline/src/client/Details.tsx",
+          "packages/experimental/timeline/src/client/Markdown.tsx",
+          "packages/experimental/timeline/src/client/Progress.tsx",
+          "packages/experimental/timeline/src/client/ReportDetails.tsx",
+          "packages/experimental/timeline/src/client/Schedule.tsx",
+          "packages/experimental/timeline/src/client/Settings.tsx",
+          "packages/experimental/timeline/src/client/TaskDock.tsx",
+          "packages/experimental/timeline/src/client/TaskHistory.tsx",
+          "packages/experimental/timeline/src/client/TimeScale.ts",
+          "packages/experimental/timeline/src/client/TimelineIcon.tsx",
+          "packages/experimental/timeline/src/client/clock.ts",
+          "packages/experimental/timeline/src/client/css.d.ts",
+          "packages/experimental/timeline/src/client/locales.ts",
+          "packages/experimental/timeline/src/client/navigation.ts",
+          "packages/experimental/timeline/src/client/status.ts",
+          "packages/experimental/timeline/src/client/store.ts",
+          "packages/experimental/timeline/src/command.ts",
+          "packages/experimental/timeline/src/config.ts",
+          "packages/experimental/timeline/src/controls.ts",
+          "packages/experimental/timeline/src/defaults.ts",
+          "packages/experimental/timeline/src/delegation.ts",
+          "packages/experimental/timeline/src/error.ts",
+          "packages/experimental/timeline/src/guidance.ts",
+          "packages/experimental/timeline/src/index.ts",
+          "packages/experimental/timeline/src/periods.ts",
+          "packages/experimental/timeline/src/policy.ts",
+          "packages/experimental/timeline/src/projection.ts",
+          "packages/experimental/timeline/src/prompt.ts",
+          "packages/experimental/timeline/src/protocol.ts",
+          "packages/experimental/timeline/src/receipts.ts",
+          "packages/experimental/timeline/src/records.ts",
+          "packages/experimental/timeline/src/reminders.ts",
+          "packages/experimental/timeline/src/summary.ts",
+          "packages/experimental/timeline/src/tasks.ts",
+          "packages/experimental/timeline/tsdown.config.ts"
+        ],
+        "oracle_loc": 6885,
+        "source_package": "packages/experimental/timeline",
+        "static_completeness": null,
+        "support_owner": "vm1-experimental-webworker-timeline",
+        "target_scope": "rust/crates/experimental/timeline/src/units/u053b",
+        "unit_id": "u053b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/webworker-runtime/src/client/apply-injections.ts",
+          "packages/experimental/webworker-runtime/src/client/client.ts",
+          "packages/experimental/webworker-runtime/src/client/index.ts",
+          "packages/experimental/webworker-runtime/src/client/text-viewer.ts",
+          "packages/experimental/webworker-runtime/src/compile/transform.ts",
+          "packages/experimental/webworker-runtime/src/fixture-manifest.ts",
+          "packages/experimental/webworker-runtime/src/image-layout.ts",
+          "packages/experimental/webworker-runtime/src/image-manifest.ts",
+          "packages/experimental/webworker-runtime/src/index.ts",
+          "packages/experimental/webworker-runtime/src/module-proxies.ts",
+          "packages/experimental/webworker-runtime/src/module-system/posix-path.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/abort-error.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/assert/strict.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/async_hooks.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/buffer.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/child_process.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/crypto.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/events.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/fs-watch.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/fs/promises.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/http.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/module.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/os.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/path.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/perf_hooks.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/stream.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/stream/promises.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/string_decoder.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/timers/promises.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/tty.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/url.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/util.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/util/types.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/implemented/zlib.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/dns/promises.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/https.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/net.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/repl.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/sqlite.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/vm.ts",
+          "packages/experimental/webworker-runtime/src/node/builtin_modules/mock/worker_threads.ts",
+          "packages/experimental/webworker-runtime/src/node/builtins.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/execa.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/got.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/libreoffice-kit.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/node-addon-require-builtin.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/node-addon-system-flock.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/node-pty.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/pi-coding-agent.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/replaced-externals.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/ripgrep.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/sharp.ts",
+          "packages/experimental/webworker-runtime/src/node/external_packages/ws.ts",
+          "packages/experimental/webworker-runtime/src/node/globals/crypto.ts",
+          "packages/experimental/webworker-runtime/src/node/globals/timers.ts",
+          "packages/experimental/webworker-runtime/src/node/internal_modules/esm-loader.ts",
+          "packages/experimental/webworker-runtime/src/node/internal_modules/package-surfaces.ts",
+          "packages/experimental/webworker-runtime/src/node/notImplementedFail.ts",
+          "packages/experimental/webworker-runtime/src/node/process-table.ts",
+          "packages/experimental/webworker-runtime/src/package-assets.ts",
+          "packages/experimental/webworker-runtime/src/polyfill/async-context/async-context-hooks.ts",
+          "packages/experimental/webworker-runtime/src/shell/ast.ts",
+          "packages/experimental/webworker-runtime/src/shell/interpret.ts",
+          "packages/experimental/webworker-runtime/src/shell/process/protocol.ts",
+          "packages/experimental/webworker-runtime/src/shell/process/virtual-executables.ts",
+          "packages/experimental/webworker-runtime/src/shell/process/xdg-open.ts",
+          "packages/experimental/webworker-runtime/src/shell/programs/files.ts",
+          "packages/experimental/webworker-runtime/src/shell/programs/index.ts",
+          "packages/experimental/webworker-runtime/src/shell/programs/text.ts",
+          "packages/experimental/webworker-runtime/src/storage/active.ts",
+          "packages/experimental/webworker-runtime/src/storage/paths.ts",
+          "packages/experimental/webworker-runtime/src/storage/types.ts",
+          "packages/experimental/webworker-runtime/src/string-decoder-types.ts",
+          "packages/experimental/webworker-runtime/src/worker.ts",
+          "packages/experimental/webworker-runtime/tsdown.config.ts"
+        ],
+        "oracle_loc": 8470,
+        "source_package": "packages/experimental/webworker-runtime",
+        "static_completeness": null,
+        "support_owner": "vm1-experimental-webworker-timeline",
+        "target_scope": "rust/crates/experimental/webworker-runtime/src/units/u052a",
+        "unit_id": "u052a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/test-support/client-runtime/src/access.ts",
+          "packages/test-support/client-runtime/src/assembly/bundle-roster.ts",
+          "packages/test-support/client-runtime/src/assembly/index.ts",
+          "packages/test-support/client-runtime/src/assembly/modules.ts",
+          "packages/test-support/client-runtime/src/assembly/remote-default-responses.ts",
+          "packages/test-support/client-runtime/src/assembly/remote-proxies.ts",
+          "packages/test-support/client-runtime/src/assembly/roster.ts",
+          "packages/test-support/client-runtime/src/assembly/test-client.ts",
+          "packages/test-support/client-runtime/src/assembly/vitest.ts",
+          "packages/test-support/client-runtime/src/config-form.ts",
+          "packages/test-support/client-runtime/src/context-menu.ts",
+          "packages/test-support/client-runtime/src/fixtures.ts",
+          "packages/test-support/client-runtime/src/index.ts",
+          "packages/test-support/client-runtime/src/locale-env.ts",
+          "packages/test-support/client-runtime/src/remote.ts",
+          "packages/test-support/client-runtime/src/sessions.ts",
+          "packages/test-support/client-runtime/src/snapshot.ts",
+          "packages/test-support/client-runtime/src/synced-config.ts",
+          "packages/test-support/client-runtime/src/translate.ts",
+          "packages/test-support/client-runtime/src/workspaces.ts"
+        ],
+        "oracle_loc": 3158,
+        "source_package": "packages/test-support/client-runtime",
+        "static_completeness": null,
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/test-support/client-runtime/src/units/u070b",
+        "unit_id": "u070b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/test-support/llm-mock-server/src/units/u081b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/test-support/llm-mock-server/src/bin.ts",
+          "packages/test-support/llm-mock-server/src/cli.ts",
+          "packages/test-support/llm-mock-server/src/index.ts",
+          "packages/test-support/llm-mock-server/tsdown.config.ts"
+        ],
+        "oracle_loc": 1027,
+        "source_package": "packages/test-support/llm-mock-server",
+        "static_completeness": {
+          "assessment": "partial-material-divergence",
+          "notes": "HTTP/SSE skeleton exists, but CLI and telemetry are absent and reset/path/content-type behavior diverges."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/test-support/llm-mock-server/src/units/u081b",
+        "unit_id": "u081b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/test-support/llm-replay/src/index.ts"
+        ],
+        "oracle_loc": 1212,
+        "source_package": "packages/test-support/llm-replay",
+        "static_completeness": null,
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/test-support/llm-replay/src/units/u083b",
+        "unit_id": "u083b"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/test-support/remote-mock/src/index.ts",
+          "packages/test-support/remote-mock/src/log.ts",
+          "packages/test-support/remote-mock/src/remote-mock.ts",
+          "packages/test-support/remote-mock/src/remote-proxy.ts",
+          "packages/test-support/remote-mock/src/streams.ts",
+          "packages/test-support/remote-mock/tsdown.config.ts"
+        ],
+        "oracle_loc": 935,
+        "source_package": "packages/test-support/remote-mock",
+        "static_completeness": null,
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/test-support/remote-mock/src/units/u078a",
+        "unit_id": "u078a"
+      },
+      {
+        "lane_branch_files_inside_scope": [],
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/test-support/session-snapshot/src/harness.ts",
+          "packages/test-support/session-snapshot/src/identity.ts",
+          "packages/test-support/session-snapshot/src/index.ts",
+          "packages/test-support/session-snapshot/src/launcher.ts",
+          "packages/test-support/session-snapshot/src/manifest.ts",
+          "packages/test-support/session-snapshot/src/suite.ts",
+          "packages/test-support/session-snapshot/src/workspace.ts"
+        ],
+        "oracle_loc": 3878,
+        "source_package": "packages/test-support/session-snapshot",
+        "static_completeness": null,
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/test-support/session-snapshot/src/units/u043a",
+        "unit_id": "u043a"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/atomic-write/src/units/u077b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/atomic-write/src/index.ts"
+        ],
+        "oracle_loc": 293,
+        "source_package": "packages/util/atomic-write",
+        "static_completeness": {
+          "assessment": "partial-mostly-core",
+          "notes": "Atomic replacement and lock takeover are substantially present; cancellation is absent and platform randomness/error-shape details differ."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/atomic-write/src/units/u077b",
+        "unit_id": "u077b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/chunked-list/src/units/u074c/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/chunked-list/src/index.ts"
+        ],
+        "oracle_loc": 58,
+        "source_package": "packages/util/chunked-list",
+        "static_completeness": {
+          "assessment": "mostly-complete-with-validation-integration-requirement",
+          "notes": "Persistent append/iteration behavior is present; checkpoint invariants require explicit validation integration."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/chunked-list/src/units/u074c",
+        "unit_id": "u074c"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/crypto/src/units/u083b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/crypto/src/index.ts"
+        ],
+        "oracle_loc": 41,
+        "source_package": "packages/util/crypto",
+        "static_completeness": {
+          "assessment": "mostly-complete-static-inspection",
+          "notes": "Base64 and RFC9562 v4 UUID generation are present; no material oracle divergence was verified in static inspection."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/crypto/src/units/u083b",
+        "unit_id": "u083b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/error/src/units/u077b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/error/src/index.ts"
+        ],
+        "oracle_loc": 22,
+        "source_package": "packages/util/error",
+        "static_completeness": {
+          "assessment": "adapted-core",
+          "notes": "Code/message/cause are represented, but Rust cannot reproduce JavaScript subclassing; downstream error-shape consumers must be checked."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/error/src/units/u077b",
+        "unit_id": "u077b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/launch-environment/src/units/u078a/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/launch-environment/src/index.ts"
+        ],
+        "oracle_loc": 137,
+        "source_package": "packages/util/launch-environment",
+        "static_completeness": {
+          "assessment": "partial",
+          "notes": "Layer precedence and SSH detection are present; composition/context integration is absent."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/launch-environment/src/units/u078a",
+        "unit_id": "u078a"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/package-manifest/src/units/u079b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/package-manifest/src/client-module.ts",
+          "packages/util/package-manifest/src/index.ts",
+          "packages/util/package-manifest/src/types.ts"
+        ],
+        "oracle_loc": 167,
+        "source_package": "packages/util/package-manifest",
+        "static_completeness": {
+          "assessment": "partial",
+          "notes": "Manifest structs exist, but client module artifact types and parser-boundary invariants are incomplete."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/package-manifest/src/units/u079b",
+        "unit_id": "u079b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/ripgrep/src/units/u075b/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/ripgrep/src/index.ts"
+        ],
+        "oracle_loc": 109,
+        "source_package": "packages/util/ripgrep",
+        "static_completeness": {
+          "assessment": "partial-material-divergence",
+          "notes": "Line reading exists; packaged-binary resolution violates the oracle no-system-fallback contract and subprocess abstraction is narrowed."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/ripgrep/src/units/u075b",
+        "unit_id": "u075b"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/text-search/src/units/u078a/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/text-search/src/index.ts"
+        ],
+        "oracle_loc": 301,
+        "source_package": "packages/util/text-search",
+        "static_completeness": {
+          "assessment": "partial-unproven-ranking-parity",
+          "notes": "Index/search structure exists; exact fuzzysort scoring differs and crate-root export is missing."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/text-search/src/units/u078a",
+        "unit_id": "u078a"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/timeout/src/units/u068c/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/timeout/src/index.ts"
+        ],
+        "oracle_loc": 212,
+        "source_package": "packages/util/timeout",
+        "static_completeness": {
+          "assessment": "partial-material-divergence",
+          "notes": "Deadline and watchdog skeletons exist; upstream cancellation behavior in IdleWatchdog diverges materially."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/timeout/src/units/u068c",
+        "unit_id": "u068c"
+      },
+      {
+        "lane_branch_files_inside_scope": [
+          "rust/crates/util/workspace-path/src/units/u076c/mod.rs"
+        ],
+        "lane_branch_replaces_placeholder": true,
+        "oracle_files": [
+          "packages/util/workspace-path/src/file-address.ts",
+          "packages/util/workspace-path/src/index.ts"
+        ],
+        "oracle_loc": 232,
+        "source_package": "packages/util/workspace-path",
+        "static_completeness": {
+          "assessment": "mostly-complete-static-inspection",
+          "notes": "Path/display/address grammar helpers are present; no material oracle divergence was verified in static inspection."
+        },
+        "support_owner": "support-test-support-util",
+        "target_scope": "rust/crates/util/workspace-path/src/units/u076c",
+        "unit_id": "u076c"
+      }
+    ],
+    "reassigned_to_support_package_entries": 36,
+    "retained_residual_inventory": [
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/hook-protocol/src/codec.ts",
+          "packages/experimental/hook-protocol/src/detached.ts",
+          "packages/experimental/hook-protocol/src/errors.ts",
+          "packages/experimental/hook-protocol/src/events.ts",
+          "packages/experimental/hook-protocol/src/index.ts",
+          "packages/experimental/hook-protocol/src/matcher.ts",
+          "packages/experimental/hook-protocol/src/merge.ts",
+          "packages/experimental/hook-protocol/src/runner.ts",
+          "packages/experimental/hook-protocol/src/types.ts"
+        ],
+        "oracle_loc": 759,
+        "source_package": "packages/experimental/hook-protocol",
+        "target_scope": "rust/crates/experimental/hook-protocol/src/units/u082b",
+        "unit_id": "u082b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/hooks-claude-code/src/config.ts",
+          "packages/experimental/hooks-claude-code/src/index.ts"
+        ],
+        "oracle_loc": 492,
+        "source_package": "packages/experimental/hooks-claude-code",
+        "target_scope": "rust/crates/experimental/hooks-claude-code/src/units/u073b",
+        "unit_id": "u073b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/hooks-codex/src/config.ts",
+          "packages/experimental/hooks-codex/src/index.ts"
+        ],
+        "oracle_loc": 418,
+        "source_package": "packages/experimental/hooks-codex",
+        "target_scope": "rust/crates/experimental/hooks-codex/src/units/u082b",
+        "unit_id": "u082b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/inspector-profile/src/index.ts"
+        ],
+        "oracle_loc": 3,
+        "source_package": "packages/experimental/inspector-profile",
+        "target_scope": "rust/crates/experimental/inspector-profile/src/units/u083a",
+        "unit_id": "u083a"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/ralph-bundle/src/index.ts"
+        ],
+        "oracle_loc": 2,
+        "source_package": "packages/experimental/ralph-bundle",
+        "target_scope": "rust/crates/experimental/ralph-bundle/src/units/u070a",
+        "unit_id": "u070a"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/skill-badge/src/index.ts"
+        ],
+        "oracle_loc": 60,
+        "source_package": "packages/experimental/skill-badge",
+        "target_scope": "rust/crates/experimental/skill-badge/src/units/u076a",
+        "unit_id": "u076a"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/subagent-oar/src/environment.ts",
+          "packages/experimental/subagent-oar/src/index.ts",
+          "packages/experimental/subagent-oar/src/run.ts",
+          "packages/experimental/subagent-oar/tsdown.config.ts"
+        ],
+        "oracle_loc": 471,
+        "source_package": "packages/experimental/subagent-oar",
+        "target_scope": "rust/crates/experimental/subagent-oar/src/units/u080b",
+        "unit_id": "u080b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/tool-session-query/src/index.ts",
+          "packages/experimental/tool-session-query/src/input.ts",
+          "packages/experimental/tool-session-query/src/operations.ts",
+          "packages/experimental/tool-session-query/src/presentation.ts",
+          "packages/experimental/tool-session-query/src/service-boundary.ts",
+          "packages/experimental/tool-session-query/src/workspace-access.ts"
+        ],
+        "oracle_loc": 1414,
+        "source_package": "packages/experimental/tool-session-query",
+        "target_scope": "rust/crates/experimental/tool-session-query/src/units/u080b",
+        "unit_id": "u080b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/tool-subagent-oar/src/index.ts"
+        ],
+        "oracle_loc": 103,
+        "source_package": "packages/experimental/tool-subagent-oar",
+        "target_scope": "rust/crates/experimental/tool-subagent-oar/src/units/u069b",
+        "unit_id": "u069b"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/tool-terminal/src/background.ts",
+          "packages/experimental/tool-terminal/src/index.ts",
+          "packages/experimental/tool-terminal/src/render.ts"
+        ],
+        "oracle_loc": 623,
+        "source_package": "packages/experimental/tool-terminal",
+        "target_scope": "rust/crates/experimental/tool-terminal/src/units/u078a",
+        "unit_id": "u078a"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/tool-worktree/src/index.ts"
+        ],
+        "oracle_loc": 86,
+        "source_package": "packages/experimental/tool-worktree",
+        "target_scope": "rust/crates/experimental/tool-worktree/src/units/u068c",
+        "unit_id": "u068c"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/voice-input-bundle/src/index.ts",
+          "packages/experimental/voice-input-bundle/tsdown.config.ts"
+        ],
+        "oracle_loc": 5,
+        "source_package": "packages/experimental/voice-input-bundle",
+        "target_scope": "rust/crates/experimental/voice-input-bundle/src/units/u076a",
+        "unit_id": "u076a"
+      },
+      {
+        "lane_branch_replaces_placeholder": false,
+        "oracle_files": [
+          "packages/experimental/webhook/src/brand.ts",
+          "packages/experimental/webhook/src/index.ts",
+          "packages/experimental/webhook/src/session.ts",
+          "packages/experimental/webhook/src/types.ts"
+        ],
+        "oracle_loc": 457,
+        "source_package": "packages/experimental/webhook",
+        "target_scope": "rust/crates/experimental/webhook/src/units/u070a",
+        "unit_id": "u070a"
+      }
+    ],
+    "retained_residual_package_entries": 13,
+    "support_lane_ref_visibility": [
+      {
+        "branch": "devin/support-experimental-cua-voice-browser",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 9,
+        "head_from_ownership_snapshot": "fb1e73bec27e4b56014bd26062f7730533ed7ca7",
+        "lane": "support-experimental-cua-voice-browser",
+        "loc": 8006,
+        "snapshot_head_object_visible_in_target_repo": false,
+        "target_scopes": [
+          "rust/crates/experimental/auto-review/src/units/u076a",
+          "rust/crates/experimental/browser-use-stagehand-native/src/units/u080a",
+          "rust/crates/experimental/client-ui-stats/src/units/u055b",
+          "rust/crates/experimental/computer-use-cua-driver-native/src/units/u074a",
+          "rust/crates/experimental/cua-bundle/src/units/u080a",
+          "rust/crates/experimental/cua-mcp/src/units/u077b",
+          "rust/crates/experimental/cua-windows/src/units/u079a",
+          "rust/crates/experimental/cua/src/units/u045a",
+          "rust/crates/experimental/speech-to-text/src/units/u081a"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+      },
+      {
+        "branch": "devin/support-experimental-forge-backends",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 6,
+        "head_from_ownership_snapshot": "6b4affbcc5a12893617afd2841a7cc6146ace2ed",
+        "lane": "support-experimental-forge-backends",
+        "loc": 11120,
+        "snapshot_head_object_visible_in_target_repo": false,
+        "target_scopes": [
+          "rust/crates/experimental/claude-code-mods/src/units/u063b",
+          "rust/crates/experimental/client-ui-claude-code-mods/src/units/u074a",
+          "rust/crates/experimental/deepseek-chat-import/src/units/u071a",
+          "rust/crates/experimental/forge-github/src/units/u069a",
+          "rust/crates/experimental/forge-gitlab/src/units/u073a",
+          "rust/crates/experimental/forge/src/units/u075a"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+      },
+      {
+        "branch": "devin/support-experimental-forge-ui",
+        "branch_ref_visible_in_target_repo": true,
+        "entry_count": 1,
+        "head_from_ownership_snapshot": "4b3d82095ab7cd7e73b1b6a66f09c8a89d341cc1",
+        "lane": "support-experimental-forge-ui",
+        "loc": 13224,
+        "snapshot_head_object_visible_in_target_repo": true,
+        "target_scopes": [
+          "rust/crates/experimental/client-ui-forge/src/units/u048a"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "full worktree, pushes to target"
+      },
+      {
+        "branch": "devin/support-experimental-liveshare",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 1,
+        "head_from_ownership_snapshot": "e03626721885a752e6fd1f9ba702b3efc42dfea2",
+        "lane": "support-experimental-liveshare",
+        "loc": 9963,
+        "snapshot_head_object_visible_in_target_repo": false,
+        "target_scopes": [
+          "rust/crates/experimental/liveshare/src/units/u049d"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "full worktree, pushes to target"
+      },
+      {
+        "branch": "devin/support-test-support-util",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 15,
+        "head_from_ownership_snapshot": "9fb28eda5c7f43db7740fd8bf493a931a21bc9ca",
+        "lane": "support-test-support-util",
+        "loc": 11782,
+        "snapshot_head_object_visible_in_target_repo": false,
+        "target_scopes": [
+          "rust/crates/test-support/client-runtime/src/units/u070b",
+          "rust/crates/test-support/llm-mock-server/src/units/u081b",
+          "rust/crates/test-support/llm-replay/src/units/u083b",
+          "rust/crates/test-support/remote-mock/src/units/u078a",
+          "rust/crates/test-support/session-snapshot/src/units/u043a",
+          "rust/crates/util/atomic-write/src/units/u077b",
+          "rust/crates/util/chunked-list/src/units/u074c",
+          "rust/crates/util/crypto/src/units/u083b",
+          "rust/crates/util/error/src/units/u077b",
+          "rust/crates/util/launch-environment/src/units/u078a",
+          "rust/crates/util/package-manifest/src/units/u079b",
+          "rust/crates/util/ripgrep/src/units/u075b",
+          "rust/crates/util/text-search/src/units/u078a",
+          "rust/crates/util/timeout/src/units/u068c",
+          "rust/crates/util/workspace-path/src/units/u076c"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+      },
+      {
+        "branch": "devin/vm1-experimental-inspector",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 2,
+        "head_from_ownership_snapshot": "11b690809265bc02b50f6e292a51bba4e64243bd",
+        "lane": "vm1-experimental-inspector",
+        "loc": 9129,
+        "snapshot_head_object_visible_in_target_repo": true,
+        "target_scopes": [
+          "rust/crates/experimental/inspector/src/units/u046a",
+          "rust/crates/experimental/session-inspector/src/units/u068a"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+      },
+      {
+        "branch": "devin/vm1-experimental-webworker-timeline",
+        "branch_ref_visible_in_target_repo": false,
+        "entry_count": 2,
+        "head_from_ownership_snapshot": "11b690809265bc02b50f6e292a51bba4e64243bd",
+        "lane": "vm1-experimental-webworker-timeline",
+        "loc": 15355,
+        "snapshot_head_object_visible_in_target_repo": true,
+        "target_scopes": [
+          "rust/crates/experimental/timeline/src/units/u053b",
+          "rust/crates/experimental/webworker-runtime/src/units/u052a"
+        ],
+        "workflow_status_at_snapshot": "running",
+        "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+      }
+    ],
+    "visible_support_branch_diffs": {
+      "origin/devin/support-experimental-forge-ui": {
+        "file_count_under_relevant_roots": 21,
+        "files": [
+          "rust/crates/experimental/client-ui-forge/Cargo.toml",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/branch_name.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/commit_range.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/diff.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/git.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/layers.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/lens_version.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/local_diff.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/mod.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/parse.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/types.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u044/wildmatch.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/changes_address.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/diff_rows.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/file_tree.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/format.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/locales.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/mod.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/review.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/review_threads.rs",
+          "rust/crates/experimental/client-ui-forge/src/units/u048a/status.rs"
+        ]
+      }
+    },
+    "visible_support_branch_intersections": {
+      "origin/devin/support-experimental-forge-ui": []
+    }
+  }
+}

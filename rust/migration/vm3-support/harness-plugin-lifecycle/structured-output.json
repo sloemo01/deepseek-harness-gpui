@@ -1,0 +1,14 @@
+{
+  "lane": "harness-plugin-lifecycle",
+  "status": "complete",
+  "summary": "Created read-only lifecycle validation support: 43 cited oracle invariants, 22 implementation-neutral fixtures, a 43-row checklist, and a stdlib-only structural/static validation script. Covered registration effects, exact disposal ordering boundaries, dynamic service dependencies, isolation/intercept metadata, waterfall/update/config behavior, Loader entry lifecycle, activation/deactivation, and failure containment. JSON syntax, evidence line ranges, fixture/invariant cross-references, CSV ordering, and Python syntax were checked. No production implementation files, manifests, ownership files, TypeScript sources, or git state were modified; no Rust compilation was run.",
+  "artifacts": [
+    "README.md",
+    "plugin-lifecycle-semantics.json",
+    "validation-fixtures.json",
+    "validation-checklist.csv",
+    "validate_plugin_lifecycle.py",
+    "structured-output.json"
+  ],
+  "critical_findings": "Key oracle nuances: cleanup is sequential LIFO only within one effect, while independent top-level effects are concurrently unloaded after reverse insertion ordering; provider teardown waits for dependent teardown; failure containment is per top-level effect, not per disposer inside one effect; waterfall next is one-shot and omitting it vetoes downstream behavior; startup-failure cleanup timing is a labeled control-flow inference to probe rather than a direct oracle-test assertion. Current target evidence: rust/crates/vendor/cordis/src/units/u097a/mod.rs:1-3 is still a placeholder. rust/crates/cordis/src contains a simplified mount-order Runtime with LIFO/panic-contained EffectBag, cancellation, service collision rollback, a typed one-shot Waterfall helper, and a JS bridge with reverse-order activation rollback, but no six-state fiber machine, dynamic inject waiting/reload, dependent-retention graph, isolation/intercept system, internal/config or internal/update waterfalls, general emit/parallel/serial/bail event bus, failed-fiber recovery, or full Loader entry-tree/volatile lifecycle. A textual scan found Runtime construction only in cordis crate tests, so no production Runtime integration was observed."
+}

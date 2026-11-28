@@ -1,0 +1,14 @@
+{
+  "lane": "ui-conversation-matrix",
+  "status": "complete",
+  "summary": "Created a validated UI parity/source-map inventory with 43 rows across shell composition, composer behavior, streaming/transcript projection, markdown/tool rendering, approvals, feedback, user questions, session panel behavior, slot machinery, and localization. The canonical JSON carries 126 oracle citations and 70 native citations. Validation passed: `OK: 43 rows, 12 categories, citations resolve`. Only the owned support directory was written; no production implementation files, manifests, ownership files, oracle sources, or git state were modified.",
+  "artifacts": [
+    "README.md",
+    "conversation_matrix.json",
+    "conversation_matrix.csv",
+    "build_matrix.py",
+    "validate_matrix.py",
+    "structured_output.json"
+  ],
+  "critical_findings": "Native conversation assembly and process summarization are meaningful partial ports, but integration and UI fidelity are the dominant gaps. Parity distribution: high 3, medium 10, low 17, none 13. The GPUI shell in rust/apps/dsh-gpui/src/main.rs is still a local mock: send only appends a local user Message, the composer is a manually edited String with no Host submit machine, queue/steer policy, attachments/uploads, draft persistence, rich toolbar controls, queue dock, or context meter. The shell evidence is on origin/gpui-rust-rewrite while the substantive conversation lane is on origin/devin/lane-ui-conversation-tools; no inspected ref demonstrates session events being routed into ConversationAssembler. Native transcript rendering is plain text/div rows with no Markdown renderer, image galleries, rich tool card tree, message actions, text-selection surfaces, or turn navigation. ui-tool u127a-u127d remained placeholders in the inspected lane, making visual tool rendering the largest transcript gap. Approval card layout/actions are a close partial port but are not wired through the oracle waterfall/pending-interaction/composer takeover path. Feedback is controller-only, with no buttons/dialog/command/overlay UI. User questions have draft/reply logic but no composer takeover UI, card mirroring, countdown/focus/review controls, or transcript rendering. Native slot registry ports ownership/root/child authorization basics but not the oracle's keyed/list/chain/factory/scoped-store/subscription/error-supervision feature set."
+}

@@ -1,0 +1,150 @@
+{
+  "schema": "dsh-stream-event-oracle-invariants/v1",
+  "generatedBy": "harness-stream-event-ordering support lane",
+  "evidenceKind": "verified source/test citations; runtime behavior must still be established by trace execution",
+  "invariants": [
+    {
+      "id": "frame-shape-and-lifecycle",
+      "rule": "A started assistant attempt publishes start, zero or more chunk frames, then one terminal end frame. A dispatch failure before start publishes no frames.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent/src/runtime-types.ts", "lines": "154-188"},
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "99-125, 215-239"}
+      ],
+      "checkerEnforcement": "frame shape, start/chunk/end topology, no overlapping or reused attempts"
+    },
+    {
+      "id": "dense-revisions",
+      "rule": "Assistant frame revisions are dense and monotone within one attached Agent lifecycle, including across retry attempts.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "104-106, 208-212"},
+        {"path": "packages/core/agent-loop/src/assistant-stream.ts", "lines": "41-44, 49-71, 79-109"}
+      ],
+      "checkerEnforcement": "global expected revision is exactly previous plus one"
+    },
+    {
+      "id": "dense-chunk-indexes",
+      "rule": "Chunk frame index values are dense zero-based positions within each attempt; end.index equals the number of chunk frames.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent/src/runtime-types.ts", "lines": "164-180"},
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "107-120"}
+      ],
+      "checkerEnforcement": "per-attempt next index and terminal count"
+    },
+    {
+      "id": "commit-before-end",
+      "rule": "For a committed outcome, the durable assistant settlement append succeeds before the live end frame is emitted; rejected settlement produces an abandoned end instead.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent-loop/src/assistant-stream.ts", "lines": "74-109"},
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "87-124, 127-154"}
+      ],
+      "rustEvidence": [
+        {"path": "rust/crates/core/agent-loop/src/assistant_stream.rs", "lines": "184-229"}
+      ],
+      "checkerEnforcement": "outcome.seq must already be present earlier in the interleaved timeline; abandoned ends must not have a same-attempt settlement in the attempt window"
+    },
+    {
+      "id": "exact-embedded-stream",
+      "rule": "A durable assistant/message or assistant/attempt embeds one compact stream that expands to exactly the same timed chunk sequence published in live chunk frames; there is no durable assistant/chunk event.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "107-120"},
+        {"path": "packages/llm/llm/src/assistant-stream.ts", "lines": "40-190"},
+        {"path": "packages/core/agent-loop/src/assistant-stream.ts", "lines": "60-71, 112-115"}
+      ],
+      "checkerEnforcement": "strict exact-key compact-record validation plus timed chunk equality"
+    },
+    {
+      "id": "retry-attempt-isolation",
+      "rule": "A failed stream settles as assistant/attempt before recovery may start a new dense attempt. The final assistant/message embeds only its own stream, not the failed prefix.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent-loop/src/agent.ts", "lines": "531-554"},
+        {"path": "packages/core/agent-loop/tests/loop.spec.ts", "lines": "189-213"},
+        {"path": "packages/core/agent-loop/tests/cancel.spec.ts", "lines": "748-781"}
+      ],
+      "checkerEnforcement": "single-active-attempt ordering, per-attempt stream equality, continuous revisions"
+    },
+    {
+      "id": "retry-events-durable-before-wait",
+      "rule": "The TypeScript retry executor appends llm/retry before a cancellable backoff wait and llm/retry-started after the wait before returning retry.",
+      "oracleEvidence": [
+        {"path": "packages/llm/llm-retry/src/index.ts", "lines": "147-189"}
+      ],
+      "checkerEnforcement": "trace format preserves the events; ordering scenarios include them, but policy decisions are outside this checker"
+    },
+    {
+      "id": "cancellation-visible-prefix",
+      "rule": "Cancellation after visible text or reasoning finalizes the safe prefix as interrupted assistant/message, before step/end and turn/end; the next request derives that finalized prefix.",
+      "oracleEvidence": [
+        {"path": "packages/core/agent-loop/tests/cancel.spec.ts", "lines": "606-640"},
+        {"path": "packages/core/agent-loop/tests/cancel.spec.ts", "lines": "675-697"},
+        {"path": "packages/core/agent-loop/src/agent.ts", "lines": "489-515"}
+      ],
+      "checkerEnforcement": "interrupted messages require non-empty content and settlement-before-step/end-before-turn/end when lifecycle events are present"
+    },
+    {
+      "id": "cancellation-drops-tool-calls",
+      "rule": "Cancellation drops undispatched tool-call blocks, including half-streamed calls, while retaining safe text/reasoning prefixes; no tool/call is fabricated.",
+      "oracleEvidence": [
+        {"path": "packages/llm/llm/src/assembler.ts", "lines": "162-176"},
+        {"path": "packages/core/agent-loop/tests/cancel.spec.ts", "lines": "699-722, 810-826"}
+      ],
+      "checkerEnforcement": "interrupted assistant/message content must not contain tool-call blocks"
+    },
+    {
+      "id": "host-reconnect-baseline",
+      "rule": "The Host retains one process-local assistant accumulator per Session and materializes an immutable reconnect baseline with revision, active attempt identity, startedAfterSeq, nextIndex, and compact stream.",
+      "oracleEvidence": [
+        {"path": "packages/api/session-controller/src/assistant-stream.ts", "lines": "21-102"},
+        {"path": "packages/api/session-controller/src/types.ts", "lines": "492-542, 550-562"}
+      ],
+      "rustEvidence": [
+        {"path": "rust/crates/api/session-controller/src/units/u002/assistant_stream.rs", "lines": "401-498"},
+        {"path": "rust/crates/api/session-controller/src/units/u002/wire.rs", "lines": "677-739"}
+      ],
+      "checkerEnforcement": "follow-open baseline required by default; activeAttempt stream expands to exactly nextIndex chunks and startedAfterSeq must not exceed cursor"
+    },
+    {
+      "id": "follow-assistant-revision-density",
+      "rule": "A follow connection treats the opening assistant baseline revision as its cut and requires every subsequent assistant frame revision to be exactly the next dense value. A skipped revision is a carrier failure that triggers reconnect semantics in TypeScript.",
+      "oracleEvidence": [
+        {"path": "packages/api/session-controller/src/client/transport.ts", "lines": "212-250"},
+        {"path": "packages/api/gateway/src/client/stream-client.ts", "lines": "16-45"},
+        {"path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "27-28"}
+      ],
+      "rustEvidence": [
+        {"path": "rust/crates/api/session-controller/src/units/u002/transport.rs", "lines": "251-287"}
+      ],
+      "checkerEnforcement": "follow frame revisions must be baseline.revision+n"
+    },
+    {
+      "id": "durable-follow-seq-density",
+      "rule": "After an opening cursor, durable follow events are uncovered exactly from cursor+1; duplicates are suppressed but a skipped seq is a protocol error.",
+      "oracleEvidence": [
+        {"path": "packages/api/session-controller/src/history/listener.ts", "lines": "64-78, 100-125"},
+        {"path": "packages/api/session-controller/src/web/controller.ts", "lines": "32-58"}
+      ],
+      "rustEvidence": [
+        {"path": "rust/crates/api/session-controller/src/units/u002/listeners.rs", "lines": "25-75"}
+      ],
+      "checkerEnforcement": "follow-durable-event seq must exactly equal the current cursor+1"
+    },
+    {
+      "id": "journal-reconnect-ordering",
+      "rule": "A logical reconnecting journal retains its published window, rejects a resumed opening cursor behind the last applied entry, drops fully duplicate entries, rejects partial overlap, and repairs forward gaps through replacement pages before publication.",
+      "oracleEvidence": [
+        {"path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "83-90, 269-343, 346-403"}
+      ],
+      "checkerEnforcement": "follow-open cursor must not move behind the last applied durable seq; full gap-repair simulation is future work"
+    },
+    {
+      "id": "client-settlement-fold",
+      "rule": "The Web client stages a durable assistant settlement while its live attempt is open, releases it only at the matching end frame, rebaselines on index or settlement mismatch, retains successful message transients until step/end, and retires interrupted/failed/abandoned transients immediately.",
+      "oracleEvidence": [
+        {"path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts", "lines": "104-197, 211-220"}
+      ],
+      "rustEvidence": [
+        {"path": "rust/crates/api/session-controller/src/units/u002/assistant_stream.rs", "lines": "600-768"}
+      ],
+      "checkerEnforcement": "not fully modeled by stream_event_checker.py; encoded here as a required parity target"
+    }
+  ]
+}

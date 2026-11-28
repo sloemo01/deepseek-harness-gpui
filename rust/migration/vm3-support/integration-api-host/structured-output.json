@@ -1,0 +1,17 @@
+{
+  "lane": "integration-api-host",
+  "status": "complete-with-gaps",
+  "summary": "Static integration-readiness analysis completed for api/host/sdk/acp/credentials/account. Produced a concise README, a 29-row machine-readable inventory, integration ordering, wire-contract risk register, manifest conflict report, compile/assembly blocker report, and a self-contained validation scanner. The scanner was py_compile-checked and executed successfully; all JSON artifacts parse. No cargo/rustc compilation was run, per constraints, so compile correctness is not verified. Major verified blockers are the missing /api/remote.mux host integration, divergent unary payload validation, the credentials authorization modify_record runtime mismatch, incomplete SDK protocol vocabulary, missing host/webserver assembly, and the sdk/client u011b ownership overlap between lane-api-model and vm1-api-surface.",
+  "artifacts": [
+    "README.md",
+    "integration-inventory.json",
+    "integration-order.json",
+    "wire-contract-risks.json",
+    "manifest-conflicts.json",
+    "compile-assembly-blockers.json",
+    "scan_integration_api_host.py",
+    "validation-report.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "1) Host cannot expose Typert streams: rust/crates/host/src/lib.rs:95-99 mounts only /health and /api/{*endpoint}, while rust/crates/host/src/rpc.rs:114-123 explicitly rejects remote.mux; gateway u001 delegates websocket/mux transport to webserver/connection. 2) Host unary validation at rust/crates/host/src/rpc.rs:255-280 omits required payload, unlike packages/client/connection/src/rpc-schema.ts:35-40 and gateway unary.rs:175-180. 3) credentials authorization commit calls modify_record at lane-api-model rust/crates/credentials/authorization/src/units/u005b/mod.rs:464-466, but credentials-local makes that exact method fail at lines 1063-1080 and directs callers to modify_record_async. 4) sdk/client u011b is assigned to vm1-api-surface yet already implemented in lane-api-model, creating a critical merge/ownership hazard. 5) sdk/protocol lacks the oracle-declared session.query.completed notification from packages/sdk/protocol/src/types.ts:199-213. 6) host/webserver u007c remains the central missing assembly point. No rustc-verified compile blocker is claimed because compilation was intentionally not run."
+}

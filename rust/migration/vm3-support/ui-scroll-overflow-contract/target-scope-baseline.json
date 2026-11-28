@@ -1,0 +1,199 @@
+{
+  "generated_at": "2026-11-28T03:15:49.012823+00:00",
+  "target_checkout": "/Users/devin/repos/deepseek-harness-gpui",
+  "note": "Read-only static observation only; placeholder status does not describe lane worktrees owned by implementation agents.",
+  "scopes": [
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115a",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u115a`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u115b",
+      "path": "rust/crates/client/ui-chat/src/units/u115b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u115b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u116b",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u116b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u120b",
+      "path": "rust/crates/client/ui-chat/src/units/u120b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u120b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-chat/src/units/u122b",
+      "path": "rust/crates/client/ui-chat/src/units/u122b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u122b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u117c",
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u117c`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u119c",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u119c`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-conversation/src/units/u121c",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u121c`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-layout/src/units/u147a",
+      "path": "rust/crates/client/ui-layout/src/units/u147a/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u147a`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-primitives/src/units/u131a",
+      "path": "rust/crates/client/ui-primitives/src/units/u131a/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u131a`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-primitives/src/units/u133b",
+      "path": "rust/crates/client/ui-primitives/src/units/u133b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u133b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-settings-general/src/units/u158b",
+      "path": "rust/crates/client/ui-settings-general/src/units/u158b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u158b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-sidebar-right/src/units/u161c",
+      "path": "rust/crates/client/ui-sidebar-right/src/units/u161c/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u161c`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u163b",
+      "path": "rust/crates/client/ui-workspace/src/units/u163b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u163b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u165b",
+      "path": "rust/crates/client/ui-workspace/src/units/u165b/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u165b`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    },
+    {
+      "target_scope": "rust/crates/client/ui-workspace/src/units/u165c",
+      "path": "rust/crates/client/ui-workspace/src/units/u165c/mod.rs",
+      "exists": true,
+      "line_count": 3,
+      "first_lines": [
+        "//! Migration unit `u165c`.",
+        "//!",
+        "//! Replace this placeholder with the Rust implementation owned by this unit."
+      ],
+      "placeholder_exact": true
+    }
+  ]
+}

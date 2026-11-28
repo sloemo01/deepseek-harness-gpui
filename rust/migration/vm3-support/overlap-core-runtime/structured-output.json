@@ -1,0 +1,14 @@
+{
+  "lane": "overlap-core-runtime",
+  "status": "complete-with-gaps",
+  "summary": "Created a read-only reconciliation package for devin/lane-core-runtime versus the 77 core-runtime scopes reassigned to support. The current lane head f3a28d24eb6f857d1bcc82d21c8e8bd038e7d4a9 overlaps 42 support-owned mod.rs files (53,526 oracle LOC), not the 15 shown in the stale ownership snapshot. All 42 overlap modules have zero same-crate non-unit Rust references, making them parallel unintegrated implementations. The README catalogs exact files, merge guidance, and verified oracle divergences in persistence durability/format, storage atomicity/key safety, settings redaction, session validation, agent inbox/runtime context, time context, session-format migration, and workspace behavior. No production code or ownership files were edited and no compilation was run.",
+  "artifacts": [
+    "README.md",
+    "overlap-inventory.json",
+    "overlap-scopes.csv",
+    "validate_overlap.py",
+    "support-ref-probe.txt",
+    "structured-output.json"
+  ],
+  "critical_findings": "Ownership snapshot is stale: report head 49907b495d3c5fbdf23a09b57dee0a10c34967ce/21 files/15 overlaps vs analyzed head f3a28d24eb6f857d1bcc82d21c8e8bd038e7d4a9/74 Rust paths/42 overlaps. Support implementation refs are unavailable locally and on origin because they are local sparse-worktree commits, so direct support-code comparison is a gap. Lane overlap code is unsafe to merge wholesale: examples include plaintext uncompressed JSONL without fsync/torn-tail repair, direct per-record key path construction without safe-key validation, exact dotted-path secret masking instead of schema-directed removal, in-memory inbox/workspace subsets, and skeletal session-format migrators. Reconciliation should treat support owners as authoritative, drop or mine lane overlap modules, handle three additive Cargo.toml changes separately, and never merge the lane-added rust/migration/lanes.json."
+}

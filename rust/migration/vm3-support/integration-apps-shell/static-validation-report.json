@@ -1,0 +1,4387 @@
+{
+  "app_surfaces": [
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/cli",
+      "package_name": "dsh-app-cli",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u019a"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        },
+        {
+          "key": "dsh-ui-prelude",
+          "path": "../../crates/ui-prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/desktop",
+      "package_name": "dsh-app-desktop",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u012a",
+        "u012b",
+        "u012c",
+        "u012d",
+        "u013a",
+        "u013b",
+        "u013c",
+        "u013d",
+        "u014a",
+        "u014b",
+        "u014c",
+        "u015a",
+        "u015b",
+        "u015c",
+        "u015d",
+        "u016a",
+        "u016b",
+        "u016c",
+        "u018a"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/desktop-host",
+      "package_name": "dsh-app-desktop-host",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u019a"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/desktop-publisher",
+      "package_name": "dsh-app-desktop-publisher",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u017a"
+      ]
+    },
+    {
+      "bins": [
+        {
+          "name": "dsh",
+          "path": "src/main.rs"
+        }
+      ],
+      "dependencies": [
+        {
+          "key": "anyhow",
+          "path": null,
+          "section": "dependencies"
+        },
+        {
+          "key": "dsh-host",
+          "path": "../../crates/host",
+          "section": "dependencies"
+        },
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        },
+        {
+          "key": "tokio",
+          "path": null,
+          "section": "dependencies"
+        },
+        {
+          "key": "tracing",
+          "path": null,
+          "section": "dependencies"
+        },
+        {
+          "key": "tracing-subscriber",
+          "path": null,
+          "section": "dependencies"
+        },
+        {
+          "key": "uuid",
+          "path": null,
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/dsh",
+      "package_name": "dsh",
+      "targets": [
+        "src/main.rs"
+      ],
+      "unit_dirs": []
+    },
+    {
+      "bins": [
+        {
+          "name": "dsh-gpui",
+          "path": "src/main.rs"
+        }
+      ],
+      "dependencies": [
+        {
+          "key": "dsh-ui-prelude",
+          "path": "../../crates/ui-prelude",
+          "section": "dependencies"
+        },
+        {
+          "key": "gpui",
+          "path": null,
+          "section": "dependencies"
+        },
+        {
+          "key": "dsh-host",
+          "path": "../../crates/host",
+          "section": "dependencies"
+        },
+        {
+          "key": "tokio",
+          "path": null,
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/dsh-gpui",
+      "package_name": "dsh-gpui",
+      "targets": [
+        "src/main.rs"
+      ],
+      "unit_dirs": []
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/plugin-market-generator",
+      "package_name": "dsh-app-plugin-market-generator",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u019b"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        },
+        {
+          "key": "dsh-ui-prelude",
+          "path": "../../crates/ui-prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "apps/web",
+      "package_name": "dsh-app-web",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u017b"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "python/sdk",
+      "package_name": "dsh-python-sdk",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u018b"
+      ]
+    },
+    {
+      "bins": [],
+      "dependencies": [
+        {
+          "key": "dsh-prelude",
+          "path": "../../crates/prelude",
+          "section": "dependencies"
+        }
+      ],
+      "member": "python/sdk-runtime",
+      "package_name": "dsh-python-sdk-runtime",
+      "targets": [
+        "src/lib.rs"
+      ],
+      "unit_dirs": [
+        "u018c"
+      ]
+    }
+  ],
+  "integration_focus": {
+    "cargo_path_edges": [
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/cli",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/desktop",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-ui-prelude",
+        "focus_edge": false,
+        "from": "apps/desktop",
+        "to": "crates/ui-prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/desktop-host",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/desktop-publisher",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-host",
+        "focus_edge": false,
+        "from": "apps/dsh",
+        "to": "crates/host"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/dsh",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-ui-prelude",
+        "focus_edge": false,
+        "from": "apps/dsh-gpui",
+        "to": "crates/ui-prelude"
+      },
+      {
+        "dependency": "dsh-host",
+        "focus_edge": false,
+        "from": "apps/dsh-gpui",
+        "to": "crates/host"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/plugin-market-generator",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "apps/web",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-ui-prelude",
+        "focus_edge": false,
+        "from": "apps/web",
+        "to": "crates/ui-prelude"
+      },
+      {
+        "dependency": "dsh-cordis",
+        "focus_edge": false,
+        "from": "crates/boot/app-boot",
+        "to": "crates/cordis"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/app-boot",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/cmdline",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/config-editor",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/hmr",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/plugin-manager",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/boot/plugin-market",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/acp-app",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/base",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/headless",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/sdk-app",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/sdk-minimal",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/bundle/web-app",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/cordis-client-runner",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/cordis-host-runner",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/creation-recommendations",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/plugin-recommendations",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/tool-cordis",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/extensions/ui-cordis",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/preset/agent-preset",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/preset/agent-preset-registry",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/preset/persona",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/cordis",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/cosmokit",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/group",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/hmr",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-cordis",
+        "focus_edge": false,
+        "from": "crates/vendor/include",
+        "to": "crates/cordis"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/include",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-cordis",
+        "focus_edge": false,
+        "from": "crates/vendor/loader",
+        "to": "crates/cordis"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/loader",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/logger-console",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/schemastery",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "crates/vendor/timer",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "python/sdk",
+        "to": "crates/prelude"
+      },
+      {
+        "dependency": "dsh-prelude",
+        "focus_edge": false,
+        "from": "python/sdk-runtime",
+        "to": "crates/prelude"
+      }
+    ],
+    "member_count": 41,
+    "members": [
+      "apps/cli",
+      "apps/desktop",
+      "apps/desktop-host",
+      "apps/desktop-publisher",
+      "apps/dsh",
+      "apps/dsh-gpui",
+      "apps/plugin-market-generator",
+      "apps/web",
+      "crates/boot/app-boot",
+      "crates/boot/cmdline",
+      "crates/boot/config-editor",
+      "crates/boot/hmr",
+      "crates/boot/plugin-manager",
+      "crates/boot/plugin-market",
+      "crates/bundle/acp-app",
+      "crates/bundle/base",
+      "crates/bundle/headless",
+      "crates/bundle/sdk-app",
+      "crates/bundle/sdk-minimal",
+      "crates/bundle/web-app",
+      "crates/extensions/cordis-client-runner",
+      "crates/extensions/cordis-host-runner",
+      "crates/extensions/creation-recommendations",
+      "crates/extensions/plugin-recommendations",
+      "crates/extensions/tool-cordis",
+      "crates/extensions/ui-cordis",
+      "crates/preset/agent-preset",
+      "crates/preset/agent-preset-registry",
+      "crates/preset/persona",
+      "crates/vendor/cordis",
+      "crates/vendor/cosmokit",
+      "crates/vendor/group",
+      "crates/vendor/hmr",
+      "crates/vendor/include",
+      "crates/vendor/loader",
+      "crates/vendor/logger-console",
+      "crates/vendor/schemastery",
+      "crates/vendor/timer",
+      "migration/validation",
+      "python/sdk",
+      "python/sdk-runtime"
+    ],
+    "provider_first_topological_order": [
+      "apps/cli",
+      "apps/desktop",
+      "apps/desktop-host",
+      "apps/desktop-publisher",
+      "apps/dsh",
+      "apps/dsh-gpui",
+      "apps/plugin-market-generator",
+      "apps/web",
+      "crates/boot/app-boot",
+      "crates/boot/cmdline",
+      "crates/boot/config-editor",
+      "crates/boot/hmr",
+      "crates/boot/plugin-manager",
+      "crates/boot/plugin-market",
+      "crates/bundle/acp-app",
+      "crates/bundle/base",
+      "crates/bundle/headless",
+      "crates/bundle/sdk-app",
+      "crates/bundle/sdk-minimal",
+      "crates/bundle/web-app",
+      "crates/extensions/cordis-client-runner",
+      "crates/extensions/cordis-host-runner",
+      "crates/extensions/creation-recommendations",
+      "crates/extensions/plugin-recommendations",
+      "crates/extensions/tool-cordis",
+      "crates/extensions/ui-cordis",
+      "crates/preset/agent-preset",
+      "crates/preset/agent-preset-registry",
+      "crates/preset/persona",
+      "crates/vendor/cordis",
+      "crates/vendor/cosmokit",
+      "crates/vendor/group",
+      "crates/vendor/hmr",
+      "crates/vendor/include",
+      "crates/vendor/loader",
+      "crates/vendor/logger-console",
+      "crates/vendor/schemastery",
+      "crates/vendor/timer",
+      "migration/validation",
+      "python/sdk",
+      "python/sdk-runtime"
+    ],
+    "unordered_or_cyclic_members": []
+  },
+  "lock_comparison": {
+    "lock_package_count": 1085,
+    "lock_readable": true,
+    "workspace_package_count": 422,
+    "workspace_packages_missing_from_lock": []
+  },
+  "member_count": 422,
+  "parsed_member_count": 422,
+  "problems": [],
+  "root": "/Users/devin/repos/deepseek-harness-gpui",
+  "summary": {
+    "bad_path_dependencies": 0,
+    "blocker_count": 0,
+    "duplicate_package_name_groups": 0,
+    "feature_reference_errors": 0,
+    "members_without_targets": 0,
+    "missing_manifests": 0,
+    "missing_member_dirs": 0,
+    "package_name_mismatches": 0,
+    "warning_count": 414
+  },
+  "warnings": [
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "apps/cli",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 19,
+      "kind": "unit_shell_present",
+      "member": "apps/desktop",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 19
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "apps/desktop-host",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "apps/desktop-publisher",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "apps/plugin-market-generator",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "apps/web",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/account/deepseek-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/account/deepseek-auth",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/acp/acp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/gateway",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/job-controller",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/remote-access",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/remotes",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/api/session-controller",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/settings-controller",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/api/terminal-controller",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/workspace-controller",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/api/workspace-files",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/attachment/attachment",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/attachment/attachment-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/app-boot",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/cmdline",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/config-editor",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/hmr",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/plugin-manager",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/boot/plugin-market",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/browser-use/browser-use",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/acp-app",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/base",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/headless",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/sdk-app",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/sdk-minimal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/bundle/web-app",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/config",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/client/connection",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/file-upload",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/hmr",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/locale",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/modules",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/product-analytics",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/remote-connection",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/resources",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/script-realm",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/script-realm-iframe",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/shortcuts",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/store",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-account-notifications",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-action-cards",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-agent-preset",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-agent-team",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-approval",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-attachment",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-brand-official",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 15,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-chat",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 15
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-commands",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-connector-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-context-menu",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 13,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-conversation",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 13
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-creation-recommendations",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-deliverables",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-directory-picker-browse",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-directory-picker-native",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-dockkit",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-entry-customization",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-file-actions",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-file-drag",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-goal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-input-trigger",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-jobs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-layout",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-message-feedback",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-model-selection",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-open-in-app",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-permission-presets",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-plan",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 6,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-plugin-manager",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 6
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-plugin-market",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-plugin-recommendations",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 13,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-primitives",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 13
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-reference",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-renderer",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 10,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-schedule",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 10
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-secret-mask",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-session",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-session-panel",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-session-status",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-agent-loop",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-general",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 6,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-models",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 6
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-session-log",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-shell",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-subagent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-settings-web-search",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-shortcuts",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar-browser",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 5,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar-documentpreview",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 5
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar-files",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar-right",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-sidebar-terminal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-skill",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-slots",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-subagent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-theme",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-tool",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 7,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-trajectory",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 7
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-user-questions",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-workflow-run",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 6,
+      "kind": "unit_shell_present",
+      "member": "crates/client/ui-workspace",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 6
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/client/web",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/compaction/command-compact",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/compaction/compaction",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/compaction/compaction-basic",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/compaction/compaction-image-offload",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/compaction/compaction-tool-result-pruner",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/computer-use/computer-use",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/cli-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/dingtalk",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/feishu",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/linear",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/notion",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/tencent-docs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/tencent-meeting",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/upstream-skills",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/connector/wecom",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/agent-instructions",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/file-reference",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/file-reference-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/harness-dev-context",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/session-reference",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/time-context",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/context/tmux-context",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/agent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/agent-default-model",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/agent-loop",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/agent-tool-presentation",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/scope",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/core/session",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/system-prompt",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/tool-executor-native",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/core/tool-executor-ptc",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/core/tools",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/credentials/authorization",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/credentials/credentials",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/credentials/credentials-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/deliverables/deliverable-file-references",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/deliverables/tool-present",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/deliverables/workspace-changes",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/document/office-kit",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/document/tool-office",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/api-speech-to-text",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/auto-review",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/badge-skill-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/browser-use-chrome-devtools-mcp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/browser-use-playwright-mcp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/browser-use-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/browser-use-stagehand-native",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/claude-code-mods",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/client-ui-claude-code-mods",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/client-ui-cot-translation",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 19,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/client-ui-forge",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 19
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 5,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/client-ui-stats",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 5
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/client-ui-voice-input",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/computer-use-cua-driver-mcp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/computer-use-cua-driver-native",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cot-translation-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cua",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cua-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cua-macos",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cua-mcp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/cua-windows",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/deepseek-chat-import",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/forge",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/forge-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/forge-github",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/forge-gitlab",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/forge-session",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/hook-protocol",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/hooks-claude-code",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/hooks-codex",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 11,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/inspector",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 11
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/inspector-profile",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 16,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/liveshare",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 16
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/liveshare-protocol",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/plugin-market-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/ralph-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/session-inspector",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/session-search",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/session-title-all-prompts-llm",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/session-titles-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/skill-badge",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/speech-to-text",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/speech-to-text-sensevoice",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/subagent-oar",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/terminal-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/terminal-panel",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 7,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/timeline",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 7
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/tool-ralph",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/tool-session-query",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/tool-subagent-oar",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/tool-terminal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/tool-worktree",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/translator",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/voice-input-bundle",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/webhook",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/webhook-github",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/webworker-packer",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 10,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/webworker-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 10
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/experimental/worktree",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/cordis-client-runner",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/cordis-host-runner",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/creation-recommendations",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/plugin-recommendations",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/tool-cordis",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/extensions/ui-cordis",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/feedback/command-feedback",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/feedback/message-feedback",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/fs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/fs-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/fs-observation-policy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/fs-patch",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/fs-sandbox",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/tool-fs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/tool-fs-search",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/fs/tool-str-replace-editor",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/goal/command-goal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/goal/goal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/goal/goal-round-driver",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/goal/tool-goal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/guard/repeat-tool-reminder",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/guard/timeout-policy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/authentication-desktop",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/authentication-token",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/directory-picker",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/directory-picker-auto",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/directory-picker-browse",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/directory-picker-native",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/frontend-static",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/open-in-app",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/plugin-inventory",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/product-telemetry-otel",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/host/webserver",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/identity/anonymous-user-id",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/action-cards",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/commands",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/permission-presets",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/tool-ask-user",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/user-approval",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/interaction/user-questions",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/jobs/jobs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/jobs/jobs-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/jobs/tool-jobs",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/deepseek-llm-api-extensions",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm-deepseek",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm-deepseek-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm-deepseek-api-key",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm-pi-ai",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/llm-retry",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/plugin-package-inventory-deepseek",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/llm/token-meter",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/lsp/lsp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/lsp/lsp-stdio",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/lsp/tool-lsp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/mcp/mcp-account",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/mcp/mcp-client",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/mcp/mcp-manager",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/mcp/mcp-resources",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/plan/plan-mode",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/preset/agent-preset",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/preset/agent-preset-registry",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/preset/persona",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ptc-runtime/ptc-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/ptc-runtime/ptc-runtime-node",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sandbox/sandbox",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sandbox/sandbox-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sandbox/sandbox-policy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/sandbox/sandbox-windows-acl",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/schedule/schedule",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/schedule/tool-schedule",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sdk/client",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sdk/protocol",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/sdk/server",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session-query/session-log-export",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/session-query/session-query",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session-query/session-query-sqlite",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session-query/tool-session-list",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/message-quotes",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-checkpoint-policy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format-catalog",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format-v0-to-v1",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format-v1-to-v2",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format-v2-to-v3",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-format-v3-to-v4",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-log-deepseek",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-persistence",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-persistence-jsonl",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-persistence-sqlite",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-projection",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-projection-cache",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-stats",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-telemetry",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-telemetry-otel",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-title",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-title-first-prompt-llm",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-title-llm",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/session-turn-outline",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/tool-session-control",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/session/working-directory",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/settings/settings",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/bash-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/bash-sandbox",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/pwsh-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/pwsh-sandbox",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/shell",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/shell-env",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/tool-bash",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/tool-bash-persistent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/tool-pwsh",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/shell/tool-pwsh-persistent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/skill/skill",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/skill/skill-filesystem",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/skill/skill-office",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/skill/tool-skill",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/skill/tool-workspace-dependencies",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/spill/spill",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/spill/spill-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/spill/spill-policy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ssh/fs-ssh",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ssh/sandbox-ssh",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ssh/ssh",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ssh/ssh-helper-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/ssh/subprocess-ssh",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/storage/storage",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/storage/storage-domain",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/storage/storage-json",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/storage/storage-sqlite",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-acp",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-claude-code",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-codex",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-dsh-sdk",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-fork-in-process",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/subagent-spawn-in-process",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/tool-subagent",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subagent/tool-subagent-control",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subprocess/subprocess",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/subprocess/subprocess-local",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/subprocess/win32-process",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/team/agent-team",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/team/tool-agent-team",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/telemetry/otel",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/terminal/terminal",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/terminal/terminal-bash",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/agent-loop-testkit",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/client-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/llm-mock-server",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/llm-replay",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/loader-smoke",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/remote-mock",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 3,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/session-snapshot",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 3
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/test-support/tool-testkit",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/todo/tool-todo",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 4,
+      "kind": "unit_shell_present",
+      "member": "crates/typert/generator",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 4
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/typert/loader",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/typert/protocol",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/typert/registry",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/atomic-write",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/brand",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/chunked-list",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/code-language",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/crypto",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/deque",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/error",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/file-drag",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/home-paths",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/http-proxy",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/launch-environment",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/lazy-require",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/native-command",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/official-bundles",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/output-retention",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/package-manifest",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/plugin-detail",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/plugin-market-index",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/ripgrep",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/text-search",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/time",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/timeout",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/values",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/util/workspace-path",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 2,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/cordis",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 2
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/cosmokit",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/group",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/hmr",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/include",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/loader",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/logger-console",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/schemastery",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/vendor/timer",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/web/tool-web",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/web/web",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/web/web-deepseek-api",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/web/web-fetch-http",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/web/web-search-deepseek",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/workflow/tool-workflow",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/workflow/workflow",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/workflow/workflow-ptc",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "crates/workspace/workspace",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "python/sdk",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    },
+    {
+      "declared_missing_unit_dirs": [],
+      "declared_units": 1,
+      "kind": "unit_shell_present",
+      "member": "python/sdk-runtime",
+      "severity": "risk",
+      "undeclared_unit_dirs": [],
+      "unit_dirs": 1
+    }
+  ],
+  "workspace": "rust/Cargo.toml"
+}

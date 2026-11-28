@@ -1,0 +1,378 @@
+{
+  "schema": "dsh.vm3.stream-validation-matrix.v1",
+  "lane": "stream-backpressure-cancellation",
+  "generated": "2026-11-28",
+  "status_meaning": {
+    "ready-to-author": "the oracle and Rust seams are specific enough for a native behavioral test now",
+    "blocked-by-missing-runtime": "the owning implementation scope is still absent or a placeholder; do not implement it in this lane",
+    "requires-instrumentation": "needs test-only instrumentation/trace emission before assertions can be automated"
+  },
+  "threshold_policy": "Millisecond deadlines and byte high-water allowances in this file are proposed validation inputs, not observed product budgets. Exact queue-boundary expectations are derived from comparison operators cited in evidence.",
+  "scenarios": [
+    {
+      "id": "SV-BP-001",
+      "title": "production order across concurrent logical streams",
+      "priority": "P0",
+      "layer": "gateway-server-mux",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "165-168", "fact": "frames enter one connection-wide queue in production order and a stream does not wait for its own previous frame"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "412-437", "fact": "held writer test expects a1,a2,b1 order"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "96-103", "fact": "Outbox documents connection-wide ordered byte accounting"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "575-590", "fact": "pump serializes items through Outbox"}
+      ],
+      "harness": "fixture scripts/server-backpressure-order.script.json plus writer-instrumented native integration test",
+      "procedure": "open streams a and b, hold the first socket write, produce a1 then a2 then b1, release the writer, and record produce/enqueue/write-complete events",
+      "expected_invariant": "socket write completion order exactly matches cross-stream production/enqueue order; no frame is dropped or reordered",
+      "trace_events": ["open", "produce", "enqueue_write", "write_complete"]
+    },
+    {
+      "id": "SV-BP-002",
+      "title": "connection-wide backlog pauses every producer until total bytes drain",
+      "priority": "P0",
+      "layer": "gateway-server-mux",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "439-463", "fact": "both streams remain paused while connection backlog is over a tiny bound"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "514-537", "fact": "producer resumes after backlog drains"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "171-178", "fact": "backlog_drained loops while queued bytes exceed the limit unless cancelled"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "180-190", "fact": "settle subtracts written bytes and notifies waiters at or below the limit"}
+      ],
+      "harness": "tiny stream_outbox_bytes=1 integration configuration and controlled writer",
+      "procedure": "hold writes, push x1/x2, verify only x1 was pulled while backlog exceeds the bound, release, then verify x2",
+      "expected_invariant": "while queued_bytes > limit no source is pulled; when queued_bytes <= limit exactly one waiting producer may resume per produced item",
+      "trace_events": ["produce", "enqueue_write", "write_complete"]
+    },
+    {
+      "id": "SV-BP-003",
+      "title": "logical cancellation escapes a congested connection backlog immediately",
+      "priority": "P0",
+      "layer": "gateway-server-mux",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "297-300", "fact": "a cancelled stream breaks without waiting for other streams to drain"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "465-497", "fact": "stream b cleanup finishes while stream a keeps the connection over its bound"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "171-178", "fact": "backlog wait selects cancellation"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "578-591", "fact": "pump awaits Outbox::send before reaching the cancellation-aware backlog wait"}
+      ],
+      "harness": "fixture scripts/server-backpressure-cancel.script.json; use a writer that never completes and a second stream that remains congested",
+      "procedure": "create congestion, send cancel for stream b, measure cancel_requested to cancel_propagated/source_cleanup without releasing the writer",
+      "expected_invariant": "source cleanup for the cancelled stream completes within a proposed 100 ms local-test deadline even though the connection backlog remains overbound",
+      "trace_events": ["cancel_requested", "cancel_propagated", "source_cleanup"],
+      "known_probe": "R-BP-001"
+    },
+    {
+      "id": "SV-QB-001",
+      "title": "server uplink overflow uses complete encoded frame bytes",
+      "priority": "P0",
+      "layer": "gateway-server-uplink",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "410-414", "fact": "buffered frame bytes are capped and overflow fails the logical stream"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "709-738", "fact": "overflow error is gateway/uplink-overflow and later items are dropped"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/uplink.rs", "lines": "83-127", "fact": "push accounts caller-supplied complete frame bytes and clears queued data on overflow"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "545-553", "fact": "frame overhead is calculated from an encoded item envelope"}
+      ],
+      "harness": "small stream_inbox_bytes values with ASCII, multibyte UTF-8, escaped JSON, present-value, and omitted-value frames",
+      "procedure": "fill exactly to the configured byte cap, then send one byte over; calculate input bytes from actual wire frames rather than payload length",
+      "expected_invariant": "exact cap is accepted because overflow is strict greater-than; cap+1 fails the logical stream with gateway/uplink-overflow while the socket remains usable",
+      "trace_events": ["open", "terminal"]
+    },
+    {
+      "id": "SV-QB-002",
+      "title": "item after uplink end is stream-local failure, not socket failure",
+      "priority": "P1",
+      "layer": "gateway-server-uplink",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "678-707", "fact": "item after end returns gateway/protocol and a second stream still works"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/uplink.rs", "lines": "92-101", "fact": "item after ended sets a gateway/protocol violation"}
+      ],
+      "harness": "open held stream, send end twice and then item; open echo stream afterwards",
+      "expected_invariant": "only the violating stream receives gateway/protocol with the endpoint detail; the mux socket stays open and other streams continue"
+    },
+    {
+      "id": "SV-QB-003",
+      "title": "pre-open uplink buffering and half-close ordering",
+      "priority": "P1",
+      "layer": "gateway-server-uplink",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "649-676", "fact": "items sent before opener resolution are buffered and echoed in order; end half-closes after them"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "494-528", "fact": "active table insertion is coordinated before opener start"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/uplink.rs", "lines": "195-243", "fact": "next drains queued items before end"}
+      ],
+      "harness": "opener gate controlled by test; immediate item frames after open",
+      "expected_invariant": "no immediate post-open item is lost; omitted-value item remains distinguishable from null; end is emitted only after queued items"
+    },
+    {
+      "id": "CL-CX-001",
+      "title": "caller cancellation wakes a pending logical-stream read and sends cancel",
+      "priority": "P0",
+      "layer": "gateway-client-mux",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "152-153", "fact": "abort listener fails the stream inbox"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "2806-2820", "fact": "abort rejects pending read, sends cancel, and terminates uplink"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "1051-1061", "fact": "cancellation is checked only when poll_next runs"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "1152-1166", "fact": "pending downlink wait is only on inbox notify"}
+      ],
+      "harness": "fixture scripts/client-cancel-pending-read.script.json with scripted socket",
+      "procedure": "open a stream, start a pending next/read, cancel its token without any server frame, measure wake and outbound cancel frame",
+      "expected_invariant": "pending read resolves as gateway/cancelled within a proposed 100 ms local-test deadline; one cancel frame reaches the current socket; uplink terminates",
+      "known_probe": "R-CX-001"
+    },
+    {
+      "id": "CL-CX-002",
+      "title": "terminal downlink frame stops uplink before consumer reads it",
+      "priority": "P1",
+      "layer": "gateway-client-mux",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "362-363", "fact": "terminal frame stops the uplink immediately"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "2632-2647", "fact": "send after server end fails before consumer drains"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "774-781", "fact": "terminal frames cancel the uplink pump token"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "936-981", "fact": "uplink pump closes queue when stopped"}
+      ],
+      "harness": "scripted socket sends end while consumer has not polled the inbox",
+      "expected_invariant": "ClientUplinkQueue::push immediately reports termination; no end frame is sent after remote terminal unless already ordered before it"
+    },
+    {
+      "id": "CL-RC-001",
+      "title": "owner-driven reconnect replaces carrier and rejects stale generation data",
+      "priority": "P0",
+      "layer": "gateway-client-reconnect",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "3121-3147", "fact": "replacement socket uses a new wire stream id"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "3149-3179", "fact": "reconnect replaces in-flight candidate and open socket"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "458-480", "fact": "reconnect closes current socket with code 4000 and fails logical streams"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/remote_stream.rs", "lines": "300-369", "fact": "supervisor reopens retryable carrier generations"}
+      ],
+      "harness": "two scripted socket generations with delayed frames from the first generation",
+      "procedure": "open stream, drop generation 1, allow replacement generation 2, inject stale generation 1 frames, then validate accepted output",
+      "expected_invariant": "logical stream resumes only from generation 2; stale frames never publish; stream ids differ across generations",
+      "trace_events": ["reconnect", "open", "produce", "terminal"]
+    },
+    {
+      "id": "CL-RC-002",
+      "title": "offline open cancellation is not stranded by reconnect wait",
+      "priority": "P1",
+      "layer": "gateway-client-reconnect",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "2886-2891", "fact": "a caller cancelled while offline rejects the waiting open"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "688-752", "fact": "wait_for_socket selects signal.wait and removes its waiter"}
+      ],
+      "harness": "socket factory remains pending; cancel one waiting logical open while another waiting open survives",
+      "expected_invariant": "cancelled waiter is removed and rejects with gateway/cancelled; sibling waiters remain able to use the replacement connection"
+    },
+    {
+      "id": "CL-RC-003",
+      "title": "close/dispose is idempotent and joins connection tasks",
+      "priority": "P1",
+      "layer": "gateway-client-shutdown",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/gateway.client.spec.ts", "lines": "3046-3091", "fact": "close is permanent, idempotent, and closes the final socket with 1000/disposed"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "483-520", "fact": "close fails streams, aborts connecting task, closes socket, and awaits recorded connection tasks"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "645-647", "fact": "every attached connection task is pushed into connection_tasks"}
+      ],
+      "harness": "reconnect churn of 100 generations, then close twice while counting live tasks and retained JoinHandles",
+      "expected_invariant": "close completes once, no connection task remains live, and retained task-handle count does not grow monotonically across completed generations",
+      "known_probe": "R-RC-001"
+    },
+    {
+      "id": "JR-RC-001",
+      "title": "journal reconnect preserves cursor continuity and repairs gaps before publication",
+      "priority": "P0",
+      "layer": "journal-stream",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "440-476", "fact": "replacement generation repairs through one tail page and drops replay overlap"},
+        {"repository": "oracle", "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "523-544", "fact": "live gap repair completes before another change publishes"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_journal.rs", "lines": "384-458", "fact": "accept_entry detects overlap/gap, reads repair page, replaces window, or appends contiguous entry"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_journal.rs", "lines": "336-364", "fact": "resumed generation cannot move cursor backwards"}
+      ],
+      "harness": "scripted JournalOps with integer cursors, controlled follow generations and page reads",
+      "procedure": "publish baseline through cursor N, drop entries N+1..N+3, reconnect, deliver N+4, require a repair page before any append/notification publication",
+      "expected_invariant": "publications are Replace/Prepend/Append in cursor-contiguous order; overlap is deduplicated only when complete; partial overlap and cursor regression are terminal protocol failures"
+    },
+    {
+      "id": "JR-CX-001",
+      "title": "journal disposal suppresses late consumer failures and joins background consumer",
+      "priority": "P1",
+      "layer": "journal-stream",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "851-927", "fact": "consumer failure after disposal begins is suppressed"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_journal.rs", "lines": "268-279", "fact": "dispose cancels lifetime and awaits consumer task"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_journal.rs", "lines": "290-303", "fact": "failure publication checks disposed"}
+      ],
+      "harness": "dispose while a repair page or carrier failure is in flight",
+      "expected_invariant": "dispose returns only after the consumer is quiescent; no domain failure callback is published after disposal starts"
+    },
+    {
+      "id": "SS-SD-001",
+      "title": "server socket close cancels every active stream and bounded-flushes close frame",
+      "priority": "P0",
+      "layer": "gateway-server-shutdown",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/stream-server.ts", "lines": "213-219", "fact": "socket close stops active streams and awaits their pump completion"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "425-448", "fact": "close cancels tokens, fails inboxes, aborts and awaits stream tasks"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "450-457", "fact": "writer close flush is bounded to 1000 ms before abort"}
+      ],
+      "harness": "open streams with blocked source finalizers and a TCP peer that never drains; close socket/peer scope and inspect tasks",
+      "expected_invariant": "every logical cancellation and inbox failure is observed; mux serving future finishes; writer abort bounds total cleanup; no task remains after instrumentation quiescence",
+      "known_probe": "R-SD-001"
+    },
+    {
+      "id": "HB-001",
+      "title": "congested but responsive peer survives heartbeat; dead peer is terminated",
+      "priority": "P1",
+      "layer": "gateway-server-heartbeat",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/tests/stream-server.host.spec.ts", "lines": "625-645", "fact": "compressed downlink writes keep socket alive for a bounded time but missing Pongs later terminate it"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "248-253", "fact": "every completed write resets activity as a conservative approximation"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/stream_server.rs", "lines": "272-300", "fact": "two missed heartbeats cancel the connection"}
+      ],
+      "harness": "fake peer controlling Pong and write backpressure, with compressed/uncompressed frames above and below 1024 UTF-16 units",
+      "expected_invariant": "responsive congested peer is not terminated; silent peer is terminated after two intervals even if local writes complete",
+      "known_probe": "R-HB-001"
+    },
+    {
+      "id": "TM-QB-001",
+      "title": "terminal follower exact byte bound, detach drop, finish drain, and cancel wake",
+      "priority": "P0",
+      "layer": "terminal-stream",
+      "status": "blocked-by-missing-runtime",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/terminal-controller/src/stream.ts", "lines": "5-34", "fact": "slow followers fail explicitly when serialized queued bytes exceed maxBytes"},
+        {"repository": "oracle", "path": "packages/api/terminal-controller/tests/stream.spec.ts", "lines": "10-29", "fact": "exact byte limit is accepted and accumulated overflow fails"},
+        {"repository": "oracle", "path": "packages/api/terminal-controller/tests/stream.spec.ts", "lines": "47-79", "fact": "waiting readers wake on output, completion, cancellation, and early consumer return"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/terminal-controller/src/units/u004b/mod.rs", "lines": "1-4", "fact": "runtime unit is a placeholder"},
+        {"repository": "rust", "path": "rust/crates/api/terminal-controller/src/units/u004c/mod.rs", "lines": "1-4", "fact": "runtime unit is a placeholder"}
+      ],
+      "harness": "future owning-lane implementation plus fixture scripts/terminal-follower.script.json",
+      "expected_invariant": "exact encoded byte cap passes, cap+1 fails only that follower, finish drains queued final frames, close/detach discards queued data, and cancellation wakes a waiting reader without killing the terminal"
+    },
+    {
+      "id": "SP-CX-001",
+      "title": "subprocess output flooding stays bounded and cancellation kills the process group",
+      "priority": "P0",
+      "layer": "subprocess-output-stream",
+      "status": "ready-to-author",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/subprocess/subprocess-local/src/spawn.ts", "lines": "289-323", "fact": "TypeScript subprocess output collectors use configured maxBytes/spill bounds and close output streams during settlement"},
+        {"repository": "oracle", "path": "packages/subprocess/subprocess-local/src/spawn.ts", "lines": "360-388", "fact": "abort starts termination, escalates SIGTERM to SIGKILL after graceMs, and observes managed-range exit"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/subprocess/subprocess/src/execution.rs", "lines": "73-107", "fact": "OutputTail retains bounded bytes and reports lossy reads"},
+        {"repository": "rust", "path": "rust/crates/subprocess/subprocess-local/src/local.rs", "lines": "14-16", "fact": "chunks are 8192 bytes and broadcast capacity is 32"},
+        {"repository": "rust", "path": "rust/crates/subprocess/subprocess-local/src/local.rs", "lines": "149-172", "fact": "cancellation/deadline/kill selects first stop and Unix kill targets process group"}
+      ],
+      "harness": "child writes stdout/stderr flood faster than a lagging broadcast consumer; cancel while a shell grandchild survives",
+      "expected_invariant": "pipe readers continue draining, broadcast lag is explicit/resynchronizable by offsets, tail loss is reported, cancellation returns StopReason::Cancelled, no owned descendant remains, and drain grace is bounded"
+    },
+    {
+      "id": "AS-RC-001",
+      "title": "large active assistant-stream reconnect baseline rebuild remains bounded",
+      "priority": "P1",
+      "layer": "assistant-stream-client",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "benchmarks/active-stream-reconnect/README.md", "lines": "1-8", "fact": "TypeScript benchmark uses 100000 deltas, 125 ms CI ceiling, and 30 MiB retained heap budget"},
+        {"repository": "oracle", "path": "benchmarks/active-stream-reconnect/reconnect.worker.client.ts", "lines": "1-68", "fact": "worker measures replace time, retained heap, and acceptance of the next dense frame"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/session-controller/src/units/u002/assistant_stream.rs", "lines": "477-491", "fact": "cached reconnect baseline is materialized"},
+        {"repository": "rust", "path": "rust/crates/api/session-controller/src/units/u002/assistant_stream.rs", "lines": "549-579", "fact": "replace adopts reconnect baseline in Web publication decision"}
+      ],
+      "harness": "native port of the fixed synthetic 100000-delta benchmark in a fresh process",
+      "expected_invariant": "next dense frame is accepted; time/RSS budgets are calibrated for native rather than copied; no unbounded duplicate compact-plus-expanded retention after replace"
+    },
+    {
+      "id": "MEM-QB-001",
+      "title": "slow logical consumer flood does not grow unbounded client inboxes unnoticed",
+      "priority": "P0",
+      "layer": "client-memory-backpressure",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "422-433", "fact": "StreamInbox is an unbounded frame deque"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "312-339", "fact": "StreamInbox frames are an unbounded VecDeque"},
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "110-111", "fact": "tungstenite adapter uses unbounded outgoing and incoming channels"}
+      ],
+      "harness": "scripted server emits 10 MiB across small frames while consumer does not read; measure queue count, bytes, RSS, and cancellation cleanup",
+      "expected_invariant": "validation does not assume a hard product cap that the oracle lacks; it must report high-water bytes/RSS and prove cancellation/drop releases the retained queue within a proposed 1 s local-test deadline",
+      "known_probe": "R-QB-001"
+    },
+    {
+      "id": "MEM-QB-002",
+      "title": "pre-open client uplink queue growth and release are measured",
+      "priority": "P1",
+      "layer": "client-memory-backpressure",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "453-475", "fact": "ClientUplinkQueue is an unbounded item deque before end/close"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/api/gateway/src/units/u001/client_stream.rs", "lines": "176-229", "fact": "Rust ClientUplinkQueue uses an unbounded VecDeque"}
+      ],
+      "harness": "queue large fixed synthetic items before first poll/open; then open, half-close, cancel before open, and dispose without open",
+      "expected_invariant": "queued item order/end semantics remain exact; close clears retained items; memory high-water and release are reported even though no oracle hard byte cap exists",
+      "known_probe": "R-QB-002"
+    },
+    {
+      "id": "APP-SD-001",
+      "title": "application shutdown bounds stream disposal and escalates repeat interrupt",
+      "priority": "P0",
+      "layer": "process-shutdown",
+      "status": "requires-instrumentation",
+      "oracle_evidence": [
+        {"repository": "oracle", "path": "apps/cli/src/process-shutdown.ts", "lines": "1-69", "fact": "TypeScript process shutdown coalesces disposal, force-exists on failure/timeout/repeated interrupt, and uses 5000 ms grace"}
+      ],
+      "rust_evidence": [
+        {"repository": "rust", "path": "rust/crates/host/src/shutdown.rs", "lines": "5-6", "fact": "native process shutdown timeout is 5 seconds"},
+        {"repository": "rust", "path": "rust/crates/host/src/shutdown.rs", "lines": "37-61", "fact": "shutdown selects disposal, timeout, or repeated interrupt and returns Complete/Force"}
+      ],
+      "harness": "integration composition with active mux streams, blocked disposal, natural exit, SIGINT once/twice, and remote peer disconnect",
+      "expected_invariant": "natural completion waits for quiescence; signal success still force-exists; timeout/repeated interrupt force-exit; active streams observe cancellation exactly once and no child/task survives"
+    }
+  ]
+}

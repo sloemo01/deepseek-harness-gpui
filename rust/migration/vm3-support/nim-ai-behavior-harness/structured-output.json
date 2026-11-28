@@ -1,0 +1,15 @@
+{
+  "lane": "nim-ai-behavior-harness",
+  "status": "complete",
+  "summary": "Designed and exercised a stdlib-only NVIDIA NIM validation harness for https://integrate.api.nvidia.com/v1/chat/completions with model mistralai/mistral-large-4-1t-a52b. Created a precise machine-readable plan, CSV matrix, live validator, offline contract checker, README, and redacted live observations. Offline contract validation passed (12 scenarios: 8 required, 4 probes; 10 UI checkpoints). Focused live runs passed all required scenarios after empirical payload adjustments: text streaming, high-reasoning streaming, forced tool calling, small-budget length termination, client-side stream close/cancellation, missing/invalid auth, and malformed-request handling. No production implementation, manifests, ownership files, TypeScript oracle files, or git refs were changed; no builds were run. The API key was never printed or written.",
+  "artifacts": [
+    "README.md",
+    "nim-validation-plan.json",
+    "scenarios.csv",
+    "validate_nim_stream.py",
+    "check_harness_contract.py",
+    "live-validation-observations.json",
+    "structured-output.json"
+  ],
+  "critical_findings": "1) Live NVIDIA behavior conflicts with the retrieved schema for reasoning_effort: 'none' returned HTTP 400, while 'high' and omitting the field returned HTTP 200. 2) Omitting reasoning_effort still produced reasoning_content before visible content, despite documentation saying omission is served as none; the rewrite must handle reasoning by default and must not blindly send 'none'. 3) A 16-token budget was consumed by reasoning and ended with finish_reason=length and no visible content; the sentinel scenario uses 128 tokens. max_tokens=1 under high reasoning produced finish length with zero reasoning and zero visible content, distinct from EmptyResponse-on-stop. 4) stream_options.include_usage=true was accepted even though absent from the retrieved schema; usage appeared only with that option in the probe (25 prompt, 100 completion, 125 total tokens), while default streams had no usage. 5) Forced tool calling passed with finish_reason=tool_calls and valid JSON arguments, but the live arguments arrived in one fragment, so multi-fragment concatenation remains validated only by local decoder tests/fixtures rather than this live observation. 6) invalid-model-probe returned HTTP 404; missing/invalid auth both returned HTTP 401; missing messages returned HTTP 422. 7) In the inspected GPUI checkout, ChatCompletions has no production ModelAdapter consumer outside its own module/tests and ui-chat units are placeholders, so Rust/UI integration assertions are checkpoints for the owning implementation lanes rather than currently automatable end-to-end assertions. Evidence and exact source-path citations are in README.md and nim-validation-plan.json."
+}

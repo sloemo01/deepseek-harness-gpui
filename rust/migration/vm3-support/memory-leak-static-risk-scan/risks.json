@@ -1,0 +1,153 @@
+{
+  "lane": "memory-leak-static-risk-scan",
+  "scan_type": "read-only lexical lifecycle scan",
+  "priority_order": [
+    "R1",
+    "R2",
+    "R3",
+    "R4",
+    "R5",
+    "R6",
+    "R7"
+  ],
+  "risks": [
+    {
+      "id": "R1",
+      "priority": "P0",
+      "severity": "high",
+      "confidence": "high",
+      "status": "migration-regression-candidate",
+      "category": "listeners/streams/cleanup",
+      "title": "ListenerBuffer has no Drop/dispose bridge when Rust streams are dropped",
+      "verified_facts": [
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:77-85 stores queued inputs, transform ids, outputs, failure state, and cleanup callbacks in BufferState.",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:280-303 implements explicit dispose() which marks closed, clears queues, wakes consumers, drains transforms, and runs cleanup.",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:315-335 inputs retain Arc<BufferCore> and continue append/prepend while closed is false.",
+        "rust/crates/api/session-controller/src/units/u002/history_controller.rs:243-267 and 277-283 move ListenerBuffer into stream::unfold values returned as BoxStream; no dispose call appears in that file.",
+        "No 'Drop for ListenerBuffer' implementation appears in listeners.rs; scan_lifecycle_risks.py validates this negative textual condition.",
+        "packages/api/session-controller/src/history/listener.ts:254-275 wraps oracle item iteration in try/finally and finally invokes this[Symbol.dispose]().",
+        "packages/api/session-controller/src/history/listener.ts:293-301 oracle disposal clears queues/transforms and runs cleanup."
+      ],
+      "inference": "If a Rust consumer drops the returned BoxStream before exhaustion or a cancellation path does not separately call ListenerBuffer::dispose, the core remains open because input handles hold Arc<BufferCore>. Producers then keep enqueueing unbounded inputs and cleanup callbacks never run. This is an inference from ownership/lifetime structure, not a runtime measurement.",
+      "recommended_validation": "Add a lifecycle test that creates an observe stream, drops it before completion, then asserts dispose/closed state and producer cleanup execution. Prefer a drop guard or stream wrapper that owns disposal."
+    },
+    {
+      "id": "R2",
+      "priority": "P0",
+      "severity": "high",
+      "confidence": "high",
+      "status": "migration-regression-candidate",
+      "category": "streams/listeners",
+      "title": "SessionControlController retains dead per-stream senders until unrelated broadcast or close_streams",
+      "verified_facts": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs:29-33 stores streams in Vec<UnboundedSender<SessionControlFrame>>.",
+        "rust/crates/api/session-controller/src/units/u002/control.rs:46-55 creates an unbounded channel, pushes sender.clone() into the vector, and returns only the receiver.",
+        "rust/crates/api/session-controller/src/units/u002/control.rs:106-109 removes senders only during broadcast when send fails.",
+        "rust/crates/api/session-controller/src/units/u002/control.rs:74-80 close_streams clears every sender, but there is no per-receiver drop guard visible in this file.",
+        "packages/api/session-controller/src/control.ts:42-52 oracle control() adds a queue in try and always deletes it in finally.",
+        "packages/api/session-controller/src/control.ts:103-119 oracle queue iteration removes its abort listener and ends in finally."
+      ],
+      "inference": "Dropping a Rust control receiver cannot remove the retained sender because the receiver has no custom owner. In quiet periods with few broadcasts, repeated connect/disconnect cycles can accumulate dead senders in the vector. This is structural inference, not a measured leak.",
+      "recommended_validation": "Open and drop several control receivers without broadcasting, then inspect stream_count(); parity expectations should require prompt removal rather than removal on the next broadcast."
+    },
+    {
+      "id": "R3",
+      "priority": "P0",
+      "severity": "high",
+      "confidence": "high",
+      "status": "migration-regression-candidate",
+      "category": "listeners/caches/Arc-cycles",
+      "title": "ProjectionValueStore any-listener forms an Arc reference cycle and subscription disposers are dropped uncalled",
+      "verified_facts": [
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:392-419 creates ProjectionValueStore, clones it into `projections`, registers a subscribe_any listener whose closure captures that clone, and stores the returned subscription handle.",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:34-44 ProjectionInner retains any_listeners while ProjectionValueStore clones share Arc<RwLock<ProjectionInner>>.",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:115-128 subscribe_any pushes listener.clone() into inner.any_listeners and returns a closure that must be invoked to retain/remove it.",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:833-834 removes the store and subscription handle from HashMaps but does not invoke the subscription closure.",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:361-384 dispose clears cancellation tokens/addresses/sessions but not projection_stores or projection_subscriptions.",
+        "packages/api/session-controller/src/client/sessions/manager.ts:318-330 contains the same lexical closure pattern in TypeScript, and packages/api/session-controller/src/client/sessions/manager.ts:692-695 deletes the store without an unsubscribe call."
+      ],
+      "inference": "The Rust object graph is cyclic: ProjectionInner -> listener Arc -> closure -> ProjectionValueStore clone -> ProjectionInner. Rust Arc does not collect reference cycles, while the oracle relies on JavaScript garbage collection collecting cyclic objects once externally unreachable. This is a high-confidence ownership inference rather than a runtime measurement.",
+      "recommended_validation": "Construct the store/manager path, remove a session, and use Arc strong-count assertions in a focused test. The fix direction is weak capture or guaranteed invocation of the unsubscribe closure."
+    },
+    {
+      "id": "R4",
+      "priority": "P1",
+      "severity": "high",
+      "confidence": "high",
+      "status": "migration-regression-candidate",
+      "category": "caches/undoable-resources",
+      "title": "Prompt receipt cache changed from oracle WeakMap to strong process-lifetime HashMap with no eviction",
+      "verified_facts": [
+        "packages/api/session-controller/src/commands.ts:87-94 oracle uses WeakMap<Session, {offset,messages,requests}> for prompt receipts.",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:236 stores prompt_receipts as Mutex<HashMap<String, (usize, HashSet<String>, HashSet<String>)>>.",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:275 initializes the strong HashMap in the controller constructor.",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:870-885 inserts one entry per agent id, scans events, mutates two HashSets, and reads request membership.",
+        "A repository-text scan found no prompt_receipts removal/eviction line; scan_lifecycle_risks.py validates this negative textual condition."
+      ],
+      "inference": "Entries and id sets can grow with agent/session count and prompt/message count for the lifetime of SessionCommandController. The oracle WeakMap permits collection when a Session object becomes unreachable. Runtime growth magnitude depends on traffic and host lifetime.",
+      "recommended_validation": "Exercise create/remove or detach cycles and inspect map length/set sizes. Port the semantic lifetime explicitly since Rust has no direct WeakMap equivalent for key ownership; eviction likely belongs with session/agent teardown."
+    },
+    {
+      "id": "R5",
+      "priority": "P1",
+      "severity": "medium",
+      "confidence": "medium",
+      "status": "inference-needs-integration-review",
+      "category": "processes/tasks",
+      "title": "Host child process depends on explicit stop; no ProcessBackend/HostProcess Drop safety net is visible",
+      "verified_facts": [
+        "rust/crates/host/src/supervisor.rs:189-203 configures the child command with kill_on_drop(true) and spawns it.",
+        "rust/crates/host/src/supervisor.rs:226-232 detaches a writer task without retaining its JoinHandle.",
+        "rust/crates/host/src/supervisor.rs:235-258 moves the Child into a detached monitor task that waits for exit, then awaits reader/collector tasks.",
+        "rust/crates/host/src/supervisor.rs:397-422 implements explicit stop() with shutdown, SIGTERM, and SIGKILL escalation.",
+        "rust/crates/host/src/supervisor.rs:894-899 ProcessBackend stores the process in OnceCell<HostProcess>.",
+        "rust/crates/host/src/supervisor.rs:933-937 BackendHost::stop delegates to process.stop(false); no impl Drop for ProcessBackend or HostProcess appears in this file."
+      ],
+      "inference": "If integration drops ProcessBackend without close/stop while the application continues running, the monitor task still owns Child, so kill_on_drop is not triggered by dropping the backend. The process and detached tasks can outlive their logical owner. Application-level shutdown may currently guarantee close; this scan did not verify that integration path.",
+      "recommended_validation": "Trace all ProcessBackend ownership paths and add a drop-without-close lifecycle test or explicit owner contract. Do not assume kill_on_drop covers this case because Child is task-owned."
+    },
+    {
+      "id": "R6",
+      "priority": "P2",
+      "severity": "medium",
+      "confidence": "high",
+      "status": "mostly-inherited-oracle-risk",
+      "category": "streams/queues/backpressure",
+      "title": "Several logical stream queues are intentionally unbounded; slow consumers can amplify memory",
+      "verified_facts": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs:46-60 uses an unbounded channel and comments that slow-consumer backpressure is intentionally unbounded like the oracle's in-process queue.",
+        "packages/api/session-controller/src/control.ts:82-115 oracle ControlQueue uses an unbounded Deque and Promise wakeups.",
+        "rust/crates/api/gateway/src/units/u001/client_stream.rs:176-225 ClientUplinkQueue uses VecDeque with push_back and no visible capacity bound.",
+        "rust/crates/api/gateway/src/units/u001/client_stream.rs:312-337 StreamInbox uses VecDeque with push_back and no visible capacity bound.",
+        "packages/api/gateway/src/client/stream-client.ts:422-447 and 452-505 oracle StreamInbox/UplinkQueue use Deque without visible capacity bounds.",
+        "rust/crates/api/gateway/src/units/u001/stream_server.rs:96-103 documents connection-wide byte accounting around an unbounded outbox; rust/crates/api/gateway/src/units/u001/stream_server.rs:171-178 pauses producers after queued bytes exceed the configured limit."
+      ],
+      "inference": "These queues are mostly parity-preserving rather than migration regressions. They remain memory-risk surfaces under hostile input, slow consumers, or oversized frames. Server-side byte accounting mitigates one outbox path but does not make the channel itself bounded.",
+      "recommended_validation": "Run the existing OOM/backpressure lanes against these endpoints before changing semantics. Treat any new bound as protocol behavior, not a local memory-only tweak."
+    },
+    {
+      "id": "R7",
+      "priority": "P2",
+      "severity": "medium",
+      "confidence": "medium",
+      "status": "inference-needs-owner-review",
+      "category": "tasks/cancellation",
+      "title": "Detached fire-and-forget session tasks retain Arc<Session> without visible task tracking",
+      "verified_facts": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1018-1028 spawns session.resync() without retaining a JoinHandle.",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:968-992 resync awaits stream disposal and open().",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1612-1620 spawns a one-turn deferred finish_submission task without retaining a JoinHandle.",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1682-1684 spawns stream.dispose() without retaining a JoinHandle.",
+        "rust/crates/api/session-controller/src/units/u003/service.rs:515 and manager.rs:902-905 contain additional fire-and-forget disconnect/refresh spawns."
+      ],
+      "inference": "Short-lived tasks are often intentional. However, because each captures Arc<Session> or Arc<Manager>, any blocked remote operation can retain large session state after the initiating owner has moved on. No runtime blockage was verified.",
+      "recommended_validation": "Audit remote operation cancellation guarantees and either document fire-and-forget ownership or retain/cancel JoinHandles at manager disposal."
+    }
+  ],
+  "positive_controls_observed": [
+    "rust/crates/api/gateway/src/units/u001/remote_stream.rs:224-250 implements dispose plus Drop cancellation for RemoteStream.",
+    "rust/crates/api/gateway/src/units/u001/host_events.rs:895-899 implements Drop removal for RemoteEventClientStream; lines 948-951 detach event-source registrations on Drop.",
+    "rust/crates/subprocess/subprocess-local/src/local.rs:50-62 creates bounded output tails and a bounded broadcast channel; lines 117-121 kill the child in Drop.",
+    "rust/crates/ui-prelude/src/composer.rs:36 and 273-276 bound undo history with HISTORY_LIMIT."
+  ]
+}

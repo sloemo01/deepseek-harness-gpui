@@ -1,0 +1,2475 @@
+{
+  "generated_at": "2026-11-28T03:15:51.776708+00:00",
+  "inference": {
+    "compile_blocker_assessment": "No compilation was run by design. The stale Cargo.lock dependency entries are direct locked-mode blockers; all other compile statements are static high-confidence risks, not rustc-confirmed errors.",
+    "integration_order": [
+      "Freeze dsh-core/dsh-prelude session, message, cancellation and request-header contracts before wiring consumers.",
+      "Land/repair api-model model vocabulary first because agent-loop currently duplicates incompatible LLM concepts; first wire u085a's child modules into mod.rs.",
+      "Update core-runtime's lockfile entries, then integrate dsh-core -> session-format/session-persistence -> jsonl/sqlite and core/agent -> agent-loop.",
+      "Integrate execution providers from ui-conversation-tools only after its missing lock entries are regenerated.",
+      "Integrate plugin-apps-shell boot/profile composition after service providers compile; then prove one native host turn before UI lanes.",
+      "Treat gpui/UI assembly as downstream of the first host turn, matching rust-gpui-integration-plan.md lines 80-84."
+    ]
+  },
+  "inputs": {
+    "branch": "origin/devin/lane-core-runtime",
+    "branch_commit": "f3a28d24eb6f857d1bcc82d21c8e8bd038e7d4a9",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness",
+    "ownership_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership",
+    "rewrite_repo": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "verified_facts": {
+    "core_lane": {
+      "category_counts": {
+        "compaction": 5,
+        "connector": 9,
+        "context": 7,
+        "core": 10,
+        "deliverables": 3,
+        "document": 2,
+        "goal": 4,
+        "guard": 2,
+        "jobs": 3,
+        "plan": 1,
+        "schedule": 2,
+        "session": 23,
+        "session-query": 4,
+        "settings": 1,
+        "skill": 5,
+        "spill": 3,
+        "storage": 4,
+        "subagent": 9,
+        "team": 2,
+        "telemetry": 1,
+        "todo": 1,
+        "workflow": 3,
+        "workspace": 1
+      },
+      "changed_scope_files": 70,
+      "package_scope_count": 105,
+      "placeholder_scopes": 35,
+      "scopes": [
+        {
+          "changed_on_branch": true,
+          "line_count": 50,
+          "placeholder": false,
+          "scope": "rust/crates/compaction/command-compact/src/units/u037a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 104,
+          "placeholder": false,
+          "scope": "rust/crates/compaction/compaction/src/units/u027a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 80,
+          "placeholder": false,
+          "scope": "rust/crates/compaction/compaction-basic/src/units/u032a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 78,
+          "placeholder": false,
+          "scope": "rust/crates/compaction/compaction-image-offload/src/units/u034a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 84,
+          "placeholder": false,
+          "scope": "rust/crates/compaction/compaction-tool-result-pruner/src/units/u025a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/cli-account/src/units/u028a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/dingtalk/src/units/u036a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/feishu/src/units/u026a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/linear/src/units/u038a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/notion/src/units/u037a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/tencent-docs/src/units/u039a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/tencent-meeting/src/units/u036a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/upstream-skills/src/units/u042a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/connector/wecom/src/units/u033a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 81,
+          "placeholder": false,
+          "scope": "rust/crates/context/agent-instructions/src/units/u028b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 67,
+          "placeholder": false,
+          "scope": "rust/crates/context/file-reference/src/units/u039a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 78,
+          "placeholder": false,
+          "scope": "rust/crates/context/file-reference-local/src/units/u030a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 47,
+          "placeholder": false,
+          "scope": "rust/crates/context/harness-dev-context/src/units/u033a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 45,
+          "placeholder": false,
+          "scope": "rust/crates/context/session-reference/src/units/u035a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 25,
+          "placeholder": false,
+          "scope": "rust/crates/context/time-context/src/units/u031a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 50,
+          "placeholder": false,
+          "scope": "rust/crates/context/tmux-context/src/units/u024a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 379,
+          "placeholder": false,
+          "scope": "rust/crates/core/agent/src/units/u031b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 178,
+          "placeholder": false,
+          "scope": "rust/crates/core/agent-default-model/src/units/u041a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 327,
+          "placeholder": false,
+          "scope": "rust/crates/core/agent-loop/src/units/u029a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 80,
+          "placeholder": false,
+          "scope": "rust/crates/core/agent-tool-presentation/src/units/u027a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 472,
+          "placeholder": false,
+          "scope": "rust/crates/core/scope/src/units/u041a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 753,
+          "placeholder": false,
+          "scope": "rust/crates/core/session/src/units/u023a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 480,
+          "placeholder": false,
+          "scope": "rust/crates/core/system-prompt/src/units/u042a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 202,
+          "placeholder": false,
+          "scope": "rust/crates/core/tool-executor-native/src/units/u024a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 281,
+          "placeholder": false,
+          "scope": "rust/crates/core/tool-executor-ptc/src/units/u035b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 577,
+          "placeholder": false,
+          "scope": "rust/crates/core/tools/src/units/u022a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 61,
+          "placeholder": false,
+          "scope": "rust/crates/deliverables/deliverable-file-references/src/units/u026a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 52,
+          "placeholder": false,
+          "scope": "rust/crates/deliverables/tool-present/src/units/u022b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/deliverables/workspace-changes/src/units/u040a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/document/office-kit/src/units/u037a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/document/tool-office/src/units/u039a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 48,
+          "placeholder": false,
+          "scope": "rust/crates/goal/command-goal/src/units/u035b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 103,
+          "placeholder": false,
+          "scope": "rust/crates/goal/goal/src/units/u039b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 79,
+          "placeholder": false,
+          "scope": "rust/crates/goal/goal-round-driver/src/units/u029b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 52,
+          "placeholder": false,
+          "scope": "rust/crates/goal/tool-goal/src/units/u037b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 69,
+          "placeholder": false,
+          "scope": "rust/crates/guard/repeat-tool-reminder/src/units/u040a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 63,
+          "placeholder": false,
+          "scope": "rust/crates/guard/timeout-policy/src/units/u042a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/jobs/jobs/src/units/u042b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/jobs/jobs-local/src/units/u039c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/jobs/tool-jobs/src/units/u037b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 76,
+          "placeholder": false,
+          "scope": "rust/crates/plan/plan-mode/src/units/u032b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/schedule/schedule/src/units/u024a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 304,
+          "placeholder": false,
+          "scope": "rust/crates/schedule/tool-schedule/src/units/u026a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 95,
+          "placeholder": false,
+          "scope": "rust/crates/session-query/session-log-export/src/units/u030b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 115,
+          "placeholder": false,
+          "scope": "rust/crates/session-query/session-query/src/units/u026b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 104,
+          "placeholder": false,
+          "scope": "rust/crates/session-query/session-query-sqlite/src/units/u033b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 59,
+          "placeholder": false,
+          "scope": "rust/crates/session-query/tool-session-list/src/units/u031c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 48,
+          "placeholder": false,
+          "scope": "rust/crates/session/message-quotes/src/units/u042b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 64,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-checkpoint-policy/src/units/u038a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 122,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format/src/units/u034a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 88,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format-catalog/src/units/u030c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 43,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format-v0-to-v1/src/units/u025a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 46,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format-v1-to-v2/src/units/u042c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 42,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format-v2-to-v3/src/units/u027a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 40,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-format-v3-to-v4/src/units/u034b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 78,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-log-deepseek/src/units/u032b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 170,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-persistence/src/units/u034c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 299,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-persistence-jsonl/src/units/u020a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 347,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-persistence-sqlite/src/units/u027b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 147,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-projection/src/units/u038a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 91,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-projection-cache/src/units/u031c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 90,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-stats/src/units/u028c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 73,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-telemetry/src/units/u038a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 68,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-telemetry-otel/src/units/u036a"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 92,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-title/src/units/u037c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 65,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-title-first-prompt-llm/src/units/u025c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 39,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-title-llm/src/units/u027c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 91,
+          "placeholder": false,
+          "scope": "rust/crates/session/session-turn-outline/src/units/u032b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 67,
+          "placeholder": false,
+          "scope": "rust/crates/session/tool-session-control/src/units/u023c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 50,
+          "placeholder": false,
+          "scope": "rust/crates/session/working-directory/src/units/u030c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 281,
+          "placeholder": false,
+          "scope": "rust/crates/settings/settings/src/units/u041a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/skill/skill/src/units/u031c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/skill/skill-filesystem/src/units/u040b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/skill/skill-office/src/units/u028c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/skill/tool-skill/src/units/u039c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/skill/tool-workspace-dependencies/src/units/u033c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 92,
+          "placeholder": false,
+          "scope": "rust/crates/spill/spill/src/units/u029b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 195,
+          "placeholder": false,
+          "scope": "rust/crates/spill/spill-local/src/units/u038b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 123,
+          "placeholder": false,
+          "scope": "rust/crates/spill/spill-policy/src/units/u029b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 181,
+          "placeholder": false,
+          "scope": "rust/crates/storage/storage/src/units/u034c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 199,
+          "placeholder": false,
+          "scope": "rust/crates/storage/storage-domain/src/units/u032c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 244,
+          "placeholder": false,
+          "scope": "rust/crates/storage/storage-json/src/units/u029b"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 340,
+          "placeholder": false,
+          "scope": "rust/crates/storage/storage-sqlite/src/units/u028c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent/src/units/u021a"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-acp/src/units/u040b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-claude-code/src/units/u030c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-codex/src/units/u041b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-dsh-sdk/src/units/u025c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-fork-in-process/src/units/u040b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/tool-subagent/src/units/u033c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/subagent/tool-subagent-control/src/units/u035c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/team/agent-team/src/units/u041c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/team/tool-agent-team/src/units/u041c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 273,
+          "placeholder": false,
+          "scope": "rust/crates/telemetry/otel/src/units/u040c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 77,
+          "placeholder": false,
+          "scope": "rust/crates/todo/tool-todo/src/units/u026c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/workflow/tool-workflow/src/units/u035c"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/workflow/workflow/src/units/u036b"
+        },
+        {
+          "changed_on_branch": false,
+          "line_count": 3,
+          "placeholder": true,
+          "scope": "rust/crates/workflow/workflow-ptc/src/units/u038c"
+        },
+        {
+          "changed_on_branch": true,
+          "line_count": 303,
+          "placeholder": false,
+          "scope": "rust/crates/workspace/workspace/src/units/u036b"
+        }
+      ],
+      "unchanged_scope_files": 35,
+      "unique_target_crates": 105
+    },
+    "dependency_graph": {
+      "core_target_crates_with_no_core_lane_internal_edge": [
+        "rust/crates/compaction/command-compact",
+        "rust/crates/compaction/compaction",
+        "rust/crates/compaction/compaction-basic",
+        "rust/crates/compaction/compaction-image-offload",
+        "rust/crates/compaction/compaction-tool-result-pruner",
+        "rust/crates/connector/cli-account",
+        "rust/crates/connector/dingtalk",
+        "rust/crates/connector/feishu",
+        "rust/crates/connector/linear",
+        "rust/crates/connector/notion",
+        "rust/crates/connector/tencent-docs",
+        "rust/crates/connector/tencent-meeting",
+        "rust/crates/connector/upstream-skills",
+        "rust/crates/connector/wecom",
+        "rust/crates/context/agent-instructions",
+        "rust/crates/context/file-reference",
+        "rust/crates/context/file-reference-local",
+        "rust/crates/context/harness-dev-context",
+        "rust/crates/context/session-reference",
+        "rust/crates/context/time-context",
+        "rust/crates/context/tmux-context",
+        "rust/crates/core/agent-default-model",
+        "rust/crates/core/agent-tool-presentation",
+        "rust/crates/core/scope",
+        "rust/crates/core/system-prompt",
+        "rust/crates/core/tool-executor-native",
+        "rust/crates/core/tool-executor-ptc",
+        "rust/crates/core/tools",
+        "rust/crates/deliverables/deliverable-file-references",
+        "rust/crates/deliverables/tool-present",
+        "rust/crates/deliverables/workspace-changes",
+        "rust/crates/document/office-kit",
+        "rust/crates/document/tool-office",
+        "rust/crates/goal/command-goal",
+        "rust/crates/goal/goal",
+        "rust/crates/goal/goal-round-driver",
+        "rust/crates/goal/tool-goal",
+        "rust/crates/guard/repeat-tool-reminder",
+        "rust/crates/guard/timeout-policy",
+        "rust/crates/jobs/jobs",
+        "rust/crates/jobs/jobs-local",
+        "rust/crates/jobs/tool-jobs",
+        "rust/crates/plan/plan-mode",
+        "rust/crates/schedule/schedule",
+        "rust/crates/schedule/tool-schedule",
+        "rust/crates/session-query/session-log-export",
+        "rust/crates/session-query/session-query",
+        "rust/crates/session-query/session-query-sqlite",
+        "rust/crates/session-query/tool-session-list",
+        "rust/crates/session/message-quotes",
+        "rust/crates/session/session-checkpoint-policy",
+        "rust/crates/session/session-format-catalog",
+        "rust/crates/session/session-format-v0-to-v1",
+        "rust/crates/session/session-format-v1-to-v2",
+        "rust/crates/session/session-format-v2-to-v3",
+        "rust/crates/session/session-format-v3-to-v4",
+        "rust/crates/session/session-log-deepseek",
+        "rust/crates/session/session-projection",
+        "rust/crates/session/session-projection-cache",
+        "rust/crates/session/session-stats",
+        "rust/crates/session/session-telemetry",
+        "rust/crates/session/session-telemetry-otel",
+        "rust/crates/session/session-title",
+        "rust/crates/session/session-title-first-prompt-llm",
+        "rust/crates/session/session-title-llm",
+        "rust/crates/session/session-turn-outline",
+        "rust/crates/session/tool-session-control",
+        "rust/crates/session/working-directory",
+        "rust/crates/settings/settings",
+        "rust/crates/skill/skill",
+        "rust/crates/skill/skill-filesystem",
+        "rust/crates/skill/skill-office",
+        "rust/crates/skill/tool-skill",
+        "rust/crates/skill/tool-workspace-dependencies",
+        "rust/crates/spill/spill",
+        "rust/crates/spill/spill-local",
+        "rust/crates/spill/spill-policy",
+        "rust/crates/storage/storage",
+        "rust/crates/storage/storage-domain",
+        "rust/crates/storage/storage-json",
+        "rust/crates/storage/storage-sqlite",
+        "rust/crates/subagent/subagent",
+        "rust/crates/subagent/subagent-acp",
+        "rust/crates/subagent/subagent-claude-code",
+        "rust/crates/subagent/subagent-codex",
+        "rust/crates/subagent/subagent-dsh-sdk",
+        "rust/crates/subagent/subagent-fork-in-process",
+        "rust/crates/subagent/subagent-spawn-in-process",
+        "rust/crates/subagent/tool-subagent",
+        "rust/crates/subagent/tool-subagent-control",
+        "rust/crates/team/agent-team",
+        "rust/crates/team/tool-agent-team",
+        "rust/crates/telemetry/otel",
+        "rust/crates/todo/tool-todo",
+        "rust/crates/workflow/tool-workflow",
+        "rust/crates/workflow/workflow",
+        "rust/crates/workflow/workflow-ptc",
+        "rust/crates/workspace/workspace"
+      ],
+      "edge_count": 11,
+      "internal_edges": [
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/core/agent",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/core/agent-loop",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-core-agent",
+          "from": "rust/crates/core/agent-loop",
+          "to": "rust/crates/core/agent"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/core/session",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/session/session-format",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/session/session-persistence",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/session/session-persistence-jsonl",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-session-session-format",
+          "from": "rust/crates/session/session-persistence-jsonl",
+          "to": "rust/crates/session/session-format"
+        },
+        {
+          "dependency": "dsh-session-session-persistence",
+          "from": "rust/crates/session/session-persistence-jsonl",
+          "to": "rust/crates/session/session-persistence"
+        },
+        {
+          "dependency": "dsh-core",
+          "from": "rust/crates/session/session-persistence-sqlite",
+          "to": "rust/crates/core"
+        },
+        {
+          "dependency": "dsh-session-session-persistence",
+          "from": "rust/crates/session/session-persistence-sqlite",
+          "to": "rust/crates/session/session-persistence"
+        }
+      ],
+      "nodes_with_internal_edges": [
+        "rust/crates/core",
+        "rust/crates/core/agent",
+        "rust/crates/core/agent-loop",
+        "rust/crates/core/session",
+        "rust/crates/session/session-format",
+        "rust/crates/session/session-persistence",
+        "rust/crates/session/session-persistence-jsonl",
+        "rust/crates/session/session-persistence-sqlite"
+      ]
+    },
+    "manifests": {
+      "cargo_lock_blob_by_lane": {
+        "api-model": "06613fde02ff6caee969bce27451f3ab480f5fb5",
+        "core-runtime": "774920d38a87afeaeaa98261f5a1a5f9e0a8741a",
+        "experimental-a": "435c67eccc2b2e60e7db63998af59bf6f2a51b9c",
+        "experimental-b": "31195741bc74b7fcb321766b3c82b516d4b7296a",
+        "plugin-apps-shell": "774920d38a87afeaeaa98261f5a1a5f9e0a8741a",
+        "ui-conversation-tools": "774920d38a87afeaeaa98261f5a1a5f9e0a8741a",
+        "ui-foundation": "774920d38a87afeaeaa98261f5a1a5f9e0a8741a",
+        "ui-settings-workspace": "774920d38a87afeaeaa98261f5a1a5f9e0a8741a"
+      },
+      "core_targets_missing_from_workspace_members": [],
+      "duplicate_package_names_across_workspace_manifest_paths": [],
+      "lanes_json_blob_by_lane": {
+        "api-model": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "core-runtime": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "experimental-a": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "experimental-b": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "plugin-apps-shell": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "ui-conversation-tools": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "ui-foundation": "0a7d7143ede51766aa21c1c86872f624774a721f",
+        "ui-settings-workspace": "0a7d7143ede51766aa21c1c86872f624774a721f"
+      },
+      "lock_consistency_by_lane": {
+        "api-model": [],
+        "core-runtime": [
+          {
+            "manifest": "rust/crates/core/agent/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-core"
+            ],
+            "package": "dsh-core-agent"
+          },
+          {
+            "manifest": "rust/crates/session-query/session-query-sqlite/Cargo.toml",
+            "missing_in_lock": [
+              "rusqlite"
+            ],
+            "package": "dsh-session-query-session-query-sqlite"
+          },
+          {
+            "manifest": "rust/crates/storage/storage-sqlite/Cargo.toml",
+            "missing_in_lock": [
+              "rusqlite"
+            ],
+            "package": "dsh-storage-storage-sqlite"
+          }
+        ],
+        "experimental-a": [],
+        "experimental-b": [],
+        "plugin-apps-shell": [
+          {
+            "manifest": "rust/apps/cli/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-boot-app-boot",
+              "dsh-boot-cmdline",
+              "dsh-cordis",
+              "tempfile"
+            ],
+            "package": "dsh-app-cli"
+          },
+          {
+            "manifest": "rust/apps/desktop-host/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-host"
+            ],
+            "package": "dsh-app-desktop-host"
+          },
+          {
+            "manifest": "rust/apps/desktop/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-host",
+              "url"
+            ],
+            "package": "dsh-app-desktop"
+          },
+          {
+            "manifest": "rust/crates/boot/app-boot/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-bundle-acp-app",
+              "dsh-bundle-base",
+              "dsh-bundle-headless",
+              "dsh-bundle-sdk-app",
+              "dsh-bundle-sdk-minimal",
+              "dsh-bundle-web-app",
+              "dsh-preset-agent-preset",
+              "dsh-preset-agent-preset-registry",
+              "dsh-preset-persona",
+              "dsh-vendor-include",
+              "dsh-vendor-loader"
+            ],
+            "package": "dsh-boot-app-boot"
+          },
+          {
+            "manifest": "rust/crates/boot/cmdline/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis"
+            ],
+            "package": "dsh-boot-cmdline"
+          },
+          {
+            "manifest": "rust/crates/boot/config-editor/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "dsh-vendor-include",
+              "tempfile",
+              "thiserror",
+              "yaml-edit"
+            ],
+            "package": "dsh-boot-config-editor"
+          },
+          {
+            "manifest": "rust/crates/boot/hmr/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-boot-cmdline",
+              "dsh-cordis",
+              "globset",
+              "tempfile",
+              "thiserror",
+              "walkdir"
+            ],
+            "package": "dsh-boot-hmr"
+          },
+          {
+            "manifest": "rust/crates/bundle/web-app/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-boot-cmdline",
+              "dsh-cordis",
+              "dsh-vendor-loader",
+              "serde",
+              "url"
+            ],
+            "package": "dsh-bundle-web-app"
+          },
+          {
+            "manifest": "rust/crates/extensions/creation-recommendations/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "dsh-extensions-plugin-recommendations",
+              "serde",
+              "tempfile",
+              "thiserror"
+            ],
+            "package": "dsh-extensions-creation-recommendations"
+          },
+          {
+            "manifest": "rust/crates/extensions/plugin-recommendations/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "serde"
+            ],
+            "package": "dsh-extensions-plugin-recommendations"
+          },
+          {
+            "manifest": "rust/crates/preset/agent-preset-registry/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "serde"
+            ],
+            "package": "dsh-preset-agent-preset-registry"
+          },
+          {
+            "manifest": "rust/crates/preset/agent-preset/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "dsh-preset-agent-preset-registry",
+              "dsh-vendor-loader"
+            ],
+            "package": "dsh-preset-agent-preset"
+          },
+          {
+            "manifest": "rust/crates/preset/persona/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-cordis",
+              "dsh-vendor-loader",
+              "serde"
+            ],
+            "package": "dsh-preset-persona"
+          },
+          {
+            "manifest": "rust/crates/vendor/include/Cargo.toml",
+            "missing_in_lock": [
+              "url"
+            ],
+            "package": "dsh-vendor-include"
+          },
+          {
+            "manifest": "rust/python/sdk-runtime/Cargo.toml",
+            "missing_in_lock": [
+              "tempfile"
+            ],
+            "package": "dsh-python-sdk-runtime"
+          },
+          {
+            "manifest": "rust/python/sdk/Cargo.toml",
+            "missing_in_lock": [
+              "serde",
+              "thiserror"
+            ],
+            "package": "dsh-python-sdk"
+          }
+        ],
+        "ui-conversation-tools": [
+          {
+            "manifest": "rust/crates/client/ui-chat/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-client-ui-conversation"
+            ],
+            "package": "dsh-client-ui-chat"
+          },
+          {
+            "manifest": "rust/crates/client/ui-renderer/Cargo.toml",
+            "missing_in_lock": [
+              "thiserror"
+            ],
+            "package": "dsh-client-ui-renderer"
+          },
+          {
+            "manifest": "rust/crates/client/ui-session/Cargo.toml",
+            "missing_in_lock": [
+              "thiserror"
+            ],
+            "package": "dsh-client-ui-session"
+          },
+          {
+            "manifest": "rust/crates/fs/fs-observation-policy/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-fs-fs"
+            ],
+            "package": "dsh-fs-fs-observation-policy"
+          },
+          {
+            "manifest": "rust/crates/fs/fs-sandbox/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-fs-fs",
+              "dsh-fs-fs-local",
+              "dsh-sandbox-sandbox",
+              "tempfile"
+            ],
+            "package": "dsh-fs-fs-sandbox"
+          },
+          {
+            "manifest": "rust/crates/fs/fs/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-core",
+              "serde",
+              "serde_json",
+              "tokio-util"
+            ],
+            "package": "dsh-fs-fs"
+          },
+          {
+            "manifest": "rust/crates/fs/tool-fs/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "dsh-fs-fs-local",
+              "dsh-fs-fs-observation-policy",
+              "serde",
+              "serde_json",
+              "tempfile",
+              "tokio"
+            ],
+            "package": "dsh-fs-tool-fs"
+          },
+          {
+            "manifest": "rust/crates/lsp/lsp-stdio/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-lsp-lsp",
+              "dsh-subprocess-subprocess",
+              "serde_json",
+              "tokio"
+            ],
+            "package": "dsh-lsp-lsp-stdio"
+          },
+          {
+            "manifest": "rust/crates/lsp/lsp/Cargo.toml",
+            "missing_in_lock": [
+              "serde",
+              "thiserror",
+              "tokio",
+              "tokio-util"
+            ],
+            "package": "dsh-lsp-lsp"
+          },
+          {
+            "manifest": "rust/crates/lsp/tool-lsp/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-fs-fs",
+              "dsh-lsp-lsp",
+              "percent-encoding",
+              "serde",
+              "serde_json",
+              "tokio",
+              "url"
+            ],
+            "package": "dsh-lsp-tool-lsp"
+          },
+          {
+            "manifest": "rust/crates/mcp/mcp-client/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-subprocess-subprocess",
+              "futures",
+              "serde",
+              "serde_json",
+              "thiserror",
+              "tokio",
+              "tokio-util"
+            ],
+            "package": "dsh-mcp-mcp-client"
+          },
+          {
+            "manifest": "rust/crates/mcp/mcp-manager/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "dsh-mcp-mcp-client",
+              "jsonschema",
+              "serde_json",
+              "sha2",
+              "tokio"
+            ],
+            "package": "dsh-mcp-mcp-manager"
+          },
+          {
+            "manifest": "rust/crates/mcp/mcp-resources/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "serde_json",
+              "tokio"
+            ],
+            "package": "dsh-mcp-mcp-resources"
+          },
+          {
+            "manifest": "rust/crates/sandbox/sandbox-local/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-sandbox-sandbox"
+            ],
+            "package": "dsh-sandbox-sandbox-local"
+          },
+          {
+            "manifest": "rust/crates/sandbox/sandbox-policy/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-sandbox-sandbox"
+            ],
+            "package": "dsh-sandbox-sandbox-policy"
+          },
+          {
+            "manifest": "rust/crates/sandbox/sandbox/Cargo.toml",
+            "missing_in_lock": [
+              "serde",
+              "thiserror"
+            ],
+            "package": "dsh-sandbox-sandbox"
+          },
+          {
+            "manifest": "rust/crates/shell/bash-sandbox/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-sandbox-sandbox",
+              "dsh-shell-shell",
+              "dsh-subprocess-subprocess"
+            ],
+            "package": "dsh-shell-bash-sandbox"
+          },
+          {
+            "manifest": "rust/crates/shell/tool-bash-persistent/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-fs-fs",
+              "dsh-terminal-terminal",
+              "serde_json",
+              "tokio",
+              "uuid"
+            ],
+            "package": "dsh-shell-tool-bash-persistent"
+          },
+          {
+            "manifest": "rust/crates/shell/tool-bash/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "dsh-shell-bash-local",
+              "dsh-shell-shell",
+              "dsh-subprocess-subprocess",
+              "serde",
+              "serde_json",
+              "tokio"
+            ],
+            "package": "dsh-shell-tool-bash"
+          },
+          {
+            "manifest": "rust/crates/terminal/terminal/Cargo.toml",
+            "missing_in_lock": [
+              "dsh-fs-fs",
+              "tokio"
+            ],
+            "package": "dsh-terminal-terminal"
+          },
+          {
+            "manifest": "rust/crates/web/tool-web/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "dsh-web-web",
+              "futures",
+              "htmd",
+              "serde",
+              "serde_json",
+              "tokio",
+              "url"
+            ],
+            "package": "dsh-web-tool-web"
+          },
+          {
+            "manifest": "rust/crates/web/web-deepseek-api/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-web-web",
+              "reqwest",
+              "serde",
+              "serde_json",
+              "tokio"
+            ],
+            "package": "dsh-web-web-deepseek-api"
+          },
+          {
+            "manifest": "rust/crates/web/web-fetch-http/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-web-web",
+              "encoding_rs",
+              "reqwest",
+              "tokio"
+            ],
+            "package": "dsh-web-web-fetch-http"
+          },
+          {
+            "manifest": "rust/crates/web/web-search-deepseek/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-web-web",
+              "dsh-web-web-deepseek-api",
+              "reqwest",
+              "serde_json",
+              "tokio"
+            ],
+            "package": "dsh-web-web-search-deepseek"
+          },
+          {
+            "manifest": "rust/crates/web/web/Cargo.toml",
+            "missing_in_lock": [
+              "async-trait",
+              "dsh-fs-fs",
+              "serde",
+              "thiserror"
+            ],
+            "package": "dsh-web-web"
+          }
+        ],
+        "ui-foundation": [],
+        "ui-settings-workspace": []
+      },
+      "overlapping_diff_files_across_lane_branches": {
+        "rust/Cargo.lock": [
+          "api-model",
+          "experimental-a",
+          "experimental-b"
+        ],
+        "rust/migration/lanes.json": [
+          "api-model",
+          "core-runtime",
+          "experimental-a",
+          "experimental-b",
+          "plugin-apps-shell",
+          "ui-conversation-tools",
+          "ui-foundation",
+          "ui-settings-workspace"
+        ]
+      }
+    },
+    "module_exports": {
+      "core_target_crates_without_root_units_reexport": [
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-compaction-command-compact",
+          "target": "rust/crates/compaction/command-compact"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-compaction-compaction",
+          "target": "rust/crates/compaction/compaction"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-compaction-compaction-basic",
+          "target": "rust/crates/compaction/compaction-basic"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-compaction-compaction-image-offload",
+          "target": "rust/crates/compaction/compaction-image-offload"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-compaction-compaction-tool-result-pruner",
+          "target": "rust/crates/compaction/compaction-tool-result-pruner"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-cli-account",
+          "target": "rust/crates/connector/cli-account"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-dingtalk",
+          "target": "rust/crates/connector/dingtalk"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-feishu",
+          "target": "rust/crates/connector/feishu"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-linear",
+          "target": "rust/crates/connector/linear"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-notion",
+          "target": "rust/crates/connector/notion"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-tencent-docs",
+          "target": "rust/crates/connector/tencent-docs"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-tencent-meeting",
+          "target": "rust/crates/connector/tencent-meeting"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-upstream-skills",
+          "target": "rust/crates/connector/upstream-skills"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-connector-wecom",
+          "target": "rust/crates/connector/wecom"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-agent-instructions",
+          "target": "rust/crates/context/agent-instructions"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-file-reference",
+          "target": "rust/crates/context/file-reference"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-file-reference-local",
+          "target": "rust/crates/context/file-reference-local"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-harness-dev-context",
+          "target": "rust/crates/context/harness-dev-context"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-session-reference",
+          "target": "rust/crates/context/session-reference"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-time-context",
+          "target": "rust/crates/context/time-context"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-context-tmux-context",
+          "target": "rust/crates/context/tmux-context"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-agent",
+          "target": "rust/crates/core/agent"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-agent-default-model",
+          "target": "rust/crates/core/agent-default-model"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-agent-loop",
+          "target": "rust/crates/core/agent-loop"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-agent-tool-presentation",
+          "target": "rust/crates/core/agent-tool-presentation"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-scope",
+          "target": "rust/crates/core/scope"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-session",
+          "target": "rust/crates/core/session"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-system-prompt",
+          "target": "rust/crates/core/system-prompt"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-tool-executor-native",
+          "target": "rust/crates/core/tool-executor-native"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-tool-executor-ptc",
+          "target": "rust/crates/core/tool-executor-ptc"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-core-tools",
+          "target": "rust/crates/core/tools"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-deliverables-deliverable-file-references",
+          "target": "rust/crates/deliverables/deliverable-file-references"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-deliverables-tool-present",
+          "target": "rust/crates/deliverables/tool-present"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-deliverables-workspace-changes",
+          "target": "rust/crates/deliverables/workspace-changes"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-document-office-kit",
+          "target": "rust/crates/document/office-kit"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-document-tool-office",
+          "target": "rust/crates/document/tool-office"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-goal-command-goal",
+          "target": "rust/crates/goal/command-goal"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-goal-goal",
+          "target": "rust/crates/goal/goal"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-goal-goal-round-driver",
+          "target": "rust/crates/goal/goal-round-driver"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-goal-tool-goal",
+          "target": "rust/crates/goal/tool-goal"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-guard-repeat-tool-reminder",
+          "target": "rust/crates/guard/repeat-tool-reminder"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-guard-timeout-policy",
+          "target": "rust/crates/guard/timeout-policy"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-jobs-jobs",
+          "target": "rust/crates/jobs/jobs"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-jobs-jobs-local",
+          "target": "rust/crates/jobs/jobs-local"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-jobs-tool-jobs",
+          "target": "rust/crates/jobs/tool-jobs"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-plan-plan-mode",
+          "target": "rust/crates/plan/plan-mode"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-schedule-schedule",
+          "target": "rust/crates/schedule/schedule"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-schedule-tool-schedule",
+          "target": "rust/crates/schedule/tool-schedule"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-query-session-log-export",
+          "target": "rust/crates/session-query/session-log-export"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-query-session-query",
+          "target": "rust/crates/session-query/session-query"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-query-session-query-sqlite",
+          "target": "rust/crates/session-query/session-query-sqlite"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-query-tool-session-list",
+          "target": "rust/crates/session-query/tool-session-list"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-message-quotes",
+          "target": "rust/crates/session/message-quotes"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-checkpoint-policy",
+          "target": "rust/crates/session/session-checkpoint-policy"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format",
+          "target": "rust/crates/session/session-format"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format-catalog",
+          "target": "rust/crates/session/session-format-catalog"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format-v0-to-v1",
+          "target": "rust/crates/session/session-format-v0-to-v1"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format-v1-to-v2",
+          "target": "rust/crates/session/session-format-v1-to-v2"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format-v2-to-v3",
+          "target": "rust/crates/session/session-format-v2-to-v3"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-format-v3-to-v4",
+          "target": "rust/crates/session/session-format-v3-to-v4"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-log-deepseek",
+          "target": "rust/crates/session/session-log-deepseek"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-persistence",
+          "target": "rust/crates/session/session-persistence"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-persistence-jsonl",
+          "target": "rust/crates/session/session-persistence-jsonl"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-persistence-sqlite",
+          "target": "rust/crates/session/session-persistence-sqlite"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-projection",
+          "target": "rust/crates/session/session-projection"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-projection-cache",
+          "target": "rust/crates/session/session-projection-cache"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-stats",
+          "target": "rust/crates/session/session-stats"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-telemetry",
+          "target": "rust/crates/session/session-telemetry"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-telemetry-otel",
+          "target": "rust/crates/session/session-telemetry-otel"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-title",
+          "target": "rust/crates/session/session-title"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-title-first-prompt-llm",
+          "target": "rust/crates/session/session-title-first-prompt-llm"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-title-llm",
+          "target": "rust/crates/session/session-title-llm"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-session-turn-outline",
+          "target": "rust/crates/session/session-turn-outline"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-tool-session-control",
+          "target": "rust/crates/session/tool-session-control"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-session-working-directory",
+          "target": "rust/crates/session/working-directory"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-settings-settings",
+          "target": "rust/crates/settings/settings"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-skill-skill",
+          "target": "rust/crates/skill/skill"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-skill-skill-filesystem",
+          "target": "rust/crates/skill/skill-filesystem"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-skill-skill-office",
+          "target": "rust/crates/skill/skill-office"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-skill-tool-skill",
+          "target": "rust/crates/skill/tool-skill"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-skill-tool-workspace-dependencies",
+          "target": "rust/crates/skill/tool-workspace-dependencies"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-spill-spill",
+          "target": "rust/crates/spill/spill"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-spill-spill-local",
+          "target": "rust/crates/spill/spill-local"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-spill-spill-policy",
+          "target": "rust/crates/spill/spill-policy"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-storage-storage",
+          "target": "rust/crates/storage/storage"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-storage-storage-domain",
+          "target": "rust/crates/storage/storage-domain"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-storage-storage-json",
+          "target": "rust/crates/storage/storage-json"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-storage-storage-sqlite",
+          "target": "rust/crates/storage/storage-sqlite"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent",
+          "target": "rust/crates/subagent/subagent"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-acp",
+          "target": "rust/crates/subagent/subagent-acp"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-claude-code",
+          "target": "rust/crates/subagent/subagent-claude-code"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-codex",
+          "target": "rust/crates/subagent/subagent-codex"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-dsh-sdk",
+          "target": "rust/crates/subagent/subagent-dsh-sdk"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-fork-in-process",
+          "target": "rust/crates/subagent/subagent-fork-in-process"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-subagent-spawn-in-process",
+          "target": "rust/crates/subagent/subagent-spawn-in-process"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-tool-subagent",
+          "target": "rust/crates/subagent/tool-subagent"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-subagent-tool-subagent-control",
+          "target": "rust/crates/subagent/tool-subagent-control"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-team-agent-team",
+          "target": "rust/crates/team/agent-team"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-team-tool-agent-team",
+          "target": "rust/crates/team/tool-agent-team"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-telemetry-otel",
+          "target": "rust/crates/telemetry/otel"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-todo-tool-todo",
+          "target": "rust/crates/todo/tool-todo"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-workflow-tool-workflow",
+          "target": "rust/crates/workflow/tool-workflow"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-workflow-workflow",
+          "target": "rust/crates/workflow/workflow"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-workflow-workflow-ptc",
+          "target": "rust/crates/workflow/workflow-ptc"
+        },
+        {
+          "has_pub_mod_units": true,
+          "has_root_units_reexport": false,
+          "package": "dsh-workspace-workspace",
+          "target": "rust/crates/workspace/workspace"
+        }
+      ],
+      "missing_declared_child_modules": [],
+      "mod_declaration_count_in_core_targets": 242,
+      "orphan_leaf_files_by_lane": {
+        "api-model": [
+          "rust/crates/llm/llm/src/units/u085a/assembler.rs",
+          "rust/crates/llm/llm/src/units/u085a/call_config.rs",
+          "rust/crates/llm/llm/src/units/u085a/content.rs",
+          "rust/crates/llm/llm/src/units/u085a/error.rs",
+          "rust/crates/llm/llm/src/units/u085a/message.rs",
+          "rust/crates/llm/llm/src/units/u085a/retry.rs",
+          "rust/crates/llm/llm/src/units/u085a/types.rs"
+        ],
+        "core-runtime": [],
+        "experimental-a": [],
+        "experimental-b": [],
+        "plugin-apps-shell": [],
+        "ui-conversation-tools": [],
+        "ui-foundation": [],
+        "ui-settings-workspace": []
+      }
+    },
+    "positive_contract_facts": {
+      "jsonl_facade_uses_canonical_core_types": {
+        "lines": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ],
+        "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs",
+        "status": true
+      },
+      "known_session_event_types_exact_match": {
+        "oracle_count": 65,
+        "oracle_path": "packages/core/session/src/known-event-types.ts",
+        "rust_count": 65,
+        "rust_path": "rust/crates/core/src/events.rs",
+        "status": true
+      }
+    },
+    "session_event_contract_risks": [
+      {
+        "id": "message-vocabulary-incompatible",
+        "oracle_evidence": {
+          "detail": "Oracle MessageBase requires id, typed content blocks and source; tool messages also carry toolCallId/isError.",
+          "lines": [
+            163,
+            164,
+            165,
+            166,
+            169,
+            172,
+            197,
+            198,
+            201,
+            202,
+            203,
+            204
+          ],
+          "path": "packages/llm/llm/src/message.ts"
+        },
+        "rust_evidence": {
+          "detail": "Message has only role/content/name; content is serde_json::Value.",
+          "lines": [
+            482
+          ],
+          "path": "rust/crates/core/src/events.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "turn-end-reason-incomplete",
+        "oracle_evidence": {
+          "detail": "Oracle also requires blocked, interrupted and forked; aborted accepts a legacy cancellation cause.",
+          "lines": [
+            216,
+            217,
+            219,
+            221,
+            228,
+            230,
+            237,
+            244
+          ],
+          "path": "packages/core/session/src/types.ts"
+        },
+        "rust_evidence": {
+          "detail": "Only Completed, MaxTokens, Aborted and Error are represented.",
+          "lines": [
+            51
+          ],
+          "path": "rust/crates/core/agent-loop/src/contracts.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "request-config-fields-missing",
+        "oracle_evidence": {
+          "detail": "Oracle LlmCallConfig includes reasoningEffort, temperature, maxTokens and stop; adapterDefaults marks effective fields.",
+          "lines": [
+            15,
+            16,
+            17,
+            18,
+            19,
+            30,
+            31,
+            32,
+            53,
+            54,
+            55
+          ],
+          "path": "packages/llm/llm/src/call-config.ts"
+        },
+        "rust_evidence": {
+          "detail": "ModelRoute lacks temperature/stop; RequestHeader lacks adapterDefaults; HeaderReason lacks Series.",
+          "lines": [
+            125,
+            151,
+            158
+          ],
+          "path": "rust/crates/core/agent-loop/src/contracts.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "request-header-validation-checks-wrong-level",
+        "oracle_evidence": {
+          "detail": "Oracle request/header data nests those fields under data.header; validation.ts reads headerRecord['adapterDefaults'].",
+          "lines": [
+            405,
+            406,
+            407,
+            408,
+            409
+          ],
+          "path": "packages/core/session/src/types.ts"
+        },
+        "rust_evidence": {
+          "detail": "The Rust append validator reads system/tools/adapterDefaults at the event data top level.",
+          "lines": [
+            86,
+            91,
+            98
+          ],
+          "path": "rust/crates/core/session/src/units/u023a/mod.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "duplicate-cancellation-types-and-no-legacy-cause",
+        "oracle_evidence": {
+          "detail": "Oracle distinguishes AgentCancelCause from TurnEndCancelCause, which adds legacy.",
+          "lines": [
+            203,
+            204,
+            210,
+            211
+          ],
+          "path": "packages/core/session/src/types.ts"
+        },
+        "rust_evidence": {
+          "detail": "Two distinct Rust enums carry the same wire shape; neither admits kind=legacy.",
+          "paths": [
+            {
+              "lines": [
+                7
+              ],
+              "path": "rust/crates/core/agent/src/cancellation.rs"
+            },
+            {
+              "lines": [
+                456
+              ],
+              "path": "rust/crates/core/src/events.rs"
+            }
+          ]
+        },
+        "status": "verified-contract-risk"
+      },
+      {
+        "id": "seed-event-state-name-mismatch",
+        "oracle_evidence": {
+          "detail": "Oracle values are detached/shared-frozen.",
+          "lines": [
+            177,
+            178,
+            179,
+            180,
+            181
+          ],
+          "path": "packages/core/session/src/types.ts"
+        },
+        "rust_evidence": {
+          "detail": "Rust variants serialize as detached/frozen.",
+          "lines": [
+            27
+          ],
+          "path": "rust/crates/core/src/session_header.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "jsonl-unit-writes-non-oracle-physical-format",
+        "oracle_evidence": {
+          "detail": "Oracle physical headers are tagged session records with id, delegationDepth and optional cwd/parentSession/origin/agentPreset; logs live in project/session directories at generation filenames.",
+          "lines": [
+            83,
+            84,
+            85,
+            86,
+            87,
+            88,
+            89,
+            90,
+            91,
+            92,
+            93,
+            96,
+            267,
+            268,
+            280,
+            287
+          ],
+          "path": "packages/session/session-persistence-jsonl/src/format.ts"
+        },
+        "rust_evidence": {
+          "detail": "The unit header has no type='session' tag or id/cwd/origin/delegationDepth/agentPreset fields; events omit sourceEventSeqs; paths are <root>/v4/<sessionId>.jsonl.",
+          "lines": [
+            18,
+            29,
+            97,
+            20
+          ],
+          "path": "rust/crates/session/session-persistence-jsonl/src/units/u020a/mod.rs"
+        },
+        "status": "verified-contract-mismatch"
+      },
+      {
+        "id": "parallel-persistence-abstractions-are-not-type-compatible",
+        "oracle_evidence": {
+          "detail": "Oracle durable events are one conditional SessionEvent envelope; integration cannot substitute independent bare record types without adapters.",
+          "lines": [
+            513,
+            514,
+            515,
+            516,
+            517,
+            518,
+            519,
+            520,
+            531,
+            532,
+            533,
+            534,
+            535
+          ],
+          "path": "packages/core/session/src/types.ts"
+        },
+        "rust_evidence": {
+          "detail": "The unit defines DurableSessionHeader/DurableEventRecord and a second SessionPersistenceError, while the existing codec/facade uses canonical EventEnvelope, SessionHeader and a different SessionPersistenceError.",
+          "paths": [
+            {
+              "lines": [
+                61
+              ],
+              "path": "rust/crates/session/session-persistence/src/units/u034c/mod.rs"
+            },
+            {
+              "lines": [
+                21
+              ],
+              "path": "rust/crates/session/session-persistence/src/errors.rs"
+            },
+            {
+              "lines": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22
+              ],
+              "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs"
+            }
+          ]
+        },
+        "status": "verified-integration-risk"
+      }
+    ],
+    "support_scope_overlap": [
+      {
+        "already_changed_on_core_runtime_branch": 10,
+        "changed_scopes": [
+          "rust/crates/session-query/session-query-sqlite/src/units/u033b",
+          "rust/crates/session/session-format-v2-to-v3/src/units/u027a",
+          "rust/crates/settings/settings/src/units/u041a",
+          "rust/crates/spill/spill-local/src/units/u038b",
+          "rust/crates/spill/spill-policy/src/units/u029b",
+          "rust/crates/spill/spill/src/units/u029b",
+          "rust/crates/storage/storage-domain/src/units/u032c",
+          "rust/crates/storage/storage-json/src/units/u029b",
+          "rust/crates/storage/storage-sqlite/src/units/u028c",
+          "rust/crates/storage/storage/src/units/u034c"
+        ],
+        "core_scopes_assigned": 28,
+        "loc": 18003,
+        "support_lane": "support-core-connectors-storage",
+        "unchanged_scopes": [
+          "rust/crates/connector/cli-account/src/units/u028a",
+          "rust/crates/connector/dingtalk/src/units/u036a",
+          "rust/crates/connector/feishu/src/units/u026a",
+          "rust/crates/connector/linear/src/units/u038a",
+          "rust/crates/connector/notion/src/units/u037a",
+          "rust/crates/connector/tencent-docs/src/units/u039a",
+          "rust/crates/connector/tencent-meeting/src/units/u036a",
+          "rust/crates/connector/upstream-skills/src/units/u042a",
+          "rust/crates/connector/wecom/src/units/u033a",
+          "rust/crates/document/tool-office/src/units/u039a",
+          "rust/crates/subagent/subagent-acp/src/units/u040b",
+          "rust/crates/subagent/subagent-claude-code/src/units/u030c",
+          "rust/crates/subagent/subagent-codex/src/units/u041b",
+          "rust/crates/subagent/subagent-dsh-sdk/src/units/u025c",
+          "rust/crates/subagent/subagent-fork-in-process/src/units/u040b",
+          "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b",
+          "rust/crates/subagent/tool-subagent-control/src/units/u035c",
+          "rust/crates/subagent/tool-subagent/src/units/u033c"
+        ]
+      },
+      {
+        "already_changed_on_core_runtime_branch": 17,
+        "changed_scopes": [
+          "rust/crates/context/agent-instructions/src/units/u028b",
+          "rust/crates/context/file-reference-local/src/units/u030a",
+          "rust/crates/context/file-reference/src/units/u039a",
+          "rust/crates/context/harness-dev-context/src/units/u033a",
+          "rust/crates/context/session-reference/src/units/u035a",
+          "rust/crates/context/time-context/src/units/u031a",
+          "rust/crates/context/tmux-context/src/units/u024a",
+          "rust/crates/goal/command-goal/src/units/u035b",
+          "rust/crates/goal/goal-round-driver/src/units/u029b",
+          "rust/crates/goal/goal/src/units/u039b",
+          "rust/crates/goal/tool-goal/src/units/u037b",
+          "rust/crates/session/session-projection-cache/src/units/u031c",
+          "rust/crates/session/session-projection/src/units/u038a",
+          "rust/crates/session/session-title-first-prompt-llm/src/units/u025c",
+          "rust/crates/session/session-title-llm/src/units/u027c",
+          "rust/crates/session/session-title/src/units/u037c",
+          "rust/crates/workspace/workspace/src/units/u036b"
+        ],
+        "core_scopes_assigned": 32,
+        "loc": 23596,
+        "support_lane": "support-core-context-workspace",
+        "unchanged_scopes": [
+          "rust/crates/deliverables/workspace-changes/src/units/u040a",
+          "rust/crates/document/office-kit/src/units/u037a",
+          "rust/crates/jobs/jobs-local/src/units/u039c",
+          "rust/crates/jobs/jobs/src/units/u042b",
+          "rust/crates/jobs/tool-jobs/src/units/u037b",
+          "rust/crates/skill/skill-filesystem/src/units/u040b",
+          "rust/crates/skill/skill-office/src/units/u028c",
+          "rust/crates/skill/skill/src/units/u031c",
+          "rust/crates/skill/tool-skill/src/units/u039c",
+          "rust/crates/skill/tool-workspace-dependencies/src/units/u033c",
+          "rust/crates/team/agent-team/src/units/u041c",
+          "rust/crates/team/tool-agent-team/src/units/u041c",
+          "rust/crates/workflow/tool-workflow/src/units/u035c",
+          "rust/crates/workflow/workflow-ptc/src/units/u038c",
+          "rust/crates/workflow/workflow/src/units/u036b"
+        ]
+      },
+      {
+        "already_changed_on_core_runtime_branch": 6,
+        "changed_scopes": [
+          "rust/crates/core/tools/src/units/u022a",
+          "rust/crates/core/session/src/units/u023a",
+          "rust/crates/core/agent-loop/src/units/u029a",
+          "rust/crates/core/agent/src/units/u031b",
+          "rust/crates/core/system-prompt/src/units/u042a",
+          "rust/crates/core/tool-executor-ptc/src/units/u035b"
+        ],
+        "core_scopes_assigned": 6,
+        "loc": 14275,
+        "support_lane": "vm2-core-agent-loop",
+        "unchanged_scopes": []
+      },
+      {
+        "already_changed_on_core_runtime_branch": 3,
+        "changed_scopes": [
+          "rust/crates/session-query/session-query/src/units/u026b",
+          "rust/crates/session-query/session-log-export/src/units/u030b",
+          "rust/crates/compaction/compaction-basic/src/units/u032a"
+        ],
+        "core_scopes_assigned": 5,
+        "loc": 14789,
+        "support_lane": "vm2-core-orchestration",
+        "unchanged_scopes": [
+          "rust/crates/subagent/subagent/src/units/u021a",
+          "rust/crates/schedule/schedule/src/units/u024a"
+        ]
+      },
+      {
+        "already_changed_on_core_runtime_branch": 6,
+        "changed_scopes": [
+          "rust/crates/session/session-persistence-jsonl/src/units/u020a",
+          "rust/crates/session/session-persistence-sqlite/src/units/u027b",
+          "rust/crates/session/session-format-v0-to-v1/src/units/u025a",
+          "rust/crates/session/session-format-v1-to-v2/src/units/u042c",
+          "rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+          "rust/crates/session/session-format/src/units/u034a"
+        ],
+        "core_scopes_assigned": 6,
+        "loc": 14296,
+        "support_lane": "vm2-core-session-persistence",
+        "unchanged_scopes": []
+      }
+    ],
+    "textual_wiring": {
+      "core_lane_crates_with_external_references": {
+        "dsh_core_agent": [
+          {
+            "consumer": "rust/crates/core/agent-loop",
+            "line": 11,
+            "path": "rust/crates/core/agent-loop/src/lib.rs"
+          },
+          {
+            "consumer": "rust/crates/core/agent-loop",
+            "line": 5,
+            "path": "rust/crates/core/agent-loop/src/lifecycle.rs"
+          }
+        ],
+        "dsh_session_session_format": [
+          {
+            "consumer": "rust/crates/session/session-persistence-jsonl",
+            "line": 16,
+            "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-jsonl",
+            "line": 6,
+            "path": "rust/crates/session/session-persistence-jsonl/src/generation.rs"
+          }
+        ],
+        "dsh_session_session_persistence": [
+          {
+            "consumer": "rust/crates/session/session-persistence-jsonl",
+            "line": 20,
+            "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-jsonl",
+            "line": 6,
+            "path": "rust/crates/session/session-persistence-jsonl/src/paths.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-sqlite",
+            "line": 9,
+            "path": "rust/crates/session/session-persistence-sqlite/src/codec.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-sqlite",
+            "line": 6,
+            "path": "rust/crates/session/session-persistence-sqlite/src/frame.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-sqlite",
+            "line": 6,
+            "path": "rust/crates/session/session-persistence-sqlite/src/routing.rs"
+          },
+          {
+            "consumer": "rust/crates/session/session-persistence-sqlite",
+            "line": 6,
+            "path": "rust/crates/session/session-persistence-sqlite/src/schema.rs"
+          }
+        ]
+      },
+      "core_lane_crates_with_no_external_reference_count": 102,
+      "method": "exact regex `dsh_[a-zA-Z0-9_]+::` over Rust files in the inspected core-runtime tree"
+    },
+    "visible_core_support_refs": []
+  }
+}

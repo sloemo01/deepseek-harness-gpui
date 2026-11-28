@@ -1,0 +1,2809 @@
+{
+  "schema_version": 1,
+  "lane": "ui-conversation-matrix",
+  "generated_by": "build_matrix.py",
+  "scope": "Source-map inventory of chat/conversation/session panels, approvals, feedback, user questions, streaming states, markdown/tool rendering, and composer behavior.",
+  "refs": {
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "native_repository_for_readonly_git_show": "/Users/devin/repos/deepseek-harness-gpui",
+    "native_lane_ref": "origin/devin/lane-ui-conversation-tools",
+    "native_shell_ref": "origin/gpui-rust-rewrite",
+    "ownership_snapshot": "rust/migration/vm3-support/ownership/dsh-ownership-report.md"
+  },
+  "status_definitions": {
+    "parity": {
+      "high": "core behavior is recognizably ported though minor UI/integration gaps remain",
+      "medium": "meaningful state/data/model port exists, but substantial behavior or presentation is absent",
+      "low": "only a small fragment, fixed shell analogue, or unintegrated model exists",
+      "none": "no implementation evidence in inspected refs"
+    },
+    "fact_confidence": "Oracle and native citations are verified source facts; parity/gap wording is inference from direct source comparison."
+  },
+  "rows": [
+    {
+      "id": "shell-main-composition",
+      "category": "screen/shell",
+      "screen_control": "Main conversation panel composition",
+      "oracle_behavior_fact": "The Web shell registers main.conversation beneath main, then separately registers conversation root/content/session/header/composer entries through the slot graph.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            337,
+            342
+          ],
+          "symbol": "registerConversationRoot",
+          "expect": "main.conversation"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            573,
+            585
+          ],
+          "symbol": "slots.inject main",
+          "expect": "registerComposerBar"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "lines": [
+            228,
+            237
+          ],
+          "symbol": "conversation shell slots",
+          "expect": "main.conversation"
+        }
+      ],
+      "native_state": "shell-fixed-composition",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            681,
+            690
+          ],
+          "symbol": "conversation shell frame",
+          "expect": ".child(header)"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-renderer/src/units/u124a/registry.rs",
+          "lines": [
+            1,
+            7
+          ],
+          "symbol": "native slot registry goal",
+          "expect": "named slots"
+        }
+      ],
+      "integration_state": "split evidence: shell is on origin/gpui-rust-rewrite; lane models are on origin/devin/lane-ui-conversation-tools",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native shell uses fixed widget composition rather than the oracle's registered conversation composition graph.",
+        "No evidence that ui-conversation/u117a models are routed into the shell."
+      ]
+    },
+    {
+      "id": "session-header-chrome",
+      "category": "screen/shell",
+      "screen_control": "Session title, breadcrumb lineage, actions, utilities, corner",
+      "oracle_behavior_fact": "ConversationSessionHeader derives subagent ancestry, renders clickable lineage, title-adjacent actions, utilities and a far-right corner slot.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            108,
+            116
+          ],
+          "symbol": "ConversationSessionHeader inputs",
+          "expect": "deriveAncestry"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            157,
+            213
+          ],
+          "symbol": "breadcrumb/actions",
+          "expect": "renderSlot('conversation.session.header.actions'"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            216,
+            216
+          ],
+          "symbol": "utilities slot",
+          "expect": "conversation.session.header.utilities"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            225,
+            225
+          ],
+          "symbol": "corner slot",
+          "expect": "conversation.session.header.corner"
+        }
+      ],
+      "native_state": "shell-mock",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            541,
+            577
+          ],
+          "symbol": "native shell header",
+          "expect": "truncated(title)"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native title is first local mock message or the localized new-session label.",
+        "No breadcrumb, lineage, actions, utilities, corner, context menu, or View tab slots in the shell implementation."
+      ]
+    },
+    {
+      "id": "conversation-view-tabs",
+      "category": "screen/shell",
+      "screen_control": "Conversation View tabs and overflow menu",
+      "oracle_behavior_fact": "When more than one view exists, the header renders role=tablist buttons, width-limited visible tabs and a More menu whose rows can open or pin views.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            119,
+            119
+          ],
+          "symbol": "tab visibility",
+          "expect": "tabs.length > 1"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            141,
+            149
+          ],
+          "symbol": "visible/more partition",
+          "expect": "visibleViewLimit"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            232,
+            244
+          ],
+          "symbol": "tab buttons",
+          "expect": "role=\"tablist\""
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "lines": [
+            247,
+            257
+          ],
+          "symbol": "more menu",
+          "expect": "onPinnedChange"
+        }
+      ],
+      "native_state": "missing-in-lane-and-shell",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No tab strip, view pinning, or overflow menu found in the inspected native lane or shell sources."
+      ]
+    },
+    {
+      "id": "active-conversation-view",
+      "category": "screen/shell",
+      "screen_control": "Active conversation view rendering",
+      "oracle_behavior_fact": "DefaultConversationViews restores/persists drafts and renders exactly the selected conversation.view entry with owner data.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+          "lines": [
+            26,
+            28
+          ],
+          "symbol": "draft persistence binding",
+          "expect": "bindDraftPersistence"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+          "lines": [
+            36,
+            36
+          ],
+          "symbol": "conversation.view",
+          "expect": "renderSlot('conversation.view'"
+        }
+      ],
+      "native_state": "missing-in-shell",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            525,
+            535
+          ],
+          "symbol": "fixed conversation fn",
+          "expect": "fn conversation"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "The native shell has a fixed transcript pane rather than selectable registered Conversation views."
+      ]
+    },
+    {
+      "id": "blank-hero",
+      "category": "screen/shell",
+      "screen_control": "Blank-session hero",
+      "oracle_behavior_fact": "The oracle blank home composes workspace picker, agent preset, hero options, brand mark and a resident composer inside conversation.hero.frame.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "lines": [
+            132,
+            132
+          ],
+          "symbol": "workspace slot",
+          "expect": "conversation.hero.workspace"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "lines": [
+            145,
+            145
+          ],
+          "symbol": "agent preset slot",
+          "expect": "conversation.hero.agentPreset"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "lines": [
+            146,
+            146
+          ],
+          "symbol": "hero options slot",
+          "expect": "conversation.hero.options"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "lines": [
+            134,
+            157
+          ],
+          "symbol": "HeroShell",
+          "expect": "conversation.hero.brand.mark"
+        }
+      ],
+      "native_state": "shell-mock-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            578,
+            632
+          ],
+          "symbol": "native blank hero",
+          "expect": "hero.headline"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native blank state has fish, headline, preview badge and centered composer.",
+        "No workspace picker, agent preset, hero options, or frame slots."
+      ]
+    },
+    {
+      "id": "resident-scroll-composer",
+      "category": "screen/shell",
+      "screen_control": "Conversation scrollport and resident composer",
+      "oracle_behavior_fact": "ConversationContent measures the composer/viewport, keeps the composer mounted across home/transcript phases and uses data-conversation-scroll as the shared scroll body.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "lines": [
+            45,
+            75
+          ],
+          "symbol": "viewport measurements",
+          "expect": "--dsh-conversation-viewport-height"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "lines": [
+            187,
+            215
+          ],
+          "symbol": "composer chain and scroll body",
+          "expect": "data-conversation-scroll"
+        }
+      ],
+      "native_state": "shell-mock-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            661,
+            678
+          ],
+          "symbol": "native transcript scroll and composer",
+          "expect": "scroll_area"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native shell has transcript scroll plus docked composer.",
+        "No composer-chain takeover, measured CSS variables, shared scrollport contract, or phase-preserving oracle composition."
+      ]
+    },
+    {
+      "id": "session-side-panel",
+      "category": "screen/shell",
+      "screen_control": "Session details side panel",
+      "oracle_behavior_fact": "The oracle session panel is a header utility plus chat aside; it can dock or overlay, persists dsh.sessionPanel.pinned, returns focus, and renders registered sections.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-session-panel/src/client/index.ts",
+          "lines": [
+            63,
+            91
+          ],
+          "symbol": "panel registrations",
+          "expect": "conversation.chat.aside"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-session-panel/src/client/visibility.ts",
+          "lines": [
+            19,
+            23
+          ],
+          "symbol": "presentationOf",
+          "expect": "docked"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-session-panel/src/client/visibility.ts",
+          "lines": [
+            7,
+            7
+          ],
+          "symbol": "pinned key",
+          "expect": "dsh.sessionPanel.pinned"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-session-panel/src/client/SessionPanel.tsx",
+          "lines": [
+            229,
+            248
+          ],
+          "symbol": "SessionPanel",
+          "expect": "presentationOf"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-session-panel/src/client/SessionPanel.tsx",
+          "lines": [
+            300,
+            300
+          ],
+          "symbol": "panel section slot",
+          "expect": "conversation.session.panel.section"
+        }
+      ],
+      "native_state": "partial-state-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/README.md",
+          "lines": [
+            12,
+            13
+          ],
+          "symbol": "lane mapping",
+          "expect": "ui-session-panel/u126b"
+        }
+      ],
+      "integration_state": "lane branch only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Lane README claims only ui-session-panel visibility as ported; no GPUI panel, toggle, sections, overlay dismissal or focus behavior found in inspected lane output."
+      ]
+    },
+    {
+      "id": "composer-editor",
+      "category": "composer",
+      "screen_control": "Draft editor surface",
+      "oracle_behavior_fact": "The oracle uses a Lexical-backed DraftEditor in one capped scroll surface with chip decorator portals, semantic draft state, placeholder chain and workspace-trigger keyboard behavior.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            484,
+            505
+          ],
+          "symbol": "DraftEditor composition",
+          "expect": "DraftEditor"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/DraftEditor.tsx",
+          "lines": [
+            38,
+            38
+          ],
+          "symbol": "DraftEditor",
+          "expect": "export function DraftEditor"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/draft.ts",
+          "lines": [
+            1,
+            1
+          ],
+          "symbol": "semantic drafts",
+          "expect": "Semantic draft snapshots"
+        }
+      ],
+      "native_state": "shell-mock-low",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            419,
+            460
+          ],
+          "symbol": "native draft display",
+          "expect": ".split('\\n')"
+        },
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            482,
+            503
+          ],
+          "symbol": "native composer key handling host",
+          "expect": "on_key_down"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native shell manually stores a String, redraws lines and a fake caret; it is not a text editing control.",
+        "No selection, clipboard, chips/references/quotes, semantic draft spans, composition/IME state, placeholder chain, or attachments editor behavior."
+      ]
+    },
+    {
+      "id": "composer-keymap",
+      "category": "composer",
+      "screen_control": "Enter/newline/accelerated submit, history, paste, Escape and IME guards",
+      "oracle_behavior_fact": "The oracle keymap registers Enter, arrows, Escape and paste at Lexical command priority; plain Enter submits, Ctrl/Cmd Enter selects accelerated delivery, Shift+Enter remains newline, repeat and IME-composing Enter are swallowed.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": [
+            43,
+            43
+          ],
+          "symbol": "enter contract",
+          "expect": "Plain Enter submits"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": [
+            219,
+            219
+          ],
+          "symbol": "registerComposerKeymap",
+          "expect": "export function registerComposerKeymap"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": [
+            288,
+            299
+          ],
+          "symbol": "history and escape commands",
+          "expect": "KEY_ARROW_UP_COMMAND"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": [
+            337,
+            337
+          ],
+          "symbol": "repeat guard",
+          "expect": "machine-gun sends"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": [
+            339,
+            339
+          ],
+          "symbol": "accelerated submit",
+          "expect": "handlers.submit"
+        }
+      ],
+      "native_state": "shell-mock-low",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            114,
+            132
+          ],
+          "symbol": "native composer_key",
+          "expect": "composer_key"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native handles Enter/Shift+Enter/backspace/plain key characters only.",
+        "No accelerated submit, history, paste routing, Escape layering, IME composition guard, repeat guard, slash/menu arbitration, or selection-aware behavior."
+      ]
+    },
+    {
+      "id": "submit-machine",
+      "category": "composer",
+      "screen_control": "Submit plane state machine",
+      "oracle_behavior_fact": "SubmitMachine freezes one in-flight slot, adjudicates leading slash drafts, keeps ordinary messages read-only until Host acceptance, clears only after acceptance, and restores editing on refusal/failure.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "lines": [
+            1,
+            9
+          ],
+          "symbol": "machine contract",
+          "expect": "zero React"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "lines": [
+            138,
+            154
+          ],
+          "symbol": "enter handling",
+          "expect": "adjudicating"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "lines": [
+            205,
+            216
+          ],
+          "symbol": "sink settlement",
+          "expect": "commit-draft"
+        }
+      ],
+      "native_state": "shell-mock-low",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            100,
+            112
+          ],
+          "symbol": "native send",
+          "expect": "fn send"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native send appends a local user Message and clears the draft immediately; no Host submission, command adjudication, refusal restore, sending phase, or in-flight slot."
+      ]
+    },
+    {
+      "id": "queue-steer-policy",
+      "category": "composer",
+      "screen_control": "Busy-send queue/steer policy",
+      "oracle_behavior_fact": "ComposerSubmissionPolicy resolves Enter/click delivery into queue versus steer using configurable busyEnter, running state and transport steering support.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/submission-policy.ts",
+          "lines": [
+            30,
+            30
+          ],
+          "symbol": "resolveSubmitMode",
+          "expect": "export function resolveSubmitMode"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/submission-policy.ts",
+          "lines": [
+            36,
+            38
+          ],
+          "symbol": "queue/steer branch",
+          "expect": "steeringAvailable"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+          "lines": [
+            520,
+            520
+          ],
+          "symbol": "steerQueue action",
+          "expect": "steerQueue"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No queue/steer mode or configurable busy-enter behavior found in inspected native lane or shell composer."
+      ]
+    },
+    {
+      "id": "primary-action-state",
+      "category": "composer",
+      "screen_control": "Primary send/stop/continue control",
+      "oracle_behavior_fact": "InputBar computes primaryStops/primaryRetries/primaryDisabled and a mode-sensitive label, then invokes stop, retry or keyboard.submit from one primary button.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            366,
+            384
+          ],
+          "symbol": "primary state derivation",
+          "expect": "primaryStops"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            395,
+            407
+          ],
+          "symbol": "primary action",
+          "expect": "keyboard.submit"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            564,
+            593
+          ],
+          "symbol": "primary button",
+          "expect": "aria-busy"
+        }
+      ],
+      "native_state": "shell-mock-low",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            474,
+            481
+          ],
+          "symbol": "native send button",
+          "expect": "composer-send"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native has only a dimmed send icon when the draft is empty.",
+        "No stop, retry/continue, sending spinner, owner-blocked, upload-pending or busy queue/steer states."
+      ]
+    },
+    {
+      "id": "composer-toolbar-slots",
+      "category": "composer",
+      "screen_control": "Composer toolbar controls",
+      "oracle_behavior_fact": "The oracle renders command menu, permission and plan controls, left/right extension slots, model selector, expandable activity control, stop and primary submit in one toolbar row.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            506,
+            547
+          ],
+          "symbol": "toolbar slots",
+          "expect": "conversation.input.permission"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            548,
+            563
+          ],
+          "symbol": "independent stop",
+          "expect": "input.stop"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "lines": [
+            316,
+            372
+          ],
+          "symbol": "composer slot inventory",
+          "expect": "conversation.input.model"
+        }
+      ],
+      "native_state": "shell-mock-low",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            514,
+            520
+          ],
+          "symbol": "native plus and send",
+          "expect": "composer-add"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native has an inert plus button and send button only.",
+        "No command menu behavior, permission/plan/model controls, activity expansion, or extension slots."
+      ]
+    },
+    {
+      "id": "attachments-intake",
+      "category": "composer",
+      "screen_control": "Attachment rail, file pick/paste/drop and uploads",
+      "oracle_behavior_fact": "The oracle file action picks files, document-level paste routes files to a composer, draft files are staged through ConversationController, upload state retries/errors surface in the attachment slot, and path references use host paths when available.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            302,
+            310
+          ],
+          "symbol": "file command",
+          "expect": "input.file"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            498,
+            537
+          ],
+          "symbol": "addFiles",
+          "expect": "createDrafts"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/file-intake.ts",
+          "lines": [
+            41,
+            41
+          ],
+          "symbol": "createComposerFileIntake",
+          "expect": "export function createComposerFileIntake"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/service.ts",
+          "lines": [
+            335,
+            335
+          ],
+          "symbol": "createDrafts",
+          "expect": "createDrafts"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/service.ts",
+          "lines": [
+            360,
+            360
+          ],
+          "symbol": "retryFileUpload",
+          "expect": "retryFileUpload"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            514,
+            519
+          ],
+          "symbol": "inert plus visual",
+          "expect": "plus-outline"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native plus button has no click handler in the inspected shell.",
+        "No attachments, upload lifecycle, file references, image limits, paste/drop routing, or attachment rail."
+      ]
+    },
+    {
+      "id": "draft-persistence",
+      "category": "composer",
+      "screen_control": "Per-session draft persistence and migration",
+      "oracle_behavior_fact": "DefaultConversationViews binds draft persistence while a session view is active; apply.moveDraft can move a draft and attachment ids to another session only while no send is in flight.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/DefaultConversationViews.tsx",
+          "lines": [
+            26,
+            28
+          ],
+          "symbol": "bind persistence",
+          "expect": "persistDraft"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            367,
+            390
+          ],
+          "symbol": "moveDraft",
+          "expect": "rebindDraftFiles"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            48,
+            50
+          ],
+          "symbol": "single draft field",
+          "expect": "draft: String"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native shell has one in-memory draft for one mock session only.",
+        "No per-session persistence, restore, migration, or attachment transfer."
+      ]
+    },
+    {
+      "id": "queue-dock",
+      "category": "composer",
+      "screen_control": "Queued-message dock",
+      "oracle_behavior_fact": "QueueDock renders durable queued rows plus local pending submissions, supports collapse, edit/save/cancel, remove and steer actions with mutable-session and running-state gates.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "lines": [
+            103,
+            124
+          ],
+          "symbol": "queue projection",
+          "expect": "pendingSubmissions"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "lines": [
+            238,
+            318
+          ],
+          "symbol": "row actions",
+          "expect": "queue.steer"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "lines": [
+            393,
+            407
+          ],
+          "symbol": "queueDockEntry",
+          "expect": "conversation service unavailable"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No queued-message dock or queue editing/steering controls found in inspected native lane or shell."
+      ]
+    },
+    {
+      "id": "context-meter",
+      "category": "composer",
+      "screen_control": "Context occupancy meter",
+      "oracle_behavior_fact": "ContextMeter reads contextPressure/contextBreakdown projections, renders a ring/percentage and a click-open composition breakdown with token counts.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+          "lines": [
+            1,
+            4
+          ],
+          "symbol": "meter contract",
+          "expect": "contextPressure"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+          "lines": [
+            56,
+            63
+          ],
+          "symbol": "projection reads",
+          "expect": "contextBreakdown"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": [
+            602,
+            602
+          ],
+          "symbol": "meter below composer",
+          "expect": "ContextMeter"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No context occupancy meter or breakdown panel found in inspected native lane or shell."
+      ]
+    },
+    {
+      "id": "event-assembler",
+      "category": "transcript/projection",
+      "screen_control": "Conversation event assembly",
+      "oracle_behavior_fact": "The oracle UiConversation assembler folds durable Session events into typed nodes through event definitions with stable context identity and live overlays.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/conversation/assembler.ts",
+          "lines": [
+            1,
+            20
+          ],
+          "symbol": "oracle assembler module",
+          "expect": "ConversationLocationIndex"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/assistant.ts",
+          "lines": [
+            303,
+            303
+          ],
+          "symbol": "assistant lifecycle",
+          "expect": "Per-step Assistant lifecycle"
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            1,
+            6
+          ],
+          "symbol": "native assembler contract",
+          "expect": "ConversationNode"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            90,
+            105
+          ],
+          "symbol": "apply seq gate",
+          "expect": "out-of-order"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/records.rs",
+          "lines": [
+            242,
+            323
+          ],
+          "symbol": "ConversationNode union",
+          "expect": "pub enum ConversationNode"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native assembler is real and typed, but much smaller than oracle: no location index, group tree, view definitions, paging/window semantics, inherited history, turn-tail/turn-trigger/system-prompt nodes, or publication scheduling."
+      ]
+    },
+    {
+      "id": "streaming-assistant",
+      "category": "transcript/streaming",
+      "screen_control": "Streaming assistant text/reasoning/tool-call accumulation",
+      "oracle_behavior_fact": "Oracle assistant-step state handles block-start, text/reasoning deltas, tool-call deltas, block-end and usage; first visible/token timing and animation-frame publication are explicit.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/assistant.ts",
+          "lines": [
+            102,
+            170
+          ],
+          "symbol": "updateChunk",
+          "expect": "text-delta"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/assistant.ts",
+          "lines": [
+            332,
+            337
+          ],
+          "symbol": "publication timing",
+          "expect": "animation-frame"
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            407,
+            475
+          ],
+          "symbol": "native live_chunk",
+          "expect": "text-delta"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            419,
+            423
+          ],
+          "symbol": "first token",
+          "expect": "first_token"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native accumulates text/reasoning/tool-call deltas and block-end.",
+        "It ignores usage/finish chunks and has no visibility trimming, first-visible seq, animation-frame batching, interruption evidence synthesis, or retry reset semantics."
+      ]
+    },
+    {
+      "id": "running-turn-status",
+      "category": "transcript/streaming",
+      "screen_control": "Running status and disconnected/paused state",
+      "oracle_behavior_fact": "Oracle ChatFlow appends RunningStatus after local echoes while running or while the latest turn remains open, with paused state from connection status.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "lines": [
+            64,
+            96
+          ],
+          "symbol": "running status placement",
+          "expect": "RunningStatus"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "lines": [
+            48,
+            48
+          ],
+          "symbol": "RunningStatus end",
+          "expect": ""
+        }
+      ],
+      "native_state": "partial-model-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            28,
+            33
+          ],
+          "symbol": "snapshot running flag",
+          "expect": "running"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            171,
+            175
+          ],
+          "symbol": "process running title",
+          "expect": "running.clone"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native snapshot exposes running and process titles can show running activity.",
+        "No dedicated whale/running status row, elapsed time, paused/disconnected state, or placement relative to local echoes."
+      ]
+    },
+    {
+      "id": "tool-lifecycle",
+      "category": "transcript/tools",
+      "screen_control": "Tool call lifecycle and nested subcalls",
+      "oracle_behavior_fact": "Oracle toolDefinition tracks preparing calls from streamed deltas, started and settled calls, results/meta/errors, recursive PTC parent-child dispatch, cycle/depth protection and interruption at closed locations.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+          "lines": [
+            291,
+            318
+          ],
+          "symbol": "toolDefinition contract",
+          "expect": "Root Tool preparation"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+          "lines": [
+            173,
+            222
+          ],
+          "symbol": "nested edge updates",
+          "expect": "acceptsEdge"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts",
+          "lines": [
+            273,
+            286
+          ],
+          "symbol": "interruption/fallback",
+          "expect": "interruption"
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            206,
+            265
+          ],
+          "symbol": "tool call/result folding",
+          "expect": "tool/result"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            477,
+            525
+          ],
+          "symbol": "nested upsert/find",
+          "expect": "parent_call_id"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            527,
+            551
+          ],
+          "symbol": "settle unfinished",
+          "expect": "INTERRUPTED"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native has core lifecycle and nesting.",
+        "No evidence of PTC cycle/depth protection equal to oracle, partial-argument lazy views, visibility/location policy, per-tool UI models, or rich result presentation."
+      ]
+    },
+    {
+      "id": "process-grouping",
+      "category": "transcript/tools",
+      "screen_control": "Step process grouping and live titles",
+      "oracle_behavior_fact": "Oracle collapses consecutive tool/context work into process groups, ranks activity categories, tracks latest running activity/detail and uses localized prepare/done titles.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts",
+          "lines": [
+            134,
+            167
+          ],
+          "symbol": "processActivity",
+          "expect": "runningDetail"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/step-process.ts",
+          "lines": [
+            28,
+            28
+          ],
+          "symbol": "step process module",
+          "expect": ""
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+          "lines": [
+            1,
+            4
+          ],
+          "symbol": "process grouping contract",
+          "expect": "process group"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+          "lines": [
+            50,
+            70
+          ],
+          "symbol": "activity mapping",
+          "expect": "pub fn activity"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+          "lines": [
+            153,
+            179
+          ],
+          "symbol": "summarize",
+          "expect": "pub fn summarize"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/process.rs",
+          "lines": [
+            181,
+            238
+          ],
+          "symbol": "titles",
+          "expect": "running_title"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "high",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Core category mapping, detail extraction, counting, and localized titles are present.",
+        "UI row is one-line text only; no disclosure, item list, turn folding, motion, or per-call rows."
+      ]
+    },
+    {
+      "id": "transcript-row-rendering",
+      "category": "transcript/rendering",
+      "screen_control": "Chat transcript rows",
+      "oracle_behavior_fact": "Oracle ChatView renders keyed chat nodes/groups through conversation.chat.flow/node slots with group visibility hooks, local echoes, process folding and aside/text-interaction layers.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "lines": [
+            246,
+            293
+          ],
+          "symbol": "chat frame slots",
+          "expect": "conversation.chat.flow"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx",
+          "lines": [
+            153,
+            176
+          ],
+          "symbol": "keyed node dispatch",
+          "expect": "conversation.chat.node"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+          "lines": [
+            25,
+            78
+          ],
+          "symbol": "node/group seats",
+          "expect": "ChatNodeSeat"
+        }
+      ],
+      "native_state": "implemented-low-fidelity",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            88,
+            142
+          ],
+          "symbol": "rows projection",
+          "expect": "pub fn rows"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            144,
+            198
+          ],
+          "symbol": "render rows/transcript",
+          "expect": "render_transcript"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native projects user/assistant/reasoning/process/notice/error rows and renders simple GPUI divs.",
+        "No keyed slot dispatch, group disclosure/folding, local echoes, images, commands/compaction/inherited history rows, node anchors, text interaction, aside layer, or process expansion."
+      ]
+    },
+    {
+      "id": "assistant-markdown",
+      "category": "transcript/markdown",
+      "screen_control": "Assistant Markdown rendering",
+      "oracle_behavior_fact": "Oracle MarkdownText renders streaming markdown with localized code/footnote labels, file mentions, local path image resolution and selection sources; unknown blocks use JsonBlock.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "lines": [
+            84,
+            95
+          ],
+          "symbol": "MarkdownText call",
+          "expect": "streaming={streaming}"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "lines": [
+            138,
+            145
+          ],
+          "symbol": "unknown JsonBlock",
+          "expect": "JsonBlock"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "lines": [
+            23,
+            28
+          ],
+          "symbol": "localPathMediaUrl",
+          "expect": "fileMediaUrl"
+        }
+      ],
+      "native_state": "missing-renderer",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            162,
+            165
+          ],
+          "symbol": "plain assistant text",
+          "expect": ".child(text.clone())"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native assistant row inserts the string directly as text; no markdown parser, code fences, links, tables, footnotes, file mentions, images or JsonBlock fallback."
+      ]
+    },
+    {
+      "id": "reasoning-presentation",
+      "category": "transcript/markdown",
+      "screen_control": "Reasoning rows and disclosure",
+      "oracle_behavior_fact": "Oracle renders nonblank reasoning blocks as independent disclosures, marks the running last block, can hide reasoning inside turn-process folding and provides a reasoning.body replacement slot.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "lines": [
+            97,
+            109
+          ],
+          "symbol": "reasoning rendering",
+          "expect": "ReasoningRow"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/contract/slots.ts",
+          "lines": [
+            495,
+            500
+          ],
+          "symbol": "reasoning body slot",
+          "expect": "conversation.chat.reasoning.body"
+        }
+      ],
+      "native_state": "partial-plain-text",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            166,
+            170
+          ],
+          "symbol": "plain reasoning row",
+          "expect": "Row::Reasoning"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native emits secondary-colored plain reasoning text.",
+        "No disclosure, running summary, raw/display-ready body slot, folding integration, markdown rendering or copy behavior."
+      ]
+    },
+    {
+      "id": "message-images",
+      "category": "transcript/rendering",
+      "screen_control": "User and assistant image galleries",
+      "oracle_behavior_fact": "Oracle groups consecutive assistant image blocks into one gallery and renders user images through replaceable conversation.chat.message.images/user.images slots with authorized loaders.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx",
+          "lines": [
+            111,
+            131
+          ],
+          "symbol": "assistant image grouping",
+          "expect": "conversation.chat.message.images"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/contract/slots.ts",
+          "lines": [
+            481,
+            488
+          ],
+          "symbol": "image slots",
+          "expect": "conversation.chat.user.images"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            71,
+            85
+          ],
+          "symbol": "push_blocks ignores images",
+          "expect": "AssistantBlock::Text"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native push_blocks handles only Text and Reasoning; AssistantBlock::Image is ignored."
+      ]
+    },
+    {
+      "id": "user-message-rows",
+      "category": "transcript/rendering",
+      "screen_control": "User/steering bubbles and local echoes",
+      "oracle_behavior_fact": "Oracle user and steering rows share a right-aligned bubble factory that prepares text/attachments/reference labels, renders source decorations, and uses identical visual language for pending/local echo rows.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            179,
+            235
+          ],
+          "symbol": "UserStyleBubble",
+          "expect": "conversation.chat.user.before"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            270,
+            323
+          ],
+          "symbol": "PendingSubmissionBubble",
+          "expect": "previewAttachments"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            333,
+            361
+          ],
+          "symbol": "durable user renderer",
+          "expect": "UserMessageNodeView"
+        }
+      ],
+      "native_state": "partial-plain-text",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            115,
+            119
+          ],
+          "symbol": "user rows",
+          "expect": "Row::User"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            148,
+            160
+          ],
+          "symbol": "user bubble render",
+          "expect": "justify_end"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native renders right-aligned text-only user/steering bubbles.",
+        "No attachments, previews, references/skills, source decoration chain, interactive user text transforms, icon actions, pending submission echo or steering batch markers."
+      ]
+    },
+    {
+      "id": "message-actions",
+      "category": "transcript/rendering",
+      "screen_control": "Message copy/branch/time/usage action row",
+      "oracle_behavior_fact": "Oracle MessageIconActions supplies copy, optional branch, clock and injected extra/usage actions; TurnTailNodeView renders assistant-actions, feature tail and usage for the closing durable message.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "lines": [
+            45,
+            88
+          ],
+          "symbol": "MessageIconActions",
+          "expect": "useClipboardCopy"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "lines": [
+            48,
+            76
+          ],
+          "symbol": "turn tail action row",
+          "expect": "assistant-actions"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No copy, branch/fork, timestamp, usage pill, feature tail or assistant action row found in native transcript renderer."
+      ]
+    },
+    {
+      "id": "retry-error-notices",
+      "category": "transcript/rendering",
+      "screen_control": "Retry, turn error, max-token notices",
+      "oracle_behavior_fact": "Oracle renders retry countdown details, terminal turn errors with failure-code mapping, and max-token warnings as persistent turn-positioned rows.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            64,
+            129
+          ],
+          "symbol": "ModelRetryItem",
+          "expect": "setInterval"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            132,
+            161
+          ],
+          "symbol": "TurnError/MaxTokens",
+          "expect": "failureMessage"
+        }
+      ],
+      "native_state": "partial-static",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "lines": [
+            120,
+            131
+          ],
+          "symbol": "notice/error rows",
+          "expect": "TurnMaxTokens"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            297,
+            327
+          ],
+          "symbol": "retry folding",
+          "expect": "RetryState"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native folds retry state and emits static notice/error rows.",
+        "No countdown, failure detail expansion, localized failure-code mapping, warning icons, or persistent turn-positioned rich rows."
+      ]
+    },
+    {
+      "id": "commands-compaction-history",
+      "category": "transcript/rendering",
+      "screen_control": "Command, compaction, inherited-history rows",
+      "oracle_behavior_fact": "Oracle registers keyed renderers for commands, manual/automatic compaction, inherited history, turn trigger/system prompt, retry/error/max-token/process/unknown node kinds.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/register-node-renderers.ts",
+          "lines": [
+            72,
+            103
+          ],
+          "symbol": "node renderer registrations",
+          "expect": "manual-compaction"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+          "lines": [
+            378,
+            405
+          ],
+          "symbol": "compaction/inherited",
+          "expect": "InheritedHistoryNodeView"
+        }
+      ],
+      "native_state": "partial-model-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/assembler.rs",
+          "lines": [
+            329,
+            381
+          ],
+          "symbol": "command/compaction folding",
+          "expect": "command/run"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/records.rs",
+          "lines": [
+            302,
+            316
+          ],
+          "symbol": "command/compaction variants",
+          "expect": "Compaction"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native assembler folds command/compaction data but transcript rows ignore these variants.",
+        "No inherited history, command-specific cards, manual compaction, system prompt or turn trigger presentation."
+      ]
+    },
+    {
+      "id": "scroll-navigation",
+      "category": "transcript/interaction",
+      "screen_control": "Scrollback loading, tail following, return-to-bottom, turn navigation",
+      "oracle_behavior_fact": "Oracle ChatView wires useChatScroll/useChatNavigation into older-history edge loading, tail-following, return-to-bottom and a TurnNavigator rail.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "lines": [
+            219,
+            243
+          ],
+          "symbol": "scroll/navigation wiring",
+          "expect": "useChatScroll"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+          "lines": [
+            259,
+            312
+          ],
+          "symbol": "history and bottom controls",
+          "expect": "returnToBottom"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/use-chat-navigation.ts",
+          "lines": [
+            300,
+            300
+          ],
+          "symbol": "useChatNavigation",
+          "expect": "export function useChatNavigation"
+        }
+      ],
+      "native_state": "shell-scroll-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            666,
+            670
+          ],
+          "symbol": "native transcript scroll_area",
+          "expect": "transcript_scroll"
+        },
+        {
+          "system": "native",
+          "ref": "origin/gpui-rust-rewrite",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": [
+            109,
+            111
+          ],
+          "symbol": "scroll bottom after mock send",
+          "expect": "scroll_to_bottom"
+        }
+      ],
+      "integration_state": "shell branch evidence only",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native has a scroll area and scrolls to bottom after local send.",
+        "No paging/load older, active/busy turn rail, turn navigation, follow/unfollow logic, return-to-bottom pill, or viewport/fold interaction."
+      ]
+    },
+    {
+      "id": "text-interaction",
+      "category": "transcript/interaction",
+      "screen_control": "Transcript text selection interactions",
+      "oracle_behavior_fact": "Oracle tracks area-local text selections and renders keyed conversation.chat.text-interaction surfaces for selected finalized assistant content.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/text-interaction.ts",
+          "lines": [
+            89,
+            89
+          ],
+          "symbol": "useTextInteraction",
+          "expect": "export function useTextInteraction"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/contract/slots.ts",
+          "lines": [
+            430,
+            431
+          ],
+          "symbol": "text interaction slot",
+          "expect": "conversation.chat.text-interaction"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+          "lines": [
+            55,
+            55
+          ],
+          "symbol": "selection source gate",
+          "expect": "textInteractionSource"
+        }
+      ],
+      "native_state": "missing",
+      "native_citations": [],
+      "integration_state": "not present in inspected refs",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "No selection tracking, quote/copy surface, or text-interaction slot found in inspected native transcript renderer."
+      ]
+    },
+    {
+      "id": "tool-card-tree-ui",
+      "category": "transcript/tools",
+      "screen_control": "Per-tool card tree and built-in toolviews",
+      "oracle_behavior_fact": "Oracle ui-tool registers ToolCallTree as the tool-call chat node and built-in atomic toolviews for bash, read, image, office, mutation, search, web, todo, details and question rows.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-tool/src/client/apply.ts",
+          "lines": [
+            37,
+            56
+          ],
+          "symbol": "ui-tool registrations",
+          "expect": "ToolCallTree"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+          "lines": [
+            213,
+            225
+          ],
+          "symbol": "tool card selection",
+          "expect": "terminalBody"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx",
+          "lines": [
+            443,
+            450
+          ],
+          "symbol": "inspect control",
+          "expect": "row.inspect"
+        }
+      ],
+      "native_state": "placeholder-and-metadata-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-tool/src/units/u127a/mod.rs",
+          "lines": [
+            3,
+            3
+          ],
+          "symbol": "placeholder",
+          "expect": "Replace this placeholder"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/web/tool-web/src/units/u114c/fetch.rs",
+          "lines": [
+            33,
+            40
+          ],
+          "symbol": "web fetch presentation metadata",
+          "expect": "present_result"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/web/tool-web/src/units/u114c/search.rs",
+          "lines": [
+            48,
+            64
+          ],
+          "symbol": "web search presentation metadata",
+          "expect": "present_result"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native ui-tool units remain placeholders; web tools produce card metadata but no GPUI card/tree/rows consume it.",
+        "No detailed diff/terminal/read/search/image/todo/question UI, expansion, inspect button, or subcall tree rendering."
+      ]
+    },
+    {
+      "id": "approval-takeover",
+      "category": "approvals",
+      "screen_control": "Approval request composer takeover",
+      "oracle_behavior_fact": "Oracle consumes approval/request through a scoped waterfall, registers pending interaction state, and selector-routes conversation.composer to ApprovalPanel.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/index.ts",
+          "lines": [
+            90,
+            108
+          ],
+          "symbol": "approval registration",
+          "expect": "conversation.composer"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/ApprovalPanel.tsx",
+          "lines": [
+            9,
+            19
+          ],
+          "symbol": "ApprovalPanel",
+          "expect": "allowed-once"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/contract/slots.ts",
+          "lines": [
+            83,
+            152
+          ],
+          "symbol": "PendingApproval",
+          "expect": "answerable"
+        }
+      ],
+      "native_state": "implemented-partial-not-wired",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "lines": [
+            31,
+            44
+          ],
+          "symbol": "PendingApproval",
+          "expect": "can_always"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "lines": [
+            68,
+            105
+          ],
+          "symbol": "ApprovalFlow answer state",
+          "expect": "send_failed"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native models a pending approval and answer flow.",
+        "No remote waterfall listener, pending-interaction registry, composer chain selector, localized displayReason resolution, abort/delegate lifecycle, or shell wiring observed."
+      ]
+    },
+    {
+      "id": "approval-card-ui",
+      "category": "approvals",
+      "screen_control": "Approval card controls and keyboard",
+      "oracle_behavior_fact": "Oracle card shows waiting strip, subject/title/warning/description/detail, Reject/Allow once/optional Always buttons, disables after answer, re-enables after send failure, and guards Enter/Escape from modifiers, repeats, IME and editable controls.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "lines": [
+            30,
+            51
+          ],
+          "symbol": "answer and keyboard guards",
+          "expect": "isComposing"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "lines": [
+            53,
+            89
+          ],
+          "symbol": "card layout/actions",
+          "expect": "allowAlways"
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "lines": [
+            107,
+            124
+          ],
+          "symbol": "keyboard state machine",
+          "expect": "Escape rejects"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "lines": [
+            159,
+            205
+          ],
+          "symbol": "render actions",
+          "expect": "approval-always"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/card.rs",
+          "lines": [
+            226,
+            290
+          ],
+          "symbol": "render card",
+          "expect": "waiting"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "high",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native GPUI card closely matches core layout/actions and keyboard state machine.",
+        "GPUI click buttons are wired, but key events are not wired inside render_card; warning is a plain string chip rather than oracle's structured warning popover/body; subject icon absent; detail is caller-supplied but no approval.detail slot."
+      ]
+    },
+    {
+      "id": "feedback-entrypoints",
+      "category": "feedback",
+      "screen_control": "Feedback entry points",
+      "oracle_behavior_fact": "Oracle registers like/dislike controls in conversation.chat.assistant-actions, a dialog in conversation.input.overlay, feedbackUi.openSession, and a /feedback command decoration.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/index.ts",
+          "lines": [
+            1,
+            8
+          ],
+          "symbol": "surface inventory",
+          "expect": "conversation.chat.assistant-actions"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/index.ts",
+          "lines": [
+            98,
+            131
+          ],
+          "symbol": "slot registrations",
+          "expect": "FeedbackDialog"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/index.ts",
+          "lines": [
+            133,
+            140
+          ],
+          "symbol": "feedback command",
+          "expect": "commandUi.decorate"
+        }
+      ],
+      "native_state": "missing-ui",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+          "lines": [
+            1,
+            6
+          ],
+          "symbol": "controller-only port",
+          "expect": "messageFeedback"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Only the object-layer controller is visible in the lane output.",
+        "No like/dislike buttons, feedback dialog, toasts, overlay entry, feedbackUi service, command decoration, or transcript action wiring."
+      ]
+    },
+    {
+      "id": "feedback-controller",
+      "category": "feedback",
+      "screen_control": "Versioned feedback mutations",
+      "oracle_behavior_fact": "Oracle controller seeds once, serializes mutations per session, compares observed versions, reconciles version conflicts, resyncs behind queued mutations after reconnect, and publishes immutable snapshots to subscribers.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/controller.ts",
+          "lines": [
+            118,
+            149
+          ],
+          "symbol": "ensure/refresh/resync",
+          "expect": "in-flight mutation"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/controller.ts",
+          "lines": [
+            161,
+            187
+          ],
+          "symbol": "rate/retract",
+          "expect": "observed"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/controller.ts",
+          "lines": [
+            260,
+            284
+          ],
+          "symbol": "serialized mutations",
+          "expect": "operationTail"
+        }
+      ],
+      "native_state": "implemented-partial",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+          "lines": [
+            1,
+            6
+          ],
+          "symbol": "native controller contract",
+          "expect": "serialize"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+          "lines": [
+            64,
+            75
+          ],
+          "symbol": "FeedbackRemote",
+          "expect": "if_version"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+          "lines": [
+            216,
+            249
+          ],
+          "symbol": "rate/retract",
+          "expect": "observed"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/controller.rs",
+          "lines": [
+            252,
+            277
+          ],
+          "symbol": "conflict commit",
+          "expect": "version-conflict"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Core versioned put/delete and conflict reconciliation are present.",
+        "Synchronous narrow trait does not expose oracle's observable subscription, concurrent load coalescing, async serialized operation tail, immutable snapshot identity, or reconnection-aware ordering evidence."
+      ]
+    },
+    {
+      "id": "question-entrypoints",
+      "category": "user questions",
+      "screen_control": "Question request composer/card entry points",
+      "oracle_behavior_fact": "Oracle mirrors answerable calls onto cards, selector-routes conversation.composer to QuestionComposer, renders answered-question chat nodes, and hands live waterfalls back at teardown.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/index.ts",
+          "lines": [
+            283,
+            328
+          ],
+          "symbol": "publishContinuedQuestions",
+          "expect": "user-question-reply"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/index.ts",
+          "lines": [
+            382,
+            401
+          ],
+          "symbol": "composer/chat registrations",
+          "expect": "conversation.composer"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/index.ts",
+          "lines": [
+            195,
+            195
+          ],
+          "symbol": "teardown settlement",
+          "expect": "Hand every live waterfall"
+        }
+      ],
+      "native_state": "partial-model-only",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+          "lines": [
+            173,
+            180
+          ],
+          "symbol": "QuestionFlow model",
+          "expect": "Composer navigation"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs",
+          "lines": [
+            121,
+            138
+          ],
+          "symbol": "reply projection",
+          "expect": "reply_from_event"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "low",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native has draft-flow and reply projection models only.",
+        "No remote request waterfall, pending card registry, composer takeover, chat-node registration, dismissal lifecycle, or GPUI question UI."
+      ]
+    },
+    {
+      "id": "question-composer-flow",
+      "category": "user questions",
+      "screen_control": "Question composer options/custom/navigation/submission",
+      "oracle_behavior_fact": "Oracle generic flow restores drafts, auto-selects recommended options, advances single-select answers, supports multi-select/custom text/skip/pager, validates incomplete or unavailable submissions and submits id-keyed answers.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            173,
+            203
+          ],
+          "symbol": "draft restore",
+          "expect": "storedProgress"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            357,
+            367
+          ],
+          "symbol": "choose behavior",
+          "expect": "multiSelect"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            374,
+            416
+          ],
+          "symbol": "submitDrafts",
+          "expect": "QuestionAnswer"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            685,
+            721
+          ],
+          "symbol": "pager/actions",
+          "expect": "action.skip"
+        }
+      ],
+      "native_state": "implemented-state-machine",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+          "lines": [
+            53,
+            84
+          ],
+          "symbol": "recommended defaults",
+          "expect": "parse_recommended_label"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+          "lines": [
+            200,
+            269
+          ],
+          "symbol": "flow navigation/submission",
+          "expect": "continue_flow"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+          "lines": [
+            293,
+            309
+          ],
+          "symbol": "DraftStore",
+          "expect": "valid"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Core draft/navigation/submit validation logic is present.",
+        "No GPUI presentation, option descriptions/expansion, focus/countdown integration, review locking, dismiss/cancel channel, busy/error rendering, minimize/maximize, or answer field keyboard behavior."
+      ]
+    },
+    {
+      "id": "question-wait-review",
+      "category": "user questions",
+      "screen_control": "Question countdown/take-time/review/minimize controls",
+      "oracle_behavior_fact": "Oracle header exposes countdown, Take time, continued/held/review status, minimize and close/cancel; focus and visibility events engage/hold/release the pending carrier.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            235,
+            323
+          ],
+          "symbol": "wait/focus lifecycle",
+          "expect": "takeTime"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            480,
+            518
+          ],
+          "symbol": "header controls",
+          "expect": "nav.minimize"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "lines": [
+            153,
+            153
+          ],
+          "symbol": "plan-review routing",
+          "expect": "export function QuestionComposer"
+        }
+      ],
+      "native_state": "missing-ui",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/draft.rs",
+          "lines": [
+            20,
+            34
+          ],
+          "symbol": "wait draft enum only",
+          "expect": "pub enum Wait"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "none",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Native serializes editing/waiting in drafts but no countdown carrier integration, focus holds, review mode, plan review panel, minimize/close UI, or cancel behavior is implemented in the inspected lane."
+      ]
+    },
+    {
+      "id": "question-reply-presentation",
+      "category": "user questions",
+      "screen_control": "Answered-question transcript reply",
+      "oracle_behavior_fact": "Oracle question-reply definitions project answered user-message replies and support question/answer values plus clipboard text.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/question-reply.ts",
+          "lines": [
+            56,
+            56
+          ],
+          "symbol": "replyPairsOf",
+          "expect": "export function replyPairsOf"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/question-reply.ts",
+          "lines": [
+            109,
+            109
+          ],
+          "symbol": "replyClipboardText",
+          "expect": "replyClipboardText"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/question-reply.ts",
+          "lines": [
+            247,
+            247
+          ],
+          "symbol": "questionReplyDefinition",
+          "expect": "questionReplyDefinition"
+        }
+      ],
+      "native_state": "implemented-model-not-ui",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs",
+          "lines": [
+            34,
+            72
+          ],
+          "symbol": "reply_pairs_of",
+          "expect": "malformed entries"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs",
+          "lines": [
+            89,
+            113
+          ],
+          "symbol": "clipboard projection",
+          "expect": "reply_clipboard_text"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-user-questions/src/units/u123a/reply.rs",
+          "lines": [
+            121,
+            138
+          ],
+          "symbol": "event projection",
+          "expect": "reply_from_event"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Data projection is close.",
+        "No chat node definition integration or visual reply card in native transcript."
+      ]
+    },
+    {
+      "id": "slot-registry",
+      "category": "composition machinery",
+      "screen_control": "Slot ownership/render authorization",
+      "oracle_behavior_fact": "Oracle SlotRegistry enforces root-only ctx rendering, boot order, registered root presence, keyed/list/chain composition, scoped stores, subscriptions and entry-error supervision.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-renderer/src/client/registry.ts",
+          "lines": [
+            398,
+            420
+          ],
+          "symbol": "renderSlot root guards",
+          "expect": "root"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-renderer/src/client/registry.ts",
+          "lines": [
+            431,
+            468
+          ],
+          "symbol": "entries/error supervision",
+          "expect": "onEntryError"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-renderer/src/client/registry.ts",
+          "lines": [
+            481,
+            496
+          ],
+          "symbol": "subscriptions/version",
+          "expect": "getVersion"
+        }
+      ],
+      "native_state": "implemented-simplified",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-renderer/src/units/u124a/registry.rs",
+          "lines": [
+            1,
+            7
+          ],
+          "symbol": "native slot registry contract",
+          "expect": "undeclared slot"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-renderer/src/units/u124a/registry.rs",
+          "lines": [
+            50,
+            93
+          ],
+          "symbol": "register/unregister",
+          "expect": "DuplicateChild"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-renderer/src/units/u124a/registry.rs",
+          "lines": [
+            110,
+            133
+          ],
+          "symbol": "root/child render authorization",
+          "expect": "Undeclared"
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "medium",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Core ownership/disposal/root/child authorization exists.",
+        "No component rendering, keyed/list/chain/factory semantics, scoped stores, hooks, subscriptions, error supervision, HMR or snapshot/export machinery."
+      ]
+    },
+    {
+      "id": "localization",
+      "category": "composition machinery",
+      "screen_control": "Conversation/question/approval/feedback localization",
+      "oracle_behavior_fact": "Oracle registers zh/en/ja/es/fr/de/ru/pt dictionaries for conversation, chat, approval, feedback and questions; UI copy is locale-owned.",
+      "oracle_citations": [
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-conversation/src/client/apply.ts",
+          "lines": [
+            186,
+            186
+          ],
+          "symbol": "conversation locales",
+          "expect": "zh, en, ja, es, fr, de, ru, pt"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-message-feedback/src/client/index.ts",
+          "lines": [
+            69,
+            69
+          ],
+          "symbol": "feedback locales",
+          "expect": "zh, en, ja, es, fr, de, ru, pt"
+        },
+        {
+          "system": "oracle",
+          "path": "packages/client/ui-approval/src/client/index.ts",
+          "lines": [
+            80,
+            80
+          ],
+          "symbol": "approval locales",
+          "expect": "zh, en, ja, es, fr, de, ru, pt"
+        }
+      ],
+      "native_state": "implemented-data",
+      "native_citations": [
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-conversation/src/units/u117a/README.md",
+          "lines": [
+            16,
+            17
+          ],
+          "symbol": "locale table contract",
+          "expect": "language → en → zh"
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-approval/src/units/u124a/l10n.rs",
+          "lines": [
+            1,
+            1
+          ],
+          "symbol": "approval l10n",
+          "expect": ""
+        },
+        {
+          "system": "native",
+          "ref": "origin/devin/lane-ui-conversation-tools",
+          "path": "rust/crates/client/ui-message-feedback/src/units/u125c/l10n.rs",
+          "lines": [
+            1,
+            1
+          ],
+          "symbol": "feedback l10n",
+          "expect": ""
+        }
+      ],
+      "integration_state": "lane branch only; not observed wired into the GPUI shell",
+      "parity": "high",
+      "confidence": "parity assessment is inference from cited source; cited lines are verified facts",
+      "gaps": [
+        "Locale tables are generated and lookup fallback is documented.",
+        "Coverage correctness of every dictionary key is outside this matrix; see the ui-l10n-coverage-diff lane."
+      ]
+    }
+  ]
+}

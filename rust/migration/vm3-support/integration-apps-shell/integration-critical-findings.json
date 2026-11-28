@@ -1,0 +1,178 @@
+{
+  "lane": "integration-apps-shell",
+  "status": "complete-with-gaps",
+  "evidence_rule": "Facts cite exact files/lines when available. Branch line numbers are for origin/devin/lane-plugin-apps-shell at 90d254a557b00b3730e5567374975e2349ba5d28. No workspace compilation was run.",
+  "verified_facts": [
+    {
+      "id": "static-manifests-clean",
+      "severity": "info",
+      "finding": "Main checkout and lane branch static Cargo manifests validate cleanly: no missing members/targets, duplicate package names, missing lock entries, invalid dep: feature references, or detected internal dependency cycles. This is not compile success.",
+      "evidence": [
+        "static-validation-report.json",
+        "branch-static-validation-report.json"
+      ]
+    },
+    {
+      "id": "binaries-not-linked-to-migration-libraries",
+      "severity": "critical",
+      "finding": "The real dsh and dsh-gpui executables depend only on dsh-host/dsh-prelude/dsh-ui-prelude/gpui/tokio, not dsh-app-cli, dsh-app-desktop, dsh-app-desktop-host, dsh-python-sdk, or dsh-python-sdk-runtime. Implementations in those library crates do not become reachable automatically.",
+      "evidence": [
+        "branch rust/apps/dsh/Cargo.toml:12-16",
+        "branch rust/apps/dsh-gpui/Cargo.toml:12-16",
+        "branch rust/apps/cli/Cargo.toml:8-13",
+        "branch rust/apps/desktop/Cargo.toml:8-12",
+        "branch rust/apps/desktop-host/Cargo.toml:8-10",
+        "branch python manifests rust/python/sdk/Cargo.toml:8-14 and rust/python/sdk-runtime/Cargo.toml:8-12"
+      ]
+    },
+    {
+      "id": "cli-profile-boot-implemented-but-unwired",
+      "severity": "critical",
+      "finding": "The lane branch implements CLI argv parsing, profile initialization/composition, environment construction and boot_profile in dsh-app-cli, but no production caller in the real dsh binary was found.",
+      "evidence": [
+        "branch rust/apps/cli/src/units/u019a/mod.rs parse(...)",
+        "branch rust/apps/cli/src/units/u019a/launch.rs boot_profile(...)",
+        "branch rust/apps/dsh/Cargo.toml:12-16"
+      ]
+    },
+    {
+      "id": "desktop-launch-readiness-race",
+      "severity": "high",
+      "finding": "On main, dsh-gpui starts the backend and immediately opens the main window in the same activation path; backend startup failure is discarded in launch.start_backend and only printed when present. This is a readiness race until the integrated shell gates renderer/navigation on HostReady or presents persistent startup failure.",
+      "evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:912-913",
+        "rust/apps/dsh-gpui/src/launch.rs:85-91",
+        "rust/apps/dsh-gpui/src/launch.rs:42-57"
+      ]
+    },
+    {
+      "id": "single-instance-portability-gap",
+      "severity": "high",
+      "finding": "Branch desktop single-instance support explicitly returns Unsupported off Unix; the TypeScript shell claims a single instance before app readiness. Windows integration needs a native owner or explicit accepted gap.",
+      "evidence": [
+        "branch rust/apps/desktop/src/units/u012a/mod.rs:57-63",
+        "rust/crates/host/src/instance.rs:105-144",
+        "apps/desktop/src/main.ts:1618-1620"
+      ]
+    },
+    {
+      "id": "quit-close-decisions-not-proven-wired",
+      "severity": "high",
+      "finding": "The lane branch contains strong pure quit and close-to-tray decision state machines, but the current executable wiring in main does not evidence use of QuitConfirmation/BackgroundNotice or cancellable quit. Integration must wire these types into GPUI window close and quit actions.",
+      "evidence": [
+        "branch rust/apps/desktop/src/units/u012a/window.rs:37-147",
+        "branch rust/apps/desktop/src/units/u012a/window.rs:149-225",
+        "rust/apps/dsh-gpui/src/main.rs:883-913"
+      ]
+    },
+    {
+      "id": "desktop-control-core-strong-but-needs-service-bindings",
+      "severity": "medium",
+      "finding": "Branch desktop-host control framing handles correlated quit inspection, update lock admission, cancellable drag requests, partial frames, signals and EOF. It assumes an already-authenticated control channel and still needs real DesktopServices bindings to task/schedule/attachment state.",
+      "evidence": [
+        "branch rust/apps/desktop-host/src/units/u019a/control_loop.rs:17-40",
+        "branch rust/apps/desktop-host/src/units/u019a/control_loop.rs:46-120",
+        "branch rust/apps/desktop-host/src/units/u019a/control_loop.rs:162-247",
+        "branch rust/apps/desktop-host/src/units/u019a/mod.rs:16-23"
+      ]
+    },
+    {
+      "id": "mux-unimplemented",
+      "severity": "critical",
+      "finding": "Host RPC reserves REMOTE_STREAM_MUX_PATH but implements unary POST /api/{*endpoint} only; original architecture requires the remote stream mux/protocol before desktop/web parity.",
+      "evidence": [
+        "rust/crates/host/src/rpc.rs:19",
+        "rust/crates/host/src/rpc.rs:143-240",
+        "rust/crates/host/src/lib.rs:95-99",
+        "rust/migration/fusion/rust-gpui-integration-plan.md:40-44"
+      ]
+    },
+    {
+      "id": "python-runtime-carrier-mismatch",
+      "severity": "critical",
+      "finding": "Python SDK runtime integration assumes a packaged executable plus ripgrep and legacy Node Office payload layout. No native packaging composition root currently produces that carrier, so Python integration is blocked on packaging contract redesign or implementation.",
+      "evidence": [
+        "branch rust/python/sdk-runtime/src/units/u018c/mod.rs:91-119",
+        "branch rust/python/sdk-runtime/src/units/u018c/mod.rs:180-220",
+        "python/sdk-runtime/pyproject.toml",
+        "python/sdk-runtime/hatch_build.py"
+      ]
+    },
+    {
+      "id": "python-sdk-explicit-home",
+      "severity": "medium",
+      "finding": "The branch SDK client correctly requires an explicit non-empty dsh_home or DSH_HOME and never implicitly uses ~/.dsh, but close escalation and event ordering need integration tests against the real runtime.",
+      "evidence": [
+        "branch rust/python/sdk/src/units/u018b/process.rs:49-81",
+        "branch rust/python/sdk/src/units/u018b/process.rs:123-156"
+      ]
+    },
+    {
+      "id": "ownership-flattening-conflict",
+      "severity": "high",
+      "finding": "The ownership report claims zero unowned scopes, yet flat_scope_ownership omits 235 target scopes present in migration/manifest.json, including 31 plugin/apps-shell focus scopes. Lane unit_ids include split unit ids, so this may be a flattening artifact; integration cannot safely rely on ownership until reconciled.",
+      "evidence": [
+        "ownership/dsh-ownership-report.md:4-6",
+        "ownership-manifest-coverage.json",
+        "ownership/lanes.json plugin-apps-shell unit_ids"
+      ]
+    },
+    {
+      "id": "lanes-metadata-conflict-risk",
+      "severity": "medium",
+      "finding": "The lane branch adds rust/migration/lanes.json, a shared metadata file the support instructions forbid support agents to edit. Concurrent lane branches carrying generated ownership metadata can create merge conflicts; orchestrator should treat lanes.json as generated integration metadata and resolve centrally.",
+      "evidence": [
+        "git diff --name-status main...origin/devin/lane-plugin-apps-shell includes rust/migration/lanes.json",
+        "user ownership instructions"
+      ]
+    },
+    {
+      "id": "no-confirmed-compile-blocker",
+      "severity": "info",
+      "finding": "No compile blocker was proven. A rustc language probe showed BackendState::Ready { .. } is valid for a unit variant, so that suspicious pattern is not a blocker. Full compile remains unknown because broad compilation was forbidden/not run.",
+      "evidence": [
+        "tiny rustc stdin probe of enum E{A}; matches!(e,E::A { .. }) exited 0",
+        "branch rust/apps/desktop/src/units/u012a/mod.rs:73,104,109",
+        "branch rust/crates/host/src/supervisor.rs:614-620"
+      ]
+    }
+  ],
+  "inferences": [
+    {
+      "id": "integration-order",
+      "finding": "Integrate bottom-up: vendor/foundation crates and cordis primitives; boot cmdline/config/app-boot plus web startup; host supervisor/control/mux; CLI profile boot in dsh; desktop-host child protocol and service bindings; desktop shell lifecycle/update/window; packaging carrier; Python SDK/runtime; publisher/market surfaces last.",
+      "basis": [
+        "integration-order.json",
+        "branch-static-validation-report.json cargo_provider_first_order",
+        "rust/migration/fusion/rust-gpui-integration-plan.md:76-84"
+      ]
+    },
+    {
+      "id": "largest-launch-risk",
+      "finding": "The largest launch-lifecycle risk is not process spawn but admission/readiness composition: CLI boot, host readiness, desktop shell window opening, update admission, and renderer mux must share one generation-aware lifecycle contract.",
+      "basis": [
+        "Host controller generation design in rust/crates/host/src/supervisor.rs:665-735",
+        "desktop start/open race evidence",
+        "desktop-host authenticated-control assumption"
+      ]
+    }
+  ],
+  "recommended_order": [
+    "vendor/cordis/cosmokit/group/hmr/logger/schemastery/timer foundations",
+    "boot/cmdline + boot/config-editor + boot/app-boot + bundle/web-app startup",
+    "host supervisor/control/protocol including remote stream mux",
+    "apps/cli integration into real dsh profile boot",
+    "apps/desktop-host control loop with real DesktopServices",
+    "apps/desktop shell single-instance, readiness, close/quit and update flow in dsh-gpui",
+    "native packaging carrier and resource layout",
+    "python/sdk-runtime then python/sdk client integration",
+    "apps/web, plugin-market-generator and desktop-publisher surfaces"
+  ],
+  "validation_gaps": [
+    "No cargo check/test/build was run.",
+    "No GPUI runtime or desktop process smoke was run.",
+    "The heuristic dsh_* import scan is not rustc name resolution.",
+    "Packaging artifact production/signing/notarization was not exercised.",
+    "Ownership contradiction requires orchestrator adjudication."
+  ]
+}

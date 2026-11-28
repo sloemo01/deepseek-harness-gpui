@@ -1,0 +1,319 @@
+{
+  "schemaVersion": 1,
+  "lane": "remote-reconnect-resume-contract",
+  "sourceOracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "targetCheckoutConsulted": null,
+  "verificationMethod": "read-only TypeScript oracle source and test inspection; no compilation or mutation; Rust target implementation was not audited",
+  "facts": [
+    {
+      "id": "CONN-001",
+      "category": "connection-generation",
+      "status": "verified",
+      "statement": "A Connection generation source must attach incremental listeners before invoking ready, remain pending until generation loss or abort, and release resources before a replacement starts.",
+      "evidence": [{ "path": "packages/client/connection/src/client/connection.ts", "lines": "58-70" }]
+    },
+    {
+      "id": "CONN-002",
+      "category": "backoff",
+      "status": "verified",
+      "statement": "Connection recovery uses exponential caps min(backoffMaxMs, backoffBaseMs * backoffFactor^(attempt-1)) and selects each delay uniformly in [cap/2, cap). Defaults are base 500 ms, factor 2, max 10000 ms, readiness warning 3000 ms, readiness timeout 15000 ms.",
+      "evidence": [
+        { "path": "packages/client/connection/src/client/connection.ts", "lines": "139-147" },
+        { "path": "packages/client/connection/src/recovery-config.ts", "lines": "4-31" }
+      ]
+    },
+    {
+      "id": "CONN-003",
+      "category": "backoff",
+      "status": "verified",
+      "statement": "A successful readiness handshake resets attempt to zero; manual reconnect resets attempt and bypasses the next delay; browser offline state suspends automatic retries until online state returns.",
+      "evidence": [
+        { "path": "packages/client/connection/src/client/connection.ts", "lines": "112-137" },
+        { "path": "packages/client/connection/src/client/connection.ts", "lines": "178-199" },
+        { "path": "packages/client/connection/src/client/connection.ts", "lines": "247-267" }
+      ]
+    },
+    {
+      "id": "MUX-001",
+      "category": "wire-protocol",
+      "status": "verified",
+      "statement": "All Remote streams share WebSocket route /api/remote.mux. Client frames are open/item/end/cancel; Host frames are item/error/end. Parsers require exact object keys and JSON-safe values.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/stream-protocol.ts", "lines": "6-8" },
+        { "path": "packages/api/gateway/src/stream-protocol.ts", "lines": "234-257" },
+        { "path": "packages/api/gateway/src/stream-protocol.ts", "lines": "259-315" }
+      ]
+    },
+    {
+      "id": "MUX-002",
+      "category": "wire-protocol",
+      "status": "verified",
+      "statement": "A duplicate open streamId is a protocol violation that closes the socket. item/end/cancel frames for an unknown or already-finished streamId are dropped because terminal frames can cross in-flight client frames.",
+      "evidence": [{ "path": "packages/api/gateway/src/stream-server.ts", "lines": "222-258" }]
+    },
+    {
+      "id": "MUX-003",
+      "category": "network-failure",
+      "status": "verified",
+      "statement": "The Host sends WebSocket pings at the configured interval, default 2000 ms, and terminates a socket after two missed heartbeat opportunities. Pongs, received frames, and completion of buffered writes count as peer activity.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "42-54" },
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "134-154" },
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "187-199" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "148-170" }
+      ]
+    },
+    {
+      "id": "MUX-004",
+      "category": "backpressure",
+      "status": "verified",
+      "statement": "Downlink frames enter one connection-wide write queue in production order. When queued unwritten bytes exceed streamOutboxBytes (default 1048576), every logical stream pauses reading its source until the connection backlog drains, the socket closes, or that stream is cancelled.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "165-169" },
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "291-300" },
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "339-399" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "161-167" }
+      ]
+    },
+    {
+      "id": "MUX-005",
+      "category": "backpressure",
+      "status": "verified",
+      "statement": "Each logical uplink inbox is byte-bounded (default 262144). Overflow or an item after client end fails the logical stream with gateway/uplink-overflow or gateway/protocol.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/stream-server.ts", "lines": "409-452" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "149-162" }
+      ]
+    },
+    {
+      "id": "STREAM-001",
+      "category": "carrier-classification",
+      "status": "verified",
+      "statement": "Only a local non-RemoteError Error whose code property is gateway/carrier-lost is retryable. A Host RemoteError never counts as carrier loss even if its wire code is gateway/carrier-lost.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "14-50" },
+        { "path": "packages/api/gateway/tests/control-retry.client.spec.ts", "lines": "122-162" }
+      ]
+    },
+    {
+      "id": "STREAM-002",
+      "category": "reconnect-supervision",
+      "status": "verified",
+      "statement": "RemoteStream annotates items with monotone physical generation numbers. Consumers accept an opening baseline/cursor only after validating it. restart aborts the current generation and stale generation values/errors are dropped. dispose aborts lifetime and waits for quiescence.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "7-17" },
+        { "path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "64-96" },
+        { "path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "98-160" },
+        { "path": "packages/api/gateway/tests/control-retry.client.spec.ts", "lines": "269-310" }
+      ]
+    },
+    {
+      "id": "STREAM-003",
+      "category": "reconnect-supervision",
+      "status": "verified",
+      "statement": "When carrier loss occurs while a Host generation is available, one immediate isolated reopen is permitted; a repeated failure becomes terminal rather than tight-looping. When no Host generation exists, the stream waits for Connection generation recovery instead of implementing its own backoff.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/remote-stream.ts", "lines": "163-200" },
+        { "path": "packages/api/gateway/tests/control-retry.client.spec.ts", "lines": "101-120" },
+        { "path": "packages/api/gateway/tests/control-retry.client.spec.ts", "lines": "189-243" }
+      ]
+    },
+    {
+      "id": "SNAP-001",
+      "category": "snapshot-resume",
+      "status": "verified",
+      "statement": "RemoteSnapshotStream requires exactly one opening snapshot per physical generation before deltas. The previously published domain snapshot remains in place during retry; a replacement is accepted only after the domain replace callback succeeds.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/snapshot-stream.ts", "lines": "25-31" },
+        { "path": "packages/api/gateway/src/client/snapshot-stream.ts", "lines": "67-93" }
+      ]
+    },
+    {
+      "id": "JOURNAL-001",
+      "category": "snapshot-resume",
+      "status": "verified",
+      "statement": "Journal resume is snapshot replacement, not incremental catch-up: SessionFollowRequest has no resume cursor field; every physical generation must start with an opened frame carrying cursor and complete page. The retained client window is replaced only after that opening validates.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/types.ts", "lines": "483-490" },
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "83-90" },
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "129-135" },
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "269-311" }
+      ]
+    },
+    {
+      "id": "JOURNAL-002",
+      "category": "journal-ordering",
+      "status": "verified",
+      "statement": "Journal pages must be contiguous ordered cursor ranges and their tail must exactly equal the requested/opening cursor. Inverted ranges, discontinuity, short pages, and long pages are terminal gateway/internal protocol violations.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "559-587" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "1030-1054" }
+      ]
+    },
+    {
+      "id": "JOURNAL-003",
+      "category": "duplicate-events",
+      "status": "verified",
+      "statement": "A live entry whose final cursor is less than or equal to the last applied cursor is a complete duplicate/replay and is ignored. An entry that starts at or before the last applied cursor but ends after it is a partial overlap and terminal.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "313-323" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "412-438" }
+      ]
+    },
+    {
+      "id": "JOURNAL-004",
+      "category": "missed-events",
+      "status": "verified",
+      "statement": "If a live entry does not immediately follow the last applied cursor, the client performs replacement repair through readPage rather than appending it. Live entries arriving during repair are queued, sorted, complete overlap is dropped, and a second repair page may extend to the queued target. Notifications are held until replacement commits.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "324-344" },
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "346-402" },
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "481-500" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "227-250" }
+      ]
+    },
+    {
+      "id": "JOURNAL-005",
+      "category": "snapshot-resume",
+      "status": "verified",
+      "statement": "A replacement generation opening cursor behind the last applied entry is terminal; duplicate opening frames within one generation and an entry before the opening cursor are also terminal.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "277-294" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "1056-1089" }
+      ]
+    },
+    {
+      "id": "JOURNAL-006",
+      "category": "history-pagination",
+      "status": "verified",
+      "statement": "Older pages are prepended only when their newest accepted entry immediately precedes the current first cursor. Entirely already-covered entries are filtered; discontinuity publishes an empty fail-soft prepend state and then reports a protocol violation.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/journal-stream.ts", "lines": "183-212" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "379-410" },
+        { "path": "packages/api/gateway/tests/journal-stream.client.spec.ts", "lines": "1091-1103" }
+      ]
+    },
+    {
+      "id": "HOSTFOLLOW-001",
+      "category": "host-snapshot-ordering",
+      "status": "verified",
+      "statement": "The Host registers event and assistant listeners before acquiring the opening observation, then synchronously cuts those listeners at the snapshot cursor/ordinal. It yields the snapshot first and then queued increments, closing the snapshot-to-live race.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/web/controller.ts", "lines": "32-58" },
+        { "path": "packages/api/session-controller/src/web/controller.ts", "lines": "59-77" }
+      ]
+    },
+    {
+      "id": "HOSTFOLLOW-002",
+      "category": "host-journal-ordering",
+      "status": "verified",
+      "statement": "The Host listener expects exact dense Session seq ordering after the opening cursor. Events older than the next expected seq are dropped as duplicates; an event ahead of the next expected seq raises 'session event stream skipped seq'. Session-created notifications synthesize the missing dense prefix.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/history/listener.ts", "lines": "64-79" },
+        { "path": "packages/api/session-controller/src/history/listener.ts", "lines": "100-128" }
+      ]
+    },
+    {
+      "id": "WIREEVENT-001",
+      "category": "event-envelope",
+      "status": "verified",
+      "statement": "Client Session wire-event validation is envelope-local and strict: only type/seq/time/data/ignorable/surfaceOp/sourceEventSeqs keys are admitted; seq and time must be safe integers, seq nonnegative, data present, ignorable exactly true, then surface metadata and event data validators run. No normalization or stripping occurs.",
+      "evidence": [{ "path": "packages/api/session-controller/src/client/session-wire-event.ts", "lines": "7-46" }]
+    },
+    {
+      "id": "ASSIST-001",
+      "category": "assistant-resume",
+      "status": "verified",
+      "statement": "An opted-in follow snapshot must include assistantStream. Its baseline contains revision plus optional activeAttempt with attemptId, startedAfterSeq, turn, step, dense nextIndex, and compact stream prefix. Live assistant frames must advance revision exactly by one on that connection; a skipped revision becomes gateway/carrier-lost and forces snapshot replacement.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/types.ts", "lines": "492-542" },
+        { "path": "packages/api/session-controller/src/client/transport.ts", "lines": "212-254" },
+        { "path": "packages/api/session-controller/tests/transport.client.spec.ts", "lines": "338-367" },
+        { "path": "packages/api/session-controller/tests/transport.client.spec.ts", "lines": "392-441" }
+      ]
+    },
+    {
+      "id": "ASSIST-002",
+      "category": "assistant-resume",
+      "status": "verified",
+      "statement": "On replacement, the client reconstructs transient chunks from the compact activeAttempt prefix using dense indexes and fractional ordering after the durable cursor. Live chunk and end indexes must exactly match nextIndex; mismatches, duplicate starts/settlements, or inconsistent committed outcomes request a stream restart/rebaseline.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts", "lines": "52-102" },
+        { "path": "packages/api/session-controller/src/client/sessions/assistant-stream.ts", "lines": "104-197" },
+        { "path": "packages/api/session-controller/src/client/sessions/session.ts", "lines": "849-876" }
+      ]
+    },
+    {
+      "id": "ASSIST-003",
+      "category": "assistant-host-accumulator",
+      "status": "verified",
+      "statement": "The Host keeps process-local assistant state per live Session and materializes an identity-stable baseline per revision. A replacement Agent lifecycle restarting at revision 1 resets accumulator state; non-dense Host frames invalidate the active attempt before the next snapshot.",
+      "evidence": [
+        { "path": "packages/api/session-controller/src/history/assistant-stream.ts", "lines": "11-41" },
+        { "path": "packages/api/session-controller/src/assistant-stream.ts", "lines": "21-102" }
+      ]
+    },
+    {
+      "id": "EVENTS-001",
+      "category": "forwarded-events",
+      "status": "verified",
+      "statement": "The Gateway-internal $events stream opens with ready{clientId,host}. Broadcast emit frames are pushed only to currently registered clients and carry no journal cursor or replay mechanism. State recovery after reconnect is owned by queryable baselines/snapshot streams, not emit replay.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/index.ts", "lines": "521-573" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "592-614" },
+        { "path": "packages/api/session-controller/src/client/sessions/manager.ts", "lines": "731-751" },
+        { "path": "packages/api/session-controller/src/client/index.ts", "lines": "137-149" }
+      ]
+    },
+    {
+      "id": "EVENTS-002",
+      "category": "forwarded-events-cancellation",
+      "status": "verified",
+      "statement": "Unsettled scoped waterfall invocations retain one Host-minted eventId and are replayed to replacement owner Client generations. Results for completed events or superseded deliveries are idempotent no-ops. Host cancellation emits cancel{eventId}; the Client aborts listener work and suppresses late results.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/index.ts", "lines": "553-568" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "679-739" },
+        { "path": "packages/api/gateway/src/client/remote-events.ts", "lines": "139-184" },
+        { "path": "packages/api/gateway/tests/gateway-stream.host.spec.ts", "lines": "1514-1540" }
+      ]
+    },
+    {
+      "id": "CANCEL-001",
+      "category": "cancellation",
+      "status": "verified",
+      "statement": "Client logical-stream cancellation sends cancel only when the stream opened, the Host did not already terminate it, and the carrier socket is open. Client disposal or caller abort ends local downlink consumption and waits for uplink pump quiescence before replacement.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "139-185" },
+        { "path": "packages/api/gateway/src/client/stream-client.ts", "lines": "187-244" }
+      ]
+    },
+    {
+      "id": "CANCEL-002",
+      "category": "cancellation",
+      "status": "verified",
+      "statement": "Host stream method signals join carrier cancellation, logical-stream control, and for streams the Peer lifetime. Cancellation closes the uplink before returning the downlink iterator; ordinary aborts surface as gateway/cancelled, while RemoteError abort reasons preserve their own failure identity.",
+      "evidence": [
+        { "path": "packages/api/gateway/src/index.ts", "lines": "1262-1275" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "1295-1345" },
+        { "path": "packages/api/gateway/src/index.ts", "lines": "1430-1491" }
+      ]
+    }
+  ],
+  "inferencesAndPortingGuidance": [
+    {
+      "id": "INF-001",
+      "status": "inference-from-verified-shape",
+      "statement": "A Rust implementation should not expose a session-follow afterSeq/resume token as a compatibility substitute. Durable catch-up semantics require full opening snapshots plus client-side cursor reconciliation and gap-repair pages. The only dense resume-like cursors are process-local assistant revision/nextIndex values."
+    },
+    {
+      "id": "INF-002",
+      "status": "inference-from-verified-shape",
+      "statement": "Forwarded emit frames should be treated as lossy edge triggers. Any state whose correctness matters must be reconstructible by re-query, a session journal snapshot, or a snapshot stream baseline after reconnect."
+    },
+    {
+      "id": "INF-003",
+      "status": "inference-from-verified-shape",
+      "statement": "Backoff belongs in the connection-generation supervisor, not in every domain stream. Domain streams should wait on connection generation availability and use only the one immediate isolated retry while the Host remains available."
+    }
+  ]
+}

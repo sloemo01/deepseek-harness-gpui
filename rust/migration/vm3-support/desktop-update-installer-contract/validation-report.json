@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "lane": "desktop-update-installer-contract",
+  "meaning": "static sentinel validation only; not runtime, compile, package, installer, signing or service qualification",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "ok": true,
+  "check_count": 21,
+  "failed_count": 0,
+  "checks": [
+    {
+      "id": "coordinator.quitAndInstall",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/update-coordinator.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "coordinator.noAutoDownload",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/update-coordinator.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "schedule.tenMinuteDefault",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/update-schedule.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "http.idleTimeoutDefault",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/update-coordinator.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "host.admission503",
+      "group": "oracle-required",
+      "path": "apps/desktop-host/src/update-tasks.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "host.cleanStopRequired",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/host-process.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "macos.fullscreenTimeout",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/update-window.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "policy.failClosed",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/mandatory-update-policy.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "settings.channelEnum",
+      "group": "oracle-required",
+      "path": "apps/desktop/src/settings-file.ts",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "installer.perUserOnly",
+      "group": "oracle-required",
+      "path": "apps/desktop/scripts/installer.nsh",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "installer.runningWait",
+      "group": "oracle-required",
+      "path": "apps/desktop/scripts/installer.nsh",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "installer.retryErrors",
+      "group": "oracle-required",
+      "path": "apps/desktop/scripts/installer-directories.nsh",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "uninstall.protectedRoot",
+      "group": "oracle-required",
+      "path": "apps/desktop/installer/uninstall-data.h",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "packaging.linuxUnsupportedDoc",
+      "group": "oracle-required",
+      "path": "apps/desktop/packaging/README.md",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "desktop.placeholder",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/desktop/src/units/u012a/mod.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "desktopHost.placeholder",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/desktop-host/src/units/u019a/mod.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "publisher.placeholder",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/desktop-publisher/src/units/u017a/mod.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "desktopHost.unixType",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "desktopHost.noTaskRegistry",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "gpui.hardcodedAppId",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/crates/ui-prelude/src/window.rs",
+      "expected_present": true,
+      "ok": true,
+      "detail": "present"
+    },
+    {
+      "id": "gpui.noUpdaterSentinels",
+      "group": "rust-current-gap-evidence",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "expected_present": false,
+      "ok": true,
+      "detail": "no updater sentinels"
+    }
+  ]
+}

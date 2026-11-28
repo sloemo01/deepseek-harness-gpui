@@ -1,0 +1,2935 @@
+{
+  "generated_by": "overlap-plugin-apps-shell/validate_overlap.py",
+  "inputs": {
+    "base_ref": "origin/gpui-rust-rewrite",
+    "lane_ref": "origin/devin/lane-plugin-apps-shell",
+    "ownership": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+    "repo": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "other_rust_files": [
+    {
+      "added": 4,
+      "deleted": 0,
+      "file": "rust/apps/cli/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 1,
+      "deleted": 0,
+      "file": "rust/apps/desktop-host/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 2,
+      "deleted": 0,
+      "file": "rust/apps/desktop/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 11,
+      "deleted": 0,
+      "file": "rust/crates/boot/app-boot/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 1,
+      "deleted": 0,
+      "file": "rust/crates/boot/cmdline/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 5,
+      "deleted": 0,
+      "file": "rust/crates/boot/config-editor/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 8,
+      "deleted": 0,
+      "file": "rust/crates/boot/hmr/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 5,
+      "deleted": 0,
+      "file": "rust/crates/bundle/web-app/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 7,
+      "deleted": 0,
+      "file": "rust/crates/extensions/creation-recommendations/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 2,
+      "deleted": 0,
+      "file": "rust/crates/extensions/plugin-recommendations/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 2,
+      "deleted": 0,
+      "file": "rust/crates/preset/agent-preset-registry/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 3,
+      "deleted": 0,
+      "file": "rust/crates/preset/agent-preset/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 3,
+      "deleted": 0,
+      "file": "rust/crates/preset/persona/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 1,
+      "deleted": 0,
+      "file": "rust/crates/vendor/include/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 0,
+      "deleted": 6506,
+      "file": "rust/migration/shared-support-assignments.json",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "D"
+    },
+    {
+      "added": 3,
+      "deleted": 0,
+      "file": "rust/python/sdk-runtime/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    },
+    {
+      "added": 5,
+      "deleted": 0,
+      "file": "rust/python/sdk/Cargo.toml",
+      "in_snapshot_overlap_list": false,
+      "public_symbols": [],
+      "status": "M"
+    }
+  ],
+  "overlap_comparison": {
+    "current_lane_reassigned_scope_file_count": 29,
+    "current_minus_snapshot": [
+      "rust/apps/desktop-host/src/units/u019a/control_loop.rs",
+      "rust/python/sdk-runtime/src/units/u018c/mod.rs",
+      "rust/python/sdk/src/units/u018b/mod.rs",
+      "rust/python/sdk/src/units/u018b/process.rs",
+      "rust/python/sdk/src/units/u018b/transport.rs"
+    ],
+    "matches_snapshot": false,
+    "snapshot_minus_current": [],
+    "snapshot_report_file_count": 24
+  },
+  "overlap_files": [
+    {
+      "added": 288,
+      "deleted": 0,
+      "file": "rust/apps/cli/src/units/u019a/launch.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 1078,
+      "public_symbols": [
+        {
+          "line": 24,
+          "symbol": "initialize_from_default"
+        },
+        {
+          "line": 88,
+          "symbol": "LaunchLocation"
+        },
+        {
+          "line": 96,
+          "symbol": "prepare_profile"
+        },
+        {
+          "line": 128,
+          "symbol": "SchemaProvider"
+        },
+        {
+          "line": 132,
+          "symbol": "render_dump"
+        },
+        {
+          "line": 147,
+          "symbol": "user_agent_profile"
+        },
+        {
+          "line": 160,
+          "symbol": "launch_environment"
+        },
+        {
+          "line": 174,
+          "symbol": "ProfileRuntime"
+        },
+        {
+          "line": 180,
+          "symbol": "BootOutcome"
+        },
+        {
+          "line": 187,
+          "symbol": "requested_exit"
+        },
+        {
+          "line": 194,
+          "symbol": "shutdown"
+        },
+        {
+          "line": 201,
+          "symbol": "boot_profile"
+        }
+      ],
+      "source_package": "apps/cli",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/cli/src/units/u019a"
+    },
+    {
+      "added": 250,
+      "deleted": 3,
+      "file": "rust/apps/cli/src/units/u019a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 1078,
+      "public_symbols": [
+        {
+          "line": 10,
+          "symbol": "Dump"
+        },
+        {
+          "line": 17,
+          "symbol": "ProfileInvocation"
+        },
+        {
+          "line": 26,
+          "symbol": "Invocation"
+        },
+        {
+          "line": 107,
+          "symbol": "parse"
+        }
+      ],
+      "source_package": "apps/cli",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/cli/src/units/u019a"
+    },
+    {
+      "added": 7,
+      "deleted": 0,
+      "file": "rust/apps/desktop-host/src/units/u019a/README.md",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 623,
+      "public_symbols": [],
+      "source_package": "apps/desktop-host",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/desktop-host/src/units/u019a"
+    },
+    {
+      "added": 249,
+      "deleted": 0,
+      "file": "rust/apps/desktop-host/src/units/u019a/control_loop.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 623,
+      "public_symbols": [
+        {
+          "line": 18,
+          "symbol": "read_message"
+        },
+        {
+          "line": 34,
+          "symbol": "serve_control"
+        }
+      ],
+      "source_package": "apps/desktop-host",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/desktop-host/src/units/u019a"
+    },
+    {
+      "added": 232,
+      "deleted": 3,
+      "file": "rust/apps/desktop-host/src/units/u019a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 623,
+      "public_symbols": [
+        {
+          "line": 18,
+          "symbol": "DesktopServices"
+        },
+        {
+          "line": 33,
+          "symbol": "RequestAdmission"
+        },
+        {
+          "line": 42,
+          "symbol": "AdmittedRequest"
+        },
+        {
+          "line": 52,
+          "symbol": "admit"
+        },
+        {
+          "line": 64,
+          "symbol": "stop"
+        },
+        {
+          "line": 73,
+          "symbol": "update_tasks"
+        },
+        {
+          "line": 122,
+          "symbol": "inspect_quit"
+        },
+        {
+          "line": 130,
+          "symbol": "update_reply"
+        },
+        {
+          "line": 147,
+          "symbol": "quit_reply"
+        },
+        {
+          "line": 165,
+          "symbol": "drag_reply"
+        }
+      ],
+      "source_package": "apps/desktop-host",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/desktop-host/src/units/u019a"
+    },
+    {
+      "added": 111,
+      "deleted": 3,
+      "file": "rust/apps/desktop/src/units/u012a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 22969,
+      "public_symbols": [
+        {
+          "line": 17,
+          "symbol": "instance_directory"
+        },
+        {
+          "line": 35,
+          "symbol": "claim_instance"
+        },
+        {
+          "line": 58,
+          "symbol": "claim_instance"
+        },
+        {
+          "line": 67,
+          "symbol": "stop_for_install"
+        },
+        {
+          "line": 103,
+          "symbol": "ready_host"
+        }
+      ],
+      "source_package": "apps/desktop",
+      "status": "M",
+      "support_owner": "vm2-desktop-shell",
+      "target_scope": "rust/apps/desktop/src/units/u012a"
+    },
+    {
+      "added": 378,
+      "deleted": 0,
+      "file": "rust/apps/desktop/src/units/u012a/updates.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 22969,
+      "public_symbols": [
+        {
+          "line": 9,
+          "symbol": "Channel"
+        },
+        {
+          "line": 15,
+          "symbol": "parse"
+        },
+        {
+          "line": 23,
+          "symbol": "packaged"
+        },
+        {
+          "line": 35,
+          "symbol": "PollConfig"
+        },
+        {
+          "line": 42,
+          "symbol": "new"
+        },
+        {
+          "line": 60,
+          "symbol": "PollAttempt"
+        },
+        {
+          "line": 63,
+          "symbol": "Check"
+        },
+        {
+          "line": 72,
+          "symbol": "UpdateSchedule"
+        },
+        {
+          "line": 82,
+          "symbol": "new"
+        },
+        {
+          "line": 93,
+          "symbol": "check"
+        },
+        {
+          "line": 114,
+          "symbol": "complete"
+        },
+        {
+          "line": 140,
+          "symbol": "dispose"
+        },
+        {
+          "line": 148,
+          "symbol": "PolicyAuthentication"
+        },
+        {
+          "line": 153,
+          "symbol": "PolicyConfig"
+        },
+        {
+          "line": 193,
+          "symbol": "parse"
+        },
+        {
+          "line": 257,
+          "symbol": "fallback_page"
+        },
+        {
+          "line": 273,
+          "symbol": "PolicyError"
+        },
+        {
+          "line": 279,
+          "symbol": "MandatoryPolicy"
+        },
+        {
+          "line": 296,
+          "symbol": "begin"
+        },
+        {
+          "line": 300,
+          "symbol": "fail"
+        },
+        {
+          "line": 305,
+          "symbol": "complete"
+        }
+      ],
+      "source_package": "apps/desktop",
+      "status": "A",
+      "support_owner": "vm2-desktop-shell",
+      "target_scope": "rust/apps/desktop/src/units/u012a"
+    },
+    {
+      "added": 257,
+      "deleted": 0,
+      "file": "rust/apps/desktop/src/units/u012a/window.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 22969,
+      "public_symbols": [
+        {
+          "line": 5,
+          "symbol": "QuitPrompt"
+        },
+        {
+          "line": 12,
+          "symbol": "locale_key"
+        },
+        {
+          "line": 22,
+          "symbol": "Inspection"
+        },
+        {
+          "line": 37,
+          "symbol": "quit_prompt"
+        },
+        {
+          "line": 61,
+          "symbol": "Decision"
+        },
+        {
+          "line": 64,
+          "symbol": "QuitRequest"
+        },
+        {
+          "line": 73,
+          "symbol": "QuitResponse"
+        },
+        {
+          "line": 91,
+          "symbol": "QuitConfirmation"
+        },
+        {
+          "line": 97,
+          "symbol": "request"
+        },
+        {
+          "line": 118,
+          "symbol": "inspected"
+        },
+        {
+          "line": 131,
+          "symbol": "answered"
+        },
+        {
+          "line": 144,
+          "symbol": "quitting"
+        },
+        {
+          "line": 150,
+          "symbol": "CloseRequest"
+        },
+        {
+          "line": 159,
+          "symbol": "BackgroundNotice"
+        },
+        {
+          "line": 169,
+          "symbol": "new"
+        },
+        {
+          "line": 180,
+          "symbol": "close"
+        },
+        {
+          "line": 200,
+          "symbol": "answered"
+        },
+        {
+          "line": 222,
+          "symbol": "dispose"
+        }
+      ],
+      "source_package": "apps/desktop",
+      "status": "A",
+      "support_owner": "vm2-desktop-shell",
+      "target_scope": "rust/apps/desktop/src/units/u012a"
+    },
+    {
+      "added": 11,
+      "deleted": 0,
+      "file": "rust/crates/boot/app-boot/src/units/u093a/README.md",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 5548,
+      "public_symbols": [],
+      "source_package": "packages/boot/app-boot",
+      "status": "A",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "added": 242,
+      "deleted": 0,
+      "file": "rust/crates/boot/app-boot/src/units/u093a/environment.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 5548,
+      "public_symbols": [
+        {
+          "line": 9,
+          "symbol": "EnvironmentLayer"
+        },
+        {
+          "line": 15,
+          "symbol": "LaunchEnvironment"
+        },
+        {
+          "line": 18,
+          "symbol": "source"
+        },
+        {
+          "line": 22,
+          "symbol": "values"
+        },
+        {
+          "line": 196,
+          "symbol": "environment"
+        }
+      ],
+      "source_package": "packages/boot/app-boot",
+      "status": "A",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "added": 82,
+      "deleted": 3,
+      "file": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 5548,
+      "public_symbols": [
+        {
+          "line": 25,
+          "symbol": "boot"
+        },
+        {
+          "line": 48,
+          "symbol": "boot_with"
+        }
+      ],
+      "source_package": "packages/boot/app-boot",
+      "status": "M",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "added": 154,
+      "deleted": 0,
+      "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 5548,
+      "public_symbols": [
+        {
+          "line": 43,
+          "symbol": "register_presets"
+        }
+      ],
+      "source_package": "packages/boot/app-boot",
+      "status": "A",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "added": 475,
+      "deleted": 0,
+      "file": "rust/crates/boot/app-boot/src/units/u093a/profile.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 5548,
+      "public_symbols": [
+        {
+          "line": 15,
+          "symbol": "PATCH_FILENAME"
+        },
+        {
+          "line": 27,
+          "symbol": "template"
+        },
+        {
+          "line": 50,
+          "symbol": "resolve_home"
+        },
+        {
+          "line": 68,
+          "symbol": "profile_directory"
+        },
+        {
+          "line": 98,
+          "symbol": "init_profile"
+        },
+        {
+          "line": 117,
+          "symbol": "Platform"
+        },
+        {
+          "line": 123,
+          "symbol": "current"
+        },
+        {
+          "line": 179,
+          "symbol": "BundleAdmission"
+        },
+        {
+          "line": 183,
+          "symbol": "ComposeProfile"
+        },
+        {
+          "line": 194,
+          "symbol": "ProfileLayer"
+        },
+        {
+          "line": 201,
+          "symbol": "SkippedBundle"
+        },
+        {
+          "line": 206,
+          "symbol": "Composition"
+        },
+        {
+          "line": 217,
+          "symbol": "dump"
+        },
+        {
+          "line": 384,
+          "symbol": "compose_profile"
+        }
+      ],
+      "source_package": "packages/boot/app-boot",
+      "status": "A",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "added": 10,
+      "deleted": 3,
+      "file": "rust/crates/bundle/acp-app/src/units/u103a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 48,
+      "public_symbols": [
+        {
+          "line": 3,
+          "symbol": "NAME"
+        },
+        {
+          "line": 4,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/acp-app",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/acp-app/src/units/u103a"
+    },
+    {
+      "added": 10,
+      "deleted": 3,
+      "file": "rust/crates/bundle/base/src/units/u100a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 9,
+      "public_symbols": [
+        {
+          "line": 3,
+          "symbol": "NAME"
+        },
+        {
+          "line": 4,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/base",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/base/src/units/u100a"
+    },
+    {
+      "added": 10,
+      "deleted": 3,
+      "file": "rust/crates/bundle/headless/src/units/u103a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 990,
+      "public_symbols": [
+        {
+          "line": 3,
+          "symbol": "NAME"
+        },
+        {
+          "line": 4,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/headless",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/headless/src/units/u103a"
+    },
+    {
+      "added": 10,
+      "deleted": 3,
+      "file": "rust/crates/bundle/sdk-app/src/units/u100b/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 62,
+      "public_symbols": [
+        {
+          "line": 3,
+          "symbol": "NAME"
+        },
+        {
+          "line": 4,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/sdk-app",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/sdk-app/src/units/u100b"
+    },
+    {
+      "added": 10,
+      "deleted": 3,
+      "file": "rust/crates/bundle/sdk-minimal/src/units/u100b/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 9,
+      "public_symbols": [
+        {
+          "line": 3,
+          "symbol": "NAME"
+        },
+        {
+          "line": 4,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/sdk-minimal",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/sdk-minimal/src/units/u100b"
+    },
+    {
+      "added": 43,
+      "deleted": 3,
+      "file": "rust/crates/bundle/web-app/src/units/u099c/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 428,
+      "public_symbols": [
+        {
+          "line": 6,
+          "symbol": "NAME"
+        },
+        {
+          "line": 7,
+          "symbol": "PATCHES"
+        }
+      ],
+      "source_package": "packages/bundle/web-app",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/web-app/src/units/u099c"
+    },
+    {
+      "added": 323,
+      "deleted": 0,
+      "file": "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 428,
+      "public_symbols": [
+        {
+          "line": 17,
+          "symbol": "WEB_STARTUP_SERVICE"
+        },
+        {
+          "line": 35,
+          "symbol": "WebStartup"
+        },
+        {
+          "line": 51,
+          "symbol": "Tls"
+        },
+        {
+          "line": 57,
+          "symbol": "parse_public_url"
+        },
+        {
+          "line": 187,
+          "symbol": "startup_values"
+        },
+        {
+          "line": 238,
+          "symbol": "register_web_startup"
+        }
+      ],
+      "source_package": "packages/bundle/web-app",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/web-app/src/units/u099c"
+    },
+    {
+      "added": 406,
+      "deleted": 3,
+      "file": "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 1082,
+      "public_symbols": [
+        {
+          "line": 19,
+          "symbol": "SERVICE"
+        },
+        {
+          "line": 22,
+          "symbol": "Definition"
+        },
+        {
+          "line": 58,
+          "symbol": "RosterRow"
+        },
+        {
+          "line": 73,
+          "symbol": "Document"
+        },
+        {
+          "line": 84,
+          "symbol": "PresetMounter"
+        },
+        {
+          "line": 90,
+          "symbol": "MountedPreset"
+        },
+        {
+          "line": 210,
+          "symbol": "Registry"
+        },
+        {
+          "line": 218,
+          "symbol": "new"
+        },
+        {
+          "line": 231,
+          "symbol": "set_default"
+        },
+        {
+          "line": 235,
+          "symbol": "default_id"
+        },
+        {
+          "line": 252,
+          "symbol": "register"
+        },
+        {
+          "line": 304,
+          "symbol": "document"
+        },
+        {
+          "line": 321,
+          "symbol": "roster"
+        },
+        {
+          "line": 352,
+          "symbol": "bind"
+        },
+        {
+          "line": 380,
+          "symbol": "RegistryPlugin"
+        },
+        {
+          "line": 394,
+          "symbol": "SELECTED_EVENT"
+        },
+        {
+          "line": 396,
+          "symbol": "selection_event"
+        },
+        {
+          "line": 400,
+          "symbol": "apply_selection"
+        }
+      ],
+      "source_package": "packages/preset/agent-preset-registry",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b"
+    },
+    {
+      "added": 47,
+      "deleted": 3,
+      "file": "rust/crates/preset/agent-preset/src/units/u102a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 54,
+      "public_symbols": [
+        {
+          "line": 13,
+          "symbol": "Factory"
+        },
+        {
+          "line": 33,
+          "symbol": "AgentPreset"
+        }
+      ],
+      "source_package": "packages/preset/agent-preset",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/agent-preset/src/units/u102a"
+    },
+    {
+      "added": 101,
+      "deleted": 3,
+      "file": "rust/crates/preset/persona/src/units/u103b/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 67,
+      "public_symbols": [
+        {
+          "line": 13,
+          "symbol": "PERSONA_PREFIX_SECTION"
+        },
+        {
+          "line": 14,
+          "symbol": "PERSONA_SUFFIX_SECTION"
+        },
+        {
+          "line": 15,
+          "symbol": "SERVICE"
+        },
+        {
+          "line": 19,
+          "symbol": "Config"
+        },
+        {
+          "line": 33,
+          "symbol": "Section"
+        },
+        {
+          "line": 41,
+          "symbol": "PromptRegistry"
+        },
+        {
+          "line": 46,
+          "symbol": "PromptService"
+        },
+        {
+          "line": 48,
+          "symbol": "Persona"
+        },
+        {
+          "line": 86,
+          "symbol": "Factory"
+        }
+      ],
+      "source_package": "packages/preset/persona",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/persona/src/units/u103b"
+    },
+    {
+      "added": 320,
+      "deleted": 3,
+      "file": "rust/crates/vendor/include/src/units/u102a/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 1199,
+      "public_symbols": [
+        {
+          "line": 15,
+          "symbol": "EntryOwner"
+        },
+        {
+          "line": 22,
+          "symbol": "ComposedEntries"
+        },
+        {
+          "line": 29,
+          "symbol": "entry_owner"
+        },
+        {
+          "line": 33,
+          "symbol": "key_owner"
+        },
+        {
+          "line": 40,
+          "symbol": "yaml"
+        },
+        {
+          "line": 45,
+          "symbol": "read_patch"
+        },
+        {
+          "line": 56,
+          "symbol": "parse_patch"
+        },
+        {
+          "line": 99,
+          "symbol": "validate_rows"
+        },
+        {
+          "line": 208,
+          "symbol": "compose"
+        }
+      ],
+      "source_package": "vendor/include",
+      "status": "M",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/include/src/units/u102a"
+    },
+    {
+      "added": 475,
+      "deleted": 3,
+      "file": "rust/crates/vendor/loader/src/units/u101b/mod.rs",
+      "in_snapshot_overlap_list": true,
+      "oracle_loc": 1580,
+      "public_symbols": [
+        {
+          "line": 17,
+          "symbol": "NativeFactory"
+        },
+        {
+          "line": 28,
+          "symbol": "LegacyResolver"
+        },
+        {
+          "line": 33,
+          "symbol": "LegacyModule"
+        },
+        {
+          "line": 39,
+          "symbol": "Registry"
+        },
+        {
+          "line": 45,
+          "symbol": "register"
+        },
+        {
+          "line": 61,
+          "symbol": "set_legacy_resolver"
+        },
+        {
+          "line": 66,
+          "symbol": "register_default"
+        },
+        {
+          "line": 72,
+          "symbol": "Diagnostic"
+        },
+        {
+          "line": 79,
+          "symbol": "StartupError"
+        },
+        {
+          "line": 93,
+          "symbol": "Booted"
+        },
+        {
+          "line": 250,
+          "symbol": "activate"
+        },
+        {
+          "line": 261,
+          "symbol": "activate_with"
+        }
+      ],
+      "source_package": "vendor/loader",
+      "status": "M",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/loader/src/units/u101b"
+    },
+    {
+      "added": 381,
+      "deleted": 3,
+      "file": "rust/python/sdk-runtime/src/units/u018c/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 558,
+      "public_symbols": [
+        {
+          "line": 14,
+          "symbol": "PACKAGE_METADATA_FILENAME"
+        },
+        {
+          "line": 15,
+          "symbol": "RUNTIME_MODE_ENV_VAR"
+        },
+        {
+          "line": 18,
+          "symbol": "Target"
+        },
+        {
+          "line": 27,
+          "symbol": "current"
+        },
+        {
+          "line": 31,
+          "symbol": "for_platform"
+        },
+        {
+          "line": 45,
+          "symbol": "fn"
+        },
+        {
+          "line": 85,
+          "symbol": "Runtime"
+        },
+        {
+          "line": 93,
+          "symbol": "locate"
+        },
+        {
+          "line": 121,
+          "symbol": "executable"
+        },
+        {
+          "line": 125,
+          "symbol": "launch_cli"
+        },
+        {
+          "line": 146,
+          "symbol": "download"
+        },
+        {
+          "line": 180,
+          "symbol": "office_launch_args"
+        },
+        {
+          "line": 224,
+          "symbol": "Download"
+        },
+        {
+          "line": 229,
+          "symbol": "download_identity"
+        },
+        {
+          "line": 251,
+          "symbol": "validate_primary"
+        }
+      ],
+      "source_package": "python/sdk-runtime",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk-runtime/src/units/u018c"
+    },
+    {
+      "added": 7,
+      "deleted": 3,
+      "file": "rust/python/sdk/src/units/u018b/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1925,
+      "public_symbols": [],
+      "source_package": "python/sdk",
+      "status": "M",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk/src/units/u018b"
+    },
+    {
+      "added": 191,
+      "deleted": 0,
+      "file": "rust/python/sdk/src/units/u018b/process.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1925,
+      "public_symbols": [
+        {
+          "line": 19,
+          "symbol": "SdkConfig"
+        },
+        {
+          "line": 41,
+          "symbol": "SdkProcess"
+        },
+        {
+          "line": 50,
+          "symbol": "start"
+        },
+        {
+          "line": 98,
+          "symbol": "client"
+        },
+        {
+          "line": 103,
+          "symbol": "initialize"
+        },
+        {
+          "line": 124,
+          "symbol": "close"
+        }
+      ],
+      "source_package": "python/sdk",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk/src/units/u018b"
+    },
+    {
+      "added": 444,
+      "deleted": 0,
+      "file": "rust/python/sdk/src/units/u018b/transport.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1925,
+      "public_symbols": [
+        {
+          "line": 19,
+          "symbol": "SdkError"
+        },
+        {
+          "line": 36,
+          "symbol": "RequestId"
+        },
+        {
+          "line": 42,
+          "symbol": "IncomingRequest"
+        },
+        {
+          "line": 49,
+          "symbol": "Notification"
+        },
+        {
+          "line": 79,
+          "symbol": "Client"
+        },
+        {
+          "line": 82,
+          "symbol": "attach"
+        },
+        {
+          "line": 109,
+          "symbol": "request"
+        },
+        {
+          "line": 146,
+          "symbol": "notify"
+        },
+        {
+          "line": 154,
+          "symbol": "next_notification"
+        },
+        {
+          "line": 164,
+          "symbol": "next_request"
+        },
+        {
+          "line": 174,
+          "symbol": "respond"
+        },
+        {
+          "line": 179,
+          "symbol": "respond_error"
+        },
+        {
+          "line": 319,
+          "symbol": "close_input"
+        },
+        {
+          "line": 323,
+          "symbol": "disconnect"
+        }
+      ],
+      "source_package": "python/sdk",
+      "status": "A",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk/src/units/u018b"
+    }
+  ],
+  "ownership": {
+    "lane_status_at_snapshot": "running",
+    "reassigned_scope_count": 33,
+    "reassigned_to_support_loc": 82743,
+    "retained_residual_loc": 2940,
+    "retained_scope_count": 5,
+    "snapshot_overlap_files": [
+      "rust/apps/cli/src/units/u019a/launch.rs",
+      "rust/apps/cli/src/units/u019a/mod.rs",
+      "rust/apps/desktop-host/src/units/u019a/README.md",
+      "rust/apps/desktop-host/src/units/u019a/mod.rs",
+      "rust/apps/desktop/src/units/u012a/mod.rs",
+      "rust/apps/desktop/src/units/u012a/updates.rs",
+      "rust/apps/desktop/src/units/u012a/window.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/README.md",
+      "rust/crates/boot/app-boot/src/units/u093a/environment.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "rust/crates/boot/app-boot/src/units/u093a/profile.rs",
+      "rust/crates/bundle/acp-app/src/units/u103a/mod.rs",
+      "rust/crates/bundle/base/src/units/u100a/mod.rs",
+      "rust/crates/bundle/headless/src/units/u103a/mod.rs",
+      "rust/crates/bundle/sdk-app/src/units/u100b/mod.rs",
+      "rust/crates/bundle/sdk-minimal/src/units/u100b/mod.rs",
+      "rust/crates/bundle/web-app/src/units/u099c/mod.rs",
+      "rust/crates/bundle/web-app/src/units/u099c/startup.rs",
+      "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs",
+      "rust/crates/preset/agent-preset/src/units/u102a/mod.rs",
+      "rust/crates/preset/persona/src/units/u103b/mod.rs",
+      "rust/crates/vendor/include/src/units/u102a/mod.rs",
+      "rust/crates/vendor/loader/src/units/u101b/mod.rs"
+    ]
+  },
+  "refs": {
+    "base_head": "11b690809265bc02b50f6e292a51bba4e64243bd",
+    "lane_head": "90d254a557b00b3730e5567374975e2349ba5d28",
+    "merge_base": "523892642c4e59f0cf62cba89a390bd59cd19aed",
+    "ownership_report_lane_head": "032efd9c1520d7f36d165b9372c0b28060f4e9ae",
+    "post_snapshot_commit_count": 4,
+    "post_snapshot_commits": [
+      "90d254a557b00b3730e5567374975e2349ba5d28\t90d254a5\tPort profile hot reload and recommendation card workflows",
+      "5c7a3db4ba96ad7c03c04ce6d5b6d2695e1edeb6\t5c7a3db4\tDrive authenticated Host controls and reconcile configuration edits",
+      "65b1d0e1e2b3f4ba6af344dff197798e8c6b1415\t65b1d0e1\tOwn native SDK stdio transport and runtime shutdown",
+      "4a31a95c341135fe34a745ad9c12f97c81fc9d40\t4a31a95c\tResolve native Python SDK runtime carriers and resources"
+    ],
+    "snapshot_lane_head_constant": "032efd9c1520d7f36d165b9372c0b28060f4e9ae",
+    "snapshot_lane_head_exists": true
+  },
+  "retained_scope_files": [
+    {
+      "added": 145,
+      "deleted": 3,
+      "file": "rust/crates/boot/cmdline/src/units/u100a/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 239,
+      "public_symbols": [
+        {
+          "line": 11,
+          "symbol": "CmdlineArgs"
+        },
+        {
+          "line": 12,
+          "symbol": "AppExit"
+        },
+        {
+          "line": 15,
+          "symbol": "Startup"
+        },
+        {
+          "line": 23,
+          "symbol": "AppReady"
+        },
+        {
+          "line": 33,
+          "symbol": "settle"
+        },
+        {
+          "line": 47,
+          "symbol": "ready"
+        },
+        {
+          "line": 56,
+          "symbol": "Launcher"
+        },
+        {
+          "line": 80,
+          "symbol": "exit_on_stdin_end"
+        },
+        {
+          "line": 111,
+          "symbol": "Parse"
+        },
+        {
+          "line": 121,
+          "symbol": "parse"
+        }
+      ],
+      "source_package": "packages/boot/cmdline",
+      "status": "M",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/cmdline/src/units/u100a"
+    },
+    {
+      "added": 430,
+      "deleted": 3,
+      "file": "rust/crates/boot/config-editor/src/units/u099a/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 155,
+      "public_symbols": [
+        {
+          "line": 20,
+          "symbol": "Config"
+        },
+        {
+          "line": 23,
+          "symbol": "ProfileLayers"
+        },
+        {
+          "line": 30,
+          "symbol": "Entry"
+        },
+        {
+          "line": 36,
+          "symbol": "Configuration"
+        },
+        {
+          "line": 43,
+          "symbol": "EditError"
+        },
+        {
+          "line": 56,
+          "symbol": "LiveProfile"
+        },
+        {
+          "line": 64,
+          "symbol": "Editor"
+        },
+        {
+          "line": 71,
+          "symbol": "new"
+        },
+        {
+          "line": 79,
+          "symbol": "document_path"
+        },
+        {
+          "line": 83,
+          "symbol": "configuration"
+        },
+        {
+          "line": 109,
+          "symbol": "edit"
+        }
+      ],
+      "source_package": "packages/boot/config-editor",
+      "status": "M",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/config-editor/src/units/u099a"
+    },
+    {
+      "added": 7,
+      "deleted": 0,
+      "file": "rust/crates/boot/hmr/src/units/u100a/README.md",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1747,
+      "public_symbols": [],
+      "source_package": "packages/boot/hmr",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/hmr/src/units/u100a"
+    },
+    {
+      "added": 415,
+      "deleted": 3,
+      "file": "rust/crates/boot/hmr/src/units/u100a/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1747,
+      "public_symbols": [
+        {
+          "line": 26,
+          "symbol": "HMR_SERVICE"
+        },
+        {
+          "line": 33,
+          "symbol": "TransactionError"
+        },
+        {
+          "line": 43,
+          "symbol": "RestartReason"
+        },
+        {
+          "line": 49,
+          "symbol": "Reconciliation"
+        },
+        {
+          "line": 58,
+          "symbol": "Runtime"
+        },
+        {
+          "line": 76,
+          "symbol": "Hmr"
+        },
+        {
+          "line": 88,
+          "symbol": "new"
+        },
+        {
+          "line": 97,
+          "symbol": "run_exclusive"
+        },
+        {
+          "line": 109,
+          "symbol": "watch"
+        },
+        {
+          "line": 127,
+          "symbol": "reconcile_profile"
+        },
+        {
+          "line": 131,
+          "symbol": "reconcile_in_transaction"
+        },
+        {
+          "line": 246,
+          "symbol": "close"
+        },
+        {
+          "line": 255,
+          "symbol": "WatchConfig"
+        },
+        {
+          "line": 265,
+          "symbol": "ProfileFiles"
+        },
+        {
+          "line": 272,
+          "symbol": "Watcher"
+        },
+        {
+          "line": 279,
+          "symbol": "close"
+        },
+        {
+          "line": 295,
+          "symbol": "HmrPlugin"
+        }
+      ],
+      "source_package": "packages/boot/hmr",
+      "status": "M",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/hmr/src/units/u100a"
+    },
+    {
+      "added": 217,
+      "deleted": 0,
+      "file": "rust/crates/boot/hmr/src/units/u100a/modules.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1747,
+      "public_symbols": [
+        {
+          "line": 9,
+          "symbol": "LoadedModule"
+        },
+        {
+          "line": 20,
+          "symbol": "ModuleGraph"
+        },
+        {
+          "line": 26,
+          "symbol": "PendingReason"
+        },
+        {
+          "line": 32,
+          "symbol": "PendingModule"
+        },
+        {
+          "line": 38,
+          "symbol": "Replacement"
+        },
+        {
+          "line": 47,
+          "symbol": "plan"
+        },
+        {
+          "line": 108,
+          "symbol": "Stamp"
+        },
+        {
+          "line": 116,
+          "symbol": "read"
+        },
+        {
+          "line": 129,
+          "symbol": "Identities"
+        },
+        {
+          "line": 143,
+          "symbol": "Comparison"
+        },
+        {
+          "line": 158,
+          "symbol": "observe"
+        },
+        {
+          "line": 165,
+          "symbol": "compare"
+        },
+        {
+          "line": 188,
+          "symbol": "record"
+        },
+        {
+          "line": 212,
+          "symbol": "refresh"
+        }
+      ],
+      "source_package": "packages/boot/hmr",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/hmr/src/units/u100a"
+    },
+    {
+      "added": 283,
+      "deleted": 0,
+      "file": "rust/crates/boot/hmr/src/units/u100a/watch.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 1747,
+      "public_symbols": [
+        {
+          "line": 22,
+          "symbol": "Inputs"
+        },
+        {
+          "line": 30,
+          "symbol": "new"
+        },
+        {
+          "line": 200,
+          "symbol": "run"
+        }
+      ],
+      "source_package": "packages/boot/hmr",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/boot/hmr/src/units/u100a"
+    },
+    {
+      "added": 9,
+      "deleted": 0,
+      "file": "rust/crates/extensions/creation-recommendations/src/units/u100b/README.md",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 558,
+      "public_symbols": [],
+      "source_package": "packages/extensions/creation-recommendations",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/extensions/creation-recommendations/src/units/u100b"
+    },
+    {
+      "added": 284,
+      "deleted": 0,
+      "file": "rust/crates/extensions/creation-recommendations/src/units/u100b/bundle.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 558,
+      "public_symbols": [
+        {
+          "line": 16,
+          "symbol": "RESERVED_PREFIX"
+        },
+        {
+          "line": 20,
+          "symbol": "NativeEntries"
+        },
+        {
+          "line": 25,
+          "symbol": "ValidatedBundle"
+        },
+        {
+          "line": 31,
+          "symbol": "directory"
+        },
+        {
+          "line": 34,
+          "symbol": "name"
+        },
+        {
+          "line": 39,
+          "symbol": "reserved_id"
+        },
+        {
+          "line": 119,
+          "symbol": "validate"
+        },
+        {
+          "line": 161,
+          "symbol": "private_directory"
+        },
+        {
+          "line": 171,
+          "symbol": "copy"
+        }
+      ],
+      "source_package": "packages/extensions/creation-recommendations",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/extensions/creation-recommendations/src/units/u100b"
+    },
+    {
+      "added": 842,
+      "deleted": 3,
+      "file": "rust/crates/extensions/creation-recommendations/src/units/u100b/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 558,
+      "public_symbols": [
+        {
+          "line": 29,
+          "symbol": "ACTION"
+        },
+        {
+          "line": 30,
+          "symbol": "SERVICE"
+        },
+        {
+          "line": 31,
+          "symbol": "OPEN_PHASES"
+        },
+        {
+          "line": 32,
+          "symbol": "STATUS_FIELDS"
+        },
+        {
+          "line": 33,
+          "symbol": "STATUS_GUIDANCE"
+        },
+        {
+          "line": 34,
+          "symbol": "SKILL_DESCRIPTION"
+        },
+        {
+          "line": 41,
+          "symbol": "Slot"
+        },
+        {
+          "line": 49,
+          "symbol": "Location"
+        },
+        {
+          "line": 88,
+          "symbol": "dismissal"
+        },
+        {
+          "line": 102,
+          "symbol": "Verb"
+        },
+        {
+          "line": 173,
+          "symbol": "PageCards"
+        },
+        {
+          "line": 182,
+          "symbol": "PageManager"
+        },
+        {
+          "line": 189,
+          "symbol": "Stop"
+        },
+        {
+          "line": 194,
+          "symbol": "CreateRequest"
+        },
+        {
+          "line": 208,
+          "symbol": "Creator"
+        },
+        {
+          "line": 218,
+          "symbol": "Registrations"
+        },
+        {
+          "line": 234,
+          "symbol": "Directories"
+        },
+        {
+          "line": 239,
+          "symbol": "PersonalizedPages"
+        },
+        {
+          "line": 261,
+          "symbol": "new"
+        },
+        {
+          "line": 280,
+          "symbol": "load_skill"
+        },
+        {
+          "line": 295,
+          "symbol": "recover"
+        },
+        {
+          "line": 332,
+          "symbol": "root_opened"
+        },
+        {
+          "line": 349,
+          "symbol": "root_disposed"
+        },
+        {
+          "line": 364,
+          "symbol": "permits_tool"
+        },
+        {
+          "line": 386,
+          "symbol": "act"
+        },
+        {
+          "line": 744,
+          "symbol": "close"
+        },
+        {
+          "line": 818,
+          "symbol": "CreationPlugin"
+        }
+      ],
+      "source_package": "packages/extensions/creation-recommendations",
+      "status": "M",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/extensions/creation-recommendations/src/units/u100b"
+    },
+    {
+      "added": 5,
+      "deleted": 0,
+      "file": "rust/crates/extensions/plugin-recommendations/src/units/u102a/README.md",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 241,
+      "public_symbols": [],
+      "source_package": "packages/extensions/plugin-recommendations",
+      "status": "A",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/extensions/plugin-recommendations/src/units/u102a"
+    },
+    {
+      "added": 528,
+      "deleted": 3,
+      "file": "rust/crates/extensions/plugin-recommendations/src/units/u102a/mod.rs",
+      "in_snapshot_overlap_list": false,
+      "oracle_loc": 241,
+      "public_symbols": [
+        {
+          "line": 17,
+          "symbol": "ACTION"
+        },
+        {
+          "line": 18,
+          "symbol": "SERVICE"
+        },
+        {
+          "line": 19,
+          "symbol": "OPEN_PHASES"
+        },
+        {
+          "line": 20,
+          "symbol": "STATUS_GUIDANCE"
+        },
+        {
+          "line": 21,
+          "symbol": "SKILL_DESCRIPTION"
+        },
+        {
+          "line": 29,
+          "symbol": "LocalizedText"
+        },
+        {
+          "line": 39,
+          "symbol": "english"
+        },
+        {
+          "line": 47,
+          "symbol": "Bundle"
+        },
+        {
+          "line": 62,
+          "symbol": "eligible"
+        },
+        {
+          "line": 66,
+          "symbol": "text"
+        },
+        {
+          "line": 77,
+          "symbol": "english_catalog_entry"
+        },
+        {
+          "line": 88,
+          "symbol": "Application"
+        },
+        {
+          "line": 96,
+          "symbol": "ChangeResult"
+        },
+        {
+          "line": 102,
+          "symbol": "Catalog"
+        },
+        {
+          "line": 107,
+          "symbol": "PluginManager"
+        },
+        {
+          "line": 114,
+          "symbol": "LiveRoot"
+        },
+        {
+          "line": 121,
+          "symbol": "CardId"
+        },
+        {
+          "line": 125,
+          "symbol": "Decision"
+        },
+        {
+          "line": 135,
+          "symbol": "ActionResult"
+        },
+        {
+          "line": 144,
+          "symbol": "Description"
+        },
+        {
+          "line": 155,
+          "symbol": "Proposal"
+        },
+        {
+          "line": 164,
+          "symbol": "Cards"
+        },
+        {
+          "line": 171,
+          "symbol": "Registrations"
+        },
+        {
+          "line": 178,
+          "symbol": "Recommendations"
+        },
+        {
+          "line": 186,
+          "symbol": "new"
+        },
+        {
+          "line": 195,
+          "symbol": "load_skill"
+        },
+        {
+          "line": 208,
+          "symbol": "describe"
+        },
+        {
+          "line": 228,
+          "symbol": "reconcile"
+        },
+        {
+          "line": 251,
+          "symbol": "enable"
+        },
+        {
+          "line": 388,
+          "symbol": "close"
+        },
+        {
+          "line": 394,
+          "symbol": "RecommendationPlugin"
+        }
+      ],
+      "source_package": "packages/extensions/plugin-recommendations",
+      "status": "M",
+      "support_owner": "plugin-apps-shell (retained residual)",
+      "target_scope": "rust/crates/extensions/plugin-recommendations/src/units/u102a"
+    }
+  ],
+  "scope_summary": [
+    {
+      "lane_added_lines": 538,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/apps/cli/src/units/u019a/launch.rs",
+        "rust/apps/cli/src/units/u019a/mod.rs"
+      ],
+      "lane_touched_file_count": 2,
+      "oracle_file_count": 10,
+      "oracle_files": [
+        "apps/cli/src/args.ts",
+        "apps/cli/src/bin.ts",
+        "apps/cli/src/dump-config-schema.ts",
+        "apps/cli/src/dump-config.ts",
+        "apps/cli/src/installed-bin.ts",
+        "apps/cli/src/plugin.ts",
+        "apps/cli/src/process-shutdown.ts",
+        "apps/cli/src/profile-boot.ts",
+        "apps/cli/src/startup-diagnostics.ts",
+        "apps/cli/tsdown.config.ts"
+      ],
+      "oracle_loc": 1078,
+      "source_package": "apps/cli",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/cli/src/units/u019a"
+    },
+    {
+      "lane_added_lines": 488,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/apps/desktop-host/src/units/u019a/README.md",
+        "rust/apps/desktop-host/src/units/u019a/control_loop.rs",
+        "rust/apps/desktop-host/src/units/u019a/mod.rs"
+      ],
+      "lane_touched_file_count": 3,
+      "oracle_file_count": 11,
+      "oracle_files": [
+        "apps/desktop-host/src/authentication.ts",
+        "apps/desktop-host/src/cli.ts",
+        "apps/desktop-host/src/fatal-diagnostic.ts",
+        "apps/desktop-host/src/file-drag.ts",
+        "apps/desktop-host/src/index.ts",
+        "apps/desktop-host/src/operation-diagnostics.ts",
+        "apps/desktop-host/src/platform-session.ts",
+        "apps/desktop-host/src/quit-inspection.ts",
+        "apps/desktop-host/src/update-tasks.ts",
+        "apps/desktop-host/src/windows-cli-signals.ts",
+        "apps/desktop-host/tsdown.config.ts"
+      ],
+      "oracle_loc": 623,
+      "source_package": "apps/desktop-host",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/desktop-host/src/units/u019a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 24,
+      "oracle_files": [
+        "apps/desktop-publisher/src/cos-operation.ts",
+        "apps/desktop-publisher/src/desktop-auto-update-environment.mjs",
+        "apps/desktop-publisher/src/desktop-cos.ts",
+        "apps/desktop-publisher/src/desktop-publication-failure.ts",
+        "apps/desktop-publisher/src/desktop-publish-config.ts",
+        "apps/desktop-publisher/src/desktop-publish-cos.ts",
+        "apps/desktop-publisher/src/desktop-publish-qualification.mjs",
+        "apps/desktop-publisher/src/desktop-publish-record.ts",
+        "apps/desktop-publisher/src/desktop-publish-route.ts",
+        "apps/desktop-publisher/src/desktop-publish-targets.ts",
+        "apps/desktop-publisher/src/desktop-publish.ts",
+        "apps/desktop-publisher/src/desktop-purge-recovery.ts",
+        "apps/desktop-publisher/src/desktop-purge-types.ts",
+        "apps/desktop-publisher/src/desktop-release-store.ts",
+        "apps/desktop-publisher/src/desktop-releases-root.ts",
+        "apps/desktop-publisher/src/desktop-rollout.ts",
+        "apps/desktop-publisher/src/desktop-upload-types.ts",
+        "apps/desktop-publisher/src/desktop-website-installer.ts",
+        "apps/desktop-publisher/src/preflight-desktop-publish-local.mjs",
+        "apps/desktop-publisher/src/preflight-desktop-publish.mjs",
+        "apps/desktop-publisher/src/publish-desktop-rollout-ci.ts",
+        "apps/desktop-publisher/src/publish-website-ci.ts",
+        "apps/desktop-publisher/src/resolve-desktop-publish-ci.ts",
+        "apps/desktop-publisher/src/resolve-retained-desktop-publish-ci.ts"
+      ],
+      "oracle_loc": 1997,
+      "source_package": "apps/desktop-publisher",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/desktop-publisher/src/units/u017a"
+    },
+    {
+      "lane_added_lines": 746,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/apps/desktop/src/units/u012a/mod.rs",
+        "rust/apps/desktop/src/units/u012a/updates.rs",
+        "rust/apps/desktop/src/units/u012a/window.rs"
+      ],
+      "lane_touched_file_count": 3,
+      "oracle_file_count": 204,
+      "oracle_files": [
+        "apps/desktop/electron-builder.config.mjs",
+        "apps/desktop/renderer/assets/window-material.css",
+        "apps/desktop/renderer/mandatory-update-frame.js",
+        "apps/desktop/renderer/mandatory-update.css",
+        "apps/desktop/renderer/mandatory-update.js",
+        "apps/desktop/renderer/shell-theme.js",
+        "apps/desktop/renderer/update-dialog.css",
+        "apps/desktop/renderer/update-dialog.js",
+        "apps/desktop/renderer/welcome.css",
+        "apps/desktop/scripts/archive-desktop-ci.ts",
+        "apps/desktop/scripts/build-installed-update-worker.mjs",
+        "apps/desktop/scripts/desktop-build-commit.mjs",
+        "apps/desktop/scripts/desktop-build-paths.mjs",
+        "apps/desktop/scripts/desktop-build-version-discovery.ts",
+        "apps/desktop/scripts/desktop-build-version.mjs",
+        "apps/desktop/scripts/desktop-bundle-imports.mjs",
+        "apps/desktop/scripts/desktop-ci-version.mjs",
+        "apps/desktop/scripts/desktop-edgeone.ts",
+        "apps/desktop/scripts/desktop-file-settings.mjs",
+        "apps/desktop/scripts/desktop-package-environment.mjs",
+        "apps/desktop/scripts/desktop-policy-environment.mjs",
+        "apps/desktop/scripts/desktop-publication-summary.ts",
+        "apps/desktop/scripts/desktop-publish-tag.ts",
+        "apps/desktop/scripts/desktop-release-environment.mjs",
+        "apps/desktop/scripts/desktop-release-tag.ts",
+        "apps/desktop/scripts/desktop-rollback.ts",
+        "apps/desktop/scripts/desktop-toolchain-preflight.ts",
+        "apps/desktop/scripts/desktop-upload-plan.ts",
+        "apps/desktop/scripts/desktop-upload-run.ts",
+        "apps/desktop/scripts/dev.ts",
+        "apps/desktop/scripts/development-app.ts",
+        "apps/desktop/scripts/development-project.ts",
+        "apps/desktop/scripts/development-state.ts",
+        "apps/desktop/scripts/electron-builder-config.mjs",
+        "apps/desktop/scripts/flock-entry.ts",
+        "apps/desktop/scripts/installed-update-builder.ts",
+        "apps/desktop/scripts/installed-update-cos.ts",
+        "apps/desktop/scripts/installed-update-distribution.ts",
+        "apps/desktop/scripts/installed-update-identity.mjs",
+        "apps/desktop/scripts/installed-update-package-content.ts",
+        "apps/desktop/scripts/installed-update-packaging.ts",
+        "apps/desktop/scripts/installed-update-publication.ts",
+        "apps/desktop/scripts/installed-update-qualification.ts",
+        "apps/desktop/scripts/installed-update-signature.mjs",
+        "apps/desktop/scripts/installer-locales.mjs",
+        "apps/desktop/scripts/logged-notarytool.mjs",
+        "apps/desktop/scripts/macos-app-update-config.mjs",
+        "apps/desktop/scripts/macos-cache-policy.ts",
+        "apps/desktop/scripts/macos-notarization-proxy.ts",
+        "apps/desktop/scripts/macos-package-settings.mjs",
+        "apps/desktop/scripts/macos-runtime.ts",
+        "apps/desktop/scripts/macos-signature-cache-directory.mjs",
+        "apps/desktop/scripts/macos-signature-cache.ts",
+        "apps/desktop/scripts/macos-signing-keychain.mjs",
+        "apps/desktop/scripts/manage-windows-signature-cache.mjs",
+        "apps/desktop/scripts/notarize-macos-disk-images.mjs",
+        "apps/desktop/scripts/notarize-macos.mjs",
+        "apps/desktop/scripts/pack-local-packages.ts",
+        "apps/desktop/scripts/package-installed-update.ts",
+        "apps/desktop/scripts/package-macos.ts",
+        "apps/desktop/scripts/package-target.ts",
+        "apps/desktop/scripts/packaging-run.mjs",
+        "apps/desktop/scripts/packaging-step.mjs",
+        "apps/desktop/scripts/prepare-cli.ts",
+        "apps/desktop/scripts/prepare-command-link.ts",
+        "apps/desktop/scripts/prepare-dsh.ts",
+        "apps/desktop/scripts/prepare-installed-update-application.ts",
+        "apps/desktop/scripts/prepare-installed-update-bootstrap.ts",
+        "apps/desktop/scripts/prepare-installed-update-network.ts",
+        "apps/desktop/scripts/prepare-installed-update-runtime.ts",
+        "apps/desktop/scripts/prepare-installed-update.ts",
+        "apps/desktop/scripts/prepare-macos-ci.mjs",
+        "apps/desktop/scripts/prepare-package-set.ts",
+        "apps/desktop/scripts/prepare-primary-runtime.ts",
+        "apps/desktop/scripts/prepare-runtime-manifests.ts",
+        "apps/desktop/scripts/prepare-runtime-patches.ts",
+        "apps/desktop/scripts/prepare-runtime.ts",
+        "apps/desktop/scripts/prepare-windows-ci.mjs",
+        "apps/desktop/scripts/publish-desktop-ci.ts",
+        "apps/desktop/scripts/publish-installed-update.ts",
+        "apps/desktop/scripts/read-desktop-app-key.mjs",
+        "apps/desktop/scripts/render-tray-icon.ts",
+        "apps/desktop/scripts/retain-desktop-ci.ts",
+        "apps/desktop/scripts/rollback-desktop-channel.ts",
+        "apps/desktop/scripts/runtime-file-policy.ts",
+        "apps/desktop/scripts/runtime-patch-policy.ts",
+        "apps/desktop/scripts/setup-macos-packaging.mjs",
+        "apps/desktop/scripts/sign-primary-runtime.ts",
+        "apps/desktop/scripts/smoke-packaged-runtime.ts",
+        "apps/desktop/scripts/smoke-prepared-runtime.ts",
+        "apps/desktop/scripts/smoke-runtime.ts",
+        "apps/desktop/scripts/test-host-updates.ts",
+        "apps/desktop/scripts/test-local-updater.mjs",
+        "apps/desktop/scripts/test-signed-updates.mjs",
+        "apps/desktop/scripts/test-update-channels.mjs",
+        "apps/desktop/scripts/test-windows-installer.mjs",
+        "apps/desktop/scripts/test-windows-update-signature.mjs",
+        "apps/desktop/scripts/test-workspace-updates.ts",
+        "apps/desktop/scripts/upload-target.ts",
+        "apps/desktop/scripts/verify-installed-update-package.ts",
+        "apps/desktop/scripts/verify-macos-signature.mjs",
+        "apps/desktop/scripts/verify-retained-desktop.ts",
+        "apps/desktop/scripts/verify-runtime-archive.ts",
+        "apps/desktop/scripts/windows-asar-unpack.mjs",
+        "apps/desktop/scripts/windows-directory-installer.mjs",
+        "apps/desktop/scripts/windows-package-settings.mjs",
+        "apps/desktop/scripts/windows-packaging-summary.mjs",
+        "apps/desktop/scripts/windows-runtime-signature.mjs",
+        "apps/desktop/scripts/windows-sign.mjs",
+        "apps/desktop/scripts/windows-signature-batch.mjs",
+        "apps/desktop/scripts/windows-signature-cache-directory.mjs",
+        "apps/desktop/scripts/windows-signature-cache.mjs",
+        "apps/desktop/scripts/windows-signing-preflight.ts",
+        "apps/desktop/scripts/windows-signing-stage.mjs",
+        "apps/desktop/scripts/windows-signing-state.mjs",
+        "apps/desktop/scripts/windows-timestamp.mjs",
+        "apps/desktop/scripts/windows-token-identity.ts",
+        "apps/desktop/src/account-backend.ts",
+        "apps/desktop/src/backend-controller.ts",
+        "apps/desktop/src/background-notice.ts",
+        "apps/desktop/src/browser-guests.ts",
+        "apps/desktop/src/client-metadata.ts",
+        "apps/desktop/src/client/WelcomePage.tsx",
+        "apps/desktop/src/client/styles.d.ts",
+        "apps/desktop/src/client/welcome.tsx",
+        "apps/desktop/src/command-installation.ts",
+        "apps/desktop/src/command-management.ts",
+        "apps/desktop/src/command-manager-entry.ts",
+        "apps/desktop/src/core-package-set.ts",
+        "apps/desktop/src/crash-report.ts",
+        "apps/desktop/src/device-info.ts",
+        "apps/desktop/src/directory-picker.ts",
+        "apps/desktop/src/duration-env.ts",
+        "apps/desktop/src/fatal-recovery.ts",
+        "apps/desktop/src/file-actions.ts",
+        "apps/desktop/src/file-drag-files.ts",
+        "apps/desktop/src/file-drag.ts",
+        "apps/desktop/src/host-process.ts",
+        "apps/desktop/src/host-protocol.ts",
+        "apps/desktop/src/ipc.ts",
+        "apps/desktop/src/keybindings.ts",
+        "apps/desktop/src/keyboard.ts",
+        "apps/desktop/src/locale-cache.ts",
+        "apps/desktop/src/locale.ts",
+        "apps/desktop/src/login-shell-environment.ts",
+        "apps/desktop/src/main.ts",
+        "apps/desktop/src/mandatory-update-ipc.ts",
+        "apps/desktop/src/mandatory-update-policy.ts",
+        "apps/desktop/src/mandatory-update-window.ts",
+        "apps/desktop/src/microphone-permissions.ts",
+        "apps/desktop/src/node-environment.ts",
+        "apps/desktop/src/operation-history.ts",
+        "apps/desktop/src/operation-journal.ts",
+        "apps/desktop/src/operation-report-job.ts",
+        "apps/desktop/src/operation-report-worker.ts",
+        "apps/desktop/src/operation-report.ts",
+        "apps/desktop/src/owned-directory.ts",
+        "apps/desktop/src/parent-authentication.ts",
+        "apps/desktop/src/paths.ts",
+        "apps/desktop/src/platform-ipc.ts",
+        "apps/desktop/src/platform-view.ts",
+        "apps/desktop/src/policy-test-auth.ts",
+        "apps/desktop/src/preload-app.ts",
+        "apps/desktop/src/preload-browser.ts",
+        "apps/desktop/src/preload-mandatory-overlay.ts",
+        "apps/desktop/src/preload-mandatory.ts",
+        "apps/desktop/src/preload-menu.ts",
+        "apps/desktop/src/preload-platform-account.ts",
+        "apps/desktop/src/preload-platform.ts",
+        "apps/desktop/src/preload-theme.ts",
+        "apps/desktop/src/preload-update-dialog.ts",
+        "apps/desktop/src/preload-welcome.ts",
+        "apps/desktop/src/preload-windows.ts",
+        "apps/desktop/src/project-manager.ts",
+        "apps/desktop/src/quit-confirmation.ts",
+        "apps/desktop/src/release.ts",
+        "apps/desktop/src/runtime-tree.ts",
+        "apps/desktop/src/settings-file.ts",
+        "apps/desktop/src/settings.ts",
+        "apps/desktop/src/single-instance.ts",
+        "apps/desktop/src/startup-error.ts",
+        "apps/desktop/src/tray.ts",
+        "apps/desktop/src/update-attention.ts",
+        "apps/desktop/src/update-channel.ts",
+        "apps/desktop/src/update-cleanup-log.ts",
+        "apps/desktop/src/update-configuration.ts",
+        "apps/desktop/src/update-coordinator.ts",
+        "apps/desktop/src/update-dialog.ts",
+        "apps/desktop/src/update-error.ts",
+        "apps/desktop/src/update-journal.ts",
+        "apps/desktop/src/update-overlay.ts",
+        "apps/desktop/src/update-presentation.ts",
+        "apps/desktop/src/update-schedule.ts",
+        "apps/desktop/src/update-settings.ts",
+        "apps/desktop/src/update-window.ts",
+        "apps/desktop/src/updates/electron-updater/channel.ts",
+        "apps/desktop/src/updates/electron-updater/discard.ts",
+        "apps/desktop/src/updates/electron-updater/http-executor.ts",
+        "apps/desktop/src/web-document.ts",
+        "apps/desktop/src/welcome-api.ts",
+        "apps/desktop/src/welcome-backend.ts",
+        "apps/desktop/src/welcome-window.ts",
+        "apps/desktop/src/windows-layout.ts",
+        "apps/desktop/tsdown.config.ts"
+      ],
+      "oracle_loc": 22969,
+      "source_package": "apps/desktop",
+      "support_owner": "vm2-desktop-shell",
+      "target_scope": "rust/apps/desktop/src/units/u012a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 9,
+      "oracle_files": [
+        "apps/plugin-market-generator/src/bin.ts",
+        "apps/plugin-market-generator/src/cli.ts",
+        "apps/plugin-market-generator/src/fetchers.ts",
+        "apps/plugin-market-generator/src/files.ts",
+        "apps/plugin-market-generator/src/generate.ts",
+        "apps/plugin-market-generator/src/metadata.ts",
+        "apps/plugin-market-generator/src/metrics.ts",
+        "apps/plugin-market-generator/src/packages.ts",
+        "apps/plugin-market-generator/src/sources.ts"
+      ],
+      "oracle_loc": 1453,
+      "source_package": "apps/plugin-market-generator",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/plugin-market-generator/src/units/u019b"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 9,
+      "oracle_files": [
+        "apps/web/katex-fonts.ts",
+        "apps/web/product-isolation.ts",
+        "apps/web/scripts/render-app-icons.ts",
+        "apps/web/src/main.ts",
+        "apps/web/src/node-module-stub.ts",
+        "apps/web/src/preview.ts",
+        "apps/web/src/vite-env.d.ts",
+        "apps/web/stress-tests/reasoning-chunks.stress.ts",
+        "apps/web/vite.config.ts"
+      ],
+      "oracle_loc": 915,
+      "source_package": "apps/web",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/apps/web/src/units/u017b"
+    },
+    {
+      "lane_added_lines": 964,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/boot/app-boot/src/units/u093a/README.md",
+        "rust/crates/boot/app-boot/src/units/u093a/environment.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+        "rust/crates/boot/app-boot/src/units/u093a/profile.rs"
+      ],
+      "lane_touched_file_count": 5,
+      "oracle_file_count": 24,
+      "oracle_files": [
+        "packages/boot/app-boot/src/bundle-platform.ts",
+        "packages/boot/app-boot/src/compatibility-preflight.ts",
+        "packages/boot/app-boot/src/config-schema/collect.ts",
+        "packages/boot/app-boot/src/config-schema/document.ts",
+        "packages/boot/app-boot/src/config-schema/index.ts",
+        "packages/boot/app-boot/src/config-schema/native.ts",
+        "packages/boot/app-boot/src/config-schema/pattern.ts",
+        "packages/boot/app-boot/src/config-schema/projector.ts",
+        "packages/boot/app-boot/src/config-schema/types.ts",
+        "packages/boot/app-boot/src/include-filename.ts",
+        "packages/boot/app-boot/src/index.ts",
+        "packages/boot/app-boot/src/package-meta.ts",
+        "packages/boot/app-boot/src/plugin-compatibility.ts",
+        "packages/boot/app-boot/src/profile-compatibility.ts",
+        "packages/boot/app-boot/src/profile-context.ts",
+        "packages/boot/app-boot/src/profile-plugins.ts",
+        "packages/boot/app-boot/src/profile-resolution/legacy-links.ts",
+        "packages/boot/app-boot/src/profile-resolution/resolver.ts",
+        "packages/boot/app-boot/src/profile-resolution/service.ts",
+        "packages/boot/app-boot/src/profile-resolution/worker-bootstrap.ts",
+        "packages/boot/app-boot/src/profile-sanitize.ts",
+        "packages/boot/app-boot/src/profile.ts",
+        "packages/boot/app-boot/src/startup-diagnostics.ts",
+        "packages/boot/app-boot/tsdown.config.ts"
+      ],
+      "oracle_loc": 5548,
+      "source_package": "packages/boot/app-boot",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/app-boot/src/units/u093a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 19,
+      "oracle_files": [
+        "packages/boot/plugin-manager/src/build-approval.ts",
+        "packages/boot/plugin-manager/src/bundle-detail.ts",
+        "packages/boot/plugin-manager/src/catalog.ts",
+        "packages/boot/plugin-manager/src/diagnostic.ts",
+        "packages/boot/plugin-manager/src/error.ts",
+        "packages/boot/plugin-manager/src/failure.ts",
+        "packages/boot/plugin-manager/src/git-transport.ts",
+        "packages/boot/plugin-manager/src/github-connection.ts",
+        "packages/boot/plugin-manager/src/index.ts",
+        "packages/boot/plugin-manager/src/install-failure.ts",
+        "packages/boot/plugin-manager/src/install-spec.ts",
+        "packages/boot/plugin-manager/src/official-install-target.ts",
+        "packages/boot/plugin-manager/src/operations.ts",
+        "packages/boot/plugin-manager/src/patch.ts",
+        "packages/boot/plugin-manager/src/registry.ts",
+        "packages/boot/plugin-manager/src/run-tree.ts",
+        "packages/boot/plugin-manager/src/tools.ts",
+        "packages/boot/plugin-manager/src/types.ts",
+        "packages/boot/plugin-manager/src/versions.ts"
+      ],
+      "oracle_loc": 3952,
+      "source_package": "packages/boot/plugin-manager",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/plugin-manager/src/units/u094a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 13,
+      "oracle_files": [
+        "packages/boot/plugin-market/src/detail-files.ts",
+        "packages/boot/plugin-market/src/detail.ts",
+        "packages/boot/plugin-market/src/error.ts",
+        "packages/boot/plugin-market/src/index-url.ts",
+        "packages/boot/plugin-market/src/index.ts",
+        "packages/boot/plugin-market/src/parse-thread.ts",
+        "packages/boot/plugin-market/src/parse.ts",
+        "packages/boot/plugin-market/src/repository-cache.ts",
+        "packages/boot/plugin-market/src/search.ts",
+        "packages/boot/plugin-market/src/tools.ts",
+        "packages/boot/plugin-market/src/types.ts",
+        "packages/boot/plugin-market/src/worker.ts",
+        "packages/boot/plugin-market/tsdown.config.ts"
+      ],
+      "oracle_loc": 2088,
+      "source_package": "packages/boot/plugin-market",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/boot/plugin-market/src/units/u099b"
+    },
+    {
+      "lane_added_lines": 10,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/acp-app/src/units/u103a/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "packages/bundle/acp-app/src/index.ts"
+      ],
+      "oracle_loc": 48,
+      "source_package": "packages/bundle/acp-app",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/acp-app/src/units/u103a"
+    },
+    {
+      "lane_added_lines": 10,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/base/src/units/u100a/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "packages/bundle/base/src/index.ts"
+      ],
+      "oracle_loc": 9,
+      "source_package": "packages/bundle/base",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/base/src/units/u100a"
+    },
+    {
+      "lane_added_lines": 10,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/headless/src/units/u103a/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 5,
+      "oracle_files": [
+        "packages/bundle/headless/src/index.ts",
+        "packages/bundle/headless/src/json-stream.ts",
+        "packages/bundle/headless/src/runner-internals.ts",
+        "packages/bundle/headless/src/startup-internals.ts",
+        "packages/bundle/headless/src/startup.ts"
+      ],
+      "oracle_loc": 990,
+      "source_package": "packages/bundle/headless",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/headless/src/units/u103a"
+    },
+    {
+      "lane_added_lines": 10,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/sdk-app/src/units/u100b/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "packages/bundle/sdk-app/src/index.ts"
+      ],
+      "oracle_loc": 62,
+      "source_package": "packages/bundle/sdk-app",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/sdk-app/src/units/u100b"
+    },
+    {
+      "lane_added_lines": 10,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/sdk-minimal/src/units/u100b/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "packages/bundle/sdk-minimal/src/index.ts"
+      ],
+      "oracle_loc": 9,
+      "source_package": "packages/bundle/sdk-minimal",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/sdk-minimal/src/units/u100b"
+    },
+    {
+      "lane_added_lines": 366,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/bundle/web-app/src/units/u099c/mod.rs",
+        "rust/crates/bundle/web-app/src/units/u099c/startup.rs"
+      ],
+      "lane_touched_file_count": 2,
+      "oracle_file_count": 3,
+      "oracle_files": [
+        "packages/bundle/web-app/src/index.ts",
+        "packages/bundle/web-app/src/public-url.ts",
+        "packages/bundle/web-app/src/startup.ts"
+      ],
+      "oracle_loc": 428,
+      "source_package": "packages/bundle/web-app",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/bundle/web-app/src/units/u099c"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 11,
+      "oracle_files": [
+        "packages/extensions/cordis-client-runner/src/client/api-catalog.ts",
+        "packages/extensions/cordis-client-runner/src/client/evaluator.ts",
+        "packages/extensions/cordis-client-runner/src/client/guard.ts",
+        "packages/extensions/cordis-client-runner/src/client/index.ts",
+        "packages/extensions/cordis-client-runner/src/client/inspect-registry.ts",
+        "packages/extensions/cordis-client-runner/src/client/orchestrator.ts",
+        "packages/extensions/cordis-client-runner/src/client/providers.ts",
+        "packages/extensions/cordis-client-runner/src/client/runtime.ts",
+        "packages/extensions/cordis-client-runner/src/client/slot-catalog.ts",
+        "packages/extensions/cordis-client-runner/src/index.ts",
+        "packages/extensions/cordis-client-runner/tsdown.config.ts"
+      ],
+      "oracle_loc": 10075,
+      "source_package": "packages/extensions/cordis-client-runner",
+      "support_owner": "vm2-cordis-runners",
+      "target_scope": "rust/crates/extensions/cordis-client-runner/src/units/u092"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 7,
+      "oracle_files": [
+        "packages/extensions/cordis-host-runner/src/guard.ts",
+        "packages/extensions/cordis-host-runner/src/index.ts",
+        "packages/extensions/cordis-host-runner/src/inspect-registry.ts",
+        "packages/extensions/cordis-host-runner/src/lifecycle.ts",
+        "packages/extensions/cordis-host-runner/src/registry.ts",
+        "packages/extensions/cordis-host-runner/src/sandbox.ts",
+        "packages/extensions/cordis-host-runner/src/types.ts"
+      ],
+      "oracle_loc": 3539,
+      "source_package": "packages/extensions/cordis-host-runner",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/extensions/cordis-host-runner/src/units/u095a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 6,
+      "oracle_files": [
+        "packages/extensions/tool-cordis/src/api-catalog.ts",
+        "packages/extensions/tool-cordis/src/config.ts",
+        "packages/extensions/tool-cordis/src/host.ts",
+        "packages/extensions/tool-cordis/src/index.ts",
+        "packages/extensions/tool-cordis/src/present.ts",
+        "packages/extensions/tool-cordis/src/providers.ts"
+      ],
+      "oracle_loc": 12413,
+      "source_package": "packages/extensions/tool-cordis",
+      "support_owner": "vm2-cordis-runners",
+      "target_scope": "rust/crates/extensions/tool-cordis/src/units/u091"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 20,
+      "oracle_files": [
+        "packages/extensions/ui-cordis/src/client/CordisActionRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisDefineRow.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisDefineRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisPanel.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisPanel.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisPreparingRow.tsx",
+        "packages/extensions/ui-cordis/src/client/CordisRunRow.module.css",
+        "packages/extensions/ui-cordis/src/client/CordisRunRow.tsx",
+        "packages/extensions/ui-cordis/src/client/card-model.ts",
+        "packages/extensions/ui-cordis/src/client/dynamic-port.ts",
+        "packages/extensions/ui-cordis/src/client/events.ts",
+        "packages/extensions/ui-cordis/src/client/index.ts",
+        "packages/extensions/ui-cordis/src/client/inventory.ts",
+        "packages/extensions/ui-cordis/src/client/locales.ts",
+        "packages/extensions/ui-cordis/src/client/run-card-index.ts",
+        "packages/extensions/ui-cordis/src/client/slots.ts",
+        "packages/extensions/ui-cordis/src/client/status.ts",
+        "packages/extensions/ui-cordis/src/css-modules.d.ts",
+        "packages/extensions/ui-cordis/src/index.ts",
+        "packages/extensions/ui-cordis/tsdown.config.ts"
+      ],
+      "oracle_loc": 2842,
+      "source_package": "packages/extensions/ui-cordis",
+      "support_owner": "vm2-boot-plugin-system",
+      "target_scope": "rust/crates/extensions/ui-cordis/src/units/u098a"
+    },
+    {
+      "lane_added_lines": 406,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/preset/agent-preset-registry/src/units/u103b/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 8,
+      "oracle_files": [
+        "packages/preset/agent-preset-registry/src/composition-inventory.ts",
+        "packages/preset/agent-preset-registry/src/definition.ts",
+        "packages/preset/agent-preset-registry/src/display.ts",
+        "packages/preset/agent-preset-registry/src/index.ts",
+        "packages/preset/agent-preset-registry/src/mount.ts",
+        "packages/preset/agent-preset-registry/src/preset.ts",
+        "packages/preset/agent-preset-registry/src/session.ts",
+        "packages/preset/agent-preset-registry/src/types.ts"
+      ],
+      "oracle_loc": 1082,
+      "source_package": "packages/preset/agent-preset-registry",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/agent-preset-registry/src/units/u103b"
+    },
+    {
+      "lane_added_lines": 47,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/preset/agent-preset/src/units/u102a/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 3,
+      "oracle_files": [
+        "packages/preset/agent-preset/skills/dsh-doc/templates/decoration/client.js",
+        "packages/preset/agent-preset/skills/dsh-doc/templates/decoration/index.js",
+        "packages/preset/agent-preset/src/index.ts"
+      ],
+      "oracle_loc": 54,
+      "source_package": "packages/preset/agent-preset",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/agent-preset/src/units/u102a"
+    },
+    {
+      "lane_added_lines": 101,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/preset/persona/src/units/u103b/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "packages/preset/persona/src/index.ts"
+      ],
+      "oracle_loc": 67,
+      "source_package": "packages/preset/persona",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/crates/preset/persona/src/units/u103b"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 10,
+      "oracle_files": [
+        "vendor/cordis/bin.js",
+        "vendor/cordis/src/context.ts",
+        "vendor/cordis/src/events.ts",
+        "vendor/cordis/src/fiber.ts",
+        "vendor/cordis/src/index.ts",
+        "vendor/cordis/src/logger.ts",
+        "vendor/cordis/src/reflect.ts",
+        "vendor/cordis/src/registry.ts",
+        "vendor/cordis/src/service.ts",
+        "vendor/cordis/src/utils.ts"
+      ],
+      "oracle_loc": 2881,
+      "source_package": "vendor/cordis",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/cordis/src/units/u097a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 7,
+      "oracle_files": [
+        "vendor/cosmokit/src/array.ts",
+        "vendor/cosmokit/src/index.ts",
+        "vendor/cosmokit/src/misc.ts",
+        "vendor/cosmokit/src/string.ts",
+        "vendor/cosmokit/src/time.ts",
+        "vendor/cosmokit/src/types.ts",
+        "vendor/cosmokit/src/volatile.ts"
+      ],
+      "oracle_loc": 591,
+      "source_package": "vendor/cosmokit",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/cosmokit/src/units/u101a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "vendor/group/src/index.ts"
+      ],
+      "oracle_loc": 3,
+      "source_package": "vendor/group",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/group/src/units/u100b"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 2,
+      "oracle_files": [
+        "vendor/hmr/src/error.ts",
+        "vendor/hmr/src/index.ts"
+      ],
+      "oracle_loc": 464,
+      "source_package": "vendor/hmr",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/hmr/src/units/u103b"
+    },
+    {
+      "lane_added_lines": 320,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/vendor/include/src/units/u102a/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 3,
+      "oracle_files": [
+        "vendor/include/src/index.ts",
+        "vendor/include/src/journal.ts",
+        "vendor/include/src/patch.ts"
+      ],
+      "oracle_loc": 1199,
+      "source_package": "vendor/include",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/include/src/units/u102a"
+    },
+    {
+      "lane_added_lines": 475,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/crates/vendor/loader/src/units/u101b/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 10,
+      "oracle_files": [
+        "vendor/loader/src/config/diff.ts",
+        "vendor/loader/src/config/entry.ts",
+        "vendor/loader/src/config/group.ts",
+        "vendor/loader/src/config/isolate.ts",
+        "vendor/loader/src/config/tree.ts",
+        "vendor/loader/src/config/utils.ts",
+        "vendor/loader/src/index.ts",
+        "vendor/loader/src/internal.ts",
+        "vendor/loader/src/resolve.ts",
+        "vendor/loader/tsdown.config.ts"
+      ],
+      "oracle_loc": 1580,
+      "source_package": "vendor/loader",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/loader/src/units/u101b"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 4,
+      "oracle_files": [
+        "vendor/logger-console/src/browser.ts",
+        "vendor/logger-console/src/index.ts",
+        "vendor/logger-console/src/shared.ts",
+        "vendor/logger-console/tsdown.config.ts"
+      ],
+      "oracle_loc": 169,
+      "source_package": "vendor/logger-console",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/logger-console/src/units/u102a"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 2,
+      "oracle_files": [
+        "vendor/schemastery/src/index.ts",
+        "vendor/schemastery/tsdown.config.ts"
+      ],
+      "oracle_loc": 979,
+      "source_package": "vendor/schemastery",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/schemastery/src/units/u102b"
+    },
+    {
+      "lane_added_lines": 0,
+      "lane_deleted_lines": 0,
+      "lane_files": [],
+      "lane_touched_file_count": 0,
+      "oracle_file_count": 1,
+      "oracle_files": [
+        "vendor/timer/src/index.ts"
+      ],
+      "oracle_loc": 153,
+      "source_package": "vendor/timer",
+      "support_owner": "support-plugin-vendor",
+      "target_scope": "rust/crates/vendor/timer/src/units/u101b"
+    },
+    {
+      "lane_added_lines": 381,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/python/sdk-runtime/src/units/u018c/mod.rs"
+      ],
+      "lane_touched_file_count": 1,
+      "oracle_file_count": 4,
+      "oracle_files": [
+        "python/sdk-runtime/hatch_build.py",
+        "python/sdk-runtime/runtime-bootstrap.mjs",
+        "python/sdk-runtime/src/deepseek_harness_runtime/__init__.py",
+        "python/sdk-runtime/src/deepseek_harness_runtime/_resources.py"
+      ],
+      "oracle_loc": 558,
+      "source_package": "python/sdk-runtime",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk-runtime/src/units/u018c"
+    },
+    {
+      "lane_added_lines": 642,
+      "lane_deleted_lines": 3,
+      "lane_files": [
+        "rust/python/sdk/src/units/u018b/mod.rs",
+        "rust/python/sdk/src/units/u018b/process.rs",
+        "rust/python/sdk/src/units/u018b/transport.rs"
+      ],
+      "lane_touched_file_count": 3,
+      "oracle_file_count": 12,
+      "oracle_files": [
+        "python/sdk/examples/compact.py",
+        "python/sdk/examples/goal.py",
+        "python/sdk/examples/manage_plugins.py",
+        "python/sdk/examples/minimal.py",
+        "python/sdk/examples/permission.py",
+        "python/sdk/examples/plan.py",
+        "python/sdk/src/deepseek_harness/__init__.py",
+        "python/sdk/src/deepseek_harness/api.py",
+        "python/sdk/src/deepseek_harness/client.py",
+        "python/sdk/src/deepseek_harness/errors.py",
+        "python/sdk/src/deepseek_harness/models.py",
+        "python/sdk/src/deepseek_harness/office.py"
+      ],
+      "oracle_loc": 1925,
+      "source_package": "python/sdk",
+      "support_owner": "support-app-profiles",
+      "target_scope": "rust/python/sdk/src/units/u018b"
+    }
+  ],
+  "totals": {
+    "lane_other_rust_file_count": 17,
+    "lane_reassigned_scope_file_count": 29,
+    "lane_retained_scope_file_count": 11,
+    "lane_rust_changed_file_count": 57,
+    "reassigned_scope_count": 33,
+    "reassigned_scopes_touched_by_lane": 17,
+    "reassigned_scopes_untouched_by_lane": 16
+  }
+}

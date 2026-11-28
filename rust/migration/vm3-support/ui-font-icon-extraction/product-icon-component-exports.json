@@ -1,0 +1,1897 @@
+{
+  "exports": [
+    {
+      "component": "IconLayersOutlineRegular",
+      "glyph": "layers-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 28
+      }
+    },
+    {
+      "component": "IconLayersOutlineMedium",
+      "glyph": "layers-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 31
+      }
+    },
+    {
+      "component": "IconNewChatOutlineRegular",
+      "glyph": "new-chat-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 34
+      }
+    },
+    {
+      "component": "IconNewChatOutlineMedium",
+      "glyph": "new-chat-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 37
+      }
+    },
+    {
+      "component": "IconSearchOutlineRegular",
+      "glyph": "search-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 40
+      }
+    },
+    {
+      "component": "IconSearchOutlineMedium",
+      "glyph": "search-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 43
+      }
+    },
+    {
+      "component": "IconEyeOutlineRegular",
+      "glyph": "eye-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 46
+      }
+    },
+    {
+      "component": "IconEyeOutlineMedium",
+      "glyph": "eye-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 49
+      }
+    },
+    {
+      "component": "IconEyeOffOutlineRegular",
+      "glyph": "eye-off-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 52
+      }
+    },
+    {
+      "component": "IconEyeOffOutlineMedium",
+      "glyph": "eye-off-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 55
+      }
+    },
+    {
+      "component": "IconGlobeOutlineRegular",
+      "glyph": "globe-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 58
+      }
+    },
+    {
+      "component": "IconGlobeOutlineMedium",
+      "glyph": "globe-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 61
+      }
+    },
+    {
+      "component": "IconSettingsOutlineRegular",
+      "glyph": "settings-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 64
+      }
+    },
+    {
+      "component": "IconSettingsOutlineMedium",
+      "glyph": "settings-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 67
+      }
+    },
+    {
+      "component": "IconPanelLeftOutlineRegular",
+      "glyph": "panel-left-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 70
+      }
+    },
+    {
+      "component": "IconPanelLeftOutlineMedium",
+      "glyph": "panel-left-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 73
+      }
+    },
+    {
+      "component": "IconEllipsisOutlineRegular",
+      "glyph": "ellipsis-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 76
+      }
+    },
+    {
+      "component": "IconEllipsisOutlineMedium",
+      "glyph": "ellipsis-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 79
+      }
+    },
+    {
+      "component": "IconPlusOutlineRegular",
+      "glyph": "plus-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 82
+      }
+    },
+    {
+      "component": "IconPlusOutlineMedium",
+      "glyph": "plus-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 85
+      }
+    },
+    {
+      "component": "IconCheckOutlineRegular",
+      "glyph": "check-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 88
+      }
+    },
+    {
+      "component": "IconCheckOutlineMedium",
+      "glyph": "check-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 91
+      }
+    },
+    {
+      "component": "IconMailUnreadOutlineRegular",
+      "glyph": "mail-unread-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 94
+      }
+    },
+    {
+      "component": "IconMailUnreadOutlineMedium",
+      "glyph": "mail-unread-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 97
+      }
+    },
+    {
+      "component": "IconMailReadOutlineRegular",
+      "glyph": "mail-read-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 100
+      }
+    },
+    {
+      "component": "IconMailReadOutlineMedium",
+      "glyph": "mail-read-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 103
+      }
+    },
+    {
+      "component": "IconBranchOutlineRegular",
+      "glyph": "branch-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 106
+      }
+    },
+    {
+      "component": "IconBranchOutlineMedium",
+      "glyph": "branch-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 109
+      }
+    },
+    {
+      "component": "IconChevronDownOutlineRegular",
+      "glyph": "chevron-down-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 112
+      }
+    },
+    {
+      "component": "IconChevronDownOutlineMedium",
+      "glyph": "chevron-down-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 115
+      }
+    },
+    {
+      "component": "IconChevronLeftOutlineRegular",
+      "glyph": "chevron-left-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 118
+      }
+    },
+    {
+      "component": "IconChevronLeftOutlineMedium",
+      "glyph": "chevron-left-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 121
+      }
+    },
+    {
+      "component": "IconChevronRightOutlineRegular",
+      "glyph": "chevron-right-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 124
+      }
+    },
+    {
+      "component": "IconChevronRightOutlineMedium",
+      "glyph": "chevron-right-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 127
+      }
+    },
+    {
+      "component": "IconTriangleRightFillRegular",
+      "glyph": "triangle-right-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 130
+      }
+    },
+    {
+      "component": "IconTriangleRightFillMedium",
+      "glyph": "triangle-right-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 133
+      }
+    },
+    {
+      "component": "IconChevronUpOutlineRegular",
+      "glyph": "chevron-up-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 136
+      }
+    },
+    {
+      "component": "IconChevronUpOutlineMedium",
+      "glyph": "chevron-up-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 139
+      }
+    },
+    {
+      "component": "IconCloseOutlineRegular",
+      "glyph": "close-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 142
+      }
+    },
+    {
+      "component": "IconCloseOutlineMedium",
+      "glyph": "close-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 145
+      }
+    },
+    {
+      "component": "IconCloseFillRegular",
+      "glyph": "close-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 148
+      }
+    },
+    {
+      "component": "IconCloseFillMedium",
+      "glyph": "close-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 151
+      }
+    },
+    {
+      "component": "IconCloseCircleFillRegular",
+      "glyph": "close-circle-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 154
+      }
+    },
+    {
+      "component": "IconCloseCircleFillMedium",
+      "glyph": "close-circle-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 157
+      }
+    },
+    {
+      "component": "IconCopyOutlineRegular",
+      "glyph": "copy-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 160
+      }
+    },
+    {
+      "component": "IconCopyOutlineMedium",
+      "glyph": "copy-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 163
+      }
+    },
+    {
+      "component": "IconRefreshOutlineRegular",
+      "glyph": "refresh-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 166
+      }
+    },
+    {
+      "component": "IconRefreshOutlineMedium",
+      "glyph": "refresh-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 169
+      }
+    },
+    {
+      "component": "IconLikeOutlineRegular",
+      "glyph": "like-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 172
+      }
+    },
+    {
+      "component": "IconLikeOutlineMedium",
+      "glyph": "like-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 175
+      }
+    },
+    {
+      "component": "IconLikeFillRegular",
+      "glyph": "like-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 178
+      }
+    },
+    {
+      "component": "IconLikeFillMedium",
+      "glyph": "like-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 181
+      }
+    },
+    {
+      "component": "IconDislikeOutlineRegular",
+      "glyph": "dislike-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 184
+      }
+    },
+    {
+      "component": "IconDislikeOutlineMedium",
+      "glyph": "dislike-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 187
+      }
+    },
+    {
+      "component": "IconDislikeFillRegular",
+      "glyph": "dislike-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 190
+      }
+    },
+    {
+      "component": "IconDislikeFillMedium",
+      "glyph": "dislike-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 193
+      }
+    },
+    {
+      "component": "IconShareOutlineRegular",
+      "glyph": "share-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 196
+      }
+    },
+    {
+      "component": "IconShareOutlineMedium",
+      "glyph": "share-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 199
+      }
+    },
+    {
+      "component": "IconDeliverDocRegular",
+      "glyph": "deliver-doc",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 202
+      }
+    },
+    {
+      "component": "IconDeliverDocMedium",
+      "glyph": "deliver-doc",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 205
+      }
+    },
+    {
+      "component": "IconEditOutlineRegular",
+      "glyph": "edit-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 208
+      }
+    },
+    {
+      "component": "IconEditOutlineMedium",
+      "glyph": "edit-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 211
+      }
+    },
+    {
+      "component": "IconThinkOutlineRegular",
+      "glyph": "think-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 214
+      }
+    },
+    {
+      "component": "IconThinkOutlineMedium",
+      "glyph": "think-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 217
+      }
+    },
+    {
+      "component": "IconAgentPresetOutlineRegular",
+      "glyph": "agent-preset-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 220
+      }
+    },
+    {
+      "component": "IconAgentPresetOutlineMedium",
+      "glyph": "agent-preset-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 223
+      }
+    },
+    {
+      "component": "IconBrowseOutlineRegular",
+      "glyph": "browse-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 226
+      }
+    },
+    {
+      "component": "IconBrowseOutlineMedium",
+      "glyph": "browse-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 229
+      }
+    },
+    {
+      "component": "IconContextInjectionOutlineRegular",
+      "glyph": "context-injection-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 232
+      }
+    },
+    {
+      "component": "IconContextInjectionOutlineMedium",
+      "glyph": "context-injection-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 235
+      }
+    },
+    {
+      "component": "IconLinkOutlineRegular",
+      "glyph": "link-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 238
+      }
+    },
+    {
+      "component": "IconLinkOutlineMedium",
+      "glyph": "link-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 241
+      }
+    },
+    {
+      "component": "IconRightUpOutlineRegular",
+      "glyph": "right-up-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 244
+      }
+    },
+    {
+      "component": "IconRightUpOutlineMedium",
+      "glyph": "right-up-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 247
+      }
+    },
+    {
+      "component": "IconEnhanceOutlineRegular",
+      "glyph": "enhance-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 250
+      }
+    },
+    {
+      "component": "IconEnhanceOutlineMedium",
+      "glyph": "enhance-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 253
+      }
+    },
+    {
+      "component": "IconTrashOutlineRegular",
+      "glyph": "trash-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 256
+      }
+    },
+    {
+      "component": "IconTrashOutlineMedium",
+      "glyph": "trash-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 259
+      }
+    },
+    {
+      "component": "IconWarningOutlineRegular",
+      "glyph": "warning-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 262
+      }
+    },
+    {
+      "component": "IconWarningOutlineMedium",
+      "glyph": "warning-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 265
+      }
+    },
+    {
+      "component": "IconCheckCircleFillRegular",
+      "glyph": "check-circle-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 268
+      }
+    },
+    {
+      "component": "IconCheckCircleFillMedium",
+      "glyph": "check-circle-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 271
+      }
+    },
+    {
+      "component": "IconWarningTriangleOutlineRegular",
+      "glyph": "warning-triangle-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 274
+      }
+    },
+    {
+      "component": "IconWarningTriangleOutlineMedium",
+      "glyph": "warning-triangle-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 277
+      }
+    },
+    {
+      "component": "IconUserOutlineRegular",
+      "glyph": "user-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 280
+      }
+    },
+    {
+      "component": "IconUserOutlineMedium",
+      "glyph": "user-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 283
+      }
+    },
+    {
+      "component": "IconUsersOutlineRegular",
+      "glyph": "users-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 286
+      }
+    },
+    {
+      "component": "IconUsersOutlineMedium",
+      "glyph": "users-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 289
+      }
+    },
+    {
+      "component": "IconPaperPlaneOutlineRegular",
+      "glyph": "paper-plane-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 292
+      }
+    },
+    {
+      "component": "IconPaperPlaneOutlineMedium",
+      "glyph": "paper-plane-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 295
+      }
+    },
+    {
+      "component": "IconStopFillRegular",
+      "glyph": "stop-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 298
+      }
+    },
+    {
+      "component": "IconStopFillMedium",
+      "glyph": "stop-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 301
+      }
+    },
+    {
+      "component": "IconPaperclipOutlineRegular",
+      "glyph": "paperclip-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 304
+      }
+    },
+    {
+      "component": "IconPaperclipOutlineMedium",
+      "glyph": "paperclip-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 307
+      }
+    },
+    {
+      "component": "IconLoadingOutlineRegular",
+      "glyph": "loading-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 310
+      }
+    },
+    {
+      "component": "IconLoadingOutlineMedium",
+      "glyph": "loading-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 313
+      }
+    },
+    {
+      "component": "IconDownloadOutlineRegular",
+      "glyph": "download-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 316
+      }
+    },
+    {
+      "component": "IconDownloadOutlineMedium",
+      "glyph": "download-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 319
+      }
+    },
+    {
+      "component": "IconUploadOutlineRegular",
+      "glyph": "upload-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 322
+      }
+    },
+    {
+      "component": "IconUploadOutlineMedium",
+      "glyph": "upload-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 325
+      }
+    },
+    {
+      "component": "IconPlayOutlineRegular",
+      "glyph": "play-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 328
+      }
+    },
+    {
+      "component": "IconPlayOutlineMedium",
+      "glyph": "play-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 331
+      }
+    },
+    {
+      "component": "IconPauseOutlineRegular",
+      "glyph": "pause-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 334
+      }
+    },
+    {
+      "component": "IconPauseOutlineMedium",
+      "glyph": "pause-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 337
+      }
+    },
+    {
+      "component": "IconFullscreenOutlineRegular",
+      "glyph": "fullscreen-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 340
+      }
+    },
+    {
+      "component": "IconFullscreenOutlineMedium",
+      "glyph": "fullscreen-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 343
+      }
+    },
+    {
+      "component": "IconCodeOutlineRegular",
+      "glyph": "code-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 346
+      }
+    },
+    {
+      "component": "IconCodeOutlineMedium",
+      "glyph": "code-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 349
+      }
+    },
+    {
+      "component": "IconCordisPluginOutlineRegular",
+      "glyph": "cordis-plugin-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 352
+      }
+    },
+    {
+      "component": "IconCordisPluginOutlineMedium",
+      "glyph": "cordis-plugin-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 355
+      }
+    },
+    {
+      "component": "IconApiOutlineRegular",
+      "glyph": "api-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 358
+      }
+    },
+    {
+      "component": "IconApiOutlineMedium",
+      "glyph": "api-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 361
+      }
+    },
+    {
+      "component": "IconPersonalizationOutlineRegular",
+      "glyph": "personalization-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 364
+      }
+    },
+    {
+      "component": "IconPersonalizationOutlineMedium",
+      "glyph": "personalization-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 367
+      }
+    },
+    {
+      "component": "IconProjectAddOutlineRegular",
+      "glyph": "project-add-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 370
+      }
+    },
+    {
+      "component": "IconProjectAddOutlineMedium",
+      "glyph": "project-add-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 373
+      }
+    },
+    {
+      "component": "IconFolderOpenOutlineRegular",
+      "glyph": "folder-open-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 376
+      }
+    },
+    {
+      "component": "IconFolderOpenOutlineMedium",
+      "glyph": "folder-open-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 379
+      }
+    },
+    {
+      "component": "IconFolderOpenRegular",
+      "glyph": "folder-open",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 382
+      }
+    },
+    {
+      "component": "IconFolderOpenMedium",
+      "glyph": "folder-open",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 385
+      }
+    },
+    {
+      "component": "IconFolderCloseRegular",
+      "glyph": "folder-close",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 388
+      }
+    },
+    {
+      "component": "IconFolderCloseMedium",
+      "glyph": "folder-close",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 391
+      }
+    },
+    {
+      "component": "IconTreeCornerRegular",
+      "glyph": "tree-corner",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 394
+      }
+    },
+    {
+      "component": "IconTreeCornerMedium",
+      "glyph": "tree-corner",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 397
+      }
+    },
+    {
+      "component": "IconLightOutlineRegular",
+      "glyph": "light-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 400
+      }
+    },
+    {
+      "component": "IconLightOutlineMedium",
+      "glyph": "light-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 403
+      }
+    },
+    {
+      "component": "IconDarkOutlineRegular",
+      "glyph": "dark-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 406
+      }
+    },
+    {
+      "component": "IconDarkOutlineMedium",
+      "glyph": "dark-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 409
+      }
+    },
+    {
+      "component": "IconFollowsystemOutlineRegular",
+      "glyph": "followsystem-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 412
+      }
+    },
+    {
+      "component": "IconFollowsystemOutlineMedium",
+      "glyph": "followsystem-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 415
+      }
+    },
+    {
+      "component": "IconDataOutlineRegular",
+      "glyph": "data-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 418
+      }
+    },
+    {
+      "component": "IconDataOutlineMedium",
+      "glyph": "data-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 421
+      }
+    },
+    {
+      "component": "IconDatabaseOutlineRegular",
+      "glyph": "database-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 424
+      }
+    },
+    {
+      "component": "IconDatabaseOutlineMedium",
+      "glyph": "database-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 427
+      }
+    },
+    {
+      "component": "IconClockOutlineRegular",
+      "glyph": "clock-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 430
+      }
+    },
+    {
+      "component": "IconClockOutlineMedium",
+      "glyph": "clock-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 433
+      }
+    },
+    {
+      "component": "IconGaugeOutlineRegular",
+      "glyph": "gauge-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 436
+      }
+    },
+    {
+      "component": "IconGaugeOutlineMedium",
+      "glyph": "gauge-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 439
+      }
+    },
+    {
+      "component": "IconSendOutlineRegular",
+      "glyph": "send-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 442
+      }
+    },
+    {
+      "component": "IconSendOutlineMedium",
+      "glyph": "send-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 445
+      }
+    },
+    {
+      "component": "IconQueueOutlineRegular",
+      "glyph": "queue-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 448
+      }
+    },
+    {
+      "component": "IconQueueOutlineMedium",
+      "glyph": "queue-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 451
+      }
+    },
+    {
+      "component": "IconChecklistOutlineRegular",
+      "glyph": "checklist-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 454
+      }
+    },
+    {
+      "component": "IconChecklistOutlineMedium",
+      "glyph": "checklist-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 457
+      }
+    },
+    {
+      "component": "IconListPenOutlineRegular",
+      "glyph": "list-pen-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 460
+      }
+    },
+    {
+      "component": "IconListPenOutlineMedium",
+      "glyph": "list-pen-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 463
+      }
+    },
+    {
+      "component": "IconFilesDiffOutlineRegular",
+      "glyph": "files-diff-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 466
+      }
+    },
+    {
+      "component": "IconFilesDiffOutlineMedium",
+      "glyph": "files-diff-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 469
+      }
+    },
+    {
+      "component": "IconGoalOutlineRegular",
+      "glyph": "goal-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 472
+      }
+    },
+    {
+      "component": "IconGoalOutlineMedium",
+      "glyph": "goal-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 475
+      }
+    },
+    {
+      "component": "IconSparkleRegular",
+      "glyph": "sparkle",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 478
+      }
+    },
+    {
+      "component": "IconSparkleMedium",
+      "glyph": "sparkle",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 481
+      }
+    },
+    {
+      "component": "IconInspectOutlineRegular",
+      "glyph": "inspect-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 484
+      }
+    },
+    {
+      "component": "IconInspectOutlineMedium",
+      "glyph": "inspect-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 487
+      }
+    },
+    {
+      "component": "IconSkillOutlineRegular",
+      "glyph": "skill-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 490
+      }
+    },
+    {
+      "component": "IconSkillOutlineMedium",
+      "glyph": "skill-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 493
+      }
+    },
+    {
+      "component": "IconQuestionOutlineRegular",
+      "glyph": "question-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 496
+      }
+    },
+    {
+      "component": "IconQuestionOutlineMedium",
+      "glyph": "question-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 499
+      }
+    },
+    {
+      "component": "IconInfoOutlineRegular",
+      "glyph": "info-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 502
+      }
+    },
+    {
+      "component": "IconInfoOutlineMedium",
+      "glyph": "info-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 505
+      }
+    },
+    {
+      "component": "IconPluginPinwheelOutlineRegular",
+      "glyph": "plugin-pinwheel-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 508
+      }
+    },
+    {
+      "component": "IconPluginPinwheelOutlineMedium",
+      "glyph": "plugin-pinwheel-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 511
+      }
+    },
+    {
+      "component": "IconAlarmClockOutlineRegular",
+      "glyph": "alarm-clock-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 514
+      }
+    },
+    {
+      "component": "IconAlarmClockOutlineMedium",
+      "glyph": "alarm-clock-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 517
+      }
+    },
+    {
+      "component": "IconArchiveOutlineRegular",
+      "glyph": "archive-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 520
+      }
+    },
+    {
+      "component": "IconArchiveOutlineMedium",
+      "glyph": "archive-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 523
+      }
+    },
+    {
+      "component": "IconWrapLinesOutlineRegular",
+      "glyph": "wrap-lines-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 526
+      }
+    },
+    {
+      "component": "IconWrapLinesOutlineMedium",
+      "glyph": "wrap-lines-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 529
+      }
+    },
+    {
+      "component": "IconNowrapFillRegular",
+      "glyph": "nowrap-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 532
+      }
+    },
+    {
+      "component": "IconNowrapFillMedium",
+      "glyph": "nowrap-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 535
+      }
+    },
+    {
+      "component": "IconWrapFillRegular",
+      "glyph": "wrap-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 538
+      }
+    },
+    {
+      "component": "IconWrapFillMedium",
+      "glyph": "wrap-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 541
+      }
+    },
+    {
+      "component": "IconCompareSplitOutlineRegular",
+      "glyph": "compare-split-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 544
+      }
+    },
+    {
+      "component": "IconCompareSplitOutlineMedium",
+      "glyph": "compare-split-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 547
+      }
+    },
+    {
+      "component": "IconPlanOutlineRegular",
+      "glyph": "plan-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 550
+      }
+    },
+    {
+      "component": "IconPlanOutlineMedium",
+      "glyph": "plan-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 553
+      }
+    },
+    {
+      "component": "IconCompactOutlineRegular",
+      "glyph": "compact-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 556
+      }
+    },
+    {
+      "component": "IconCompactOutlineMedium",
+      "glyph": "compact-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 559
+      }
+    },
+    {
+      "component": "IconShieldOutlineRegular",
+      "glyph": "shield-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 562
+      }
+    },
+    {
+      "component": "IconShieldOutlineMedium",
+      "glyph": "shield-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 565
+      }
+    },
+    {
+      "component": "IconCheckCircleOutlineRegular",
+      "glyph": "check-circle-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 568
+      }
+    },
+    {
+      "component": "IconCheckCircleOutlineMedium",
+      "glyph": "check-circle-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 571
+      }
+    },
+    {
+      "component": "IconUnarchiveOutlineRegular",
+      "glyph": "unarchive-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 574
+      }
+    },
+    {
+      "component": "IconUnarchiveOutlineMedium",
+      "glyph": "unarchive-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 577
+      }
+    },
+    {
+      "component": "IconPinOutlineRegular",
+      "glyph": "pin-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 580
+      }
+    },
+    {
+      "component": "IconPinOutlineMedium",
+      "glyph": "pin-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 583
+      }
+    },
+    {
+      "component": "IconPinFillRegular",
+      "glyph": "pin-fill",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 586
+      }
+    },
+    {
+      "component": "IconPinFillMedium",
+      "glyph": "pin-fill",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 589
+      }
+    },
+    {
+      "component": "IconFlatListOutlineRegular",
+      "glyph": "flat-list-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 592
+      }
+    },
+    {
+      "component": "IconFlatListOutlineMedium",
+      "glyph": "flat-list-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 595
+      }
+    },
+    {
+      "component": "IconWorkspaceTreeOutlineRegular",
+      "glyph": "workspace-tree-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 598
+      }
+    },
+    {
+      "component": "IconWorkspaceTreeOutlineMedium",
+      "glyph": "workspace-tree-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 601
+      }
+    },
+    {
+      "component": "IconChevronsUpDownOutlineRegular",
+      "glyph": "chevrons-up-down-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 604
+      }
+    },
+    {
+      "component": "IconChevronsUpDownOutlineMedium",
+      "glyph": "chevrons-up-down-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 607
+      }
+    },
+    {
+      "component": "IconDragHandleOutlineRegular",
+      "glyph": "drag-handle-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 610
+      }
+    },
+    {
+      "component": "IconDragHandleOutlineMedium",
+      "glyph": "drag-handle-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 613
+      }
+    },
+    {
+      "component": "IconArchiveOffOutlineRegular",
+      "glyph": "archive-off-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 616
+      }
+    },
+    {
+      "component": "IconArchiveOffOutlineMedium",
+      "glyph": "archive-off-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 619
+      }
+    },
+    {
+      "component": "IconArchiveCheckOutlineRegular",
+      "glyph": "archive-check-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 622
+      }
+    },
+    {
+      "component": "IconArchiveCheckOutlineMedium",
+      "glyph": "archive-check-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 625
+      }
+    },
+    {
+      "component": "IconSlidersTwoOutlineRegular",
+      "glyph": "sliders-two-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 628
+      }
+    },
+    {
+      "component": "IconSlidersTwoOutlineMedium",
+      "glyph": "sliders-two-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 631
+      }
+    },
+    {
+      "component": "IconMicrophoneOutlineRegular",
+      "glyph": "microphone-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 634
+      }
+    },
+    {
+      "component": "IconMicrophoneOutlineMedium",
+      "glyph": "microphone-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 637
+      }
+    },
+    {
+      "component": "IconSaveOutlineRegular",
+      "glyph": "save-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 655
+      }
+    },
+    {
+      "component": "IconSaveOutlineMedium",
+      "glyph": "save-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 658
+      }
+    },
+    {
+      "component": "IconRemoteConnectionOutlineRegular",
+      "glyph": "remote-connection-outline",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 661
+      }
+    },
+    {
+      "component": "IconRemoteConnectionOutlineMedium",
+      "glyph": "remote-connection-outline",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 664
+      }
+    },
+    {
+      "component": "IconAppsAddOutlineRegular",
+      "glyph": "apps-add-outline or apps-add-compact-outline depending on compact prop",
+      "weight": "regular",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 649
+      },
+      "special_behavior": "compact=true selects apps-add-compact-outline"
+    },
+    {
+      "component": "IconAppsAddOutlineMedium",
+      "glyph": "apps-add-outline or apps-add-compact-outline depending on compact prop",
+      "weight": "medium",
+      "source": {
+        "path": "packages/client/ui-primitives/src/icons/index.tsx",
+        "line": 652
+      },
+      "special_behavior": "compact=true selects apps-add-compact-outline"
+    }
+  ],
+  "note": "Exact exported React component to glyph/weight mapping from icons/index.tsx"
+}

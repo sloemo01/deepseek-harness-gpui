@@ -1,0 +1,3 @@
+model-error-retry-matrix artifact validation
+rows=21 fixtures=42 critical=10 missing=11 partial_or_divergent=9
+errors=0 warnings=0

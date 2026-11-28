@@ -1,0 +1,16 @@
+{
+  "lane": "ui-animation-motion-contract",
+  "status": "complete",
+  "summary": "Completed the read-only TypeScript/CSS animation and motion oracle extraction. Produced a README, a 24-entry semantic machine-readable contract, exhaustive CSS motion/keyframes/interaction inventories, exact running-whale APNG metadata, and two self-contained regeneration scripts. Validated all JSON and syntax-checked both Python scripts. No production files, manifests, tests, migration ownership files, or implementation directories were edited; no git mutation or broad build was run.",
+  "artifacts": [
+    "README.md",
+    "animation-motion-contract.json",
+    "css-motion-rules.csv",
+    "css-keyframes.json",
+    "css-interaction-state-rules.csv",
+    "running-whale-apng.json",
+    "extract_motion_contract.py",
+    "inspect_running_whale_apng.py"
+  ],
+  "critical_findings": "Oracle/global motion tokens are fast=100ms, standard=200ms, slow=300ms, easing cubic-bezier(0.4,0,0.2,1). Mechanical extraction covered 233 CSS files with zero parser warnings: 266 motion declarations, 59 keyframe blocks (54 distinct names), and 573 hover/active/focus interaction rules. Reduced motion is component-specific, not a single global policy: most motion is removed or no-preference-gated, but the composer sending spinner slows from 800ms to 2400ms, toast preserves a delayed opacity fade, sidebar-right flash becomes a steady step-end glow, and some animated surfaces have no same-file override. The running whale APNG is 28x28, 60 frames, uniform 50ms/frame, nominal 3s cycle, infinite play count, sha256 0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3. Important exact panel/layout timings include chat fold 70ms fade + 50ms delay + 110ms geometry with 80ms slack, AppFrame 300ms track/drawer motion with 600ms settle fallback, session panel 160ms enter/exit, and right-sidebar 300ms slide plus 600ms flash. Native spot check found matching global constants and embedded whale bytes, but the cited navigation rotation does not by itself reproduce the oracle StateDot breathing dash pair or static reduced-motion arc. All cited details and caveats are in README.md and animation-motion-contract.json."
+}

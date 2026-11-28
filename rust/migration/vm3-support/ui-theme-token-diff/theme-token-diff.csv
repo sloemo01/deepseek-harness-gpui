@@ -1,0 +1,949 @@
+palette,token,status,css_rgba,rust_rgba,max_abs_delta,css_line,rust_line,css_text
+LIGHT,--dsw-alias-bg-base,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,177,733,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-bg-document-preview,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,178,734,var(--dsw-static-neutral-bluish-100)
+LIGHT,--dsw-alias-bg-document-selection,match,"rgba(0.231373,0.509804,0.964706,0.400000)","rgba(0.231373,0.509804,0.964706,0.400000)",0.00000045,179,735,"color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)"
+LIGHT,--dsw-alias-bg-layer-1,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,181,736,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-bg-layer-2,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,182,737,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-bg-layer-3,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,183,738,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-bg-mask-1,match,"rgba(0.000000,0.000000,0.000000,0.240000)","rgba(0.000000,0.000000,0.000000,0.240000)",0.00000000,184,739,"rgba(0, 0, 0, 0.24)"
+LIGHT,--dsw-alias-bg-mask-2,match,"rgba(0.000000,0.000000,0.000000,0.120000)","rgba(0.000000,0.000000,0.000000,0.120000)",0.00000000,185,740,"rgba(0, 0, 0, 0.12)"
+LIGHT,--dsw-alias-bg-mask-3,match,"rgba(0.000000,0.000000,0.000000,0.480000)","rgba(0.000000,0.000000,0.000000,0.480000)",0.00000000,186,741,"rgba(0, 0, 0, 0.48)"
+LIGHT,--dsw-alias-bg-mask-drop,match,"rgba(1.000000,1.000000,1.000000,0.700000)","rgba(1.000000,1.000000,1.000000,0.700000)",0.00000000,188,742,"rgba(255, 255, 255, 0.7)"
+LIGHT,--dsw-alias-bg-mask-photo,match,"rgba(0.000000,0.000000,0.000000,0.880000)","rgba(0.000000,0.000000,0.000000,0.880000)",0.00000000,187,743,"rgba(0, 0, 0, 0.88)"
+LIGHT,--dsw-alias-bg-module-platform,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,189,744,var(--dsw-static-neutral-bluish-60)
+LIGHT,--dsw-alias-bg-multi-select,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,190,745,var(--dsw-static-neutral-bluish-60)
+LIGHT,--dsw-alias-bg-overlay,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,191,746,var(--dsw-static-neutral-bluish-150)
+LIGHT,--dsw-alias-bg-skeleton,match,"rgba(0.000000,0.000000,0.000000,0.040000)","rgba(0.000000,0.000000,0.000000,0.040000)",0.00000000,192,747,"rgba(0, 0, 0, 0.04)"
+LIGHT,--dsw-alias-border-inverted,match,"rgba(0.000000,0.000000,0.000000,0.000000)","rgba(0.000000,0.000000,0.000000,0.000000)",0.00000000,194,748,"rgba(0, 0, 0, 0)"
+LIGHT,--dsw-alias-border-inverted2,match,"rgba(0.000000,0.000000,0.000000,0.000000)","rgba(0.000000,0.000000,0.000000,0.000000)",0.00000000,193,749,"rgba(0, 0, 0, 0)"
+LIGHT,--dsw-alias-border-l1,match,"rgba(0.000000,0.000000,0.000000,0.040000)","rgba(0.000000,0.000000,0.000000,0.040000)",0.00000000,195,750,"rgba(0, 0, 0, 0.04)"
+LIGHT,--dsw-alias-border-l2,match,"rgba(0.000000,0.000000,0.000000,0.100000)","rgba(0.000000,0.000000,0.000000,0.100000)",0.00000000,197,751,"rgba(0, 0, 0, 0.1)"
+LIGHT,--dsw-alias-border-l2-darkmode-thin,match,"rgba(0.000000,0.000000,0.000000,0.100000)","rgba(0.000000,0.000000,0.000000,0.100000)",0.00000000,196,752,"rgba(0, 0, 0, 0.1)"
+LIGHT,--dsw-alias-border-l3,match,"rgba(0.000000,0.000000,0.000000,0.120000)","rgba(0.000000,0.000000,0.000000,0.120000)",0.00000000,198,753,"rgba(0, 0, 0, 0.12)"
+LIGHT,--dsw-alias-border-l4,match,"rgba(0.000000,0.000000,0.000000,0.160000)","rgba(0.000000,0.000000,0.000000,0.160000)",0.00000000,199,754,"rgba(0, 0, 0, 0.16)"
+LIGHT,--dsw-alias-border-selected,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,200,755,var(--dsw-static-neutral-bluish-400)
+LIGHT,--dsw-alias-brand-primary,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,203,756,var(--dsw-static-neutral-bluish-1000)
+LIGHT,--dsw-alias-brand-primary-invert,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,201,757,var(--dsw-static-neutral-bluish-1000)
+LIGHT,--dsw-alias-brand-primary-new-colorprimary-new-color,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,202,758,"rgb(65, 118, 230)"
+LIGHT,--dsw-alias-brand-text,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,204,759,var(--dsw-static-neutral-bluish-1000)
+LIGHT,--dsw-alias-button-contrast-fill,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,205,760,var(--dsw-static-neutral-bluish-700)
+LIGHT,--dsw-alias-button-elevated-fill,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,206,761,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-button-floating-fill,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,207,762,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-button-floating-hover,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,208,763,var(--dsw-static-neutral-bluish-75)
+LIGHT,--dsw-alias-button-ghost-active-border,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,209,764,var(--dsw-static-neutral-bluish-500)
+LIGHT,--dsw-alias-button-ghost-active-fill,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,210,765,var(--dsw-static-neutral-bluish-100)
+LIGHT,--dsw-alias-button-ghost-active-hover,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,211,766,var(--dsw-static-neutral-bluish-150)
+LIGHT,--dsw-alias-button-info-fill,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,212,767,var(--dsw-static-deepseek-500)
+LIGHT,--dsw-alias-button-info-hover,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,213,768,var(--dsw-static-deepseek-400)
+LIGHT,--dsw-alias-button-primary-dimmed,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,214,769,var(--dsw-static-neutral-bluish-100)
+LIGHT,--dsw-alias-button-primary-fill,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,215,770,var(--dsw-alias-brand-primary)
+LIGHT,--dsw-alias-button-primary-hover,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,216,771,var(--dsw-static-neutral-bluish-750)
+LIGHT,--dsw-alias-button-tool-bar-fill,match,"rgba(0.329412,0.333333,0.341176,0.500000)","rgba(0.329412,0.333333,0.341176,0.500000)",0.00000047,218,772,"rgba(84, 85, 87, 0.5)"
+LIGHT,--dsw-alias-button-tool-bar-fill-invisible,match,"rgba(0.121569,0.121569,0.121569,0.360000)","rgba(0.121569,0.121569,0.121569,0.360000)",0.00000037,217,773,"rgba(31, 31, 31, 0.36)"
+LIGHT,--dsw-alias-button-tool-bar-hover,match,"rgba(0.329412,0.333333,0.341176,0.600000)","rgba(0.329412,0.333333,0.341176,0.600000)",0.00000047,219,774,"rgba(84, 85, 87, 0.6)"
+LIGHT,--dsw-alias-card-fill,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,220,775,var(--dsw-static-neutral-50)
+LIGHT,--dsw-alias-card-fill-hover,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,221,776,var(--dsw-static-neutral-100)
+LIGHT,--dsw-alias-card-tile-fill,match,"rgba(1.000000,1.000000,1.000000,0.500000)","rgba(1.000000,1.000000,1.000000,0.500000)",0.00000000,222,777,"color-mix(in srgb, var(--dsw-static-neutral-00) 50%, transparent)"
+LIGHT,--dsw-alias-chart-messages,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,223,778,var(--dsw-static-blue-450)
+LIGHT,--dsw-alias-chart-system,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,224,779,var(--dsw-static-neutral-bluish-400)
+LIGHT,--dsw-alias-chart-tools,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,225,780,var(--dsw-static-violet-400)
+LIGHT,--dsw-alias-code-diff-added,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,279,781,var(--dsw-static-green-500-a08)
+LIGHT,--dsw-alias-code-diff-deleted,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,280,782,var(--dsw-static-red-600-a08)
+LIGHT,--dsw-alias-file-diff-added-bg,match,"rgba(0.901961,0.956863,0.905882,1.000000)","rgba(0.901961,0.956863,0.905882,1.000000)",0.00000035,281,783,"rgb(230, 244, 231)"
+LIGHT,--dsw-alias-file-diff-added-gutter,match,"rgba(0.929412,0.968627,0.929412,1.000000)","rgba(0.929412,0.968627,0.929412,1.000000)",0.00000045,282,784,"rgb(237, 247, 237)"
+LIGHT,--dsw-alias-file-diff-added-marker,match,"rgba(0.003922,0.635294,0.254902,1.000000)","rgba(0.003922,0.635294,0.254902,1.000000)",0.00000043,283,785,"rgb(1, 162, 65)"
+LIGHT,--dsw-alias-file-diff-deleted-bg,match,"rgba(0.988235,0.901961,0.886275,1.000000)","rgba(0.988235,0.901961,0.886275,1.000000)",0.00000049,284,786,"rgb(252, 230, 226)"
+LIGHT,--dsw-alias-file-diff-deleted-gutter,match,"rgba(0.992157,0.925490,0.913725,1.000000)","rgba(0.992157,0.925490,0.913725,1.000000)",0.00000049,285,787,"rgb(253, 236, 233)"
+LIGHT,--dsw-alias-file-diff-deleted-marker,match,"rgba(0.729412,0.152941,0.137255,1.000000)","rgba(0.729412,0.152941,0.137255,1.000000)",0.00000024,286,788,"rgb(186, 39, 35)"
+LIGHT,--dsw-alias-hovercard-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,226,789,var(--dsw-static-neutral-bluish-850)
+LIGHT,--dsw-alias-hovercard-label-primary,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,227,790,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-hovercard-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,228,791,var(--dsw-static-neutral-bluish-300)
+LIGHT,--dsw-alias-hovercard-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,229,792,var(--dsw-static-neutral-bluish-400)
+LIGHT,--dsw-alias-hovercard-state-done,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,230,793,var(--dsw-static-violet-400)
+LIGHT,--dsw-alias-hovercard-state-error,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,231,794,var(--dsw-static-red-400)
+LIGHT,--dsw-alias-illustration-background,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,232,795,var(--dsw-static-neutral-bluish-55)
+LIGHT,--dsw-alias-illustration-backing,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,233,796,var(--dsw-static-neutral-bluish-310)
+LIGHT,--dsw-alias-illustration-detail,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,234,797,var(--dsw-static-neutral-bluish-310)
+LIGHT,--dsw-alias-illustration-inset,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,235,798,var(--dsw-alias-illustration-surface)
+LIGHT,--dsw-alias-illustration-shadow,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,236,799,var(--dsw-alias-illustration-surface)
+LIGHT,--dsw-alias-illustration-surface,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,237,800,var(--dsw-static-neutral-bluish-90)
+LIGHT,--dsw-alias-interactive-bg-active,match,"rgba(0.149020,0.192157,0.282353,0.100000)","rgba(0.149020,0.192157,0.282353,0.100000)",0.00000039,238,801,"rgba(38, 49, 72, 0.1)"
+LIGHT,--dsw-alias-interactive-bg-hover,match,"rgba(0.149020,0.192157,0.282353,0.060000)","rgba(0.149020,0.192157,0.282353,0.060000)",0.00000039,242,802,"rgba(38, 49, 72, 0.06)"
+LIGHT,--dsw-alias-interactive-bg-hover-accent,match,"rgba(0.149020,0.192157,0.282353,0.140000)","rgba(0.149020,0.192157,0.282353,0.140000)",0.00000039,239,803,"rgba(38, 49, 72, 0.14)"
+LIGHT,--dsw-alias-interactive-bg-hover-danger,match,"rgba(0.925490,0.074510,0.074510,0.050000)","rgba(0.925490,0.074510,0.074510,0.050000)",0.00000020,240,804,"rgba(236, 19, 19, 0.05)"
+LIGHT,--dsw-alias-interactive-bg-hover-solid,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,241,805,var(--dsw-static-neutral-bluish-75)
+LIGHT,--dsw-alias-json-tree-hover,match,"rgba(0.235294,0.250980,0.262745,0.040000)","rgba(0.235294,0.250980,0.262745,0.040000)",0.00000039,243,806,rgb(60 64 67 / 4%)
+LIGHT,--dsw-alias-json-tree-icon,match,"rgba(0.372549,0.388235,0.407843,1.000000)","rgba(0.372549,0.388235,0.407843,1.000000)",0.00000029,244,807,#5f6368
+LIGHT,--dsw-alias-json-tree-keyword,match,"rgba(0.109804,0.000000,0.811765,1.000000)","rgba(0.109804,0.000000,0.811765,1.000000)",0.00000029,245,808,#1c00cf
+LIGHT,--dsw-alias-json-tree-number,match,"rgba(0.109804,0.000000,0.811765,1.000000)","rgba(0.109804,0.000000,0.811765,1.000000)",0.00000029,246,809,#1c00cf
+LIGHT,--dsw-alias-json-tree-property,match,"rgba(0.533333,0.074510,0.568627,1.000000)","rgba(0.533333,0.074510,0.568627,1.000000)",0.00000045,247,810,#881391
+LIGHT,--dsw-alias-json-tree-punctuation,match,"rgba(0.125490,0.129412,0.141176,1.000000)","rgba(0.125490,0.129412,0.141176,1.000000)",0.00000047,248,811,#202124
+LIGHT,--dsw-alias-json-tree-string,match,"rgba(0.768627,0.101961,0.086275,1.000000)","rgba(0.768627,0.101961,0.086275,1.000000)",0.00000049,249,812,#c41a16
+LIGHT,--dsw-alias-label-caption,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,250,813,var(--dsw-static-neutral-bluish-400)
+LIGHT,--dsw-alias-label-deep-diving,match,"rgba(0.205490,0.367451,0.730196,1.000000)","rgba(0.205490,0.367451,0.730196,1.000000)",0.00000020,251,814,"color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950))"
+LIGHT,--dsw-alias-label-deep-diving-shimmer,match,"rgba(0.139608,0.240392,0.501176,1.000000)","rgba(0.139608,0.240392,0.501176,1.000000)",0.00000047,252,815,"color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950))"
+LIGHT,--dsw-alias-label-dimmed,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,253,816,var(--dsw-static-neutral-bluish-200)
+LIGHT,--dsw-alias-label-document-preview,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,180,817,var(--dsw-static-neutral-bluish-700)
+LIGHT,--dsw-alias-label-on-color,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,254,818,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-label-primary,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,259,819,var(--dsw-static-neutral-bluish-1000)
+LIGHT,--dsw-alias-label-primary-bluish,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,255,820,var(--dsw-static-blue-900)
+LIGHT,--dsw-alias-label-primary-dimmed,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,256,821,var(--dsw-static-neutral-bluish-950)
+LIGHT,--dsw-alias-label-primary-foreground,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,257,822,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-label-primary-inverted,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,258,823,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-label-secondary,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,260,824,var(--dsw-static-neutral-bluish-700)
+LIGHT,--dsw-alias-label-shimmer,match,"rgba(0.000000,0.000000,0.000000,0.300000)","rgba(0.000000,0.000000,0.000000,0.300000)",0.00000000,261,825,"color-mix(in srgb, var(--dsw-static-neutral-1000) 30%, transparent)"
+LIGHT,--dsw-alias-label-tertiary,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,262,826,var(--dsw-static-neutral-bluish-600)
+LIGHT,--dsw-alias-link,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,264,827,var(--dsw-static-deepseek-500)
+LIGHT,--dsw-alias-markdown-citation,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,265,828,var(--dsw-static-neutral-bluish-100)
+LIGHT,--dsw-alias-markdown-code-block,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,267,829,var(--dsw-static-neutral-bluish-50)
+LIGHT,--dsw-alias-markdown-code-block-banner,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,266,830,var(--dsw-static-neutral-bluish-50)
+LIGHT,--dsw-alias-markdown-code-segment-selected,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,268,831,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-markdown-code-segment-unselected,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,269,832,var(--dsw-static-neutral-bluish-75)
+LIGHT,--dsw-alias-markdown-inline-code,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,270,833,var(--dsw-static-neutral-50)
+LIGHT,--dsw-alias-markdown-placeholder,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,271,834,var(--dsw-static-neutral-bluish-60)
+LIGHT,--dsw-alias-markdown-tag,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,272,835,var(--dsw-static-neutral-bluish-75)
+LIGHT,--dsw-alias-menu-group-header-fill,match,"rgba(0.972549,0.976471,0.980392,0.940000)","rgba(0.972549,0.976471,0.980392,0.940000)",0.00000041,317,836,"rgba(248, 249, 250, 0.94)"
+LIGHT,--dsw-alias-menu-icon,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,263,837,var(--dsw-static-neutral-bluish-800)
+LIGHT,--dsw-alias-scrollbar-bg-l1,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,273,838,var(--dsw-static-neutral-200)
+LIGHT,--dsw-alias-scrollbar-bg-l2,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,274,839,var(--dsw-static-neutral-200)
+LIGHT,--dsw-alias-scrollbar-hover-l1,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,275,840,var(--dsw-static-neutral-300)
+LIGHT,--dsw-alias-scrollbar-hover-l2,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,276,841,var(--dsw-static-neutral-300)
+LIGHT,--dsw-alias-state-business-primary,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,277,842,var(--dsw-static-deepseek-500)
+LIGHT,--dsw-alias-state-business-tertiary,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,278,843,var(--dsw-static-deepseek-100)
+LIGHT,--dsw-alias-state-done-primary,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,287,844,var(--dsw-static-violet-600)
+LIGHT,--dsw-alias-state-error-primary,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,288,845,var(--dsw-static-red-600)
+LIGHT,--dsw-alias-state-error-secondary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,289,846,var(--dsw-static-red-400)
+LIGHT,--dsw-alias-state-idle-primary,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,290,847,var(--dsw-static-neutral-300)
+LIGHT,--dsw-alias-state-success-primary,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,291,848,var(--dsw-static-green-500)
+LIGHT,--dsw-alias-state-success-secondary,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,292,849,var(--dsw-static-green-400)
+LIGHT,--dsw-alias-state-success-tertiary,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,293,850,var(--dsw-static-green-100)
+LIGHT,--dsw-alias-state-warn-label,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,294,851,var(--dsw-static-amber-600)
+LIGHT,--dsw-alias-state-warn-primary,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,295,852,var(--dsw-static-amber-500)
+LIGHT,--dsw-alias-state-warn-secondary,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,296,853,var(--dsw-static-amber-400)
+LIGHT,--dsw-alias-state-warn-tertiary,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,297,854,var(--dsw-static-amber-100)
+LIGHT,--dsw-alias-switch-thumb,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,298,855,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-toast-action,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,299,856,var(--dsw-static-deepseek-400)
+LIGHT,--dsw-alias-toast-bg,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,300,857,var(--dsw-static-neutral-bluish-800)
+LIGHT,--dsw-alias-toast-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,301,858,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-tooltip-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,302,859,var(--dsw-static-neutral-bluish-850)
+LIGHT,--dsw-alias-tooltip-key-bg,match,"rgba(0.321490,0.321490,0.327922,1.000000)","rgba(0.321490,0.321490,0.327922,1.000000)",0.00000043,303,860,"color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)"
+LIGHT,--dsw-alias-tooltip-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,304,861,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-alias-trajectory-accent,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,305,862,var(--dsw-static-blue-500)
+LIGHT,--dsw-alias-turn-trigger-bg,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,306,863,var(--dsw-alias-markdown-code-block)
+LIGHT,--dsw-alias-turn-trigger-bg-hover,match,"rgba(0.149020,0.192157,0.282353,0.060000)","rgba(0.149020,0.192157,0.282353,0.060000)",0.00000039,307,864,var(--dsw-alias-interactive-bg-hover)
+LIGHT,--dsw-menu-surface-fill,match,"rgba(0.988235,0.992157,0.996078,0.700000)","rgba(0.988235,0.992157,0.996078,0.700000)",0.00000043,316,865,"rgba(252, 253, 254, 0.7)"
+LIGHT,--dsw-specific-bubble,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,309,866,var(--dsw-static-deepseek-50)
+LIGHT,--dsw-specific-bubble-highlight,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,308,867,var(--dsw-static-deepseek-200)
+LIGHT,--dsw-specific-file-upload-track,match,"rgba(0.000000,0.000000,0.000000,0.080000)","rgba(0.000000,0.000000,0.000000,0.080000)",0.00000000,311,868,"rgba(0, 0, 0, 0.08)"
+LIGHT,--dsw-specific-guide-hero,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,312,869,var(--dsw-static-neutral-200)
+LIGHT,--dsw-specific-input-major,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,314,870,var(--dsw-static-neutral-bluish-00)
+LIGHT,--dsw-specific-login-input,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,315,871,var(--dsw-static-neutral-bluish-50)
+LIGHT,--dsw-specific-menu,match,"rgba(0.988235,0.992157,0.996078,0.700000)","rgba(0.988235,0.992157,0.996078,0.700000)",0.00000043,318,872,var(--dsw-menu-surface-fill)
+LIGHT,--dsw-specific-selector,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,319,873,var(--dsw-static-neutral-bluish-60)
+LIGHT,--dsw-specific-sidebar-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,320,874,var(--dsw-static-neutral-bluish-50)
+LIGHT,--dsw-specific-sidebar-glass-collapsed-fill,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,875,
+LIGHT,--dsw-specific-sidebar-glass-collapsed-hover,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,876,
+LIGHT,--dsw-specific-sidebar-glass-fill,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,877,
+LIGHT,--dsw-specific-sidebar-glass-hover,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,878,
+LIGHT,--dsw-specific-sidebar-nav-item-active,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,322,879,var(--dsw-static-neutral-bluish-100)
+LIGHT,--dsw-specific-sidebar-nav-item-active-accent,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,321,880,var(--dsw-static-deepseek-100)
+LIGHT,--dsw-specific-sidebar-right-flash,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,313,881,var(--dsw-alias-brand-primary-new-colorprimary-new-color)
+LIGHT,--dsw-specific-sidebar-tint,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,882,
+LIGHT,--dsw-specific-sidebar-wash-bottom,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,883,
+LIGHT,--dsw-specific-sidebar-wash-bottom-clear,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,884,
+LIGHT,--dsw-specific-sidebar-wash-top,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,885,
+LIGHT,--dsw-specific-sidebar-wash-top-clear,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,886,
+LIGHT,--dsw-specific-tip,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,323,887,var(--dsw-static-neutral-bluish-60)
+LIGHT,--dsw-static-amber-100,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,5,888,"rgb(254, 245, 231)"
+LIGHT,--dsw-static-amber-400,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,6,889,"rgb(247, 173, 49)"
+LIGHT,--dsw-static-amber-500,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,7,890,"rgb(245, 158, 11)"
+LIGHT,--dsw-static-amber-600,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,8,891,"rgb(221, 134, 41)"
+LIGHT,--dsw-static-amber-900,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,9,892,"rgb(39, 36, 31)"
+LIGHT,--dsw-static-blue-100,match,"rgba(0.858824,0.917647,0.996078,1.000000)","rgba(0.858824,0.917647,0.996078,1.000000)",0.00000047,10,893,"rgb(219, 234, 254)"
+LIGHT,--dsw-static-blue-300,match,"rgba(0.576471,0.772549,0.992157,1.000000)","rgba(0.576471,0.772549,0.992157,1.000000)",0.00000041,11,894,"rgb(147, 197, 253)"
+LIGHT,--dsw-static-blue-400,match,"rgba(0.376471,0.647059,0.980392,1.000000)","rgba(0.376471,0.647059,0.980392,1.000000)",0.00000041,12,895,"rgb(96, 165, 250)"
+LIGHT,--dsw-static-blue-450,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,13,896,"rgb(77, 147, 248)"
+LIGHT,--dsw-static-blue-50,match,"rgba(0.937255,0.964706,1.000000,1.000000)","rgba(0.937255,0.964706,1.000000,1.000000)",0.00000012,15,897,"rgb(239, 246, 255)"
+LIGHT,--dsw-static-blue-500,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,14,898,"rgb(59, 130, 246)"
+LIGHT,--dsw-static-blue-50p,match,"rgba(0.917647,0.952941,1.000000,1.000000)","rgba(0.917647,0.952941,1.000000,1.000000)",0.00000018,16,899,"rgb(234, 243, 255)"
+LIGHT,--dsw-static-blue-600,match,"rgba(0.145098,0.388235,0.921569,1.000000)","rgba(0.145098,0.388235,0.921569,1.000000)",0.00000037,17,900,"rgb(37, 99, 235)"
+LIGHT,--dsw-static-blue-75,match,"rgba(0.898039,0.941176,1.000000,1.000000)","rgba(0.898039,0.941176,1.000000,1.000000)",0.00000047,18,901,"rgb(229, 240, 255)"
+LIGHT,--dsw-static-blue-800,match,"rgba(0.117647,0.250980,0.686275,1.000000)","rgba(0.117647,0.250980,0.686275,1.000000)",0.00000049,19,902,"rgb(30, 64, 175)"
+LIGHT,--dsw-static-blue-900,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,20,903,"rgb(14, 48, 116)"
+LIGHT,--dsw-static-blue-950,match,"rgba(0.090196,0.145098,0.329412,1.000000)","rgba(0.090196,0.145098,0.329412,1.000000)",0.00000024,21,904,"rgb(23, 37, 84)"
+LIGHT,--dsw-static-deepseek-100,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,22,905,"rgb(228, 237, 253)"
+LIGHT,--dsw-static-deepseek-200,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,23,906,"rgb(211, 226, 255)"
+LIGHT,--dsw-static-deepseek-300,match,"rgba(0.717647,0.784314,0.996078,1.000000)","rgba(0.717647,0.784314,0.996078,1.000000)",0.00000043,24,907,"rgb(183, 200, 254)"
+LIGHT,--dsw-static-deepseek-400,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,26,908,"rgb(122, 170, 255)"
+LIGHT,--dsw-static-deepseek-450,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,27,909,"rgb(86, 134, 254)"
+LIGHT,--dsw-static-deepseek-50,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,29,910,"rgb(237, 243, 254)"
+LIGHT,--dsw-static-deepseek-500,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,28,911,"rgb(65, 118, 230)"
+LIGHT,--dsw-static-deepseek-600,match,"rgba(0.282353,0.407843,0.698039,1.000000)","rgba(0.282353,0.407843,0.698039,1.000000)",0.00000022,30,912,"rgb(72, 104, 178)"
+LIGHT,--dsw-static-deepseek-700-delete,match,"rgba(0.184314,0.298039,0.560784,1.000000)","rgba(0.184314,0.298039,0.560784,1.000000)",0.00000031,31,913,"rgb(47, 76, 143)"
+LIGHT,--dsw-static-deepseek-800,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,32,914,"rgb(52, 65, 91)"
+LIGHT,--dsw-static-deepseek-900,match,"rgba(0.156863,0.192157,0.258824,1.000000)","rgba(0.156863,0.192157,0.258824,1.000000)",0.00000047,33,915,"rgb(40, 49, 66)"
+LIGHT,--dsw-static-green-100,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,34,916,"rgb(230, 250, 237)"
+LIGHT,--dsw-static-green-400,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,35,917,"rgb(78, 209, 126)"
+LIGHT,--dsw-static-green-500,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,36,918,"rgb(34, 197, 94)"
+LIGHT,--dsw-static-green-500-a08,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,37,919,rgb(34 197 94 / 8%)
+LIGHT,--dsw-static-green-500-a12,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,38,920,rgb(34 197 94 / 12%)
+LIGHT,--dsw-static-green-900,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,39,921,"rgb(35, 60, 44)"
+LIGHT,--dsw-static-neutral-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,40,922,"rgb(255, 255, 255)"
+LIGHT,--dsw-static-neutral-100,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,42,923,"rgb(245, 245, 245)"
+LIGHT,--dsw-static-neutral-1000,match,"rgba(0.000000,0.000000,0.000000,1.000000)","rgba(0.000000,0.000000,0.000000,1.000000)",0.00000000,41,924,"rgb(0, 0, 0)"
+LIGHT,--dsw-static-neutral-150,match,"rgba(0.929412,0.929412,0.929412,1.000000)","rgba(0.929412,0.929412,0.929412,1.000000)",0.00000024,43,925,"rgb(237, 237, 237)"
+LIGHT,--dsw-static-neutral-200,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,44,926,"rgb(229, 229, 229)"
+LIGHT,--dsw-static-neutral-250,match,"rgba(0.862745,0.862745,0.862745,1.000000)","rgba(0.862745,0.862745,0.862745,1.000000)",0.00000010,45,927,"rgb(220, 220, 220)"
+LIGHT,--dsw-static-neutral-300,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,46,928,"rgb(212, 212, 212)"
+LIGHT,--dsw-static-neutral-400,match,"rgba(0.635294,0.643137,0.650980,1.000000)","rgba(0.635294,0.643137,0.650980,1.000000)",0.00000039,47,929,"rgb(162, 164, 166)"
+LIGHT,--dsw-static-neutral-50,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,49,930,"rgb(250, 250, 250)"
+LIGHT,--dsw-static-neutral-500,match,"rgba(0.498039,0.509804,0.529412,1.000000)","rgba(0.498039,0.509804,0.529412,1.000000)",0.00000024,48,931,"rgb(127, 130, 135)"
+LIGHT,--dsw-static-neutral-550,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,50,932,"rgb(101, 103, 107)"
+LIGHT,--dsw-static-neutral-600,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,51,933,"rgb(84, 85, 87)"
+LIGHT,--dsw-static-neutral-700,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,52,934,"rgb(60, 60, 61)"
+LIGHT,--dsw-static-neutral-800,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,53,935,"rgb(41, 41, 41)"
+LIGHT,--dsw-static-neutral-850,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,54,936,"rgb(33, 33, 35)"
+LIGHT,--dsw-static-neutral-900,match,"rgba(0.058824,0.058824,0.058824,1.000000)","rgba(0.058824,0.058824,0.058824,1.000000)",0.00000047,55,937,"rgb(15, 15, 15)"
+LIGHT,--dsw-static-neutral-bluish-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,56,938,"rgb(255, 255, 255)"
+LIGHT,--dsw-static-neutral-bluish-100,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,58,939,"rgb(235, 238, 242)"
+LIGHT,--dsw-static-neutral-bluish-1000,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,57,940,"rgb(15, 17, 21)"
+LIGHT,--dsw-static-neutral-bluish-150,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,59,941,"rgb(233, 236, 242)"
+LIGHT,--dsw-static-neutral-bluish-200,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,60,942,"rgb(225, 229, 238)"
+LIGHT,--dsw-static-neutral-bluish-300,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,61,943,"rgb(207, 211, 214)"
+LIGHT,--dsw-static-neutral-bluish-310,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,62,944,"rgb(202, 210, 219)"
+LIGHT,--dsw-static-neutral-bluish-400,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,63,945,"rgb(173, 178, 184)"
+LIGHT,--dsw-static-neutral-bluish-50,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,65,946,"rgb(249, 250, 251)"
+LIGHT,--dsw-static-neutral-bluish-500,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,64,947,"rgb(151, 157, 166)"
+LIGHT,--dsw-static-neutral-bluish-55,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,66,948,"rgb(245, 247, 250)"
+LIGHT,--dsw-static-neutral-bluish-60,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,68,949,"rgb(245, 246, 247)"
+LIGHT,--dsw-static-neutral-bluish-600,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,67,950,"rgb(129, 133, 140)"
+LIGHT,--dsw-static-neutral-bluish-700,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,69,951,"rgb(97, 102, 107)"
+LIGHT,--dsw-static-neutral-bluish-75,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,71,952,"rgb(241, 243, 245)"
+LIGHT,--dsw-static-neutral-bluish-750,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,70,953,"rgb(67, 69, 74)"
+LIGHT,--dsw-static-neutral-bluish-800,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,72,954,"rgb(53, 54, 56)"
+LIGHT,--dsw-static-neutral-bluish-850,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,73,955,"rgb(44, 44, 46)"
+LIGHT,--dsw-static-neutral-bluish-875,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,74,956,"rgb(35, 35, 36)"
+LIGHT,--dsw-static-neutral-bluish-90,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,76,957,"rgb(237, 240, 244)"
+LIGHT,--dsw-static-neutral-bluish-900,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,75,958,"rgb(27, 27, 28)"
+LIGHT,--dsw-static-neutral-bluish-950,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,77,959,"rgb(21, 21, 23)"
+LIGHT,--dsw-static-red-100,match,"rgba(0.996078,0.886275,0.886275,1.000000)","rgba(0.996078,0.886275,0.886275,1.000000)",0.00000049,78,960,"rgb(254, 226, 226)"
+LIGHT,--dsw-static-red-400,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,79,961,"rgb(242, 90, 90)"
+LIGHT,--dsw-static-red-400-a12,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,80,962,rgb(242 90 90 / 12%)
+LIGHT,--dsw-static-red-50,match,"rgba(0.996078,0.949020,0.949020,1.000000)","rgba(0.996078,0.949020,0.949020,1.000000)",0.00000043,82,963,"rgb(254, 242, 242)"
+LIGHT,--dsw-static-red-500,match,"rgba(0.937255,0.266667,0.266667,1.000000)","rgba(0.937255,0.266667,0.266667,1.000000)",0.00000033,81,964,"rgb(239, 68, 68)"
+LIGHT,--dsw-static-red-600,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,83,965,"rgb(236, 19, 19)"
+LIGHT,--dsw-static-red-600-a08,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,84,966,rgb(236 19 19 / 8%)
+LIGHT,--dsw-static-red-900,match,"rgba(0.341176,0.047059,0.047059,1.000000)","rgba(0.341176,0.047059,0.047059,1.000000)",0.00000047,85,967,"rgb(87, 12, 12)"
+LIGHT,--dsw-static-violet-400,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,86,968,"rgb(167, 139, 250)"
+LIGHT,--dsw-static-violet-600,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,87,969,"rgb(124, 58, 237)"
+DARK,--dsw-alias-bg-base,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,329,974,var(--dsw-static-neutral-bluish-950)
+DARK,--dsw-alias-bg-document-preview,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,330,975,var(--dsw-static-neutral-bluish-950)
+DARK,--dsw-alias-bg-document-selection,match,"rgba(0.231373,0.509804,0.964706,0.400000)","rgba(0.231373,0.509804,0.964706,0.400000)",0.00000045,331,976,"color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)"
+DARK,--dsw-alias-bg-layer-1,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,333,977,var(--dsw-static-neutral-bluish-875)
+DARK,--dsw-alias-bg-layer-2,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,334,978,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-bg-layer-3,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,335,979,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-bg-mask-1,match,"rgba(0.000000,0.000000,0.000000,0.500000)","rgba(0.000000,0.000000,0.000000,0.500000)",0.00000000,336,980,"rgba(0, 0, 0, 0.5)"
+DARK,--dsw-alias-bg-mask-2,match,"rgba(0.000000,0.000000,0.000000,0.200000)","rgba(0.000000,0.000000,0.000000,0.200000)",0.00000000,337,981,"rgba(0, 0, 0, 0.2)"
+DARK,--dsw-alias-bg-mask-3,match,"rgba(0.000000,0.000000,0.000000,0.480000)","rgba(0.000000,0.000000,0.000000,0.480000)",0.00000000,338,982,"rgba(0, 0, 0, 0.48)"
+DARK,--dsw-alias-bg-mask-drop,match,"rgba(0.152941,0.152941,0.188235,0.700000)","rgba(0.152941,0.152941,0.188235,0.700000)",0.00000029,340,983,"rgba(39, 39, 48, 0.7)"
+DARK,--dsw-alias-bg-mask-photo,match,"rgba(0.000000,0.000000,0.000000,0.880000)","rgba(0.000000,0.000000,0.000000,0.880000)",0.00000000,339,984,"rgba(0, 0, 0, 0.88)"
+DARK,--dsw-alias-bg-module-platform,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,341,985,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-bg-multi-select,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,342,986,var(--dsw-static-neutral-850)
+DARK,--dsw-alias-bg-overlay,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,343,987,var(--dsw-static-neutral-bluish-700)
+DARK,--dsw-alias-bg-skeleton,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,344,988,"rgba(255, 255, 255, 0.08)"
+DARK,--dsw-alias-border-inverted,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,346,989,"rgba(255, 255, 255, 0.06)"
+DARK,--dsw-alias-border-inverted2,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,345,990,"rgba(255, 255, 255, 0.08)"
+DARK,--dsw-alias-border-l1,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,347,991,"rgba(255, 255, 255, 0.06)"
+DARK,--dsw-alias-border-l2,match,"rgba(1.000000,1.000000,1.000000,0.120000)","rgba(1.000000,1.000000,1.000000,0.120000)",0.00000000,349,992,"rgba(255, 255, 255, 0.12)"
+DARK,--dsw-alias-border-l2-darkmode-thin,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,348,993,"rgba(255, 255, 255, 0.06)"
+DARK,--dsw-alias-border-l3,match,"rgba(1.000000,1.000000,1.000000,0.160000)","rgba(1.000000,1.000000,1.000000,0.160000)",0.00000000,350,994,"rgba(255, 255, 255, 0.16)"
+DARK,--dsw-alias-border-l4,match,"rgba(1.000000,1.000000,1.000000,0.200000)","rgba(1.000000,1.000000,1.000000,0.200000)",0.00000000,351,995,"rgba(255, 255, 255, 0.2)"
+DARK,--dsw-alias-border-selected,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,352,996,var(--dsw-static-neutral-bluish-400)
+DARK,--dsw-alias-brand-primary,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,355,997,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-brand-primary-invert,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,353,998,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-brand-primary-new-colorprimary-new-color,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,354,999,var(--dsw-static-deepseek-450)
+DARK,--dsw-alias-brand-text,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,356,1000,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-button-contrast-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,357,1001,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-button-elevated-fill,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,358,1002,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-button-floating-fill,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,359,1003,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-button-floating-hover,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,360,1004,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-button-ghost-active-border,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,361,1005,var(--dsw-static-neutral-bluish-600)
+DARK,--dsw-alias-button-ghost-active-fill,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,362,1006,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-button-ghost-active-hover,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,363,1007,var(--dsw-static-neutral-bluish-700)
+DARK,--dsw-alias-button-info-fill,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,364,1008,var(--dsw-static-deepseek-400)
+DARK,--dsw-alias-button-info-hover,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,365,1009,var(--dsw-static-deepseek-500)
+DARK,--dsw-alias-button-primary-dimmed,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,366,1010,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-button-primary-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,367,1011,var(--dsw-alias-brand-primary)
+DARK,--dsw-alias-button-primary-hover,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,368,1012,var(--dsw-static-neutral-bluish-100)
+DARK,--dsw-alias-button-tool-bar-fill,match,"rgba(0.329412,0.333333,0.341176,0.500000)","rgba(0.329412,0.333333,0.341176,0.500000)",0.00000047,370,1013,"rgba(84, 85, 87, 0.5)"
+DARK,--dsw-alias-button-tool-bar-fill-invisible,match,"rgba(0.121569,0.121569,0.121569,0.360000)","rgba(0.121569,0.121569,0.121569,0.360000)",0.00000037,369,1014,"rgba(31, 31, 31, 0.36)"
+DARK,--dsw-alias-button-tool-bar-hover,match,"rgba(0.329412,0.333333,0.341176,0.600000)","rgba(0.329412,0.333333,0.341176,0.600000)",0.00000047,371,1015,"rgba(84, 85, 87, 0.6)"
+DARK,--dsw-alias-card-fill,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,372,1016,var(--dsw-static-neutral-850)
+DARK,--dsw-alias-card-fill-hover,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,373,1017,var(--dsw-static-neutral-800)
+DARK,--dsw-alias-card-tile-fill,match,"rgba(1.000000,1.000000,1.000000,0.050000)","rgba(1.000000,1.000000,1.000000,0.050000)",0.00000000,374,1018,"color-mix(in srgb, var(--dsw-static-neutral-00) 5%, transparent)"
+DARK,--dsw-alias-chart-messages,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,375,1019,var(--dsw-static-blue-450)
+DARK,--dsw-alias-chart-system,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,376,1020,var(--dsw-static-neutral-bluish-400)
+DARK,--dsw-alias-chart-tools,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,377,1021,var(--dsw-static-violet-400)
+DARK,--dsw-alias-code-diff-added,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,431,1022,var(--dsw-static-green-500-a12)
+DARK,--dsw-alias-code-diff-deleted,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,432,1023,var(--dsw-static-red-400-a12)
+DARK,--dsw-alias-file-diff-added-bg,match,"rgba(0.121569,0.192157,0.141176,1.000000)","rgba(0.121569,0.192157,0.141176,1.000000)",0.00000047,433,1024,"rgb(31, 49, 36)"
+DARK,--dsw-alias-file-diff-added-gutter,match,"rgba(0.074510,0.125490,0.086275,1.000000)","rgba(0.074510,0.125490,0.086275,1.000000)",0.00000049,434,1025,"rgb(19, 32, 22)"
+DARK,--dsw-alias-file-diff-added-marker,match,"rgba(0.254902,0.788235,0.466667,1.000000)","rgba(0.254902,0.788235,0.466667,1.000000)",0.00000033,435,1026,"rgb(65, 201, 119)"
+DARK,--dsw-alias-file-diff-deleted-bg,match,"rgba(0.235294,0.121569,0.105882,1.000000)","rgba(0.235294,0.121569,0.105882,1.000000)",0.00000037,436,1027,"rgb(60, 31, 27)"
+DARK,--dsw-alias-file-diff-deleted-gutter,match,"rgba(0.156863,0.074510,0.054902,1.000000)","rgba(0.156863,0.074510,0.054902,1.000000)",0.00000025,437,1028,"rgb(40, 19, 14)"
+DARK,--dsw-alias-file-diff-deleted-marker,match,"rgba(0.980392,0.258824,0.243137,1.000000)","rgba(0.980392,0.258824,0.243137,1.000000)",0.00000047,438,1029,"rgb(250, 66, 62)"
+DARK,--dsw-alias-hovercard-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,378,1030,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-hovercard-label-primary,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,379,1031,var(--dsw-static-neutral-bluish-00)
+DARK,--dsw-alias-hovercard-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,380,1032,var(--dsw-static-neutral-bluish-300)
+DARK,--dsw-alias-hovercard-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,381,1033,var(--dsw-static-neutral-bluish-400)
+DARK,--dsw-alias-hovercard-state-done,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,382,1034,var(--dsw-static-violet-400)
+DARK,--dsw-alias-hovercard-state-error,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,383,1035,var(--dsw-static-red-400)
+DARK,--dsw-alias-illustration-background,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,384,1036,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-illustration-backing,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,385,1037,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-illustration-detail,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,386,1038,var(--dsw-static-neutral-bluish-600)
+DARK,--dsw-alias-illustration-inset,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,387,1039,var(--dsw-alias-illustration-backing)
+DARK,--dsw-alias-illustration-shadow,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,388,1040,var(--dsw-alias-illustration-backing)
+DARK,--dsw-alias-illustration-surface,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,389,1041,var(--dsw-static-neutral-bluish-700)
+DARK,--dsw-alias-interactive-bg-active,match,"rgba(1.000000,1.000000,1.000000,0.140000)","rgba(1.000000,1.000000,1.000000,0.140000)",0.00000000,390,1042,"rgba(255, 255, 255, 0.14)"
+DARK,--dsw-alias-interactive-bg-hover,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,394,1043,"rgba(255, 255, 255, 0.08)"
+DARK,--dsw-alias-interactive-bg-hover-accent,match,"rgba(1.000000,1.000000,1.000000,0.240000)","rgba(1.000000,1.000000,1.000000,0.240000)",0.00000000,391,1044,"rgba(255, 255, 255, 0.24)"
+DARK,--dsw-alias-interactive-bg-hover-danger,match,"rgba(0.949020,0.352941,0.352941,0.150000)","rgba(0.949020,0.352941,0.352941,0.150000)",0.00000039,392,1045,"rgba(242, 90, 90, 0.15)"
+DARK,--dsw-alias-interactive-bg-hover-solid,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,393,1046,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-json-tree-hover,match,"rgba(0.909804,0.917647,0.929412,0.050000)","rgba(0.909804,0.917647,0.929412,0.050000)",0.00000024,395,1047,rgb(232 234 237 / 5%)
+DARK,--dsw-alias-json-tree-icon,match,"rgba(0.603922,0.627451,0.650980,1.000000)","rgba(0.603922,0.627451,0.650980,1.000000)",0.00000043,396,1048,#9aa0a6
+DARK,--dsw-alias-json-tree-keyword,match,"rgba(0.600000,0.784314,1.000000,1.000000)","rgba(0.600000,0.784314,1.000000,1.000000)",0.00000027,397,1049,#99c8ff
+DARK,--dsw-alias-json-tree-number,match,"rgba(0.600000,0.784314,1.000000,1.000000)","rgba(0.600000,0.784314,1.000000,1.000000)",0.00000027,398,1050,#99c8ff
+DARK,--dsw-alias-json-tree-property,match,"rgba(0.364706,0.690196,0.843137,1.000000)","rgba(0.364706,0.690196,0.843137,1.000000)",0.00000025,399,1051,#5db0d7
+DARK,--dsw-alias-json-tree-punctuation,match,"rgba(0.909804,0.917647,0.929412,1.000000)","rgba(0.909804,0.917647,0.929412,1.000000)",0.00000024,400,1052,#e8eaed
+DARK,--dsw-alias-json-tree-string,match,"rgba(0.949020,0.545098,0.509804,1.000000)","rgba(0.949020,0.545098,0.509804,1.000000)",0.00000039,401,1053,#f28b82
+DARK,--dsw-alias-label-caption,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,402,1054,var(--dsw-static-neutral-bluish-600)
+DARK,--dsw-alias-label-deep-diving,match,"rgba(0.490784,0.603137,0.872549,1.000000)","rgba(0.490784,0.603137,0.872549,1.000000)",0.00000031,403,1055,"color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400))"
+DARK,--dsw-alias-label-deep-diving-shimmer,match,"rgba(0.542157,0.735490,0.994902,1.000000)","rgba(0.542157,0.735490,0.994902,1.000000)",0.00000020,404,1056,"color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400))"
+DARK,--dsw-alias-label-dimmed,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,405,1057,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-label-document-preview,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,332,1058,var(--dsw-static-neutral-bluish-300)
+DARK,--dsw-alias-label-on-color,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,406,1059,var(--dsw-static-neutral-bluish-00)
+DARK,--dsw-alias-label-primary,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,411,1060,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-label-primary-bluish,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,407,1061,var(--dsw-static-neutral-bluish-50)
+DARK,--dsw-alias-label-primary-dimmed,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,408,1062,var(--dsw-static-neutral-bluish-100)
+DARK,--dsw-alias-label-primary-foreground,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,409,1063,var(--dsw-static-neutral-bluish-1000)
+DARK,--dsw-alias-label-primary-inverted,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,410,1064,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,412,1065,var(--dsw-static-neutral-bluish-300)
+DARK,--dsw-alias-label-shimmer,match,"rgba(1.000000,1.000000,1.000000,0.450000)","rgba(1.000000,1.000000,1.000000,0.450000)",0.00000000,413,1066,"color-mix(in srgb, var(--dsw-static-neutral-00) 45%, transparent)"
+DARK,--dsw-alias-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,414,1067,var(--dsw-static-neutral-bluish-400)
+DARK,--dsw-alias-link,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,416,1068,var(--dsw-static-deepseek-400)
+DARK,--dsw-alias-markdown-citation,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,417,1069,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-markdown-code-block,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,419,1070,var(--dsw-static-neutral-bluish-900)
+DARK,--dsw-alias-markdown-code-block-banner,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,418,1071,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-markdown-code-segment-selected,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,420,1072,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-alias-markdown-code-segment-unselected,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,421,1073,var(--dsw-static-neutral-bluish-900)
+DARK,--dsw-alias-markdown-inline-code,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,422,1074,var(--dsw-static-neutral-800)
+DARK,--dsw-alias-markdown-placeholder,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,423,1075,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-markdown-tag,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,424,1076,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-alias-menu-group-header-fill,match,"rgba(0.188235,0.192157,0.211765,0.940000)","rgba(0.188235,0.192157,0.211765,0.940000)",0.00000029,468,1077,"rgba(48, 49, 54, 0.94)"
+DARK,--dsw-alias-menu-icon,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,415,1078,var(--dsw-alias-label-primary-dimmed)
+DARK,--dsw-alias-scrollbar-bg-l1,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,425,1079,var(--dsw-static-neutral-700)
+DARK,--dsw-alias-scrollbar-bg-l2,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,426,1080,var(--dsw-static-neutral-600)
+DARK,--dsw-alias-scrollbar-hover-l1,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,427,1081,var(--dsw-static-neutral-600)
+DARK,--dsw-alias-scrollbar-hover-l2,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,428,1082,var(--dsw-static-neutral-550)
+DARK,--dsw-alias-state-business-primary,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,429,1083,var(--dsw-static-deepseek-400)
+DARK,--dsw-alias-state-business-tertiary,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,430,1084,var(--dsw-static-deepseek-800)
+DARK,--dsw-alias-state-done-primary,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,439,1085,var(--dsw-static-violet-400)
+DARK,--dsw-alias-state-error-primary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,440,1086,var(--dsw-static-red-400)
+DARK,--dsw-alias-state-error-secondary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,441,1087,var(--dsw-static-red-400)
+DARK,--dsw-alias-state-idle-primary,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,442,1088,var(--dsw-static-neutral-600)
+DARK,--dsw-alias-state-success-primary,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,443,1089,var(--dsw-static-green-500)
+DARK,--dsw-alias-state-success-secondary,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,444,1090,var(--dsw-static-green-400)
+DARK,--dsw-alias-state-success-tertiary,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,445,1091,var(--dsw-static-green-900)
+DARK,--dsw-alias-state-warn-label,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,446,1092,var(--dsw-static-amber-600)
+DARK,--dsw-alias-state-warn-primary,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,447,1093,var(--dsw-static-amber-500)
+DARK,--dsw-alias-state-warn-secondary,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,448,1094,var(--dsw-static-amber-400)
+DARK,--dsw-alias-state-warn-tertiary,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,449,1095,var(--dsw-static-amber-900)
+DARK,--dsw-alias-switch-thumb,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,450,1096,var(--dsw-static-neutral-bluish-400)
+DARK,--dsw-alias-toast-action,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,451,1097,var(--dsw-static-deepseek-400)
+DARK,--dsw-alias-toast-bg,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,452,1098,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-toast-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,453,1099,var(--dsw-static-neutral-bluish-00)
+DARK,--dsw-alias-tooltip-bg,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,456,1100,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-alias-tooltip-key-bg,match,"rgba(0.395451,0.401882,0.417961,1.000000)","rgba(0.395451,0.401882,0.417961,1.000000)",0.00000035,457,1101,"color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)"
+DARK,--dsw-alias-tooltip-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,458,1102,var(--dsw-static-neutral-bluish-00)
+DARK,--dsw-alias-trajectory-accent,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,459,1103,var(--dsw-static-blue-500)
+DARK,--dsw-alias-turn-trigger-bg,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,454,1104,var(--dsw-alias-interactive-bg-hover)
+DARK,--dsw-alias-turn-trigger-bg-hover,match,"rgba(1.000000,1.000000,1.000000,0.140000)","rgba(1.000000,1.000000,1.000000,0.140000)",0.00000000,455,1105,var(--dsw-alias-interactive-bg-active)
+DARK,--dsw-menu-surface-fill,match,"rgba(0.188235,0.192157,0.211765,0.640000)","rgba(0.188235,0.192157,0.211765,0.640000)",0.00000029,467,1106,"rgba(48, 49, 54, 0.64)"
+DARK,--dsw-specific-bubble,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,461,1107,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-specific-bubble-highlight,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,460,1108,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-specific-file-upload-track,match,"rgba(0.000000,0.000000,0.000000,0.080000)","rgba(0.000000,0.000000,0.000000,0.080000)",0.00000000,462,1109,"rgba(0, 0, 0, 0.08)"
+DARK,--dsw-specific-guide-hero,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,463,1110,var(--dsw-static-neutral-700)
+DARK,--dsw-specific-input-major,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,465,1111,var(--dsw-static-neutral-bluish-850)
+DARK,--dsw-specific-login-input,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,466,1112,var(--dsw-static-neutral-bluish-900)
+DARK,--dsw-specific-menu,match,"rgba(0.188235,0.192157,0.211765,0.640000)","rgba(0.188235,0.192157,0.211765,0.640000)",0.00000029,469,1113,var(--dsw-menu-surface-fill)
+DARK,--dsw-specific-selector,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,470,1114,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-specific-sidebar-fill,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,471,1115,var(--dsw-static-neutral-bluish-900)
+DARK,--dsw-specific-sidebar-glass-collapsed-fill,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1116,
+DARK,--dsw-specific-sidebar-glass-collapsed-hover,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1117,
+DARK,--dsw-specific-sidebar-glass-fill,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1118,
+DARK,--dsw-specific-sidebar-glass-hover,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1119,
+DARK,--dsw-specific-sidebar-nav-item-active,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,473,1120,var(--dsw-static-neutral-bluish-750)
+DARK,--dsw-specific-sidebar-nav-item-active-accent,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,472,1121,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-specific-sidebar-right-flash,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,464,1122,var(--dsw-static-neutral-00)
+DARK,--dsw-specific-sidebar-tint,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1123,
+DARK,--dsw-specific-sidebar-wash-bottom,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1124,
+DARK,--dsw-specific-sidebar-wash-bottom-clear,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1125,
+DARK,--dsw-specific-sidebar-wash-top,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1126,
+DARK,--dsw-specific-sidebar-wash-top-clear,absent_in_css_but_present_in_rust,,"rgba(0.000000,0.000000,0.000000,0.000000)",,,1127,
+DARK,--dsw-specific-tip,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,474,1128,var(--dsw-static-neutral-bluish-800)
+DARK,--dsw-static-amber-100,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,91,1129,"rgb(254, 245, 231)"
+DARK,--dsw-static-amber-400,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,92,1130,"rgb(247, 173, 49)"
+DARK,--dsw-static-amber-500,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,93,1131,"rgb(245, 158, 11)"
+DARK,--dsw-static-amber-600,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,94,1132,"rgb(221, 134, 41)"
+DARK,--dsw-static-amber-900,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,95,1133,"rgb(39, 36, 31)"
+DARK,--dsw-static-blue-100,match,"rgba(0.858824,0.917647,0.996078,1.000000)","rgba(0.858824,0.917647,0.996078,1.000000)",0.00000047,96,1134,"rgb(219, 234, 254)"
+DARK,--dsw-static-blue-300,match,"rgba(0.576471,0.772549,0.992157,1.000000)","rgba(0.576471,0.772549,0.992157,1.000000)",0.00000041,97,1135,"rgb(147, 197, 253)"
+DARK,--dsw-static-blue-400,match,"rgba(0.376471,0.647059,0.980392,1.000000)","rgba(0.376471,0.647059,0.980392,1.000000)",0.00000041,98,1136,"rgb(96, 165, 250)"
+DARK,--dsw-static-blue-450,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,99,1137,"rgb(77, 147, 248)"
+DARK,--dsw-static-blue-50,match,"rgba(0.937255,0.964706,1.000000,1.000000)","rgba(0.937255,0.964706,1.000000,1.000000)",0.00000012,101,1138,"rgb(239, 246, 255)"
+DARK,--dsw-static-blue-500,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,100,1139,"rgb(59, 130, 246)"
+DARK,--dsw-static-blue-50p,match,"rgba(0.917647,0.952941,1.000000,1.000000)","rgba(0.917647,0.952941,1.000000,1.000000)",0.00000018,102,1140,"rgb(234, 243, 255)"
+DARK,--dsw-static-blue-600,match,"rgba(0.145098,0.388235,0.921569,1.000000)","rgba(0.145098,0.388235,0.921569,1.000000)",0.00000037,103,1141,"rgb(37, 99, 235)"
+DARK,--dsw-static-blue-75,match,"rgba(0.898039,0.941176,1.000000,1.000000)","rgba(0.898039,0.941176,1.000000,1.000000)",0.00000047,104,1142,"rgb(229, 240, 255)"
+DARK,--dsw-static-blue-800,match,"rgba(0.117647,0.250980,0.686275,1.000000)","rgba(0.117647,0.250980,0.686275,1.000000)",0.00000049,105,1143,"rgb(30, 64, 175)"
+DARK,--dsw-static-blue-900,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,106,1144,"rgb(14, 48, 116)"
+DARK,--dsw-static-blue-950,match,"rgba(0.090196,0.145098,0.329412,1.000000)","rgba(0.090196,0.145098,0.329412,1.000000)",0.00000024,107,1145,"rgb(23, 37, 84)"
+DARK,--dsw-static-deepseek-100,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,108,1146,"rgb(228, 237, 253)"
+DARK,--dsw-static-deepseek-200,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,109,1147,"rgb(211, 226, 255)"
+DARK,--dsw-static-deepseek-300,match,"rgba(0.717647,0.784314,0.996078,1.000000)","rgba(0.717647,0.784314,0.996078,1.000000)",0.00000043,110,1148,"rgb(183, 200, 254)"
+DARK,--dsw-static-deepseek-400,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,112,1149,"rgb(122, 170, 255)"
+DARK,--dsw-static-deepseek-450,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,113,1150,"rgb(86, 134, 254)"
+DARK,--dsw-static-deepseek-50,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,115,1151,"rgb(237, 243, 254)"
+DARK,--dsw-static-deepseek-500,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,114,1152,"rgb(65, 118, 230)"
+DARK,--dsw-static-deepseek-600,match,"rgba(0.282353,0.407843,0.698039,1.000000)","rgba(0.282353,0.407843,0.698039,1.000000)",0.00000022,116,1153,"rgb(72, 104, 178)"
+DARK,--dsw-static-deepseek-700-delete,match,"rgba(0.184314,0.298039,0.560784,1.000000)","rgba(0.184314,0.298039,0.560784,1.000000)",0.00000031,117,1154,"rgb(47, 76, 143)"
+DARK,--dsw-static-deepseek-800,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,118,1155,"rgb(52, 65, 91)"
+DARK,--dsw-static-deepseek-900,match,"rgba(0.156863,0.192157,0.258824,1.000000)","rgba(0.156863,0.192157,0.258824,1.000000)",0.00000047,119,1156,"rgb(40, 49, 66)"
+DARK,--dsw-static-green-100,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,120,1157,"rgb(230, 250, 237)"
+DARK,--dsw-static-green-400,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,121,1158,"rgb(78, 209, 126)"
+DARK,--dsw-static-green-500,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,122,1159,"rgb(34, 197, 94)"
+DARK,--dsw-static-green-500-a08,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,123,1160,rgb(34 197 94 / 8%)
+DARK,--dsw-static-green-500-a12,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,124,1161,rgb(34 197 94 / 12%)
+DARK,--dsw-static-green-900,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,125,1162,"rgb(35, 60, 44)"
+DARK,--dsw-static-neutral-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,126,1163,"rgb(255, 255, 255)"
+DARK,--dsw-static-neutral-100,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,128,1164,"rgb(245, 245, 245)"
+DARK,--dsw-static-neutral-1000,match,"rgba(0.000000,0.000000,0.000000,1.000000)","rgba(0.000000,0.000000,0.000000,1.000000)",0.00000000,127,1165,"rgb(0, 0, 0)"
+DARK,--dsw-static-neutral-150,match,"rgba(0.929412,0.929412,0.929412,1.000000)","rgba(0.929412,0.929412,0.929412,1.000000)",0.00000024,129,1166,"rgb(237, 237, 237)"
+DARK,--dsw-static-neutral-200,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,130,1167,"rgb(229, 229, 229)"
+DARK,--dsw-static-neutral-250,match,"rgba(0.862745,0.862745,0.862745,1.000000)","rgba(0.862745,0.862745,0.862745,1.000000)",0.00000010,131,1168,"rgb(220, 220, 220)"
+DARK,--dsw-static-neutral-300,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,132,1169,"rgb(212, 212, 212)"
+DARK,--dsw-static-neutral-400,match,"rgba(0.635294,0.643137,0.650980,1.000000)","rgba(0.635294,0.643137,0.650980,1.000000)",0.00000039,133,1170,"rgb(162, 164, 166)"
+DARK,--dsw-static-neutral-50,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,135,1171,"rgb(250, 250, 250)"
+DARK,--dsw-static-neutral-500,match,"rgba(0.498039,0.509804,0.529412,1.000000)","rgba(0.498039,0.509804,0.529412,1.000000)",0.00000024,134,1172,"rgb(127, 130, 135)"
+DARK,--dsw-static-neutral-550,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,136,1173,"rgb(101, 103, 107)"
+DARK,--dsw-static-neutral-600,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,137,1174,"rgb(84, 85, 87)"
+DARK,--dsw-static-neutral-700,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,138,1175,"rgb(60, 60, 61)"
+DARK,--dsw-static-neutral-800,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,139,1176,"rgb(41, 41, 41)"
+DARK,--dsw-static-neutral-850,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,140,1177,"rgb(33, 33, 35)"
+DARK,--dsw-static-neutral-900,match,"rgba(0.058824,0.058824,0.058824,1.000000)","rgba(0.058824,0.058824,0.058824,1.000000)",0.00000047,141,1178,"rgb(15, 15, 15)"
+DARK,--dsw-static-neutral-bluish-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,142,1179,"rgb(255, 255, 255)"
+DARK,--dsw-static-neutral-bluish-100,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,144,1180,"rgb(235, 238, 242)"
+DARK,--dsw-static-neutral-bluish-1000,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,143,1181,"rgb(15, 17, 21)"
+DARK,--dsw-static-neutral-bluish-150,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,145,1182,"rgb(233, 236, 242)"
+DARK,--dsw-static-neutral-bluish-200,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,146,1183,"rgb(225, 229, 238)"
+DARK,--dsw-static-neutral-bluish-300,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,147,1184,"rgb(207, 211, 214)"
+DARK,--dsw-static-neutral-bluish-310,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,148,1185,"rgb(202, 210, 219)"
+DARK,--dsw-static-neutral-bluish-400,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,149,1186,"rgb(173, 178, 184)"
+DARK,--dsw-static-neutral-bluish-50,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,151,1187,"rgb(249, 250, 251)"
+DARK,--dsw-static-neutral-bluish-500,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,150,1188,"rgb(151, 157, 166)"
+DARK,--dsw-static-neutral-bluish-55,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,152,1189,"rgb(245, 247, 250)"
+DARK,--dsw-static-neutral-bluish-60,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,154,1190,"rgb(249, 250, 251)"
+DARK,--dsw-static-neutral-bluish-600,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,153,1191,"rgb(129, 133, 140)"
+DARK,--dsw-static-neutral-bluish-700,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,155,1192,"rgb(97, 102, 107)"
+DARK,--dsw-static-neutral-bluish-75,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,157,1193,"rgb(241, 243, 245)"
+DARK,--dsw-static-neutral-bluish-750,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,156,1194,"rgb(67, 69, 74)"
+DARK,--dsw-static-neutral-bluish-800,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,158,1195,"rgb(53, 54, 56)"
+DARK,--dsw-static-neutral-bluish-850,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,159,1196,"rgb(44, 44, 46)"
+DARK,--dsw-static-neutral-bluish-875,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,160,1197,"rgb(35, 35, 36)"
+DARK,--dsw-static-neutral-bluish-90,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,162,1198,"rgb(237, 240, 244)"
+DARK,--dsw-static-neutral-bluish-900,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,161,1199,"rgb(27, 27, 28)"
+DARK,--dsw-static-neutral-bluish-950,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,163,1200,"rgb(21, 21, 23)"
+DARK,--dsw-static-red-100,match,"rgba(0.996078,0.886275,0.886275,1.000000)","rgba(0.996078,0.886275,0.886275,1.000000)",0.00000049,164,1201,"rgb(254, 226, 226)"
+DARK,--dsw-static-red-400,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,165,1202,"rgb(242, 90, 90)"
+DARK,--dsw-static-red-400-a12,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,166,1203,rgb(242 90 90 / 12%)
+DARK,--dsw-static-red-50,match,"rgba(0.996078,0.949020,0.949020,1.000000)","rgba(0.996078,0.949020,0.949020,1.000000)",0.00000043,168,1204,"rgb(254, 242, 242)"
+DARK,--dsw-static-red-500,match,"rgba(0.937255,0.266667,0.266667,1.000000)","rgba(0.937255,0.266667,0.266667,1.000000)",0.00000033,167,1205,"rgb(239, 68, 68)"
+DARK,--dsw-static-red-600,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,169,1206,"rgb(236, 19, 19)"
+DARK,--dsw-static-red-600-a08,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,170,1207,rgb(236 19 19 / 8%)
+DARK,--dsw-static-red-900,match,"rgba(0.341176,0.047059,0.047059,1.000000)","rgba(0.341176,0.047059,0.047059,1.000000)",0.00000047,171,1208,"rgb(87, 12, 12)"
+DARK,--dsw-static-violet-400,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,172,1209,"rgb(167, 139, 250)"
+DARK,--dsw-static-violet-600,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,173,1210,"rgb(124, 58, 237)"
+DARWIN_LIGHT,--dsw-alias-bg-base,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,177,1215,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-bg-document-preview,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,178,1216,var(--dsw-static-neutral-bluish-100)
+DARWIN_LIGHT,--dsw-alias-bg-document-selection,match,"rgba(0.231373,0.509804,0.964706,0.400000)","rgba(0.231373,0.509804,0.964706,0.400000)",0.00000045,179,1217,"color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)"
+DARWIN_LIGHT,--dsw-alias-bg-layer-1,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,181,1218,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-bg-layer-2,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,182,1219,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-bg-layer-3,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,183,1220,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-bg-mask-1,match,"rgba(0.000000,0.000000,0.000000,0.240000)","rgba(0.000000,0.000000,0.000000,0.240000)",0.00000000,184,1221,"rgba(0, 0, 0, 0.24)"
+DARWIN_LIGHT,--dsw-alias-bg-mask-2,match,"rgba(0.000000,0.000000,0.000000,0.120000)","rgba(0.000000,0.000000,0.000000,0.120000)",0.00000000,185,1222,"rgba(0, 0, 0, 0.12)"
+DARWIN_LIGHT,--dsw-alias-bg-mask-3,match,"rgba(0.000000,0.000000,0.000000,0.480000)","rgba(0.000000,0.000000,0.000000,0.480000)",0.00000000,186,1223,"rgba(0, 0, 0, 0.48)"
+DARWIN_LIGHT,--dsw-alias-bg-mask-drop,match,"rgba(1.000000,1.000000,1.000000,0.700000)","rgba(1.000000,1.000000,1.000000,0.700000)",0.00000000,188,1224,"rgba(255, 255, 255, 0.7)"
+DARWIN_LIGHT,--dsw-alias-bg-mask-photo,match,"rgba(0.000000,0.000000,0.000000,0.880000)","rgba(0.000000,0.000000,0.000000,0.880000)",0.00000000,187,1225,"rgba(0, 0, 0, 0.88)"
+DARWIN_LIGHT,--dsw-alias-bg-module-platform,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,189,1226,var(--dsw-static-neutral-bluish-60)
+DARWIN_LIGHT,--dsw-alias-bg-multi-select,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,190,1227,var(--dsw-static-neutral-bluish-60)
+DARWIN_LIGHT,--dsw-alias-bg-overlay,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,191,1228,var(--dsw-static-neutral-bluish-150)
+DARWIN_LIGHT,--dsw-alias-bg-skeleton,match,"rgba(0.000000,0.000000,0.000000,0.040000)","rgba(0.000000,0.000000,0.000000,0.040000)",0.00000000,192,1229,"rgba(0, 0, 0, 0.04)"
+DARWIN_LIGHT,--dsw-alias-border-inverted,match,"rgba(0.000000,0.000000,0.000000,0.000000)","rgba(0.000000,0.000000,0.000000,0.000000)",0.00000000,194,1230,"rgba(0, 0, 0, 0)"
+DARWIN_LIGHT,--dsw-alias-border-inverted2,match,"rgba(0.000000,0.000000,0.000000,0.000000)","rgba(0.000000,0.000000,0.000000,0.000000)",0.00000000,193,1231,"rgba(0, 0, 0, 0)"
+DARWIN_LIGHT,--dsw-alias-border-l1,match,"rgba(0.000000,0.000000,0.000000,0.040000)","rgba(0.000000,0.000000,0.000000,0.040000)",0.00000000,195,1232,"rgba(0, 0, 0, 0.04)"
+DARWIN_LIGHT,--dsw-alias-border-l2,match,"rgba(0.000000,0.000000,0.000000,0.100000)","rgba(0.000000,0.000000,0.000000,0.100000)",0.00000000,197,1233,"rgba(0, 0, 0, 0.1)"
+DARWIN_LIGHT,--dsw-alias-border-l2-darkmode-thin,match,"rgba(0.000000,0.000000,0.000000,0.100000)","rgba(0.000000,0.000000,0.000000,0.100000)",0.00000000,196,1234,"rgba(0, 0, 0, 0.1)"
+DARWIN_LIGHT,--dsw-alias-border-l3,match,"rgba(0.000000,0.000000,0.000000,0.120000)","rgba(0.000000,0.000000,0.000000,0.120000)",0.00000000,198,1235,"rgba(0, 0, 0, 0.12)"
+DARWIN_LIGHT,--dsw-alias-border-l4,match,"rgba(0.000000,0.000000,0.000000,0.160000)","rgba(0.000000,0.000000,0.000000,0.160000)",0.00000000,199,1236,"rgba(0, 0, 0, 0.16)"
+DARWIN_LIGHT,--dsw-alias-border-selected,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,200,1237,var(--dsw-static-neutral-bluish-400)
+DARWIN_LIGHT,--dsw-alias-brand-primary,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,203,1238,var(--dsw-static-neutral-bluish-1000)
+DARWIN_LIGHT,--dsw-alias-brand-primary-invert,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,201,1239,var(--dsw-static-neutral-bluish-1000)
+DARWIN_LIGHT,--dsw-alias-brand-primary-new-colorprimary-new-color,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,202,1240,"rgb(65, 118, 230)"
+DARWIN_LIGHT,--dsw-alias-brand-text,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,204,1241,var(--dsw-static-neutral-bluish-1000)
+DARWIN_LIGHT,--dsw-alias-button-contrast-fill,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,205,1242,var(--dsw-static-neutral-bluish-700)
+DARWIN_LIGHT,--dsw-alias-button-elevated-fill,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,206,1243,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-button-floating-fill,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,207,1244,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-button-floating-hover,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,208,1245,var(--dsw-static-neutral-bluish-75)
+DARWIN_LIGHT,--dsw-alias-button-ghost-active-border,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,209,1246,var(--dsw-static-neutral-bluish-500)
+DARWIN_LIGHT,--dsw-alias-button-ghost-active-fill,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,210,1247,var(--dsw-static-neutral-bluish-100)
+DARWIN_LIGHT,--dsw-alias-button-ghost-active-hover,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,211,1248,var(--dsw-static-neutral-bluish-150)
+DARWIN_LIGHT,--dsw-alias-button-info-fill,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,212,1249,var(--dsw-static-deepseek-500)
+DARWIN_LIGHT,--dsw-alias-button-info-hover,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,213,1250,var(--dsw-static-deepseek-400)
+DARWIN_LIGHT,--dsw-alias-button-primary-dimmed,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,214,1251,var(--dsw-static-neutral-bluish-100)
+DARWIN_LIGHT,--dsw-alias-button-primary-fill,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,215,1252,var(--dsw-alias-brand-primary)
+DARWIN_LIGHT,--dsw-alias-button-primary-hover,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,216,1253,var(--dsw-static-neutral-bluish-750)
+DARWIN_LIGHT,--dsw-alias-button-tool-bar-fill,match,"rgba(0.329412,0.333333,0.341176,0.500000)","rgba(0.329412,0.333333,0.341176,0.500000)",0.00000047,218,1254,"rgba(84, 85, 87, 0.5)"
+DARWIN_LIGHT,--dsw-alias-button-tool-bar-fill-invisible,match,"rgba(0.121569,0.121569,0.121569,0.360000)","rgba(0.121569,0.121569,0.121569,0.360000)",0.00000037,217,1255,"rgba(31, 31, 31, 0.36)"
+DARWIN_LIGHT,--dsw-alias-button-tool-bar-hover,match,"rgba(0.329412,0.333333,0.341176,0.600000)","rgba(0.329412,0.333333,0.341176,0.600000)",0.00000047,219,1256,"rgba(84, 85, 87, 0.6)"
+DARWIN_LIGHT,--dsw-alias-card-fill,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,220,1257,var(--dsw-static-neutral-50)
+DARWIN_LIGHT,--dsw-alias-card-fill-hover,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,221,1258,var(--dsw-static-neutral-100)
+DARWIN_LIGHT,--dsw-alias-card-tile-fill,match,"rgba(1.000000,1.000000,1.000000,0.500000)","rgba(1.000000,1.000000,1.000000,0.500000)",0.00000000,222,1259,"color-mix(in srgb, var(--dsw-static-neutral-00) 50%, transparent)"
+DARWIN_LIGHT,--dsw-alias-chart-messages,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,223,1260,var(--dsw-static-blue-450)
+DARWIN_LIGHT,--dsw-alias-chart-system,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,224,1261,var(--dsw-static-neutral-bluish-400)
+DARWIN_LIGHT,--dsw-alias-chart-tools,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,225,1262,var(--dsw-static-violet-400)
+DARWIN_LIGHT,--dsw-alias-code-diff-added,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,279,1263,var(--dsw-static-green-500-a08)
+DARWIN_LIGHT,--dsw-alias-code-diff-deleted,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,280,1264,var(--dsw-static-red-600-a08)
+DARWIN_LIGHT,--dsw-alias-file-diff-added-bg,match,"rgba(0.901961,0.956863,0.905882,1.000000)","rgba(0.901961,0.956863,0.905882,1.000000)",0.00000035,281,1265,"rgb(230, 244, 231)"
+DARWIN_LIGHT,--dsw-alias-file-diff-added-gutter,match,"rgba(0.929412,0.968627,0.929412,1.000000)","rgba(0.929412,0.968627,0.929412,1.000000)",0.00000045,282,1266,"rgb(237, 247, 237)"
+DARWIN_LIGHT,--dsw-alias-file-diff-added-marker,match,"rgba(0.003922,0.635294,0.254902,1.000000)","rgba(0.003922,0.635294,0.254902,1.000000)",0.00000043,283,1267,"rgb(1, 162, 65)"
+DARWIN_LIGHT,--dsw-alias-file-diff-deleted-bg,match,"rgba(0.988235,0.901961,0.886275,1.000000)","rgba(0.988235,0.901961,0.886275,1.000000)",0.00000049,284,1268,"rgb(252, 230, 226)"
+DARWIN_LIGHT,--dsw-alias-file-diff-deleted-gutter,match,"rgba(0.992157,0.925490,0.913725,1.000000)","rgba(0.992157,0.925490,0.913725,1.000000)",0.00000049,285,1269,"rgb(253, 236, 233)"
+DARWIN_LIGHT,--dsw-alias-file-diff-deleted-marker,match,"rgba(0.729412,0.152941,0.137255,1.000000)","rgba(0.729412,0.152941,0.137255,1.000000)",0.00000024,286,1270,"rgb(186, 39, 35)"
+DARWIN_LIGHT,--dsw-alias-hovercard-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,226,1271,var(--dsw-static-neutral-bluish-850)
+DARWIN_LIGHT,--dsw-alias-hovercard-label-primary,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,227,1272,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-hovercard-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,228,1273,var(--dsw-static-neutral-bluish-300)
+DARWIN_LIGHT,--dsw-alias-hovercard-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,229,1274,var(--dsw-static-neutral-bluish-400)
+DARWIN_LIGHT,--dsw-alias-hovercard-state-done,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,230,1275,var(--dsw-static-violet-400)
+DARWIN_LIGHT,--dsw-alias-hovercard-state-error,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,231,1276,var(--dsw-static-red-400)
+DARWIN_LIGHT,--dsw-alias-illustration-background,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,232,1277,var(--dsw-static-neutral-bluish-55)
+DARWIN_LIGHT,--dsw-alias-illustration-backing,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,233,1278,var(--dsw-static-neutral-bluish-310)
+DARWIN_LIGHT,--dsw-alias-illustration-detail,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,234,1279,var(--dsw-static-neutral-bluish-310)
+DARWIN_LIGHT,--dsw-alias-illustration-inset,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,235,1280,var(--dsw-alias-illustration-surface)
+DARWIN_LIGHT,--dsw-alias-illustration-shadow,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,236,1281,var(--dsw-alias-illustration-surface)
+DARWIN_LIGHT,--dsw-alias-illustration-surface,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,237,1282,var(--dsw-static-neutral-bluish-90)
+DARWIN_LIGHT,--dsw-alias-interactive-bg-active,match,"rgba(0.149020,0.192157,0.282353,0.100000)","rgba(0.149020,0.192157,0.282353,0.100000)",0.00000039,238,1283,"rgba(38, 49, 72, 0.1)"
+DARWIN_LIGHT,--dsw-alias-interactive-bg-hover,match,"rgba(0.149020,0.192157,0.282353,0.060000)","rgba(0.149020,0.192157,0.282353,0.060000)",0.00000039,242,1284,"rgba(38, 49, 72, 0.06)"
+DARWIN_LIGHT,--dsw-alias-interactive-bg-hover-accent,match,"rgba(0.149020,0.192157,0.282353,0.140000)","rgba(0.149020,0.192157,0.282353,0.140000)",0.00000039,239,1285,"rgba(38, 49, 72, 0.14)"
+DARWIN_LIGHT,--dsw-alias-interactive-bg-hover-danger,match,"rgba(0.925490,0.074510,0.074510,0.050000)","rgba(0.925490,0.074510,0.074510,0.050000)",0.00000020,240,1286,"rgba(236, 19, 19, 0.05)"
+DARWIN_LIGHT,--dsw-alias-interactive-bg-hover-solid,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,241,1287,var(--dsw-static-neutral-bluish-75)
+DARWIN_LIGHT,--dsw-alias-json-tree-hover,match,"rgba(0.235294,0.250980,0.262745,0.040000)","rgba(0.235294,0.250980,0.262745,0.040000)",0.00000039,243,1288,rgb(60 64 67 / 4%)
+DARWIN_LIGHT,--dsw-alias-json-tree-icon,match,"rgba(0.372549,0.388235,0.407843,1.000000)","rgba(0.372549,0.388235,0.407843,1.000000)",0.00000029,244,1289,#5f6368
+DARWIN_LIGHT,--dsw-alias-json-tree-keyword,match,"rgba(0.109804,0.000000,0.811765,1.000000)","rgba(0.109804,0.000000,0.811765,1.000000)",0.00000029,245,1290,#1c00cf
+DARWIN_LIGHT,--dsw-alias-json-tree-number,match,"rgba(0.109804,0.000000,0.811765,1.000000)","rgba(0.109804,0.000000,0.811765,1.000000)",0.00000029,246,1291,#1c00cf
+DARWIN_LIGHT,--dsw-alias-json-tree-property,match,"rgba(0.533333,0.074510,0.568627,1.000000)","rgba(0.533333,0.074510,0.568627,1.000000)",0.00000045,247,1292,#881391
+DARWIN_LIGHT,--dsw-alias-json-tree-punctuation,match,"rgba(0.125490,0.129412,0.141176,1.000000)","rgba(0.125490,0.129412,0.141176,1.000000)",0.00000047,248,1293,#202124
+DARWIN_LIGHT,--dsw-alias-json-tree-string,match,"rgba(0.768627,0.101961,0.086275,1.000000)","rgba(0.768627,0.101961,0.086275,1.000000)",0.00000049,249,1294,#c41a16
+DARWIN_LIGHT,--dsw-alias-label-caption,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,250,1295,var(--dsw-static-neutral-bluish-400)
+DARWIN_LIGHT,--dsw-alias-label-deep-diving,match,"rgba(0.205490,0.367451,0.730196,1.000000)","rgba(0.205490,0.367451,0.730196,1.000000)",0.00000020,251,1296,"color-mix(in srgb, var(--dsw-static-deepseek-500) 70%, var(--dsw-static-blue-950))"
+DARWIN_LIGHT,--dsw-alias-label-deep-diving-shimmer,match,"rgba(0.139608,0.240392,0.501176,1.000000)","rgba(0.139608,0.240392,0.501176,1.000000)",0.00000047,252,1297,"color-mix(in srgb, var(--dsw-static-deepseek-500) 30%, var(--dsw-static-blue-950))"
+DARWIN_LIGHT,--dsw-alias-label-dimmed,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,253,1298,var(--dsw-static-neutral-bluish-200)
+DARWIN_LIGHT,--dsw-alias-label-document-preview,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,180,1299,var(--dsw-static-neutral-bluish-700)
+DARWIN_LIGHT,--dsw-alias-label-on-color,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,254,1300,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-label-primary,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,259,1301,var(--dsw-static-neutral-bluish-1000)
+DARWIN_LIGHT,--dsw-alias-label-primary-bluish,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,255,1302,var(--dsw-static-blue-900)
+DARWIN_LIGHT,--dsw-alias-label-primary-dimmed,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,256,1303,var(--dsw-static-neutral-bluish-950)
+DARWIN_LIGHT,--dsw-alias-label-primary-foreground,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,257,1304,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-label-primary-inverted,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,258,1305,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-label-secondary,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,260,1306,var(--dsw-static-neutral-bluish-700)
+DARWIN_LIGHT,--dsw-alias-label-shimmer,match,"rgba(0.000000,0.000000,0.000000,0.300000)","rgba(0.000000,0.000000,0.000000,0.300000)",0.00000000,261,1307,"color-mix(in srgb, var(--dsw-static-neutral-1000) 30%, transparent)"
+DARWIN_LIGHT,--dsw-alias-label-tertiary,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,262,1308,var(--dsw-static-neutral-bluish-600)
+DARWIN_LIGHT,--dsw-alias-link,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,264,1309,var(--dsw-static-deepseek-500)
+DARWIN_LIGHT,--dsw-alias-markdown-citation,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,265,1310,var(--dsw-static-neutral-bluish-100)
+DARWIN_LIGHT,--dsw-alias-markdown-code-block,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,267,1311,var(--dsw-static-neutral-bluish-50)
+DARWIN_LIGHT,--dsw-alias-markdown-code-block-banner,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,266,1312,var(--dsw-static-neutral-bluish-50)
+DARWIN_LIGHT,--dsw-alias-markdown-code-segment-selected,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,268,1313,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-markdown-code-segment-unselected,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,269,1314,var(--dsw-static-neutral-bluish-75)
+DARWIN_LIGHT,--dsw-alias-markdown-inline-code,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,270,1315,var(--dsw-static-neutral-50)
+DARWIN_LIGHT,--dsw-alias-markdown-placeholder,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,271,1316,var(--dsw-static-neutral-bluish-60)
+DARWIN_LIGHT,--dsw-alias-markdown-tag,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,272,1317,var(--dsw-static-neutral-bluish-75)
+DARWIN_LIGHT,--dsw-alias-menu-group-header-fill,match,"rgba(0.972549,0.976471,0.980392,0.940000)","rgba(0.972549,0.976471,0.980392,0.940000)",0.00000041,317,1318,"rgba(248, 249, 250, 0.94)"
+DARWIN_LIGHT,--dsw-alias-menu-icon,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,263,1319,var(--dsw-static-neutral-bluish-800)
+DARWIN_LIGHT,--dsw-alias-scrollbar-bg-l1,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,273,1320,var(--dsw-static-neutral-200)
+DARWIN_LIGHT,--dsw-alias-scrollbar-bg-l2,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,274,1321,var(--dsw-static-neutral-200)
+DARWIN_LIGHT,--dsw-alias-scrollbar-hover-l1,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,275,1322,var(--dsw-static-neutral-300)
+DARWIN_LIGHT,--dsw-alias-scrollbar-hover-l2,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,276,1323,var(--dsw-static-neutral-300)
+DARWIN_LIGHT,--dsw-alias-state-business-primary,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,277,1324,var(--dsw-static-deepseek-500)
+DARWIN_LIGHT,--dsw-alias-state-business-tertiary,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,278,1325,var(--dsw-static-deepseek-100)
+DARWIN_LIGHT,--dsw-alias-state-done-primary,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,287,1326,var(--dsw-static-violet-600)
+DARWIN_LIGHT,--dsw-alias-state-error-primary,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,288,1327,var(--dsw-static-red-600)
+DARWIN_LIGHT,--dsw-alias-state-error-secondary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,289,1328,var(--dsw-static-red-400)
+DARWIN_LIGHT,--dsw-alias-state-idle-primary,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,290,1329,var(--dsw-static-neutral-300)
+DARWIN_LIGHT,--dsw-alias-state-success-primary,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,291,1330,var(--dsw-static-green-500)
+DARWIN_LIGHT,--dsw-alias-state-success-secondary,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,292,1331,var(--dsw-static-green-400)
+DARWIN_LIGHT,--dsw-alias-state-success-tertiary,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,293,1332,var(--dsw-static-green-100)
+DARWIN_LIGHT,--dsw-alias-state-warn-label,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,294,1333,var(--dsw-static-amber-600)
+DARWIN_LIGHT,--dsw-alias-state-warn-primary,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,295,1334,var(--dsw-static-amber-500)
+DARWIN_LIGHT,--dsw-alias-state-warn-secondary,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,296,1335,var(--dsw-static-amber-400)
+DARWIN_LIGHT,--dsw-alias-state-warn-tertiary,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,297,1336,var(--dsw-static-amber-100)
+DARWIN_LIGHT,--dsw-alias-switch-thumb,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,298,1337,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-toast-action,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,299,1338,var(--dsw-static-deepseek-400)
+DARWIN_LIGHT,--dsw-alias-toast-bg,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,300,1339,var(--dsw-static-neutral-bluish-800)
+DARWIN_LIGHT,--dsw-alias-toast-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,301,1340,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-tooltip-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,302,1341,var(--dsw-static-neutral-bluish-850)
+DARWIN_LIGHT,--dsw-alias-tooltip-key-bg,match,"rgba(0.321490,0.321490,0.327922,1.000000)","rgba(0.321490,0.321490,0.327922,1.000000)",0.00000043,303,1342,"color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)"
+DARWIN_LIGHT,--dsw-alias-tooltip-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,304,1343,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-alias-trajectory-accent,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,305,1344,var(--dsw-static-blue-500)
+DARWIN_LIGHT,--dsw-alias-turn-trigger-bg,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,306,1345,var(--dsw-alias-markdown-code-block)
+DARWIN_LIGHT,--dsw-alias-turn-trigger-bg-hover,match,"rgba(0.149020,0.192157,0.282353,0.060000)","rgba(0.149020,0.192157,0.282353,0.060000)",0.00000039,307,1346,var(--dsw-alias-interactive-bg-hover)
+DARWIN_LIGHT,--dsw-menu-surface-fill,match,"rgba(0.988235,0.992157,0.996078,0.700000)","rgba(0.988235,0.992157,0.996078,0.700000)",0.00000043,316,1347,"rgba(252, 253, 254, 0.7)"
+DARWIN_LIGHT,--dsw-specific-bubble,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,309,1348,var(--dsw-static-deepseek-50)
+DARWIN_LIGHT,--dsw-specific-bubble-highlight,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,308,1349,var(--dsw-static-deepseek-200)
+DARWIN_LIGHT,--dsw-specific-file-upload-track,match,"rgba(0.000000,0.000000,0.000000,0.080000)","rgba(0.000000,0.000000,0.000000,0.080000)",0.00000000,311,1350,"rgba(0, 0, 0, 0.08)"
+DARWIN_LIGHT,--dsw-specific-guide-hero,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,312,1351,var(--dsw-static-neutral-200)
+DARWIN_LIGHT,--dsw-specific-input-major,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,314,1352,var(--dsw-static-neutral-bluish-00)
+DARWIN_LIGHT,--dsw-specific-login-input,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,315,1353,var(--dsw-static-neutral-bluish-50)
+DARWIN_LIGHT,--dsw-specific-menu,match,"rgba(0.972549,0.976471,0.980392,0.940000)","rgba(0.972549,0.976471,0.980392,0.940000)",0.00000041,480,1354,"rgba(248, 249, 250, 0.94)"
+DARWIN_LIGHT,--dsw-specific-selector,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,319,1355,var(--dsw-static-neutral-bluish-60)
+DARWIN_LIGHT,--dsw-specific-sidebar-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,320,1356,var(--dsw-static-neutral-bluish-50)
+DARWIN_LIGHT,--dsw-specific-sidebar-glass-collapsed-fill,match,"rgba(0.000000,0.000000,0.000000,0.000000)","rgba(0.000000,0.000000,0.000000,0.000000)",0.00000000,492,1357,transparent
+DARWIN_LIGHT,--dsw-specific-sidebar-glass-collapsed-hover,match,"rgba(0.149020,0.192157,0.282353,0.060000)","rgba(0.149020,0.192157,0.282353,0.060000)",0.00000039,493,1358,var(--dsw-alias-interactive-bg-hover)
+DARWIN_LIGHT,--dsw-specific-sidebar-glass-fill,match,"rgba(1.000000,1.000000,1.000000,0.550000)","rgba(1.000000,1.000000,1.000000,0.550000)",0.00000000,494,1359,rgb(255 255 255 / 0.55)
+DARWIN_LIGHT,--dsw-specific-sidebar-glass-hover,match,"rgba(1.000000,1.000000,1.000000,0.300000)","rgba(1.000000,1.000000,1.000000,0.300000)",0.00000000,495,1360,rgb(255 255 255 / 0.3)
+DARWIN_LIGHT,--dsw-specific-sidebar-nav-item-active,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,322,1361,var(--dsw-static-neutral-bluish-100)
+DARWIN_LIGHT,--dsw-specific-sidebar-nav-item-active-accent,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,321,1362,var(--dsw-static-deepseek-100)
+DARWIN_LIGHT,--dsw-specific-sidebar-right-flash,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,313,1363,var(--dsw-alias-brand-primary-new-colorprimary-new-color)
+DARWIN_LIGHT,--dsw-specific-sidebar-tint,match,"rgba(0.961529,0.969216,0.983020,0.400000)","rgba(0.961529,0.969216,0.983020,0.400000)",0.00000041,496,1364,"color-mix(in srgb, color-mix(in srgb, var(--dsw-specific-sidebar-fill) 97%, rgb(122 155 240)) 40%, transparent)"
+DARWIN_LIGHT,--dsw-specific-sidebar-wash-bottom,match,"rgba(0.560784,0.537255,0.721569,0.090000)","rgba(0.560784,0.537255,0.721569,0.090000)",0.00000037,497,1365,rgb(143 137 184 / 0.09)
+DARWIN_LIGHT,--dsw-specific-sidebar-wash-bottom-clear,match,"rgba(0.560784,0.537255,0.721569,0.000000)","rgba(0.560784,0.537255,0.721569,0.000000)",0.00000037,498,1366,rgb(143 137 184 / 0)
+DARWIN_LIGHT,--dsw-specific-sidebar-wash-top,match,"rgba(0.478431,0.607843,0.941176,0.100000)","rgba(0.478431,0.607843,0.941176,0.100000)",0.00000047,499,1367,rgb(122 155 240 / 0.1)
+DARWIN_LIGHT,--dsw-specific-sidebar-wash-top-clear,match,"rgba(0.478431,0.607843,0.941176,0.000000)","rgba(0.478431,0.607843,0.941176,0.000000)",0.00000047,500,1368,rgb(122 155 240 / 0)
+DARWIN_LIGHT,--dsw-specific-tip,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,323,1369,var(--dsw-static-neutral-bluish-60)
+DARWIN_LIGHT,--dsw-static-amber-100,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,5,1370,"rgb(254, 245, 231)"
+DARWIN_LIGHT,--dsw-static-amber-400,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,6,1371,"rgb(247, 173, 49)"
+DARWIN_LIGHT,--dsw-static-amber-500,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,7,1372,"rgb(245, 158, 11)"
+DARWIN_LIGHT,--dsw-static-amber-600,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,8,1373,"rgb(221, 134, 41)"
+DARWIN_LIGHT,--dsw-static-amber-900,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,9,1374,"rgb(39, 36, 31)"
+DARWIN_LIGHT,--dsw-static-blue-100,match,"rgba(0.858824,0.917647,0.996078,1.000000)","rgba(0.858824,0.917647,0.996078,1.000000)",0.00000047,10,1375,"rgb(219, 234, 254)"
+DARWIN_LIGHT,--dsw-static-blue-300,match,"rgba(0.576471,0.772549,0.992157,1.000000)","rgba(0.576471,0.772549,0.992157,1.000000)",0.00000041,11,1376,"rgb(147, 197, 253)"
+DARWIN_LIGHT,--dsw-static-blue-400,match,"rgba(0.376471,0.647059,0.980392,1.000000)","rgba(0.376471,0.647059,0.980392,1.000000)",0.00000041,12,1377,"rgb(96, 165, 250)"
+DARWIN_LIGHT,--dsw-static-blue-450,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,13,1378,"rgb(77, 147, 248)"
+DARWIN_LIGHT,--dsw-static-blue-50,match,"rgba(0.937255,0.964706,1.000000,1.000000)","rgba(0.937255,0.964706,1.000000,1.000000)",0.00000012,15,1379,"rgb(239, 246, 255)"
+DARWIN_LIGHT,--dsw-static-blue-500,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,14,1380,"rgb(59, 130, 246)"
+DARWIN_LIGHT,--dsw-static-blue-50p,match,"rgba(0.917647,0.952941,1.000000,1.000000)","rgba(0.917647,0.952941,1.000000,1.000000)",0.00000018,16,1381,"rgb(234, 243, 255)"
+DARWIN_LIGHT,--dsw-static-blue-600,match,"rgba(0.145098,0.388235,0.921569,1.000000)","rgba(0.145098,0.388235,0.921569,1.000000)",0.00000037,17,1382,"rgb(37, 99, 235)"
+DARWIN_LIGHT,--dsw-static-blue-75,match,"rgba(0.898039,0.941176,1.000000,1.000000)","rgba(0.898039,0.941176,1.000000,1.000000)",0.00000047,18,1383,"rgb(229, 240, 255)"
+DARWIN_LIGHT,--dsw-static-blue-800,match,"rgba(0.117647,0.250980,0.686275,1.000000)","rgba(0.117647,0.250980,0.686275,1.000000)",0.00000049,19,1384,"rgb(30, 64, 175)"
+DARWIN_LIGHT,--dsw-static-blue-900,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,20,1385,"rgb(14, 48, 116)"
+DARWIN_LIGHT,--dsw-static-blue-950,match,"rgba(0.090196,0.145098,0.329412,1.000000)","rgba(0.090196,0.145098,0.329412,1.000000)",0.00000024,21,1386,"rgb(23, 37, 84)"
+DARWIN_LIGHT,--dsw-static-deepseek-100,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,22,1387,"rgb(228, 237, 253)"
+DARWIN_LIGHT,--dsw-static-deepseek-200,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,23,1388,"rgb(211, 226, 255)"
+DARWIN_LIGHT,--dsw-static-deepseek-300,match,"rgba(0.717647,0.784314,0.996078,1.000000)","rgba(0.717647,0.784314,0.996078,1.000000)",0.00000043,24,1389,"rgb(183, 200, 254)"
+DARWIN_LIGHT,--dsw-static-deepseek-400,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,26,1390,"rgb(122, 170, 255)"
+DARWIN_LIGHT,--dsw-static-deepseek-450,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,27,1391,"rgb(86, 134, 254)"
+DARWIN_LIGHT,--dsw-static-deepseek-50,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,29,1392,"rgb(237, 243, 254)"
+DARWIN_LIGHT,--dsw-static-deepseek-500,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,28,1393,"rgb(65, 118, 230)"
+DARWIN_LIGHT,--dsw-static-deepseek-600,match,"rgba(0.282353,0.407843,0.698039,1.000000)","rgba(0.282353,0.407843,0.698039,1.000000)",0.00000022,30,1394,"rgb(72, 104, 178)"
+DARWIN_LIGHT,--dsw-static-deepseek-700-delete,match,"rgba(0.184314,0.298039,0.560784,1.000000)","rgba(0.184314,0.298039,0.560784,1.000000)",0.00000031,31,1395,"rgb(47, 76, 143)"
+DARWIN_LIGHT,--dsw-static-deepseek-800,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,32,1396,"rgb(52, 65, 91)"
+DARWIN_LIGHT,--dsw-static-deepseek-900,match,"rgba(0.156863,0.192157,0.258824,1.000000)","rgba(0.156863,0.192157,0.258824,1.000000)",0.00000047,33,1397,"rgb(40, 49, 66)"
+DARWIN_LIGHT,--dsw-static-green-100,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,34,1398,"rgb(230, 250, 237)"
+DARWIN_LIGHT,--dsw-static-green-400,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,35,1399,"rgb(78, 209, 126)"
+DARWIN_LIGHT,--dsw-static-green-500,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,36,1400,"rgb(34, 197, 94)"
+DARWIN_LIGHT,--dsw-static-green-500-a08,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,37,1401,rgb(34 197 94 / 8%)
+DARWIN_LIGHT,--dsw-static-green-500-a12,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,38,1402,rgb(34 197 94 / 12%)
+DARWIN_LIGHT,--dsw-static-green-900,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,39,1403,"rgb(35, 60, 44)"
+DARWIN_LIGHT,--dsw-static-neutral-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,40,1404,"rgb(255, 255, 255)"
+DARWIN_LIGHT,--dsw-static-neutral-100,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,42,1405,"rgb(245, 245, 245)"
+DARWIN_LIGHT,--dsw-static-neutral-1000,match,"rgba(0.000000,0.000000,0.000000,1.000000)","rgba(0.000000,0.000000,0.000000,1.000000)",0.00000000,41,1406,"rgb(0, 0, 0)"
+DARWIN_LIGHT,--dsw-static-neutral-150,match,"rgba(0.929412,0.929412,0.929412,1.000000)","rgba(0.929412,0.929412,0.929412,1.000000)",0.00000024,43,1407,"rgb(237, 237, 237)"
+DARWIN_LIGHT,--dsw-static-neutral-200,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,44,1408,"rgb(229, 229, 229)"
+DARWIN_LIGHT,--dsw-static-neutral-250,match,"rgba(0.862745,0.862745,0.862745,1.000000)","rgba(0.862745,0.862745,0.862745,1.000000)",0.00000010,45,1409,"rgb(220, 220, 220)"
+DARWIN_LIGHT,--dsw-static-neutral-300,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,46,1410,"rgb(212, 212, 212)"
+DARWIN_LIGHT,--dsw-static-neutral-400,match,"rgba(0.635294,0.643137,0.650980,1.000000)","rgba(0.635294,0.643137,0.650980,1.000000)",0.00000039,47,1411,"rgb(162, 164, 166)"
+DARWIN_LIGHT,--dsw-static-neutral-50,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,49,1412,"rgb(250, 250, 250)"
+DARWIN_LIGHT,--dsw-static-neutral-500,match,"rgba(0.498039,0.509804,0.529412,1.000000)","rgba(0.498039,0.509804,0.529412,1.000000)",0.00000024,48,1413,"rgb(127, 130, 135)"
+DARWIN_LIGHT,--dsw-static-neutral-550,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,50,1414,"rgb(101, 103, 107)"
+DARWIN_LIGHT,--dsw-static-neutral-600,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,51,1415,"rgb(84, 85, 87)"
+DARWIN_LIGHT,--dsw-static-neutral-700,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,52,1416,"rgb(60, 60, 61)"
+DARWIN_LIGHT,--dsw-static-neutral-800,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,53,1417,"rgb(41, 41, 41)"
+DARWIN_LIGHT,--dsw-static-neutral-850,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,54,1418,"rgb(33, 33, 35)"
+DARWIN_LIGHT,--dsw-static-neutral-900,match,"rgba(0.058824,0.058824,0.058824,1.000000)","rgba(0.058824,0.058824,0.058824,1.000000)",0.00000047,55,1419,"rgb(15, 15, 15)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,56,1420,"rgb(255, 255, 255)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-100,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,58,1421,"rgb(235, 238, 242)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-1000,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,57,1422,"rgb(15, 17, 21)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-150,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,59,1423,"rgb(233, 236, 242)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-200,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,60,1424,"rgb(225, 229, 238)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-300,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,61,1425,"rgb(207, 211, 214)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-310,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,62,1426,"rgb(202, 210, 219)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-400,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,63,1427,"rgb(173, 178, 184)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-50,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,65,1428,"rgb(249, 250, 251)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-500,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,64,1429,"rgb(151, 157, 166)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-55,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,66,1430,"rgb(245, 247, 250)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-60,match,"rgba(0.960784,0.964706,0.968627,1.000000)","rgba(0.960784,0.964706,0.968627,1.000000)",0.00000045,68,1431,"rgb(245, 246, 247)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-600,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,67,1432,"rgb(129, 133, 140)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-700,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,69,1433,"rgb(97, 102, 107)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-75,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,71,1434,"rgb(241, 243, 245)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-750,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,70,1435,"rgb(67, 69, 74)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-800,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,72,1436,"rgb(53, 54, 56)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-850,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,73,1437,"rgb(44, 44, 46)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-875,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,74,1438,"rgb(35, 35, 36)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-90,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,76,1439,"rgb(237, 240, 244)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-900,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,75,1440,"rgb(27, 27, 28)"
+DARWIN_LIGHT,--dsw-static-neutral-bluish-950,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,77,1441,"rgb(21, 21, 23)"
+DARWIN_LIGHT,--dsw-static-red-100,match,"rgba(0.996078,0.886275,0.886275,1.000000)","rgba(0.996078,0.886275,0.886275,1.000000)",0.00000049,78,1442,"rgb(254, 226, 226)"
+DARWIN_LIGHT,--dsw-static-red-400,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,79,1443,"rgb(242, 90, 90)"
+DARWIN_LIGHT,--dsw-static-red-400-a12,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,80,1444,rgb(242 90 90 / 12%)
+DARWIN_LIGHT,--dsw-static-red-50,match,"rgba(0.996078,0.949020,0.949020,1.000000)","rgba(0.996078,0.949020,0.949020,1.000000)",0.00000043,82,1445,"rgb(254, 242, 242)"
+DARWIN_LIGHT,--dsw-static-red-500,match,"rgba(0.937255,0.266667,0.266667,1.000000)","rgba(0.937255,0.266667,0.266667,1.000000)",0.00000033,81,1446,"rgb(239, 68, 68)"
+DARWIN_LIGHT,--dsw-static-red-600,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,83,1447,"rgb(236, 19, 19)"
+DARWIN_LIGHT,--dsw-static-red-600-a08,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,84,1448,rgb(236 19 19 / 8%)
+DARWIN_LIGHT,--dsw-static-red-900,match,"rgba(0.341176,0.047059,0.047059,1.000000)","rgba(0.341176,0.047059,0.047059,1.000000)",0.00000047,85,1449,"rgb(87, 12, 12)"
+DARWIN_LIGHT,--dsw-static-violet-400,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,86,1450,"rgb(167, 139, 250)"
+DARWIN_LIGHT,--dsw-static-violet-600,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,87,1451,"rgb(124, 58, 237)"
+DARWIN_DARK,--dsw-alias-bg-base,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,329,1456,var(--dsw-static-neutral-bluish-950)
+DARWIN_DARK,--dsw-alias-bg-document-preview,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,330,1457,var(--dsw-static-neutral-bluish-950)
+DARWIN_DARK,--dsw-alias-bg-document-selection,match,"rgba(0.231373,0.509804,0.964706,0.400000)","rgba(0.231373,0.509804,0.964706,0.400000)",0.00000045,331,1458,"color-mix(in srgb, var(--dsw-static-blue-500) 40%, transparent)"
+DARWIN_DARK,--dsw-alias-bg-layer-1,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,333,1459,var(--dsw-static-neutral-bluish-875)
+DARWIN_DARK,--dsw-alias-bg-layer-2,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,334,1460,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-bg-layer-3,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,335,1461,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-bg-mask-1,match,"rgba(0.000000,0.000000,0.000000,0.500000)","rgba(0.000000,0.000000,0.000000,0.500000)",0.00000000,336,1462,"rgba(0, 0, 0, 0.5)"
+DARWIN_DARK,--dsw-alias-bg-mask-2,match,"rgba(0.000000,0.000000,0.000000,0.200000)","rgba(0.000000,0.000000,0.000000,0.200000)",0.00000000,337,1463,"rgba(0, 0, 0, 0.2)"
+DARWIN_DARK,--dsw-alias-bg-mask-3,match,"rgba(0.000000,0.000000,0.000000,0.480000)","rgba(0.000000,0.000000,0.000000,0.480000)",0.00000000,338,1464,"rgba(0, 0, 0, 0.48)"
+DARWIN_DARK,--dsw-alias-bg-mask-drop,match,"rgba(0.152941,0.152941,0.188235,0.700000)","rgba(0.152941,0.152941,0.188235,0.700000)",0.00000029,340,1465,"rgba(39, 39, 48, 0.7)"
+DARWIN_DARK,--dsw-alias-bg-mask-photo,match,"rgba(0.000000,0.000000,0.000000,0.880000)","rgba(0.000000,0.000000,0.000000,0.880000)",0.00000000,339,1466,"rgba(0, 0, 0, 0.88)"
+DARWIN_DARK,--dsw-alias-bg-module-platform,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,341,1467,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-bg-multi-select,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,342,1468,var(--dsw-static-neutral-850)
+DARWIN_DARK,--dsw-alias-bg-overlay,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,343,1469,var(--dsw-static-neutral-bluish-700)
+DARWIN_DARK,--dsw-alias-bg-skeleton,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,344,1470,"rgba(255, 255, 255, 0.08)"
+DARWIN_DARK,--dsw-alias-border-inverted,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,346,1471,"rgba(255, 255, 255, 0.06)"
+DARWIN_DARK,--dsw-alias-border-inverted2,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,345,1472,"rgba(255, 255, 255, 0.08)"
+DARWIN_DARK,--dsw-alias-border-l1,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,347,1473,"rgba(255, 255, 255, 0.06)"
+DARWIN_DARK,--dsw-alias-border-l2,match,"rgba(1.000000,1.000000,1.000000,0.120000)","rgba(1.000000,1.000000,1.000000,0.120000)",0.00000000,349,1474,"rgba(255, 255, 255, 0.12)"
+DARWIN_DARK,--dsw-alias-border-l2-darkmode-thin,match,"rgba(1.000000,1.000000,1.000000,0.060000)","rgba(1.000000,1.000000,1.000000,0.060000)",0.00000000,348,1475,"rgba(255, 255, 255, 0.06)"
+DARWIN_DARK,--dsw-alias-border-l3,match,"rgba(1.000000,1.000000,1.000000,0.160000)","rgba(1.000000,1.000000,1.000000,0.160000)",0.00000000,350,1476,"rgba(255, 255, 255, 0.16)"
+DARWIN_DARK,--dsw-alias-border-l4,match,"rgba(1.000000,1.000000,1.000000,0.200000)","rgba(1.000000,1.000000,1.000000,0.200000)",0.00000000,351,1477,"rgba(255, 255, 255, 0.2)"
+DARWIN_DARK,--dsw-alias-border-selected,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,352,1478,var(--dsw-static-neutral-bluish-400)
+DARWIN_DARK,--dsw-alias-brand-primary,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,355,1479,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-brand-primary-invert,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,353,1480,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-brand-primary-new-colorprimary-new-color,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,354,1481,var(--dsw-static-deepseek-450)
+DARWIN_DARK,--dsw-alias-brand-text,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,356,1482,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-button-contrast-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,357,1483,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-button-elevated-fill,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,358,1484,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-button-floating-fill,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,359,1485,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-button-floating-hover,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,360,1486,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-button-ghost-active-border,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,361,1487,var(--dsw-static-neutral-bluish-600)
+DARWIN_DARK,--dsw-alias-button-ghost-active-fill,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,362,1488,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-button-ghost-active-hover,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,363,1489,var(--dsw-static-neutral-bluish-700)
+DARWIN_DARK,--dsw-alias-button-info-fill,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,364,1490,var(--dsw-static-deepseek-400)
+DARWIN_DARK,--dsw-alias-button-info-hover,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,365,1491,var(--dsw-static-deepseek-500)
+DARWIN_DARK,--dsw-alias-button-primary-dimmed,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,366,1492,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-button-primary-fill,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,367,1493,var(--dsw-alias-brand-primary)
+DARWIN_DARK,--dsw-alias-button-primary-hover,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,368,1494,var(--dsw-static-neutral-bluish-100)
+DARWIN_DARK,--dsw-alias-button-tool-bar-fill,match,"rgba(0.329412,0.333333,0.341176,0.500000)","rgba(0.329412,0.333333,0.341176,0.500000)",0.00000047,370,1495,"rgba(84, 85, 87, 0.5)"
+DARWIN_DARK,--dsw-alias-button-tool-bar-fill-invisible,match,"rgba(0.121569,0.121569,0.121569,0.360000)","rgba(0.121569,0.121569,0.121569,0.360000)",0.00000037,369,1496,"rgba(31, 31, 31, 0.36)"
+DARWIN_DARK,--dsw-alias-button-tool-bar-hover,match,"rgba(0.329412,0.333333,0.341176,0.600000)","rgba(0.329412,0.333333,0.341176,0.600000)",0.00000047,371,1497,"rgba(84, 85, 87, 0.6)"
+DARWIN_DARK,--dsw-alias-card-fill,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,372,1498,var(--dsw-static-neutral-850)
+DARWIN_DARK,--dsw-alias-card-fill-hover,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,373,1499,var(--dsw-static-neutral-800)
+DARWIN_DARK,--dsw-alias-card-tile-fill,match,"rgba(1.000000,1.000000,1.000000,0.050000)","rgba(1.000000,1.000000,1.000000,0.050000)",0.00000000,374,1500,"color-mix(in srgb, var(--dsw-static-neutral-00) 5%, transparent)"
+DARWIN_DARK,--dsw-alias-chart-messages,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,375,1501,var(--dsw-static-blue-450)
+DARWIN_DARK,--dsw-alias-chart-system,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,376,1502,var(--dsw-static-neutral-bluish-400)
+DARWIN_DARK,--dsw-alias-chart-tools,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,377,1503,var(--dsw-static-violet-400)
+DARWIN_DARK,--dsw-alias-code-diff-added,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,431,1504,var(--dsw-static-green-500-a12)
+DARWIN_DARK,--dsw-alias-code-diff-deleted,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,432,1505,var(--dsw-static-red-400-a12)
+DARWIN_DARK,--dsw-alias-file-diff-added-bg,match,"rgba(0.121569,0.192157,0.141176,1.000000)","rgba(0.121569,0.192157,0.141176,1.000000)",0.00000047,433,1506,"rgb(31, 49, 36)"
+DARWIN_DARK,--dsw-alias-file-diff-added-gutter,match,"rgba(0.074510,0.125490,0.086275,1.000000)","rgba(0.074510,0.125490,0.086275,1.000000)",0.00000049,434,1507,"rgb(19, 32, 22)"
+DARWIN_DARK,--dsw-alias-file-diff-added-marker,match,"rgba(0.254902,0.788235,0.466667,1.000000)","rgba(0.254902,0.788235,0.466667,1.000000)",0.00000033,435,1508,"rgb(65, 201, 119)"
+DARWIN_DARK,--dsw-alias-file-diff-deleted-bg,match,"rgba(0.235294,0.121569,0.105882,1.000000)","rgba(0.235294,0.121569,0.105882,1.000000)",0.00000037,436,1509,"rgb(60, 31, 27)"
+DARWIN_DARK,--dsw-alias-file-diff-deleted-gutter,match,"rgba(0.156863,0.074510,0.054902,1.000000)","rgba(0.156863,0.074510,0.054902,1.000000)",0.00000025,437,1510,"rgb(40, 19, 14)"
+DARWIN_DARK,--dsw-alias-file-diff-deleted-marker,match,"rgba(0.980392,0.258824,0.243137,1.000000)","rgba(0.980392,0.258824,0.243137,1.000000)",0.00000047,438,1511,"rgb(250, 66, 62)"
+DARWIN_DARK,--dsw-alias-hovercard-bg,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,378,1512,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-hovercard-label-primary,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,379,1513,var(--dsw-static-neutral-bluish-00)
+DARWIN_DARK,--dsw-alias-hovercard-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,380,1514,var(--dsw-static-neutral-bluish-300)
+DARWIN_DARK,--dsw-alias-hovercard-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,381,1515,var(--dsw-static-neutral-bluish-400)
+DARWIN_DARK,--dsw-alias-hovercard-state-done,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,382,1516,var(--dsw-static-violet-400)
+DARWIN_DARK,--dsw-alias-hovercard-state-error,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,383,1517,var(--dsw-static-red-400)
+DARWIN_DARK,--dsw-alias-illustration-background,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,384,1518,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-illustration-backing,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,385,1519,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-illustration-detail,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,386,1520,var(--dsw-static-neutral-bluish-600)
+DARWIN_DARK,--dsw-alias-illustration-inset,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,387,1521,var(--dsw-alias-illustration-backing)
+DARWIN_DARK,--dsw-alias-illustration-shadow,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,388,1522,var(--dsw-alias-illustration-backing)
+DARWIN_DARK,--dsw-alias-illustration-surface,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,389,1523,var(--dsw-static-neutral-bluish-700)
+DARWIN_DARK,--dsw-alias-interactive-bg-active,match,"rgba(1.000000,1.000000,1.000000,0.140000)","rgba(1.000000,1.000000,1.000000,0.140000)",0.00000000,390,1524,"rgba(255, 255, 255, 0.14)"
+DARWIN_DARK,--dsw-alias-interactive-bg-hover,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,394,1525,"rgba(255, 255, 255, 0.08)"
+DARWIN_DARK,--dsw-alias-interactive-bg-hover-accent,match,"rgba(1.000000,1.000000,1.000000,0.240000)","rgba(1.000000,1.000000,1.000000,0.240000)",0.00000000,391,1526,"rgba(255, 255, 255, 0.24)"
+DARWIN_DARK,--dsw-alias-interactive-bg-hover-danger,match,"rgba(0.949020,0.352941,0.352941,0.150000)","rgba(0.949020,0.352941,0.352941,0.150000)",0.00000039,392,1527,"rgba(242, 90, 90, 0.15)"
+DARWIN_DARK,--dsw-alias-interactive-bg-hover-solid,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,393,1528,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-json-tree-hover,match,"rgba(0.909804,0.917647,0.929412,0.050000)","rgba(0.909804,0.917647,0.929412,0.050000)",0.00000024,395,1529,rgb(232 234 237 / 5%)
+DARWIN_DARK,--dsw-alias-json-tree-icon,match,"rgba(0.603922,0.627451,0.650980,1.000000)","rgba(0.603922,0.627451,0.650980,1.000000)",0.00000043,396,1530,#9aa0a6
+DARWIN_DARK,--dsw-alias-json-tree-keyword,match,"rgba(0.600000,0.784314,1.000000,1.000000)","rgba(0.600000,0.784314,1.000000,1.000000)",0.00000027,397,1531,#99c8ff
+DARWIN_DARK,--dsw-alias-json-tree-number,match,"rgba(0.600000,0.784314,1.000000,1.000000)","rgba(0.600000,0.784314,1.000000,1.000000)",0.00000027,398,1532,#99c8ff
+DARWIN_DARK,--dsw-alias-json-tree-property,match,"rgba(0.364706,0.690196,0.843137,1.000000)","rgba(0.364706,0.690196,0.843137,1.000000)",0.00000025,399,1533,#5db0d7
+DARWIN_DARK,--dsw-alias-json-tree-punctuation,match,"rgba(0.909804,0.917647,0.929412,1.000000)","rgba(0.909804,0.917647,0.929412,1.000000)",0.00000024,400,1534,#e8eaed
+DARWIN_DARK,--dsw-alias-json-tree-string,match,"rgba(0.949020,0.545098,0.509804,1.000000)","rgba(0.949020,0.545098,0.509804,1.000000)",0.00000039,401,1535,#f28b82
+DARWIN_DARK,--dsw-alias-label-caption,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,402,1536,var(--dsw-static-neutral-bluish-600)
+DARWIN_DARK,--dsw-alias-label-deep-diving,match,"rgba(0.490784,0.603137,0.872549,1.000000)","rgba(0.490784,0.603137,0.872549,1.000000)",0.00000031,403,1537,"color-mix(in srgb, var(--dsw-static-deepseek-450) 55%, var(--dsw-static-neutral-bluish-400))"
+DARWIN_DARK,--dsw-alias-label-deep-diving-shimmer,match,"rgba(0.542157,0.735490,0.994902,1.000000)","rgba(0.542157,0.735490,0.994902,1.000000)",0.00000020,404,1538,"color-mix(in srgb, var(--dsw-static-blue-300) 65%, var(--dsw-static-deepseek-400))"
+DARWIN_DARK,--dsw-alias-label-dimmed,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,405,1539,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-label-document-preview,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,332,1540,var(--dsw-static-neutral-bluish-300)
+DARWIN_DARK,--dsw-alias-label-on-color,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,406,1541,var(--dsw-static-neutral-bluish-00)
+DARWIN_DARK,--dsw-alias-label-primary,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,411,1542,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-label-primary-bluish,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,407,1543,var(--dsw-static-neutral-bluish-50)
+DARWIN_DARK,--dsw-alias-label-primary-dimmed,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,408,1544,var(--dsw-static-neutral-bluish-100)
+DARWIN_DARK,--dsw-alias-label-primary-foreground,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,409,1545,var(--dsw-static-neutral-bluish-1000)
+DARWIN_DARK,--dsw-alias-label-primary-inverted,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,410,1546,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-label-secondary,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,412,1547,var(--dsw-static-neutral-bluish-300)
+DARWIN_DARK,--dsw-alias-label-shimmer,match,"rgba(1.000000,1.000000,1.000000,0.450000)","rgba(1.000000,1.000000,1.000000,0.450000)",0.00000000,413,1548,"color-mix(in srgb, var(--dsw-static-neutral-00) 45%, transparent)"
+DARWIN_DARK,--dsw-alias-label-tertiary,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,414,1549,var(--dsw-static-neutral-bluish-400)
+DARWIN_DARK,--dsw-alias-link,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,416,1550,var(--dsw-static-deepseek-400)
+DARWIN_DARK,--dsw-alias-markdown-citation,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,417,1551,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-markdown-code-block,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,419,1552,var(--dsw-static-neutral-bluish-900)
+DARWIN_DARK,--dsw-alias-markdown-code-block-banner,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,418,1553,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-markdown-code-segment-selected,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,420,1554,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-alias-markdown-code-segment-unselected,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,421,1555,var(--dsw-static-neutral-bluish-900)
+DARWIN_DARK,--dsw-alias-markdown-inline-code,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,422,1556,var(--dsw-static-neutral-800)
+DARWIN_DARK,--dsw-alias-markdown-placeholder,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,423,1557,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-markdown-tag,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,424,1558,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-alias-menu-group-header-fill,match,"rgba(0.188235,0.192157,0.211765,0.940000)","rgba(0.188235,0.192157,0.211765,0.940000)",0.00000029,468,1559,"rgba(48, 49, 54, 0.94)"
+DARWIN_DARK,--dsw-alias-menu-icon,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,415,1560,var(--dsw-alias-label-primary-dimmed)
+DARWIN_DARK,--dsw-alias-scrollbar-bg-l1,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,425,1561,var(--dsw-static-neutral-700)
+DARWIN_DARK,--dsw-alias-scrollbar-bg-l2,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,426,1562,var(--dsw-static-neutral-600)
+DARWIN_DARK,--dsw-alias-scrollbar-hover-l1,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,427,1563,var(--dsw-static-neutral-600)
+DARWIN_DARK,--dsw-alias-scrollbar-hover-l2,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,428,1564,var(--dsw-static-neutral-550)
+DARWIN_DARK,--dsw-alias-state-business-primary,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,429,1565,var(--dsw-static-deepseek-400)
+DARWIN_DARK,--dsw-alias-state-business-tertiary,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,430,1566,var(--dsw-static-deepseek-800)
+DARWIN_DARK,--dsw-alias-state-done-primary,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,439,1567,var(--dsw-static-violet-400)
+DARWIN_DARK,--dsw-alias-state-error-primary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,440,1568,var(--dsw-static-red-400)
+DARWIN_DARK,--dsw-alias-state-error-secondary,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,441,1569,var(--dsw-static-red-400)
+DARWIN_DARK,--dsw-alias-state-idle-primary,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,442,1570,var(--dsw-static-neutral-600)
+DARWIN_DARK,--dsw-alias-state-success-primary,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,443,1571,var(--dsw-static-green-500)
+DARWIN_DARK,--dsw-alias-state-success-secondary,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,444,1572,var(--dsw-static-green-400)
+DARWIN_DARK,--dsw-alias-state-success-tertiary,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,445,1573,var(--dsw-static-green-900)
+DARWIN_DARK,--dsw-alias-state-warn-label,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,446,1574,var(--dsw-static-amber-600)
+DARWIN_DARK,--dsw-alias-state-warn-primary,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,447,1575,var(--dsw-static-amber-500)
+DARWIN_DARK,--dsw-alias-state-warn-secondary,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,448,1576,var(--dsw-static-amber-400)
+DARWIN_DARK,--dsw-alias-state-warn-tertiary,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,449,1577,var(--dsw-static-amber-900)
+DARWIN_DARK,--dsw-alias-switch-thumb,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,450,1578,var(--dsw-static-neutral-bluish-400)
+DARWIN_DARK,--dsw-alias-toast-action,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,451,1579,var(--dsw-static-deepseek-400)
+DARWIN_DARK,--dsw-alias-toast-bg,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,452,1580,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-toast-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,453,1581,var(--dsw-static-neutral-bluish-00)
+DARWIN_DARK,--dsw-alias-tooltip-bg,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,456,1582,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-alias-tooltip-key-bg,match,"rgba(0.395451,0.401882,0.417961,1.000000)","rgba(0.395451,0.401882,0.417961,1.000000)",0.00000035,457,1583,"color-mix(in srgb, var(--dsw-alias-tooltip-bg), white 18%)"
+DARWIN_DARK,--dsw-alias-tooltip-label,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,458,1584,var(--dsw-static-neutral-bluish-00)
+DARWIN_DARK,--dsw-alias-trajectory-accent,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,459,1585,var(--dsw-static-blue-500)
+DARWIN_DARK,--dsw-alias-turn-trigger-bg,match,"rgba(1.000000,1.000000,1.000000,0.080000)","rgba(1.000000,1.000000,1.000000,0.080000)",0.00000000,454,1586,var(--dsw-alias-interactive-bg-hover)
+DARWIN_DARK,--dsw-alias-turn-trigger-bg-hover,match,"rgba(1.000000,1.000000,1.000000,0.140000)","rgba(1.000000,1.000000,1.000000,0.140000)",0.00000000,455,1587,var(--dsw-alias-interactive-bg-active)
+DARWIN_DARK,--dsw-menu-surface-fill,match,"rgba(0.188235,0.192157,0.211765,0.640000)","rgba(0.188235,0.192157,0.211765,0.640000)",0.00000029,467,1588,"rgba(48, 49, 54, 0.64)"
+DARWIN_DARK,--dsw-specific-bubble,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,461,1589,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-specific-bubble-highlight,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,460,1590,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-specific-file-upload-track,match,"rgba(0.000000,0.000000,0.000000,0.080000)","rgba(0.000000,0.000000,0.000000,0.080000)",0.00000000,462,1591,"rgba(0, 0, 0, 0.08)"
+DARWIN_DARK,--dsw-specific-guide-hero,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,463,1592,var(--dsw-static-neutral-700)
+DARWIN_DARK,--dsw-specific-input-major,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,465,1593,var(--dsw-static-neutral-bluish-850)
+DARWIN_DARK,--dsw-specific-login-input,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,466,1594,var(--dsw-static-neutral-bluish-900)
+DARWIN_DARK,--dsw-specific-menu,match,"rgba(0.188235,0.192157,0.211765,0.940000)","rgba(0.188235,0.192157,0.211765,0.940000)",0.00000029,484,1595,"rgba(48, 49, 54, 0.94)"
+DARWIN_DARK,--dsw-specific-selector,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,470,1596,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-specific-sidebar-fill,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,471,1597,var(--dsw-static-neutral-bluish-900)
+DARWIN_DARK,--dsw-specific-sidebar-glass-collapsed-fill,match,"rgba(1.000000,1.000000,1.000000,0.150000)","rgba(1.000000,1.000000,1.000000,0.150000)",0.00000000,504,1598,var(--dsw-specific-sidebar-glass-fill)
+DARWIN_DARK,--dsw-specific-sidebar-glass-collapsed-hover,match,"rgba(1.000000,1.000000,1.000000,0.200000)","rgba(1.000000,1.000000,1.000000,0.200000)",0.00000000,505,1599,var(--dsw-specific-sidebar-glass-hover)
+DARWIN_DARK,--dsw-specific-sidebar-glass-fill,match,"rgba(1.000000,1.000000,1.000000,0.150000)","rgba(1.000000,1.000000,1.000000,0.150000)",0.00000000,506,1600,rgb(255 255 255 / 0.15)
+DARWIN_DARK,--dsw-specific-sidebar-glass-hover,match,"rgba(1.000000,1.000000,1.000000,0.200000)","rgba(1.000000,1.000000,1.000000,0.200000)",0.00000000,507,1601,rgb(255 255 255 / 0.2)
+DARWIN_DARK,--dsw-specific-sidebar-nav-item-active,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,473,1602,var(--dsw-static-neutral-bluish-750)
+DARWIN_DARK,--dsw-specific-sidebar-nav-item-active-accent,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,472,1603,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-specific-sidebar-right-flash,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,464,1604,var(--dsw-static-neutral-00)
+DARWIN_DARK,--dsw-specific-sidebar-tint,match,"rgba(0.105882,0.105882,0.109804,0.500000)","rgba(0.105882,0.105882,0.109804,0.500000)",0.00000035,508,1605,"color-mix(in srgb, var(--dsw-specific-sidebar-fill) 50%, transparent)"
+DARWIN_DARK,--dsw-specific-sidebar-wash-bottom,match,"rgba(0.560784,0.537255,0.721569,0.070000)","rgba(0.560784,0.537255,0.721569,0.070000)",0.00000037,509,1606,rgb(143 137 184 / 0.07)
+DARWIN_DARK,--dsw-specific-sidebar-wash-bottom-clear,match,"rgba(0.560784,0.537255,0.721569,0.000000)","rgba(0.560784,0.537255,0.721569,0.000000)",0.00000037,498,1607,rgb(143 137 184 / 0)
+DARWIN_DARK,--dsw-specific-sidebar-wash-top,match,"rgba(0.478431,0.607843,0.941176,0.080000)","rgba(0.478431,0.607843,0.941176,0.080000)",0.00000047,510,1608,rgb(122 155 240 / 0.08)
+DARWIN_DARK,--dsw-specific-sidebar-wash-top-clear,match,"rgba(0.478431,0.607843,0.941176,0.000000)","rgba(0.478431,0.607843,0.941176,0.000000)",0.00000047,500,1609,rgb(122 155 240 / 0)
+DARWIN_DARK,--dsw-specific-tip,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,474,1610,var(--dsw-static-neutral-bluish-800)
+DARWIN_DARK,--dsw-static-amber-100,match,"rgba(0.996078,0.960784,0.905882,1.000000)","rgba(0.996078,0.960784,0.905882,1.000000)",0.00000043,91,1611,"rgb(254, 245, 231)"
+DARWIN_DARK,--dsw-static-amber-400,match,"rgba(0.968627,0.678431,0.192157,1.000000)","rgba(0.968627,0.678431,0.192157,1.000000)",0.00000045,92,1612,"rgb(247, 173, 49)"
+DARWIN_DARK,--dsw-static-amber-500,match,"rgba(0.960784,0.619608,0.043137,1.000000)","rgba(0.960784,0.619608,0.043137,1.000000)",0.00000031,93,1613,"rgb(245, 158, 11)"
+DARWIN_DARK,--dsw-static-amber-600,match,"rgba(0.866667,0.525490,0.160784,1.000000)","rgba(0.866667,0.525490,0.160784,1.000000)",0.00000033,94,1614,"rgb(221, 134, 41)"
+DARWIN_DARK,--dsw-static-amber-900,match,"rgba(0.152941,0.141176,0.121569,1.000000)","rgba(0.152941,0.141176,0.121569,1.000000)",0.00000047,95,1615,"rgb(39, 36, 31)"
+DARWIN_DARK,--dsw-static-blue-100,match,"rgba(0.858824,0.917647,0.996078,1.000000)","rgba(0.858824,0.917647,0.996078,1.000000)",0.00000047,96,1616,"rgb(219, 234, 254)"
+DARWIN_DARK,--dsw-static-blue-300,match,"rgba(0.576471,0.772549,0.992157,1.000000)","rgba(0.576471,0.772549,0.992157,1.000000)",0.00000041,97,1617,"rgb(147, 197, 253)"
+DARWIN_DARK,--dsw-static-blue-400,match,"rgba(0.376471,0.647059,0.980392,1.000000)","rgba(0.376471,0.647059,0.980392,1.000000)",0.00000041,98,1618,"rgb(96, 165, 250)"
+DARWIN_DARK,--dsw-static-blue-450,match,"rgba(0.301961,0.576471,0.972549,1.000000)","rgba(0.301961,0.576471,0.972549,1.000000)",0.00000041,99,1619,"rgb(77, 147, 248)"
+DARWIN_DARK,--dsw-static-blue-50,match,"rgba(0.937255,0.964706,1.000000,1.000000)","rgba(0.937255,0.964706,1.000000,1.000000)",0.00000012,101,1620,"rgb(239, 246, 255)"
+DARWIN_DARK,--dsw-static-blue-500,match,"rgba(0.231373,0.509804,0.964706,1.000000)","rgba(0.231373,0.509804,0.964706,1.000000)",0.00000045,100,1621,"rgb(59, 130, 246)"
+DARWIN_DARK,--dsw-static-blue-50p,match,"rgba(0.917647,0.952941,1.000000,1.000000)","rgba(0.917647,0.952941,1.000000,1.000000)",0.00000018,102,1622,"rgb(234, 243, 255)"
+DARWIN_DARK,--dsw-static-blue-600,match,"rgba(0.145098,0.388235,0.921569,1.000000)","rgba(0.145098,0.388235,0.921569,1.000000)",0.00000037,103,1623,"rgb(37, 99, 235)"
+DARWIN_DARK,--dsw-static-blue-75,match,"rgba(0.898039,0.941176,1.000000,1.000000)","rgba(0.898039,0.941176,1.000000,1.000000)",0.00000047,104,1624,"rgb(229, 240, 255)"
+DARWIN_DARK,--dsw-static-blue-800,match,"rgba(0.117647,0.250980,0.686275,1.000000)","rgba(0.117647,0.250980,0.686275,1.000000)",0.00000049,105,1625,"rgb(30, 64, 175)"
+DARWIN_DARK,--dsw-static-blue-900,match,"rgba(0.054902,0.188235,0.454902,1.000000)","rgba(0.054902,0.188235,0.454902,1.000000)",0.00000029,106,1626,"rgb(14, 48, 116)"
+DARWIN_DARK,--dsw-static-blue-950,match,"rgba(0.090196,0.145098,0.329412,1.000000)","rgba(0.090196,0.145098,0.329412,1.000000)",0.00000024,107,1627,"rgb(23, 37, 84)"
+DARWIN_DARK,--dsw-static-deepseek-100,match,"rgba(0.894118,0.929412,0.992157,1.000000)","rgba(0.894118,0.929412,0.992157,1.000000)",0.00000035,108,1628,"rgb(228, 237, 253)"
+DARWIN_DARK,--dsw-static-deepseek-200,match,"rgba(0.827451,0.886275,1.000000,1.000000)","rgba(0.827451,0.886275,1.000000,1.000000)",0.00000049,109,1629,"rgb(211, 226, 255)"
+DARWIN_DARK,--dsw-static-deepseek-300,match,"rgba(0.717647,0.784314,0.996078,1.000000)","rgba(0.717647,0.784314,0.996078,1.000000)",0.00000043,110,1630,"rgb(183, 200, 254)"
+DARWIN_DARK,--dsw-static-deepseek-400,match,"rgba(0.478431,0.666667,1.000000,1.000000)","rgba(0.478431,0.666667,1.000000,1.000000)",0.00000037,112,1631,"rgb(122, 170, 255)"
+DARWIN_DARK,--dsw-static-deepseek-450,match,"rgba(0.337255,0.525490,0.996078,1.000000)","rgba(0.337255,0.525490,0.996078,1.000000)",0.00000043,113,1632,"rgb(86, 134, 254)"
+DARWIN_DARK,--dsw-static-deepseek-50,match,"rgba(0.929412,0.952941,0.996078,1.000000)","rgba(0.929412,0.952941,0.996078,1.000000)",0.00000043,115,1633,"rgb(237, 243, 254)"
+DARWIN_DARK,--dsw-static-deepseek-500,match,"rgba(0.254902,0.462745,0.901961,1.000000)","rgba(0.254902,0.462745,0.901961,1.000000)",0.00000022,114,1634,"rgb(65, 118, 230)"
+DARWIN_DARK,--dsw-static-deepseek-600,match,"rgba(0.282353,0.407843,0.698039,1.000000)","rgba(0.282353,0.407843,0.698039,1.000000)",0.00000022,116,1635,"rgb(72, 104, 178)"
+DARWIN_DARK,--dsw-static-deepseek-700-delete,match,"rgba(0.184314,0.298039,0.560784,1.000000)","rgba(0.184314,0.298039,0.560784,1.000000)",0.00000031,117,1636,"rgb(47, 76, 143)"
+DARWIN_DARK,--dsw-static-deepseek-800,match,"rgba(0.203922,0.254902,0.356863,1.000000)","rgba(0.203922,0.254902,0.356863,1.000000)",0.00000043,118,1637,"rgb(52, 65, 91)"
+DARWIN_DARK,--dsw-static-deepseek-900,match,"rgba(0.156863,0.192157,0.258824,1.000000)","rgba(0.156863,0.192157,0.258824,1.000000)",0.00000047,119,1638,"rgb(40, 49, 66)"
+DARWIN_DARK,--dsw-static-green-100,match,"rgba(0.901961,0.980392,0.929412,1.000000)","rgba(0.901961,0.980392,0.929412,1.000000)",0.00000024,120,1639,"rgb(230, 250, 237)"
+DARWIN_DARK,--dsw-static-green-400,match,"rgba(0.305882,0.819608,0.494118,1.000000)","rgba(0.305882,0.819608,0.494118,1.000000)",0.00000035,121,1640,"rgb(78, 209, 126)"
+DARWIN_DARK,--dsw-static-green-500,match,"rgba(0.133333,0.772549,0.368627,1.000000)","rgba(0.133333,0.772549,0.368627,1.000000)",0.00000045,122,1641,"rgb(34, 197, 94)"
+DARWIN_DARK,--dsw-static-green-500-a08,match,"rgba(0.133333,0.772549,0.368627,0.080000)","rgba(0.133333,0.772549,0.368627,0.080000)",0.00000045,123,1642,rgb(34 197 94 / 8%)
+DARWIN_DARK,--dsw-static-green-500-a12,match,"rgba(0.133333,0.772549,0.368627,0.120000)","rgba(0.133333,0.772549,0.368627,0.120000)",0.00000045,124,1643,rgb(34 197 94 / 12%)
+DARWIN_DARK,--dsw-static-green-900,match,"rgba(0.137255,0.235294,0.172549,1.000000)","rgba(0.137255,0.235294,0.172549,1.000000)",0.00000012,125,1644,"rgb(35, 60, 44)"
+DARWIN_DARK,--dsw-static-neutral-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,126,1645,"rgb(255, 255, 255)"
+DARWIN_DARK,--dsw-static-neutral-100,match,"rgba(0.960784,0.960784,0.960784,1.000000)","rgba(0.960784,0.960784,0.960784,1.000000)",0.00000031,128,1646,"rgb(245, 245, 245)"
+DARWIN_DARK,--dsw-static-neutral-1000,match,"rgba(0.000000,0.000000,0.000000,1.000000)","rgba(0.000000,0.000000,0.000000,1.000000)",0.00000000,127,1647,"rgb(0, 0, 0)"
+DARWIN_DARK,--dsw-static-neutral-150,match,"rgba(0.929412,0.929412,0.929412,1.000000)","rgba(0.929412,0.929412,0.929412,1.000000)",0.00000024,129,1648,"rgb(237, 237, 237)"
+DARWIN_DARK,--dsw-static-neutral-200,match,"rgba(0.898039,0.898039,0.898039,1.000000)","rgba(0.898039,0.898039,0.898039,1.000000)",0.00000022,130,1649,"rgb(229, 229, 229)"
+DARWIN_DARK,--dsw-static-neutral-250,match,"rgba(0.862745,0.862745,0.862745,1.000000)","rgba(0.862745,0.862745,0.862745,1.000000)",0.00000010,131,1650,"rgb(220, 220, 220)"
+DARWIN_DARK,--dsw-static-neutral-300,match,"rgba(0.831373,0.831373,0.831373,1.000000)","rgba(0.831373,0.831373,0.831373,1.000000)",0.00000045,132,1651,"rgb(212, 212, 212)"
+DARWIN_DARK,--dsw-static-neutral-400,match,"rgba(0.635294,0.643137,0.650980,1.000000)","rgba(0.635294,0.643137,0.650980,1.000000)",0.00000039,133,1652,"rgb(162, 164, 166)"
+DARWIN_DARK,--dsw-static-neutral-50,match,"rgba(0.980392,0.980392,0.980392,1.000000)","rgba(0.980392,0.980392,0.980392,1.000000)",0.00000016,135,1653,"rgb(250, 250, 250)"
+DARWIN_DARK,--dsw-static-neutral-500,match,"rgba(0.498039,0.509804,0.529412,1.000000)","rgba(0.498039,0.509804,0.529412,1.000000)",0.00000024,134,1654,"rgb(127, 130, 135)"
+DARWIN_DARK,--dsw-static-neutral-550,match,"rgba(0.396078,0.403922,0.419608,1.000000)","rgba(0.396078,0.403922,0.419608,1.000000)",0.00000043,136,1655,"rgb(101, 103, 107)"
+DARWIN_DARK,--dsw-static-neutral-600,match,"rgba(0.329412,0.333333,0.341176,1.000000)","rgba(0.329412,0.333333,0.341176,1.000000)",0.00000047,137,1656,"rgb(84, 85, 87)"
+DARWIN_DARK,--dsw-static-neutral-700,match,"rgba(0.235294,0.235294,0.239216,1.000000)","rgba(0.235294,0.235294,0.239216,1.000000)",0.00000031,138,1657,"rgb(60, 60, 61)"
+DARWIN_DARK,--dsw-static-neutral-800,match,"rgba(0.160784,0.160784,0.160784,1.000000)","rgba(0.160784,0.160784,0.160784,1.000000)",0.00000031,139,1658,"rgb(41, 41, 41)"
+DARWIN_DARK,--dsw-static-neutral-850,match,"rgba(0.129412,0.129412,0.137255,1.000000)","rgba(0.129412,0.129412,0.137255,1.000000)",0.00000024,140,1659,"rgb(33, 33, 35)"
+DARWIN_DARK,--dsw-static-neutral-900,match,"rgba(0.058824,0.058824,0.058824,1.000000)","rgba(0.058824,0.058824,0.058824,1.000000)",0.00000047,141,1660,"rgb(15, 15, 15)"
+DARWIN_DARK,--dsw-static-neutral-bluish-00,match,"rgba(1.000000,1.000000,1.000000,1.000000)","rgba(1.000000,1.000000,1.000000,1.000000)",0.00000000,142,1661,"rgb(255, 255, 255)"
+DARWIN_DARK,--dsw-static-neutral-bluish-100,match,"rgba(0.921569,0.933333,0.949020,1.000000)","rgba(0.921569,0.933333,0.949020,1.000000)",0.00000039,144,1662,"rgb(235, 238, 242)"
+DARWIN_DARK,--dsw-static-neutral-bluish-1000,match,"rgba(0.058824,0.066667,0.082353,1.000000)","rgba(0.058824,0.066667,0.082353,1.000000)",0.00000047,143,1663,"rgb(15, 17, 21)"
+DARWIN_DARK,--dsw-static-neutral-bluish-150,match,"rgba(0.913725,0.925490,0.949020,1.000000)","rgba(0.913725,0.925490,0.949020,1.000000)",0.00000049,145,1664,"rgb(233, 236, 242)"
+DARWIN_DARK,--dsw-static-neutral-bluish-200,match,"rgba(0.882353,0.898039,0.933333,1.000000)","rgba(0.882353,0.898039,0.933333,1.000000)",0.00000033,146,1665,"rgb(225, 229, 238)"
+DARWIN_DARK,--dsw-static-neutral-bluish-300,match,"rgba(0.811765,0.827451,0.839216,1.000000)","rgba(0.811765,0.827451,0.839216,1.000000)",0.00000031,147,1666,"rgb(207, 211, 214)"
+DARWIN_DARK,--dsw-static-neutral-bluish-310,match,"rgba(0.792157,0.823529,0.858824,1.000000)","rgba(0.792157,0.823529,0.858824,1.000000)",0.00000047,148,1667,"rgb(202, 210, 219)"
+DARWIN_DARK,--dsw-static-neutral-bluish-400,match,"rgba(0.678431,0.698039,0.721569,1.000000)","rgba(0.678431,0.698039,0.721569,1.000000)",0.00000037,149,1668,"rgb(173, 178, 184)"
+DARWIN_DARK,--dsw-static-neutral-bluish-50,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,151,1669,"rgb(249, 250, 251)"
+DARWIN_DARK,--dsw-static-neutral-bluish-500,match,"rgba(0.592157,0.615686,0.650980,1.000000)","rgba(0.592157,0.615686,0.650980,1.000000)",0.00000039,150,1670,"rgb(151, 157, 166)"
+DARWIN_DARK,--dsw-static-neutral-bluish-55,match,"rgba(0.960784,0.968627,0.980392,1.000000)","rgba(0.960784,0.968627,0.980392,1.000000)",0.00000045,152,1671,"rgb(245, 247, 250)"
+DARWIN_DARK,--dsw-static-neutral-bluish-60,match,"rgba(0.976471,0.980392,0.984314,1.000000)","rgba(0.976471,0.980392,0.984314,1.000000)",0.00000041,154,1672,"rgb(249, 250, 251)"
+DARWIN_DARK,--dsw-static-neutral-bluish-600,match,"rgba(0.505882,0.521569,0.549020,1.000000)","rgba(0.505882,0.521569,0.549020,1.000000)",0.00000039,153,1673,"rgb(129, 133, 140)"
+DARWIN_DARK,--dsw-static-neutral-bluish-700,match,"rgba(0.380392,0.400000,0.419608,1.000000)","rgba(0.380392,0.400000,0.419608,1.000000)",0.00000016,155,1674,"rgb(97, 102, 107)"
+DARWIN_DARK,--dsw-static-neutral-bluish-75,match,"rgba(0.945098,0.952941,0.960784,1.000000)","rgba(0.945098,0.952941,0.960784,1.000000)",0.00000031,157,1675,"rgb(241, 243, 245)"
+DARWIN_DARK,--dsw-static-neutral-bluish-750,match,"rgba(0.262745,0.270588,0.290196,1.000000)","rgba(0.262745,0.270588,0.290196,1.000000)",0.00000024,156,1676,"rgb(67, 69, 74)"
+DARWIN_DARK,--dsw-static-neutral-bluish-800,match,"rgba(0.207843,0.211765,0.219608,1.000000)","rgba(0.207843,0.211765,0.219608,1.000000)",0.00000029,158,1677,"rgb(53, 54, 56)"
+DARWIN_DARK,--dsw-static-neutral-bluish-850,match,"rgba(0.172549,0.172549,0.180392,1.000000)","rgba(0.172549,0.172549,0.180392,1.000000)",0.00000016,159,1678,"rgb(44, 44, 46)"
+DARWIN_DARK,--dsw-static-neutral-bluish-875,match,"rgba(0.137255,0.137255,0.141176,1.000000)","rgba(0.137255,0.137255,0.141176,1.000000)",0.00000047,160,1679,"rgb(35, 35, 36)"
+DARWIN_DARK,--dsw-static-neutral-bluish-90,match,"rgba(0.929412,0.941176,0.956863,1.000000)","rgba(0.929412,0.941176,0.956863,1.000000)",0.00000047,162,1680,"rgb(237, 240, 244)"
+DARWIN_DARK,--dsw-static-neutral-bluish-900,match,"rgba(0.105882,0.105882,0.109804,1.000000)","rgba(0.105882,0.105882,0.109804,1.000000)",0.00000035,161,1681,"rgb(27, 27, 28)"
+DARWIN_DARK,--dsw-static-neutral-bluish-950,match,"rgba(0.082353,0.082353,0.090196,1.000000)","rgba(0.082353,0.082353,0.090196,1.000000)",0.00000008,163,1682,"rgb(21, 21, 23)"
+DARWIN_DARK,--dsw-static-red-100,match,"rgba(0.996078,0.886275,0.886275,1.000000)","rgba(0.996078,0.886275,0.886275,1.000000)",0.00000049,164,1683,"rgb(254, 226, 226)"
+DARWIN_DARK,--dsw-static-red-400,match,"rgba(0.949020,0.352941,0.352941,1.000000)","rgba(0.949020,0.352941,0.352941,1.000000)",0.00000039,165,1684,"rgb(242, 90, 90)"
+DARWIN_DARK,--dsw-static-red-400-a12,match,"rgba(0.949020,0.352941,0.352941,0.120000)","rgba(0.949020,0.352941,0.352941,0.120000)",0.00000039,166,1685,rgb(242 90 90 / 12%)
+DARWIN_DARK,--dsw-static-red-50,match,"rgba(0.996078,0.949020,0.949020,1.000000)","rgba(0.996078,0.949020,0.949020,1.000000)",0.00000043,168,1686,"rgb(254, 242, 242)"
+DARWIN_DARK,--dsw-static-red-500,match,"rgba(0.937255,0.266667,0.266667,1.000000)","rgba(0.937255,0.266667,0.266667,1.000000)",0.00000033,167,1687,"rgb(239, 68, 68)"
+DARWIN_DARK,--dsw-static-red-600,match,"rgba(0.925490,0.074510,0.074510,1.000000)","rgba(0.925490,0.074510,0.074510,1.000000)",0.00000020,169,1688,"rgb(236, 19, 19)"
+DARWIN_DARK,--dsw-static-red-600-a08,match,"rgba(0.925490,0.074510,0.074510,0.080000)","rgba(0.925490,0.074510,0.074510,0.080000)",0.00000020,170,1689,rgb(236 19 19 / 8%)
+DARWIN_DARK,--dsw-static-red-900,match,"rgba(0.341176,0.047059,0.047059,1.000000)","rgba(0.341176,0.047059,0.047059,1.000000)",0.00000047,171,1690,"rgb(87, 12, 12)"
+DARWIN_DARK,--dsw-static-violet-400,match,"rgba(0.654902,0.545098,0.980392,1.000000)","rgba(0.654902,0.545098,0.980392,1.000000)",0.00000016,172,1691,"rgb(167, 139, 250)"
+DARWIN_DARK,--dsw-static-violet-600,match,"rgba(0.486275,0.227451,0.929412,1.000000)","rgba(0.486275,0.227451,0.929412,1.000000)",0.00000049,173,1692,"rgb(124, 58, 237)"

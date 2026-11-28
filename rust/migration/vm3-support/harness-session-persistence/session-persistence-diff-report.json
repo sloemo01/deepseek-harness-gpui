@@ -1,0 +1,847 @@
+{
+  "generatedAt": "2026-11-28T03:10:25.104832+00:00",
+  "harness": {
+    "name": "harness-session-persistence",
+    "mode": "static extraction + sqlite DDL execution + independent Python reference probes",
+    "script": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/harness-session-persistence/session_persistence_diff.py",
+    "doesNotBuildOrMutateInputs": true
+  },
+  "inputs": {
+    "typescriptRoot": "/Users/devin/repos/deepseek-harness",
+    "typescriptRevision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "rustRoot": "/Users/devin/repos/deepseek-harness-gpui",
+    "rustRevision": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0",
+    "fixture": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/harness-session-persistence/fixtures/session-v4-golden.json"
+  },
+  "summary": {
+    "checks": 22,
+    "pass": 18,
+    "fail": 0,
+    "gap": 4,
+    "criticalFindings": 4
+  },
+  "checks": [
+    {
+      "id": "constants.session-format-version",
+      "status": "pass",
+      "verified": true,
+      "summary": "TypeScript SESSION_FORMAT_VERSION=4; Rust SESSION_FORMAT_VERSION=4",
+      "typescript": {
+        "value": 4,
+        "evidence": {
+          "path": "packages/core/session/src/types.ts",
+          "symbol": "SESSION_FORMAT_VERSION",
+          "line": 90
+        }
+      },
+      "rust": {
+        "value": 4,
+        "evidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "SESSION_FORMAT_VERSION",
+          "line": 12
+        }
+      }
+    },
+    {
+      "id": "constants.sqlite-schema-identity",
+      "status": "pass",
+      "verified": true,
+      "summary": "schema user_version TS/Rust 1/1, application_id TS/Rust 0x44535043/0x44535043",
+      "typescript": {
+        "schemaVersion": 1,
+        "applicationId": 1146310723,
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "symbol": "SCHEMA_VERSION/APPLICATION_ID",
+          "line": 32
+        }
+      },
+      "rust": {
+        "schemaVersion": 1,
+        "applicationId": 1146310723,
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-sqlite/src/schema.rs",
+          "symbol": "SQLITE_SCHEMA_VERSION/SQLITE_APPLICATION_ID",
+          "line": 10
+        }
+      }
+    },
+    {
+      "id": "constants.sqlite-frame-codecs",
+      "status": "pass",
+      "verified": true,
+      "summary": "UTF8/Zstd/level TS=(0, 1, 3) Rust=(0, 1, 3)",
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/frame.ts",
+          "symbol": "FRAME_CODEC_UTF8/FRAME_CODEC_ZSTD/ZSTD_LEVEL",
+          "line": 18
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-sqlite/src/frame.rs",
+          "symbol": "FRAME_CODEC_UTF8/FRAME_CODEC_ZSTD/FRAME_ZSTD_LEVEL",
+          "line": 10
+        }
+      }
+    },
+    {
+      "id": "vocabulary.known-event-types",
+      "status": "pass",
+      "verified": true,
+      "summary": "known event lists: 65 TS entries, 65 Rust entries; exact ordered equality=True",
+      "differences": {
+        "missing_in_rust": [],
+        "extra_in_rust": [],
+        "order_equal": true,
+        "rust_sorted": true
+      },
+      "typescript": {
+        "count": 65,
+        "evidence": {
+          "path": "packages/core/session/src/known-event-types.ts",
+          "symbol": "KNOWN_SESSION_EVENT_TYPES",
+          "line": 22
+        }
+      },
+      "rust": {
+        "count": 65,
+        "evidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "KNOWN_SESSION_EVENT_TYPES",
+          "line": 16
+        }
+      }
+    },
+    {
+      "id": "vocabulary.surface-event-types",
+      "status": "pass",
+      "verified": true,
+      "summary": "surface event sets TS=['assistant/message', 'developer/message', 'system/message', 'tool/result', 'user/message']; Rust=['assistant/message', 'developer/message', 'system/message', 'tool/result', 'user/message']",
+      "typescript": {
+        "evidence": {
+          "path": "packages/core/session/src/types.ts",
+          "symbol": "SurfaceEventType",
+          "line": 454
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "is_surface_event_type",
+          "line": 159
+        }
+      }
+    },
+    {
+      "id": "schema.jsonl-header-fields",
+      "status": "pass",
+      "verified": true,
+      "summary": "JSONL physical header field names and optionality match",
+      "comparison": {
+        "equal": true,
+        "typescript": {
+          "type": false,
+          "version": false,
+          "id": false,
+          "createdAt": false,
+          "cwd": true,
+          "parentSession": true,
+          "isSeeded": false,
+          "origin": true,
+          "delegationDepth": false,
+          "agentPreset": true
+        },
+        "rust": {
+          "type": false,
+          "version": false,
+          "id": false,
+          "createdAt": false,
+          "isSeeded": false,
+          "delegationDepth": false,
+          "cwd": true,
+          "parentSession": true,
+          "origin": true,
+          "agentPreset": true
+        },
+        "missing_in_rust": [],
+        "extra_in_rust": [],
+        "optionality_differences": []
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-jsonl/src/format.ts",
+          "symbol": "HeaderLine",
+          "line": 83
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs",
+          "symbol": "JsonlHeaderLine",
+          "line": 99
+        }
+      }
+    },
+    {
+      "id": "schema.sqlite-logical-header-fields",
+      "status": "pass",
+      "verified": true,
+      "summary": "SQLite logical header serialized fields match",
+      "comparison": {
+        "equal": true,
+        "typescript": {
+          "version": false,
+          "id": false,
+          "createdAt": false,
+          "isSeeded": false,
+          "cwd": true,
+          "parentSession": true,
+          "origin": true,
+          "delegationDepth": false,
+          "agentPreset": true
+        },
+        "rust": {
+          "version": false,
+          "id": false,
+          "createdAt": false,
+          "isSeeded": false,
+          "cwd": true,
+          "parentSession": true,
+          "origin": true,
+          "delegationDepth": false,
+          "agentPreset": true
+        },
+        "missing_in_rust": [],
+        "extra_in_rust": [],
+        "optionality_differences": [],
+        "delegationDepthZeroNormalization": true
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/codec.ts",
+          "symbol": "header schema",
+          "line": 12
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/core/src/session_header.rs",
+          "symbol": "SessionHeader",
+          "line": 35
+        }
+      }
+    },
+    {
+      "id": "schema.event-envelope-fields",
+      "status": "pass",
+      "verified": true,
+      "summary": "event envelope serialized fields match",
+      "comparison": {
+        "equal": true,
+        "typescript": {
+          "type": false,
+          "seq": false,
+          "time": false,
+          "data": false,
+          "ignorable": true,
+          "sourceEventSeqs": true,
+          "surfaceOp": true
+        },
+        "rust": {
+          "type": false,
+          "seq": false,
+          "time": false,
+          "data": false,
+          "ignorable": true,
+          "surfaceOp": true,
+          "sourceEventSeqs": true
+        },
+        "missing_in_rust": [],
+        "extra_in_rust": [],
+        "optionality_differences": []
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/codec.ts",
+          "symbol": "event schema",
+          "line": 23
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "EventEnvelope",
+          "line": 88
+        }
+      }
+    },
+    {
+      "id": "schema.event-envelope-decode-strictness",
+      "status": "gap",
+      "verified": true,
+      "summary": "TypeScript SQLite decodeEvent strictly parses ignorable/surfaceOp/sourceEventSeqs; Rust serde EventEnvelope admits broader values at codec boundary, with stricter validate_at available only if callers invoke it",
+      "typescript": {
+        "strictCodec": true,
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/codec.ts",
+          "symbol": "decodeEvent",
+          "line": 23
+        }
+      },
+      "rust": {
+        "broadCodec": true,
+        "validateAtEvidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "EventEnvelope::validate_at",
+          "line": 373
+        },
+        "decodeEvidence": {
+          "path": "rust/crates/session/session-persistence-sqlite/src/codec.rs",
+          "symbol": "decode_event_json",
+          "line": 55
+        }
+      },
+      "caveat": "No complete Rust SQLite backend call chain was found, so whether validate_at always contains this broader codec admission cannot be verified."
+    },
+    {
+      "id": "schema.sqlite-ddl",
+      "status": "pass",
+      "verified": true,
+      "summary": "SQLite objects extracted: TS=11 Rust=11; normalized DDL equality=True",
+      "objectNamesEqual": true,
+      "mismatchedObjects": [],
+      "missingInRust": [],
+      "extraInRust": [],
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "symbol": "SqliteStore.createSchema/createAncestrySchema",
+          "line": 287
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-sqlite/src/schema.rs",
+          "symbol": "CREATE_SCHEMA_SQL/CREATE_ANCESTRY_SCHEMA_SQL",
+          "line": 27
+        }
+      }
+    },
+    {
+      "id": "probe.sqlite-ddl-execution",
+      "status": "pass",
+      "verified": true,
+      "summary": "stdlib sqlite3 execution of extracted DDL and append-only trigger probe",
+      "typescriptProbe": {
+        "name": "typescript-ddl-model",
+        "executed": true,
+        "tables": [
+          "frames",
+          "segment_ancestors",
+          "segments",
+          "traces"
+        ],
+        "triggers": [
+          "ancestors_no_delete",
+          "ancestors_no_update",
+          "frames_no_delete",
+          "frames_no_update",
+          "segments_index_ancestors",
+          "segments_no_reparent"
+        ],
+        "indexes": [
+          "exclusive_trace_head"
+        ],
+        "frame_update_rejected": true,
+        "frame_delete_rejected": true
+      },
+      "rustProbe": {
+        "name": "rust-ddl-model",
+        "executed": true,
+        "tables": [
+          "frames",
+          "segment_ancestors",
+          "segments",
+          "traces"
+        ],
+        "triggers": [
+          "ancestors_no_delete",
+          "ancestors_no_update",
+          "frames_no_delete",
+          "frames_no_update",
+          "segments_index_ancestors",
+          "segments_no_reparent"
+        ],
+        "indexes": [
+          "exclusive_trace_head"
+        ],
+        "frame_update_rejected": true,
+        "frame_delete_rejected": true
+      },
+      "caveat": "This validates the extracted DDL text in Python's SQLite, not either implementation's runtime connection setup."
+    },
+    {
+      "id": "behavior.jsonl-scanner-static-features",
+      "status": "pass",
+      "verified": true,
+      "summary": "static scanner features: torn-tail retention, committed-byte advancement, recoverable-tail suppression/turn-end failure, strict mode, V4 admission ordering",
+      "typescriptFeatures": {
+        "ignoring a final record without a newline as a torn tail": true,
+        "this\\.committedBytes\\s*=\\s*endByte": true,
+        "type === 'turn/end'\\) throw this\\.issue": true,
+        "if \\(this\\.recovery === 'strict'\\) throw issue": true,
+        "assertV4RowAdmission\\(decoded, KNOWN_SESSION_EVENT_TYPES\\)": true
+      },
+      "rustFeatures": {
+        "ignoring any incomplete trailing record without": true,
+        "self\\.committed_bytes\\s*=\\s*end_byte": true,
+        "if is_turn_end\\s*\\{\\s*return Err\\(SessionPersistenceError::corruption\\(prev_issue\\.clone\\(\\)\\)\\)": true,
+        "self\\.recovery == SessionFormatRecovery::Strict": true,
+        "validate_v4_row_admission\\(&raw_value\\)": true
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-jsonl/src/format.ts",
+          "symbol": "SessionLogScanner",
+          "line": 386
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-jsonl/src/codec.rs",
+          "symbol": "SessionLogScanner",
+          "line": 297
+        }
+      }
+    },
+    {
+      "id": "probe.source-event-seqs-ranges",
+      "status": "pass",
+      "verified": true,
+      "summary": "range model encoded [0, 1, 2, 5, 6, 9, 10, 11, 12] as [[0, 2], 5, 6, [9, 12]] and expanded it losslessly; both sources use length>=3 profitable runs",
+      "model": {
+        "input": [
+          0,
+          1,
+          2,
+          5,
+          6,
+          9,
+          10,
+          11,
+          12
+        ],
+        "encoded": [
+          [
+            0,
+            2
+          ],
+          5,
+          6,
+          [
+            9,
+            12
+          ]
+        ],
+        "roundtrip": [
+          0,
+          1,
+          2,
+          5,
+          6,
+          9,
+          10,
+          11,
+          12
+        ]
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/core/session/src/seq-ranges.ts",
+          "symbol": "encodeSeqRanges/decodeSeqRanges",
+          "line": 18
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/core/src/seq_ranges.rs",
+          "symbol": "encode_seq_ranges/decode_seq_ranges",
+          "line": 41
+        }
+      }
+    },
+    {
+      "id": "probe.generation-filename-rules",
+      "status": "pass",
+      "verified": true,
+      "summary": "canonical generation filenames and rejection of v0/leading-zero/noncanonical names are present in both implementations",
+      "expected": {
+        "0": "session.jsonl",
+        "1": "session.v1.jsonl",
+        "4": "session.v4.jsonl"
+      },
+      "rejected": [
+        "session.v0.jsonl",
+        "session.v01.jsonl",
+        "session.V1.jsonl",
+        "session.v4.jsonl.tmp"
+      ],
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-format/src/filename.ts",
+          "symbol": "sessionFormatLogFilename/parseSessionFormatLogFilename",
+          "line": 14
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-format/src/filename.rs",
+          "symbol": "session_format_log_filename/parse_session_format_log_filename",
+          "line": 12
+        }
+      }
+    },
+    {
+      "id": "probe.path-encoding-rules",
+      "status": "pass",
+      "verified": true,
+      "summary": "UTF-16 code-unit escaping, traversal sentinels, project-key delimiters, and 251-code-unit bound are statically present in both implementations",
+      "cases": {
+        "encodeSegment('.')": "~002E",
+        "encodeSegment('..')": "~002E~002E",
+        "encodeSegment('a/b~c')": "a~002Fb~007Ec",
+        "projectKey('/')": "--root--"
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-jsonl/src/format.ts",
+          "symbol": "encodeSegment/projectKey/sessionDir",
+          "line": 199
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-jsonl/src/paths.rs",
+          "symbol": "encode_segment/project_key/session_dir",
+          "line": 20
+        }
+      }
+    },
+    {
+      "id": "probe.jsonl-roundtrip-reference-model",
+      "status": "pass",
+      "verified": false,
+      "summary": "Python reference model round-tripped the golden v4 JSONL fixture, ignored a torn tail, suppressed events after a recoverable corrupt row, and range-encoded only JSONL sourceEventSeqs",
+      "model": {
+        "fixture": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/harness-session-persistence/fixtures/session-v4-golden.json",
+        "eventCount": 6,
+        "roundtripEqual": true,
+        "committedBytes": 1015,
+        "tornTailCommittedBytes": 1015,
+        "postCorruptionSuppressed": true,
+        "jsonlRangeEncodingObserved": true
+      },
+      "caveat": "Model behavior is derived from cited TypeScript/Rust scanner and range code; it does not execute either implementation."
+    },
+    {
+      "id": "behavior.event-ordering-and-unknown-vocabulary",
+      "status": "pass",
+      "verified": true,
+      "summary": "both storage contracts enforce contiguous cursor+index append order and fail closed on unknown non-ignorable event types",
+      "examples": {
+        "accept": {
+          "cursor": 3,
+          "seqs": [
+            3
+          ],
+          "expected": "accept"
+        },
+        "reject": {
+          "cursor": 2,
+          "seqs": [
+            3
+          ],
+          "expected": "reject expected=2 actual=3"
+        }
+      },
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence/src/storage-contract.ts",
+          "symbol": "assertContiguous/validateStoredEvents",
+          "line": 145
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence/src/contract.rs",
+          "symbol": "assert_contiguous/validate_stored_events",
+          "line": 120
+        }
+      }
+    },
+    {
+      "id": "behavior.payload-and-surface-validation-depth",
+      "status": "gap",
+      "verified": true,
+      "summary": "TypeScript validateStoredEvents reaches adoptSessionEvent message/surface payload validation; Rust validate_stored_events reaches envelope-level validate_event_sequence only, and no Rust SurfaceManager equivalent was found in inspected core/persistence sources",
+      "typescript": {
+        "adoptEvidence": {
+          "path": "packages/core/session/src/index.ts",
+          "symbol": "adoptSessionEvent",
+          "line": 112
+        },
+        "validateEvidence": {
+          "path": "packages/core/session/src/validation.ts",
+          "symbol": "assertSessionEventEnvelope/assertCurrentLlmShape",
+          "line": 94
+        }
+      },
+      "rust": {
+        "validateEvidence": {
+          "path": "rust/crates/core/src/events.rs",
+          "symbol": "validate_event_sequence/EventEnvelope::validate_at",
+          "line": 345
+        },
+        "contractEvidence": {
+          "path": "rust/crates/session/session-persistence/src/contract.rs",
+          "symbol": "validate_stored_events",
+          "line": 84
+        }
+      },
+      "caveat": "This is a negative search over the inspected Rust core/session-persistence files, not proof that no surface validator exists elsewhere in the workspace."
+    },
+    {
+      "id": "migration.adjacent-edge-inventory",
+      "status": "gap",
+      "verified": true,
+      "summary": "TypeScript has the complete v0→v1→v2→v3→v4 adjacent migration inventory; inspected Rust migration crates are placeholder-only at their owned unit files",
+      "edges": [
+        {
+          "edge": "v0-to-v1",
+          "typescript": {
+            "path": "packages/session/session-format-v0-to-v1/src/migration.ts",
+            "name": "@deepseek-ai/dsh-session-format-v0-to-v1",
+            "fromVersion": 0,
+            "toVersion": 1,
+            "line": 27
+          },
+          "rust": {
+            "path": "rust/crates/session/session-format-v0-to-v1/src",
+            "unit_files": [
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025a/mod.rs",
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs",
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025c/mod.rs"
+            ],
+            "placeholder_units": [
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025a/mod.rs",
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025b/mod.rs",
+              "rust/crates/session/session-format-v0-to-v1/src/units/u025c/mod.rs"
+            ],
+            "exported_migration_symbols": [],
+            "implemented": false
+          }
+        },
+        {
+          "edge": "v1-to-v2",
+          "typescript": {
+            "path": "packages/session/session-format-v1-to-v2/src/migration.ts",
+            "name": "@deepseek-ai/dsh-session-format-v1-to-v2",
+            "fromVersion": 1,
+            "toVersion": 2,
+            "line": 43
+          },
+          "rust": {
+            "path": "rust/crates/session/session-format-v1-to-v2/src",
+            "unit_files": [
+              "rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs"
+            ],
+            "placeholder_units": [
+              "rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs"
+            ],
+            "exported_migration_symbols": [],
+            "implemented": false
+          }
+        },
+        {
+          "edge": "v2-to-v3",
+          "typescript": {
+            "path": "packages/session/session-format-v2-to-v3/src/migration.ts",
+            "name": "@deepseek-ai/dsh-session-format-v2-to-v3",
+            "fromVersion": 2,
+            "toVersion": 3,
+            "line": 12
+          },
+          "rust": {
+            "path": "rust/crates/session/session-format-v2-to-v3/src",
+            "unit_files": [
+              "rust/crates/session/session-format-v2-to-v3/src/units/u027a/mod.rs"
+            ],
+            "placeholder_units": [
+              "rust/crates/session/session-format-v2-to-v3/src/units/u027a/mod.rs"
+            ],
+            "exported_migration_symbols": [],
+            "implemented": false
+          }
+        },
+        {
+          "edge": "v3-to-v4",
+          "typescript": {
+            "path": "packages/session/session-format-v3-to-v4/src/migration.ts",
+            "name": "@deepseek-ai/dsh-session-format-v3-to-v4",
+            "fromVersion": 3,
+            "toVersion": 4,
+            "line": 15
+          },
+          "rust": {
+            "path": "rust/crates/session/session-format-v3-to-v4/src",
+            "unit_files": [
+              "rust/crates/session/session-format-v3-to-v4/src/units/u034b/mod.rs"
+            ],
+            "placeholder_units": [
+              "rust/crates/session/session-format-v3-to-v4/src/units/u034b/mod.rs"
+            ],
+            "exported_migration_symbols": [],
+            "implemented": false
+          }
+        }
+      ],
+      "missingRustEdges": [
+        "v0-to-v1",
+        "v1-to-v2",
+        "v2-to-v3",
+        "v3-to-v4"
+      ],
+      "typescriptCatalogEvidence": {
+        "path": "packages/session/session-format-catalog/src/generated.ts",
+        "symbol": "sessionFormatCatalogOptions.migrations",
+        "line": 26
+      },
+      "rustCatalogEvidence": {
+        "path": "rust/crates/session/session-format-catalog/src/units/u030c/mod.rs",
+        "symbol": "u030c",
+        "line": 3
+      }
+    },
+    {
+      "id": "migration.chain-planner-semantics",
+      "status": "pass",
+      "verified": true,
+      "summary": "both chain planners statically reject non-adjacent, duplicate, missing, and orphan migration edges; Rust has the generic planner even though concrete edge implementations are absent",
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-format/src/chain.ts",
+          "symbol": "createSessionFormatChain",
+          "line": 41
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-format/src/generation.rs",
+          "symbol": "SessionFormatChain",
+          "line": 114
+        }
+      }
+    },
+    {
+      "id": "implementation.backend-completeness",
+      "status": "gap",
+      "verified": true,
+      "summary": "Rust JSONL/SQLite support modules exist, but the owned backend implementation unit files are placeholders; live open/create/append/import/lease behavior cannot be diffed as implemented Rust behavior",
+      "units": {
+        "jsonl": [
+          {
+            "path": "rust/crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+            "exists": true,
+            "placeholder": true,
+            "lines": 3
+          },
+          {
+            "path": "rust/crates/session/session-persistence-jsonl/src/units/u020b/mod.rs",
+            "exists": true,
+            "placeholder": true,
+            "lines": 3
+          },
+          {
+            "path": "rust/crates/session/session-persistence-jsonl/src/units/u020c/mod.rs",
+            "exists": true,
+            "placeholder": true,
+            "lines": 3
+          }
+        ],
+        "sqlite": [
+          {
+            "path": "rust/crates/session/session-persistence-sqlite/src/units/u027b/mod.rs",
+            "exists": true,
+            "placeholder": true,
+            "lines": 3
+          },
+          {
+            "path": "rust/crates/session/session-persistence-sqlite/src/units/u027c/mod.rs",
+            "exists": true,
+            "placeholder": true,
+            "lines": 3
+          }
+        ]
+      },
+      "typescriptSqliteEvidence": {
+        "path": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+        "symbol": "SqliteStore",
+        "line": 123
+      },
+      "typescriptMigrationEvidence": {
+        "path": "packages/session/session-persistence-sqlite/src/migration.ts",
+        "symbol": "LegacySessionMigration",
+        "line": 14
+      }
+    },
+    {
+      "id": "behavior.sqlite-frame-roundtrip-static",
+      "status": "pass",
+      "verified": true,
+      "summary": "both frame implementations join single-line JSON with LF, use zstd only when strictly smaller, and split LF on decode; Rust injects an optional ZstdFrameCodec whereas TypeScript uses node:zlib directly",
+      "typescript": {
+        "evidence": {
+          "path": "packages/session/session-persistence-sqlite/src/frame.ts",
+          "symbol": "encodeFrame/decodeFrame",
+          "line": 43
+        }
+      },
+      "rust": {
+        "evidence": {
+          "path": "rust/crates/session/session-persistence-sqlite/src/frame.rs",
+          "symbol": "encode_frame/decode_frame",
+          "line": 43
+        },
+        "zstdOptionalInjection": true
+      }
+    }
+  ],
+  "inferences": [
+    {
+      "id": "inference.event-envelope-containment",
+      "statement": "If a future Rust SQLite backend decodes frames without validate_stored_events/EventEnvelope::validate_at, it can accept records the TypeScript zod codec rejects.",
+      "basis": [
+        "schema.event-envelope-decode-strictness"
+      ],
+      "confidence": "high"
+    },
+    {
+      "id": "inference.zstd-availability",
+      "statement": "Rust frame behavior depends on the caller supplying a ZstdFrameCodec; if production wiring passes None under compression='zstd', zstd compression silently degrades to UTF-8 for writes and zstd reads fail closed.",
+      "basis": [
+        "behavior.sqlite-frame-roundtrip-static"
+      ],
+      "confidence": "medium"
+    }
+  ],
+  "criticalFindings": [
+    "Rust concrete session-format migrations/catalog are not implemented in the inspected checkout: v0-to-v1, v1-to-v2, v2-to-v3, v3-to-v4 unit files are placeholders, so real historical-format migration round-trips cannot be validated.",
+    "Rust JSONL/SQLite backend implementation units u020a-u020c and u027b-u027c are placeholders; schema/codec/scanner support exists, but end-to-end create/open/append/import/lease behavior is absent from the inspected rewrite.",
+    "Rust EventEnvelope deserialization is broader than the TypeScript SQLite zod codec at the codec boundary (notably ignorable:false and arbitrary surfaceOp/sourceEventSeqs shapes); containment depends on callers invoking validate_at/validate_stored_events.",
+    "No Rust equivalent of TypeScript adoptSessionEvent/validateSessionEventData/SurfaceManager payload-and-surface validation was found in inspected core/session-persistence sources."
+  ],
+  "verifiedVsInferencePolicy": "checks with verified=true are direct source facts or direct executions of extracted DDL; probe.jsonl-roundtrip-reference-model has verified=false because it is an independent model. inferences are explicitly separated."
+}

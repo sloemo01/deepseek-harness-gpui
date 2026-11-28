@@ -1,0 +1,3256 @@
+{
+ "generated_table": {
+  "common": {
+   "ts_zh_key_count": 41,
+   "langs": {
+    "en": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "zh": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ja": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "es": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "fr": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "de": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ru": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "pt": {
+     "ts_keys": 41,
+     "rust_keys": 41,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    }
+   },
+   "missing_in_rust": {},
+   "extra_in_rust": {},
+   "value_mismatches": {},
+   "zh_keys_missing_in_rust_zh": []
+  },
+  "sidebar": {
+   "ts_zh_key_count": 10,
+   "langs": {
+    "en": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "zh": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ja": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "es": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "fr": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "de": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ru": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "pt": {
+     "ts_keys": 10,
+     "rust_keys": 10,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    }
+   },
+   "missing_in_rust": {},
+   "extra_in_rust": {},
+   "value_mismatches": {},
+   "zh_keys_missing_in_rust_zh": []
+  },
+  "conversation": {
+   "ts_zh_key_count": 400,
+   "langs": {
+    "en": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "zh": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ja": {
+     "ts_keys": 400,
+     "rust_keys": 400,
+     "missing_in_rust": 0,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "es": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "fr": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "de": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "ru": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    },
+    "pt": {
+     "ts_keys": 400,
+     "rust_keys": 398,
+     "missing_in_rust": 2,
+     "extra_in_rust": 0,
+     "value_mismatches": 0
+    }
+   },
+   "missing_in_rust": {
+    "en": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "zh": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "es": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "fr": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "de": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "ru": [
+     "hint.plan",
+     "placeholder.plan"
+    ],
+    "pt": [
+     "hint.plan",
+     "placeholder.plan"
+    ]
+   },
+   "extra_in_rust": {},
+   "value_mismatches": {},
+   "zh_keys_missing_in_rust_zh": [
+    "hint.plan",
+    "placeholder.plan"
+   ]
+  }
+ },
+ "ts_language_completeness": {
+  "files_with_gaps": {
+   "packages/client/remote-connection/src/client/locales.ts": {
+    "en": {
+     "missing_vs_zh": [
+      "unreachable-host"
+     ],
+     "extra_vs_zh": []
+    }
+   },
+   "packages/client/ui-conversation/src/client/locales.ts": {
+    "en": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    },
+    "es": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    },
+    "fr": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    },
+    "de": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    },
+    "ru": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    },
+    "pt": {
+     "missing_vs_zh": [
+      "terminal.sendInput"
+     ],
+     "extra_vs_zh": []
+    }
+   },
+   "packages/client/ui-permission-presets/src/client/locales.ts": {
+    "en": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "ja": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "es": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "fr": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "de": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "ru": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    },
+    "pt": {
+     "missing_vs_zh": [
+      "auto.badge",
+      "auto.confirm.acknowledge",
+      "auto.confirm.description",
+      "auto.confirm.enable",
+      "auto.confirm.title",
+      "auto.description",
+      "auto.label",
+      "close",
+      "mode"
+     ],
+     "extra_vs_zh": [
+      "description",
+      "loading",
+      "title",
+      "unavailable"
+     ]
+    }
+   }
+  },
+  "file_count_with_gaps": 3,
+  "file_count_total": 78
+ },
+ "namespaces": {
+  "resolved": {
+   "account.notifications": {
+    "packages": [
+     "ui-account-notifications"
+    ],
+    "approx_key_count": 1,
+    "register_files": [
+     "packages/client/ui-account-notifications/src/client/index.ts"
+    ]
+   },
+   "actionCards": {
+    "packages": [
+     "ui-action-cards"
+    ],
+    "approx_key_count": 11,
+    "register_files": [
+     "packages/client/ui-action-cards/src/client/mount.ts"
+    ]
+   },
+   "agent-team": {
+    "packages": [
+     "ui-agent-team"
+    ],
+    "approx_key_count": 34,
+    "register_files": [
+     "packages/client/ui-agent-team/src/client/mount.ts"
+    ]
+   },
+   "approval": {
+    "packages": [
+     "ui-approval"
+    ],
+    "approx_key_count": 7,
+    "register_files": [
+     "packages/client/ui-approval/src/client/index.ts"
+    ]
+   },
+   "chat": {
+    "packages": [
+     "ui-chat"
+    ],
+    "approx_key_count": 0,
+    "register_files": [
+     "packages/client/ui-chat/src/client/apply.ts"
+    ]
+   },
+   "command": {
+    "packages": [
+     "ui-commands"
+    ],
+    "approx_key_count": 28,
+    "register_files": [
+     "packages/client/ui-commands/src/client/index.ts"
+    ]
+   },
+   "common": {
+    "packages": [
+     "locale"
+    ],
+    "approx_key_count": 42,
+    "register_files": [
+     "packages/client/locale/src/client/index.ts"
+    ]
+   },
+   "connectorAccount": {
+    "packages": [
+     "ui-connector-account"
+    ],
+    "approx_key_count": 5,
+    "register_files": [
+     "packages/client/ui-connector-account/src/client/index.ts"
+    ]
+   },
+   "contextMenu": {
+    "packages": [
+     "ui-context-menu"
+    ],
+    "approx_key_count": 0,
+    "register_files": [
+     "packages/client/ui-context-menu/src/client/index.ts"
+    ]
+   },
+   "conversation": {
+    "packages": [
+     "ui-conversation"
+    ],
+    "approx_key_count": 400,
+    "register_files": [
+     "packages/client/ui-conversation/src/client/apply.ts"
+    ]
+   },
+   "creationRecommendations": {
+    "packages": [
+     "ui-creation-recommendations"
+    ],
+    "approx_key_count": 52,
+    "register_files": [
+     "packages/client/ui-creation-recommendations/src/client/mount.ts"
+    ]
+   },
+   "deliverables": {
+    "packages": [
+     "ui-deliverables"
+    ],
+    "approx_key_count": 57,
+    "register_files": [
+     "packages/client/ui-deliverables/src/client/index.ts"
+    ]
+   },
+   "directory-browser": {
+    "packages": [
+     "ui-directory-picker-browse"
+    ],
+    "approx_key_count": 0,
+    "register_files": [
+     "packages/client/ui-directory-picker-browse/src/client/index.ts"
+    ]
+   },
+   "documentHtml": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/html/index.ts"
+    ]
+   },
+   "documentMarkdown": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/markdown/index.ts"
+    ]
+   },
+   "entryCustomization": {
+    "packages": [
+     "ui-entry-customization"
+    ],
+    "approx_key_count": 7,
+    "register_files": [
+     "packages/client/ui-entry-customization/src/client/index.ts"
+    ]
+   },
+   "feedback": {
+    "packages": [
+     "ui-message-feedback"
+    ],
+    "approx_key_count": 20,
+    "register_files": [
+     "packages/client/ui-message-feedback/src/client/index.ts"
+    ]
+   },
+   "fileActions": {
+    "packages": [
+     "ui-file-actions"
+    ],
+    "approx_key_count": 12,
+    "register_files": [
+     "packages/client/ui-file-actions/src/client/index.ts"
+    ]
+   },
+   "fileDrag": {
+    "packages": [
+     "ui-file-drag"
+    ],
+    "approx_key_count": 1,
+    "register_files": [
+     "packages/client/ui-file-drag/src/client/index.ts"
+    ]
+   },
+   "goal": {
+    "packages": [
+     "ui-goal"
+    ],
+    "approx_key_count": 12,
+    "register_files": [
+     "packages/client/ui-goal/src/client/index.ts"
+    ]
+   },
+   "job": {
+    "packages": [
+     "ui-jobs"
+    ],
+    "approx_key_count": 40,
+    "register_files": [
+     "packages/client/ui-jobs/src/client/index.ts"
+    ]
+   },
+   "model": {
+    "packages": [
+     "ui-model-selection"
+    ],
+    "approx_key_count": 23,
+    "register_files": [
+     "packages/client/ui-model-selection/src/client/index.ts"
+    ]
+   },
+   "open-in-app": {
+    "packages": [
+     "ui-open-in-app"
+    ],
+    "approx_key_count": 29,
+    "register_files": [
+     "packages/client/ui-open-in-app/src/client/index.ts"
+    ]
+   },
+   "permission.access": {
+    "packages": [
+     "ui-permission-presets"
+    ],
+    "approx_key_count": 21,
+    "register_files": [
+     "packages/client/ui-permission-presets/src/client/index.ts"
+    ]
+   },
+   "plan": {
+    "packages": [
+     "ui-plan"
+    ],
+    "approx_key_count": 16,
+    "register_files": [
+     "packages/client/ui-plan/src/client/index.ts"
+    ]
+   },
+   "pluginManager": {
+    "packages": [
+     "ui-plugin-manager"
+    ],
+    "approx_key_count": 297,
+    "register_files": [
+     "packages/client/ui-plugin-manager/src/client/index.ts"
+    ]
+   },
+   "pluginMarket": {
+    "packages": [
+     "ui-plugin-market"
+    ],
+    "approx_key_count": 95,
+    "register_files": [
+     "packages/client/ui-plugin-market/src/client/index.ts"
+    ]
+   },
+   "pluginRecommendations": {
+    "packages": [
+     "ui-plugin-recommendations"
+    ],
+    "approx_key_count": 24,
+    "register_files": [
+     "packages/client/ui-plugin-recommendations/src/client/mount.ts"
+    ]
+   },
+   "question": {
+    "packages": [
+     "ui-user-questions"
+    ],
+    "approx_key_count": 31,
+    "register_files": [
+     "packages/client/ui-user-questions/src/client/index.ts"
+    ]
+   },
+   "reference": {
+    "packages": [
+     "ui-reference"
+    ],
+    "approx_key_count": 17,
+    "register_files": [
+     "packages/client/ui-reference/src/client/index.ts"
+    ]
+   },
+   "remoteConnection": {
+    "packages": [
+     "remote-connection"
+    ],
+    "approx_key_count": 45,
+    "register_files": [
+     "packages/client/remote-connection/src/client/index.ts"
+    ]
+   },
+   "schedule.manager": {
+    "packages": [
+     "ui-schedule"
+    ],
+    "approx_key_count": 257,
+    "register_files": [
+     "packages/client/ui-schedule/src/client/index.ts"
+    ]
+   },
+   "secretMask": {
+    "packages": [
+     "ui-secret-mask"
+    ],
+    "approx_key_count": 2,
+    "register_files": [
+     "packages/client/ui-secret-mask/src/client/index.ts"
+    ]
+   },
+   "sessionPanel": {
+    "packages": [
+     "ui-session-panel"
+    ],
+    "approx_key_count": 7,
+    "register_files": [
+     "packages/client/ui-session-panel/src/client/index.ts"
+    ]
+   },
+   "settings": {
+    "packages": [
+     "ui-settings-general"
+    ],
+    "approx_key_count": 65,
+    "register_files": [
+     "packages/client/ui-settings-general/src/client/index.ts"
+    ]
+   },
+   "settings.account": {
+    "packages": [
+     "ui-settings-account"
+    ],
+    "approx_key_count": 93,
+    "register_files": [
+     "packages/client/ui-settings-account/src/client/index.ts"
+    ]
+   },
+   "settings.agentLoop": {
+    "packages": [
+     "ui-settings-agent-loop"
+    ],
+    "approx_key_count": 12,
+    "register_files": [
+     "packages/client/ui-settings-agent-loop/src/client/index.ts"
+    ]
+   },
+   "settings.agentPreset": {
+    "packages": [
+     "ui-agent-preset"
+    ],
+    "approx_key_count": 47,
+    "register_files": [
+     "packages/client/ui-agent-preset/src/client/index.ts"
+    ]
+   },
+   "settings.locale": {
+    "packages": [
+     "locale"
+    ],
+    "approx_key_count": 42,
+    "register_files": [
+     "packages/client/locale/src/client/index.ts"
+    ]
+   },
+   "settings.models": {
+    "packages": [
+     "ui-settings-models"
+    ],
+    "approx_key_count": 173,
+    "register_files": [
+     "packages/client/ui-settings-models/src/client/index.ts"
+    ]
+   },
+   "settings.permission": {
+    "packages": [
+     "ui-permission-presets"
+    ],
+    "approx_key_count": 21,
+    "register_files": [
+     "packages/client/ui-permission-presets/src/client/index.ts"
+    ]
+   },
+   "settings.shell": {
+    "packages": [
+     "ui-settings-shell"
+    ],
+    "approx_key_count": 14,
+    "register_files": [
+     "packages/client/ui-settings-shell/src/client/index.ts"
+    ]
+   },
+   "settings.subagent": {
+    "packages": [
+     "ui-settings-subagent"
+    ],
+    "approx_key_count": 35,
+    "register_files": [
+     "packages/client/ui-settings-subagent/src/client/index.ts"
+    ]
+   },
+   "settings.theme": {
+    "packages": [
+     "ui-theme"
+    ],
+    "approx_key_count": 25,
+    "register_files": [
+     "packages/client/ui-theme/src/client/index.ts"
+    ]
+   },
+   "settings.webSearch": {
+    "packages": [
+     "ui-settings-web-search"
+    ],
+    "approx_key_count": 44,
+    "register_files": [
+     "packages/client/ui-settings-web-search/src/client/index.ts"
+    ]
+   },
+   "shortcuts": {
+    "packages": [
+     "ui-shortcuts"
+    ],
+    "approx_key_count": 56,
+    "register_files": [
+     "packages/client/ui-shortcuts/src/client/index.ts"
+    ]
+   },
+   "shortcuts.layout": {
+    "packages": [
+     "ui-layout"
+    ],
+    "approx_key_count": 1,
+    "register_files": [
+     "packages/client/ui-layout/src/client/index.ts"
+    ]
+   },
+   "sidebar": {
+    "packages": [
+     "ui-sidebar"
+    ],
+    "approx_key_count": 10,
+    "register_files": [
+     "packages/client/ui-sidebar/src/client/index.ts"
+    ]
+   },
+   "sidebarBrowser": {
+    "packages": [
+     "ui-sidebar-browser"
+    ],
+    "approx_key_count": 26,
+    "register_files": [
+     "packages/client/ui-sidebar-browser/src/client/index.ts"
+    ]
+   },
+   "sidebarCodePreview": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/code/index.ts",
+     "packages/client/ui-sidebar-documentpreview/src/client/index.ts"
+    ]
+   },
+   "sidebarExcel": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/excel/index.ts"
+    ]
+   },
+   "sidebarFiles": {
+    "packages": [
+     "ui-sidebar-files"
+    ],
+    "approx_key_count": 53,
+    "register_files": [
+     "packages/client/ui-sidebar-files/src/client/index.ts"
+    ]
+   },
+   "sidebarImage": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/image/index.ts"
+    ]
+   },
+   "sidebarOffice": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/office/index.ts"
+    ]
+   },
+   "sidebarPdf": {
+    "packages": [
+     "ui-sidebar-documentpreview"
+    ],
+    "approx_key_count": 64,
+    "register_files": [
+     "packages/client/ui-sidebar-documentpreview/src/client/pdf/index.ts"
+    ]
+   },
+   "sidebarRight": {
+    "packages": [
+     "ui-sidebar-right"
+    ],
+    "approx_key_count": 38,
+    "register_files": [
+     "packages/client/ui-sidebar-right/src/client/index.ts"
+    ]
+   },
+   "sidebarTerminal": {
+    "packages": [
+     "ui-sidebar-terminal"
+    ],
+    "approx_key_count": 33,
+    "register_files": [
+     "packages/client/ui-sidebar-terminal/src/client/index.ts"
+    ]
+   },
+   "skill": {
+    "packages": [
+     "ui-skill"
+    ],
+    "approx_key_count": 8,
+    "register_files": [
+     "packages/client/ui-skill/src/client/index.ts"
+    ]
+   },
+   "slash.menu": {
+    "packages": [
+     "ui-input-trigger"
+    ],
+    "approx_key_count": 9,
+    "register_files": [
+     "packages/client/ui-input-trigger/src/client/index.ts"
+    ]
+   },
+   "subagent": {
+    "packages": [
+     "ui-subagent"
+    ],
+    "approx_key_count": 46,
+    "register_files": [
+     "packages/client/ui-subagent/src/client/index.ts"
+    ]
+   },
+   "trajectory": {
+    "packages": [
+     "ui-trajectory"
+    ],
+    "approx_key_count": 199,
+    "register_files": [
+     "packages/client/ui-trajectory/src/client/index.ts"
+    ]
+   },
+   "workflowRun": {
+    "packages": [
+     "ui-workflow-run"
+    ],
+    "approx_key_count": 18,
+    "register_files": [
+     "packages/client/ui-workflow-run/src/client/index.ts"
+    ]
+   },
+   "workspace": {
+    "packages": [
+     "ui-workspace"
+    ],
+    "approx_key_count": 130,
+    "register_files": [
+     "packages/client/ui-workspace/src/client/index.ts"
+    ]
+   }
+  },
+  "unresolved_register_sites": [
+   {
+    "file": "packages/client/ui-settings-session-log/src/client/index.ts",
+    "package": "ui-settings-session-log",
+    "arg": "locale",
+    "ns_literal": null,
+    "line": 28,
+    "ns_resolved": null
+   }
+  ],
+  "register_site_count": 66,
+  "rust_generated_ns": [
+   "common",
+   "conversation",
+   "sidebar"
+  ]
+ },
+ "unit_comparisons": {
+  "crates/client/ui-agent-preset/src/units/u154a/locales_data.rs": {
+   "ts_package": "ui-agent-preset",
+   "ts_zh_or_en_keys": 47,
+   "tables": {
+    "MESSAGES": {
+     "rust_key_count": 47,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-agent-preset/src/units/u154b/locales_data.rs": {
+   "ts_package": "ui-agent-preset",
+   "ts_zh_or_en_keys": 47,
+   "tables": {
+    "KEYS": {
+     "rust_key_count": 47,
+     "keys_only_no_messages": true,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "GUIDE_KEYS": {
+     "rust_key_count": 19,
+     "keys_only_no_messages": true,
+     "missing_in_rust": [
+      "brokenBadge",
+      "builtInGroup",
+      "close",
+      "createPlugin",
+      "createPluginChecking",
+      "createPluginDescription",
+      "createPluginMissing",
+      "createPluginUnavailable",
+      "creatorDraft",
+      "customGroup",
+      "headerHint",
+      "inUse",
+      "nav",
+      "noDescription",
+      "presetCordisDescription",
+      "presetCordisName",
+      "presetMinimalDescription",
+      "presetMinimalName",
+      "presetPtcDescription",
+      "presetPtcName",
+      "presetStandardDescription",
+      "presetStandardName",
+      "seatHint",
+      "sectionIntro",
+      "setDefault",
+      "standardUnavailable",
+      "switchRefused",
+      "view"
+     ],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-plugin-manager/src/units/u153c/locales.rs": {
+   "ts_package": "ui-plugin-manager",
+   "ts_zh_or_en_keys": 297,
+   "tables": {
+    "ZH": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "EN": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 68,
+     "missing_in_rust": [
+      "addPlugin",
+      "applyingChange",
+      "backToList",
+      "backToPackage",
+      "basicTitle",
+      "bundlesTitle",
+      "chooseAddMethod",
+      "clientSyncFailed",
+      "clientSyncRetry",
+      "clientSyncing",
+      "configureRow",
+      "confirmUninstall",
+      "confirmUninstallDescription",
+      "confirmUninstallTitle",
+      "crumbRoot",
+      "detailFailed",
+      "detailFootnotes",
+      "detailInvalid",
+      "detailLoading",
+      "detailNetwork",
+      "detailTitle",
+      "detailTooLarge",
+      "empty",
+      "enableToggle",
+      "error",
+      "extensionsTitle",
+      "failedDisable",
+      "failedEnable",
+      "failedRowDisable",
+      "failedRowEnable",
+      "failedUninstall",
+      "infoDescription",
+      "infoLabel",
+      "installApplying",
+      "installApplyingCancellationError",
+      "installApprovalCaution",
+      "installApprovalConsequence",
+      "installApprovalDescription",
+      "installApprovalTitle",
+      "installApproveAndRetry",
+      "installAttempt",
+      "installAttemptBadge",
+      "installAwaitingAcceptance",
+      "installBackgroundApplying",
+      "installBackgroundDone",
+      "installBackgroundFailed",
+      "installBackgroundUnconfirmed",
+      "installBackgroundUnknown",
+      "installBundledDescription",
+      "installBundledTitle",
+      "installCancel",
+      "installCancelAndEdit",
+      "installCancelUnconfirmed",
+      "installCancelled",
+      "installCancelledShort",
+      "installCancelling",
+      "installChangeRegistry",
+      "installChecking",
+      "installClose",
+      "installCloseCancels",
+      "installConfirmedRefused",
+      "installConfirmedTitle",
+      "installDescription",
+      "installDetailsHide",
+      "installDetailsNoOutput",
+      "installDetailsShow",
+      "installDoneApproved",
+      "installDoneNothing",
+      "installDoneOtherVersion",
+      "installDoneRestart",
+      "installEdit",
+      "installEditAria",
+      "installEnableNow",
+      "installExisting",
+      "installExistingDescription",
+      "installFailedEnabling",
+      "installFailedTitle",
+      "installFailureBuildBlocked",
+      "installFailureBuildBlockedManual",
+      "installFailureDiskFull",
+      "installFailureGeneric",
+      "installFailureIntegrity",
+      "installFailureNetwork",
+      "installFailureNetworkAll",
+      "installFailureNetworkHost",
+      "installFailureNoMatchingVersion",
+      "installFailureNotFound",
+      "installFailurePermission",
+      "installFailurePnpmMissing",
+      "installFailureTimeout",
+      "installGitTemplateHint",
+      "installGithubFailedDescription",
+      "installGithubFailedTitle",
+      "installGithubTimeoutTitle",
+      "installGuideExampleLabel",
+      "installGuideFill",
+      "installGuideFillAria",
+      "installGuideHide",
+      "installGuideIdExample",
+      "installGuideIdHint",
+      "installGuideIdTitle",
+      "installGuideSafety",
+      "installGuideToggle",
+      "installLocation",
+      "installLogPath",
+      "installPackageLabel",
+      "installPathTemplateHint",
+      "installProblemInstalled",
+      "installProblemInvalid",
+      "installProblemNetwork",
+      "installProblemNetworkAll",
+      "installProblemNotBundle",
+      "installProblemNotFound",
+      "installProblemNotPackage",
+      "installProblemShipped",
+      "installProblemUnknown",
+      "installReconcile",
+      "installResultUnconfirmed",
+      "installRetry",
+      "installRun",
+      "installSpecLabel",
+      "installSpecPlaceholder",
+      "installStarting",
+      "installSubjectGit",
+      "installSubjectPath",
+      "installSubjectTarball",
+      "installTitle",
+      "installTryAnotherWay",
+      "installUnconfirmedTitle",
+      "installUnknownDescription",
+      "installUnknownTitle",
+      "installUpgradeNotice",
+      "installUseGithubMirror",
+      "installVersion",
+      "installViewTask",
+      "installedTab",
+      "installedTitle",
+      "installingTitle",
+      "intro",
+      "loading",
+      "metadataError",
+      "moreAction",
+      "moreTitle",
+      "openDetail",
+      "overriddenNotice",
+      "panel",
+      "partOff",
+      "partToggle",
+      "partsCountFailed",
+      "partsCountOff",
+      "partsCountRunning",
+      "partsCountTotal",
+      "partsEmpty",
+      "partsFilter",
+      "partsFilterEmpty",
+      "partsLabel",
+      "reasonAlreadyInstalled",
+      "reasonAmbiguousInstall",
+      "reasonBundleInUse",
+      "reasonIncompatibleInstall",
+      "reasonIncompatibleInstalled",
+      "reasonIncompatibleVersion",
+      "reasonIncompatibleVersionUnnamed",
+      "reasonInvalidSpec",
+      "reasonLabel",
+      "reasonManagementRequired",
+      "reasonNotBundle",
+      "reasonNotRemovable",
+      "reasonOperationError",
+      "reasonStaleApproval",
+      "reasonStopProfile",
+      "reasonUnaddressable",
+      "reasonUnexpectedPackage",
+      "reasonUnknownPlugin",
+      "reasonUnsupportedPlatform",
+      "refresh",
+      "refreshError",
+      "registryCustom",
+      "registryCustomHint",
+      "registryCustomInvalid",
+      "registryCustomPlaceholder",
+      "registryLegend",
+      "registryListSeparator",
+      "registryToggle",
+      "restartReasonHostModule",
+      "restartReasonModuleComparison",
+      "restartReasonNoHmr",
+      "restartReasonPackageMoved",
+      "restartReasonUnmanagedPlugin",
+      "rowPhaseActive",
+      "rowPhaseFailed",
+      "rowPhaseLoading",
+      "rowPhasePending",
+      "rowPhaseUnloading",
+      "rowStateIdle",
+      "settingsEntry",
+      "sourceBuiltIn",
+      "sourceNotInstalled",
+      "sourceSpec",
+      "sourceTargetSpec",
+      "sourceTargetVersion",
+      "sourceTitle",
+      "sourceVersion",
+      "statusBeta",
+      "statusMissingFiles",
+      "statusNotInstalled",
+      "statusNotRunning",
+      "statusProblem",
+      "statusUpdateAvailable",
+      "tabsLabel",
+      "terminalCollapse",
+      "terminalCollapseAria",
+      "terminalCommandLine",
+      "terminalCopied",
+      "terminalCopy",
+      "terminalDone",
+      "terminalExitCode",
+      "terminalExpand",
+      "terminalExpandAria",
+      "terminalFailed",
+      "terminalNoExitCode",
+      "terminalNoOutput",
+      "terminalRunning",
+      "terminalSignal",
+      "title",
+      "unavailable",
+      "uninstall",
+      "uninstallLabel",
+      "versionTag"
+     ],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-plugin-recommendations/src/units/u153c/locales.rs": {
+   "ts_package": "ui-plugin-recommendations",
+   "ts_zh_or_en_keys": 24,
+   "tables": {
+    "ZH": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "EN": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 24,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-settings-account/src/units/u152c/locales.rs": {
+   "ts_package": "ui-settings-account",
+   "ts_zh_or_en_keys": 93,
+   "tables": {
+    "EN": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ZH": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 93,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-settings-agent-loop/src/units/u153c/locales.rs": {
+   "ts_package": "ui-settings-agent-loop",
+   "ts_zh_or_en_keys": 12,
+   "tables": {
+    "EN": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ZH": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 12,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-settings-models/src/units/u155c/copy.rs": {
+   "ts_package": "ui-settings-models",
+   "ts_zh_or_en_keys": 173,
+   "tables": {
+    "EN": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ZH": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 173,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-settings-session-log/src/units/u152c/locales.rs": {
+   "ts_package": "ui-settings-session-log",
+   "ts_zh_or_en_keys": 4,
+   "tables": {
+    "EN": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ZH": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "JA": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "ES": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "FR": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "DE": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "RU": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    },
+    "PT": {
+     "rust_key_count": 4,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-skill/src/units/u154c/locales.rs": {
+   "ts_package": "ui-skill",
+   "ts_zh_or_en_keys": 8,
+   "tables": {
+    "KEYS": {
+     "rust_key_count": 8,
+     "keys_only_no_messages": true,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  },
+  "crates/client/ui-plugin-manager/src/units/u159a/keys.rs": {
+   "ts_package": "ui-plugin-manager",
+   "ts_zh_or_en_keys": 297,
+   "tables": {
+    "enum_keys": {
+     "rust_key_count": 297,
+     "missing_in_rust": [],
+     "extra_in_rust": []
+    }
+   }
+  }
+ },
+ "unresolved_ts_refs": [],
+ "package_rollup": {
+  "ui-agent-preset": {
+   "ts_key_count": 47,
+   "rust_key_count": 47,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-plugin-manager": {
+   "ts_key_count": 297,
+   "rust_key_count": 297,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-plugin-recommendations": {
+   "ts_key_count": 24,
+   "rust_key_count": 24,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-settings-account": {
+   "ts_key_count": 93,
+   "rust_key_count": 93,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-settings-agent-loop": {
+   "ts_key_count": 12,
+   "rust_key_count": 12,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-settings-models": {
+   "ts_key_count": 173,
+   "rust_key_count": 173,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-settings-session-log": {
+   "ts_key_count": 4,
+   "rust_key_count": 4,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  },
+  "ui-skill": {
+   "ts_key_count": 8,
+   "rust_key_count": 8,
+   "missing_in_rust": [],
+   "extra_in_rust": []
+  }
+ }
+}

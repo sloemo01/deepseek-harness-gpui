@@ -1,0 +1,656 @@
+{
+  "inference_policy": [
+    "No scope outside the three trivial host/build entries and the u159a locale data can be called exact behavioral parity from this audit. The substantial ports are plausible, often highly detailed, but static inspection cannot prove asynchronous races, transport ordering, focus/IME behavior, pixel layout, accessibility, or end-to-end integration.",
+    "Rust symbol overlap in inventory-audit.json is deliberately heuristic. Missing same-named public symbols are not treated as gaps because UI components and internal helpers were intentionally restructured into native entities, traits, and free functions.",
+    "Statements in unit READMEs were not accepted as proof. They were used as leads and then either tied to concrete Rust/oracle lines (verified gaps) or downgraded to integration-sensitive inference."
+  ],
+  "schema": "completed-baseline-parity-findings-v1",
+  "scope_assessments": [
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "The wire-shape and state-machine implementations are designed to mirror the oracle, but no compilation or runtime replay was performed; Typert, Cordis, HTTP, socket and remote-access facades make end-to-end parity inference rather than proof."
+      ],
+      "integration_facade_trait_count": 14,
+      "oracle_actual_loc": 5744,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/api/gateway",
+      "placeholder_markers": 0,
+      "rust_loc": 7940,
+      "rust_test_count_static": 1,
+      "target_scope": "rust/crates/api/gateway/src/units/u001",
+      "unit_id": "u001",
+      "verified_facts": [
+        "All 13 oracle inputs exist and match the manifest LOC inventory; the Rust port has substantial protocol/mux/supervisor modules and no placeholder markers."
+      ],
+      "verified_gap_ids": [
+        "G001",
+        "G002",
+        "G003",
+        "G004"
+      ]
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Most behavioral fidelity depends on Agent/Session/LLM/workspace/history facades and on Gateway stream integration. The unit has zero statically detected Rust test cases in its own tree."
+      ],
+      "integration_facade_trait_count": 32,
+      "oracle_actual_loc": 4458,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/api/session-controller",
+      "placeholder_markers": 0,
+      "rust_loc": 6910,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/api/session-controller/src/units/u002",
+      "unit_id": "u002",
+      "verified_facts": [
+        "All 19 oracle inputs exist and match the manifest LOC inventory; command, history, projection, catalog, transport and listener modules are present."
+      ],
+      "verified_gap_ids": [
+        "G005",
+        "G006"
+      ]
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Transport, Cordis composition, canonical timezone data and stream endpoint behavior are integration seams; the unit has zero statically detected Rust test cases in its own tree."
+      ],
+      "integration_facade_trait_count": 14,
+      "oracle_actual_loc": 4044,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/api/session-controller",
+      "placeholder_markers": 0,
+      "rust_loc": 6832,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/api/session-controller/src/units/u003",
+      "unit_id": "u003",
+      "verified_facts": [
+        "All 5 oracle inputs exist and match the manifest LOC inventory; object-layer session/manager/service/host/wire modules are present."
+      ],
+      "verified_gap_ids": [
+        "G007",
+        "G008"
+      ]
+    },
+    {
+      "assessment": "high-confidence-inferred-parity",
+      "inference_not_proof": [
+        "Credential, launch-environment and account services are facades, so store behavior and cancellation are not end-to-end proven. Only 3 local tests were statically detected and none were run."
+      ],
+      "integration_facade_trait_count": 3,
+      "oracle_actual_loc": 372,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/account/deepseek-auth",
+      "placeholder_markers": 0,
+      "rust_loc": 1159,
+      "rust_test_count_static": 3,
+      "target_scope": "rust/crates/account/deepseek-auth/src/units/u004a",
+      "unit_id": "u004a",
+      "verified_facts": [
+        "All oracle exported symbols have same-named Rust public counterparts after case normalization in the inventory heuristic; ordering, endpoint binding, error strings and connection insertion order are directly implemented."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "verified-scoped-parity",
+      "inference_not_proof": [],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 7,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/api/terminal-controller",
+      "placeholder_markers": 0,
+      "rust_loc": 26,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/api/terminal-controller/src/units/u004a",
+      "unit_id": "u004a",
+      "verified_facts": [
+        "The oracle input is only the tsdown configuration. Rust preserves the exact entry `lib/types/index.js` and `hostPhase: true` as data at lines 15 and 21; runtime terminal behavior is explicitly assigned to u004b/u004c."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-partial",
+      "inference_not_proof": [
+        "No assembled native account flow or pixel comparison exists. Platform content, settings/sidebar integration, external authorization and accessibility depend on adapters."
+      ],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 1961,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-account",
+      "placeholder_markers": 0,
+      "rust_loc": 4332,
+      "rust_test_count_static": 2,
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152b",
+      "unit_id": "u152b",
+      "verified_facts": [
+        "All presentation oracle files are present; native views/models plus exact oracle image bytes exist through ui-prelude STATIC_ASSETS."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-partial",
+      "inference_not_proof": [
+        "The unit README states it has not been visually verified in the assembled app; the Platform page renderer and authenticated transport/avatar/settings/credential adapters are outside the unit."
+      ],
+      "integration_facade_trait_count": 4,
+      "oracle_actual_loc": 1739,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-account",
+      "placeholder_markers": 0,
+      "rust_loc": 3862,
+      "rust_test_count_static": 8,
+      "target_scope": "rust/crates/client/ui-settings-account/src/units/u152c",
+      "unit_id": "u152c",
+      "verified_facts": [
+        "All client-orchestration oracle files are present; runtime/onboarding/platform/link/balance modules and 8 statically detected tests exist."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Rust rendering/timing is manually reconstructed and untested end-to-end; visual parity is explicitly unmeasured."
+      ],
+      "integration_facade_trait_count": 1,
+      "oracle_actual_loc": 235,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-session-log",
+      "placeholder_markers": 0,
+      "rust_loc": 503,
+      "rust_test_count_static": 1,
+      "target_scope": "rust/crates/client/ui-settings-session-log/src/units/u152c",
+      "unit_id": "u152c",
+      "verified_facts": [
+        "The small mutation state machine closely matches the oracle: no optimistic write, busy single-flight, saved/failed notice sequence and non-optimistic accepted value are visible in both implementations."
+      ],
+      "verified_gap_ids": [
+        "G013"
+      ]
+    },
+    {
+      "assessment": "integration-dependent-inferred-parity",
+      "inference_not_proof": [
+        "No local tests were statically detected. Remote detail reads, Markdown presenter, slots, layout, access and registry-probe behavior are adapter-owned."
+      ],
+      "integration_facade_trait_count": 5,
+      "oracle_actual_loc": 833,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "placeholder_markers": 0,
+      "rust_loc": 2071,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153a",
+      "unit_id": "u153a",
+      "verified_facts": [
+        "All oracle inputs are present; detail, header, registry, integration and view modules are substantial."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-parity",
+      "inference_not_proof": [
+        "Tests were not run. Host transport, module registration, renderer/page filtering, install dialogs and keyboard/IME/focus states are external assembly work."
+      ],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 1817,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "placeholder_markers": 0,
+      "rust_loc": 9162,
+      "rust_test_count_static": 13,
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153b",
+      "unit_id": "u153b",
+      "verified_facts": [
+        "Reducer/model/install/presentation/sanitize/navigation logic exists with 13 statically detected local tests."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Dialog host, accessibility wiring, settings forms and manager update transactions are integration seams."
+      ],
+      "integration_facade_trait_count": 2,
+      "oracle_actual_loc": 708,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "placeholder_markers": 0,
+      "rust_loc": 2436,
+      "rust_test_count_static": 1,
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u153c",
+      "unit_id": "u153c",
+      "verified_facts": [
+        "Slot and versions logic are present with localized copy and one statically detected test."
+      ],
+      "verified_gap_ids": [
+        "G011",
+        "G012"
+      ]
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Remote describe, navigation/action registries and frame identity are adapters; only one local test was statically detected and not run."
+      ],
+      "integration_facade_trait_count": 1,
+      "oracle_actual_loc": 455,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-plugin-recommendations",
+      "placeholder_markers": 0,
+      "rust_loc": 1090,
+      "rust_test_count_static": 1,
+      "target_scope": "rust/crates/client/ui-plugin-recommendations/src/units/u153c",
+      "unit_id": "u153c",
+      "verified_facts": [
+        "Recommendation card state and localized copy are implemented; typed refusal preservation is documented in the unit contract."
+      ],
+      "verified_gap_ids": [
+        "G012"
+      ]
+    },
+    {
+      "assessment": "high-confidence-inferred-parity",
+      "inference_not_proof": [
+        "The actual single-line editing seat, scope binding and slot registration are traits/adapters, so paste/IME/selection behavior is unproven."
+      ],
+      "integration_facade_trait_count": 2,
+      "oracle_actual_loc": 317,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-agent-loop",
+      "placeholder_markers": 0,
+      "rust_loc": 799,
+      "rust_test_count_static": 2,
+      "target_scope": "rust/crates/client/ui-settings-agent-loop/src/units/u153c",
+      "unit_id": "u153c",
+      "verified_facts": [
+        "The controller reproduces the generic TS settings form semantics for the single number field, including first-edit revision capture, reset/unset and refusal draft retention; two local tests encode those cases."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-parity",
+      "inference_not_proof": [
+        "Controller snapshots/actions are supplied by u154b and shell integrations. Pixel parity is not proven; one oracle CSS color token (`--dsw-alias-label-quaternary`) is absent from the oracle theme and is approximated by `label-dimmed`, so exact browser fallback behavior needs capture rather than assumption."
+      ],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 1473,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-agent-preset",
+      "placeholder_markers": 0,
+      "rust_loc": 3510,
+      "rust_test_count_static": 9,
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154a",
+      "unit_id": "u154a",
+      "verified_facts": [
+        "Presentation models/views encode detailed oracle rules; 9 local tests were statically detected."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-parity",
+      "inference_not_proof": [
+        "Remote/session/settings/slot/locale adapters are external; no assembled product flow was run."
+      ],
+      "integration_facade_trait_count": 12,
+      "oracle_actual_loc": 1799,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-agent-preset",
+      "placeholder_markers": 0,
+      "rust_loc": 4573,
+      "rust_test_count_static": 5,
+      "target_scope": "rust/crates/client/ui-agent-preset/src/units/u154b",
+      "unit_id": "u154b",
+      "verified_facts": [
+        "Store, roster, section, settings, plugin and analytics state machines exist with 5 local tests."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Catalog host, search ranking, file opening, sent-text coordinates and tool-row owner behavior are integration seams."
+      ],
+      "integration_facade_trait_count": 3,
+      "oracle_actual_loc": 837,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-skill",
+      "placeholder_markers": 0,
+      "rust_loc": 1480,
+      "rust_test_count_static": 5,
+      "target_scope": "rust/crates/client/ui-skill/src/units/u154c",
+      "unit_id": "u154c",
+      "verified_facts": [
+        "Catalog/reference/row logic and dictionaries exist with 5 statically detected tests."
+      ],
+      "verified_gap_ids": [
+        "G010",
+        "G012"
+      ]
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Transport/event scheduling and legacy transform adapter are integration seams; serialized JS schema behavior cannot be fully reproduced natively."
+      ],
+      "integration_facade_trait_count": 4,
+      "oracle_actual_loc": 1103,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings",
+      "placeholder_markers": 0,
+      "rust_loc": 2268,
+      "rust_test_count_static": 3,
+      "target_scope": "rust/crates/client/ui-settings/src/units/u155a",
+      "unit_id": "u155a",
+      "verified_facts": [
+        "Settings mirror, slots, developer-tools schema/config-form and schema/path operations exist with 3 statically detected tests."
+      ],
+      "verified_gap_ids": [
+        "G009"
+      ]
+    },
+    {
+      "assessment": "high-confidence-inferred-parity",
+      "inference_not_proof": [
+        "The hand-authored serialized schema shape was not evaluated against Schemastery; onboarding copy is duplicated from locale data owned by sibling unit u150c rather than generated from the assigned oracle file."
+      ],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 48,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-models",
+      "placeholder_markers": 0,
+      "rust_loc": 195,
+      "rust_test_count_static": 2,
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155a",
+      "unit_id": "u155a",
+      "verified_facts": [
+        "The tiny oracle surface is faithfully represented: volatile credentialOnboarding default true, empty Host apply semantics, and exact welcome acknowledgement constants."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "integration-dependent-inferred-partial",
+      "inference_not_proof": [
+        "Zero local tests were statically detected in this large unit. Settings schema, credential, discovery, ranked search and overlay lifetime are adapters; browser accessibility metadata is broadly absent in native views."
+      ],
+      "integration_facade_trait_count": 4,
+      "oracle_actual_loc": 1950,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-models",
+      "placeholder_markers": 0,
+      "rust_loc": 7360,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155b",
+      "unit_id": "u155b",
+      "verified_facts": [
+        "Large model/retry/provider/onboarding editor implementations are present."
+      ],
+      "verified_gap_ids": [
+        "G012"
+      ]
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Read/write/schema adapters and shell overlay integration are external; no end-to-end run was performed."
+      ],
+      "integration_facade_trait_count": 4,
+      "oracle_actual_loc": 1204,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-settings-models",
+      "placeholder_markers": 0,
+      "rust_loc": 4685,
+      "rust_test_count_static": 5,
+      "target_scope": "rust/crates/client/ui-settings-models/src/units/u155c",
+      "unit_id": "u155c",
+      "verified_facts": [
+        "Store/operations/welcome logic exists with 5 statically detected tests."
+      ],
+      "verified_gap_ids": [
+        "G012"
+      ]
+    },
+    {
+      "assessment": "verified-data-parity",
+      "inference_not_proof": [
+        "Runtime lookup/fallback behavior is only partially verified statically because the shared native Catalog cannot yet register runtime namespaces."
+      ],
+      "integration_facade_trait_count": 2,
+      "oracle_actual_loc": 2417,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-plugin-manager",
+      "placeholder_markers": 0,
+      "rust_loc": 3925,
+      "rust_test_count_static": 4,
+      "target_scope": "rust/crates/client/ui-plugin-manager/src/units/u159a",
+      "unit_id": "u159a",
+      "verified_facts": [
+        "Independent validation proves all 297 keys in zh source order and every message in all 8 dictionaries exactly equal to the TypeScript oracle; both install example constants also match."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "verified-scoped-parity",
+      "inference_not_proof": [],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 16,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-schedule",
+      "placeholder_markers": 0,
+      "rust_loc": 7,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/client/ui-schedule/src/units/u160a",
+      "unit_id": "u160a",
+      "verified_facts": [
+        "The oracle Host entry is an empty apply; the Rust apply is empty. tsdown/CSS declarations have no native runtime behavior."
+      ],
+      "verified_gap_ids": []
+    },
+    {
+      "assessment": "partial-parity-verified-gaps",
+      "inference_not_proof": [
+        "Native shell capability, file naming owner, transport and composer wiring are external; no product window currently invokes the paths."
+      ],
+      "integration_facade_trait_count": 2,
+      "oracle_actual_loc": 277,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-file-drag",
+      "placeholder_markers": 0,
+      "rust_loc": 898,
+      "rust_test_count_static": 3,
+      "target_scope": "rust/crates/client/ui-file-drag/src/units/u168a",
+      "unit_id": "u168a",
+      "verified_facts": [
+        "Transfer preparation, feedback and native/local drag abstractions exist with 3 statically detected tests."
+      ],
+      "verified_gap_ids": [
+        "G012",
+        "G014"
+      ]
+    },
+    {
+      "assessment": "verified-scoped-parity",
+      "inference_not_proof": [],
+      "integration_facade_trait_count": 0,
+      "oracle_actual_loc": 13,
+      "oracle_files_missing": 0,
+      "oracle_package": "packages/client/ui-sidebar",
+      "placeholder_markers": 0,
+      "rust_loc": 7,
+      "rust_test_count_static": 0,
+      "target_scope": "rust/crates/client/ui-sidebar/src/units/u168a",
+      "unit_id": "u168a",
+      "verified_facts": [
+        "The oracle Host entry explicitly provides no host-side behavior and Rust apply is empty."
+      ],
+      "verified_gap_ids": []
+    }
+  ],
+  "stale_documentation": [
+    {
+      "fact": "These READMEs say the generated dispatcher is unsplit/unregistered, but current src/units/mod.rs files declare u153b/u153c/u152b. Treat the README statements as stale integration notes, not parity evidence.",
+      "paths": [
+        "rust/crates/client/ui-plugin-manager/src/units/u153b/README.md:12-14",
+        "rust/crates/client/ui-plugin-recommendations/src/units/u153c/README.md:3-4",
+        "rust/crates/client/ui-settings-agent-loop/src/units/u153c/README.md:3",
+        "rust/crates/client/ui-settings-account/src/units/u152b/README.md:64-69"
+      ]
+    }
+  ],
+  "verification_limits": [
+    "read-only static audit",
+    "no cargo check/build/test run",
+    "no TypeScript test run",
+    "u159a data validation used Node only to evaluate the oracle data module"
+  ],
+  "verified_facts": [
+    "Ownership snapshot lists completed abstract units u001,u002,u003,u004a,u152b,u152c,u153a,u153b,u153c,u154a,u154b,u154c,u155a,u155b,u155c,u159a,u160a,u168a (ownership/dsh-ownership-report.md:19-20). The migration manifest expands those ids to 24 package target scopes; this audit covers all 24.",
+    "inventory-audit.json verifies that every manifest-assigned oracle file exists, no oracle file is missing, every manifest LOC count exactly matches the current oracle checkout, every target scope has Rust files, and no strict TODO/FIXME/todo!/unimplemented! marker exists in the scoped Rust files.",
+    "Static test-count heuristic finds 68 Rust tests across the 24 scopes, but distribution is highly uneven: u002 and u003 have zero local tests, u001 has one, and u155b has zero despite being 1,950 oracle LOC. None were run.",
+    "All examined crate unit dispatchers now declare the completed modules (for example ui-plugin-manager src/units/mod.rs lines 3-6, ui-settings-account lines 2-3); several unit READMEs still claim older unsplit/unregistered scaffolds, so those README statements are stale documentation rather than current compile-graph facts.",
+    "Account onboarding image assets are embedded byte-for-byte from the oracle files via ui-prelude STATIC_ASSETS include_bytes entries at rust/crates/ui-prelude/src/assets.rs:29-32 and 46-128."
+  ],
+  "verified_gaps": [
+    {
+      "classification": "verified in-scope parity limit",
+      "fact": "WebSocket permessage-deflate negotiation/frame compression is not implemented by the Rust websocket carrier; only the compression option is represented.",
+      "id": "G001",
+      "impact": "Peers that require or benefit from compressed websocket frames will not observe oracle-equivalent wire compression until connection/webserver integration supplies it.",
+      "oracle_evidence": "packages/api/gateway/src/index.ts:168-169,227,272; packages/api/gateway/src/stream-server.ts:52,191",
+      "rust_evidence": "rust/crates/api/gateway/src/units/u001/stream_server.rs:41-51; README.md:43",
+      "scope": "u001",
+      "severity": "high"
+    },
+    {
+      "classification": "verified in-scope/facade parity limit",
+      "fact": "Binary result attachment extraction and multipart framing are not representable in the current serde_json::Value method-return facade.",
+      "id": "G002",
+      "impact": "Byte-bearing business values cannot round-trip with oracle-equivalent attachment composition until the HTTP/native RemoteValue seam lands.",
+      "oracle_evidence": "packages/api/gateway/src/index.ts:1101-1109",
+      "rust_evidence": "rust/crates/api/gateway/src/units/u001/README.md:44",
+      "scope": "u001",
+      "severity": "high"
+    },
+    {
+      "classification": "verified edge-case parity limit",
+      "fact": "serde_json cannot preserve JavaScript integer negative zero after parsing, while the TypeScript JSON-value boundary rejects Object.is(value, -0).",
+      "id": "G003",
+      "impact": "A hostile or edge-case wire number `-0` can be accepted/interpreted differently without a custom JSON parser.",
+      "oracle_evidence": "packages/typert/protocol/src/json-value.ts:29",
+      "rust_evidence": "rust/crates/api/gateway/src/units/u001/README.md:45",
+      "scope": "u001",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified same-process edge parity limit",
+      "fact": "JavaScript object/prototype identity, accessors, non-enumerable properties, cause chains and plain-object prototype checks have no exact native Rust representation.",
+      "id": "G004",
+      "impact": "Public JSON wire behavior is mostly unaffected; exact same-process adversarial edge behavior can differ.",
+      "oracle_evidence": "packages/api/gateway/src/stream-protocol.ts and generated Typert plain-object validation semantics",
+      "rust_evidence": "rust/crates/api/gateway/src/units/u001/README.md:46",
+      "scope": "u001",
+      "severity": "low"
+    },
+    {
+      "classification": "verified behavioral gap",
+      "fact": "ListenerBuffer single-consumer enforcement is weaker than the oracle. TypeScript items() throws whenever consumed is already true; Rust permits another next() consumer while queued outputs/inputs exist because the error branch requires both queues empty.",
+      "id": "G005",
+      "impact": "Two consumers can split queued passive history/projection items instead of receiving the oracle\u2019s immediate `Session listener already has a consumer` failure.",
+      "oracle_evidence": "packages/api/session-controller/src/history/listener.ts:254-256",
+      "rust_evidence": "rust/crates/api/session-controller/src/units/u002/listeners.rs:189-202",
+      "scope": "u002",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified integration-sensitive parity risk",
+      "fact": "Passive StateController timing is compressed into the SessionStateRuntime facade; live-over-cold redirection, one-second pending-input refresh, identity-checked idle races and observation invalidation are not locally enforced.",
+      "id": "G006",
+      "impact": "A naive adapter changes passive wait timing and redirection behavior even if endpoint shapes match.",
+      "oracle_evidence": "packages/api/session-controller/src/state/controller.ts and state/listener.ts",
+      "rust_evidence": "rust/crates/api/session-controller/src/units/u002/README.md:70-74",
+      "scope": "u002",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified behavioral gap",
+      "fact": "canonical_client_time_zone accepts syntactically plausible but nonexistent IANA zones because it validates only UTC plus Area/Location structure. The oracle uses complete ICU/IANA canonicalization and rejects unknown names.",
+      "id": "G007",
+      "impact": "For example `America/Fake_Zone` passes the Rust structural check but must be rejected as `session/invalid-time-zone` by oracle semantics; aliases are also not canonicalized completely.",
+      "oracle_evidence": "packages/api/session-controller/src/index.ts:447-454; packages/util/time/src/index.ts:33-45",
+      "rust_evidence": "rust/crates/api/session-controller/src/units/u003/host.rs:502-539",
+      "scope": "u003",
+      "severity": "high"
+    },
+    {
+      "classification": "verified integration gap",
+      "fact": "follow/observeEvent/observeProjections/observeState are ports/markers, not implemented AsyncIterable transports inside the unit; Cordis composition/event registration is also external.",
+      "id": "G008",
+      "impact": "The object layer cannot be claimed end-to-end equivalent until host integration supplies those transports exactly.",
+      "oracle_evidence": "packages/api/session-controller/src/index.ts and client/sessions/*.ts stream surfaces",
+      "rust_evidence": "rust/crates/api/session-controller/src/units/u003/README.md:69-75",
+      "scope": "u003",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified behavioral gap",
+      "fact": "The native schema validator cannot execute full Schemastery behavior: JavaScript regexp features unsupported by Rust regex (lookaround/backreferences), unresolved lazy builders, legacy transforms without an adapter, and non-JSON instance checks are unsupported or approximated.",
+      "id": "G009",
+      "impact": "Settings drafts accepted/rejected by the Host oracle can differ in the native client for schemas using those features; the Host must remain authoritative.",
+      "oracle_evidence": "packages/client/ui-settings/src/client/schema.ts:50-66 validates by invoking the live Schemastery node",
+      "rust_evidence": "rust/crates/client/ui-settings/src/units/u155a/README.md:11; schema.rs:539-591",
+      "scope": "u155a ui-settings",
+      "severity": "high"
+    },
+    {
+      "classification": "verified visual parity gap",
+      "fact": "Native shimmer does not apply the browser mask per glyph; chip underline is GPUI rather than browser dotted underline; uppercase instructions omit CSS letter spacing; Inspect hover/focus lacks the CSS fade.",
+      "id": "G010",
+      "impact": "The tool row/reference are not pixel- or motion-equivalent even when their data behavior matches.",
+      "oracle_evidence": "packages/client/ui-primitives/src/TextShimmer.module.css:21-53; packages/client/ui-skill/src/client/SkillRow.module.css:133",
+      "rust_evidence": "rust/crates/client/ui-skill/src/units/u154c/README.md:47-56",
+      "scope": "u154c ui-skill",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified visual/motion parity gap",
+      "fact": "The shared loading glyph rotates at the oracle 1.5s cadence but does not reproduce the Web breathing stroke or reduced-motion override.",
+      "id": "G011",
+      "impact": "Loading motion and reduced-motion behavior differ visibly.",
+      "oracle_evidence": "packages/client/ui-primitives/src/StateDot.module.css:35-44,59-61,86-91",
+      "rust_evidence": "rust/crates/client/ui-plugin-manager/src/units/u153c/README.md:22-25",
+      "scope": "u153c plugin-manager versions",
+      "severity": "low"
+    },
+    {
+      "classification": "verified accessibility parity gap",
+      "fact": "Several GPUI units do not expose the oracle browser accessibility semantics locally: recommendation details labels/descriptions and status/alert announcements, file-drag toast role=alert, Models dialog/live-alert roles, session-log switch/alert accessibility, and skill/tool-row accessibility metadata all remain adapter work or are absent.",
+      "id": "G012",
+      "impact": "Assistive technology behavior is not at parity even where visual layout and business state match.",
+      "oracle_evidence": "packages/client/ui-plugin-recommendations/src/client/Card.tsx:131-142; packages/client/ui-primitives/src/Toast.tsx:75-84; packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:64; packages/client/ui-settings-session-log/src/client/UploadRow.tsx:34-36",
+      "rust_evidence": "ui-plugin-recommendations/u153c/README.md:21-23; ui-file-drag/u168a/README.md:12; ui-settings-models/u155c/README.md:10; ui-settings-session-log/u152c/README.md:15-17",
+      "scope": "multiple UI scopes",
+      "severity": "high"
+    },
+    {
+      "classification": "verified interaction parity gap",
+      "fact": "The Rust switch is pointer-only in this unit: it installs on_click but has no on_key_down handler or accessibility role wiring; the oracle uses the shared Switch control.",
+      "id": "G013",
+      "impact": "Keyboard and assistive-tech activation semantics are not locally equivalent.",
+      "oracle_evidence": "packages/client/ui-settings-session-log/src/client/UploadRow.tsx:34-36",
+      "rust_evidence": "rust/crates/client/ui-settings-session-log/src/units/u152c/mod.rs:197-222 and README.md:15-17",
+      "scope": "u152c session-log",
+      "severity": "medium"
+    },
+    {
+      "classification": "verified platform-behavior difference",
+      "fact": "The no-native-capability GPUI fallback is private/copy-only and deliberately does not export Chromium DownloadURL or create a Blob URL, unlike the Web fallback.",
+      "id": "G014",
+      "impact": "Inter-application drag delivery depends entirely on native shell support; browser-equivalent fallback behavior is absent by design.",
+      "oracle_evidence": "packages/client/ui-file-drag/src/client/transfers.ts:121,150",
+      "rust_evidence": "rust/crates/client/ui-file-drag/src/units/u168a/README.md:10",
+      "scope": "u168a file-drag",
+      "severity": "medium"
+    }
+  ]
+}

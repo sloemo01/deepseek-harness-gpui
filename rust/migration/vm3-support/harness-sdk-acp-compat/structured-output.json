@@ -1,0 +1,14 @@
+{
+  "lane": "harness-sdk-acp-compat",
+  "status": "complete",
+  "summary": "Completed a standalone SDK/ACP compatibility extraction in the owned support directory. Created a provenance-bearing inventory covering the TypeScript SDK wire/process contract, reverse traffic, notification behavior, TypeScript/Python parity differences, ACP dependency and transport semantics, implemented ACP method surface, stricter bridge admission rules, update projection, stop mapping, permission/config/MCP/session-list behavior, lifecycle constraints, migration target scopes, and verbatim self-contained upstream ACP schema-definition extracts. Created a golden positive/negative fixture catalog, a compact requirements matrix, and a concise README with a layered validation-harness design: artifact gate, schema/type conformance, byte-level transport oracle, behavioral state-machine fixtures, and cross-oracle differential replay. No implementation directories or ownership files were modified.",
+  "artifacts": [
+    "README.md",
+    "build_inventory.py",
+    "compatibility-inventory.json",
+    "fixtures.json",
+    "requirements-matrix.csv",
+    "validate_inventory.py"
+  ],
+  "critical_findings": "Key compatibility requirements verified from exact oracle sources: DSH SDK uses newline-delimited JSON-RPC 2.0 over stdio with requests, responses, and notifications but no batching; malformed lines are ignored, missing handlers produce -32601, and handler failures produce -32603. ACP upstream SDK 1.4.0 also uses NDJSON but emits -32700/-32600 protocol errors for malformed input and includes JSON-RPC batch handling. ACP schema validation alone is insufficient because bridge logic rejects schema-valid inputs such as non-empty additionalDirectories, audio, embedded resources, SSE/ACP MCP transports, whitespace/noncanonical base64, empty prompts, and concurrent prompts. Session event wire types are merge-extensible, so a first Rust layer should preserve JSON rather than assume a permanently closed enum. Verified TypeScript/Python behavioral divergences are explicitly inventoried and separated from inference. Validation evidence: python3 -m py_compile build_inventory.py validate_inventory.py followed by python3 validate_inventory.py succeeded with `ok: compatibility-inventory.json and fixtures.json are internally consistent`. No Rust compilation or git mutations were run. First structured-output attempts referenced a file before it existed; this was corrected by writing structured-output.json in the owned directory. That file is metadata for the subagent result and is intentionally not listed as a deliverable artifact."
+}

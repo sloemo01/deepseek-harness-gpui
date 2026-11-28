@@ -1,0 +1,762 @@
+{
+  "schema": "dsh-vm3.ui-file-dnd-attachment-contract.v1",
+  "lane": "ui-file-dnd-attachment-contract",
+  "generated_by": "support-agent extraction; no production code changed",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "gpui_target_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "status_notes": {
+    "verified_fact_rule": "Every requirement cites TypeScript source, tests, or package documentation. Items are normative parity behavior unless tagged inference.",
+    "inference": "No behavioral requirement in this file is inference. The only inferred integration note is that GPUI implementers should map requirements to the same-named Rust crates because those crate shells exist; this is not used as a parity fact."
+  },
+  "gpui_observed_touchpoints": {
+    "fact": "Rust crate shells/units exist for ui-attachment u146a; ui-conversation u117a-u125b; ui-file-drag u168a; ui-file-actions u166a; ui-sidebar-files u162a-u162c; ui-directory-picker-native u134c; ui-directory-picker-browse u145b; ui-open-in-app u169a; and many ui-primitives units. Their lib.rs files state migration compatibility layout.",
+    "evidence": [
+      {
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/client/ui-attachment/src/lib.rs",
+        "lines": "1-5",
+        "evidence": "source_code"
+      },
+      {
+        "path": "/Users/devin/repos/deepseek-harness-gpui/rust/crates/client/ui-conversation/src/units/mod.rs",
+        "lines": "1-13",
+        "evidence": "source_code"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "intake.file-picker.hidden-input",
+      "area": "file picker",
+      "contract": "The composer owns one hidden native `<input type=\"file\" multiple>`. It has no MIME `accept` filter, resets `value` before intake so picking the same file again re-fires change, and is disabled when drops are unacceptable or any subagent surface is active. The command-menu File action uses a paperclip, is available through `inputHub.canPickFiles`, and invokes `inputHub.pickFiles`; the view binding opens the input only while `canAcceptDrop` and the input itself are enabled.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": "279-285,522-529",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+          "lines": "102-118",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts",
+          "lines": "302-310",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.paste.editor",
+      "area": "paste",
+      "contract": "Inside the editor, clipboard files are collected in item order and directory membership is detected only through `webkitGetAsEntry()?.isDirectory`. Files are sent to intake. If plain text is also present, text wins the edit insertion and the paste is consumed; files still enter intake. If there are only files, the paste is consumed; if neither files nor text, the event passes through.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+          "lines": "342-358",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/file-intake.ts",
+          "lines": "16-34",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.paste.document-route",
+      "area": "paste",
+      "contract": "A file paste outside editable controls is routed to at most one mounted composer: the most recently focused accepting composer wins, otherwise the main accepting composer. Composers disconnected from the document, under `inert`/`hidden`, or outside the foreground modal/menu are excluded. Editable controls (including inside shadow roots) retain their own paste.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/file-intake.ts",
+          "lines": "1-9,46-56,65-77",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/tests/file-intake.client.spec.ts",
+          "lines": "122-187",
+          "evidence": "test"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.drop.document-events",
+      "area": "drag and drop",
+      "contract": "File drops are document-level. A transfer participates only when types include `Files` or `application/x-dsh-file`; the internal token participates only over an element inside `[data-composer-card]`. Dragenter/over prevent default; dragover sets `dropEffect` to `copy` when accepted and `none` otherwise. Nested drag depth hides the overlay only at zero, with viewport-leave and window dragend reset. Drop always resets; when accepted it reads an internal retained image or `dataTransfer.files` and reports directory membership via the entry API.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/drop-events.ts",
+          "lines": "1-21,32-94",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/tests/composer-attachments.client.spec.tsx",
+          "lines": "93-146",
+          "evidence": "test"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.gating",
+      "area": "drag and drop",
+      "contract": "`canAcceptDrop` requires upload access, an ordinary session or continuable subagent, no lock/removal/inert/block, no adjudicating/submitting/sending machine phase, and an available addFiles implementation. Actual intake additionally refuses while upload access is denied, locked, machine-busy, or on a non-continuable subagent. Empty batches are ignored.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": "154-164,247-249,277",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.batch-precheck.images",
+      "area": "validation",
+      "contract": "Image-limit violations reject the whole batch before anything enters the rail; only files whose browser MIME is in the deployment image media list count. Count, per-image bytes, and aggregate existing-plus-new image bytes are checked when the projection is present. Generic files have no client-side size/count limit. Rejections appear in the composer toast.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": "241-275",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.subagent-batch",
+      "area": "validation",
+      "contract": "A continuable child prompt accepts only images. If any member of a mixed batch is a directory or non-image browser MIME, the entire batch is rejected with the unsupported-image-type copy. The hidden picker input is nevertheless disabled for every subagent surface.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": "251-255,526",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.desktop-path-reference",
+      "area": "path references",
+      "contract": "When the desktop host-path bridge supplies an absolute path, a non-image picked/dropped file or directory becomes a composer reference chip instead of an upload. Directory chips append `/`, use folder appearance and closed file-mention quoting; labels use `workspaceTitleOf(path) || file.name`. Files/directories with no host path fall back to upload, except directories with no path produce `attachment.pathUnavailable`; browsers have no bridge so directories are desktop-only. Images always take the upload path even when a host path exists.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts",
+          "lines": "98-111,498-538",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "intake.shell-add-failure",
+      "area": "attachments",
+      "contract": "Draft attachments are allocated before shell insertion. If the input machine refuses insertion because it is disposed/frozen or the editor rejects references, every new draft is released and the batch reports `attachment.dropBlocked`; partial persistence is not allowed.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts",
+          "lines": "525-537",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/facade.ts",
+          "lines": "395-408",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "attachment.classification",
+      "area": "attachments",
+      "contract": "Only browser MIME values `image/png`, `image/jpeg`, `image/webp`, and `image/gif` select image drafts. Every other file is a generic file draft. The same closed set is the wire `ImageMediaType`.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "lines": "630-649",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/attachment/attachment/src/types.ts",
+          "lines": "7-8",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "attachment.image-draft-preview",
+      "area": "attachment preview",
+      "contract": "Image drafts are browser-runtime descriptors with a UUID, object-URL preview, original File, and asynchronously probed intrinsic dimensions. Dimension failures or non-browser runtimes leave dimensions absent. Preview URLs are revoked when released unless handed to the durable image cache after submission.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "lines": "73-99,591-617,651-653",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "attachment.upload-state-machine",
+      "area": "upload states",
+      "contract": "Every generic file and every ordinary-session image starts upload immediately. States are `uploading` (`loaded`, optional `total`), `ready` (`receiptId`, plus durable `file` metadata for generic files), and `error` (`message`, optional Host refusal `reason`). Retry is allowed only from error. Removal aborts active upload and drops upload state but does not delete an already stored Host object.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "lines": "335-365,382-446,504-530",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "attachment.upload-concurrency",
+      "area": "upload states",
+      "contract": "Uploads run FIFO through a client queue. The concurrency limit defaults to 2 while the Host sends no limit; raising the live Host-provided limit starts queued uploads immediately. Stale progress/results are ignored by controller identity.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "lines": "152-153,161-174,382-460",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "upload.transport",
+      "area": "upload wire",
+      "contract": "Blob and stream uploads POST raw bytes to the app file-upload route as `application/octet-stream`, normally in a dedicated Web Worker. Blob uploads use XHR upload progress; stream uploads use fetch duplex half and count bytes manually. Non-200 is transport failure. The route requires POST, exact octet-stream content type, and non-empty sessionId; after request validation it returns HTTP 200 JSON RemoteResult.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/file-upload/src/client/runtime.ts",
+          "lines": "80-152,192-255,274-332",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/file-upload/src/http-route.ts",
+          "lines": "16-71",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "upload.host-staging",
+      "area": "upload wire",
+      "contract": "The Host stores bytes before minting an opaque receipt scoped to the exact Session object. Receipts unknown to that session resolve as absent; prompt binding throws `FILE_NOT_STAGED`. A successful prompt binds receipts to its request id and retirements remove them; session disposal drops staging. Subagent-origin sessions reject file uploads with `SUBAGENT_FILE_UNSUPPORTED`.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/file-upload/src/index.ts",
+          "lines": "57-90,188-232,254-306,334-340",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "upload.host-image-validation",
+      "area": "upload wire",
+      "contract": "Image upload streams first enforce deployment media-type membership, read at most min(maxImageBytes,maxMessageImageBytes), then validate, normalize, and store through the attachment service. Declared/actual mismatch, invalid bytes, dimensions, pixel count, and byte limits surface as attachment-invalid reasons.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/file-upload/src/index.ts",
+          "lines": "142-186,309-332",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/index.ts",
+          "lines": "194-201",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "upload.limits.defaults",
+      "area": "validation",
+      "contract": "Default local attachment image limits are 50 MiB per source image, 20 images per message, 200 MiB aggregate per message, 64,000,000 pixels, 65,535 maximum width/height, and media types PNG/JPEG/WebP/GIF. These are configurable host values, not UI hardcoding.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/index.ts",
+          "lines": "34-49,161-168,194-201",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "send.gating",
+      "area": "send interaction",
+      "contract": "Send is blocked while any generic file lacks ready upload state, and while any image that has an upload lacks ready state. A failed upload is retried or removed, never silently dropped. Enter during the hold shows the first failure’s reason when present, otherwise `file.stillUploading` or `file.uploadFailed`.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "lines": "99-104,118-123",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+          "lines": "143-163",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "send.serialization",
+      "area": "send interaction",
+      "contract": "At prompt serialization generic files cite upload receipts. Ordinary uploaded images also cite their receipt as a file part; image drafts without an upload (subagent continuation) are base64-encoded inline with media type and optional nonempty filename. Text is appended after attachments when nonempty. Attachments remain owned by composer until Host acceptance; echo observation releases drafts and seeds durable image preview cache.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "lines": "239-320,620-627",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "ui.attachment-rail",
+      "area": "attachment rail",
+      "contract": "Draft attachments render in pick order in one horizontal, non-wrapping, scrollbar-hidden rail. Overflow arrows appear only when the corresponding edge can scroll and page by viewport minus 64px with a 200px floor; reduced motion disables smooth scrolling. Vertical wheel input is consumed and converted to horizontal movement; a newly added item is revealed at the end, while a rail mounted over an existing draft keeps its start.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/AttachmentRail.tsx",
+          "lines": "39-60,61-135,136-171",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/README.md",
+          "lines": "34",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "ui.file-card",
+      "area": "attachment preview",
+      "contract": "Generic file cards use FileTypeIcon, filename, and metadata. Ready metadata is uppercase final extension truncated to 8 chars plus formatted byte size. Uploading replaces the icon with a spinner, shows `file.uploading`, and draws a bottom progress bar when total is known (otherwise indeterminate). Error makes the card body a retry button with failure text, while the separate remove control remains.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/FileCard.tsx",
+          "lines": "1-81",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "lines": "69-85",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "ui.image-draft",
+      "area": "attachment preview",
+      "contract": "Image drafts render as thumbnails with a separate close/remove button. Uploading images have aria-busy and a bottom progress bar. A failed image upload turns the thumbnail into retry; a Host refusal instead shows a warning thumbnail with refusal tooltip (click/tap pins it) and removal is the only recovery. Otherwise clicking opens an ImageLightbox at the preview object URL; removal of the attachment closes the lightbox.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "lines": "37-43,87-166",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "ui.drop-overlay",
+      "area": "drag and drop",
+      "contract": "While external file drag is active a body-portaled full-viewport overlay appears as role=status. It is decorative and pointer-events:none. Enabled state shows upload illustration, localized invite, and optional image count/size limit line; blocked state switches to disabled illustration/title and omits the limit line. Internal drags do not activate the overlay.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/DropOverlay.tsx",
+          "lines": "1-39",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/labels.ts",
+          "lines": "34-49",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/drop-events.ts",
+          "lines": "50-61",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "copy.attachment-errors",
+      "area": "error behavior",
+      "contract": "Host attachment refusal copy is keyed by `details.reason`. User-actionable reasons interpolate current limits where available: unsupported model, file not staged, too many pixels, dimension too large, invalid/mismatched type, too many images, single-image bytes, aggregate bytes. Unknown or non-actionable reasons fall back to `image.sendFailed` carrying the reason code.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/image-labels.ts",
+          "lines": "17-59",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/locales.ts",
+          "lines": "444-477",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "outgoing.image-drag.gesture",
+      "area": "outgoing drag",
+      "contract": "History images are draggable. Resource-backed images prepare on primary press, others also on hover; preparation releases on leave, blur, dragend, source change, or disposal. A failed speculative prepare is quiet until dragstart, which then reports retry feedback. The mouse click following a real drag is swallowed so dragging does not open the lightbox. Cross-origin URL-only images without original bytes are not browser-draggable.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/image-drag.ts",
+          "lines": "9-84",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/MessageImage.tsx",
+          "lines": "133-157",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "outgoing.browser-transfer",
+      "area": "outgoing drag",
+      "contract": "Without a native desktop bridge, the application retains original bytes and starts browser drag by clearing items, setting `effectAllowed=copy`, writing token type `application/x-dsh-file`, and writing a DownloadURL with MIME, resolved filename, and object URL. Only the same transfer owner/token can read the retained File back into a composer. Desktop may instead prepare bytes or authorized resource borrowing and start the OS file drag.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-drag/src/client/transfers.ts",
+          "lines": "19-26,49-87,102-155",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/util/file-drag/src/index.ts",
+          "lines": "5-7",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "outgoing.filename-policy",
+      "area": "file actions",
+      "contract": "Export/drag filenames replace platform-reserved characters and leading/trailing dots/spaces, use `file` when empty, preserve compatible suffixes, repair known MIME conflicts, prefer explicit outputExtension, prefix Windows device names, and truncate stem/extension within 255 bytes with extension tail capped at 32 bytes.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/util/file-drag/src/index.ts",
+          "lines": "43-76",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/src/client/files.ts",
+          "lines": "5-13",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "file-actions.save-copy",
+      "area": "file actions",
+      "contract": "Save/download operations preserve original bytes. Web offers download only and returns `requested` with no local path; `saveAs` rejects without reading. Desktop can return `cancelled` or `saved` with an absolute path and can reveal the saved file. Image copy converts the captured original to PNG for clipboard interoperability; downloads/saves do not convert. Rejected reads never start writes.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/src/types.ts",
+          "lines": "10-45",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/src/client/files.ts",
+          "lines": "15-96",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/README.md",
+          "lines": "30-42",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "file-actions.menus",
+      "area": "file actions",
+      "contract": "File context menus contribute preview/open-in-app, original reveal, URL navigation/copy, file/image copy, download, save-as, absolute-path copy, and sidebar/floating-open actions. Image files expose image copy and original download. Missing files disable path actions. Picker cancellation is silent; failures produce visible feedback.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-open-in-app/README.md",
+          "lines": "42-52",
+          "evidence": "documentation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-file-actions/README.md",
+          "lines": "36-42",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "should"
+    },
+    {
+      "id": "file-icon.classification",
+      "area": "type/icon mapping",
+      "contract": "FileTypeIcon classification is case-insensitive: detailed code exact filenames, prefixes, suffixes, optional project context, then code extension; then traditional README/CHANGELOG/CONTRIBUTING names; then traditional extension; fallback `other`. React wins over TS/JS extensions through `.tsx/.jsx`; Angular suffixes win over TypeScript; Dart becomes Flutter only when context pubspec contains `flutter:`. Decorative glyphs carry no accessible name; callers own labels.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/FileTypeIcon.tsx",
+          "lines": "47-148,271-285",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/code-file-types.ts",
+          "lines": "315-340",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/README.md",
+          "lines": "105",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "file-icon.categories",
+      "area": "type/icon mapping",
+      "contract": "The closed presentation categories are 48 detailed code/config types plus `code`, `excel`, `folder`, `html`, `image`, `markdown`, `other`, `pdf`, `ppt`, `video`, and `word`. Traditional glyph colors are token-mapped: code/html/markdown DeepSeek blue, excel green, folder amber-400, image/video violet, other neutral bluish grey, pdf red, ppt amber-500, word deepseek-450.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/FileTypeIcon.tsx",
+          "lines": "10-31",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/FileTypeIcon.module.css",
+          "lines": "1-50",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/code-file-types.ts",
+          "lines": "1-54",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "workspace.tree.contract",
+      "area": "workspace files",
+      "contract": "The workspace tree root is the session working directory. Levels list lazily through `remote.workspaceFiles.list`; directory rows toggle, file rows open `dsh-resource://file/session/<sessionId>/<encoded absolute path>`, and other/unopenable rows are dimmed inactive. Directories sort before files, naturally and case-insensitively by name. Loading, failure, empty, hidden-only, and truncated states are distinct rows.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/README.md",
+          "lines": "56-68",
+          "evidence": "documentation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileTree.tsx",
+          "lines": "183-193,219-318",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "252-264",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "workspace.tree.state",
+      "area": "workspace files",
+      "contract": "Navigator state is per pane, not per tab: open choice, width, tree levels/expansion/scroll/query survive tab switches and remounts. Hidden entries are omitted by default; reload refreshes root and expanded levels in place. Current file rows use aria-current, ancestors expand one listed level at a time, and the row scrolls into view. Files outside the session workspace are not located.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/README.md",
+          "lines": "50-71",
+          "evidence": "documentation"
+        }
+      ],
+      "parity_priority": "should"
+    },
+    {
+      "id": "workspace.search",
+      "area": "workspace files",
+      "contract": "Workspace search runs host-wide (not just expanded tree), aborts superseded searches, retains prior results while pending, renders matches as an expanded pruned tree with case-insensitive highlights, reports count in a polite live region, and exposes truncated/incomplete/failure retry states. Hidden/exclusion/gitignore preferences affect search; exclusion rules never narrow the ordinary tree.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/README.md",
+          "lines": "75-85",
+          "evidence": "documentation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "111-162,393-421",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "should"
+    },
+    {
+      "id": "workspace.context-menu",
+      "area": "workspace files",
+      "contract": "File rows expose context menus without invoking ordinary click navigation. Directory rows and the root path use the directory target for native reveal and Copy folder path without expanding the tree.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/README.md",
+          "lines": "73",
+          "evidence": "documentation"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "lines": "256-264",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/FilesBody.tsx",
+          "lines": "75-78",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-flow.owner-contract",
+      "area": "directory picker",
+      "contract": "Directory picking is a slot seam with exactly three holes: conversation hero workspace, sidebar workspaces, and workspace picker factory. Owner supplies `open`, `busy`, `onPicked(path)`, `onCancel`, and `onError(message)`. One open reports exactly one outcome; empty occupancy hides Add workspace, and an occupant unloading mid-flow withdraws the flow. While flow open or adoption is busy all other menu actions are disabled.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/contract/slots.ts",
+          "lines": "75-91,145-158,251-269",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "lines": "89-110,196-210",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.workspace-adoption",
+      "area": "directory picker",
+      "contract": "Picked absolute host paths are adopted through `createWorkspace({path})`; success closes flow and picks the new workspace, failure closes flow and opens a modal naming the error with Cancel and Choose-again retry. Retry disables when no directory-flow occupant exists.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-workspace/src/client/WorkspacePicker.tsx",
+          "lines": "157-178,196-210,244-259",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.native",
+      "area": "directory picker",
+      "contract": "The native flow is renderless. Each rising open edge arms one chooser; `null` means cancel, a string means picked, rejection means error. Re-renders and busy adoption do not launch another chooser. Unmount discards late settlements; the chooser itself cannot be aborted over the wire.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-native/src/client/flow.ts",
+          "lines": "17-65",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-native/src/client/index.ts",
+          "lines": "18-46",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.browse-layout",
+      "area": "directory picker",
+      "contract": "The browse flow renders a 680×500 clamped modal with title, breadcrumb/path-edit header and Miller columns: one full-width level before selection; after selection, two equal columns with a 256px floor divided by a hairline. Open chooses the selected folder or falls back to the listed level. Hidden entries are hidden by default and revealed client-side by a fixed-label `Show hidden files` toggle (`aria-pressed`, trailing check).",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "lines": "1-36,47-72,964-1004",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.browse-navigation",
+      "area": "directory picker",
+      "contract": "Every dialog open resets to host home and fresh state. Newer navigation aborts superseded wire scans. Fast scans keep the old view with no loading indicator; Loading appears only after 300ms. Away from display root, submitted navigation lands selection-anchored two-pane parent+target, waiting up to 200ms for parent leg before a single-pane fallback. Row selection splits immediately for feedback and an unreadable selection clears back to the level with an error.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "lines": "84-110,323-354,383-533,573-600,651-662",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.browse-path-editor",
+      "area": "directory picker",
+      "contract": "The path editor opens from the remainder of the breadcrumb bar, seeded with the selected/listed path plus trailing separator. Typing superseded scans; final-segment prefix filters the last pane case-insensitively, dot-led prefixes reveal matching hidden entries, no-match releases filtering. Other directory parts scan after 250ms. Enter submits verbatim except blank rejection; Escape or focus leaving the dialog cancels, but panes walked to by drafts remain. IME composition Enter never submits.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "lines": "150-218,535-563,664-686,751-760,790-923",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.browse-create",
+      "area": "directory picker",
+      "contract": "New folder opens a nested modal targeting selection or listed level. Only all-whitespace is client-rejected; the original spelling goes to the Host. Create success relists the target, selects the created folder, and previews it; failures stay in nested dialog. Parent controls are inert while nested creation is open; cancellation is blocked while creation is in flight.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "lines": "602-649,751-760,1006-1049",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    },
+    {
+      "id": "directory-picker.browse-errors",
+      "area": "directory picker",
+      "contract": "Browse listing/create failures prefer `error.rpcError.message` over ordinary Error text and stay inside the dialog alert surfaces; this occupant does not drive owner `onError`. Truncated levels show a persistent notice because the backend caps complete results.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/flow.ts",
+          "lines": "24-43",
+          "evidence": "source_code"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "lines": "74-82,954-963",
+          "evidence": "source_code"
+        }
+      ],
+      "parity_priority": "must"
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "Exact visual CSS geometry beyond documented 64px rail/card height, 240px file-card width, overlay illustration, and icon palettes needs a dedicated visual-token extraction lane or direct GPUI screenshot comparison; this lane captures behavior and key geometry but does not dump every CSS rule.",
+      "blocking": false
+    },
+    {
+      "question": "The TypeScript browser implementation depends on browser concepts (File, object URLs, XHR upload progress, DOM drag events). GPUI needs explicit platform equivalents; no source evidence in this extraction defines those mappings.",
+      "blocking": false
+    }
+  ]
+}

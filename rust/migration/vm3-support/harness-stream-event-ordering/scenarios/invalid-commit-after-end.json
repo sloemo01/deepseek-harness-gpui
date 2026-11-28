@@ -1,0 +1,49 @@
+{
+  "name": "invalid end frame precedes durable settlement",
+  "timeline": [
+    {
+      "kind": "assistant-frame",
+      "frame": {
+        "type": "start",
+        "attemptId": "s:1",
+        "revision": 1,
+        "turn": 1,
+        "step": 1
+      }
+    },
+    {
+      "kind": "assistant-frame",
+      "frame": {
+        "type": "end",
+        "attemptId": "s:1",
+        "revision": 2,
+        "index": 0,
+        "outcome": {
+          "kind": "committed",
+          "eventType": "assistant/attempt",
+          "seq": 0
+        }
+      }
+    },
+    {
+      "kind": "durable-event",
+      "event": {
+        "type": "assistant/attempt",
+        "seq": 0,
+        "time": 1000,
+        "data": {
+          "turn": 1,
+          "step": 1,
+          "stream": []
+        }
+      }
+    }
+  ],
+  "expect": {
+    "valid": false,
+    "errors": [
+      "not committed before the end frame"
+    ]
+  },
+  "schema": "dsh-stream-event-trace/v1"
+}

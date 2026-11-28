@@ -1,0 +1,9 @@
+order,phase,crates_or_lane,evidence_type,readiness_note
+0,contract-freeze,"dsh-prelude,dsh-core",inference,"duplicate/incomplete message, cancellation and request-header contracts must be reconciled first"
+1,model-vocabulary,"dsh-llm-llm,dsh-attachment-attachment",verified blocker + inference,u085a child files are unreachable until mod.rs declares them
+2,session-persistence-foundation,"dsh-session-session-format,dsh-session-session-persistence",verified cargo edges,both depend on dsh-core
+3,session-persistence-implementations,"dsh-session-session-persistence-jsonl,dsh-session-session-persistence-sqlite",verified cargo edges,jsonl depends on format+persistence; sqlite depends on persistence
+4,agent-loop-core,"dsh-core-agent,dsh-core-agent-loop,dsh-core-session",verified cargo edges + inference,agent-loop depends on core and core-agent; core lock entry is stale
+5,execution-providers,fs/shell/terminal/lsp/mcp/web crates,inference,needed to prove a host turn; ui-conversation-tools lock entries are stale
+6,boot-and-host-composition,"boot,bundle,preset,host,app crates",inference,compose services only after providers; plugin-apps-shell lock entries are stale
+7,gpui-ui-assembly,"ui-foundation,ui-conversation,ui-settings",inference,integration plan requires one native host turn before broad UI assembly

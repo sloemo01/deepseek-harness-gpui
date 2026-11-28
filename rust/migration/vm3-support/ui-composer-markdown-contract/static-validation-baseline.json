@@ -1,0 +1,351 @@
+{
+  "artifact_errors": [],
+  "artifact_structure": {
+    "fixture_count": 39,
+    "gpui_checkout_declared": "/Users/devin/repos/deepseek-harness-gpui",
+    "matrix_areas": [
+      "composer",
+      "markdown"
+    ],
+    "matrix_rows": 53,
+    "missing_fixture_ids": [],
+    "oracle_checkout_declared": "/Users/devin/repos/deepseek-harness",
+    "referenced_fixture_count": 39,
+    "status_counts": {
+      "divergent": 4,
+      "implemented-primitive": 8,
+      "missing": 18,
+      "missing-integration": 13,
+      "partial-primitive": 9,
+      "unverified": 1
+    },
+    "unused_fixture_ids": []
+  },
+  "interpretation": {
+    "artifact_errors": "must be empty for the artifacts themselves to be trustworthy",
+    "missing_expected_primitive_markers": "nonzero means current GPUI primitive evidence regressed or moved",
+    "unexpected_absent_marker_hits": "nonzero may mean new parity work landed; review before updating status"
+  },
+  "missing_expected_primitive_markers": [],
+  "schema": "dsh-vm3-ui-composer-markdown-validation/v1",
+  "static_scan": {
+    "absent_markers": {
+      "rust/crates/ui-prelude/src/composer_view.rs": {
+        "U+FFFC": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "busyEnter": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "data-composer-card": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "dragenter": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "dragover": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "recallHistory": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "steerQueue": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "webkitGetAsEntry": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        }
+      },
+      "rust/crates/ui-prelude/src/markdown.rs": {
+        "KaTeX": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "StreamingHighlightSession": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "cjkFriendlyStrong": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "openExternalLink": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "openFile": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "parseDiffFence": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "parseGfmWithMath": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "recoverLocalImages": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "sanitizeUrl": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        },
+        "windowsPathDestinations": {
+          "file_missing": false,
+          "lines": [],
+          "present": false
+        }
+      }
+    },
+    "integration_references": {
+      "ComposerInput": [],
+      "StreamingMarkdown": []
+    },
+    "markers": {
+      "rust/crates/ui-prelude/src/composer.rs": {
+        "const HISTORY_LIMIT: usize = 100": {
+          "file_missing": false,
+          "lines": [
+            272
+          ],
+          "present": true
+        },
+        "pub enum EnterAction": {
+          "file_missing": false,
+          "lines": [
+            309
+          ],
+          "present": true
+        },
+        "pub fn commit_text": {
+          "file_missing": false,
+          "lines": [
+            182
+          ],
+          "present": true
+        },
+        "pub fn finish_composition": {
+          "file_missing": false,
+          "lines": [
+            215
+          ],
+          "present": true
+        },
+        "pub fn insert(&mut self, text: &str) -> bool": {
+          "file_missing": false,
+          "lines": [
+            159
+          ],
+          "present": true
+        },
+        "pub fn mark_text": {
+          "file_missing": false,
+          "lines": [
+            194
+          ],
+          "present": true
+        },
+        "pub fn range_from_utf16": {
+          "file_missing": false,
+          "lines": [
+            165
+          ],
+          "present": true
+        },
+        "pub struct Draft": {
+          "file_missing": false,
+          "lines": [
+            32
+          ],
+          "present": true
+        },
+        "pub struct EnterGesture": {
+          "file_missing": false,
+          "lines": [
+            297
+          ],
+          "present": true
+        },
+        "text.replace(\"\\r\\n\", \"\\n\").replace('\\r', \"\\n\")": {
+          "file_missing": false,
+          "lines": [
+            42,
+            161
+          ],
+          "present": true
+        }
+      },
+      "rust/crates/ui-prelude/src/composer_view.rs": {
+        "cx.read_from_clipboard()": {
+          "file_missing": false,
+          "lines": [
+            204
+          ],
+          "present": true
+        },
+        "impl EntityInputHandler for ComposerInput": {
+          "file_missing": false,
+          "lines": [
+            276
+          ],
+          "present": true
+        },
+        "input.placeholder.clone()": {
+          "file_missing": false,
+          "lines": [
+            477,
+            530
+          ],
+          "present": true
+        },
+        "paint_selection": {
+          "file_missing": false,
+          "lines": [
+            415,
+            605
+          ],
+          "present": true
+        },
+        "pub enum ComposerInputEvent": {
+          "file_missing": false,
+          "lines": [
+            16
+          ],
+          "present": true
+        },
+        "pub struct ComposerInput": {
+          "file_missing": false,
+          "lines": [
+            25
+          ],
+          "present": true
+        },
+        "replace_and_mark_text_in_range": {
+          "file_missing": false,
+          "lines": [
+            323
+          ],
+          "present": true
+        },
+        "set_can_submit": {
+          "file_missing": false,
+          "lines": [
+            68
+          ],
+          "present": true
+        },
+        "set_enter_arbitration": {
+          "file_missing": false,
+          "lines": [
+            73
+          ],
+          "present": true
+        }
+      },
+      "rust/crates/ui-prelude/src/markdown.rs": {
+        "Event::InlineMath(_) | Event::DisplayMath(_) => continue": {
+          "file_missing": false,
+          "lines": [
+            88
+          ],
+          "present": true
+        },
+        "Options::ENABLE_FOOTNOTES": {
+          "file_missing": false,
+          "lines": [
+            38
+          ],
+          "present": true
+        },
+        "Options::ENABLE_GFM": {
+          "file_missing": false,
+          "lines": [
+            39
+          ],
+          "present": true
+        },
+        "Options::ENABLE_STRIKETHROUGH": {
+          "file_missing": false,
+          "lines": [
+            36
+          ],
+          "present": true
+        },
+        "Options::ENABLE_TABLES": {
+          "file_missing": false,
+          "lines": [
+            35
+          ],
+          "present": true
+        },
+        "Options::ENABLE_TASKLISTS": {
+          "file_missing": false,
+          "lines": [
+            37
+          ],
+          "present": true
+        },
+        "document_links": {
+          "file_missing": false,
+          "lines": [
+            108,
+            139,
+            140,
+            148
+          ],
+          "present": true
+        },
+        "pub fn settle(&mut self)": {
+          "file_missing": false,
+          "lines": [
+            162
+          ],
+          "present": true
+        },
+        "pub struct StreamingMarkdown": {
+          "file_missing": false,
+          "lines": [
+            102
+          ],
+          "present": true
+        },
+        "self.tail.len() <= 2": {
+          "file_missing": false,
+          "lines": [
+            148
+          ],
+          "present": true
+        }
+      }
+    }
+  },
+  "unexpected_absent_marker_hits": []
+}

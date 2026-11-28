@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "lane": "workspace-filewatch-fs-contract",
+  "generated_utc": null,
+  "fact_policy": "Rows group only oracle-verified fixture behavior. Rust-current gaps are produced separately by validate_contract_surface.py; static passes are not behavioral proof.",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_target_root": "/Users/devin/repos/deepseek-harness-gpui",
+  "scope_units": [
+    {
+      "unit": "u008b",
+      "target_scope": "rust/crates/api/workspace-files/src/units/u008b",
+      "oracle_package": "packages/api/workspace-files"
+    },
+    {
+      "unit": "u112a",
+      "target_scope": "rust/crates/fs/fs-local/src/units/u112a",
+      "oracle_package": "packages/fs/fs-local"
+    },
+    {
+      "unit": "u112a",
+      "target_scope": "rust/crates/fs/fs-observation-policy/src/units/u112a",
+      "oracle_package": "packages/fs/fs-observation-policy"
+    },
+    {
+      "unit": "u113a",
+      "target_scope": "rust/crates/fs/fs/src/units/u113a",
+      "oracle_package": "packages/fs/fs"
+    },
+    {
+      "unit": "u162b",
+      "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162b",
+      "oracle_package": "packages/client/ui-sidebar-files"
+    },
+    {
+      "unit": "u162c",
+      "target_scope": "rust/crates/client/ui-sidebar-files/src/units/u162c",
+      "oracle_package": "packages/client/ui-sidebar-files"
+    }
+  ],
+  "rows": [
+    {
+      "area": "fs-error-semantics",
+      "contract_topics": [
+        "stable FsError codes and errno mapping",
+        "opaque target/version identity",
+        "complete FileSystem capability seam",
+        "observation-driven CAS policy"
+      ],
+      "target_crates": [
+        "dsh-fs-fs",
+        "dsh-fs-fs-observation-policy"
+      ],
+      "target_units": [
+        "u113a",
+        "u112a"
+      ],
+      "verification": "oracle production types/docs plus policy tests",
+      "key_citations": [
+        "packages/fs/fs/src/types.ts:189-210",
+        "packages/fs/fs/src/index.ts:104-122",
+        "packages/fs/fs/src/errno.ts:18-32",
+        "packages/fs/fs-observation-policy/src/index.ts:61-97"
+      ],
+      "fixture_ids": [
+        "fs.error-taxonomy.errno-mapping",
+        "fs.identity.target-version-opacity",
+        "fs.service.surface",
+        "fs.probe.enotdir-is-absent",
+        "fs.observation.policy"
+      ]
+    },
+    {
+      "area": "symlink-path-behavior",
+      "contract_topics": [
+        "realpath-derived target identity",
+        "stable absent-path keys from nearest real ancestor",
+        "lstat final-component gate",
+        "workspace list/read symlink asymmetry"
+      ],
+      "target_crates": [
+        "dsh-fs-fs-local",
+        "dsh-api-workspace-files"
+      ],
+      "target_units": [
+        "u112a",
+        "u008b"
+      ],
+      "verification": "oracle implementation plus symlink-specific tests",
+      "key_citations": [
+        "packages/fs/fs-local/src/fsio.ts:179-228",
+        "packages/fs/fs-local/tests/filesystem.spec.ts:851-873",
+        "packages/api/workspace-files/src/index.ts:335-368",
+        "packages/api/workspace-files/tests/read.spec.ts:151-166"
+      ],
+      "fixture_ids": [
+        "fs.resolve.symlink-alias-stable-key",
+        "fs.resolve.absent-ancestor-stable-key",
+        "fs.resolve.physical-parent-traversal",
+        "fs.lstat.final-symlink-visible",
+        "fs.list.stable-direct-children",
+        "workspace.list.containment-and-links",
+        "workspace.read.lstat-file-gate"
+      ]
+    },
+    {
+      "area": "atomic-writes",
+      "contract_topics": [
+        "same-directory staging",
+        "owner-only temporary files",
+        "atomic rename/no-clobber publication",
+        "per-target serialization",
+        "guarded create/replace semantics",
+        "LF-normalized diff basis",
+        "CRLF restoration"
+      ],
+      "target_crates": [
+        "dsh-fs-fs-local"
+      ],
+      "target_units": [
+        "u112a"
+      ],
+      "verification": "oracle implementation plus concurrency/race/mode tests",
+      "key_citations": [
+        "packages/fs/fs-local/src/fsio.ts:588-689",
+        "packages/fs/fs-local/src/index.ts:108-146",
+        "packages/fs/fs-local/tests/fsio.spec.ts:725-940",
+        "packages/fs/fs-local/tests/filesystem.spec.ts:452-702"
+      ],
+      "fixture_ids": [
+        "fs.write.atomic-staging",
+        "fs.write.guarded-create-race",
+        "fs.write.version-serialization",
+        "fs.write.diff-basis-bounds",
+        "fs.edit.crlf-and-literal-semantics"
+      ]
+    },
+    {
+      "area": "large-file-handling",
+      "contract_topics": [
+        "streaming UTF-8 decode",
+        "binary/NUL rules",
+        "raw byte caps and ranges",
+        "workspace page byte caps",
+        "full-file versus window caps"
+      ],
+      "target_crates": [
+        "dsh-fs-fs-local",
+        "dsh-api-workspace-files"
+      ],
+      "target_units": [
+        "u112a",
+        "u008b"
+      ],
+      "verification": "oracle implementation plus endpoint cap tests",
+      "key_citations": [
+        "packages/fs/fs-local/src/fsio.ts:389-523",
+        "packages/api/workspace-files/src/index.ts:99-192",
+        "packages/api/workspace-files/tests/read.spec.ts:186-236",
+        "packages/api/workspace-files/tests/read-bytes.spec.ts:48-121"
+      ],
+      "fixture_ids": [
+        "fs.read.text-binary-utf8",
+        "fs.read.stream-cross-chunk",
+        "fs.read.bytes-cap-and-window",
+        "workspace.read.page-cap-not-file-cap",
+        "workspace.readbytes.full-and-window-caps"
+      ]
+    },
+    {
+      "area": "filewatch",
+      "contract_topics": [
+        "local chokidar depth-zero adapter",
+        "Host changes ready/change protocol",
+        "instrumented fs/observed invalidation merging",
+        "outside-directory containment",
+        "watch unsupported/error cleanup",
+        "client stream sharing"
+      ],
+      "target_crates": [
+        "dsh-fs-fs-local",
+        "dsh-api-workspace-files"
+      ],
+      "target_units": [
+        "u112a",
+        "u008b"
+      ],
+      "verification": "oracle implementation plus watch/change lifecycle tests",
+      "key_citations": [
+        "packages/fs/fs-local/src/index.ts:75-97",
+        "packages/api/workspace-files/src/changes.ts:39-109",
+        "packages/api/workspace-files/src/client/change-feed.ts:1-293",
+        "packages/fs/fs-local/tests/watch.spec.ts:39-145",
+        "packages/api/workspace-files/tests/changes.spec.ts:110-450"
+      ],
+      "fixture_ids": [
+        "watch.local.file-and-directory",
+        "workspace.changes.host-frames",
+        "workspace.changes.errors-and-unsupported",
+        "workspace.changes.client-feed-sharing"
+      ]
+    },
+    {
+      "area": "ignore-rules",
+      "contract_topics": [
+        "ripgrep native ignore rules",
+        "hidden inclusion switch",
+        "literal exclusion rules",
+        "VCS metadata exclusion",
+        "UI default preferences and validation"
+      ],
+      "target_crates": [
+        "dsh-api-workspace-files",
+        "dsh-client-ui-sidebar-files"
+      ],
+      "target_units": [
+        "u008b",
+        "u162c"
+      ],
+      "verification": "oracle search implementation plus rg integration tests and UI preference module",
+      "key_citations": [
+        "packages/api/workspace-files/src/search.ts:35-124",
+        "packages/api/workspace-files/tests/search.spec.ts:92-144",
+        "packages/api/workspace-files/tests/search-rg.spec.ts:72-158",
+        "packages/client/ui-sidebar-files/src/client/search-rules.ts:42-233"
+      ],
+      "fixture_ids": [
+        "workspace.search.ignore-and-exclusions",
+        "workspace.search.ui-default-preferences"
+      ]
+    },
+    {
+      "area": "file-tree-refresh",
+      "contract_topics": [
+        "one watch per expanded directory",
+        "watch readiness before initial list",
+        "dirty coalescing",
+        "automatic/manual refresh separation",
+        "subtree close/collapse lifetime",
+        "retained last-good listings",
+        "hidden-entry presentation filtering"
+      ],
+      "target_crates": [
+        "dsh-client-ui-sidebar-files"
+      ],
+      "target_units": [
+        "u162b",
+        "u162c"
+      ],
+      "verification": "oracle DirectoryNode/store/workspace-tree modules plus scripted lifecycle tests",
+      "key_citations": [
+        "packages/client/ui-sidebar-files/src/client/directory-node.ts:27-155",
+        "packages/client/ui-sidebar-files/tests/directory-node.client.spec.ts:61-304",
+        "packages/client/ui-sidebar-files/src/client/store.ts:73-99",
+        "packages/client/ui-sidebar-files/src/client/store.ts:325-394",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:60-120"
+      ],
+      "fixture_ids": [
+        "tree.node.lifecycle-refresh",
+        "tree.store.refresh-retention",
+        "tree.hidden-filtering",
+        "tree.path-keys-and-reveal"
+      ]
+    }
+  ]
+}

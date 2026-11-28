@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-11-28T03:11:31Z",
+  "oracle": {
+    "root": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "target": {
+    "root": "/Users/devin/repos/deepseek-harness-gpui",
+    "commit": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0"
+  },
+  "rows": [
+    {
+      "id": "PATH-01",
+      "domain": "paths/home",
+      "platform_scope": "all",
+      "contract": "Resolve DSH_HOME with precedence explicit configured path, then nonblank DSH_HOME environment value, then OS home plus .dsh; expand supported tilde prefixes and return a normalized absolute path.",
+      "target_probe": "Matrix explicit/configured, env, blank-env, tilde-only, tilde-slash, relative, and whitespace-env cases; assert absolute normalized outputs and precedence.",
+      "expected_result": "Configured path wins; blank or whitespace-only env is ignored; default ends in .dsh under the user home.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/util/home-paths/src/index.ts", "line_start": 87, "line_end": 137, "must_contain": "resolveDshHome"}]
+    },
+    {
+      "id": "PATH-02",
+      "domain": "paths/home",
+      "platform_scope": "all",
+      "contract": "Resolve the shared agent configuration root independently as explicit path, then nonblank DSH_AGENTS_HOME, then OS home plus .agents.",
+      "target_probe": "Repeat the PATH-01 matrix for DSH_AGENTS_HOME and verify independence from DSH_HOME.",
+      "expected_result": "Agent configuration root never implicitly moves when DSH_HOME moves; blank override falls back to ~/.agents.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/util/home-paths/src/index.ts", "line_start": 140, "line_end": 153, "must_contain": "resolveAgentsHome"}]
+    },
+    {
+      "id": "PATH-03",
+      "domain": "paths/categories",
+      "platform_scope": "all",
+      "contract": "New harness-owned files belong under exactly one category directory named config, data, state, cache, or backup beneath the single resolved DSH home.",
+      "target_probe": "For each category request, assert the result is join(resolveDshHome(home), category, segments) and that no platform XDG root is substituted.",
+      "expected_result": "Categories are literally config/data/state/cache/backup under one harness home; legacy top-level entries are exceptions, not a second root.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/util/home-paths/src/index.ts", "line_start": 177, "line_end": 214, "must_contain": "DshHomeCategory"}]
+    },
+    {
+      "id": "PATH-04",
+      "domain": "paths/cache",
+      "platform_scope": "all",
+      "contract": "dshCachePath joins segments beneath $DSH_HOME/cache without creating directories; an explicit home override follows the same resolution rules.",
+      "target_probe": "Use a nonexistent temporary home, request cache paths with zero and multiple segments, and assert no directory creation side effect.",
+      "expected_result": "Returned paths are normalized absolute cache paths and the filesystem remains untouched.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/util/home-paths/src/index.ts", "line_start": 165, "line_end": 174, "must_contain": "dshCachePath"}]
+    },
+    {
+      "id": "PATH-05",
+      "domain": "paths/watch",
+      "platform_scope": "all",
+      "contract": "canonicalizeWatchPath resolves the deepest existing ancestor through realpath and re-appends missing suffixes; when a suffix is missing, that ancestor must be an enumerable directory.",
+      "target_probe": "Use symlinked existing ancestors, missing leaf chains, a regular file as an apparent ancestor, and Windows short-name aliases where available.",
+      "expected_result": "Existing ancestor spelling is canonical while missing suffix spelling is preserved; non-directory ancestors fail loudly.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/util/home-paths/src/index.ts", "line_start": 29, "line_end": 64, "must_contain": "canonicalizeWatchPath"}]
+    },
+    {
+      "id": "PATH-06",
+      "domain": "paths/filesystem",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Filesystem caller paths expand leading ~ and ~/ on every platform; ~\\ expands only on Windows; ~user and later tilde segments remain literal.",
+      "target_probe": "Probe '~', '~/x', '~\\x', '~user/x', and 'a/~/x' on POSIX and Windows behavior matrices.",
+      "expected_result": "Only the documented leading prefixes expand; Windows alone treats backslash after tilde as a home separator.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/fs/fs-local/src/fsio.ts", "line_start": 144, "line_end": 155, "must_contain": "expandHomePrefix"}]
+    },
+    {
+      "id": "PATH-07",
+      "domain": "paths/filesystem",
+      "platform_scope": "windows+posix-difference",
+      "contract": "localDisplayPath anchors relative paths to the provider cwd. POSIX preserves physical parent traversal in the raw spelling when dot-dot is present; Windows uses native resolve semantics including drive-relative behavior.",
+      "target_probe": "Probe relative paths, absolute paths, embedded dot-dot, cwd forms, and Windows drive-relative spellings in platform-specific tests.",
+      "expected_result": "Display spelling follows the oracle's platform split and does not silently collapse POSIX parent traversal before filesystem resolution.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/fs/fs-local/src/fsio.ts", "line_start": 157, "line_end": 169, "must_contain": "localDisplayPath"}]
+    },
+    {
+      "id": "PATH-08",
+      "domain": "paths/filesystem",
+      "platform_scope": "windows+posix-difference",
+      "contract": "resolveLocalTarget rejects empty paths, uses the target realpath for existing files, and for absent targets realpaths the nearest existing ancestor then appends the missing suffix; parent traversal across missing directories and file-as-parent cases fail.",
+      "target_probe": "Cover existing symlink targets, missing files under symlinked directories, missing intermediate directories with dot-dot, ENOTDIR, and Windows regular-file ancestor repair.",
+      "expected_result": "displayPath stays absolute caller-facing spelling while targetKey is the realpath-derived stable identity; structured FS_NOT_FOUND is used for impossible parents.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/fs/fs-local/src/fsio.ts", "line_start": 171, "line_end": 228, "must_contain": "resolveLocalTarget"}]
+    },
+    {
+      "id": "PATH-09",
+      "domain": "paths/executable",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Executable resolution verifies absolute paths, rejects relative paths containing separators, searches bare names through PATH, and on Windows applies PATHEXT default .COM;.EXE;.BAT;.CMD plus case-insensitive PATH/PATHEXT lookup.",
+      "target_probe": "Probe absolute executable/nonexecutable, bare PATH names, ./relative and .\\relative rejection, empty PATH entries, extensionless commands, custom PATHEXT, and lowercase path/pathext keys on Windows.",
+      "expected_result": "Only absolute files or bare PATH commands resolve; Windows extension and case semantics match the oracle.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 168, "line_end": 208, "must_contain": "resolveExecutable"},
+        {"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 386, "line_end": 392, "must_contain": "toUpperCase"}
+      ]
+    },
+    {
+      "id": "PATH-10",
+      "domain": "paths/executable",
+      "platform_scope": "windows",
+      "contract": "The private Windows runner reproduces libuv/Node executable search: explicit path components root the search, otherwise current directory precedes PATH unless NODEFAULTCURRENTDIRECTORYINEXEPATH is set; quoted semicolon PATH entries are parsed and .com/.exe candidates are probed.",
+      "target_probe": "Use a generated PATH with quoted entries, empty entries, drive-relative directories, UNC roots, extensionless names, names ending in a dot, and NODEFAULTCURRENTDIRECTORYINEXEPATH set/unset.",
+      "expected_result": "First existing candidate follows the oracle search order while original argv[0] remains separately preserved.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/runner-launch.ts", "line_start": 149, "line_end": 282, "must_contain": "resolveWindowsExecutable"}]
+    },
+    {
+      "id": "ENV-01",
+      "domain": "environment/inheritance",
+      "platform_scope": "all",
+      "contract": "The canonical child base is the parent environment minus case-insensitive credential-shaped KEY/PASSWORD/SECRET/TOKEN names and all case-insensitive DSH_* names; proxy child variables are then restored or removed according to the parent proxy resolution.",
+      "target_probe": "Seed mixed-case credential and dsh keys plus PATH/HOME/locale/proxy variables; spawn a probe that prints its environment and compare exact inherited/removed keys.",
+      "expected_result": "PATH/HOME/locale survive, sensitive and ambient DSH keys do not, and explicit env entries can deliberately restore values.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess/src/index.ts", "line_start": 47, "line_end": 87, "must_contain": "scrubbedParentEnv"}]
+    },
+    {
+      "id": "ENV-02",
+      "domain": "environment/merge",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Explicit environment entries merge after the scrubbed base; strings restore or override values and undefined tombstones remove ambient entries. On Windows matching/removal of inherited keys is case-insensitive while POSIX merge is object-key exact.",
+      "target_probe": "Probe PATH plus path, differing-only-by-case keys, explicit undefined tombstones, and deliberate credential/DSH restoration on both platform semantics.",
+      "expected_result": "Windows child has at most one case-variant of each key with caller override winning; POSIX preserves distinct case-sensitive keys except exact tombstones.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 36, "line_end": 54, "must_contain": "childEnv"}]
+    },
+    {
+      "id": "ENV-03",
+      "domain": "environment/validation",
+      "platform_scope": "all",
+      "contract": "Final argv entries, cwd, environment names, and environment values are synchronously rejected when they contain NUL bytes; undefined environment entries are removed before spawning.",
+      "target_probe": "Mutate each position independently with a NUL and assert validation failure before any process starts; also verify tombstones are absent from the final environment.",
+      "expected_result": "No child process is created for NUL-containing input; failure identifies the exact argv/cwd/env property class.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/runner-launch.ts", "line_start": 284, "line_end": 315, "must_contain": "targetEnvironment"}]
+    },
+    {
+      "id": "ENV-04",
+      "domain": "environment/shell",
+      "platform_scope": "posix-primary",
+      "contract": "Bash execution layers model-friendly terminal overrides first, then caller env, then trusted DSH env: NO_COLOR=1, TERM=dumb, PAGER=cat, GIT_PAGER=cat.",
+      "target_probe": "Run env-printing commands with no overrides, caller overrides, and dshEnv overrides; assert final precedence and exact default values.",
+      "expected_result": "Trusted DSH values beat caller env, caller env beats terminal defaults, and all three layers merge after the scrubbed ambient base.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/shell/bash-local/src/index.ts", "line_start": 20, "line_end": 32, "must_contain": "ENV_OVERRIDES"},
+        {"path": "packages/shell/bash-local/src/index.ts", "line_start": 149, "line_end": 174, "must_contain": "spec.dshEnv"}
+      ]
+    },
+    {
+      "id": "ENV-05",
+      "domain": "environment/shell",
+      "platform_scope": "windows-primary",
+      "contract": "PowerShell execution omits TERM=dumb, uses NO_COLOR/PAGER/GIT_PAGER overrides, prepends a UTF-8 output-encoding preamble to every command, and gives trusted DSH env highest precedence.",
+      "target_probe": "Inspect argv and child environment for default and overridden values; print non-ASCII text under a Windows PowerShell 5.1 fallback host.",
+      "expected_result": "The command argv contains the exact encoding preamble before user text; TERM is absent unless explicitly supplied; Unicode output is UTF-8.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/shell/pwsh-local/src/index.ts", "line_start": 29, "line_end": 49, "must_contain": "ENCODING_PREAMBLE"},
+        {"path": "packages/shell/pwsh-local/src/index.ts", "line_start": 193, "line_end": 217, "must_contain": "spec.dshEnv"}
+      ]
+    },
+    {
+      "id": "ENV-06",
+      "domain": "environment/dsh-facts",
+      "platform_scope": "all",
+      "contract": "The shell-env registry rebuilds trusted DSH_* facts per execution: DSH_HOME and DSH_SHELL always, node executable when not a single-executable app, session/profile/install facts when available, plus sorted validated plugin contributions.",
+      "target_probe": "Collect with and without agent/profile context, register valid and duplicate/undeclared/non-string contributors, and inspect key sorting and ownership errors.",
+      "expected_result": "Ambient DSH values never survive implicitly; registry-owned current facts and validated contributions are the only managed DSH values.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/shell/shell-env/src/index.ts", "line_start": 93, "line_end": 200, "must_contain": "collect"}]
+    },
+    {
+      "id": "ENV-07",
+      "domain": "environment/desktop-login",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Desktop Windows returns the inherited environment unchanged. POSIX tries account login shell then /bin/zsh, /bin/bash, /bin/sh using interactive login mode, merges shell values over base except probe/session keys and DSH_*/ELECTRON_* names, and never rejects the overall read.",
+      "target_probe": "Fake shells that emit controlled env, nonzero exits, timeout/hanging rc files, delimiter corruption, and launcher-owned keys; run a Windows-mode probe.",
+      "expected_result": "First successful shell wins with documented exclusions; failures are recorded and base is the fallback; abort/timeout kill the detached process group.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "apps/desktop/src/login-shell-environment.ts", "line_start": 61, "line_end": 69, "must_contain": "loginShellCandidates"},
+        {"path": "apps/desktop/src/login-shell-environment.ts", "line_start": 89, "line_end": 103, "must_contain": "mergeLoginShellEnvironment"},
+        {"path": "apps/desktop/src/login-shell-environment.ts", "line_start": 163, "line_end": 185, "must_contain": "readDesktopLoginShellEnvironment"}
+      ]
+    },
+    {
+      "id": "SHELL-01",
+      "domain": "shell/command",
+      "platform_scope": "posix-primary",
+      "contract": "The bash executor runs public commands as exactly bash -c <command>; shell parsing belongs to bash and the subprocess layer never re-interprets argv through another shell.",
+      "target_probe": "Probe PATH resolution by shadowing bash, commands needing shell expansion, and argv-visible side effects that would reveal an extra shell wrapper.",
+      "expected_result": "One bash process interprets the command string; no cmd.exe, sh, or additional shell layer is inserted.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/shell/bash-local/src/index.ts", "line_start": 187, "line_end": 189, "must_contain": "['bash', '-c', spec.command]"}]
+    },
+    {
+      "id": "SHELL-02",
+      "domain": "shell/pwsh-resolution",
+      "platform_scope": "windows-primary",
+      "contract": "Explicit pwshPath wins. Otherwise Windows probes Program Files PowerShell 7, PATH entries including Microsoft Store aliases, then System32 Windows PowerShell 5.1; non-Windows or no probe hit falls back to bare pwsh for PATH resolution.",
+      "target_probe": "Use temporary ProgramFiles/SystemRoot/PATH layouts, file versus directory candidates, symlink/alias candidates, empty and quoted PATH entries, explicit config, and non-Windows mode.",
+      "expected_result": "First spawnable candidate follows the exact order; directories never count; explicit non-empty config is trusted as-is.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/shell/pwsh-local/src/resolve.ts", "line_start": 14, "line_end": 79, "must_contain": "resolvePwshPath"}]
+    },
+    {
+      "id": "SHELL-03",
+      "domain": "shell/pwsh-command",
+      "platform_scope": "windows-primary",
+      "contract": "PowerShell commands run as one argv element after -Command with -NoLogo -NoProfile -NonInteractive; native Windows paths pass through and there is no shell-quoting layer to escape.",
+      "target_probe": "Use commands containing spaces, quotes, semicolons, native C:\\ paths, and injection metacharacters; observe the exact spawned argv.",
+      "expected_result": "User text is exactly one final argv element following the fixed flags and encoding preamble.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/shell/pwsh-local/src/index.ts", "line_start": 1, "line_end": 13, "must_contain": "-Command"}]
+    },
+    {
+      "id": "SHELL-04",
+      "domain": "shell/terminal-defaults",
+      "platform_scope": "all",
+      "contract": "Persistent terminal dialect defaults are bash with /bin/bash --noprofile --norc -i or pwsh with resolved executable and -NoLogo -NoProfile; explicit non-empty shellPath/shellArgs win.",
+      "target_probe": "Resolve default bash, default pwsh, explicit path only, explicit args only, and empty string/array reset cases.",
+      "expected_result": "Resolution is explicit at config resolution time and matches the dialect table exactly.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/terminal/terminal-bash/src/config.ts", "line_start": 62, "line_end": 90, "must_contain": "DEFAULT_BASH_ARGS"}]
+    },
+    {
+      "id": "SHELL-05",
+      "domain": "shell/provider-facts",
+      "platform_scope": "windows+posix-difference",
+      "contract": "terminalEnvironment reports platform family windows for win32 and posix otherwise; default shell is ComSpec on Windows, otherwise SHELL then the account userInfo shell when available.",
+      "target_probe": "Matrix ComSpec/SHELL/userInfo present, empty, and absent on win32, linux, darwin, and another non-windows platform.",
+      "expected_result": "Platform family and preferred shell selection follow the exact precedence without probing executable existence.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 292, "line_end": 299, "must_contain": "terminalEnvironment"}]
+    },
+    {
+      "id": "PROC-01",
+      "domain": "process/spawn-contract",
+      "platform_scope": "all",
+      "contract": "SubprocessSpawnSpec is fully specified: argv[0] is the program, argv is never shell-interpreted by the subprocess seam, cwd/stdio/grace are explicit, and the seam applies no defaults.",
+      "target_probe": "Use argv whose program and arguments contain shell metacharacters; assert direct execution semantics and validation of empty argv[0] and invalid grace before launch.",
+      "expected_result": "No shell expansion occurs inside the process provider; invalid requests fail before a handle exists.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess/src/types.ts", "line_start": 71, "line_end": 107, "must_contain": "argv[0]"},
+        {"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 159, "line_end": 184, "must_contain": "validateSubprocessSpec"}
+      ]
+    },
+    {
+      "id": "PROC-02",
+      "domain": "process/stdio",
+      "platform_scope": "all",
+      "contract": "stdin ignore maps to ignore while data/pipe use a pipe; stdout/stderr inherit only in inherit mode and otherwise use pipes; optional control reserves lower descriptors as ignore and places overlapped at the control fd.",
+      "target_probe": "Spawn probes for every stdin/stdout/stderr disposition and control enabled/disabled; inspect stream exposure, descriptor behavior, batch stdin close, and inherited descriptors.",
+      "expected_result": "Caller-visible streams and child descriptor layout match the requested dispositions exactly.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 462, "line_end": 481, "must_contain": "spawnSubprocess"}]
+    },
+    {
+      "id": "PROC-03",
+      "domain": "process/containment-selection",
+      "platform_scope": "linux+windows+macos-difference",
+      "contract": "Linux selects a user-systemd scope when native prerequisites exist; ordinary Windows selects a Job runner when available; otherwise the provider warns once and uses weaker fallback containment. macOS has no supported persistent process-range owner.",
+      "target_probe": "Force probe outcomes for Linux scope available/unavailable, Windows Job available/unavailable, terminal on Windows, and macOS; capture selection and warning count.",
+      "expected_result": "Selection and warning reasons match platform and process kind; fallback warns once per provider lifetime.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 250, "line_end": 290, "must_contain": "selectContainmentMode"}]
+    },
+    {
+      "id": "PROC-04",
+      "domain": "process/linux-scope",
+      "platform_scope": "linux",
+      "contract": "Linux native containment requires runner/bootstrap availability and a user manager capable of transient scopes; probing uses systemd-run --user --scope --quiet --collect, prefers literal argv support, and can fall back to older unexpanded scope mode only when the literal option is rejected.",
+      "target_probe": "Fake systemd-run versions, missing user manager, stale socket file versus live listener, runner path access failures, and both literal-argv probe outcomes.",
+      "expected_result": "Native mode is selected only after current probes prove bootstrap, manager, and literal argv behavior.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess-local/src/linux-scope.ts", "line_start": 105, "line_end": 164, "must_contain": "probeLinuxScope"},
+        {"path": "packages/subprocess/subprocess-local/src/linux-scope.ts", "line_start": 205, "line_end": 251, "must_contain": "linuxManagerListener"}
+      ]
+    },
+    {
+      "id": "PROC-05",
+      "domain": "process/linux-kill",
+      "platform_scope": "linux",
+      "contract": "A systemd scope owner signals all members through systemctl --user kill --kill-who=all, falls back to direct process signalling while the scope is pending or when needed, observes unit state/TasksCurrent, releases empty ranges, and host exit uses SIGKILL.",
+      "target_probe": "Use fake systemctl outputs for active/inactive/failed/not-found/malformed units, signal delivery failures, zero tasks, request-consumption races, and SIGTERM/SIGKILL ordering.",
+      "expected_result": "waitForExit means the scope/range is empty, not merely that the direct child exited; kill failure remains visible rather than silently successful.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/linux-scope.ts", "line_start": 313, "line_end": 371, "must_contain": "systemctl"}]
+    },
+    {
+      "id": "PROC-06",
+      "domain": "process/windows-job",
+      "platform_scope": "windows",
+      "contract": "Windows ordinary native containment re-probes runner, bindings, and Job support for every spawn, launches a hidden private runner with IPC plus target carrier fds, starts the target through IPC, and treats runner exit before empty-range proof as infrastructure failure.",
+      "target_probe": "Fake runner availability/capability, malformed/multiple IPC results, early runner exit, disconnect ordering, ignored stdin null device, control carrier, and terminate messages.",
+      "expected_result": "Job ownership and target IO are runner-mediated; terminate is sent once and infrastructure failures reject the direct and range outcomes.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess-local/src/windows-job.ts", "line_start": 63, "line_end": 79, "must_contain": "probeWindowsJob"},
+        {"path": "packages/subprocess/subprocess-local/src/windows-job.ts", "line_start": 129, "line_end": 269, "must_contain": "launchWindowsJob"}
+      ]
+    },
+    {
+      "id": "PROC-07",
+      "domain": "process/fallback-kill",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Fallback POSIX signalling targets the detached negative process-group id and falls back to the direct child if group signalling fails; Windows uses taskkill /PID <pid> /T /F and treats signal delivery as force tree termination.",
+      "target_probe": "Use process trees that trap TERM, leave the group, exit before signalling, and cause ESRCH/EPERM-like races; on Windows verify exact taskkill arguments and hidden window behavior.",
+      "expected_result": "Teardown is idempotent, tree-oriented within documented fallback limits, and absent processes never make cleanup fail.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 92, "line_end": 157, "must_contain": "killGroup"}]
+    },
+    {
+      "id": "PROC-08",
+      "domain": "process/termination-ladder",
+      "platform_scope": "windows+posix-difference",
+      "contract": "The common terminate path starts SIGTERM and schedules SIGKILL after graceMs while observing the managed range; POSIX owners stage TERM before KILL, but Windows owners terminate immediately despite the signal labels.",
+      "target_probe": "Measure signal order/timing on POSIX, immediate Job/taskkill behavior on Windows, repeated terminate calls, abort-before-spawn, and survivors that ignore TERM.",
+      "expected_result": "First termination wins idempotently; survivors receive the platform-correct escalation and range observation cancels the pending ladder only after emptiness is proven.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 1, "line_end": 8, "must_contain": "Windows owners terminate immediately"},
+        {"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 360, "line_end": 388, "must_contain": "terminateWithReason"}
+      ]
+    },
+    {
+      "id": "PROC-09",
+      "domain": "process/quiescence",
+      "platform_scope": "all",
+      "contract": "waitForExit observes the same managed range as terminate, not just direct command settlement; service disposal terminates all live handles and awaits range emptiness before releasing ownership.",
+      "target_probe": "Create a child that exits while a descendant survives; assert done settles but waitForExit/disposal remains pending until the managed range is empty.",
+      "expected_result": "Consumers can distinguish direct outcome from range quiescence, and provider disposal cannot orphan still-owned survivors.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess/src/types.ts", "line_start": 161, "line_end": 195, "must_contain": "waitForExit"},
+        {"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 135, "line_end": 166, "must_contain": "disposeManagedProcesses"}
+      ]
+    },
+    {
+      "id": "PROC-10",
+      "domain": "process/output",
+      "platform_scope": "all",
+      "contract": "Collected stdout/stderr retain bounded tails with offset-based non-consuming reads; optional spill files retain the complete stream up to their cap, and inherited survivor-held pipes cannot block outcome forever beyond graceMs.",
+      "target_probe": "Emit output crossing exact memory/spill byte boundaries, multibyte UTF-8 boundaries, simultaneous readers at different offsets, missing spill, and a descriptor inherited by a survivor.",
+      "expected_result": "Lossy flags, next offsets, tail bytes, spill paths, and drain deadlines match the oracle contract.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess/src/types.ts", "line_start": 38, "line_end": 60, "must_contain": "SubprocessCollect"},
+        {"path": "packages/subprocess/subprocess-local/src/spawn.ts", "line_start": 283, "line_end": 323, "must_contain": "OutputCollector"}
+      ]
+    },
+    {
+      "id": "PROC-11",
+      "domain": "process/linux-liveness",
+      "platform_scope": "linux",
+      "contract": "Fallback Linux liveness treats zombie/dead group entries as not live, reuses a known executing member when possible, distinguishes an all-dead group from an unverifiable /proc read, and avoids full scans when the known member is valid.",
+      "target_probe": "Fake /proc stat rows for running, zombie, dead, missing, unreadable, and reused known-member cases.",
+      "expected_result": "A live member PID, false for all-dead, or undefined for unproven state exactly follows the oracle tri-state contract.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/process-inspector.ts", "line_start": 199, "line_end": 235, "must_contain": "linuxProcessGroupLiveMember"}]
+    },
+    {
+      "id": "PROC-12",
+      "domain": "process/host-exit",
+      "platform_scope": "all",
+      "contract": "The local subprocess service prepends a Node exit listener that synchronously force-terminates every still-owned ordinary process and terminal, continuing past individual failures.",
+      "target_probe": "Keep multiple ordinary processes and PTYs alive across host exit with one termination hook throwing; verify all remaining targets receive final termination.",
+      "expected_result": "One failed target does not prevent final termination attempts for the rest; normal asynchronous disposal remains separate.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 103, "line_end": 133, "must_contain": "terminateForHostExit"}]
+    },
+    {
+      "id": "TERM-01",
+      "domain": "terminal/allocation",
+      "platform_scope": "windows+posix-difference",
+      "contract": "spawnTerminal requires nonempty argv, uses node-pty with cwd/env/rows/cols/terminalType, forces TERM to terminalType, uses the bundled ConPTY dll on Windows, and can wrap Linux terminals in systemd scope preparation.",
+      "target_probe": "Matrix empty argv, dimensions, TERM preseeded in env, cwd, Linux scope/no-scope, node-pty load failure, and Windows useConptyDll option shape.",
+      "expected_result": "PTY allocation options match platform behavior and failures clean up scope/activity resources before rejecting.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/index.ts", "line_start": 292, "line_end": 376, "must_contain": "spawnTerminal"}]
+    },
+    {
+      "id": "TERM-02",
+      "domain": "terminal/shell-env",
+      "platform_scope": "all",
+      "contract": "Persistent terminal children receive TERM=dumb, PAGER=cat, GIT_PAGER=cat, DSH_SHELL=1, DSH_SESSION_ID, and DSH_PTY_SESSION_ID; bash also receives controlled PS1/PROMPT_COMMAND/BASH_SILENCE_DEPRECATION_WARNING, while pwsh receives NO_COLOR.",
+      "target_probe": "Open both dialects and print the exact environment; test user startup files attempting to overwrite prompt variables.",
+      "expected_result": "Terminal-specific values overlay the scrubbed base exactly and bash reasserts the controlled prompt after every command.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/terminal/terminal-bash/src/index.ts", "line_start": 62, "line_end": 87, "must_contain": "childEnvironment"}]
+    },
+    {
+      "id": "TERM-03",
+      "domain": "terminal/registry",
+      "platform_scope": "all",
+      "contract": "Terminal sessions are exact-Agent owner scoped; backend types are unique; names are unique per owner including spawn reservations; at most one send is active; owner or service disposal aborts unpublished spawns and closes published sessions.",
+      "target_probe": "Cross-agent access attempts, duplicate backend/name registrations, concurrent same-name spawn, overlapping sends, owner disposal during spawn, and service disposal with close failures.",
+      "expected_result": "Authority errors are explicit, cleanup reaches quiescence or aggregates failures, and no publication gap hides owner activity.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/terminal/terminal/src/index.ts", "line_start": 86, "line_end": 206, "must_contain": "TerminalSessionService"}]
+    },
+    {
+      "id": "TERM-04",
+      "domain": "terminal/startup",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Bash startup waits for normal controlled-prompt readiness. pwsh startup writes the UTF-8 preamble plus prompt function through the PTY, accepts only stdin_read evidence, retries empty follow-up sends during silence, and is bounded by one absolute timeout.",
+      "target_probe": "Fake pwsh output ordering, echoed setup text without stdin_read, repeated silence settlements, startup exit, timeout, and cancellation races.",
+      "expected_result": "Echo alone never publishes readiness; startup failure cleans up unpublished resources before rejection.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/terminal/terminal-bash/src/index.ts", "line_start": 89, "line_end": 174, "must_contain": "PWSH_PROMPT_SETUP"}]
+    },
+    {
+      "id": "TERM-05",
+      "domain": "terminal/sanitizer",
+      "platform_scope": "all",
+      "contract": "Terminal output is line-oriented for this release: strip CSI/OSC/short escape sequences while preserving split-sequence carry, detect the private OSC 133;D prompt marker, normalize CRLF and standalone CR to LF, and remove BEL.",
+      "target_probe": "Feed split escape sequences across chunks, OSC ended by BEL and ST, oversized incomplete sequences, CR at chunk boundaries, prompt markers, and embedded BELs.",
+      "expected_result": "Only printable normalized line text remains; private prompt evidence is detected without exposing control sequences.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/terminal/terminal-bash/src/sanitize.ts", "line_start": 19, "line_end": 24, "must_contain": "TerminalSanitizer"},
+        {"path": "packages/terminal/terminal-bash/src/sanitize.ts", "line_start": 181, "line_end": 188, "must_contain": "normalizeTerminalText"}
+      ]
+    },
+    {
+      "id": "TERM-06",
+      "domain": "terminal/send",
+      "platform_scope": "all",
+      "contract": "A send writes UTF-8 text plus carriage return only when submit is true, rejects closing/exited sessions and concurrent sends, times out with the configured deadline, and cancel requests SIGINT rather than merely stopping the wait.",
+      "target_probe": "Matrix submit true/false, empty text, pre-aborted signal, concurrent send, close race, write failure, timeout while write/interrupt/protocol work is draining, and cancel before/after settlement.",
+      "expected_result": "Input bytes, exclusive lifecycle, cancellation, and wait reasons match the oracle exactly.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/terminal/terminal-bash/src/session.ts", "line_start": 328, "line_end": 367, "must_contain": "startSend"},
+        {"path": "packages/terminal/terminal-bash/src/session.ts", "line_start": 370, "line_end": 425, "must_contain": "request.submit"}
+      ]
+    },
+    {
+      "id": "TERM-07",
+      "domain": "terminal/scrollback",
+      "platform_scope": "all",
+      "contract": "Scrollback is bounded by bytes and logical lines; reads are backward newest-relative pages defaulting to offset 0 and count 500, validate integer bounds, cap result bytes as UTF-8 tail, and report truncation.",
+      "target_probe": "Fill exact and overflow line/byte boundaries, multibyte characters, offset at/end beyond total, invalid count/offset, and repeated independent reads.",
+      "expected_result": "Chronological page text, totalLines, lineBegin/lineEnd, and truncation metadata match the oracle.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/terminal/terminal-bash/src/session.ts", "line_start": 434, "line_end": 457, "must_contain": "read(request"}]
+    },
+    {
+      "id": "TERM-08",
+      "domain": "terminal/signals",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Terminal signals target the verified foreground process group. POSIX uses group signalling; Windows has no POSIX groups, delivers SIGINT by writing \\x03, rejects SIGTSTP/SIGHUP, and taskkills for termination. SIGKILL of the shell's own foreground group is refused.",
+      "target_probe": "Run foreground sleep processes and deliver every supported/unsupported signal on POSIX and Windows; include shell-as-foreground SIGKILL refusal and unresolved foreground errors.",
+      "expected_result": "Only documented signals reach the current foreground target; unsupported operations fail before side effects.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/terminal.ts", "line_start": 196, "line_end": 220, "must_contain": "signalForeground"}]
+    },
+    {
+      "id": "TERM-09",
+      "domain": "terminal/teardown",
+      "platform_scope": "windows+posix-difference",
+      "contract": "Terminal close first stops tracked descendants with TERM/grace/KILL, then stops the shell, then rechecks descendants; managed-range close signals the owner TERM then KILL. Windows verifies shell absence through process identity because node-pty exit notification can be missing after taskkill.",
+      "target_probe": "Use descendants that ignore TERM, respawn during teardown, exit races, missing root identity, Windows absent exit notification, and survivors after both rounds.",
+      "expected_result": "close resolves only after quiescence or throws with surviving pids; PID-reuse identity fences prevent signalling unrelated processes.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [
+        {"path": "packages/subprocess/subprocess-local/src/terminal.ts", "line_start": 332, "line_end": 404, "must_contain": "stopDescendants"},
+        {"path": "packages/subprocess/subprocess-local/src/terminal.ts", "line_start": 437, "line_end": 478, "must_contain": "closeManagedRange"}
+      ]
+    },
+    {
+      "id": "TERM-10",
+      "domain": "terminal/shell-activity",
+      "platform_scope": "posix",
+      "contract": "Optional shell lifecycle integration applies only outside Windows to a plain two-argv interactive bash/zsh launch; it uses private mode-0600 startup/state files, preserves user startup files, and reports idle/busy/unknown through prompt hooks.",
+      "target_probe": "Matrix bash/zsh, custom argv, pwsh, Windows mode, user rc files, traps/ZLE hooks, subshells, and concurrent input invalidation.",
+      "expected_result": "Only supported launches are wrapped; ordinary output never authorizes idle reclamation and invalidation clears stale prompt evidence.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/shell-activity.ts", "line_start": 53, "line_end": 131, "must_contain": "prepareShellActivity"}]
+    },
+    {
+      "id": "PLAT-01",
+      "domain": "platform/process-inspection",
+      "platform_scope": "linux+macos+windows",
+      "contract": "Process inspection is platform-selected at runtime: Linux uses /proc, macOS uses /bin/ps, Windows uses Toolhelp/Win32 bindings; unsupported platforms fail at plugin load.",
+      "target_probe": "Instantiate inspection for linux, darwin, win32, and an unsupported platform with fake internals.",
+      "expected_result": "The correct platform backend is selected and unsupported platforms fail loudly before terminal operations depend on them.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/process-inspector.ts", "line_start": 544, "line_end": 560, "must_contain": "createProcessInspector"}]
+    },
+    {
+      "id": "PLAT-02",
+      "domain": "platform/windows-inspection",
+      "platform_scope": "windows",
+      "contract": "Windows uses Toolhelp32 parentage plus GetProcessTimes creation-time identity and process-handle wait-state liveness; shell pid is a pseudo foreground group, session() is empty, and taskkill signals trees.",
+      "target_probe": "Fake process creation-time reuse, unreadable members, active/inactive wait states, trees with missing identities, and exact taskkill force/nonforce arguments.",
+      "expected_result": "PID reuse is fenced, liveness does not require full table enumeration, and no POSIX session semantics are invented.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/windows-inspector.ts", "line_start": 85, "line_end": 157, "must_contain": "WindowsProcessInspector"}]
+    },
+    {
+      "id": "PLAT-03",
+      "domain": "platform/macos-inspection",
+      "platform_scope": "macos",
+      "contract": "macOS process inspection uses /bin/ps parentage/start time but cannot provide session membership or stdin-wait detection in this format; foreground pgid comes from ps tpgid.",
+      "target_probe": "Fake ps rows including malformed lines, missing process, same pid with changed start time, foreground query failure, and stdin wait request.",
+      "expected_result": "Snapshot completeness reflects malformed rows, identity matching uses start time, session membership is empty, and isStdinWaiting is false.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/process-inspector.ts", "line_start": 497, "line_end": 540, "must_contain": "MacProcessInspector"}]
+    },
+    {
+      "id": "PLAT-04",
+      "domain": "platform/linux-inspection",
+      "platform_scope": "linux",
+      "contract": "Linux foreground and stdin-wait inspection use /proc stat, tty device identity, task syscall numbers, fd memory/fdinfo inspection, and x64/arm64 syscall tables; unsupported architectures report no stdin-wait proof.",
+      "target_probe": "Fake read/select/poll/epoll syscall rows across x64 and arm64, /dev/tty aliases, mismatched tty devices, unreadable memory, and unsupported architecture.",
+      "expected_result": "inputWaiting is true only when a foreground-group member is proved blocked on the same terminal input; otherwise false rather than guessed.",
+      "fact_status": "verified-oracle",
+      "oracle_evidence": [{"path": "packages/subprocess/subprocess-local/src/process-inspector.ts", "line_start": 439, "line_end": 493, "must_contain": "LinuxProcessInspector"}]
+    }
+  ]
+}

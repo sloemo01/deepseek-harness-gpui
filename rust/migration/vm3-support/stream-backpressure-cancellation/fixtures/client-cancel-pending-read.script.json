@@ -1,0 +1,34 @@
+{
+  "schema": "dsh.vm3.stream-script.v1",
+  "id": "client-cancel-pending-read",
+  "target_scenarios": ["CL-CX-001", "CL-CX-002"],
+  "layer": "gateway-client-mux",
+  "implementation_entry": "crates/api/gateway/src/units/u001/client_stream.rs::LogicalRemoteStream",
+  "oracle": "packages/api/gateway/tests/gateway.client.spec.ts lines 2442-2456 and 2806-2820",
+  "actors": {
+    "socket_factory": "scripted in-memory MuxSocketFactory recording sent frames and never sending unsolicited downlink frames",
+    "caller": "owns one CancelToken and one ClientUplinkQueue",
+    "consumer": "holds a pending Stream::next on the LogicalRemoteStream"
+  },
+  "steps": [
+    {"step": 1, "action": "start_mux", "detail": "RemoteStreamMuxClient::new(factory, true); start"},
+    {"step": 2, "action": "attach_socket", "detail": "complete the scripted socket connection"},
+    {"step": 3, "action": "open_stream", "endpoint": "fixture/attach", "payload": {"topic": "alpha"}, "uplink": true},
+    {"step": 4, "action": "assert_sent_types", "expected": ["open"]},
+    {"step": 5, "action": "push_uplink", "value": "a", "expected_next_sent": "item"},
+    {"step": 6, "action": "start_pending_read", "detail": "poll next once and verify it remains pending without server frames"},
+    {"step": 7, "action": "cancel_caller_token", "emit": ["cancel_requested"]},
+    {"step": 8, "action": "assert_within_ms", "ms": 100, "detail": "pending read resolves gateway/cancelled without any server frame", "emit": ["cancel_propagated"]},
+    {"step": 9, "action": "assert_sent_types", "expected": ["open", "item", "cancel"]},
+    {"step": 10, "action": "assert_uplink_closed", "detail": "push after cancellation returns stream terminated"},
+    {"step": 11, "action": "close_mux", "detail": "verify close is idempotent and no task remains", "emit": ["source_cleanup", "terminal"]}
+  ],
+  "negative_control": {
+    "action": "do_not_send_server_frames_between_steps 6 and 9",
+    "reason": "any server frame can accidentally wake the inbox and hide R-CX-001"
+  },
+  "failure_signatures": [
+    {"suspected_risk": "R-CX-001", "signature": "pending read remains pending until a server frame, socket close, or mux close"},
+    {"suspected_risk": "cancel-frame-loss", "signature": "read resolves but no cancel frame is sent while the generation socket remains current"}
+  ]
+}

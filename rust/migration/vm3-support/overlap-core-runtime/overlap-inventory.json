@@ -1,0 +1,4521 @@
+{
+  "core_runtime_branch": {
+    "analyzed_head": "f3a28d24eb6f857d1bcc82d21c8e8bd038e7d4a9",
+    "analyzed_rust_changed_file_count": 74,
+    "head_advanced_since_ownership_snapshot": true,
+    "report_changed_file_count": 21,
+    "report_head_in_ownership_snapshot": "49907b495d3c5fbdf23a09b57dee0a10c34967ce"
+  },
+  "generated_at": "2026-11-28T03:06:00.847625+00:00",
+  "inputs": {
+    "base": "0d376f500048e17aebc1cd098b1e34ea8d4f93a0",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness",
+    "ownership_report": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/ownership/dsh-ownership-report.json",
+    "ref": "origin/devin/lane-core-runtime",
+    "target_repo": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "method": "read-only git diff/show/ls-tree plus oracle file line counts; no compilation or mutation",
+  "scopes": [
+    {
+      "crate": "dsh-session-session-persistence-jsonl",
+      "implementation_size_ratio_heuristic": 0.0469,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/catalog-migration.ts",
+          "physical_lines": 92
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/format.ts",
+          "physical_lines": 538
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/generation.ts",
+          "physical_lines": 1058
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/index.ts",
+          "physical_lines": 1955
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/lease.ts",
+          "physical_lines": 135
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/migration-verifier.ts",
+          "physical_lines": 200
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/storage.ts",
+          "physical_lines": 584
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/testing/generation.ts",
+          "physical_lines": 16
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/win32.ts",
+          "physical_lines": 208
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/worker.ts",
+          "physical_lines": 56
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/zstd-private-decoder.ts",
+          "physical_lines": 178
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/zstd-public-decoder.ts",
+          "physical_lines": 40
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/src/zstd.ts",
+          "physical_lines": 156
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-jsonl/tsdown.config.ts",
+          "physical_lines": 28
+        }
+      ],
+      "oracle_physical_lines": 5244,
+      "overlap_file": "rust/crates/session/session-persistence-jsonl/src/units/u020a/mod.rs",
+      "ownership_oracle_loc": 5244,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 246,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 9
+        },
+        "module_doc_excerpt": "JSONL session persistence (`v4/<sessionId>.jsonl`): exclusive create, append-only contiguous sequence enforcement, trailing-line crash recovery, and lockfile leases.  Ported from `packages/session/session-persistence-jsonl/src/index.ts`.",
+        "physical_lines": 299,
+        "public_symbols": [
+          "JSONL_FORMAT_VERSION",
+          "JsonlSessionHeader",
+          "JsonlSessionEvent",
+          "LoadedJsonlSession",
+          "JsonlError",
+          "JsonlSessionStore",
+          "new",
+          "session_path",
+          "create",
+          "append",
+          "load",
+          "acquire_lock",
+          "release_lock"
+        ],
+        "test_tail_lines": 53
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-persistence-jsonl",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-persistence-jsonl/src/units/u020a",
+      "unit_id": "u020a"
+    },
+    {
+      "crate": "dsh-session-session-persistence-sqlite",
+      "implementation_size_ratio_heuristic": 0.1361,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/buffer.ts",
+          "physical_lines": 86
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/codec.ts",
+          "physical_lines": 72
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/frame.ts",
+          "physical_lines": 67
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/index.ts",
+          "physical_lines": 57
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/lease.ts",
+          "physical_lines": 138
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/migration.ts",
+          "physical_lines": 95
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/paths.ts",
+          "physical_lines": 89
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/persistence.ts",
+          "physical_lines": 206
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/sqlite.ts",
+          "physical_lines": 1198
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-persistence-sqlite/src/win32.ts",
+          "physical_lines": 211
+        }
+      ],
+      "oracle_physical_lines": 2219,
+      "overlap_file": "rust/crates/session/session-persistence-sqlite/src/units/u027b/mod.rs",
+      "ownership_oracle_loc": 2219,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 302,
+        "markers": {
+          "expect_calls": 5,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 7
+        },
+        "module_doc_excerpt": "SQLite session persistence (`PRAGMA user_version = 7`, `STRICT` tables for sessions, contiguous append-only events, and leases).  Ported from `packages/session/session-persistence-sqlite/src/index.ts`.",
+        "physical_lines": 347,
+        "public_symbols": [
+          "SESSION_SQLITE_SCHEMA_VERSION",
+          "SqliteSessionHeader",
+          "SqliteSessionEvent",
+          "SqliteSessionError",
+          "SqliteSessionStore",
+          "open_in_memory",
+          "open",
+          "create_session",
+          "append_events",
+          "load_session",
+          "acquire_lease",
+          "release_lease"
+        ],
+        "test_tail_lines": 45
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-persistence-sqlite",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-persistence-sqlite/src/units/u027b",
+      "unit_id": "u027b"
+    },
+    {
+      "crate": "dsh-session-session-format-v0-to-v1",
+      "implementation_size_ratio_heuristic": 0.0107,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/codec.ts",
+          "physical_lines": 322
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/dispositions.ts",
+          "physical_lines": 131
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/index.ts",
+          "physical_lines": 13
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/migration.ts",
+          "physical_lines": 448
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/payload-validation.ts",
+          "physical_lines": 1072
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/relationships.ts",
+          "physical_lines": 497
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/testing/restore.ts",
+          "physical_lines": 81
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/testing/validation.ts",
+          "physical_lines": 65
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/validation-helpers.ts",
+          "physical_lines": 33
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/src/validation.ts",
+          "physical_lines": 217
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v0-to-v1/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 2892,
+      "overlap_file": "rust/crates/session/session-format-v0-to-v1/src/units/u025a/mod.rs",
+      "ownership_oracle_loc": 2892,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 31,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Adjacent session format migrator `v0 -> v1`: assigns contiguous 0-based `seq` numbers and upgrades header `version` to `1`.  Ported from `packages/session/session-format-v0-to-v1/src/index.ts`.",
+        "physical_lines": 43,
+        "public_symbols": [
+          "FROM_VERSION",
+          "TO_VERSION",
+          "migrate_header_v0_to_v1",
+          "migrate_event_v0_to_v1"
+        ],
+        "test_tail_lines": 12
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-format-v0-to-v1",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-format-v0-to-v1/src/units/u025a",
+      "unit_id": "u025a"
+    },
+    {
+      "crate": "dsh-session-session-format-v1-to-v2",
+      "implementation_size_ratio_heuristic": 0.0252,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/codec.ts",
+          "physical_lines": 252
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/dispositions.ts",
+          "physical_lines": 34
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/index.ts",
+          "physical_lines": 7
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/migration.ts",
+          "physical_lines": 695
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/testing/validation.ts",
+          "physical_lines": 105
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/src/validation.ts",
+          "physical_lines": 163
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v1-to-v2/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 1269,
+      "overlap_file": "rust/crates/session/session-format-v1-to-v2/src/units/u042c/mod.rs",
+      "ownership_oracle_loc": 1269,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 32,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Adjacent session format migrator `v1 -> v2`: normalizes explicit `surfaceOp` metadata and upgrades header `version` to `2`.  Ported from `packages/session/session-format-v1-to-v2/src/index.ts`.",
+        "physical_lines": 46,
+        "public_symbols": [
+          "FROM_VERSION",
+          "TO_VERSION",
+          "migrate_header_v1_to_v2",
+          "migrate_event_v1_to_v2"
+        ],
+        "test_tail_lines": 14
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-format-v1-to-v2",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-format-v1-to-v2/src/units/u042c",
+      "unit_id": "u042c"
+    },
+    {
+      "crate": "dsh-session-session-format-v3-to-v4",
+      "implementation_size_ratio_heuristic": 0.0169,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/codec.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/content.ts",
+          "physical_lines": 95
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/developer.ts",
+          "physical_lines": 113
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/extension-identities.ts",
+          "physical_lines": 79
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/facts.ts",
+          "physical_lines": 93
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/fork-result.ts",
+          "physical_lines": 40
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/index.ts",
+          "physical_lines": 8
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/message-sources.ts",
+          "physical_lines": 42
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/migration.ts",
+          "physical_lines": 175
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/references.ts",
+          "physical_lines": 68
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/relationships.ts",
+          "physical_lines": 385
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/retired-syntax.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/sources.ts",
+          "physical_lines": 106
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/system-message.ts",
+          "physical_lines": 64
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/testing/validation.ts",
+          "physical_lines": 15
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/tool-role.ts",
+          "physical_lines": 112
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/src/validation.ts",
+          "physical_lines": 157
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v3-to-v4/tsdown.config.ts",
+          "physical_lines": 12
+        }
+      ],
+      "oracle_physical_lines": 1714,
+      "overlap_file": "rust/crates/session/session-format-v3-to-v4/src/units/u034b/mod.rs",
+      "ownership_oracle_loc": 1714,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 29,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 1
+        },
+        "module_doc_excerpt": "Adjacent session format migrator `v3 -> v4`: normalizes `isSeeded` / `delegationDepth` header fields and upgrades header `version` to `4`.  Ported from `packages/session/session-format-v3-to-v4/src/index.ts`.",
+        "physical_lines": 40,
+        "public_symbols": [
+          "FROM_VERSION",
+          "TO_VERSION",
+          "migrate_header_v3_to_v4",
+          "migrate_event_v3_to_v4"
+        ],
+        "test_tail_lines": 11
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-format-v3-to-v4",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-format-v3-to-v4/src/units/u034b",
+      "unit_id": "u034b"
+    },
+    {
+      "crate": "dsh-session-session-format",
+      "implementation_size_ratio_heuristic": 0.1086,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/catalog.ts",
+          "physical_lines": 289
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/chain.ts",
+          "physical_lines": 255
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/context.ts",
+          "physical_lines": 27
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/error.ts",
+          "physical_lines": 9
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/filename.ts",
+          "physical_lines": 32
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/index.ts",
+          "physical_lines": 9
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/json.ts",
+          "physical_lines": 94
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/src/types.ts",
+          "physical_lines": 230
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 958,
+      "overlap_file": "rust/crates/session/session-format/src/units/u034a/mod.rs",
+      "ownership_oracle_loc": 958,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 104,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Session format migration contract: linear adjacent-version migrations (`v0 -> v1 -> ... -> v4`) without mutating committed predecessor generations.  Ported from `packages/session/session-format/src/index.ts`.",
+        "physical_lines": 122,
+        "public_symbols": [
+          "MigrationStepInfo",
+          "FormatMigrationError",
+          "AdjacentFormatMigrator",
+          "SessionFormatMigrator",
+          "new",
+          "register",
+          "migrate"
+        ],
+        "test_tail_lines": 18
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-format",
+      "support_branch": "devin/vm2-core-session-persistence",
+      "support_head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "target_scope": "rust/crates/session/session-format/src/units/u034a",
+      "unit_id": "u034a"
+    },
+    {
+      "crate": "dsh-core-tools",
+      "implementation_size_ratio_heuristic": 0.1254,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/batch.ts",
+          "physical_lines": 285
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/contracts.ts",
+          "physical_lines": 418
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/error-codes.ts",
+          "physical_lines": 24
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/events.ts",
+          "physical_lines": 58
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/executor.ts",
+          "physical_lines": 102
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/index.ts",
+          "physical_lines": 413
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/json-schema.ts",
+          "physical_lines": 656
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/pipeline.ts",
+          "physical_lines": 807
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/presentation.ts",
+          "physical_lines": 389
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/src/schema.ts",
+          "physical_lines": 646
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tools/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 3811,
+      "overlap_file": "rust/crates/core/tools/src/units/u022a/mod.rs",
+      "ownership_oracle_loc": 3811,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 478,
+        "markers": {
+          "expect_calls": 11,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Core tool registry, schema projection, execution pipeline, guards, approval integration, and batch scheduler.  Ported from `packages/core/tools/src/{contracts,error-codes,events,executor,json-schema,pipeline,batch,presentation,schema,index}.ts`.",
+        "physical_lines": 577,
+        "public_symbols": [
+          "UNKNOWN_TOOL",
+          "INVALID_ARGUMENTS",
+          "TOOL_DENIED",
+          "TOOL_CANCELLED",
+          "ABORTED_BEFORE_DISPATCH",
+          "TOOL_EXECUTION_FAILED",
+          "TOOL_ACTIVATION_FAILED",
+          "TOOL_BLOCKED_POST_EXECUTE",
+          "TOOL_NOT_STARTED",
+          "TOOL_OUTCOME_UNKNOWN",
+          "ToolExecutionMode",
+          "ToolSchema",
+          "PreToolDecision",
+          "PostToolDecision",
+          "ApprovalOutcome",
+          "ToolFailure",
+          "ToolExecutionOutcome",
+          "ok",
+          "err",
+          "aborted_before_dispatch",
+          "ToolCallRequest",
+          "ToolHandler",
+          "ToolGuard",
+          "ApprovalFacade",
+          "PreExecuteHook",
+          "PostExecuteHook",
+          "ResolvedToolSet",
+          "schemas",
+          "known_names",
+          "get",
+          "ToolRegistry",
+          "new",
+          "register",
+          "unregister",
+          "add_guard",
+          "add_pre_hook",
+          "add_post_hook",
+          "set_approval",
+          "resolve",
+          "execute_one",
+          "execute_batch",
+          "ToolBatchResult"
+        ],
+        "test_tail_lines": 99
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/tools",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/tools/src/units/u022a",
+      "unit_id": "u022a"
+    },
+    {
+      "crate": "dsh-core-session",
+      "implementation_size_ratio_heuristic": 0.1725,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/session/src/fork-error.ts",
+          "physical_lines": 22
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/fork.ts",
+          "physical_lines": 30
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/index.ts",
+          "physical_lines": 1221
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/known-event-types.ts",
+          "physical_lines": 93
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/preparation.ts",
+          "physical_lines": 49
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/repair.ts",
+          "physical_lines": 211
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/request-header.ts",
+          "physical_lines": 69
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/seq-ranges.ts",
+          "physical_lines": 73
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/surface.ts",
+          "physical_lines": 777
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/tool-history.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/types.ts",
+          "physical_lines": 581
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/src/validation.ts",
+          "physical_lines": 570
+        },
+        {
+          "exists": true,
+          "file": "packages/core/session/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 3786,
+      "overlap_file": "rust/crates/core/session/src/units/u023a/mod.rs",
+      "ownership_oracle_loc": 3786,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 653,
+        "markers": {
+          "expect_calls": 16,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 7
+        },
+        "module_doc_excerpt": "Full Session log runtime: append-only validation, surface derivation, fork seed construction, failed-step/open-turn repair, and tool history.  Ported from `packages/core/session/src/{index,surface,validation,repair,fork,request-header,tool-history,preparation}.ts`.",
+        "physical_lines": 753,
+        "public_symbols": [
+          "SessionRuntimeError",
+          "SessionEventInput",
+          "validate_request_header_data",
+          "validate_tool_result_data",
+          "validate_lossless_json",
+          "derive_messages",
+          "ToolHistory",
+          "from_events",
+          "unanswered_calls",
+          "build_open_turn_repair_events",
+          "build_fork_seed",
+          "LiveSession",
+          "new",
+          "id",
+          "header",
+          "len",
+          "is_empty",
+          "events",
+          "inherited_event_count",
+          "observe",
+          "unobserve",
+          "append_many",
+          "append",
+          "derive_messages",
+          "fork",
+          "SessionStore",
+          "new",
+          "register",
+          "get",
+          "remove",
+          "list_ids",
+          "fork",
+          "distinct_event_types"
+        ],
+        "test_tail_lines": 100
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/session",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/session/src/units/u023a",
+      "unit_id": "u023a"
+    },
+    {
+      "crate": "dsh-core-agent-loop",
+      "implementation_size_ratio_heuristic": 0.122,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/agent.ts",
+          "physical_lines": 735
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/assistant-stream.ts",
+          "physical_lines": 141
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/constants.ts",
+          "physical_lines": 6
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/inbox.ts",
+          "physical_lines": 232
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/index.ts",
+          "physical_lines": 844
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/src/runtime-context.ts",
+          "physical_lines": 93
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent-loop/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 2066,
+      "overlap_file": "rust/crates/core/agent-loop/src/units/u029a/mod.rs",
+      "ownership_oracle_loc": 2066,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 252,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 4
+        },
+        "module_doc_excerpt": "Agent loop inbox semantics, runtime-context reminders, and live assistant-stream lifecycle.  Ported from `packages/core/agent-loop/src/{inbox,runtime-context,assistant-stream,constants}.ts` and integrated alongside the turn/step driver in `crate::{AgentLoop, contracts}`.",
+        "physical_lines": 327,
+        "public_symbols": [
+          "DEFAULT_MAX_PARALLEL_TOOL_CALLS",
+          "InboxMessage",
+          "InboxLane",
+          "InboxSpliceEvent",
+          "AgentInbox",
+          "new",
+          "next_turn",
+          "next_step",
+          "is_empty",
+          "insert",
+          "claim_turn_boundary",
+          "claim_next_step",
+          "clear",
+          "escape_system_reminder_text",
+          "render_runtime_context_reminder",
+          "AssistantStreamOutcome",
+          "AssistantStreamTracker",
+          "start_attempt",
+          "next_chunk_index",
+          "end_attempt"
+        ],
+        "test_tail_lines": 75
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/agent-loop",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/agent-loop/src/units/u029a",
+      "unit_id": "u029a"
+    },
+    {
+      "crate": "dsh-core-agent",
+      "implementation_size_ratio_heuristic": 0.1745,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/archive-admission.ts",
+          "physical_lines": 38
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/consumed-work.ts",
+          "physical_lines": 109
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/dispatch.ts",
+          "physical_lines": 176
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/index.ts",
+          "physical_lines": 690
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/model-selection.ts",
+          "physical_lines": 175
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/projection.ts",
+          "physical_lines": 59
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/runtime-types.ts",
+          "physical_lines": 432
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/src/types.ts",
+          "physical_lines": 123
+        },
+        {
+          "exists": true,
+          "file": "packages/core/agent/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 1817,
+      "overlap_file": "rust/crates/core/agent/src/units/u031b/mod.rs",
+      "ownership_oracle_loc": 1817,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 317,
+        "markers": {
+          "expect_calls": 8,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 7
+        },
+        "module_doc_excerpt": "Agent registry, handles, model-selection projection, turn-boundary projection, archive admission, and consumed-work tracking.  Ported from `packages/core/agent/src/{index,types,runtime-types,model-selection,projection,dispatch,archive-admission,consumed-work}.ts`.",
+        "physical_lines": 379,
+        "public_symbols": [
+          "AgentRuntimeStatus",
+          "SessionStartSource",
+          "SendTarget",
+          "SendPreset",
+          "FOLLOWUP",
+          "STEER",
+          "INJECT",
+          "AgentOptions",
+          "validate",
+          "ModelSelection",
+          "ModelSelectionProjectionState",
+          "apply",
+          "current",
+          "TurnBoundaryProjection",
+          "from_events",
+          "apply",
+          "RegisteredAgent",
+          "AgentRegistry",
+          "new",
+          "register",
+          "get",
+          "set_status",
+          "try_begin_maintenance",
+          "end_maintenance",
+          "can_archive",
+          "dispose",
+          "list"
+        ],
+        "test_tail_lines": 62
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/agent",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/agent/src/units/u031b",
+      "unit_id": "u031b"
+    },
+    {
+      "crate": "dsh-core-system-prompt",
+      "implementation_size_ratio_heuristic": 0.3793,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/system-prompt/src/admission.ts",
+          "physical_lines": 194
+        },
+        {
+          "exists": true,
+          "file": "packages/core/system-prompt/src/index.ts",
+          "physical_lines": 864
+        },
+        {
+          "exists": true,
+          "file": "packages/core/system-prompt/src/projection.ts",
+          "physical_lines": 73
+        }
+      ],
+      "oracle_physical_lines": 1131,
+      "overlap_file": "rust/crates/core/system-prompt/src/units/u042a/mod.rs",
+      "ownership_oracle_loc": 1131,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 429,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 2,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 3
+        },
+        "module_doc_excerpt": "System prompt registry, variable interpolation, section admission, and projection.  Ported from `packages/core/system-prompt/src/{index,admission,projection}.ts`.",
+        "physical_lines": 480,
+        "public_symbols": [
+          "SECTION_ADMISSIONS_PROJECTION_KEY",
+          "SECTION_ADMISSIONS_STATE_VERSION",
+          "SystemPromptError",
+          "CommittedSection",
+          "SectionAdmissions",
+          "SystemPromptSectionState",
+          "SystemMessageDraft",
+          "RenderedSection",
+          "name",
+          "order",
+          "is_complete",
+          "SystemAdmission",
+          "assert_distinct_sections",
+          "interpolate_variables",
+          "sort_sections",
+          "assemble_system_admission",
+          "fold_section_admissions"
+        ],
+        "test_tail_lines": 51
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/system-prompt",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/system-prompt/src/units/u042a",
+      "unit_id": "u042a"
+    },
+    {
+      "crate": "dsh-core-tool-executor-ptc",
+      "implementation_size_ratio_heuristic": 0.1334,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/client.ts",
+          "physical_lines": 2
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/config.ts",
+          "physical_lines": 16
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/errors.ts",
+          "physical_lines": 60
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/index.ts",
+          "physical_lines": 107
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/program-images.ts",
+          "physical_lines": 52
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/ptc-calls.ts",
+          "physical_lines": 116
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/ptc.ts",
+          "physical_lines": 796
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/run-code.ts",
+          "physical_lines": 49
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/runtime-types.ts",
+          "physical_lines": 48
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/ts-types.ts",
+          "physical_lines": 335
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/src/types.ts",
+          "physical_lines": 70
+        },
+        {
+          "exists": true,
+          "file": "packages/core/tool-executor-ptc/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 1664,
+      "overlap_file": "rust/crates/core/tool-executor-ptc/src/units/u035b/mod.rs",
+      "ownership_oracle_loc": 1664,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 222,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 4
+        },
+        "module_doc_excerpt": "Programmatic Tool Calling (PTC) executor (`run_code` transport, SDK d.ts generation, subcall id allocation, and `tool/ptc-dispatch` event records).  Ported from `packages/core/tool-executor-ptc/src/{index,config,errors,ptc,ptc-calls,run-code,ts-types,program-images,types}.ts`.",
+        "physical_lines": 281,
+        "public_symbols": [
+          "RUN_CODE_TOOL_NAME",
+          "UNKNOWN_TOOL_CODE",
+          "PtcExecutorConfig",
+          "PtcDispatchEvent",
+          "PtcToolDescriptor",
+          "PtcSubcallAllocator",
+          "new",
+          "next_id",
+          "run_code_tool_schema",
+          "generate_tool_sdk_dts",
+          "PtcRuntimeFacade",
+          "PtcToolExecutor",
+          "new",
+          "describe",
+          "execute_call"
+        ],
+        "test_tail_lines": 59
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/core/tool-executor-ptc",
+      "support_branch": "devin/vm2-core-agent-loop",
+      "support_head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "target_scope": "rust/crates/core/tool-executor-ptc/src/units/u035b",
+      "unit_id": "u035b"
+    },
+    {
+      "crate": "dsh-subagent-subagent",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/activation.ts",
+          "physical_lines": 189
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/archive-admission.ts",
+          "physical_lines": 84
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/assistant-output.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/catalog.ts",
+          "physical_lines": 194
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/child-agent.ts",
+          "physical_lines": 285
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/client.ts",
+          "physical_lines": 8
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/continuation-messages.ts",
+          "physical_lines": 176
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/control-types.ts",
+          "physical_lines": 127
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/control.ts",
+          "physical_lines": 103
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/depth.ts",
+          "physical_lines": 52
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/descriptor.ts",
+          "physical_lines": 269
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/error.ts",
+          "physical_lines": 99
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/index.ts",
+          "physical_lines": 620
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/lifecycle.ts",
+          "physical_lines": 116
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/list-children.ts",
+          "physical_lines": 168
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/manager.ts",
+          "physical_lines": 1385
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/names.ts",
+          "physical_lines": 113
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/out-of-process.ts",
+          "physical_lines": 219
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/projection-types.ts",
+          "physical_lines": 109
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/projection.ts",
+          "physical_lines": 184
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/structured.ts",
+          "physical_lines": 158
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent/src/types.ts",
+          "physical_lines": 373
+        }
+      ],
+      "oracle_physical_lines": 5106,
+      "overlap_file": null,
+      "ownership_oracle_loc": 5106,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent",
+      "support_branch": "devin/vm2-core-orchestration",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "target_scope": "rust/crates/subagent/subagent/src/units/u021a",
+      "unit_id": "u021a"
+    },
+    {
+      "crate": "dsh-schedule-schedule",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/client.ts",
+          "physical_lines": 2
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/delivery-history.ts",
+          "physical_lines": 65
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/domain.ts",
+          "physical_lines": 1320
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/index.ts",
+          "physical_lines": 804
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/runtime.ts",
+          "physical_lines": 504
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/storage.ts",
+          "physical_lines": 138
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/types.ts",
+          "physical_lines": 636
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/src/update.ts",
+          "physical_lines": 100
+        },
+        {
+          "exists": true,
+          "file": "packages/schedule/schedule/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 3584,
+      "overlap_file": null,
+      "ownership_oracle_loc": 3584,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/schedule/schedule",
+      "support_branch": "devin/vm2-core-orchestration",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "target_scope": "rust/crates/schedule/schedule/src/units/u024a",
+      "unit_id": "u024a"
+    },
+    {
+      "crate": "dsh-session-query-session-query",
+      "implementation_size_ratio_heuristic": 0.0324,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/cold-read.ts",
+          "physical_lines": 61
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/config.ts",
+          "physical_lines": 57
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/corpus.ts",
+          "physical_lines": 323
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/cursor.ts",
+          "physical_lines": 15
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/documents.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/extraction.ts",
+          "physical_lines": 87
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/filters.ts",
+          "physical_lines": 243
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/index.ts",
+          "physical_lines": 427
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/list-metadata.ts",
+          "physical_lines": 35
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/observation.ts",
+          "physical_lines": 378
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/sources.ts",
+          "physical_lines": 25
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/tracing.ts",
+          "physical_lines": 254
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query/src/types.ts",
+          "physical_lines": 305
+        }
+      ],
+      "oracle_physical_lines": 2285,
+      "overlap_file": "rust/crates/session-query/session-query/src/units/u026b/mod.rs",
+      "ownership_oracle_loc": 2285,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 74,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Session query service: filtering, sorting, pagination, and full-text search over sessions.  Ported from `packages/session-query/session-query/src/index.ts`.",
+        "physical_lines": 115,
+        "public_symbols": [
+          "SessionIndexRow",
+          "SessionQueryFilter",
+          "query_sessions"
+        ],
+        "test_tail_lines": 41
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session-query/session-query",
+      "support_branch": "devin/vm2-core-orchestration",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "target_scope": "rust/crates/session-query/session-query/src/units/u026b",
+      "unit_id": "u026b"
+    },
+    {
+      "crate": "dsh-session-query-session-log-export",
+      "implementation_size_ratio_heuristic": 0.0371,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/archive.ts",
+          "physical_lines": 706
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/CopyToast.tsx",
+          "physical_lines": 40
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/Dialog.tsx",
+          "physical_lines": 55
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/controller.ts",
+          "physical_lines": 139
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/copy-controller.ts",
+          "physical_lines": 201
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/index.ts",
+          "physical_lines": 105
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/client/locales.ts",
+          "physical_lines": 149
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/index.ts",
+          "physical_lines": 234
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/markdown.ts",
+          "physical_lines": 367
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/src/routes.ts",
+          "physical_lines": 17
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-log-export/tsdown.config.ts",
+          "physical_lines": 7
+        }
+      ],
+      "oracle_physical_lines": 2020,
+      "overlap_file": "rust/crates/session-query/session-log-export/src/units/u030b/mod.rs",
+      "ownership_oracle_loc": 2020,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 75,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Session log export to Markdown, JSON, and JSONL formats.  Ported from `packages/session-query/session-log-export/src/index.ts`.",
+        "physical_lines": 95,
+        "public_symbols": [
+          "ExportFormat",
+          "ExportableEvent",
+          "export_session_log"
+        ],
+        "test_tail_lines": 20
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session-query/session-log-export",
+      "support_branch": "devin/vm2-core-orchestration",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "target_scope": "rust/crates/session-query/session-log-export/src/units/u030b",
+      "unit_id": "u030b"
+    },
+    {
+      "crate": "dsh-compaction-compaction-basic",
+      "implementation_size_ratio_heuristic": 0.0351,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/answered-route.ts",
+          "physical_lines": 27
+        },
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/config.ts",
+          "physical_lines": 362
+        },
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/index.ts",
+          "physical_lines": 494
+        },
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/region.ts",
+          "physical_lines": 606
+        },
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/summarizer.ts",
+          "physical_lines": 219
+        },
+        {
+          "exists": true,
+          "file": "packages/compaction/compaction-basic/src/types.ts",
+          "physical_lines": 86
+        }
+      ],
+      "oracle_physical_lines": 1794,
+      "overlap_file": "rust/crates/compaction/compaction-basic/src/units/u032a/mod.rs",
+      "ownership_oracle_loc": 1794,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 63,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 1
+        },
+        "module_doc_excerpt": "Basic compaction strategy: token estimation, tail preservation, summary assembly, and durable `surfaceOp: { op: \"replace\" }` event construction.  Ported from `packages/compaction/compaction-basic/src/index.ts`.",
+        "physical_lines": 80,
+        "public_symbols": [
+          "BasicCompactionConfig",
+          "estimate_message_tokens",
+          "estimate_total_tokens",
+          "split_for_compaction",
+          "build_compaction_replace_payload"
+        ],
+        "test_tail_lines": 17
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/compaction/compaction-basic",
+      "support_branch": "devin/vm2-core-orchestration",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "target_scope": "rust/crates/compaction/compaction-basic/src/units/u032a",
+      "unit_id": "u032a"
+    },
+    {
+      "crate": "dsh-context-agent-instructions",
+      "implementation_size_ratio_heuristic": 0.0274,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/config.ts",
+          "physical_lines": 140
+        },
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/digest.ts",
+          "physical_lines": 28
+        },
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/files.ts",
+          "physical_lines": 602
+        },
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/index.ts",
+          "physical_lines": 375
+        },
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/render.ts",
+          "physical_lines": 513
+        },
+        {
+          "exists": true,
+          "file": "packages/context/agent-instructions/src/state.ts",
+          "physical_lines": 456
+        }
+      ],
+      "oracle_physical_lines": 2114,
+      "overlap_file": "rust/crates/context/agent-instructions/src/units/u028b/mod.rs",
+      "ownership_oracle_loc": 2114,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 58,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 3
+        },
+        "module_doc_excerpt": "Agent instruction discovery (`AGENTS.md`, `CLAUDE.md`) from workspace root down to cwd.  Ported from `packages/context/agent-instructions/src/index.ts`.",
+        "physical_lines": 81,
+        "public_symbols": [
+          "DEFAULT_INSTRUCTION_FILENAMES",
+          "DiscoveredInstructionFile",
+          "discover_agent_instructions"
+        ],
+        "test_tail_lines": 23
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/agent-instructions",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/agent-instructions/src/units/u028b",
+      "unit_id": "u028b"
+    },
+    {
+      "crate": "dsh-context-file-reference-local",
+      "implementation_size_ratio_heuristic": 0.1126,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/file-reference-local/src/index.ts",
+          "physical_lines": 137
+        },
+        {
+          "exists": true,
+          "file": "packages/context/file-reference-local/src/search.ts",
+          "physical_lines": 387
+        }
+      ],
+      "oracle_physical_lines": 524,
+      "overlap_file": "rust/crates/context/file-reference-local/src/units/u030a/mod.rs",
+      "ownership_oracle_loc": 524,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 59,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 3
+        },
+        "module_doc_excerpt": "Local filesystem `@file` resolver: resolves relative paths against workspace root, enforces containment, slices optional 1-based line ranges, and bounds bytes.  Ported from `packages/context/file-reference-local/src/index.ts`.",
+        "physical_lines": 78,
+        "public_symbols": [
+          "ResolvedLocalFile",
+          "resolve_local_file_reference"
+        ],
+        "test_tail_lines": 19
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/file-reference-local",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/file-reference-local/src/units/u030a",
+      "unit_id": "u030a"
+    },
+    {
+      "crate": "dsh-context-file-reference",
+      "implementation_size_ratio_heuristic": 0.4732,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/file-reference/src/grammar.ts",
+          "physical_lines": 45
+        },
+        {
+          "exists": true,
+          "file": "packages/context/file-reference/src/index.ts",
+          "physical_lines": 44
+        },
+        {
+          "exists": true,
+          "file": "packages/context/file-reference/src/types.ts",
+          "physical_lines": 23
+        }
+      ],
+      "oracle_physical_lines": 112,
+      "overlap_file": "rust/crates/context/file-reference/src/units/u039a/mod.rs",
+      "ownership_oracle_loc": 112,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 53,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "`@file` reference parser (`@path/to/file`, `@path/to/file:10-25`).  Ported from `packages/context/file-reference/src/index.ts`.",
+        "physical_lines": 67,
+        "public_symbols": [
+          "FileReference",
+          "parse_file_references"
+        ],
+        "test_tail_lines": 14
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/file-reference",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/file-reference/src/units/u039a",
+      "unit_id": "u039a"
+    },
+    {
+      "crate": "dsh-context-harness-dev-context",
+      "implementation_size_ratio_heuristic": 0.1734,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/harness-dev-context/src/index.ts",
+          "physical_lines": 173
+        }
+      ],
+      "oracle_physical_lines": 173,
+      "overlap_file": "rust/crates/context/harness-dev-context/src/units/u033a/mod.rs",
+      "ownership_oracle_loc": 173,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 30,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Harness developer context: captures workspace git/build environment metadata for prompts.  Ported from `packages/context/harness-dev-context/src/index.ts`.",
+        "physical_lines": 47,
+        "public_symbols": [
+          "HarnessDevContext",
+          "render_harness_dev_context"
+        ],
+        "test_tail_lines": 17
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/harness-dev-context",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/harness-dev-context/src/units/u033a",
+      "unit_id": "u033a"
+    },
+    {
+      "crate": "dsh-context-session-reference",
+      "implementation_size_ratio_heuristic": 0.0326,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/config.ts",
+          "physical_lines": 43
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/index.ts",
+          "physical_lines": 507
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/projection.ts",
+          "physical_lines": 178
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/serialization.ts",
+          "physical_lines": 12
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/spill.ts",
+          "physical_lines": 81
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/types.ts",
+          "physical_lines": 88
+        },
+        {
+          "exists": true,
+          "file": "packages/context/session-reference/src/uri.ts",
+          "physical_lines": 103
+        }
+      ],
+      "oracle_physical_lines": 1012,
+      "overlap_file": "rust/crates/context/session-reference/src/units/u035a/mod.rs",
+      "ownership_oracle_loc": 1012,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 33,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Session reference parser (`@session:<id>`) and context snippet formatter.  Ported from `packages/context/session-reference/src/index.ts`.",
+        "physical_lines": 45,
+        "public_symbols": [
+          "SessionReference",
+          "parse_session_references",
+          "format_session_reference_context"
+        ],
+        "test_tail_lines": 12
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/session-reference",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/session-reference/src/units/u035a",
+      "unit_id": "u035a"
+    },
+    {
+      "crate": "dsh-context-time-context",
+      "implementation_size_ratio_heuristic": 0.0332,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/time-context/src/index.ts",
+          "physical_lines": 244
+        },
+        {
+          "exists": true,
+          "file": "packages/context/time-context/src/request-zone.ts",
+          "physical_lines": 95
+        },
+        {
+          "exists": true,
+          "file": "packages/context/time-context/src/timestamp.ts",
+          "physical_lines": 37
+        },
+        {
+          "exists": true,
+          "file": "packages/context/time-context/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 391,
+      "overlap_file": "rust/crates/context/time-context/src/units/u031a/mod.rs",
+      "ownership_oracle_loc": 391,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 13,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Time context provider: deterministic UTC/local timestamp formatting for dynamic context.  Ported from `packages/context/time-context/src/index.ts`.",
+        "physical_lines": 25,
+        "public_symbols": [
+          "format_time_context_ms"
+        ],
+        "test_tail_lines": 12
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/time-context",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/time-context/src/units/u031a",
+      "unit_id": "u031a"
+    },
+    {
+      "crate": "dsh-context-tmux-context",
+      "implementation_size_ratio_heuristic": 0.1397,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/context/tmux-context/src/index.ts",
+          "physical_lines": 272
+        }
+      ],
+      "oracle_physical_lines": 272,
+      "overlap_file": "rust/crates/context/tmux-context/src/units/u024a/mod.rs",
+      "ownership_oracle_loc": 272,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 38,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 1
+        },
+        "module_doc_excerpt": "Tmux environment detection and context rendering.  Ported from `packages/context/tmux-context/src/index.ts`.",
+        "physical_lines": 50,
+        "public_symbols": [
+          "TmuxContext",
+          "parse_tmux_env",
+          "render_tmux_context"
+        ],
+        "test_tail_lines": 12
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/context/tmux-context",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/context/tmux-context/src/units/u024a",
+      "unit_id": "u024a"
+    },
+    {
+      "crate": "dsh-deliverables-workspace-changes",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/capture.ts",
+          "physical_lines": 84
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/compare.ts",
+          "physical_lines": 66
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/git.ts",
+          "physical_lines": 279
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/index.ts",
+          "physical_lines": 192
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/numstat.ts",
+          "physical_lines": 52
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/paths.ts",
+          "physical_lines": 109
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/recorder.ts",
+          "physical_lines": 423
+        },
+        {
+          "exists": true,
+          "file": "packages/deliverables/workspace-changes/src/types.ts",
+          "physical_lines": 115
+        }
+      ],
+      "oracle_physical_lines": 1320,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1320,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/deliverables/workspace-changes",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/deliverables/workspace-changes/src/units/u040a",
+      "unit_id": "u040a"
+    },
+    {
+      "crate": "dsh-document-office-kit",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/errors.ts",
+          "physical_lines": 19
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/identity.ts",
+          "physical_lines": 31
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/index.ts",
+          "physical_lines": 484
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/locate.ts",
+          "physical_lines": 93
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/output.ts",
+          "physical_lines": 69
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/outputs.ts",
+          "physical_lines": 218
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/queue.ts",
+          "physical_lines": 317
+        },
+        {
+          "exists": true,
+          "file": "packages/document/office-kit/src/types.ts",
+          "physical_lines": 168
+        }
+      ],
+      "oracle_physical_lines": 1399,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1399,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/document/office-kit",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/document/office-kit/src/units/u037a",
+      "unit_id": "u037a"
+    },
+    {
+      "crate": "dsh-goal-command-goal",
+      "implementation_size_ratio_heuristic": 0.145,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/goal/command-goal/src/index.ts",
+          "physical_lines": 200
+        }
+      ],
+      "oracle_physical_lines": 200,
+      "overlap_file": "rust/crates/goal/command-goal/src/units/u035b/mod.rs",
+      "ownership_oracle_loc": 200,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 29,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "`/goal` command parser (`set`, `status`, `cancel`).  Ported from `packages/goal/command-goal/src/index.ts`.",
+        "physical_lines": 48,
+        "public_symbols": [
+          "GoalCommand",
+          "parse_goal_command"
+        ],
+        "test_tail_lines": 19
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/goal/command-goal",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/goal/command-goal/src/units/u035b",
+      "unit_id": "u035b"
+    },
+    {
+      "crate": "dsh-goal-goal-round-driver",
+      "implementation_size_ratio_heuristic": 0.0971,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/goal/goal-round-driver/src/index.ts",
+          "physical_lines": 484
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal-round-driver/src/prompt.ts",
+          "physical_lines": 26
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal-round-driver/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 525,
+      "overlap_file": "rust/crates/goal/goal-round-driver/src/units/u029b/mod.rs",
+      "ownership_oracle_loc": 525,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 51,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Bounded multi-round goal driver: evaluates whether another autonomous follow-up round should be scheduled for an active goal.  Ported from `packages/goal/goal-round-driver/src/index.ts`.",
+        "physical_lines": 79,
+        "public_symbols": [
+          "GoalRoundPolicy",
+          "NextRoundDecision",
+          "decide_next_goal_round"
+        ],
+        "test_tail_lines": 28
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/goal/goal-round-driver",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/goal/goal-round-driver/src/units/u029b",
+      "unit_id": "u029b"
+    },
+    {
+      "crate": "dsh-goal-goal",
+      "implementation_size_ratio_heuristic": 0.0634,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/client.ts",
+          "physical_lines": 10
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/domain.ts",
+          "physical_lines": 117
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/fold.ts",
+          "physical_lines": 351
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/index.ts",
+          "physical_lines": 653
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/runtime.ts",
+          "physical_lines": 29
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/src/types.ts",
+          "physical_lines": 149
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/goal/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 1324,
+      "overlap_file": "rust/crates/goal/goal/src/units/u039b/mod.rs",
+      "ownership_oracle_loc": 1324,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 84,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 1
+        },
+        "module_doc_excerpt": "Session goal model and durable event projection (`goal/set`, `goal/progress`, `goal/end`).  Ported from `packages/goal/goal/src/index.ts`.",
+        "physical_lines": 103,
+        "public_symbols": [
+          "GoalStatus",
+          "GoalState",
+          "SessionGoalProjection",
+          "apply_event"
+        ],
+        "test_tail_lines": 19
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/goal/goal",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/goal/goal/src/units/u039b",
+      "unit_id": "u039b"
+    },
+    {
+      "crate": "dsh-goal-tool-goal",
+      "implementation_size_ratio_heuristic": 0.0663,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/goal/tool-goal/src/authority.ts",
+          "physical_lines": 117
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/tool-goal/src/index.ts",
+          "physical_lines": 325
+        },
+        {
+          "exists": true,
+          "file": "packages/goal/tool-goal/src/wrapup.ts",
+          "physical_lines": 41
+        }
+      ],
+      "oracle_physical_lines": 483,
+      "overlap_file": "rust/crates/goal/tool-goal/src/units/u037b/mod.rs",
+      "ownership_oracle_loc": 483,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 32,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "`goal` tool contract: progress reporting, completion, and failure signaling.  Ported from `packages/goal/tool-goal/src/index.ts`.",
+        "physical_lines": 52,
+        "public_symbols": [
+          "TOOL_GOAL_NAME",
+          "GoalToolAction",
+          "validate_goal_tool_action"
+        ],
+        "test_tail_lines": 20
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/goal/tool-goal",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/goal/tool-goal/src/units/u037b",
+      "unit_id": "u037b"
+    },
+    {
+      "crate": "dsh-jobs-jobs-local",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs-local/src/events.ts",
+          "physical_lines": 102
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs-local/src/index.ts",
+          "physical_lines": 734
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs-local/src/pump.ts",
+          "physical_lines": 106
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs-local/src/ring.ts",
+          "physical_lines": 113
+        }
+      ],
+      "oracle_physical_lines": 1055,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1055,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/jobs/jobs-local",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/jobs/jobs-local/src/units/u039c",
+      "unit_id": "u039c"
+    },
+    {
+      "crate": "dsh-jobs-jobs",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/archive-admission.ts",
+          "physical_lines": 48
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/brand.ts",
+          "physical_lines": 18
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/error.ts",
+          "physical_lines": 41
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/index.ts",
+          "physical_lines": 199
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/types.ts",
+          "physical_lines": 315
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/jobs/src/view.ts",
+          "physical_lines": 101
+        }
+      ],
+      "oracle_physical_lines": 722,
+      "overlap_file": null,
+      "ownership_oracle_loc": 722,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/jobs/jobs",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/jobs/jobs/src/units/u042b",
+      "unit_id": "u042b"
+    },
+    {
+      "crate": "dsh-jobs-tool-jobs",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/jobs/tool-jobs/src/index.ts",
+          "physical_lines": 615
+        },
+        {
+          "exists": true,
+          "file": "packages/jobs/tool-jobs/src/render.ts",
+          "physical_lines": 84
+        }
+      ],
+      "oracle_physical_lines": 699,
+      "overlap_file": null,
+      "ownership_oracle_loc": 699,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/jobs/tool-jobs",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/jobs/tool-jobs/src/units/u037b",
+      "unit_id": "u037b"
+    },
+    {
+      "crate": "dsh-session-session-projection-cache",
+      "implementation_size_ratio_heuristic": 0.1174,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-projection-cache/src/index.ts",
+          "physical_lines": 472
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-projection-cache/src/spec.ts",
+          "physical_lines": 107
+        }
+      ],
+      "oracle_physical_lines": 579,
+      "overlap_file": "rust/crates/session/session-projection-cache/src/units/u031c/mod.rs",
+      "ownership_oracle_loc": 579,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 68,
+        "markers": {
+          "expect_calls": 3,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Persistent projection cache (`version: 7`, keyed by `(session_id, projection_id)`), with strict version + seq invalidation.  Ported from `packages/session/session-projection-cache/src/index.ts`.",
+        "physical_lines": 91,
+        "public_symbols": [
+          "PROJECTION_CACHE_DOMAIN_NAME",
+          "PROJECTION_CACHE_DOMAIN_VERSION",
+          "CachedProjectionRecord",
+          "SessionProjectionCache",
+          "new",
+          "get",
+          "put",
+          "invalidate_session"
+        ],
+        "test_tail_lines": 23
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-projection-cache",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/session/session-projection-cache/src/units/u031c",
+      "unit_id": "u031c"
+    },
+    {
+      "crate": "dsh-session-session-projection",
+      "implementation_size_ratio_heuristic": 0.0912,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-projection/src/index.ts",
+          "physical_lines": 958
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-projection/src/types.ts",
+          "physical_lines": 73
+        }
+      ],
+      "oracle_physical_lines": 1031,
+      "overlap_file": "rust/crates/session/session-projection/src/units/u038a/mod.rs",
+      "ownership_oracle_loc": 1031,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 94,
+        "markers": {
+          "expect_calls": 3,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Incremental session projection framework (`SessionProjection`, `ProjectionRegistry`, cursor-tracked folding).  Ported from `packages/session/session-projection/src/index.ts`.",
+        "physical_lines": 147,
+        "public_symbols": [
+          "ProjectionEvent",
+          "SessionProjection",
+          "ProjectionCursor",
+          "advance_projection",
+          "ProjectionRegistry",
+          "new",
+          "register",
+          "get",
+          "ids"
+        ],
+        "test_tail_lines": 53
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-projection",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/session/session-projection/src/units/u038a",
+      "unit_id": "u038a"
+    },
+    {
+      "crate": "dsh-session-session-title-first-prompt-llm",
+      "implementation_size_ratio_heuristic": 0.2651,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-title-first-prompt-llm/src/index.ts",
+          "physical_lines": 166
+        }
+      ],
+      "oracle_physical_lines": 166,
+      "overlap_file": "rust/crates/session/session-title-first-prompt-llm/src/units/u025c/mod.rs",
+      "ownership_oracle_loc": 166,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 44,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "First-prompt LLM title generation trigger policy and prompt builder.  Ported from `packages/session/session-title-first-prompt-llm/src/index.ts`.",
+        "physical_lines": 65,
+        "public_symbols": [
+          "FirstPromptTitleConfig",
+          "should_generate_first_prompt_title",
+          "build_first_prompt_title_request"
+        ],
+        "test_tail_lines": 21
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-title-first-prompt-llm",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/session/session-title-first-prompt-llm/src/units/u025c",
+      "unit_id": "u025c"
+    },
+    {
+      "crate": "dsh-session-session-title-llm",
+      "implementation_size_ratio_heuristic": 0.0893,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-title-llm/src/index.ts",
+          "physical_lines": 291
+        }
+      ],
+      "oracle_physical_lines": 291,
+      "overlap_file": "rust/crates/session/session-title-llm/src/units/u027c/mod.rs",
+      "ownership_oracle_loc": 291,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 26,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "LLM-backed session title synthesis facade and output sanitizer.  Ported from `packages/session/session-title-llm/src/index.ts`.",
+        "physical_lines": 39,
+        "public_symbols": [
+          "TitleLlmFacade",
+          "sanitize_generated_title"
+        ],
+        "test_tail_lines": 13
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-title-llm",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/session/session-title-llm/src/units/u027c",
+      "unit_id": "u027c"
+    },
+    {
+      "crate": "dsh-session-session-title",
+      "implementation_size_ratio_heuristic": 0.0654,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-title/src/client.ts",
+          "physical_lines": 10
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-title/src/index.ts",
+          "physical_lines": 853
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-title/src/normalize.ts",
+          "physical_lines": 74
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-title/src/types.ts",
+          "physical_lines": 88
+        }
+      ],
+      "oracle_physical_lines": 1025,
+      "overlap_file": "rust/crates/session/session-title/src/units/u037c/mod.rs",
+      "ownership_oracle_loc": 1025,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 67,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Session title projection and fallback title derivation.  Ported from `packages/session/session-title/src/index.ts`.",
+        "physical_lines": 92,
+        "public_symbols": [
+          "SESSION_TITLE_EVENT",
+          "SessionTitleSource",
+          "SessionTitleState",
+          "derive_fallback_title",
+          "apply_event"
+        ],
+        "test_tail_lines": 25
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-title",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/session/session-title/src/units/u037c",
+      "unit_id": "u037c"
+    },
+    {
+      "crate": "dsh-skill-skill-filesystem",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/skill/skill-filesystem/src/index.ts",
+          "physical_lines": 1064
+        }
+      ],
+      "oracle_physical_lines": 1064,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1064,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/skill/skill-filesystem",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/skill/skill-filesystem/src/units/u040b",
+      "unit_id": "u040b"
+    },
+    {
+      "crate": "dsh-skill-skill-office",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/skill/skill-office/src/index.ts",
+          "physical_lines": 139
+        }
+      ],
+      "oracle_physical_lines": 139,
+      "overlap_file": null,
+      "ownership_oracle_loc": 139,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/skill/skill-office",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/skill/skill-office/src/units/u028c",
+      "unit_id": "u028c"
+    },
+    {
+      "crate": "dsh-skill-skill",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/skill/skill/src/error.ts",
+          "physical_lines": 31
+        },
+        {
+          "exists": true,
+          "file": "packages/skill/skill/src/index.ts",
+          "physical_lines": 871
+        }
+      ],
+      "oracle_physical_lines": 902,
+      "overlap_file": null,
+      "ownership_oracle_loc": 902,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/skill/skill",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/skill/skill/src/units/u031c",
+      "unit_id": "u031c"
+    },
+    {
+      "crate": "dsh-skill-tool-skill",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/skill/tool-skill/src/index.ts",
+          "physical_lines": 460
+        }
+      ],
+      "oracle_physical_lines": 460,
+      "overlap_file": null,
+      "ownership_oracle_loc": 460,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/skill/tool-skill",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/skill/tool-skill/src/units/u039c",
+      "unit_id": "u039c"
+    },
+    {
+      "crate": "dsh-skill-tool-workspace-dependencies",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/skill/tool-workspace-dependencies/src/error.ts",
+          "physical_lines": 33
+        },
+        {
+          "exists": true,
+          "file": "packages/skill/tool-workspace-dependencies/src/index.ts",
+          "physical_lines": 355
+        }
+      ],
+      "oracle_physical_lines": 388,
+      "overlap_file": null,
+      "ownership_oracle_loc": 388,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/skill/tool-workspace-dependencies",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/skill/tool-workspace-dependencies/src/units/u033c",
+      "unit_id": "u033c"
+    },
+    {
+      "crate": "dsh-team-agent-team",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/client.ts",
+          "physical_lines": 9
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/error.ts",
+          "physical_lines": 11
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/index.ts",
+          "physical_lines": 165
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/journal.ts",
+          "physical_lines": 76
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/projection.ts",
+          "physical_lines": 214
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/task-board.ts",
+          "physical_lines": 286
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/task-graph.ts",
+          "physical_lines": 69
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/task-view.ts",
+          "physical_lines": 59
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/types.ts",
+          "physical_lines": 192
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/src/validation.ts",
+          "physical_lines": 34
+        },
+        {
+          "exists": true,
+          "file": "packages/team/agent-team/tsdown.config.ts",
+          "physical_lines": 15
+        }
+      ],
+      "oracle_physical_lines": 1130,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1130,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/team/agent-team",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/team/agent-team/src/units/u041c",
+      "unit_id": "u041c"
+    },
+    {
+      "crate": "dsh-team-tool-agent-team",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/team/tool-agent-team/src/index.ts",
+          "physical_lines": 236
+        }
+      ],
+      "oracle_physical_lines": 236,
+      "overlap_file": null,
+      "ownership_oracle_loc": 236,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/team/tool-agent-team",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/team/tool-agent-team/src/units/u041c",
+      "unit_id": "u041c"
+    },
+    {
+      "crate": "dsh-workflow-tool-workflow",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/workflow/tool-workflow/src/index.ts",
+          "physical_lines": 493
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/tool-workflow/src/record.ts",
+          "physical_lines": 64
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/tool-workflow/src/types.ts",
+          "physical_lines": 64
+        }
+      ],
+      "oracle_physical_lines": 621,
+      "overlap_file": null,
+      "ownership_oracle_loc": 621,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/workflow/tool-workflow",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/workflow/tool-workflow/src/units/u035c",
+      "unit_id": "u035c"
+    },
+    {
+      "crate": "dsh-workflow-workflow-ptc",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/guest-source.ts",
+          "physical_lines": 4
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/guest-types.ts",
+          "physical_lines": 59
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/guest.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/host.ts",
+          "physical_lines": 338
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/index.ts",
+          "physical_lines": 195
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/meta.ts",
+          "physical_lines": 82
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/realm.ts",
+          "physical_lines": 147
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/runtime.ts",
+          "physical_lines": 365
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/src/types.ts",
+          "physical_lines": 90
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow-ptc/tsdown.config.ts",
+          "physical_lines": 12
+        }
+      ],
+      "oracle_physical_lines": 1367,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1367,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/workflow/workflow-ptc",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/workflow/workflow-ptc/src/units/u038c",
+      "unit_id": "u038c"
+    },
+    {
+      "crate": "dsh-workflow-workflow",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow/src/index.ts",
+          "physical_lines": 209
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow/src/runtime-types.ts",
+          "physical_lines": 49
+        },
+        {
+          "exists": true,
+          "file": "packages/workflow/workflow/src/types.ts",
+          "physical_lines": 139
+        }
+      ],
+      "oracle_physical_lines": 397,
+      "overlap_file": null,
+      "ownership_oracle_loc": 397,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/workflow/workflow",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/workflow/workflow/src/units/u036b",
+      "unit_id": "u036b"
+    },
+    {
+      "crate": "dsh-workspace-workspace",
+      "implementation_size_ratio_heuristic": 0.1919,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/workspace/workspace/src/entity.ts",
+          "physical_lines": 235
+        },
+        {
+          "exists": true,
+          "file": "packages/workspace/workspace/src/index.ts",
+          "physical_lines": 940
+        },
+        {
+          "exists": true,
+          "file": "packages/workspace/workspace/src/paths.ts",
+          "physical_lines": 57
+        },
+        {
+          "exists": true,
+          "file": "packages/workspace/workspace/src/spec.ts",
+          "physical_lines": 84
+        },
+        {
+          "exists": true,
+          "file": "packages/workspace/workspace/src/types.ts",
+          "physical_lines": 159
+        }
+      ],
+      "oracle_physical_lines": 1475,
+      "overlap_file": "rust/crates/workspace/workspace/src/units/u036b/mod.rs",
+      "ownership_oracle_loc": 1475,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 283,
+        "markers": {
+          "expect_calls": 11,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 4
+        },
+        "module_doc_excerpt": "Workspace domain (`version: 2`): workspace entities, realpath normalization, session membership, mutually exclusive pin/archive states preserving `session_ids` slot order, and `pending_mutation` crash-recovery state.  Ported from `packages/workspace/workspace/src/{service,store,types,index}.ts`.",
+        "physical_lines": 303,
+        "public_symbols": [
+          "WORKSPACE_DOMAIN_NAME",
+          "WORKSPACE_DOMAIN_VERSION",
+          "WorkspaceRecord",
+          "PendingWorkspaceMutation",
+          "PendingMutationOp",
+          "WorkspaceGlobalState",
+          "WorkspaceError",
+          "normalize_workspace_path",
+          "WorkspaceService",
+          "new",
+          "create_workspace",
+          "add_session",
+          "archive_session",
+          "unarchive_session",
+          "pin_session",
+          "unpin_session",
+          "recover_pending_mutation",
+          "get",
+          "global_state",
+          "archived_set",
+          "pinned_set"
+        ],
+        "test_tail_lines": 20
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/workspace/workspace",
+      "support_branch": "devin/support-core-context-workspace",
+      "support_head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "target_scope": "rust/crates/workspace/workspace/src/units/u036b",
+      "unit_id": "u036b"
+    },
+    {
+      "crate": "dsh-connector-cli-account",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/context.ts",
+          "physical_lines": 70
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/executor.ts",
+          "physical_lines": 248
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/index.ts",
+          "physical_lines": 110
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/runtime.ts",
+          "physical_lines": 229
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/text.ts",
+          "physical_lines": 18
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/cli-account/src/types.ts",
+          "physical_lines": 164
+        }
+      ],
+      "oracle_physical_lines": 839,
+      "overlap_file": null,
+      "ownership_oracle_loc": 839,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/cli-account",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/cli-account/src/units/u028a",
+      "unit_id": "u028a"
+    },
+    {
+      "crate": "dsh-connector-dingtalk",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/account.ts",
+          "physical_lines": 121
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/index.ts",
+          "physical_lines": 100
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/locales.ts",
+          "physical_lines": 319
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/presentation.ts",
+          "physical_lines": 130
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/release.ts",
+          "physical_lines": 319
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/dingtalk/src/types.ts",
+          "physical_lines": 29
+        }
+      ],
+      "oracle_physical_lines": 1018,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1018,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/dingtalk",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/dingtalk/src/units/u036a",
+      "unit_id": "u036a"
+    },
+    {
+      "crate": "dsh-connector-feishu",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/account.ts",
+          "physical_lines": 119
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/cli.ts",
+          "physical_lines": 48
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/index.ts",
+          "physical_lines": 62
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/locales.ts",
+          "physical_lines": 367
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/presentation.ts",
+          "physical_lines": 144
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/skills.ts",
+          "physical_lines": 51
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/feishu/src/types.ts",
+          "physical_lines": 25
+        }
+      ],
+      "oracle_physical_lines": 816,
+      "overlap_file": null,
+      "ownership_oracle_loc": 816,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/feishu",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/feishu/src/units/u026a",
+      "unit_id": "u026a"
+    },
+    {
+      "crate": "dsh-connector-linear",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/linear/src/index.ts",
+          "physical_lines": 67
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/linear/src/locales.ts",
+          "physical_lines": 167
+        }
+      ],
+      "oracle_physical_lines": 234,
+      "overlap_file": null,
+      "ownership_oracle_loc": 234,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/linear",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/linear/src/units/u038a",
+      "unit_id": "u038a"
+    },
+    {
+      "crate": "dsh-connector-notion",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/notion/src/index.ts",
+          "physical_lines": 65
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/notion/src/locales.ts",
+          "physical_lines": 167
+        }
+      ],
+      "oracle_physical_lines": 232,
+      "overlap_file": null,
+      "ownership_oracle_loc": 232,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/notion",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/notion/src/units/u037a",
+      "unit_id": "u037a"
+    },
+    {
+      "crate": "dsh-connector-tencent-docs",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-docs/src/index.ts",
+          "physical_lines": 68
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-docs/src/locales.ts",
+          "physical_lines": 167
+        }
+      ],
+      "oracle_physical_lines": 235,
+      "overlap_file": null,
+      "ownership_oracle_loc": 235,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/tencent-docs",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/tencent-docs/src/units/u039a",
+      "unit_id": "u039a"
+    },
+    {
+      "crate": "dsh-connector-tencent-meeting",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/account.ts",
+          "physical_lines": 88
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/directory.ts",
+          "physical_lines": 61
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/index.ts",
+          "physical_lines": 68
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/locales.ts",
+          "physical_lines": 287
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/presentation.ts",
+          "physical_lines": 122
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/skills.ts",
+          "physical_lines": 21
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/tencent-meeting/src/types.ts",
+          "physical_lines": 29
+        }
+      ],
+      "oracle_physical_lines": 676,
+      "overlap_file": null,
+      "ownership_oracle_loc": 676,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/tencent-meeting",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/tencent-meeting/src/units/u036a",
+      "unit_id": "u036a"
+    },
+    {
+      "crate": "dsh-connector-upstream-skills",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/upstream-skills/src/archive.ts",
+          "physical_lines": 175
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/upstream-skills/src/index.ts",
+          "physical_lines": 252
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/upstream-skills/src/types.ts",
+          "physical_lines": 56
+        }
+      ],
+      "oracle_physical_lines": 483,
+      "overlap_file": null,
+      "ownership_oracle_loc": 483,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/upstream-skills",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/upstream-skills/src/units/u042a",
+      "unit_id": "u042a"
+    },
+    {
+      "crate": "dsh-connector-wecom",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/account.ts",
+          "physical_lines": 69
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/directory.ts",
+          "physical_lines": 43
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/index.ts",
+          "physical_lines": 66
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/locales.ts",
+          "physical_lines": 279
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/presentation.ts",
+          "physical_lines": 116
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/skills.ts",
+          "physical_lines": 18
+        },
+        {
+          "exists": true,
+          "file": "packages/connector/wecom/src/types.ts",
+          "physical_lines": 25
+        }
+      ],
+      "oracle_physical_lines": 616,
+      "overlap_file": null,
+      "ownership_oracle_loc": 616,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/connector/wecom",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/connector/wecom/src/units/u033a",
+      "unit_id": "u033a"
+    },
+    {
+      "crate": "dsh-document-tool-office",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/document/tool-office/src/content.ts",
+          "physical_lines": 102
+        },
+        {
+          "exists": true,
+          "file": "packages/document/tool-office/src/error.ts",
+          "physical_lines": 75
+        },
+        {
+          "exists": true,
+          "file": "packages/document/tool-office/src/formats.ts",
+          "physical_lines": 145
+        },
+        {
+          "exists": true,
+          "file": "packages/document/tool-office/src/index.ts",
+          "physical_lines": 439
+        }
+      ],
+      "oracle_physical_lines": 761,
+      "overlap_file": null,
+      "ownership_oracle_loc": 761,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/document/tool-office",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/document/tool-office/src/units/u039a",
+      "unit_id": "u039a"
+    },
+    {
+      "crate": "dsh-session-query-session-query-sqlite",
+      "implementation_size_ratio_heuristic": 0.0494,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query-sqlite/src/index.ts",
+          "physical_lines": 1132
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query-sqlite/src/query.ts",
+          "physical_lines": 477
+        },
+        {
+          "exists": true,
+          "file": "packages/session-query/session-query-sqlite/src/schema.ts",
+          "physical_lines": 173
+        }
+      ],
+      "oracle_physical_lines": 1782,
+      "overlap_file": "rust/crates/session-query/session-query-sqlite/src/units/u033b/mod.rs",
+      "ownership_oracle_loc": 1782,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 88,
+        "markers": {
+          "expect_calls": 2,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 4
+        },
+        "module_doc_excerpt": "SQLite-backed session search index (using SQLite FTS5 when available, with LIKE fallback).  Ported from `packages/session-query/session-query-sqlite/src/index.ts`.",
+        "physical_lines": 104,
+        "public_symbols": [
+          "SqliteSearchHit",
+          "SqliteSessionQueryIndex",
+          "open_in_memory",
+          "index_message",
+          "search"
+        ],
+        "test_tail_lines": 16
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session-query/session-query-sqlite",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/session-query/session-query-sqlite/src/units/u033b",
+      "unit_id": "u033b"
+    },
+    {
+      "crate": "dsh-session-session-format-v2-to-v3",
+      "implementation_size_ratio_heuristic": 0.0362,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/codec.ts",
+          "physical_lines": 94
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/index.ts",
+          "physical_lines": 6
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/migration.ts",
+          "physical_lines": 173
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/payload.ts",
+          "physical_lines": 371
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/references.ts",
+          "physical_lines": 51
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/src/validation.ts",
+          "physical_lines": 120
+        },
+        {
+          "exists": true,
+          "file": "packages/session/session-format-v2-to-v3/tsdown.config.ts",
+          "physical_lines": 13
+        }
+      ],
+      "oracle_physical_lines": 828,
+      "overlap_file": "rust/crates/session/session-format-v2-to-v3/src/units/u027a/mod.rs",
+      "ownership_oracle_loc": 828,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 30,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Adjacent session format migrator `v2 -> v3`: introduces `sourceEventSeqs` / `ignorable` normalization and upgrades header `version` to `3`.  Ported from `packages/session/session-format-v2-to-v3/src/index.ts`.",
+        "physical_lines": 42,
+        "public_symbols": [
+          "FROM_VERSION",
+          "TO_VERSION",
+          "migrate_header_v2_to_v3",
+          "migrate_event_v2_to_v3"
+        ],
+        "test_tail_lines": 12
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/session/session-format-v2-to-v3",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/session/session-format-v2-to-v3/src/units/u027a",
+      "unit_id": "u027a"
+    },
+    {
+      "crate": "dsh-settings-settings",
+      "implementation_size_ratio_heuristic": 0.3295,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/settings/settings/src/index.ts",
+          "physical_lines": 432
+        },
+        {
+          "exists": true,
+          "file": "packages/settings/settings/src/redact.ts",
+          "physical_lines": 116
+        },
+        {
+          "exists": true,
+          "file": "packages/settings/settings/src/schema.ts",
+          "physical_lines": 79
+        },
+        {
+          "exists": true,
+          "file": "packages/settings/settings/src/types.ts",
+          "physical_lines": 77
+        }
+      ],
+      "oracle_physical_lines": 704,
+      "overlap_file": "rust/crates/settings/settings/src/units/u041a/mod.rs",
+      "ownership_oracle_loc": 704,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 232,
+        "markers": {
+          "expect_calls": 6,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 2
+        },
+        "module_doc_excerpt": "Settings service: optimistic revision concurrency, path-addressed mutations (`set`/`unset`), secret redaction on wire reads, and lossless JSON validation.  Ported from `packages/settings/settings/src/index.ts`.",
+        "physical_lines": 281,
+        "public_symbols": [
+          "SETTINGS_CONFLICT_CODE",
+          "SettingsError",
+          "SettingsPathOp",
+          "SettingsSnapshot",
+          "validate_settings_json",
+          "SettingsService",
+          "new",
+          "register_secret_path",
+          "snapshot_raw",
+          "snapshot_redacted",
+          "patch"
+        ],
+        "test_tail_lines": 49
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/settings/settings",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/settings/settings/src/units/u041a",
+      "unit_id": "u041a"
+    },
+    {
+      "crate": "dsh-spill-spill-local",
+      "implementation_size_ratio_heuristic": 0.238,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/spill/spill-local/src/cleanup.ts",
+          "physical_lines": 431
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill-local/src/index.ts",
+          "physical_lines": 165
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill-local/src/store.ts",
+          "physical_lines": 131
+        }
+      ],
+      "oracle_physical_lines": 727,
+      "overlap_file": "rust/crates/spill/spill-local/src/units/u038b/mod.rs",
+      "ownership_oracle_loc": 727,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 173,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 4
+        },
+        "module_doc_excerpt": "Local filesystem spill store: private `0700` session subdirectories, exclusive `0600` files with unpredictable names, symlink-safe reads, and retention cleanup.  Ported from `packages/spill/spill-local/src/index.ts`.",
+        "physical_lines": 195,
+        "public_symbols": [
+          "LocalSpillRecord",
+          "LocalSpillError",
+          "LocalSpillStore",
+          "new",
+          "root",
+          "write",
+          "read",
+          "cleanup_older_than_days"
+        ],
+        "test_tail_lines": 22
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/spill/spill-local",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/spill/spill-local/src/units/u038b",
+      "unit_id": "u038b"
+    },
+    {
+      "crate": "dsh-spill-spill-policy",
+      "implementation_size_ratio_heuristic": 0.2659,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/spill/spill-policy/src/index.ts",
+          "physical_lines": 157
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill-policy/src/notice.ts",
+          "physical_lines": 59
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill-policy/src/retention.ts",
+          "physical_lines": 104
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill-policy/src/types.ts",
+          "physical_lines": 26
+        }
+      ],
+      "oracle_physical_lines": 346,
+      "overlap_file": "rust/crates/spill/spill-policy/src/units/u029b/mod.rs",
+      "ownership_oracle_loc": 346,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 92,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 1,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Spill policy: decides whether tool output stays inline or spills to disk, builds head+tail previews, and formats model-visible spill notices.  Ported from `packages/spill/spill-policy/src/index.ts`.",
+        "physical_lines": 123,
+        "public_symbols": [
+          "SpillPolicyConfig",
+          "SpillDecision",
+          "evaluate_spill",
+          "format_spill_notice"
+        ],
+        "test_tail_lines": 31
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/spill/spill-policy",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/spill/spill-policy/src/units/u029b",
+      "unit_id": "u029b"
+    },
+    {
+      "crate": "dsh-spill-spill",
+      "implementation_size_ratio_heuristic": 0.5942,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/spill/spill/src/index.ts",
+          "physical_lines": 58
+        },
+        {
+          "exists": true,
+          "file": "packages/spill/spill/src/types.ts",
+          "physical_lines": 80
+        }
+      ],
+      "oracle_physical_lines": 138,
+      "overlap_file": "rust/crates/spill/spill/src/units/u029b/mod.rs",
+      "ownership_oracle_loc": 138,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 82,
+        "markers": {
+          "expect_calls": 2,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Spill store capability definition (`SpillStore`, `SpillHandle`, `SpillMetadata`).  Ported from `packages/spill/spill/src/index.ts`.",
+        "physical_lines": 92,
+        "public_symbols": [
+          "SpillMetadata",
+          "SpillError",
+          "SpillStore",
+          "SpillRegistry",
+          "new",
+          "set_store",
+          "store"
+        ],
+        "test_tail_lines": 10
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/spill/spill",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/spill/spill/src/units/u029b",
+      "unit_id": "u029b"
+    },
+    {
+      "crate": "dsh-storage-storage-domain",
+      "implementation_size_ratio_heuristic": 0.1824,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/storage/storage-domain/src/domain.ts",
+          "physical_lines": 409
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-domain/src/error.ts",
+          "physical_lines": 53
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-domain/src/events.ts",
+          "physical_lines": 48
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-domain/src/index.ts",
+          "physical_lines": 237
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-domain/src/spec.ts",
+          "physical_lines": 163
+        }
+      ],
+      "oracle_physical_lines": 910,
+      "overlap_file": "rust/crates/storage/storage-domain/src/units/u032c/mod.rs",
+      "ownership_oracle_loc": 910,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 166,
+        "markers": {
+          "expect_calls": 8,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 1
+        },
+        "module_doc_excerpt": "Typed storage domain specifications, change events, and in-memory/pluggable domain store.  Ported from `packages/storage/storage-domain/src/{domain,error,events,spec,index}.ts`.",
+        "physical_lines": 199,
+        "public_symbols": [
+          "DomainLayout",
+          "InvalidRecordsPolicy",
+          "DomainSpec",
+          "accepts_version",
+          "DomainChangedEvent",
+          "StorageDomain",
+          "new",
+          "spec",
+          "on_change",
+          "get_global",
+          "set_global",
+          "get",
+          "set",
+          "delete",
+          "list"
+        ],
+        "test_tail_lines": 33
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/storage/storage-domain",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/storage/storage-domain/src/units/u032c",
+      "unit_id": "u032c"
+    },
+    {
+      "crate": "dsh-storage-storage-json",
+      "implementation_size_ratio_heuristic": 0.2476,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/storage/storage-json/src/atomic.ts",
+          "physical_lines": 57
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-json/src/format.ts",
+          "physical_lines": 128
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-json/src/index.ts",
+          "physical_lines": 119
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-json/src/per-record-unit.ts",
+          "physical_lines": 379
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-json/src/single-unit.ts",
+          "physical_lines": 161
+        }
+      ],
+      "oracle_physical_lines": 844,
+      "overlap_file": "rust/crates/storage/storage-json/src/units/u029b/mod.rs",
+      "ownership_oracle_loc": 844,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 209,
+        "markers": {
+          "expect_calls": 0,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 9
+        },
+        "module_doc_excerpt": "JSON file-tree storage backend (`single` and `per-record` layouts, atomic writes, and corrupt-record `backup-and-skip`).  Ported from `packages/storage/storage-json/src/{atomic,format,single-unit,per-record-unit,index}.ts`.",
+        "physical_lines": 244,
+        "public_symbols": [
+          "JsonStorageError",
+          "atomic_write_pretty_json",
+          "SingleUnitMeta",
+          "SingleUnitFile",
+          "PerRecordFile",
+          "SingleJsonUnit",
+          "new",
+          "load",
+          "save",
+          "PerRecordJsonUnit",
+          "new",
+          "write_record",
+          "read_record"
+        ],
+        "test_tail_lines": 35
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/storage/storage-json",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/storage/storage-json/src/units/u029b",
+      "unit_id": "u029b"
+    },
+    {
+      "crate": "dsh-storage-storage-sqlite",
+      "implementation_size_ratio_heuristic": 0.6143,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/storage/storage-sqlite/src/index.ts",
+          "physical_lines": 182
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-sqlite/src/schema.ts",
+          "physical_lines": 119
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage-sqlite/src/unit.ts",
+          "physical_lines": 215
+        }
+      ],
+      "oracle_physical_lines": 516,
+      "overlap_file": "rust/crates/storage/storage-sqlite/src/units/u028c/mod.rs",
+      "ownership_oracle_loc": 516,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 317,
+        "markers": {
+          "expect_calls": 7,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 8
+        },
+        "module_doc_excerpt": "SQLite storage backend (`PRAGMA user_version = 1`, `PRAGMA foreign_keys = ON`, `STRICT` tables `units`, `unit_globals`, `u_<unit>_<table>`).  Ported from `packages/storage/storage-sqlite/src/{schema,unit,backend,index}.ts`.",
+        "physical_lines": 340,
+        "public_symbols": [
+          "STORAGE_SQLITE_SCHEMA_VERSION",
+          "JournalMode",
+          "as_pragma",
+          "SqliteStorageError",
+          "SqliteStorageBackend",
+          "open_in_memory",
+          "open",
+          "open_unit",
+          "SqliteUnitHandle",
+          "get_global",
+          "set_global",
+          "get_record",
+          "set_record",
+          "delete_record",
+          "list_records"
+        ],
+        "test_tail_lines": 23
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/storage/storage-sqlite",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/storage/storage-sqlite/src/units/u028c",
+      "unit_id": "u028c"
+    },
+    {
+      "crate": "dsh-storage-storage",
+      "implementation_size_ratio_heuristic": 0.4588,
+      "lane_modified_unit_mod_rs": true,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/storage/storage/src/backend.ts",
+          "physical_lines": 168
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage/src/error.ts",
+          "physical_lines": 36
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage/src/index.ts",
+          "physical_lines": 98
+        },
+        {
+          "exists": true,
+          "file": "packages/storage/storage/src/registry.ts",
+          "physical_lines": 62
+        }
+      ],
+      "oracle_physical_lines": 364,
+      "overlap_file": "rust/crates/storage/storage/src/units/u034c/mod.rs",
+      "ownership_oracle_loc": 364,
+      "rust_unit_metrics": {
+        "implementation_lines_excluding_cfg_test_tail": 167,
+        "markers": {
+          "expect_calls": 6,
+          "panic_macro": 0,
+          "todo_macro": 0,
+          "unimplemented_macro": 0,
+          "unwrap_calls": 0
+        },
+        "module_doc_excerpt": "Non-session storage hub (`ctx.storage`): backend contract, unit name validation, error types, and registry lifecycle.  Ported from `packages/storage/storage/src/{backend,error,registry,index}.ts`.",
+        "physical_lines": 181,
+        "public_symbols": [
+          "StorageErrorCode",
+          "StorageError",
+          "new",
+          "validate_unit_name",
+          "StorageKvUnit",
+          "StorageBackend",
+          "StorageRegistry",
+          "new",
+          "set_backend",
+          "open_unit",
+          "close"
+        ],
+        "test_tail_lines": 14
+      },
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/storage/storage",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/storage/storage/src/units/u034c",
+      "unit_id": "u034c"
+    },
+    {
+      "crate": "dsh-subagent-subagent-acp",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-acp/src/index.ts",
+          "physical_lines": 129
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-acp/src/run.ts",
+          "physical_lines": 618
+        }
+      ],
+      "oracle_physical_lines": 747,
+      "overlap_file": null,
+      "ownership_oracle_loc": 747,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-acp",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-acp/src/units/u040b",
+      "unit_id": "u040b"
+    },
+    {
+      "crate": "dsh-subagent-subagent-claude-code",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-claude-code/src/index.ts",
+          "physical_lines": 147
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-claude-code/src/process.ts",
+          "physical_lines": 159
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-claude-code/src/run.ts",
+          "physical_lines": 587
+        }
+      ],
+      "oracle_physical_lines": 893,
+      "overlap_file": null,
+      "ownership_oracle_loc": 893,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-claude-code",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-claude-code/src/units/u030c",
+      "unit_id": "u030c"
+    },
+    {
+      "crate": "dsh-subagent-subagent-codex",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-codex/src/index.ts",
+          "physical_lines": 130
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-codex/src/run.ts",
+          "physical_lines": 436
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-codex/src/wire.ts",
+          "physical_lines": 711
+        }
+      ],
+      "oracle_physical_lines": 1277,
+      "overlap_file": null,
+      "ownership_oracle_loc": 1277,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-codex",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-codex/src/units/u041b",
+      "unit_id": "u041b"
+    },
+    {
+      "crate": "dsh-subagent-subagent-dsh-sdk",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-dsh-sdk/src/index.ts",
+          "physical_lines": 185
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-dsh-sdk/src/run.ts",
+          "physical_lines": 376
+        }
+      ],
+      "oracle_physical_lines": 561,
+      "overlap_file": null,
+      "ownership_oracle_loc": 561,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-dsh-sdk",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-dsh-sdk/src/units/u025c",
+      "unit_id": "u025c"
+    },
+    {
+      "crate": "dsh-subagent-subagent-fork-in-process",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-fork-in-process/src/index.ts",
+          "physical_lines": 83
+        }
+      ],
+      "oracle_physical_lines": 83,
+      "overlap_file": null,
+      "ownership_oracle_loc": 83,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-fork-in-process",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-fork-in-process/src/units/u040b",
+      "unit_id": "u040b"
+    },
+    {
+      "crate": "dsh-subagent-subagent-spawn-in-process",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/subagent-spawn-in-process/src/index.ts",
+          "physical_lines": 59
+        }
+      ],
+      "oracle_physical_lines": 59,
+      "overlap_file": null,
+      "ownership_oracle_loc": 59,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/subagent-spawn-in-process",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/subagent-spawn-in-process/src/units/u036b",
+      "unit_id": "u036b"
+    },
+    {
+      "crate": "dsh-subagent-tool-subagent-control",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent-control/src/index.ts",
+          "physical_lines": 164
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent-control/src/list-agents.ts",
+          "physical_lines": 111
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent-control/src/wait-agent.ts",
+          "physical_lines": 118
+        }
+      ],
+      "oracle_physical_lines": 393,
+      "overlap_file": null,
+      "ownership_oracle_loc": 393,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/tool-subagent-control",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/tool-subagent-control/src/units/u035c",
+      "unit_id": "u035c"
+    },
+    {
+      "crate": "dsh-subagent-tool-subagent",
+      "lane_modified_unit_mod_rs": false,
+      "oracle_files": [
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/index.ts",
+          "physical_lines": 396
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/list-models.ts",
+          "physical_lines": 130
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/model-selection-settings.ts",
+          "physical_lines": 60
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/model-selection-state.ts",
+          "physical_lines": 17
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/model-selection.ts",
+          "physical_lines": 223
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/src/preset-selection.ts",
+          "physical_lines": 77
+        },
+        {
+          "exists": true,
+          "file": "packages/subagent/tool-subagent/tsdown.config.ts",
+          "physical_lines": 18
+        }
+      ],
+      "oracle_physical_lines": 921,
+      "overlap_file": null,
+      "ownership_oracle_loc": 921,
+      "rust_unit_metrics": null,
+      "same_crate_non_unit_reference_count": 0,
+      "same_crate_non_unit_references": [],
+      "source_package": "packages/subagent/tool-subagent",
+      "support_branch": "devin/support-core-connectors-storage",
+      "support_head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "target_scope": "rust/crates/subagent/tool-subagent/src/units/u033c",
+      "unit_id": "u033c"
+    }
+  ],
+  "summary": {
+    "core_runtime_support_oracle_loc": 84959,
+    "core_runtime_support_scope_count": 77,
+    "nonoverlap_oracle_loc": 31433,
+    "nonoverlap_scope_count": 35,
+    "overlap_manifest_files_changed_by_lane": [
+      "rust/crates/core/agent/Cargo.toml",
+      "rust/crates/session-query/session-query-sqlite/Cargo.toml",
+      "rust/crates/storage/storage-sqlite/Cargo.toml"
+    ],
+    "overlap_oracle_loc": 53526,
+    "overlap_scope_count": 42,
+    "overlap_scopes_with_zero_same_crate_non_unit_references": 42,
+    "ownership_file_changed_by_lane": true
+  },
+  "support_lane_summaries": [
+    {
+      "branch": "devin/vm2-core-session-persistence",
+      "core_runtime_oracle_loc": 14296,
+      "core_runtime_scope_count": 6,
+      "head_at_report": "c6171c4f46805dafdfbca09dba8482b5f915e9ea",
+      "support_owner": "vm2-core-session-persistence",
+      "workflow_agent_status": "running",
+      "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+    },
+    {
+      "branch": "devin/vm2-core-agent-loop",
+      "core_runtime_oracle_loc": 14275,
+      "core_runtime_scope_count": 6,
+      "head_at_report": "66d62f7eadea1a40481c085850b25704f088cc07",
+      "support_owner": "vm2-core-agent-loop",
+      "workflow_agent_status": "running",
+      "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+    },
+    {
+      "branch": "devin/vm2-core-orchestration",
+      "core_runtime_oracle_loc": 14789,
+      "core_runtime_scope_count": 5,
+      "head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "vm2-core-orchestration",
+      "workflow_agent_status": "running",
+      "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+    },
+    {
+      "branch": "devin/support-core-context-workspace",
+      "core_runtime_oracle_loc": 23596,
+      "core_runtime_scope_count": 32,
+      "head_at_report": "fa2ec59524c8eb2201487a107546ffae3c309a74",
+      "support_owner": "support-core-context-workspace",
+      "workflow_agent_status": "running",
+      "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+    },
+    {
+      "branch": "devin/support-core-connectors-storage",
+      "core_runtime_oracle_loc": 18003,
+      "core_runtime_scope_count": 28,
+      "head_at_report": "11b690809265bc02b50f6e292a51bba4e64243bd",
+      "support_owner": "support-core-connectors-storage",
+      "workflow_agent_status": "running",
+      "worktree_kind": "sparse rust-only worktree, local commits only, orchestrator integrates locally"
+    }
+  ]
+}

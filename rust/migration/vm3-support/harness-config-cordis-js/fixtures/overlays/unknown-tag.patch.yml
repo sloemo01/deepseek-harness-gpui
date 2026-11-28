@@ -1,0 +1,3 @@
+- id: x
+  config:
+    value: !js process.env.X
