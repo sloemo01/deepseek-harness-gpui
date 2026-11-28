@@ -92,7 +92,7 @@ impl ComposerInput {
                 control: mods.control,
                 command: mods.platform,
                 alt: mods.alt,
-                composing: self.draft.is_composing(),
+                composing: self.draft.composition_guard(),
                 repeat: event.is_held,
                 ..EnterGesture::default()
             };
