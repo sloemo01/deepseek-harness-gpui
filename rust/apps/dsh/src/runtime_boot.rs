@@ -20,6 +20,8 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
 };
+use dsh_core_agent::LiveAgentRegistry;
+use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
@@ -727,7 +729,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
     );
     let composition = compose(&options)?;
     let (environment, mut warnings) = launch_environment(&options)?;
-    let bridge: Arc<dyn JsBridge> = bridge();
+    let node_bridge = bridge();
+    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let scope = EvalScope {
         env: environment.values(),
         cwd: Some(options.cwd.clone()),
@@ -871,6 +874,14 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         "first-party production rows resolved through Node without an explicit compatibility admission: {}",
         unadmitted_legacy.join(", ")
     );
+    if let (Some(approval), Some(agents)) = (
+        booted.runtime.get::<ApprovalService>("approval"),
+        booted.runtime.get::<LiveAgentRegistry>("agents"),
+    ) {
+        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+            approval, (*agents).clone(),
+        ))));
+    }
     warnings.extend(
         booted
             .warnings
@@ -977,7 +988,8 @@ mod tests {
         cwd: &Path,
         home: &Path,
     ) -> PermissionPresetComposition {
-        let bridge: Arc<dyn JsBridge> = bridge();
+        let node_bridge = bridge();
+        let bridge: Arc<dyn JsBridge> = node_bridge.clone();
         permission_preset_composition(
             composition,
             &JsCompatFacade::new(bridge),

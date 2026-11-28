@@ -11,8 +11,9 @@
 //! not serialize against in-flight invocations.
 
 use crate::js_bridge::{
-    EvalScope, EvalValue, JsActivation, JsBridge, JsBridgeError, JsDisposeReport, JsLogLevel,
-    JsLogRecord, JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvokeOutcome,
+    EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
+    JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
+    JsToolExecFacts, JsToolInvokeOutcome,
 };
 use dsh_prelude::{
     async_trait,
@@ -83,6 +84,7 @@ pub struct NodeJsBridge {
     config: NodeJsBridgeConfig,
     worker: Mutex<Option<WorkerProcess>>,
     next_id: AtomicU64,
+    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -97,7 +99,18 @@ impl NodeJsBridge {
             config,
             worker: Mutex::new(None),
             next_id: AtomicU64::new(1),
+            approval_handler: Arc::new(std::sync::Mutex::new(None)),
         }
+    }
+
+    /// Install the native approval owner used for worker-originated escalation asks.
+    /// Composition mounts tools before execution begins, so setting this after boot is
+    /// still ahead of every model-triggered tool invocation.
+    pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+        *self
+            .approval_handler
+            .lock()
+            .expect("js approval handler poisoned") = handler;
     }
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
@@ -132,8 +145,11 @@ impl NodeJsBridge {
                 message: "node worker stdout pipe unavailable".to_owned(),
             })?;
 
+        let stdin = Arc::new(Mutex::new(stdin));
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
+        let reader_stdin = stdin.clone();
+        let approval_handler = self.approval_handler.clone();
         let reader = tokio::spawn(async move {
             let mut lines = BufReader::new(stdout);
             let mut line = String::new();
@@ -154,12 +170,69 @@ impl NodeJsBridge {
                         let Ok(frame) = serde_json::from_str::<Value>(trimmed) else {
                             continue;
                         };
+                        if frame.get("serviceCall").is_some() {
+                            let Some(call_id) = frame
+                                .get("serviceCall")
+                                .and_then(Value::as_str)
+                                .map(str::to_owned)
+                            else {
+                                continue;
+                            };
+                            let handler = approval_handler
+                                .lock()
+                                .expect("js approval handler poisoned")
+                                .clone();
+                            let stdin = reader_stdin.clone();
+                            tokio::spawn(async move {
+                                let response = match frame.get("service").and_then(Value::as_str) {
+                                    Some("approval/request") => {
+                                        let parsed = serde_json::from_value::<JsApprovalRequest>(
+                                            frame.get("params").cloned().unwrap_or(Value::Null),
+                                        );
+                                        match (handler, parsed) {
+                                            (Some(handler), Ok(request)) => {
+                                                match handler.request(request).await {
+                                                    Ok(outcome) => {
+                                                        json!({"serviceCall": call_id, "ok": true, "result": outcome})
+                                                    }
+                                                    Err(message) => {
+                                                        json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                                                    }
+                                                }
+                                            }
+                                            (_, Err(error)) => {
+                                                json!({"serviceCall": call_id, "ok": false, "error": {"message": format!("invalid approval request projection: {error}")}})
+                                            }
+                                            (None, _) => {
+                                                json!({"serviceCall": call_id, "ok": false, "error": {"message": "approval service is unavailable"}})
+                                            }
+                                        }
+                                    }
+                                    Some("approval/cancel") => {
+                                        if let (Some(handler), Some(request_id)) = (
+                                            handler,
+                                            frame
+                                                .get("params")
+                                                .and_then(|params| params.get("requestId"))
+                                                .and_then(Value::as_str),
+                                        ) {
+                                            handler.cancel(request_id);
+                                        }
+                                        json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
+                                    }
+                                    _ => {
+                                        json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+                                    }
+                                };
+                                let mut line = response.to_string();
+                                line.push('\n');
+                                let mut stdin = stdin.lock().await;
+                                let _ = stdin.write_all(line.as_bytes()).await;
+                                let _ = stdin.flush().await;
+                            });
+                            continue;
+                        }
                         if frame.get("notify").is_some() {
-                            // Asynchronous worker-originated event emission
-                            // (`ctx.emit` inside plugin code). The native
-                            // event-plane projection is a separate interop
-                            // lane; until then the frames are traced, never
-                            // dropped silently.
                             tracing::debug!(frame = %trimmed, "cordis js worker event");
                             continue;
                         }
@@ -176,7 +249,7 @@ impl NodeJsBridge {
 
         Ok(WorkerProcess {
             child,
-            stdin: Arc::new(Mutex::new(stdin)),
+            stdin,
             pending,
             reader,
         })
@@ -839,6 +912,29 @@ function notifyHost(event, args) {
   writeRaw(JSON.stringify({ id: 0, notify: { event, args: sanitizeJson(args) } }) + '\n');
 }
 
+const pendingServiceCalls = new Map();
+let nextServiceCallId = 1;
+
+function hostServiceCall(service, params) {
+  const serviceCall = `svc-${nextServiceCallId++}`;
+  return new Promise((resolve, reject) => {
+    pendingServiceCalls.set(serviceCall, { resolve, reject });
+    writeRaw(JSON.stringify({ serviceCall, service, params: sanitizeJson(params) }) + '\n');
+  });
+}
+
+function resolveServiceCall(frame) {
+  const pending = pendingServiceCalls.get(frame.serviceCall);
+  if (!pending) return true;
+  pendingServiceCalls.delete(frame.serviceCall);
+  if (frame.ok) {
+    pending.resolve(frame.result);
+  } else {
+    pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Bridge projections of native services.
 //
@@ -955,6 +1051,53 @@ function makeSystemPromptProjection() {
   };
 }
 
+function makeApprovalProjection() {
+  return {
+    __bridgeProjection: 'approval',
+    async request(req) {
+      if (!req || typeof req !== 'object') {
+        throw new TypeError('approval.request expects an approval request object');
+      }
+      const agent = req.agent;
+      const agentId = typeof agent?.id === 'string' ? agent.id : undefined;
+      if (!agentId) {
+        return 'unavailable';
+      }
+      const requestId = `approval-${nextServiceCallId}`;
+      const ask = hostServiceCall('approval/request', {
+        requestId,
+        agentId,
+        toolName: req.toolName,
+        callId: typeof req.callId === 'string' ? req.callId : undefined,
+        reason: typeof req.reason === 'string' ? req.reason : undefined,
+        displayReason: req.displayReason,
+      });
+      if (!req.signal) return ask;
+      return await new Promise((resolve) => {
+        let settled = false;
+        const finish = (outcome) => {
+          if (settled) return;
+          settled = true;
+          resolve(outcome);
+        };
+        const abort = () => {
+          finish('cancelled');
+          hostServiceCall('approval/cancel', { requestId }).catch(() => {});
+        };
+        if (req.signal.aborted) {
+          abort();
+          return;
+        }
+        req.signal.addEventListener('abort', abort, { once: true });
+        ask.then(
+          (outcome) => finish(typeof outcome === 'string' ? outcome : 'unavailable'),
+          () => finish('unavailable'),
+        );
+      });
+    },
+  };
+}
+
 function installBridgeProjections(scope, scopeServices) {
   const names = scope?.serviceNames ?? [];
   if (names.includes('tools') && serviceRegistry.tools === undefined) {
@@ -964,6 +1107,10 @@ function installBridgeProjections(scope, scopeServices) {
   if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
     serviceRegistry.systemPrompt = makeSystemPromptProjection();
     serviceOwners.set('systemPrompt', 'bridge-projection');
+  }
+  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+    serviceRegistry.approval = makeApprovalProjection();
+    serviceOwners.set('approval', 'bridge-projection');
   }
 }
 
@@ -1506,6 +1653,10 @@ rl.on('line', async (line) => {
     req = JSON.parse(line);
   } catch (error) {
     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
+    return;
+  }
+  if (req.serviceCall !== undefined && req.method === undefined) {
+    resolveServiceCall(req);
     return;
   }
   const { id, method, params } = req;

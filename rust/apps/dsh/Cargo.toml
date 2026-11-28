@@ -13,6 +13,7 @@ path = "src/main.rs"
 anyhow = { workspace = true }
 dsh-host = { path = "../../crates/host" }
 dsh-app-web = { path = "../web" }
+dsh-core-agent = { path = "../../crates/core/agent" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
@@ -30,6 +31,7 @@ dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }
 dsh-core = { path = "../../crates/core" }
 dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval" }
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
