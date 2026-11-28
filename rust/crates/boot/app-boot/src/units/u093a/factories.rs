@@ -912,7 +912,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod core_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
@@ -960,6 +960,56 @@ mod tests {
         assert!(agent_loop.fiber_live);
         assert!(!agent_loop.disabled);
         assert!(!agent_loop.is_tree);
+        boot.runtime.shutdown().await;
+    }
+    #[dsh_prelude::tokio::test]
+    async fn persistence_runtime_shares_profile_session_and_agent_stores() {
+        let mut registry = Registry::default();
+        register_core_factories(&mut registry);
+        super::super::persistence::register_persistence_backends(&mut registry);
+        let root = tempfile::tempdir().unwrap();
+        let boot = activate(
+            vec![
+                serde_json::json!({"id":"session-persistence","name":"@deepseek-ai/dsh-session-persistence-jsonl","config":{"root":root.path().to_string_lossy()}}),
+                serde_json::json!({"id":"agent-loop","name":"@deepseek-ai/dsh-agent-loop","config":{"agents":[]}}),
+                serde_json::json!({"id":"tools","name":"@deepseek-ai/dsh-tools"}),
+                serde_json::json!({"id":"system-prompt","name":"@deepseek-ai/dsh-system-prompt","config":{"personaPrefix":""}}),
+                serde_json::json!({"id":"agent","name":"@deepseek-ai/dsh-agent"}),
+                serde_json::json!({"id":"session-projection","name":"@deepseek-ai/dsh-session-projection"}),
+                serde_json::json!({"id":"session","name":"@deepseek-ai/dsh-session"}),
+                serde_json::json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["agent-loop".into()],
+        )
+        .await
+        .expect("persistence and agent loop boot");
+        let runtime = boot
+            .runtime
+            .get::<dsh_session_session_persistence::SessionPersistenceRuntime>(
+                "sessionPersistenceRuntime",
+            )
+            .expect("runtime service");
+        let sessions = boot
+            .runtime
+            .get::<SessionStore>("sessions")
+            .expect("canonical sessions");
+        let header = SessionHeader::new("profile-shared".into(), 100);
+        let session = runtime
+            .create_session(header)
+            .await
+            .expect("create durable");
+        let canonical = sessions
+            .get(&session.id())
+            .expect("runtime-created Session entered canonical store");
+        assert_eq!(canonical.id(), session.id());
+        runtime
+            .flush_session(&session)
+            .await
+            .expect("flush durable");
+        assert!(root.path().read_dir().unwrap().count() > 0);
         boot.runtime.shutdown().await;
     }
 }
