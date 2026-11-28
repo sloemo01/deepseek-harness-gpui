@@ -339,24 +339,7 @@ impl HostSessionController {
 
     /// Fork one cold-readable exact event prefix, refusing cold migration when asked.
     pub async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
-        if request.allow_migration == Some(false)
-            && !self.ports.migration.is_live(&request.session_id)
-        {
-            if self
-                .ports
-                .migration
-                .cold_requires_migration(&request.session_id)
-                .await?
-                && !self.ports.migration.is_live(&request.session_id)
-            {
-                return Err(RemoteFailure::new(
-                    "session/migration-required",
-                    "Open the source Session to complete migration before forking",
-                    serde_json::json!({ "sessionId": request.session_id }),
-                ));
-            }
-        }
-        self.ports.commands.fork(request).await
+        admit_fork(&self.ports.commands, &*self.ports.migration, request).await
     }
 
     /// Admit one prompt after wire validation and source normalization.
@@ -366,36 +349,7 @@ impl HostSessionController {
         signal: CancelToken,
         principal: Option<String>,
     ) -> RemoteResult<SessionPromptValue> {
-        signal.throw_if_cancelled()?;
-        if !request.content.is_empty() && !has_prompt_content(&request.content) {
-            return Err(RemoteFailure::bad_request(
-                "prompt content must include non-whitespace text or an attachment",
-            ));
-        }
-        let client_time_zone = match &request.client_time_zone {
-            None => None,
-            Some(value) => match canonical_client_time_zone(value) {
-                Some(value) => Some(value),
-                None => {
-                    return Err(RemoteFailure::new(
-                        "session/invalid-time-zone",
-                        "clientTimeZone must be UTC or a valid IANA Area/Location name",
-                        serde_json::json!({ "value": value }),
-                    ));
-                }
-            },
-        };
-        let source = PromptSource {
-            kind: if request.content.is_empty() {
-                PromptSourceKind::Retry
-            } else {
-                PromptSourceKind::User
-            },
-            rpc_id: request.request_id.clone(),
-            client_time_zone,
-            principal,
-        };
-        self.ports.commands.prompt(request, source).await
+        admit_prompt(&self.ports.commands, request, &signal, principal).await
     }
 
     pub async fn attachment(
@@ -479,6 +433,152 @@ impl HostSessionController {
                     changes,
                 }),
         }
+    }
+}
+
+/// Oracle `SessionController.fork` migration preflight followed by command
+/// admission, shared by the full controller shell and the serving-plane
+/// adapter so the gate exists in exactly one place.
+pub async fn admit_fork(
+    commands: &Arc<dyn SessionCommandPort>,
+    migration: &dyn SessionMigrationPort,
+    request: SessionForkRequest,
+) -> RemoteResult<SessionForkValue> {
+    if request.allow_migration == Some(false) && !migration.is_live(&request.session_id) {
+        if migration
+            .cold_requires_migration(&request.session_id)
+            .await?
+            && !migration.is_live(&request.session_id)
+        {
+            return Err(RemoteFailure::new(
+                "session/migration-required",
+                "Open the source Session to complete migration before forking",
+                serde_json::json!({ "sessionId": request.session_id }),
+            ));
+        }
+    }
+    commands.fork(request).await
+}
+
+/// Oracle `SessionController.prompt` service adaptation: wire validation,
+/// client time-zone canonicalization, and durable message-source construction
+/// before command admission. Shared by the full controller shell and the
+/// serving-plane adapter so the contract exists in exactly one place.
+pub async fn admit_prompt(
+    commands: &Arc<dyn SessionCommandPort>,
+    request: SessionPromptRequest,
+    signal: &CancelToken,
+    principal: Option<String>,
+) -> RemoteResult<SessionPromptValue> {
+    signal.throw_if_cancelled()?;
+    if !request.content.is_empty() && !has_prompt_content(&request.content) {
+        return Err(RemoteFailure::bad_request(
+            "prompt content must include non-whitespace text or an attachment",
+        ));
+    }
+    let client_time_zone = match &request.client_time_zone {
+        None => None,
+        Some(value) => match canonical_client_time_zone(value) {
+            Some(value) => Some(value),
+            None => {
+                return Err(RemoteFailure::new(
+                    "session/invalid-time-zone",
+                    "clientTimeZone must be UTC or a valid IANA Area/Location name",
+                    serde_json::json!({ "value": value }),
+                ));
+            }
+        },
+    };
+    let source = PromptSource {
+        kind: if request.content.is_empty() {
+            PromptSourceKind::Retry
+        } else {
+            PromptSourceKind::User
+        },
+        rpc_id: request.request_id.clone(),
+        client_time_zone,
+        principal,
+    };
+    commands.prompt(request, source).await
+}
+
+/// Serving-plane adapter for the `session` command endpoints.
+///
+/// The oracle's `SessionController` shell composes nine service ports; the
+/// history, state, list, desktop, and model planes are served by their own
+/// owning migration units. This adapter carries exactly the command-plane
+/// endpoints (`prompt`, `cancel`, `fork`, `attachment`, `updateQueue`) with
+/// the oracle's service-layer validation, so any serving host — the desktop
+/// Host loopback listener or the web backend composition — mounts the exact
+/// wire contract against one installed [`SessionCommandPort`] without
+/// duplicating endpoint logic. It is thin `Arc` wiring: no channels,
+/// buffers, or retained per-request state, so it adds nothing to the host
+/// memory budget beyond the port itself.
+pub struct SessionCommandServing {
+    commands: Arc<dyn SessionCommandPort>,
+    migration: Option<Arc<dyn SessionMigrationPort>>,
+}
+
+impl SessionCommandServing {
+    pub fn new(commands: Arc<dyn SessionCommandPort>) -> Self {
+        Self {
+            commands,
+            migration: None,
+        }
+    }
+
+    /// Install the migration preflight port. Without it `fork` forwards
+    /// directly; cold-migration deployments must install it to reproduce the
+    /// oracle's `session/migration-required` gate.
+    pub fn with_migration(mut self, migration: Arc<dyn SessionMigrationPort>) -> Self {
+        self.migration = Some(migration);
+        self
+    }
+
+    /// The command port behind this adapter, for composition inspection.
+    pub fn commands(&self) -> Arc<dyn SessionCommandPort> {
+        self.commands.clone()
+    }
+
+    /// Admit one prompt after wire validation and source normalization,
+    /// exactly as the oracle's `session/prompt` Remote method.
+    pub async fn prompt(
+        &self,
+        request: SessionPromptRequest,
+        signal: &CancelToken,
+        principal: Option<String>,
+    ) -> RemoteResult<SessionPromptValue> {
+        admit_prompt(&self.commands, request, signal, principal).await
+    }
+
+    /// Cancel the live Agent's active work, exactly as `session/cancel`.
+    pub fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+        self.commands.cancel(request)
+    }
+
+    /// Fork one cold-readable exact event prefix. The migration gate applies
+    /// when its port is installed, exactly as `session/fork`.
+    pub async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
+        match &self.migration {
+            Some(migration) => admit_fork(&self.commands, &**migration, request).await,
+            None => self.commands.fork(request).await,
+        }
+    }
+
+    /// Read one durable image, exactly as `session/attachment`.
+    pub async fn attachment(
+        &self,
+        request: SessionAttachmentRequest,
+    ) -> RemoteResult<SessionAttachmentValue> {
+        self.commands.attachment(request).await
+    }
+
+    /// Mutate one still-pending queue occurrence, exactly as `session/updateQueue`.
+    pub async fn update_queue(
+        &self,
+        request: SessionUpdateQueueRequest,
+    ) -> RemoteResult<SessionUpdateQueueValue> {
+        self.commands.update_queue(request).await
     }
 }
 

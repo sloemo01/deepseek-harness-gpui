@@ -22,6 +22,7 @@ use dsh_api_gateway::units::u001::types::{
     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
     InvocationReceiver, RemoteMethodMode, TypertCodec,
 };
+use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
     SessionAddress, SessionControlBaseline, SessionControlFrame, SessionCreateRequest,
     SessionCreateValue, SessionFollowFrame, SessionFollowRequest, SessionListValue,
@@ -29,6 +30,9 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSummary,
     SessionWireEvent, SessionWireHeader,
+};
+use dsh_api_session_controller::units::u003::wire::{
+    SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
 };
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
@@ -68,6 +72,30 @@ fn bad_request(message: impl Into<String>) -> RemoteFailure {
 
 fn internal(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/internal", message)
+}
+
+/// Convert one `u003` command-plane wire failure into the gateway failure
+/// shape. Both are field-for-field ports of the same oracle RemoteError
+/// contract; a non-object details value normalizes to the empty object exactly
+/// as the gateway's own input normalization does.
+fn serving_failure(
+    error: dsh_api_session_controller::units::u003::wire::RemoteFailure,
+) -> RemoteFailure {
+    let details = match error.details {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    RemoteFailure::with_details(&error.code, error.message, details)
+}
+
+/// Oracle `principalOf`: the caller principal only when it is not the owner.
+fn principal_of(
+    invocation: &dsh_api_gateway::units::u001::gateway::GatewayInvocation,
+) -> Option<String> {
+    match invocation.peer.principal.kind {
+        dsh_api_gateway::units::u001::types::PrincipalKind::Owner => None,
+        _ => invocation.peer.principal.id.clone(),
+    }
 }
 
 fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
@@ -459,6 +487,7 @@ pub struct BrowserBackend {
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
     next_projection_token: AtomicU64,
+    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     home: String,
     cwd: String,
 }
@@ -545,9 +574,25 @@ impl BrowserBackend {
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
             next_projection_token: AtomicU64::new(1),
+            command_serving: SyncMutex::new(None),
             home,
             cwd,
         }))
+    }
+
+    /// Install the production Session command-plane serving adapter. The
+    /// desktop Host and web backend compositions both mount their
+    /// `session/prompt`, `session/cancel`, `session/fork`,
+    /// `session/attachment`, and `session/updateQueue` endpoints through this
+    /// seam once neighboring lanes populate the composition; until then those
+    /// endpoints keep their explicit unavailable failures rather than
+    /// pretending agent execution exists.
+    pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+        *self.command_serving.lock().expect("poisoned") = Some(serving);
+    }
+
+    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+        self.command_serving.lock().expect("poisoned").clone()
     }
 
     /// Stable runtime token for one session id. Tokens are never reused across
@@ -1126,7 +1171,31 @@ impl BrowserBackend {
         })
     }
 
-    async fn session_prompt(&self, request: SessionPromptRequest) -> Result<Value, RemoteFailure> {
+    async fn session_prompt(
+        &self,
+        request: SessionPromptRequest,
+        invocation: Option<&dsh_api_gateway::units::u001::gateway::GatewayInvocation>,
+    ) -> Result<Value, RemoteFailure> {
+        if let Some(serving) = self.command_serving() {
+            // The command plane carries no cancellation token of its own, so
+            // the carrier signal propagates as the admission-time cancellation
+            // bit exactly where the oracle performs its `throwIfAborted` gate.
+            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+            let principal = match invocation {
+                Some(invocation) => {
+                    if invocation.signal.is_cancelled() {
+                        signal.cancel();
+                    }
+                    principal_of(invocation)
+                }
+                None => None,
+            };
+            let value = serving
+                .prompt(request, &signal, principal)
+                .await
+                .map_err(serving_failure)?;
+            return encode(value);
+        }
         let text = request
             .content
             .iter()
@@ -1152,10 +1221,66 @@ impl BrowserBackend {
     }
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
+        if let Some(serving) = self.command_serving() {
+            let value = serving
+                .cancel(
+                    dsh_api_session_controller::units::u003::wire::SessionCancelRequest {
+                        session_id: session_id.into(),
+                    },
+                )
+                .map_err(serving_failure)?;
+            return encode(value);
+        }
         self.read_session(&session_id).await?;
         // No agent runtime is composed yet. Cancellation is therefore a real
         // no-op over an idle durable session rather than a fabricated stop.
         encode(json!({"accepted": true}))
+    }
+
+    /// `session/fork` through the serving adapter. Without an installed command
+    /// plane the endpoint fails loudly rather than fabricating a forked log.
+    async fn session_fork(&self, request: SessionForkRequest) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent-loop/model adapter is composed for browser fork execution yet",
+            ));
+        };
+        let value = serving.fork(request).await.map_err(serving_failure)?;
+        encode(value)
+    }
+
+    /// `session/attachment` through the serving adapter.
+    async fn session_attachment(
+        &self,
+        request: SessionAttachmentRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production attachment store is composed for browser attachment reads yet",
+            ));
+        };
+        let value = serving.attachment(request).await.map_err(serving_failure)?;
+        encode(value)
+    }
+
+    /// `session/updateQueue` through the serving adapter.
+    async fn session_update_queue(
+        &self,
+        request: SessionUpdateQueueRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser queue mutation yet",
+            ));
+        };
+        let value = serving
+            .update_queue(request)
+            .await
+            .map_err(serving_failure)?;
+        encode(value)
     }
 
     async fn session_follow_stream(
@@ -1363,14 +1488,50 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
     });
     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
         let backend = backend.clone();
-        Arc::new(move |args, _invocation| {
+        Arc::new(move |args, invocation| {
             let backend = backend.clone();
             Box::pin(async move {
                 let request = decode(&args, 0, "session/prompt request")?;
-                backend.session_prompt(request).await
+                backend.session_prompt(request, Some(&invocation)).await
             })
         })
     });
+    register_unary(&mut dispatcher, "session", "fork", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/fork request")?;
+                backend.session_fork(request).await
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "attachment", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/attachment request")?;
+                backend.session_attachment(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "updateQueue",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/updateQueue request")?;
+                    backend.session_update_queue(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "cancel", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -1574,6 +1735,303 @@ mod tests {
                     .contains_key("todos")
             );
         }
+        let _ = std::fs::remove_dir_all(root);
+    }
+    struct RecordingPort {
+        prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
+        forked: SyncMutex<Vec<String>>,
+        cancelled: SyncMutex<Vec<String>>,
+    }
+
+    impl RecordingPort {
+        fn new() -> Self {
+            Self {
+                prompts: SyncMutex::new(Vec::new()),
+                forked: SyncMutex::new(Vec::new()),
+                cancelled: SyncMutex::new(Vec::new()),
+            }
+        }
+    }
+
+    fn unavailable(name: &str) -> dsh_api_session_controller::units::u003::wire::RemoteFailure {
+        dsh_api_session_controller::units::u003::wire::RemoteFailure::new(
+            "test/unimplemented",
+            format!("{name} is not part of the recording fixture"),
+            Value::Null,
+        )
+    }
+
+    #[async_trait]
+    impl dsh_api_session_controller::units::u003::host::SessionCommandPort for RecordingPort {
+        async fn create(
+            &self,
+            _request: SessionCreateRequest,
+        ) -> Result<SessionCreateValue, dsh_api_session_controller::units::u003::wire::RemoteFailure>
+        {
+            Err(unavailable("create"))
+        }
+
+        async fn select_model(
+            &self,
+            _request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionSelectModelValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("select_model"))
+        }
+
+        async fn rename(
+            &self,
+            _request: SessionRenameRequest,
+        ) -> Result<SessionRenameValue, dsh_api_session_controller::units::u003::wire::RemoteFailure>
+        {
+            Err(unavailable("rename"))
+        }
+
+        async fn fork(
+            &self,
+            request: SessionForkRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionForkValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            self.forked
+                .lock()
+                .expect("poisoned")
+                .push(request.session_id.as_str().to_owned());
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionForkValue {
+                    session_id: request.session_id,
+                },
+            )
+        }
+
+        async fn prompt(
+            &self,
+            request: SessionPromptRequest,
+            source: dsh_api_session_controller::units::u003::host::PromptSource,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionPromptValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            let kind = match source.kind {
+                dsh_api_session_controller::units::u003::host::PromptSourceKind::Retry => "retry",
+                dsh_api_session_controller::units::u003::host::PromptSourceKind::User => "user",
+            };
+            self.prompts.lock().expect("poisoned").push((
+                request.session_id.as_str().to_owned(),
+                kind.to_owned(),
+                source.client_time_zone.clone(),
+            ));
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionPromptValue {
+                    accepted: true,
+                },
+            )
+        }
+
+        async fn attachment(
+            &self,
+            _request: SessionAttachmentRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionAttachmentValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("attachment"))
+        }
+
+        async fn update_queue(
+            &self,
+            _request: SessionUpdateQueueRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionUpdateQueueValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            Err(unavailable("update_queue"))
+        }
+
+        fn cancel(
+            &self,
+            request: dsh_api_session_controller::units::u003::wire::SessionCancelRequest,
+        ) -> Result<
+            dsh_api_session_controller::units::u003::wire::SessionCancelValue,
+            dsh_api_session_controller::units::u003::wire::RemoteFailure,
+        > {
+            self.cancelled
+                .lock()
+                .expect("poisoned")
+                .push(request.session_id.as_str().to_owned());
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionCancelValue {
+                    accepted: true,
+                },
+            )
+        }
+    }
+
+    async fn carrier_call(
+        dispatcher: TypertGatewayDispatcher,
+        endpoint: &str,
+        args: Value,
+    ) -> Result<Value, RemoteFailure> {
+        let gateway = dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+            dispatcher,
+            dsh_api_gateway::units::u001::host_events::RemoteEventBroker::new(None),
+        );
+        let result = gateway
+            .invoke_carrier(
+                endpoint,
+                &json!({ "args": args }),
+                dsh_api_gateway::units::u001::types::PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+            .await?;
+        match result {
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value(value) => Ok(value),
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
+        }
+    }
+
+    /// The serving plane routes `session/prompt` through the installed command
+    /// port with the oracle's exact service-layer contract: user/retry source
+    /// kinds, client-minted receipt identity, canonical time zones, and loud
+    /// validation failures, all over the real unary carrier.
+    #[tokio::test]
+    async fn serving_plane_routes_prompt_through_command_port_with_oracle_contract() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let port = Arc::new(RecordingPort::new());
+        backend.install_command_serving(Arc::new(
+            dsh_api_session_controller::units::u003::host::SessionCommandServing::new(port.clone()),
+        ));
+        let dispatcher = compose_dispatcher_with_backend(backend.clone());
+
+        let prompt = |content: Value, extra: Value| {
+            let mut object = serde_json::Map::new();
+            object.insert("requestId".into(), json!("receipt-1"));
+            object.insert("sessionId".into(), json!(session_id.as_str()));
+            object.insert("mode".into(), json!("queue"));
+            object.insert("content".into(), content);
+            if let Value::Object(extra) = extra {
+                object.extend(extra);
+            }
+            Value::Object(object)
+        };
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([{ "type": "text", "text": "hello" }]), json!({})) }),
+        )
+        .await
+        .expect("text prompt is admitted");
+        assert_eq!(value["accepted"], json!(true));
+        {
+            let recorded = port.prompts.lock().expect("poisoned");
+            assert_eq!(recorded.len(), 1);
+            assert_eq!(recorded[0].1, "user");
+        }
+
+        let retry = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([]), json!({})) }),
+        )
+        .await
+        .expect("empty content is a retry continuation");
+        assert_eq!(retry["accepted"], json!(true));
+        assert_eq!(port.prompts.lock().expect("poisoned")[1].1, "retry");
+
+        let whitespace = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({ "request": prompt(json!([{ "type": "text", "text": "   " }]), json!({})) }),
+        )
+        .await
+        .expect_err("whitespace-only content is rejected");
+        assert_eq!(whitespace.code, "gateway/bad-request");
+
+        let bad_zone = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({
+                "request": prompt(
+                    json!([{ "type": "text", "text": "hello" }]),
+                    json!({ "clientTimeZone": "not a zone" }),
+                )
+            }),
+        )
+        .await
+        .expect_err("invalid time zone is rejected");
+        assert_eq!(bad_zone.code, "session/invalid-time-zone");
+
+        let zoned = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({
+                "request": prompt(
+                    json!([{ "type": "text", "text": "hello" }]),
+                    json!({ "clientTimeZone": "Europe/Berlin" }),
+                )
+            }),
+        )
+        .await
+        .expect("canonical zone is admitted");
+        assert_eq!(zoned["accepted"], json!(true));
+        assert_eq!(
+            port.prompts.lock().expect("poisoned")[2].2.as_deref(),
+            Some("Europe/Berlin")
+        );
+
+        let cancel = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/cancel",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect("cancel routes through the port");
+        assert_eq!(cancel["accepted"], json!(true));
+        assert_eq!(port.cancelled.lock().expect("poisoned").len(), 1);
+
+        let fork = carrier_call(
+            dispatcher,
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect("fork endpoint is mounted and routes through the port");
+        assert_eq!(fork["sessionId"], json!(session_id.as_str()));
+        assert_eq!(port.forked.lock().expect("poisoned").len(), 1);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Without an installed command plane the serving endpoints keep their
+    /// explicit unavailable failures instead of fabricating execution.
+    #[tokio::test]
+    async fn serving_plane_fails_loudly_without_command_port() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let prompt = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/prompt",
+            json!({
+                "request": {
+                    "requestId": "receipt-1",
+                    "sessionId": session_id.as_str(),
+                    "mode": "queue",
+                    "content": [{ "type": "text", "text": "hello" }],
+                }
+            }),
+        )
+        .await
+        .expect_err("prompt without composition fails loudly");
+        assert_eq!(prompt.code, "session/agent-unavailable");
+        let fork = carrier_call(
+            compose_dispatcher_with_backend(backend),
+            "session/fork",
+            json!({ "request": { "sessionId": session_id.as_str() } }),
+        )
+        .await
+        .expect_err("fork without composition fails loudly");
+        assert_eq!(fork.code, "session/agent-unavailable");
         let _ = std::fs::remove_dir_all(root);
     }
 }
