@@ -1,0 +1,381 @@
+{
+  "artifact": "ui-edge-residual-inventory",
+  "schema_version": 1,
+  "generated_at": "2026-11-28T14:58:12Z",
+  "lane": "ui-edge-residual-inventory",
+  "evidence_only": true,
+  "production_files_edited": false,
+  "base_requested_original": "dfe4ee7390a488f463c97e4f9140800f654fe38b",
+  "base_advanced_to": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "base_includes": "central 1c43d94a chat appearance/composer submission/settings fixes plus wave-12 parity fixes",
+  "branch": "vm3rem13/ui-edge-residual-inventory",
+  "worktree": "/Users/devin/dsh13-lane-ui-edge-residual-inventory",
+  "head": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui worktree add -b vm3rem13/ui-edge-residual-inventory /Users/devin/dsh13-lane-ui-edge-residual-inventory dfe4ee7390a488f463c97e4f9140800f654fe38b",
+    "git -C /Users/devin/dsh13-lane-ui-edge-residual-inventory reset --hard 214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+    "git -C /Users/devin/dsh13-lane-ui-edge-residual-inventory diff --name-only dfe4ee7390a488f463c97e4f9140800f654fe38b..HEAD",
+    "nl -ba oracle/Rust component files | sed -n focused ranges (exact commands represented by cited paths/line ranges)",
+    "grep -R -n ScrollHandoff/handle_wheel/drag_step/open_error/loading_history across rust/crates/client and rust/apps/dsh-gpui/src",
+    "python3 JSON generation and parse validation for ui-edge-residual-inventory.json"
+  ],
+  "scope_notes": [
+    "No cargo check/build/test run because shared-VM instructions prohibit broad compilation and this lane is evidence-only.",
+    "No production file edited; artifact written only under assigned lane-results directory.",
+    "Wave-12 already-owned fixes (blank-session reuse, thinking/tool rows, native stop controls, composer conversion, icon runtime rendering, primitive menu/tooltip/modal internals) were treated as baseline and not duplicated as findings.",
+    "Inputbar action glyph exactness is concurrently owned; generic send/stop/spinner glyph concerns are intentionally excluded except where behavior/tooltips rather than glyph geometry diverge.",
+    "Sidebar findings are evidence-only and explicitly recommend vm5 ownership."
+  ],
+  "inventory": [
+    {
+      "id": "UIEDGE-001",
+      "category": "empty-state/hover-animation",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "visual-hero-empty-state polish (not vm5 sidebar)",
+      "title": "Blank-session hero fish is static; oracle hover swim morph/hitbox/reduced-motion gating is absent",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx:76-89 (morph target paths)",
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx:104-123 (SMIL path morph)",
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx:134-153 (hover hitbox, pointer type and reduced-motion gate)",
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css:78-119 (hitbox, overflow, 1.6s keyframes)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:124-127 (static FishLogo only)",
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:144-151 (fish inserted with no hitbox/hover state/animation)"
+      ],
+      "evidence": "The Rust tree constructs FishLogo once and has no hovering state, path morph values, pointer-type test, or reduced-motion gate. Oracle behavior is visible on every blank-session hero hover.",
+      "recommended_fix": "Port a GPUI-native hover/animation primitive or preinterpolated vector animation; do not substitute a generic spin/fade."
+    },
+    {
+      "id": "UIEDGE-002",
+      "category": "focus/hover/active/disabled",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "visual-hero-empty-state polish",
+      "title": "Hero workspace chip lacks resting hover feedback",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx:46-60 (button)",
+        "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css:152-177 (transparent rest, hover/open fill)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:36-56 (open fill only; no .hover)"
+      ],
+      "evidence": "Rust applies alias_interactive_bg_hover only when menu_open. Oracle also applies it on hover for non-disabled chip.",
+      "recommended_fix": "Add exact hover fill; preserve open state precedence and focus ring."
+    },
+    {
+      "id": "UIEDGE-003",
+      "category": "popovers/tooltips",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "composer-edge-states/integration, using primitive tooltip owner for missing primitive behavior",
+      "title": "Composer command/stop/send controls have no visible tooltip behavior",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:508-520 (commands Tooltip wrapper)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:548-565 (independent stop Tooltip)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:564-594 (primary Tooltip, shortcut keys, disabled-close behavior)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:532-560 (circular_button hides label in an invisible div and defines no tooltip)",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:733-739 (command button)",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:769-809 (stop/primary buttons)"
+      ],
+      "evidence": "The direct consumer never attaches .tooltip or the wave-12 primitive Tooltip/shortcut-copy surface. Hidden text is not a visual or timed tooltip.",
+      "recommended_fix": "Integrate the exact primitive tooltip at the three oracle positions, including 500ms delay, shortcut keys, disabled-state closure, and portal/top placement."
+    },
+    {
+      "id": "UIEDGE-004",
+      "category": "popovers/toast/error-state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states plus popover primitive integration",
+      "title": "Composer errors render as a permanent inline banner instead of the oracle card-anchored transient Toast",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:105-114 (toast state contract)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447 (Toast key/icon/anchor/onDone)",
+        "packages/client/ui-primitives/src/Toast.module.css:1-102 (exact toast skin/timing)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:631-648 (inline error-colored banner; no anchor, hold/fade lifecycle, or onDone dismissal)"
+      ],
+      "evidence": "Rust draws the toast as normal flow content above the card. The oracle overlays a warning Toast anchored to the composer card, keys repeat sequences, holds then fades, and dismisses through onDone.",
+      "recommended_fix": "Reuse/port the primitive Toast geometry and timing, anchored to composer-card; do not restyle an inline row."
+    },
+    {
+      "id": "UIEDGE-005",
+      "category": "composer edge states/focus/scroll",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Composer focus restoration, selection reveal, busy-focus recovery, and wheel chaining are missing",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:183-198 (automatic focus and selection reveal)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:200-218 (post-busy focus recovery)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:220-229 (restored-draft reveal)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:231-239 (wheel chaining at draft scroll edges)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:671-678 (plain max-height overflow_y_scroll editor only)",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:700-708 (mouse-down only focuses editor)"
+      ],
+      "evidence": "No Rust equivalents of focusDraftEditor, revealDraftSelection, installDraftWheel, keepDraftFocus, busyPhaseSeen, or draft-transition reveal exist in the render path. This affects typing, session switches, long drafts, and scrolling.",
+      "recommended_fix": "Implement adapter-level focus/selection geometry and nested scroll chaining; validate with long-draft and busy/submission interaction cases."
+    },
+    {
+      "id": "UIEDGE-006",
+      "category": "composer slot/content edge state",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Composer accessory owner content is hardcoded away",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:470 (accessory rendered in exact card position)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:651-653 (let accessory: Option<AnyElement> = None)",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:718-720 (dead insertion branch)"
+      ],
+      "evidence": "Even if an owner supplies accessory content, the direct Rust consumer discards it unconditionally.",
+      "recommended_fix": "Thread the accessory through InputBar props/facts and preserve oracle ordering before attachments/editor."
+    },
+    {
+      "id": "UIEDGE-007",
+      "category": "composer ghost hint/layout state",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "composer-edge-states implementation lane",
+      "title": "Command ghost hint is an extra row below the editor rather than generated content inside the last draft paragraph",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:409-426 (claim hint derivation)",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:489-505 (hint passed into DraftEditor, not appended as sibling)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:680-683 (separate tertiary div appended under input surface)"
+      ],
+      "evidence": "The Rust layout adds vertical content below the text surface. The oracle CSS ghost is inside the text flow after the last paragraph, preserving caret geometry and avoiding an extra row.",
+      "recommended_fix": "Extend the native ComposerInput/decorator surface so hint rendering is inline at the oracle insertion point."
+    },
+    {
+      "id": "UIEDGE-008",
+      "category": "settings effects on chat UI/typography",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "settings-effects-on-chat-ui implementation lane",
+      "title": "Composer statistics pills ignore content font-size settings and always use fixed 12px/20px type",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.module.css:6-11 (font size/line height derive from --dsh-content-font-size-secondary and delta)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:729-749 (hardcoded text_size 12.0 and line_height 20.0)"
+      ],
+      "evidence": "User content-font adjustments do not affect these dock readings in the Rust render, unlike the oracle.",
+      "recommended_fix": "Read the native theme runtime content-font secondary size/delta everywhere the pill is rendered."
+    },
+    {
+      "id": "UIEDGE-009",
+      "category": "popovers/placement/scrollbars",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "popover/dialog integration lane",
+      "title": "Statistics dialogs use a simplified absolute above-left popup without oracle anchor fallbacks, viewport clamps, backdrop filter, max-height, or scrolling",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:223-242 (portal anchored to trigger)",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:3-40 (fixed panel, width/viewport bounds, backdrop, max-height overflow, anchor placement)",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149 (five position-try fallback variants)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:660-683 (absolute bottom/left panel, fixed min/max width, no scrolling/clamping/fallbacks/backdrop)"
+      ],
+      "evidence": "At narrow/short viewports or dock positions the Rust popup can clip or cover the wrong region; large content cannot scroll. It is not mechanically equivalent merely by using deferred().",
+      "recommended_fix": "Build a GPUI anchored-overlay measurement/placement layer reproducing the oracle fallback order and viewport insets, then apply shared stat-dialog skin."
+    },
+    {
+      "id": "UIEDGE-010",
+      "category": "popovers/tooltips/clipping state",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "popover/tooltip integration lane",
+      "title": "Statistics full-reading tooltip is unconditional and ignores onlyWhenClipped",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:178-180 (onlyWhenClipped true, 200ms delay, portal/top)",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:181-193 (plain reading tooltip)",
+        "packages/client/ui-chat/src/client/chat/StatsPills.tsx:209-222 (dialog pill tooltip disabled while open)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:774-779 (tooltip attached unconditionally whenever closed)"
+      ],
+      "evidence": "Rust has no measurement of ellipsis/clipping and no delay/portal exactness in the direct consumer, so uncut readings can produce redundant tooltips.",
+      "recommended_fix": "Add clipped-text measurement to the tooltip primitive or pill adapter and wire exact delay/placement/open suppression."
+    },
+    {
+      "id": "UIEDGE-011",
+      "category": "settings effects/menu/hover/selection state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "settings-effects-on-chat-ui plus primitive-menu integration",
+      "title": "Transcript preference selectors/menu are hand-rolled: selector lacks hover and menu rows lack selected checkmarks and oracle menu keyboard behavior",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:22-26 (focus restore before publication)",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:28-38 (button aria state)",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:47-56 (shared Menu with selectedId/portal/align end)",
+        "packages/client/ui-chat/src/client/settings/PreferenceRow.module.css:58-61 (selector hover fill)",
+        "packages/client/ui-primitives/src/MenuRow.tsx:36-52 (selected trailing check)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:170-198 (selector manually focusable/clickable; no hover)",
+        "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:214-239 (manual rows only color selected text; no check, arrows, typeahead, or Menu primitive)",
+        "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:259-262 (outside mouse close only)",
+        "rust/crates/client/ui-chat/src/units/u116d/preference_row.rs:86-101 (correct shared selector_shell with hover exists but is not used by transcript selector)"
+      ],
+      "evidence": "This is a post-wave-12 direct-consumer gap rather than a primitive-only gap: the wave-12 primitive can own keyboard/search/placement, but this consumer bypasses it.",
+      "recommended_fix": "Replace the manual popup with the validated GPUI Menu primitive and exact oracle row/check/keyboard/focus-restore behavior; reuse selector_shell or move its hover styling into the real selector."
+    },
+    {
+      "id": "UIEDGE-012",
+      "category": "sidebar scroll behavior",
+      "severity": "critical",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "vm5 sidebar implementation lane (evidence only here)",
+      "title": "Sidebar wheel handoff/momentum/drag edge autoscroll model is not integrated into the rendered GPUI scroll area",
+      "oracle_refs": [
+        "packages/client/ui-sidebar/src/client/scroll-handoff.ts:1-13 (full behavior contract)",
+        "packages/client/ui-sidebar/src/client/scroll-handoff.ts:108-190 (listener/binding implementation)",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:186-189 (handoff instance and hook context)",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:595-604 (outer bar hidden; section scroller owns visible bar)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:273-310 (platform-neutral handle_wheel model exists)",
+        "rust/crates/client/ui-sidebar/src/units/u168b/scroll.rs:313-391 (drag frame model exists)",
+        "rust/crates/client/ui-sidebar/src/units/u168b/view.rs:1062-1070 (production render is a plain overflow_y_scroll track_scroll area)"
+      ],
+      "evidence": "Repository grep found handle_wheel/drag_step/bind_viewport_ref used only in the model tests, not by the GPUI shell or view render. Thus the oracle behavior is present as dead model code but absent in product UI.",
+      "recommended_fix": "vm5 should wire GPUI wheel/drag events, layout rectangles, momentum timestamps, and synchronous scroll writes into the sidebar viewport and workspace section adapter."
+    },
+    {
+      "id": "UIEDGE-013",
+      "category": "sidebar/scrollbars/pointer state",
+      "severity": "high",
+      "confidence": "high",
+      "mechanically_convertible": false,
+      "owner_lane_recommendation": "vm5 sidebar implementation lane (evidence only here)",
+      "title": "Sidebar pointer-dependent scrollbar hiding/fading is represented in state but not implemented in render",
+      "oracle_refs": [
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:16-19 (shell owns scrollbar visibility contract)",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:209-237 (box-based pointer tracking including portal cases)",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.tsx:287-294 (quietBars class and pointer listeners)",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:129-145 (transparent rebinding plus 200ms fade after 500ms)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar/src/units/u168b/view.rs:90-120 (pointer_inside field exists/default false)",
+        "rust/crates/client/ui-sidebar/src/units/u168b/view.rs:1062-1070 (plain GPUI scroll; no use of pointer_inside or custom bar skin)"
+      ],
+      "evidence": "The Rust state field is never consumed in the file outside initialization. There is no GPUI custom scrollbar skin implementing oracle width/colors/hover/fade, so pointer-dependent visibility cannot be exact.",
+      "recommended_fix": "vm5 should implement native scrollbar chrome/tokens centrally, then apply sidebar-quiet visibility using geometry-equivalent pointer tracking."
+    },
+    {
+      "id": "UIEDGE-014",
+      "category": "empty/loading/error states",
+      "severity": "medium",
+      "confidence": "high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "chat transcript edge-states lane",
+      "title": "Older-history control swaps one visible label and loses oracle width stability; disabled/rest chrome is approximated",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:258-276 (all labels rendered in one grid; hidden labels preserve width and expose only current state)",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:325-355 (grid stack, exact fill token, disabled opacity/cursor)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:1495-1534 (single selected label; disabled opacity 0.6; hover fill hardcoded even at rest)"
+      ],
+      "evidence": "Rust uses alias_interactive_bg_hover as the permanent background and changes label width across more/loading/processing/retry/start. Oracle uses hover-solid at rest and overlays all labels in one grid cell.",
+      "recommended_fix": "Measure/render the full label set in one overlapping native stack or reserve max width; use exact fill token and state pointer/disabled treatment."
+    },
+    {
+      "id": "UIEDGE-015",
+      "category": "empty/loading/error states",
+      "severity": "critical",
+      "confidence": "medium-high",
+      "mechanically_convertible": true,
+      "owner_lane_recommendation": "chat transcript edge-states lane",
+      "title": "Session-level loading-history and open-error transcript states appear unwired in the native Chat view",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:252-257 (loadingHistory hint and openError message render before history control)",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:212-216 (loading hint typography reacts to font settings)",
+        "packages/client/ui-chat/src/client/chat/ChatView.module.css:319-323 (open error typography)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:1495-1535 (history control exists)",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:1852 (history control inserted in flow)"
+      ],
+      "evidence": "Greps of the native Chat view and GPUI app found no open_error/loading_history/loadError render path. The chrome model exposes only history_state and file_open_error, not session openState/openError. Confidence is medium-high because backend/session state may be mapped indirectly outside these files, but no render evidence exists.",
+      "recommended_fix": "Trace Host openState/openError into ChatChrome and render exact oracle rows before older-history control; add loading/open-error replay evidence."
+    }
+  ],
+  "counts": {
+    "total": 15,
+    "critical": 3,
+    "high": 7,
+    "medium": 5,
+    "mechanically_convertible": 8
+  },
+  "screenshots": [],
+  "screenshot_blocking_evidence": {
+    "status": "blocked-by-lane-constraints",
+    "reason": "Evidence-only static audit on shared/free VM: no compile, no application launch, and no server restart permitted. Therefore no new oracle/Rust screenshots were captured.",
+    "substitute": "Exact source line references and grep-negative integration evidence are supplied for every finding. Prior wave artifacts contain runtime screenshots but were not required for this residual static inventory."
+  },
+  "working_tree_status_after_audit": "## vm3rem13/ui-edge-residual-inventory",
+  "validation": [
+    {
+      "command": "python3 -m json.tool ui-edge-residual-inventory.json >/dev/null",
+      "result": "pass"
+    },
+    {
+      "command": "python3 artifact reference validator (path exists + line ranges valid)",
+      "result": "pass",
+      "checked_reference_count": 71,
+      "errors": []
+    },
+    {
+      "command": "git -C /Users/devin/dsh13-lane-ui-edge-residual-inventory status --short --branch",
+      "result": "pass",
+      "stdout": "## vm3rem13/ui-edge-residual-inventory"
+    },
+    {
+      "command": "git -C /Users/devin/dsh13-lane-ui-edge-residual-inventory rev-parse HEAD",
+      "result": "pass",
+      "stdout": "214a7664009335d9d0f1b21f2c83b3e35b538eb3"
+    },
+    {
+      "command": "git -C /Users/devin/dsh13-lane-ui-edge-residual-inventory diff --name-only dfe4ee7390a488f463c97e4f9140800f654fe38b..HEAD",
+      "result": "pass",
+      "stdout": "rust/apps/dsh-gpui/src/main.rs\nrust/apps/dsh-gpui/src/models_settings.rs\nrust/apps/dsh-gpui/src/settings_integrations.rs\nrust/crates/client/web/src/browser_app.rs"
+    },
+    {
+      "command": "cargo check/build/test",
+      "result": "not-run-by-design",
+      "reason": "lane explicitly forbids compilation and implementation; evidence-only static audit"
+    }
+  ],
+  "validation_summary": {
+    "json_parse": "pass",
+    "reference_validation": "pass",
+    "compile": "not-run-by-design",
+    "screenshots": "not-captured-by-design"
+  }
+}

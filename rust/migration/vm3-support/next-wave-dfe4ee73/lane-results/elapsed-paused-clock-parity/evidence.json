@@ -1,0 +1,123 @@
+{
+  "lane": "elapsed-paused-clock-parity",
+  "status": "completed_with_out_of_scope_residual",
+  "branch": "vm3rem13/elapsed-paused-clock-parity",
+  "worktree": "/Users/devin/dsh13-lane-elapsed-paused-clock-parity",
+  "base_commit": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "commit": "bf248ce74f93d83878264164d68e75b27133abe0",
+  "production_files_changed": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "oracle_evidence": [
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+      "lines": "25-35",
+      "fact": "RunningStatus stores now in component state, updates it on a 1000 ms interval only when a start exists and neither paused nor holding, and formats max(1000, now-start)."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatFlow.tsx",
+      "lines": "33-40,91-98",
+      "fact": "paused is connection state disconnected/connecting; holding is running=false while latest turn remains open and hides the running row."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+      "lines": "20-30",
+      "fact": "closed rows compute elapsed as turn.end.time - turn.start.time clamped to one second; aborted/interrupted show Stopped and error shows Failed instead of elapsed time; other reasons retain duration."
+    },
+    {
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/message-chrome.ts",
+      "lines": "13,54-64",
+      "fact": "live clock interval is 1000 ms and duration fragments floor whole seconds without leading zeroes."
+    }
+  ],
+  "rust_changes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "385-423",
+      "change": "Added RunningClockBridge and running_clock_paused: clock state is seeded when the turn window changes and advance() is a no-op while paused, preserving the frozen displayed timestamp; resume uses current wall time, matching oracle catch-up rather than subtracting disconnected time."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "656-685",
+      "change": "ChatRuntime owns the bridge, seeds it during replace_window, and exposes advance_running_clock."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "821-908",
+      "change": "The session watcher now subscribes to Session snapshot invalidation as well as journal/projection invalidation. OpenState transitions update the clock immediately (no-op while entering pause; wall-time catch-up when Open resumes) without refolding unchanged transcript windows, and running-bit invalidations repaint the holding/running boundary."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "12436-12469",
+      "change": "The single latched per-running-stretch timer now reads SessionSnapshot.open_state, treats Cold/Loading/Error as unobservable/paused, mutates committed clock state only when unpaused, and notifies only after a committed tick."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "12655-12660",
+      "change": "Row::RunningStatus receives the committed frozen clock value instead of calling chrono::Utc::now() during row construction."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "3804-3862 diff",
+      "change": "Removed the duplicate always-on shell clock task; the running clock now exists only for the mounted running stretch, like the oracle component interval."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "14384-14474",
+      "change": "Added unit coverage for freeze/resume wall-time semantics, no paused rebasing, observability mapping, Completed in 48s, Stopped, Failed, and missing-start Completed rows."
+    }
+  ],
+  "unchanged_parity_surfaces": [
+    "Completed-turn rows already use durable event end_time_ms-start_time_ms at rust/apps/dsh-gpui/src/main.rs:477-484 and were not changed semantically.",
+    "StatsPills/TurnUsagePanel now_ms bridging remains separate; no transcript row, input bar, settings, or browser client/web files were edited."
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs",
+      "cwd": "/Users/devin/dsh13-lane-elapsed-paused-clock-parity",
+      "exit": 0
+    },
+    {
+      "command": "git diff --check && git status --short --branch",
+      "cwd": "/Users/devin/dsh13-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "output": "## vm3rem13/elapsed-paused-clock-parity"
+    },
+    {
+      "command": "python3 static oracle/Rust assertion script (10 checks)",
+      "cwd": "/Users/devin/dsh13-lane-elapsed-paused-clock-parity",
+      "exit": 0,
+      "checks": [
+        "oracle_running_effect_freezes_when_paused_or_holding",
+        "oracle_completed_duration_uses_event_end_minus_start",
+        "rust_clock_bridge_present",
+        "rust_pause_mapping_present",
+        "rust_tick_commits_only_unpaused_state",
+        "rust_session_observability_subscription",
+        "rust_open_state_transition_advances_clock",
+        "rust_row_uses_committed_clock_not_direct_wall_now",
+        "rust_completed_rows_use_event_end_minus_start",
+        "duplicate_unpaused_shell_clock_removed",
+        "pause_unit_test_present",
+        "terminal_unit_test_present"
+      ]
+    }
+  ],
+  "not_run": [
+    {
+      "command": "cargo check/test or application launch",
+      "reason": "shared-VM lane instructions prohibit compilation unless explicitly allowed; parent will compile. rustfmt parses the edited Rust source, but type checking remains parent-owned."
+    }
+  ],
+  "screenshot_blocking_evidence": {
+    "screenshots": [],
+    "reason": "No screenshot was possible under the lane constraint: cargo build/test/application launch was explicitly disallowed on the shared VM, and this is a temporal clock-state bridge rather than a static visual restyle. Evidence is oracle-line comparison plus rustfmt/static/unit-source assertions."
+  },
+  "out_of_scope_residual_blocker": {
+    "severity": "material for real post-open carrier disconnect parity",
+    "path": "rust/apps/dsh-gpui/src/remote.rs",
+    "lines": "670-724,846-852,857-877",
+    "finding": "NativeSessionEventStream stores the StreamFailureListener but never invokes it after the follow socket fails post-open; follow() only completes the startup ready channel with the error. Consequently Session.fail_event_stream may never mark OpenState::Error for a post-open carrier loss, so the new main.rs pause bridge cannot observe that loss. remote.rs is outside this lane\u2019s permitted production-edit scope and was not edited.",
+    "suggested_owner": "session event transport/reconnect lane"
+  }
+}

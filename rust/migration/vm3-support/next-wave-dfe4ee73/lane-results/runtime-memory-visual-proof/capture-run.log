@@ -1,0 +1,5 @@
+COMMAND: capture_gpui_visual_parity.sh /tmp/dsh13-runtime-target/debug/dsh-gpui runtime-capture-214a7664
+START: 2026-11-28T14:58:32Z
+captured visual parity evidence in runtime-capture-214a7664
+RC: 0
+END: 2026-11-28T14:58:43Z

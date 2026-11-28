@@ -1,0 +1,22 @@
+{
+  "summary": "Implemented and locally committed exact oracle vector conversion for native input-bar action glyphs in rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs. Independent/primary stop now share vector geometry matching InputBar.tsx:558-559/577-579 rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor in the 16x16 viewBox; sending uses the exact InputBar.tsx:581-584 r=6 stroke-width=2 35%-opacity circle plus round-capped M8 2a6 6 0 0 1 6 6 arc and oracle 800ms clockwise spin; send uses the verbatim InputBar.tsx:588-590 arrow path instead of send-outline. Added unit coverage for pinned markup/path expansion/rotation/state precedence. Evidence: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/evidence.json; static validator/output: validate_inputbar_action_glyphs.py and static-validation.json.",
+  "status": "completed-static-validated-awaiting-parent-cargo-validation",
+  "branch": "vm3rem13/inputbar-action-glyph-exactness",
+  "commit": "d401e134d058520fba49f9e81dc79435e77d0f53",
+  "validation": [
+    "base reset/validated before implementation: 214a7664009335d9d0f1b21f2c83b3e35b538eb3; commit parent confirmed as 214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+    "python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py: pass, all oracle/static geometry checks true; output written to static-validation.json",
+    "rustfmt --edition 2024 --check rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs: pass after commit",
+    "git diff --check: pass after commit",
+    "python3 -m py_compile validate_inputbar_action_glyphs.py: pass",
+    "python3 -m json.tool evidence.json: pass",
+    "git diff --name-only 214a7664009335d9d0f1b21f2c83b3e35b538eb3..HEAD: only rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "git status --porcelain=v1 | wc -l: 0 after commit"
+  ],
+  "blockers": [
+    "cargo check/test not run locally because the shared-VM lane instruction prohibits cargo check/build/test unless focused compilation is explicitly allowed; parent should run cd rust && cargo check -p dsh-client-ui-conversation and a focused dsh-client-ui-conversation input_bar test.",
+    "No screenshot produced: shared-VM instructions prohibit cargo build/test/run and restarting parent shells/servers, and no already-running instance of this branch/worktree was available; screenshot-blocking evidence is recorded in evidence.json.",
+    "Reduced-motion 2400ms spinner variant remains a documented residual because neither InputBarFacts nor the owned native shell surface exposes reduced-motion state and apps/dsh-gpui/src/main.rs is outside lane ownership."
+  ],
+  "worktree": "/Users/devin/dsh13-lane-inputbar-action-glyph-exactness"
+}

@@ -1,0 +1,22 @@
+{
+  "summary": "Implemented and locally committed menu surface opacity/phase motion, menu material and viewport geometry corrections, modal frame/overflow/enter-motion semantics, PrimitiveHostFacts host-media/modality/frame propagation seams, tooltip/hovercard host-fact integration, closing-hover pointer ownership, and exact modal initial-focus/tab-trap/restoration models. Machine-readable oracle comparison and gap evidence is in lane-result.json.",
+  "status": "complete-static-validated",
+  "branch": "vm3rem13/menu-surface-motion-host-parity",
+  "commit": "e64a300d935207d6568f093a653f3f90c628bd1f",
+  "validation": [
+    "Base reset/verified at 214a7664009335d9d0f1b21f2c83b3e35b538eb3 before editing; commit parent is exactly that base.",
+    "rustfmt --edition 2024 on all eight modified ui-primitives files: exit 0.",
+    "git diff --check before commit and git diff --check HEAD^ HEAD after commit: exit 0.",
+    "rustfmt --edition 2024 --check on all eight modified ui-primitives files after commit: RUSTFMT_CHECK_OK.",
+    "python3 /tmp/validate_menu_surface_lane.py: ok=true for oracle menu timing/opacity/easing, menu material/width, modal geometry/motion, focus restoration, host-fact seams, lane file scope, and advanced-base parent; saved as static-validation-post-commit.json.",
+    "python3 -m json.tool lane-result.json and static-validation-post-commit.json: ARTIFACT_JSON_OK.",
+    "git status --porcelain after commit: empty.",
+    "cargo check/build/test intentionally not run because the lane instructions prohibit compilation on the shared disk without explicit focused-compilation permission."
+  ],
+  "blockers": [
+    "Rust type checking and runtime behavior remain unverified because cargo check/build/test were prohibited by the shared-VM lane constraints.",
+    "No screenshot could be captured because launching the native GPUI client would require compilation; screenshot-blocking evidence is recorded in lane-result.json.",
+    "GPUI fundamentally cannot yet represent backdrop-filter compositing, CSS anchor-name/position-try, DOM ARIA/containment/inert facts, automatic CSS media queries, recursive pointer-events:none over arbitrary children, or zero-duration animations; these gaps are documented in lane-result.json."
+  ],
+  "worktree": "/Users/devin/dsh13-lane-menu-surface-motion-host-parity"
+}

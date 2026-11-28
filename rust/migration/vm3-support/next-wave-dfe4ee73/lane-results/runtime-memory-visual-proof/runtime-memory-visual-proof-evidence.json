@@ -1,0 +1,395 @@
+{
+  "schema": "dsh.vm3.wave13.runtime-memory-visual-proof/v1",
+  "lane": "runtime-memory-visual-proof",
+  "status": "partial_runtime_acceptance_shell_only_memory_passed_settings_and_composer_defects_live_backend_blocked",
+  "worktree": "/Users/devin/dsh13-lane-runtime-memory-visual-proof",
+  "branch": "vm3rem13/runtime-memory-visual-proof",
+  "base_commit": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "base_log": "214a7664 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into devin/vm3-wave12-combined-validation-867",
+  "oracle_checkout": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "read_only": true
+  },
+  "production_files_modified": false,
+  "git_status_after_validation": "## vm3rem13/runtime-memory-visual-proof (clean; artifact writes are outside the worktree)",
+  "commands": {
+    "worktree_create": "git -C /Users/devin/repos/deepseek-harness-gpui worktree add -b vm3rem13/runtime-memory-visual-proof /Users/devin/dsh13-lane-runtime-memory-visual-proof dfe4ee7390a488f463c97e4f9140800f654fe38b",
+    "worktree_update_to_current_base": "git reset --hard 214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+    "combined_build_attempt": "CARGO_TARGET_DIR=/tmp/dsh13-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui -p dsh",
+    "gpui_build": "CARGO_TARGET_DIR=/tmp/dsh13-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui",
+    "visual_capture_control": "capture_gpui_visual_parity.sh /tmp/dsh13-runtime-target/debug/dsh-gpui runtime-capture-214a7664",
+    "memory_base": "python3 measure_process_tree_rss.py --command '[\"/tmp/dsh13-runtime-target/debug/dsh-gpui\"]' --isolated-state --duration-ms 12000 --interval-ms 100 --output-prefix evidence/memory-base-214a7664",
+    "light_use": "capture_light_use.sh /tmp/dsh13-runtime-target/debug/dsh-gpui light-use-214a7664",
+    "cleanup": "rm -rf /tmp/dsh13-runtime-target"
+  },
+  "build": {
+    "parent_provided_precheck": "cargo check -p dsh-gpui passed in /tmp/dsh13-runtime-target (55.45s, rc=0) before this lane began; not rerun because the cache was warm",
+    "combined_build_attempt": {
+      "log": "cargo-build-dsh-gpui-dsh.log",
+      "rc": 101,
+      "real_seconds": 62.11,
+      "failure": "error[E0063]: missing field `extra` in initializer of `ContentBlock`",
+      "failure_source": "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420",
+      "type_source": "rust/crates/llm/llm/src/units/u085b/types.rs:112-145",
+      "impact": "the Rust dsh backend executable was not produced; therefore dsh-gpui had no sibling dsh backend to launch"
+    },
+    "gpui_build": {
+      "log": "cargo-build-dsh-gpui.log",
+      "rc": 0,
+      "cargo_finished_seconds": 54.43,
+      "binary": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+      "binary_sha256": "1f3907f8bea2bf8debfb974eaa51667d01df8a67a96b3e4d9feb3b38972c2ff7",
+      "binary_note": "debug/unoptimized binary; target directory was removed after captures to restore shared disk",
+      "binary_size_reported": "140M as reported by ls -lh before cleanup; exact byte count was not preserved"
+    },
+    "cleanup": {
+      "log": "cleanup-target.log",
+      "target_removed": true,
+      "disk_before_available_gib": 2.0,
+      "disk_after_available_gib": 11.0
+    }
+  },
+  "runtime_launch": {
+    "launched": true,
+    "process": "dsh-gpui",
+    "backend_launched": false,
+    "backend_absent_reason": "rust/apps/dsh-gpui/src/launch.rs:145-153 requires DSH_DESKTOP_HOST or a sibling executable named dsh; cargo build -p dsh failed before producing that executable",
+    "backend_ready_chain": "rust/apps/dsh-gpui/src/main.rs:13615 enters the Host connection path only on BackendState::Ready; install_session_runtime call sites include main.rs:7210, 7351, 7994, 8305, 8363, and 13781",
+    "visible_disconnected_error": "Host session is not connected",
+    "disconnected_error_source": "rust/apps/dsh-gpui/src/main.rs:637-640",
+    "stderr_stdout": "light-use-214a7664/memory-light.stderr.log and memory-light.stdout.log are empty"
+  },
+  "memory": {
+    "budget_mib": 150,
+    "scope": "external macOS ps RSS process-tree sampling of the real debug native shell in isolated state; no backend process existed, so this is not full product process-tree acceptance",
+    "base": {
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "launch_2s_mib": 95.375,
+      "idle_10s_mib": 95.375,
+      "final_before_sigterm_mib": 95.344,
+      "peak_total_mib": 95.391,
+      "backend_first_seen": null,
+      "node_bridge_first_seen": null,
+      "summary_path": "evidence/memory-base-214a7664.summary.json",
+      "jsonl_path": "evidence/memory-base-214a7664.jsonl"
+    },
+    "light_use": {
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "launch_2s_mib": 80.641,
+      "idle_10s_mib": 110.141,
+      "final_before_sigterm_mib": 110.062,
+      "peak_total_mib": 110.156,
+      "backend_first_seen": null,
+      "node_bridge_first_seen": null,
+      "summary_path": "light-use-214a7664/memory-light.summary.json",
+      "jsonl_path": "light-use-214a7664/memory-light.jsonl"
+    },
+    "comparison": {
+      "peak_delta_mib": 14.765,
+      "base_margin_to_budget_mib": 54.609,
+      "light_margin_to_budget_mib": 39.844,
+      "shell_only_result": "PASS: base peak 95.391 MiB and light-use peak 110.156 MiB are below 150 MiB",
+      "full_product_result": "BLOCKED/NOT MEASURED: no dsh backend process tree because backend compilation failed"
+    },
+    "light_use_rss_transitions": [
+      {
+        "elapsed_ms": 128.219,
+        "rss_mib": 18.125,
+        "interpretation": "first sample before window/GPUI initialization completed"
+      },
+      {
+        "elapsed_ms": 1362.169,
+        "rss_mib": 80.641,
+        "interpretation": "window/runtime initialization"
+      },
+      {
+        "elapsed_ms": 2012.745,
+        "rss_mib": 94.625,
+        "interpretation": "idle window initialized"
+      },
+      {
+        "elapsed_ms": 4540.641,
+        "rss_mib": 100.844,
+        "interpretation": "composer typing/submission interaction region"
+      },
+      {
+        "elapsed_ms": 4678.425,
+        "rss_mib": 107.328,
+        "interpretation": "post-submission/session surface interaction region"
+      },
+      {
+        "elapsed_ms": 7244.549,
+        "rss_mib": 109.922,
+        "interpretation": "settings/menu interaction region"
+      },
+      {
+        "elapsed_ms": 19945.894,
+        "rss_mib": 110.062,
+        "interpretation": "final before SIGTERM"
+      }
+    ]
+  },
+  "screenshots": {
+    "corrected_light_use": {
+      "light-composer-attempt.png": {
+        "path": "light-use-214a7664/light-composer-attempt.png",
+        "sha256": "7dc187991063b727fa55c11dc92d3488064281a0a20432d7b658442561b6ea7b",
+        "bytes": 178889,
+        "width": 1440,
+        "height": 900
+      },
+      "light-composer-filled.png": {
+        "path": "light-use-214a7664/light-composer-filled.png",
+        "sha256": "b685f24e567f29880bbbaf81d38571f331f3aa72dc7073b7169f91da063c8c02",
+        "bytes": 182597,
+        "width": 1440,
+        "height": 900
+      },
+      "light-hero.png": {
+        "path": "light-use-214a7664/light-hero.png",
+        "sha256": "06defb3358a9d6599b92bd4969330f8b9f906211956eff320eb7f48a37d13fff",
+        "bytes": 184222,
+        "width": 1440,
+        "height": 900
+      },
+      "light-more-menu.png": {
+        "path": "light-use-214a7664/light-more-menu.png",
+        "sha256": "7ca3ad31e5c973882a0e3d240552c7c6f979d1d30223e611015cce4e8f092682",
+        "bytes": 185189,
+        "width": 1440,
+        "height": 900
+      },
+      "light-settings-open.png": {
+        "path": "light-use-214a7664/light-settings-open.png",
+        "sha256": "1983d3a05a0ed701d3f8d4d69e23a53a03ba62e394bdd5433489641d62d42401",
+        "bytes": 213282,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "initial_control_capture": {
+      "hero.png": {
+        "path": "runtime-capture-214a7664/hero.png",
+        "sha256": "90e713ce731262f7e103f6dfaa4c9c5629c6f31817e64b40aae955477356e8c9",
+        "bytes": 183909,
+        "width": 1440,
+        "height": 900
+      },
+      "settings-default.png": {
+        "path": "runtime-capture-214a7664/settings-default.png",
+        "sha256": "d831610972964915ded7ac355911281337c2d8b9673a2ac7d0930d9e7b766d82",
+        "bytes": 207941,
+        "width": 1440,
+        "height": 900
+      },
+      "settings-general.png": {
+        "path": "runtime-capture-214a7664/settings-general.png",
+        "sha256": "07bfa08248b3b152cfc202a8313557b66d70de188f801341b67ad35cf1aee980",
+        "bytes": 157127,
+        "width": 1440,
+        "height": 900
+      },
+      "settings-models.png": {
+        "path": "runtime-capture-214a7664/settings-models.png",
+        "sha256": "d5f6aee7e35798a15944c90441041d70b2807b3a973d7be246616b18d17c1733",
+        "bytes": 772154,
+        "width": 1440,
+        "height": 900
+      },
+      "transcript-attempt.png": {
+        "path": "runtime-capture-214a7664/transcript-attempt.png",
+        "sha256": "d5f6aee7e35798a15944c90441041d70b2807b3a973d7be246616b18d17c1733",
+        "bytes": 772154,
+        "width": 1440,
+        "height": 900
+      },
+      "transcript-composer-filled.png": {
+        "path": "runtime-capture-214a7664/transcript-composer-filled.png",
+        "sha256": "d5f6aee7e35798a15944c90441041d70b2807b3a973d7be246616b18d17c1733",
+        "bytes": 772154,
+        "width": 1440,
+        "height": 900
+      }
+    },
+    "control_capture_warning": "runtime-capture-214a7664/transcript-composer-filled.png and transcript-attempt.png are byte-identical to settings-models.png because the copied prior-wave harness used obsolete composer coordinates; those two labels are invalid visual evidence. The corrected capture_light_use.sh run supplies the valid composer evidence.",
+    "oracle_reference": {
+      "oracle-settings-general-1440x900.png": {
+        "path": "oracle-reference-settings-general-1440x900.png",
+        "sha256": "b77f06e25af13a8945a0a161543ba53d43032e485231cabec3976c68d6e82692",
+        "bytes": 166702,
+        "width": 1440,
+        "height": 900,
+        "copied_from": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-f8938518b0/lane-results/stats-memory-visual-acceptance/oracle-settings-general-1440x900.png",
+        "purpose": "visual oracle comparison for settings title/rows; not produced by this lane"
+      }
+    }
+  },
+  "visual_observations": [
+    {
+      "surface": "hero",
+      "path": "light-use-214a7664/light-hero.png",
+      "observation": "Native GPUI launches a real window with left rail (DSH Local Build, New Session, Plugins, Automation tasks, More, workspaces, Settings), hero title Into the Unknown Preview, workspace chooser, hero composer placeholder, plus/send controls, and red Disconnected status."
+    },
+    {
+      "surface": "composer-filled",
+      "path": "light-use-214a7664/light-composer-filled.png",
+      "observation": "Exact typed text \u201cReply with a short markdown sample\u201d is visible in the native composer; the send control becomes blue/active."
+    },
+    {
+      "surface": "composer-attempt",
+      "path": "light-use-214a7664/light-composer-attempt.png",
+      "observation": "Enter submits/clears the visible draft, moves to a New session/docked-composer arrangement, and displays orange \u201cHost session is not connected\u201d. No thinking row, tool row, running stop control, or assistant response can appear because no session backend exists. The cleared draft is also direct evidence of the composer-retention defect below."
+    },
+    {
+      "surface": "settings",
+      "path": "light-use-214a7664/light-settings-open.png",
+      "observation": "Settings modal opens with General/Models/Plugins/Agent presets navigation. Appearance, font size, Work details, collapse, replies, a coding-view toggle, and Edit shortcuts are visible. However the modal title and several local row titles render only as ellipses despite available width: compare oracle-reference-settings-general-1440x900.png, where \u201cSettings\u201d, \u201cPermission\u201d, \u201cLanguage\u201d, \u201cShow coding view\u201d, and \u201cKeyboard shortcuts\u201d are fully visible. Under the disconnected backend it also shows \u201cFailed to load\u201d and host-provided rows are absent."
+    },
+    {
+      "surface": "models-settings",
+      "path": "runtime-capture-214a7664/settings-general.png",
+      "observation": "The Models settings section is reachable and reports \u201cLoading the provider directory failed: desktop backend is unavailable\u201d with Retry, an expected consequence of the missing backend rather than a successful provider-directory validation."
+    },
+    {
+      "surface": "more-menu",
+      "path": "light-use-214a7664/light-more-menu.png",
+      "observation": "The sidebar More menu opens with exactly \u201cBrowse other plugins\u201d and \u201cCreate your plugin\u201d, matching oracle copy in packages/client/ui-entry-customization/src/client/locales.ts:5-6."
+    },
+    {
+      "surface": "plugins-panel",
+      "path": "runtime-capture-214a7664/settings-models.png",
+      "observation": "The main Plugins panel is reachable but reports \u201cCould not read all plugins, possibly due to a network problem\u201d with Retry while disconnected."
+    }
+  ],
+  "surface_coverage": {
+    "composer": "captured typed draft, disconnected submission failure, and unconditional draft-loss defect",
+    "settings_modal": "captured; exposes backend-independent ellipsized-title defect and backend-dependent missing host rows",
+    "settings_models": "captured with backend-unavailable error",
+    "more_menu": "captured",
+    "plugins_panel": "captured with backend/network error",
+    "tooltip": "not independently captured; stop/send tooltip implementation exists statically at rust/apps/dsh-gpui/src/main.rs:12054-12111 but hover evidence was not required once menu/modal/settings evidence was reachable",
+    "stop_control": "blocked at runtime because no running session; static implementation/oracle references below",
+    "thinking_rows": "blocked at runtime because no running session/backend",
+    "tool_rows": "blocked at runtime because no running session/backend"
+  },
+  "static_oracle_crosscheck": {
+    "rust_stop_control": "rust/apps/dsh-gpui/src/main.rs:12012-12111 implements primary and independent stop controls, exact centered 10px rounded-square stop glyph, cancellation click, and Esc Esc tooltip copy.",
+    "rust_stop_shortcut": "rust/apps/dsh-gpui/src/main.rs:8384-8449 implements Session cancel plus the double-Escape sequence with running/removed/continuable-subagent eligibility, matching session+turn identity, and a 500ms deadline.",
+    "oracle_stop": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts:260-295; stop-shortcut.ts:18-69; skeleton/InputBar.tsx:366-405 and 556-586",
+    "oracle_thinking_tool_rows": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx:30-118 and contract/chat-nodes.ts:53-135",
+    "excerpts": [
+      "source-reference-excerpts.txt",
+      "oracle-reference-excerpts.txt"
+    ]
+  },
+  "browser_webui": {
+    "validated": false,
+    "reason": "not cheap under the lane constraints: rust/apps/web/dist does not exist, wasm-bindgen CLI is absent even though wasm32-unknown-unknown is installed, and the shared disk was at 2.0GiB free/99% used before cleanup. Installing wasm-bindgen and compiling the WASM/web host would have been a new broad toolchain/build cost.",
+    "static_check_log": "browser-webui-static-check.log",
+    "static_readme_boundary": "rust/apps/web/README.md says composer execution is narrow (text-only, NVIDIA NIM/Nemotron default, smoke tool registry) and full controller paging/projections/subagent streaming/settings/uploads/file actions remain migration gaps."
+  },
+  "blockers": [
+    "A backend-independent composer parity defect is validated: the Rust shell clears drafts unconditionally at rust/apps/dsh-gpui/src/main.rs:2806-2812 and 8960-8965, while the oracle keeps failed/refused submissions editable. It needs a production fix outside this validation-only lane.",
+    "Settings General is not parity-clean even before backend-dependent rows: runtime captures show local modal/row titles ellipsized to dots, and static ordering/copy crosscheck shows permission order -20 misplaced plus no composer-enter row owner. These need production fixes outside this validation-only lane.",
+    "Full runtime acceptance of thinking rows, tool rows, stop button behavior, settings provider data, plugin data, and real composer execution is blocked because `cargo build -p dsh` fails: rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420 constructs ContentBlock::Text without the `extra` field required by rust/crates/llm/llm/src/units/u085b/types.rs:112-145. See cargo-build-dsh-gpui-dsh.log lines around error[E0063].",
+    "No sibling `dsh` executable existed; rust/apps/dsh-gpui/src/launch.rs:145-153 therefore ran the shell without a backend. The measured memory is shell-only, not the complete product process tree.",
+    "The copied prior-wave visual harness had stale composer coordinates for the updated UI; its transcript-labelled images are invalid. Corrected controlled coordinates were validated in capture_light_use.sh.",
+    "Browser WebUI runtime was not cheaply runnable because dist was absent, wasm-bindgen CLI missing, and shared disk was critically full before cleanup."
+  ],
+  "artifact_files": [
+    "browser-webui-static-check.log",
+    "capture-run.log",
+    "capture_gpui_visual_parity.sh",
+    "capture_light_use.sh",
+    "cargo-build-dsh-gpui-dsh.log",
+    "cargo-build-dsh-gpui.log",
+    "cleanup-target.log",
+    "evidence/memory-base-214a7664.jsonl",
+    "evidence/memory-base-214a7664.stderr.log",
+    "evidence/memory-base-214a7664.stdout.log",
+    "evidence/memory-base-214a7664.summary.json",
+    "light-use-214a7664/interactions.json",
+    "light-use-214a7664/light-composer-attempt.png",
+    "light-use-214a7664/light-composer-filled.png",
+    "light-use-214a7664/light-hero.png",
+    "light-use-214a7664/light-more-menu.png",
+    "light-use-214a7664/light-settings-open.png",
+    "light-use-214a7664/measure.stderr.log",
+    "light-use-214a7664/measure.stdout.log",
+    "light-use-214a7664/memory-light.jsonl",
+    "light-use-214a7664/memory-light.stderr.log",
+    "light-use-214a7664/memory-light.stdout.log",
+    "light-use-214a7664/memory-light.summary.json",
+    "light-use-run.log",
+    "measure_process_tree_rss.py",
+    "memory-base-run.log",
+    "oracle-reference-excerpts.txt",
+    "oracle-reference-settings-general-1440x900.png",
+    "runtime-capture-214a7664/capture-manifest.json",
+    "runtime-capture-214a7664/dsh-gpui.launch.log",
+    "runtime-capture-214a7664/hero.png",
+    "runtime-capture-214a7664/instance/instance.lock",
+    "runtime-capture-214a7664/settings-default.png",
+    "runtime-capture-214a7664/settings-general.png",
+    "runtime-capture-214a7664/settings-models.png",
+    "runtime-capture-214a7664/transcript-attempt.png",
+    "runtime-capture-214a7664/transcript-composer-filled.png",
+    "runtime-memory-visual-proof-evidence.json",
+    "source-reference-excerpts.txt"
+  ],
+  "validated_defects": [
+    {
+      "id": "RUNTIME-COMPOSER-DRAFT-LOST-ON-FAILED-SUBMIT",
+      "severity": "user-visible parity defect",
+      "runtime_evidence": [
+        "light-use-214a7664/light-composer-filled.png",
+        "light-use-214a7664/light-composer-attempt.png"
+      ],
+      "observed": "The typed draft is visible before Enter; after the disconnected submission fails with \u201cHost session is not connected\u201d, the visible composer is empty.",
+      "rust_source": "rust/apps/dsh-gpui/src/main.rs:2806-2812 and 8960-8965 clear the composer immediately after every submit attempt, before success/failure is known.",
+      "oracle_source": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/machine.ts:205-216 commits draft only when sink settlement is ok; facade.ts:816-823 states serialization failure settles as failed and keeps the draft.",
+      "why_real": "This is not backend-dependent error text alone: even the disconnected path exercises the failure branch, and the oracle contract says failed/refused submission returns to editing unchanged.",
+      "fixed_by_this_lane": false,
+      "note": "Validation-only lane; no production file edited."
+    },
+    {
+      "id": "RUNTIME-SETTINGS-TITLES-ELLIPSIZED",
+      "severity": "user-visible parity defect",
+      "runtime_evidence": [
+        "light-use-214a7664/light-settings-open.png",
+        "oracle-reference-settings-general-1440x900.png"
+      ],
+      "observed": "The Rust modal title and settings_row titles collapse to \u201c...\u201d/ellipsis even in a 1440\u00d7900 viewport with abundant width. This affects local rows independent of backend availability: Language, Show coding view, and Keyboard shortcuts lack visible titles while their controls/descriptions render.",
+      "rust_source": "rust/crates/client/ui-settings-general/src/units/u158b/views.rs:978-992 uses truncated(copy(locale, \"title\")); rust/apps/dsh-gpui/src/main.rs:10394-10407 uses truncated(title); rust/crates/ui-prelude/src/components.rs:143-150 applies min_w_0/overflow_hidden/text_ellipsis.",
+      "oracle_source": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/SettingsRoot.tsx:72-112 composes visible title/header slots; oracle screenshot shows full title and row labels at identical 1440\u00d7900 viewport.",
+      "why_real": "The affected Language/coding-view/shortcut labels are local and present in the Rust locale/copy tables, so backend failure does not explain their collapse.",
+      "fixed_by_this_lane": false,
+      "note": "Validation-only lane; no production file edited."
+    }
+  ],
+  "static_parity_mismatches": [
+    {
+      "id": "STATIC-SETTINGS-GENERAL-ORDER-PERMISSION",
+      "status": "statically_confirmed_runtime_manifestation_blocked_by_backend",
+      "observed": "Rust hardcodes permission after link-opening/performance near rust/apps/dsh-gpui/src/main.rs:11358-11449; oracle registers permission order -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, performance-usage 30.",
+      "rust_source": "rust/apps/dsh-gpui/src/main.rs:11282-11449",
+      "oracle_source": "packages/client/ui-permission-presets/src/client/index.ts:169-175; packages/client/locale/src/client/index.ts:622-629; packages/client/ui-theme/src/client/index.ts:630-646; packages/client/ui-chat/src/client/apply.ts:174-218; packages/client/ui-shortcuts/src/client/index.ts:40-46",
+      "impact": "When the Host supplies permission settings, the Rust General ordering cannot match the oracle even if every row renders."
+    },
+    {
+      "id": "STATIC-SETTINGS-COMPOSER-ENTER-ROW-MISSING",
+      "status": "statically_confirmed_not_visible_in_captured_viewport",
+      "observed": "Oracle registers composer-enter at settings.general.item order 20. The Rust crate contains an enter-behavior row implementation at rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:33-231, but rust/apps/dsh-gpui/src/main.rs never references enter_behavior/EnterBehavior/busy_enter and the hardcoded General body omits it.",
+      "oracle_source": "packages/client/ui-conversation/src/client/apply.ts:195-200",
+      "impact": "Composer Enter behavior preference appears absent from native General settings; because the captured panel is scrollable, this needs backend-connected visual confirmation but the static body has no row owner.",
+      "rust_source": "rust/apps/dsh-gpui/src/main.rs hardcoded General body; unused implementation rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:33-231"
+    }
+  ]
+}

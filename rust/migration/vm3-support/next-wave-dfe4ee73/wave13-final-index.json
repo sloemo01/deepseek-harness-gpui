@@ -1,0 +1,45 @@
+{
+  "artifact": "wave13-final-index",
+  "central_base": "1c43d94a",
+  "validation_base": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "workflow": "wfr-6e51ddb7278b4b36b69db0f41a73a6af",
+  "status": "complete; four production branches pushed; combined validation branch pushed; no PRs",
+  "production_branches": {
+    "elapsed-paused-clock-parity": [
+      "vm3rem13/elapsed-paused-clock-parity",
+      "bf248ce74f93d83878264164d68e75b27133abe0"
+    ],
+    "inputbar-action-glyph-exactness": [
+      "vm3rem13/inputbar-action-glyph-exactness",
+      "d401e134d058520fba49f9e81dc79435e77d0f53"
+    ],
+    "menu-surface-motion-host-parity": [
+      "vm3rem13/menu-surface-motion-host-parity",
+      "e64a300d935207d6568f093a653f3f90c628bd1f"
+    ],
+    "transcript-thinking-process-tool-actions": [
+      "vm3rem13/transcript-thinking-process-tool-actions",
+      "b3fea87fc550e05fd7e4f370dcc06f8cddb5e0de"
+    ]
+  },
+  "combined_validation": {
+    "branch": "devin/vm3-wave13-combined-validation-214",
+    "head": "44636dd7e69570624ff9717de2300901f42e8c67",
+    "validation": "cargo check -p dsh-gpui PASS rc=0 in 45.16s"
+  },
+  "runtime_evidence": {
+    "memory": "shell-only base peak 95.391MiB; light-use peak 110.156MiB; not full product acceptance because dsh backend failed to compile",
+    "backend_compile_blocker": "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420 ContentBlock::Text missing required extra field",
+    "validated_defects": [
+      "failed disconnected composer submission loses draft; oracle keeps failed submissions editable",
+      "Settings modal/local row title/copy/order defects remain"
+    ]
+  },
+  "next_priority": [
+    "P0 backend compile blocker",
+    "composer failed-submission draft preservation",
+    "settings appearance/copy/order parity",
+    "transcript/process-group/tool-action residuals",
+    "full backend memory/runtime acceptance"
+  ]
+}

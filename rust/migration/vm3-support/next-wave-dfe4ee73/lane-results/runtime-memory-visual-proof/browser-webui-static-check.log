@@ -1,0 +1,13 @@
+BROWSER_WEBUI_STATIC_CHECK
+COMMAND: ls -la rust/apps/web/dist
+ls: rust/apps/web/dist: No such file or directory
+COMMAND: rustup target list --installed | grep wasm32-unknown-unknown
+wasm32-unknown-unknown
+rc:0
+COMMAND: command -v wasm-bindgen
+rc:1
+COMMAND: df -h /tmp
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   123Gi   101Gi   2.0Gi    99%    3.5M   21M   14%   /System/Volumes/Data
+COMMAND: cargo tree -p dsh-app-web --edges normal --prefix none | grep boot plugin
+dsh-app-web v0.0.0 (/Users/devin/dsh13-lane-runtime-memory-visual-proof/rust/apps/web)

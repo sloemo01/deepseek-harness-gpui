@@ -1,0 +1,9 @@
+COMMAND: ps aux | grep -E '[d]sh-gpui|[d]sh desktop-host' | head -10; df -h /tmp; rm -rf /tmp/dsh13-runtime-target; df -h /tmp; test ! -e /tmp/dsh13-runtime-target && echo target_removed
+before:
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   123Gi   101Gi   2.0Gi    99%    3.5M   21M   14%   /System/Volumes/Data
+after:
+Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on
+/dev/disk4s5   123Gi    91Gi    11Gi    89%    3.5M  119M    3%   /System/Volumes/Data
+target_removed
+NOTE: /tmp/dsh13-runtime-target was lane-owned temporary build output. It was removed only after all runtime captures completed because the shared VM had reached 99% disk use.

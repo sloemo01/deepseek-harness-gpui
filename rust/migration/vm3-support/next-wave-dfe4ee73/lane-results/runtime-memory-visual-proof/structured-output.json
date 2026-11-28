@@ -1,0 +1,25 @@
+{
+  "summary": "Validation-only runtime evidence captured on updated base 214a7664009335d9d0f1b21f2c83b3e35b538eb3. The native GPUI shell built and launched: cargo build -p dsh-gpui succeeded in 54.43s; controlled macOS captures are in runtime-memory-visual-proof-evidence.json and PNGs under the artifact directory. Shell-only external RSS stayed under the 150 MiB target (base peak 95.391 MiB; light-use peak 110.156 MiB), but this is not full product memory acceptance because the Rust dsh backend did not compile/launch. Runtime evidence validated two user-visible parity defects: failed disconnected composer submission loses the draft (oracle keeps failed submissions editable), and Settings modal/local row titles render as ellipses despite available width. Static oracle crosscheck also found General settings permission ordering wrong and the composer-enter row uncomposed. Machine-readable evidence: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/runtime-memory-visual-proof/runtime-memory-visual-proof-evidence.json. No production files were edited and nothing was pushed.",
+  "status": "partial_runtime_acceptance_shell_only_memory_passed_settings_and_composer_defects_live_backend_blocked",
+  "branch": "vm3rem13/runtime-memory-visual-proof",
+  "commit": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "validation": [
+    "git reset --hard 214a7664009335d9d0f1b21f2c83b3e35b538eb3; git rev-parse HEAD confirmed 214a7664009335d9d0f1b21f2c83b3e35b538eb3; final git status was clean apart from the branch line",
+    "CARGO_TARGET_DIR=/tmp/dsh13-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui -p dsh -> rc 101 in 62.11s; cargo-build-dsh-gpui-dsh.log records error[E0063] missing field `extra` in ContentBlock at rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420",
+    "CARGO_TARGET_DIR=/tmp/dsh13-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui -> rc 0 in 54.43s; binary sha256 1f3907f8bea2bf8debfb974eaa51667d01df8a67a96b3e4d9feb3b38972c2ff7; log cargo-build-dsh-gpui.log",
+    "capture_gpui_visual_parity.sh /tmp/dsh13-runtime-target/debug/dsh-gpui runtime-capture-214a7664 -> rc 0; however transcript-labelled captures were invalid because copied prior-wave composer coordinates were stale (documented in evidence JSON)",
+    "python3 measure_process_tree_rss.py --command '[\"/tmp/dsh13-runtime-target/debug/dsh-gpui\"]' --isolated-state --duration-ms 12000 --interval-ms 100 --output-prefix evidence/memory-base-214a7664 -> rc 0; one-process shell-only peak 95.391 MiB, idle_10s 95.375 MiB",
+    "capture_light_use.sh /tmp/dsh13-runtime-target/debug/dsh-gpui light-use-214a7664 -> rc 0; captured hero, typed composer, disconnected submit failure, settings modal, and More menu at 1440x900; one-process light-use peak 110.156 MiB",
+    "python3 -m json.tool runtime-memory-visual-proof-evidence.json -> valid JSON; artifact index contains 39 files including screenshots, JSONL memory samples, logs, harnesses, and oracle/source excerpts",
+    "rm -rf /tmp/dsh13-runtime-target after captures -> target_removed; shared disk availability improved from 2.0GiB/99% used to 11GiB/90% used"
+  ],
+  "blockers": [
+    "Full runtime acceptance of thinking rows, tool rows, stop-button behavior, settings provider data, plugin data, and real composer execution is blocked because cargo build -p dsh fails: rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420 constructs ContentBlock::Text without `extra`, required by rust/crates/llm/llm/src/units/u085b/types.rs:112-145.",
+    "No sibling dsh executable existed; rust/apps/dsh-gpui/src/launch.rs:145-153 therefore ran dsh-gpui without a backend. The <150MiB result is shell-only and not complete product process-tree acceptance.",
+    "Validated composer defect outside this lane's edit prohibition: rust/apps/dsh-gpui/src/main.rs:2806-2812 and 8960-8965 clear the composer immediately after every submit attempt, while oracle packages/client/ui-conversation/src/client/input/machine.ts:205-216 commits the draft only when settlement is ok.",
+    "Validated Settings visual defect outside this lane's edit prohibition: local modal/row titles are ellipsized in light-use-214a7664/light-settings-open.png despite available width; compare oracle-reference-settings-general-1440x900.png. Relevant Rust references are rust/crates/client/ui-settings-general/src/units/u158b/views.rs:978-992, rust/apps/dsh-gpui/src/main.rs:10394-10407, and rust/crates/ui-prelude/src/components.rs:143-150.",
+    "Static Settings mismatches needing production fixes/confirmation: permission is ordered after later rows in rust/apps/dsh-gpui/src/main.rs:11358-11449 despite oracle order -20, and the oracle composer-enter row is not composed even though rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs exists.",
+    "Browser WebUI runtime was not cheaply validatable: rust/apps/web/dist was absent, wasm-bindgen CLI was missing, and shared disk was at 2.0GiB free before cleanup; see browser-webui-static-check.log."
+  ],
+  "worktree": "/Users/devin/dsh13-lane-runtime-memory-visual-proof"
+}

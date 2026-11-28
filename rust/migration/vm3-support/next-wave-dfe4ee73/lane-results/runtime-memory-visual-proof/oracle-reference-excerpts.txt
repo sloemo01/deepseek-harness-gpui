@@ -1,0 +1,588 @@
+ORACLE_COMMIT: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- oracle stop cancellation/fixed registration ---
+   260	  }, 'ui-conversation: View selection')
+   261	
+   262	  const stop = (sessionId: SessionId): void => {
+   263	    scopedConversation(sessions, sessionId).cancel().catch((_error: unknown) => {
+   264	      // Stop failure is published through Session promptError.
+   265	    })
+   266	  }
+   267	  const stopShortcut = createSnapshotStore<readonly string[]>([])
+   268	  ctx.inject(['shortcuts'], (scope) => {
+   269	    const fixedInputs: readonly ShortcutFixedCommand[] = [
+   270	      { id: 'fixed.send' as ShortcutCommandId, label: () => t('input.send'), keys: ['Enter'],
+   271	        bindings: [{ code: 'Enter', modifiers: [] }], group: 'input' },
+   272	      { id: 'fixed.newline' as ShortcutCommandId, label: () => t('shortcut.newline'),
+   273	        keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['shift'] }).keys,
+   274	        bindings: [{ code: 'Enter', modifiers: ['shift'] }], group: 'input' },
+   275	      { id: 'fixed.complementary' as ShortcutCommandId, label: () => t('shortcut.complementary'),
+   276	        keys: scope.shortcuts.describeBinding({ code: 'Enter', modifiers: ['primary'] }).keys,
+   277	        bindings: [{ code: 'Enter', modifiers: ['control'] }, { code: 'Enter', modifiers: ['meta'] }], group: 'input' },
+   278	      { id: 'fixed.slash' as ShortcutCommandId, label: () => t('shortcut.slash'), keys: ['/'],
+   279	        bindings: [{ code: 'Slash', modifiers: [] }], group: 'input' },
+   280	      { id: 'fixed.mention' as ShortcutCommandId, label: () => t('shortcut.mention'), keys: ['@'],
+   281	        bindings: [{ code: 'Digit2', modifiers: ['shift'] }], group: 'input' },
+   282	    ]
+   283	    for (const command of fixedInputs) {
+   284	      scope.effect(() => scope.shortcuts.registerFixed(command), `ui-conversation: ${command.id}`)
+   285	    }
+   286	    scope.effect(() => installStopShortcut(
+   287	      scope.shortcuts, sessions, binding => uiConversation.binding(binding).openTurn, ctx.uiSession, stop,
+   288	    ), 'ui-conversation: fixed stop input')
+   289	    scope.effect(() => {
+   290	      const command: ShortcutFixedCommand = {
+   291	        id: 'response.stop' as ShortcutCommandId, label: () => t('input.stop'), keys: ['Esc', 'Esc'], bindings: [{ code: 'Escape', modifiers: [] }], group: 'input',
+   292	      }
+   293	      const dispose = scope.shortcuts.registerFixed(command)
+   294	      stopShortcut.set(command.keys)
+   295	      return () => { stopShortcut.set([]); dispose() }
+   296	    }, 'ui-conversation: fixed stop reference')
+   297	  })
+   298	
+   299	  const inputHub = new InputHub(ctx, t)
+   300	  const composerBlocks = new ComposerBlockRegistry()
+--- oracle stop shortcut ---
+     1	/** Fixed Escape routing into the current Conversation turn's scoped cancellation. */
+     2	import type { ISessions, SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
+     3	import type { Shortcuts } from '@deepseek-ai/dsh-client-shortcuts/client'
+     4	import type { UiSession } from '@deepseek-ai/dsh-client-ui-session/client'
+     5	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+     6	import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
+     7	import { StopSequence } from './stop-sequence.ts'
+     8	
+     9	/**
+    10	 * Subscribe fixed input to the same Session cancellation used by the stop button.
+    11	 * @param shortcuts - window keyboard arbitration and the current validated sequence interval, read at each first press.
+    12	 * @param sessions - live Session identities and lifecycle sources.
+    13	 * @param openTurn - stable current-turn source for a live Session binding.
+    14	 * @param uiSession - effective pending interaction of each Session.
+    15	 * @param cancel - scoped stop operation that preserves Queue and reports failures.
+    16	 * @returns disposer releasing the input subscription, pending watches and expiry timer.
+    17	 */
+    18	export function installStopShortcut(
+    19	  shortcuts: Shortcuts,
+    20	  sessions: ISessions,
+    21	  openTurn: (binding: SessionBinding) => ObservableSnapshot<number | undefined>,
+    22	  uiSession: UiSession,
+    23	  cancel: (sessionId: SessionId) => void,
+    24	): () => void {
+    25	  let unwatch = (): void => {}
+    26	  const sequence = new StopSequence(() => shortcuts.stopSequenceMs, () => {
+    27	    unwatch()
+    28	    unwatch = () => {}
+    29	  })
+    30	  const reset = (): void => { sequence.reset() }
+    31	  const off = shortcuts.observeFixedInput((input) => {
+    32	    if (input.type === 'reset') { reset(); return }
+    33	    const { gesture, context } = input
+    34	    if (gesture.code !== 'Escape' || gesture.repeat || gesture.composing || gesture.defaultPrevented
+    35	      || gesture.control || gesture.alt || gesture.shift || gesture.meta || context.modal !== null
+    36	      || context.region === 'terminal' || context.target === null) { reset(); return }
+    37	    const target = context.target
+    38	    const occurrence = target.closest<HTMLElement>('[data-conversation-session]')
+    39	    const region = target.closest('[data-conversation-region]')
+    40	    if (occurrence === null || region === null || !occurrence.contains(region)
+    41	      || target.closest('[data-approval-key], iframe, .xterm, [inert]') !== null) { reset(); return }
+    42	    const sessionId = occurrence.dataset.conversationSession as SessionId
+    43	    const binding = sessions.binding(sessionId)
+    44	    if (binding === undefined) { reset(); return }
+    45	    const turnSource = openTurn(binding)
+    46	    const currentTurn = (): number | undefined => {
+    47	      const session = binding.session.getSnapshot()
+    48	      if (!session.running || session.removed
+    49	        || (session.subagent !== null && session.subagent.address.mode !== 'continuable')
+    50	        || uiSession.pendingInteractions.getSnapshot().get(sessionId) !== undefined) return undefined
+    51	      return turnSource.getSnapshot()
+    52	    }
+    53	    const turn = currentTurn()
+    54	    if (turn === undefined) { reset(); return }
+    55	    input.consume()
+    56	    const stopped = sequence.press({ sessionId, turn, generation: binding, region, cancel: () => { cancel(sessionId) } })
+    57	    if (stopped) return
+    58	    const changed = (): void => {
+    59	      if (sessions.binding(sessionId) !== binding || currentTurn() !== turn) reset()
+    60	    }
+    61	    const disposers = [turnSource.subscribe(changed), binding.session.subscribe(changed), uiSession.pendingInteractions.subscribe(changed)]
+    62	    unwatch = () => { for (const dispose of disposers) dispose() }
+    63	  })
+    64	  return () => { off(); reset() }
+    65	}
+--- oracle input primary stop branching ---
+   366	  // An ordinary running session keeps Stop while the composer is empty or
+   367	  // owner-blocked; an actionable draft gets the busy Send action, delivered
+   368	  // through the same mode plain Enter resolves to. The label names that mode
+   369	  // only when the click would deliver a plain message right now — an enabled
+   370	  // button (no pending upload) over a non-empty draft that is neither a
+   371	  // claimed command nor a `/` line headed for adjudication — so it never
+   372	  // describes a delivery the click cannot or does not perform; every other
+   373	  // state keeps plain Send. A continuable child keeps Send primary and
+   374	  // exposes Stop independently, and so does a running session while a
+   375	  // message waits for the Host.
+   376	  const primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined)
+   377	  const primaryRetries = !running && subagent === null && empty && retryableFailure !== undefined
+   378	    && !pendingHumanInput && historyOpen && !submissionPending && !disabled && input.queue.length === 0
+   379	    && input.phase === 'plain' && retry !== undefined
+   380	  // Disabled native buttons may omit mouseleave; their tooltip must close from state.
+   381	  const primaryDisabled = primaryStops ? stopAction === undefined
+   382	    : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending
+   383	  const interruptible = running && (continuable || (sending && subagent === null))
+   384	  const primarySubmitMode = resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)
+   385	  const plainMessageDraft = !empty && input?.phase === 'plain' && !draft.trimStart().startsWith('/')
+   386	  const primaryLabel = primaryStops
+   387	    ? t('input.stop')
+   388	    : sending
+   389	      ? t('input.sending')
+   390	      : primaryRetries
+   391	        ? t('input.continue')
+   392	        : running && steeringAvailable && !disabled && !uploadsPending && plainMessageDraft
+   393	          ? t(primarySubmitMode === 'steer' ? 'input.send.steer' : 'input.send.queue')
+   394	          : t('input.send')
+   395	  const onPrimary = (): void => {
+   396	    if (primaryStops) {
+   397	      stopAction?.()
+   398	      return
+   399	    }
+   400	    if (primaryRetries) {
+   401	      retry(retryableFailure)
+   402	      return
+   403	    }
+   404	    if (keyboard === undefined) return // absent machine: the button is disabled
+   405	    /* v8 ignore next -- defensive: the primary button is disabled for empty, disabled, and pending-upload states. */
+--- oracle stop tooltip/glyph ---
+   556	                  onClick={stopAction}
+   557	                >
+   558	                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   559	                    <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+   560	                  </svg>
+   561	                </button>
+   562	              </Tooltip>
+   563	            )}
+   564	            {(primaryStops ? cancelDenied : promptDenied) ? null : (
+   565	              <Tooltip label={primaryStops ? t('input.stop') : primaryLabel} shortcutKeys={primaryStops ? stopKeys : undefined} side="top" delayMs={500} disabled={primaryDisabled} portal>
+   566	                <button
+   567	                  type="button"
+   568	                  className={css.primary}
+   569	                  aria-label={primaryLabel}
+   570	                  aria-busy={sending}
+   571	                  data-sending={sending ? '' : undefined}
+   572	                  disabled={primaryDisabled}
+   573	                  onMouseDown={keepFocus}
+   574	                  onClick={onPrimary}
+   575	                >
+   576	                  {primaryStops ? (
+   577	                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   578	                      <rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor" />
+   579	                    </svg>
+   580	                  ) : sending ? (
+   581	                    <svg className={css.sendingSpinner} viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+   582	                      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" />
+   583	                      <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+   584	                    </svg>
+   585	                  ) : primaryRetries ? (
+   586	                    <IconTriangleRightFillRegular size={16} className={css.continueIcon} />
+--- oracle More menu contract ---
+    58	     * inside the row's button: its text describes that button for assistive technology, so decorative parts are
+    59	     * `aria-hidden`, and it holds no interactive elements.
+    60	     */
+    61	    'sidebar.panellist.trailing': { kind: 'list'; scope: 'root'; inline: true; owner: SidebarPanelTrailingOwnerProps }
+    62	    /** Rows of the panel list's More menu; the sidebar shows More only while this list has registrations. */
+    63	    'sidebar.panellist.actions': { kind: 'list'; scope: 'root'; owner: SidebarPanelActionsOwnerProps }
+    64	    /**
+    65	     * The workspace/session browsing region: section header, search, the
+    66	     * grouped/flat session list, and every workspace dialog. Declared by this
+    67	     * package's 'sidebar' entry (declaring is claiming); ui-workspace
+    68	     * registers the browser. The section renders inside the sidebar viewport,
+    69	     * which is a size container one viewport tall and a scroll-state container,
+    70	     * and binds its own vertical scroller through `useSectionScroller`.
+--- oracle entry customization copy ---
+     1	/** Copy for the More menu rows: navigation actions, and Creator draft prompts per region. */
+     2	export const en = {
+     3	  'pinTooltip': 'Pin to left sidebar',
+     4	  'pin': 'Pin {name} to sidebar',
+     5	  install: 'Browse other plugins',
+     6	  create: 'Create your plugin',
+     7	  'createPrompt.sidebar': 'Create a DSH plugin with a left sidebar entry.',
+     8	  'createPrompt.conversation': 'Create a DSH conversation view plugin.',
+     9	  'createPrompt.rightbar': 'Create a DSH plugin with a right sidebar entry.',
+    10	} as const
+    11	
+    12	/** Chinese counterpart of the entry-customization dictionary. */
+    13	export const zh: Record<keyof typeof en, string> = {
+    14	  'pinTooltip': '固定到左侧栏',
+    15	  'pin': '将{name}固定到侧边栏',
+    16	  install: '浏览更多插件',
+--- oracle thinking/tool row references ---
+    30	type ProcessTitleActivity = ProcessActivity | 'thinking'
+    31	
+    32	interface LiveProcessTitle {
+    33	  readonly activity: RunningProcessActivity | 'thinking'
+    34	  readonly detail: string
+    35	  readonly preparing: boolean
+    36	}
+    37	
+    38	const PROCESS_ICONS: Record<ProcessTitleActivity, ReactNode> = {
+    39	  thinking: <IconThinkOutlineRegular />,
+    40	  read: <IconBrowseOutlineRegular size={14} />,
+    41	  readImage: <IconBrowseOutlineRegular size={14} />,
+    42	  search: <IconSearchOutlineRegular size={14} />,
+    43	  edit: <IconEditOutlineRegular size={14} />,
+    44	  write: <IconEditOutlineRegular size={14} />,
+    45	  commands: <IconApiOutlineRegular />,
+    46	  code: <IconCodeOutlineRegular size={14} />,
+    47	  webSearch: <IconGlobeOutlineRegular />,
+    48	  webFetch: <IconBrowseOutlineRegular size={14} />,
+    49	  subagents: <IconAgentPresetOutlineRegular size={14} />,
+    50	  plan: <IconPlanOutlineRegular />,
+    51	  questions: <IconQuestionOutlineRegular />,
+    52	  tools: <IconSparkleRegular size={14} />,
+    53	  context: <IconContextInjectionOutlineRegular size={14} />,
+    54	}
+    55	
+    56	function sameLiveProcessTitle(left: LiveProcessTitle, right: LiveProcessTitle): boolean {
+    57	  return left.activity === right.activity && left.detail === right.detail && left.preparing === right.preparing
+    58	}
+    59	
+    60	function useStableLiveProcessTitle(desired: LiveProcessTitle, active: boolean): LiveProcessTitle {
+    61	  const [displayed, setDisplayed] = useState(desired)
+    62	  const displayedRef = useRef(displayed)
+    63	  const desiredRef = useRef(desired)
+    64	  const displayedAtRef = useRef(Date.now())
+    65	  useEffect(() => {
+    66	    desiredRef.current = desired
+    67	    if (!active || sameLiveProcessTitle(displayedRef.current, desired)) return
+    68	    const remaining = PROCESS_TITLE_MINIMUM_MS - (Date.now() - displayedAtRef.current)
+    69	    const commit = (): void => {
+    70	      const next = desiredRef.current
+    71	      displayedRef.current = next
+    72	      displayedAtRef.current = Date.now()
+    73	      setDisplayed(next)
+    74	    }
+    75	    if (remaining <= 0) {
+    76	      commit()
+    77	      return
+    78	    }
+    79	    const timer = setTimeout(commit, remaining)
+    80	    return () => { clearTimeout(timer) }
+    81	  }, [active, desired.activity, desired.detail, desired.preparing])
+    82	  return active ? displayed : desired
+    83	}
+    84	
+    85	
+    86	const GroupMembers = memo(function GroupMembers({ members, ...props }: SeatProps & {
+    87	  readonly members: readonly NodeReference[]
+    88	}) {
+    89	  return members.map(member => <ChatNodeSeat {...props} key={chatRenderKey(member)} nodeKey={member.key}
+    90	    {...member.groupPart === undefined ? {} : { groupPart: member.groupPart }} />)
+    91	})
+    92	
+    93	const ProcessGroupHeader = memo(function ProcessGroupHeader({ groupKey, useChatGroup, usePresentation, t, open, bodyId, toggle }: {
+    94	  readonly groupKey: GroupKey
+    95	  readonly useChatGroup: ChatFlowSlotProps['useChatGroup']
+    96	  readonly usePresentation: ChatFlowSlotProps['usePresentation']
+    97	  readonly t: ChatFlowSlotProps['t']
+    98	  readonly open: boolean
+    99	  readonly bodyId: string
+   100	  readonly toggle: () => void
+   101	}) {
+   102	  const data = useChatGroup(groupKey, group => group?.data)
+   103	  const detailed = usePresentation(policy => data?.closed === false && policy.liveProcessDetail)
+   104	  const live = useStableLiveProcessTitle({
+   105	    activity: data?.summary.running ?? 'thinking',
+   106	    detail: data?.summary.runningDetail ?? '',
+   107	    preparing: data?.summary.preparing === true,
+   108	  }, data !== undefined && !data.closed)
+   109	  if (data === undefined) return null
+   110	  const label = data.closed ? processTitle(data.summary, t)
+   111	    : live.preparing ? t(`message.stepProcess.prepare.${live.activity === 'thinking' ? 'tools' : live.activity}`)
+   112	      : t(`message.stepProcess.${live.activity}`)
+   113	  const detail = detailed && !data.closed ? live.detail : ''
+   114	  const title = detail === '' ? label : `${label}${t('message.turnProcess.separator')}${detail}`
+   115	  const activity = data.closed ? data.summary.counts[0]?.kind ?? 'thinking' : live.activity
+   116	  return (
+   117	    <button type="button" className={css.title} aria-expanded={open} aria-controls={bodyId}
+   118	      data-process-activity={activity} onClick={(event) => { event.currentTarget.focus(); toggle() }}>
+    53	/** Root Tool row payload; the root lifecycle owns all recursive subcalls. */
+    54	export interface ToolChatData {
+    55	  readonly root: ToolCallBlock
+    56	}
+    57	
+    58	/** One manual command and its correlated compaction transaction. */
+    59	export interface ManualCompactionChatData {
+    60	  readonly command: CommandNode
+    61	  readonly compaction: CompactionSummaryNode | null
+    62	}
+    63	
+    64	/** One durable retry chain rendered as a single row. */
+    65	export interface RetryChatData {
+    66	  readonly attempts: readonly ModelRetryNode[]
+    67	  readonly current: ModelRetryNode
+    68	}
+    69	
+    70	/** One provider/model route that contributed a billed request attempt. */
+    71	export interface TurnTokenUsageRoute {
+    72	  readonly provider: string
+    73	  readonly model: string
+    74	}
+    75	
+    76	/** Exact provider-reported token accounting for every attempt in one completed Turn. */
+    77	export interface TurnTokenUsage {
+    78	  /** Sum of uncached prompt input across all attempts. */
+    79	  readonly uncachedInputTokens: number
+    80	  readonly outputTokens: number
+    81	  /** Exact aggregate prompt plus output total across all attempts. */
+    82	  readonly totalTokens: number
+    83	  /** Present only when every attempt reported the bucket. */
+    84	  readonly cacheReadTokens?: number
+    85	  /** Present only when every attempt reported the bucket. */
+    86	  readonly cacheWriteTokens?: number
+    87	  /** Output subset, present only when every attempt reported it. */
+    88	  readonly reasoningTokens?: number
+    89	  /** Present only when every billed attempt has provider/model attribution. */
+    90	  readonly routes?: readonly TurnTokenUsageRoute[]
+    91	}
+    92	
+    93	/** Turn-local footer row that owns actions and optional feature contributions. */
+    94	export interface TurnTailChatData {
+    95	  readonly turn: number
+    96	  readonly seq: number
+    97	  readonly time: number
+    98	  /** Last finalized content-bearing Assistant in this Turn. */
+    99	  readonly closing: FinalAssistantChatData | null
+   100	  /** Whether non-rendered later evidence makes the closing seq non-tail. */
+   101	  readonly branchUnavailable: boolean
+   102	  /** Exact per-Turn accounting; absent when the loaded evidence is incomplete. */
+   103	  readonly tokenUsage?: TurnTokenUsage
+   104	}
+   105	
+   106	/** Turn-level process disclosure projected before the finalized answer. */
+   107	export interface TurnProcessChatData {
+   108	  readonly turn: number
+   109	  readonly controlAnchorSeq: number
+   110	  readonly processStartSeq: number
+   111	  readonly answerAnchorSeq: number | null
+   112	  readonly answerStep: number | null
+   113	  readonly inlineReasoning: boolean
+   114	  readonly messageCount: number
+   115	  readonly toolCallCount: number
+   116	  readonly subagentCount: number
+   117	}
+   118	
+   119	/**
+   120	 * Test whether a Tool root has settled.
+   121	 * @param block - Tool root lifecycle value.
+   122	 * @returns whether the root carries its final result.
+   123	 */
+   124	export function isSettledTool(block: ToolCallBlock): block is Extract<ToolCallBlock, { kind: 'tool-result' }> {
+   125	  return 'kind' in block
+   126	}
+   127	
+   128	/**
+   129	 * Test whether a Tool root is still running.
+   130	 * @param block - Tool root lifecycle value.
+   131	 * @returns whether the root lacks a final result.
+   132	 */
+   133	export function isRunningTool(block: ToolCallBlock): block is RunningToolCall {
+   134	  return !isSettledTool(block)
+   135	}
+--- oracle failed submission keeps draft ---
+   800	
+   801	  /**
+   802	   * Execute the commit-draft effect: clear the committed content (retaining
+   803	   * a pure typed-during-flight suffix when the snapshot allows) and cut the
+   804	   * undo history so sent content cannot resurrect.
+   805	   */
+   806	  private commitDraft(retainSuffixOf: string | null): void {
+   807	    this.draftEditor.clearCommittedDraft((clip) => {
+   808	      if (retainSuffixOf !== null && clip !== retainSuffixOf && clip.startsWith(retainSuffixOf)) {
+   809	        return retainSuffixOf.length
+   810	      }
+   811	      return null
+   812	    })
+   813	    this.draftEditor.clearHistory()
+   814	  }
+   815	
+   816	  /**
+   817	   * Prompt serialization before the sink: expand each chip occurrence of the
+   818	   * sent draft to its owner's model form via the session controller's codec
+   819	   * routing and format each quote as Markdown, then send it with the
+   820	   * attachments captured at Enter. Owner missing or serialization failure
+   821	   * settles the send as failed, which keeps the draft. Chip-free drafts skip
+   822	   * the async detour.
+   823	   */
+   824	  private sinkSerialized(
+   825	    attempt: SubmitAttempt,
+   826	    draft: string,
+   827	    mode: InputSubmitMode,
+   828	  ): void {
+   829	    this.notifySubmission(attempt.submission)
+   830	    const { occurrences, quotes, attachmentIds } = attempt
+   831	    const inputTriggers = this.deps.inputTriggers?.()
+   832	    const prompt = serializeDraftPrompt(snapshotDraft(draft, occurrences, undefined, quotes), async (source, ref) => {
+   833	      if (inputTriggers === undefined) throw new Error(`no serializer for reference source "${source}"`)
+   184	
+   185	  /** Claimed command settlement; after a failure the claim follows the leading command chip again. */
+   186	  private onSubmitSettled(ev: Extract<InputEvent, { type: 'submit-settled' }>): readonly InputEffect[] {
+   187	    const flight = this.inflight
+   188	    if (this.phase !== 'submitting' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   189	    this.inflight = undefined
+   190	    if (ev.ok) {
+   191	      this.phase = 'plain'
+   192	      this.claim = undefined
+   193	      const effects: InputEffect[] = [{ type: 'commit-draft', retainSuffixOf: flight.attempt.draftSnapshot }]
+   194	      if (ev.outcome?.text !== undefined) {
+   195	        effects.push({ type: 'notice', level: ev.outcome.kind === 'error' ? 'error' : 'info', text: ev.outcome.text })
+   196	      }
+   197	      return effects
+   198	    }
+   199	    const text = ev.message ?? ev.outcome?.text
+   200	    this.claim = ev.command
+   201	    this.phase = ev.command === undefined ? 'plain' : 'claimed'
+   202	    return text === undefined ? [] : [{ type: 'notice', level: 'error', text }]
+   203	  }
+   204	
+   205	  /** An accepted message clears the editor; a refused or failed one returns to editing unchanged. */
+   206	  private onSinkSettled(ev: Extract<InputEvent, { type: 'sink-settled' }>): readonly InputEffect[] {
+   207	    const flight = this.inflight
+   208	    if (this.phase !== 'sending' || flight === undefined || flight.attempt.seq !== ev.attempt.seq) return []
+   209	    this.inflight = undefined
+   210	    this.phase = 'plain'
+   211	    const effects: InputEffect[] = ev.ok ? [{ type: 'commit-draft', retainSuffixOf: null }] : []
+   212	    const text = ev.message ?? ev.outcome?.text
+   213	    if (text !== undefined) {
+   214	      effects.push({ type: 'notice', level: ev.ok && ev.outcome?.kind !== 'error' ? 'info' : 'error', text })
+   215	    }
+   216	    return effects
+   217	  }
+   218	
+   219	  private onRelease(): readonly InputEffect[] {
+   220	    if (this.inflight !== undefined) {
+--- oracle settings panel title/header composition ---
+    72	  return createPortal((
+    73	    <div className={css.overlay} role="presentation">
+    74	      <div className={css.mask} aria-hidden="true" onClick={onClose} />
+    75	      <div ref={panel} tabIndex={-1} data-shortcut-modal="settings" className={css.panel} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    76	        {/* The four seats stay direct children of the panel and take their
+    77	            places from its grid: title and header share the first row, the
+    78	            navigation and the active section the second. */}
+    79	        <div className={css.navTitle} id={titleId} tabIndex={-1}
+    80	          data-modal-autofocus={active === undefined ? '' : undefined}>{renderSlot('settings.header', {})}</div>
+    81	        <nav className={css.nav}>
+    82	          <div className={css.navList}>
+    83	            {rows.map(row => (
+    84	              <button
+    85	                key={row.id}
+    86	                type="button"
+    87	                className={clsx(css.navCell, row.id === active && css.active)}
+    88	                aria-current={row.id === active ? 'true' : undefined}
+    89	                data-modal-autofocus={row.id === active ? '' : undefined}
+    90	                onFocus={(event) => { event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
+    91	                onClick={() => { onSelect(row.id) }}
+    92	              >
+    93	                <span className={css.navIcon} aria-hidden="true">
+    94	                  {renderSlot('settings.section.icon', { size: 16, active: row.id === active }, {
+    95	                    only: row.id, fallback: navIcon(row.id),
+    96	                  })}
+    97	                </span>
+    98	                <span className={css.navLabel}>{row.label}</span>
+    99	              </button>
+   100	            ))}
+   101	          </div>
+   102	        </nav>
+   103	        <div className={css.header}>
+   104	          <div className={css.actions}>{renderSlot('settings.action', {})}</div>
+   105	          <button type="button" className={css.close} onClick={onClose}>
+   106	            <IconCloseOutlineRegular size={14} />
+   107	            <span className={css.hiddenLabel}>{renderSlot('settings.close', {})}</span>
+   108	          </button>
+   109	        </div>
+   110	        <div className={css.options}>
+   111	          {active !== undefined && renderFactorySlot('settings.section.view', { id: active, close: onClose })}
+   112	        </div>
+--- oracle general row ordering evidence ---
+   167	  ctx.effect(() => () => { controller.dispose() }, 'ui-permission: settings row directory')
+   168	
+   169	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   170	    name: 'settings.general.item',
+   171	    id: 'permission',
+   172	    order: -20,
+   173	    locale: 'settings.permission',
+   174	    inject: injected,
+   175	  }, PermissionRow))
+   176	
+   622	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   623	    name: 'settings.general.item',
+   624	    id: 'language',
+   625	    order: 0,
+   626	    store,
+   627	    locale: SETTINGS_NS,
+   628	    inject: injected,
+   629	  }, LanguageRow))
+   630	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   631	    name: 'settings.general.item',
+   632	    id: 'appearance',
+   633	    order: 10,
+   634	    store,
+   635	    locale: SETTINGS_NS,
+   636	    inject: injected,
+   637	  }, AppearanceRow))
+   638	
+   639	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   640	    name: 'settings.general.item',
+   641	    id: 'font-size',
+   642	    order: 11,
+   643	    store: fontStore,
+   644	    locale: SETTINGS_NS,
+   645	    inject: (actions: BoundActions<typeof fontStore>): FontSettingsInjected => {
+   646	      fontBound = actions
+   174	    scope.slots.inject('settings.general.item', () => scope.slots.register({
+   175	      name: 'settings.general.item',
+   176	      id: 'link-opening',
+   177	      order: 17,
+   178	      locale: NS,
+   179	      inject: (): LinkOpeningRowInjected => ({
+   180	        hooks: { linkOpening, browserAvailable },
+   181	        setLinkOpening: (destination) => {
+   182	          linkOpening.set(destination)
+   183	          void chatSettings.set('linkOpening', destination).catch((_error: unknown) => {
+   184	            // The local choice remains usable when persistence is unavailable.
+   185	          })
+   186	        },
+   187	      }),
+   188	    }, LinkOpeningRow))
+   189	  })
+   190	  const transcriptView = new TranscriptViewPolicy(chatSettings, 'dshDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE)
+   191	  const presentation = derivePresentationPolicy(transcriptView.mode, transcriptView.collapseTiming, transcriptView.foldedReplies)
+   192	  const performancePolicy = new PerformanceUsagePolicy(chatSettings)
+   193	  ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose() })
+   194	  const performanceUsage = performancePolicy.mode
+   195	  registerChatNodeRenderers(ctx, performanceUsage, presentation)
+   196	  ctx.slots.registerFactory({
+   197	    name: 'conversation.chat.user.content', scope: 'session', locale: NS,
+   198	    children: { 'conversation.chat.user.images': { kind: 'single', scope: 'session' } },
+   199	  }, UserContent)
+   200	
+   201	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   202	    name: 'settings.general.item',
+   203	    id: 'performance-usage',
+   204	    order: 30,
+   205	    locale: NS,
+   206	    inject: (): PerformanceUsageRowInjected => ({
+   207	      hooks: { performanceUsage },
+   208	      setPerformanceUsage: (mode) => { performancePolicy.setMode(mode) },
+   209	    }),
+   210	  }, PerformanceUsageRow))
+   211	
+   212	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   213	    name: 'settings.general.item',
+   214	    id: 'transcript-view',
+   215	    order: 12,
+   216	    locale: NS,
+   217	    inject: (): TranscriptViewRowInjected => ({
+   218	      hooks: {
+    40	  const injected = () => ({ platform: ctx.shortcuts.platform, runtime: ctx.shortcuts.runtime, edit, recording, describeBinding,
+    41	    hooks: { catalog: ctx.shortcuts.catalog, config: ctx.shortcuts.config, fixedCatalog: ctx.shortcuts.fixedCatalog } })
+    42	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    43	    name: 'settings.general.item', id: 'shortcuts', order: 16, locale: 'shortcuts', store,
+    44	    inject: injected,
+    45	  }, ShortcutsRow))
+    46	  ctx.slots.inject('shell.overlay', () => {

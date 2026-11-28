@@ -1,0 +1,126 @@
+{
+  "base_after_system_update": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "branch": "vm3rem13/inputbar-action-glyph-exactness",
+  "commit": "d401e134d058520fba49f9e81dc79435e77d0f53",
+  "generated_at": 1795878557,
+  "hashes": {
+    "commit_diff_stat": "1 file changed, 440 insertions(+), 33 deletions(-)",
+    "input_bar_rs_sha256": "9c1621afd83161515b7965e3024fcac833acd3e4eada22f9a1884b8970900020"
+  },
+  "implemented_fixes": [
+    "Replaced nested-div rounded-square stop approximation with vector-painted geometry corresponding exactly to rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor in the 16x16 viewBox; independent and primary stop share the same painter.",
+    "Replaced loading-outline asset substitution with vector-painted exact spinner track circle cx=8 cy=8 r=6 stroke-width=2 at alpha .35 plus M8 2a6 6 0 0 1 6 6 expanded as the exact annular quarter-circle with round-cap semicircles.",
+    "Replaced send-outline product-icon substitution with the verbatim oracle send-arrow path parsed into Move/Line/Cubic/Close operations and painted in currentColor.",
+    "Corrected sending spin period from 900ms to oracle 800ms linear infinite and baked clockwise rotation about the 16x16 viewBox center into vector coordinates.",
+    "Added pure primary-glyph precedence mapping and unit coverage for oracle markup, path expansion, clockwise rotation, and stop/sending/retry/send state precedence."
+  ],
+  "known_residuals": [
+    "Reduced-motion 2400ms variant at InputBar.module.css:437-440 remains unimplemented because InputBarFacts/native shell currently expose no reduced-motion fact and apps/dsh-gpui/src/main.rs is explicitly outside lane ownership.",
+    "Rust compile/unit execution remains parent validation because this lane was not permitted focused cargo compilation on the shared VM."
+  ],
+  "lane": "inputbar-action-glyph-exactness",
+  "not_run": [
+    {
+      "command": "cd rust && cargo check -p dsh-client-ui-conversation",
+      "reason": "shared-VM lane instruction prohibits cargo check/build/test unless the lane explicitly allows focused compilation; parent should run focused validation"
+    },
+    {
+      "command": "cd rust && cargo test -p dsh-client-ui-conversation input_bar --lib",
+      "reason": "same shared-VM compilation constraint; unit tests were added but not executed locally"
+    }
+  ],
+  "oracle_geometry": {
+    "send_arrow_path": "M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z",
+    "sending_arc": "<path d=\"M8 2a6 6 0 0 1 6 6\" fill=\"none\" stroke=\"currentColor\" strokeWidth=\"2\" strokeLinecap=\"round\" />",
+    "sending_circle": "<circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"none\" stroke=\"currentColor\" strokeOpacity=\"0.35\" strokeWidth=\"2\" />",
+    "spin_duration_ms": 800,
+    "stop_rect": "<rect x=\"3\" y=\"3\" width=\"10\" height=\"10\" rx=\"3\" fill=\"currentColor\" />"
+  },
+  "oracle_references": {
+    "send_arrow": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:588-590",
+    "sending_animation": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:433-444",
+    "sending_spinner": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:581-584",
+    "stop_rects": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-559 and 577-579"
+  },
+  "rust_references": {
+    "animated_oracle_glyph_element": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:693-742",
+    "independent_stop_use": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1104-1110",
+    "pinned_oracle_constants": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:411-417",
+    "primary_action_use": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1112-1130",
+    "primary_glyph_precedence": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:419-438",
+    "send_path_parser": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:439-561",
+    "send_vector_painter": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:672-691",
+    "sending_vector_painter": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:611-670",
+    "stop_vector_painter": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:592-609",
+    "unit_tests": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1210-1305",
+    "vector_coordinate_scaling": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:563-590"
+  },
+  "scope_guard": {
+    "artifact_directory": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness",
+    "forbidden_files_not_edited": [
+      "apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs",
+      "rust/crates/client/web",
+      "apps/web"
+    ],
+    "production_files_changed": [
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+    ]
+  },
+  "screenshots": {
+    "reason": "Shared-VM instructions prohibit cargo build/test/run in this lane and prohibit restarting parent shells/servers; no already-running GPUI instance under this worktree/branch was available to screenshot without violating those constraints. Static oracle/vector evidence is recorded instead.",
+    "screenshot_paths": [],
+    "status": "blocked/not produced"
+  },
+  "static_validation": {
+    "all_passed": true,
+    "checks": {
+      "independent_and_primary_stop_share_exact_glyph": true,
+      "no_asset_svg_element_for_action_glyph": true,
+      "no_icon_asset_path_for_action_glyph": true,
+      "no_loading_outline_substitution": true,
+      "no_send_outline_substitution": true,
+      "oracle_send_arrow_path_verbatim_in_rust": true,
+      "oracle_sending_arc_markup_verbatim_in_rust": true,
+      "oracle_sending_circle_markup_verbatim_in_rust": true,
+      "oracle_spin_duration_800ms_in_css": true,
+      "oracle_stop_markup_verbatim_in_rust": true,
+      "primary_precedence_stop_then_sending_then_retry": true,
+      "rust_arrow_constant_equals_oracle": true,
+      "rust_spin_duration_800ms": true,
+      "spinner_round_cap_annulus_geometry": true,
+      "spinner_track_geometry": true,
+      "stop_round_rect_origin_and_radius_geometry": true,
+      "unit_geometry_tests_present": true,
+      "vector_send_painter_present": true,
+      "vector_sending_painter_present": true,
+      "vector_stop_painter_present": true
+    },
+    "output": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/static-validation.json",
+    "script": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py"
+  },
+  "validation": [
+    {
+      "command": "python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py",
+      "result": "pass: all oracle exactness/static geometry checks true"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "result": "pass after commit"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass after commit"
+    },
+    {
+      "command": "python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/inputbar-action-glyph-exactness/validate_inputbar_action_glyphs.py",
+      "result": "pass"
+    },
+    {
+      "command": "git status --short --branch",
+      "result": "clean after commit on vm3rem13/inputbar-action-glyph-exactness"
+    }
+  ],
+  "working_tree_status_after_commit": "",
+  "worktree": "/Users/devin/dsh13-lane-inputbar-action-glyph-exactness"
+}

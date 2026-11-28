@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "lane": "menu-surface-motion-host-parity",
+  "status": "committed-local-static-validated",
+  "branch": "vm3rem13/menu-surface-motion-host-parity",
+  "worktree": "/Users/devin/dsh13-lane-menu-surface-motion-host-parity",
+  "base_commit": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "commit": "e64a300d935207d6568f093a653f3f90c628bd1f",
+  "commit_subject": "Align primitive surface motion and host facts",
+  "pushed": false,
+  "oracle": {
+    "root": "/Users/devin/repos/deepseek-harness",
+    "read_only": true,
+    "references": [
+      {
+        "path": "packages/client/ui-primitives/src/MenuSurface.tsx",
+        "lines": {
+          "8": "MENU_TRANSITION_MS enter=40 dismiss=80 replace=10 prepare=20",
+          "34": "backing is appended to document.body",
+          "43": "surface carries data-menu-material/data-menu-phase"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/MenuSurface.module.css",
+        "lines": {
+          "53-59": "enter uses menu-in/ease-out; dismiss/replace use menu-out/ease-in both; replace duration override",
+          "61-62": "keyframes are opacity-only 0\u21921 and 1\u21920",
+          "63-66": "prefers-reduced-motion compresses phase animations to 0ms"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Menu.module.css",
+        "lines": {
+          "7-17": "menu/submenu cards have border 0, prominent elevation, and shared surface variables",
+          "29-35": "primary card min-width min(144px,100vw-24px), max-width min(360px,100vw-24px)",
+          "43-127": "portal CSS anchor position-try fallback sequence",
+          "140-145": "scrollable max-height is viewport minus 12px and max(12px,frame overlay top)",
+          "181-183": "search menu minimum width 216px viewport-capped",
+          "248-252": "compact menu minimum width 156px viewport-capped"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Menu.tsx",
+        "lines": {
+          "230-238": "Safari visual-viewport correction for context-menu anchor points",
+          "580-592": "MenuSurface phase is contextual ? exiting ?? enter : undefined",
+          "599-606": "popup click/context-menu ownership"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Modal.module.css",
+        "lines": {
+          "6-16": "root fixed inset z1000 centered with max(24px,frame overlay top) vertical and 24px horizontal padding",
+          "18-31": "mask inset starts at frame chrome top, backdrop-filter, mask overlay fades in",
+          "33-48": "dialog width min(380px,100%), overflow hidden, enter animation",
+          "55-57": "prefers-reduced-motion removes mask/dialog animation"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Modal.tsx",
+        "lines": {
+          "52": "backdropBlur default true",
+          "58-66": "presentation root, aria-hidden mask closes on click, dialog role/aria-modal/aria-label"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/useModalLayer.ts",
+        "lines": {
+          "53-60": "post-close deferred restore revalidates connected/non-inert/non-hidden/not-behind-modal target only if focus remains in retained dialog",
+          "70-72": "initial focus order data-modal-autofocus, first focusable, dialog; existing inside focus is preserved",
+          "81-93": "Tab handling ignores portaled menu focus and traps dialog/outside/edge positions",
+          "98-107": "only top layer restores; disconnected previous focus falls back to underlying modal element"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/input-modality.ts",
+        "lines": {
+          "28-29": "wide pointerModality is pointerType !== null"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Tooltip.tsx",
+        "lines": {
+          "238": "mouse hover entry is guarded by (any-hover: hover)",
+          "264": "focus entry returns early under wide pointer modality"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/Tooltip.module.css",
+        "lines": {
+          "24-30": "unpinned bubble pointer-events none; pinned bubble pointer-events auto",
+          "25": "tooltip-in lasts 150ms with ease-in-out",
+          "64-66": "prefers-reduced-motion removes tooltip animation"
+        }
+      },
+      {
+        "path": "packages/client/ui-primitives/src/HoverCard.module.css",
+        "lines": {
+          "111-114": "closing preview opacity 0 and pointer-events none",
+          "116-118": "prefers-reduced-motion removes preview transition"
+        }
+      }
+    ]
+  },
+  "implementation": [
+    {
+      "topic": "MenuSurface phase motion",
+      "rust": "rust/crates/client/ui-primitives/src/units/u131a/render.rs:771-835",
+      "details": "Added MenuSurfaceMotion/menu_surface_motion/menu_surface_motion_element. Durations remain enter=40ms, dismiss=80ms, replace=10ms; opacity direction and CSS cubic-bezier equivalents for ease-out/ease-in are preserved; transform residual is explicitly zero; reduced motion jumps to terminal opacity because GPUI divides elapsed time by duration and cannot represent a 0ms Animation."
+    },
+    {
+      "topic": "Menu surface material and geometry",
+      "rust": "rust/crates/client/ui-primitives/src/units/u133a/menu.rs:714-748,833-848,893-913,990-995; rust/crates/client/ui-primitives/src/units/u129a/mod.rs:187-196",
+      "details": "Menu carries phase/host facts, contextual menus use enter/dismiss/replace motion while noncontextual menus suppress phases exactly as the oracle. Cards now use menu_surface_fill and prominent elevation without an extra border. Width is min-width/max-width rather than fixed width and is viewport-capped; scrollable max-height uses the host frame-overlay fact with oracle fallbacks."
+    },
+    {
+      "topic": "Modal surface, geometry, and motion",
+      "rust": "rust/crates/client/ui-primitives/src/units/u131a/render.rs:880-909,921-1078",
+      "details": "ModalProps manual default restores backdrop_blur=true and carries PrimitiveHostFacts. Dialog no longer has a non-oracle max-height cap, keeps overflow hidden and width min behavior, mask starts below frame chrome, root uses max(24px, frame overlay) vertical padding plus 24px horizontal padding, and mask/dialog use the 200ms ease-in-out enter fade unless reduced motion is set."
+    },
+    {
+      "topic": "Host fact propagation seam",
+      "rust": "rust/crates/client/ui-primitives/src/units/u131b/platform.rs:25-92,153-176",
+      "details": "PrimitiveHostFacts carries reduced_motion, any_hover, wide pointer_input_modality, and optional frame overlay/chrome values. Optional frame facts preserve distinct oracle fallbacks: modal overlay 24px, menu overlay 12px, modal chrome 0px. with_input_modality_model propagates the wide tooltip modality without conflating it with narrow focus-ring modality."
+    },
+    {
+      "topic": "Tooltip and hovercard interaction facts",
+      "rust": "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs:487-574,667-668,747-754; rust/crates/client/ui-primitives/src/units/u129a/hover.rs:592-628,768-771,885-972",
+      "details": "Tooltip and HoverCard accept host facts. Mouse dwell uses any_hover, tooltip focus forwarding can use wide pointer modality, and entry animation is disabled under reduced motion. Closing preview cards omit their occluder/activation handlers, matching pointer-events:none at the card boundary."
+    },
+    {
+      "topic": "Modal focus restoration exactness",
+      "rust": "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs:130-204,222-260,319-365; exports at rust/crates/client/ui-primitives/src/units/u130b/mod.rs:34-41",
+      "details": "Added explicit initial-target ordering, position-aware Tab trapping including MenuPopup ownership and dialog fallback, exact unregister restoration with connectivity-dependent fallback to underlying modal, and deferred revalidation inputs for connected/inert/hidden/behind-modal facts."
+    }
+  ],
+  "gpui_fundamental_gaps": [
+    "No backdrop-filter compositing primitive: backdrop_blur is preserved as a contract fact but cannot yet blur content behind a native GPUI modal or menu surface.",
+    "No independent composited material/backing pair: the browser uses a body-portal backing aligned by CSS anchor positioning so blur can remain stable; the native adapter animates one card instead.",
+    "No CSS anchor-name/position-anchor/position-try engine and no browser visualViewport/pinch-zoom coordinate distinction; pure fallback geometry exists in u129a/styles.rs, but full dynamic browser anchor behavior remains integration-owned.",
+    "No DOM accessibility tree equivalents for role=dialog, aria-modal, aria-label, aria-hidden, inert/hidden containment, or document.activeElement; these must be host-supplied facts/ids until GPUI exposes them.",
+    "No automatic CSS media queries: prefers-reduced-motion and any-hover must be propagated through PrimitiveHostFacts.",
+    "No recursive pointer-events:none cascade over arbitrary caller-supplied child content; the closing hover preview now removes card-level occlusion/handlers, but descendants with their own handlers cannot be retroactively disabled by the parent in GPUI.",
+    "No zero-duration GPUI animation because Animation divides elapsed time by duration; reduced motion is represented by omitting animation and painting terminal opacity.",
+    "Document.body portals and synthetic React event bubbling across portals have no direct GPUI counterpart; overlay placement and propagation remain integration-owned."
+  ],
+  "remaining_residuals": [
+    "The static menu-card animation id can collide if multiple same-path menus are simultaneously retained; integration should supply unique ids when multiple context menus coexist.",
+    "Menu enter animation replay depends on GPUI element-state lifetime when a menu unmounts and remounts with the same id; this could not be runtime-verified under the no-compile constraint.",
+    "Full portal anchor fallback geometry is modeled in u129a/styles.rs but Menu render integration still uses GPUI absolute anchoring rather than measured dynamic candidate selection."
+  ],
+  "validation": {
+    "commands": [
+      {
+        "command": "git -C /Users/devin/repos/deepseek-harness-gpui worktree add -b vm3rem13/menu-surface-motion-host-parity /Users/devin/dsh13-lane-menu-surface-motion-host-parity dfe4ee7390a488f463c97e4f9140800f654fe38b",
+        "result": "worktree created before base advanced"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity reset --hard 214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+        "result": "worktree advanced to required base"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity rev-parse HEAD",
+        "result": "214a7664009335d9d0f1b21f2c83b3e35b538eb3 before edits"
+      },
+      {
+        "command": "rustfmt --edition 2024 <eight modified ui-primitives files>",
+        "result": "exit 0"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity diff --check",
+        "result": "exit 0 before commit"
+      },
+      {
+        "command": "python3 /tmp/validate_menu_surface_lane.py",
+        "result": "ok=true; all oracle/static/scope checks passed; output saved to static-validation-post-commit.json"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity commit --amend --no-edit",
+        "result": "e64a300d935207d6568f093a653f3f90c628bd1f"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity diff --check HEAD^ HEAD",
+        "result": "exit 0 after commit"
+      },
+      {
+        "command": "rustfmt --edition 2024 --check <eight modified ui-primitives files>",
+        "result": "RUSTFMT_CHECK_OK"
+      },
+      {
+        "command": "git -C /Users/devin/dsh13-lane-menu-surface-motion-host-parity status --porcelain",
+        "result": "empty after commit"
+      }
+    ],
+    "machine_readable": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-dfe4ee73/lane-results/menu-surface-motion-host-parity/static-validation-post-commit.json",
+    "cargo": {
+      "check_build_test_run": false,
+      "reason": "Lane instructions explicitly prohibit cargo check/build/test on the shared disk unless focused compilation is allowed; this lane did not allow it. Type checking therefore remains unverified."
+    }
+  },
+  "screenshots": {
+    "captured": [],
+    "blocking_evidence": "No screenshot was captured because rendering the native GPUI client requires cargo compilation/run, and the shared-VM lane instructions prohibit cargo check/build/test or broad workspace builds. The oracle checkout is read-only and no browser mutation was needed for a screenshot oracle comparison. Static oracle/source evidence is recorded above."
+  },
+  "changed_files": [
+    "rust/crates/client/ui-primitives/src/units/u129a/hover.rs",
+    "rust/crates/client/ui-primitives/src/units/u129a/mod.rs",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+    "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs",
+    "rust/crates/client/ui-primitives/src/units/u130b/mod.rs",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+    "rust/crates/client/ui-primitives/src/units/u131b/platform.rs",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+  ]
+}

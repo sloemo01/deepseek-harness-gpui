@@ -1,0 +1,182 @@
+{
+  "lane": "transcript-thinking-process-tool-actions",
+  "branch": "vm3rem13/transcript-thinking-process-tool-actions",
+  "worktree": "/Users/devin/dsh13-lane-transcript-thinking-process-tool-actions",
+  "base": "214a7664009335d9d0f1b21f2c83b3e35b538eb3",
+  "commit": "b3fea87fc550e05fd7e4f370dcc06f8cddb5e0de",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "status": "partial-validated-static",
+  "changes": [
+    {
+      "summary": "Active browser transcript reasoning rows are now interactive disclosure rows with stable per-block keys, oracle streaming latest-completed-paragraph summary, bold-marker stripping, markdown body links, pointer/keyboard toggling, and bounded compatibility disclosure state.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:982",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1102",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1610",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2116"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:17",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-65",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:95-109"
+      ]
+    },
+    {
+      "summary": "Projection reasoning rows in the newer Chat path now use unique assistant-block keys, latest-completed-paragraph streaming summaries, and exact ** removal.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:439-470",
+        "rust/crates/client/ui-chat/src/units/u115a/view.rs:538"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:17",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-65"
+      ]
+    },
+    {
+      "summary": "Assistant markdown in the active transcript now installs the MarkdownLinkHandler seam and opens link destinations rather than passing None.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1003",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1595"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/Markdown.tsx (link activation seam; exact line not re-collected)"
+      ]
+    },
+    {
+      "summary": "Native tool rows in the active transcript now receive expansion state plus working toggle/file/url action callbacks; file paths use the existing resolve_workspace_path helper and home abbreviation input.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1008-1056",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1633-1647",
+        "rust/crates/client/ui-tool/src/units/u127a/types.rs:52-75",
+        "rust/crates/client/ui-tool/src/units/u127a/render.rs (ToolRowActions seam)"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-tool/src/client (tool-row disclosure/file/url actions; exact line evidence incomplete in this lane)"
+      ]
+    },
+    {
+      "summary": "Browser Turn rows no longer degrade to hardcoded English notices; they reconstruct TurnProcessChatData and render the existing u126a oracle-derived completed-turn footer with duration/status/collapse chrome.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1482-1539",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1611"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatTurnProcess.tsx (oracle footer/disclosure; exact line evidence incomplete in this lane)"
+      ]
+    },
+    {
+      "summary": "ui-core process-group member references now carry the oracle kind discriminator and group keys use JSON.stringify([\"process\", first.key, first.groupPart ?? null]) identity instead of lossy process:key:part strings.",
+      "rust_refs": [
+        "rust/crates/client/ui-core/src/chat/projection.rs:737-741",
+        "rust/crates/client/ui-core/src/chat/projection.rs:811-816"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:133",
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:158-161"
+      ]
+    }
+  ],
+  "remaining_exactness_gaps": [
+    {
+      "severity": "critical",
+      "gap": "Active GPUI production path still renders flat BrowserTranscriptRow sequences; oracle process-group reconstruction, ChatGroupSeat membership/hidden-row behavior, fold timing/presentation policy, and nested group state are not integrated. u115c contains a closer incremental implementation but this lane scope/production seam did not permit host integration.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:117-179",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx (not mechanically re-read in this time-boxed lane)"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12577-12583",
+        "rust/apps/dsh-gpui/src/main.rs:12823-12828",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:930-940"
+      ]
+    },
+    {
+      "severity": "high",
+      "gap": "Session cwd is not represented in BrowserTranscriptSnapshot and main.rs cannot be edited. The compatibility implementation uses process current_dir as a fallback, which is correct only for sessions created in the launching cwd and is not exact for workspace/recent sessions. Home is exact on POSIX HOME/Windows USERPROFILE.",
+      "oracle_refs": [
+        "packages/client/ui-tool/src/client (cwd/home substitution oracle; exact lines not re-collected)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/browser.rs:snapshot lacks cwd/home",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1008-1021"
+      ]
+    },
+    {
+      "severity": "high",
+      "gap": "Disclosure state uses a bounded process-global compatibility store because production render_row_with_interactions is pure and main.rs cannot pass a session store. This makes state potentially cross-session/remount leaky and does not match oracle owner/store semantics.",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:component-local disclosure behavior",
+        "packages/client/ui-chat/src/client/chat/ChatGroupSeat.tsx"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:952-1001"
+      ]
+    },
+    {
+      "severity": "high",
+      "gap": "Tool inspect/panel actions remain unwired. Ask-question review/queued state needs projection facts and host panel callbacks unavailable to the active browser-row adapter.",
+      "oracle_refs": [
+        "packages/client/ui-tool/src/client/ask-question rows/panel behavior (exact lines not re-collected)"
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1031-1048",
+        "rust/crates/client/ui-tool/src/units/u127d/ask.rs"
+      ]
+    },
+    {
+      "severity": "medium",
+      "gap": "Markdown links now activate but always use cx.open_url; oracle chooses in-app/sidebar or external behavior based on host/settings, so destination routing is not exact.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1003-1005"
+      ]
+    },
+    {
+      "severity": "medium",
+      "gap": "Paused/disconnected clock data flow was not implemented: production main.rs supplies the clock and cannot be edited; running_status itself already accepts now_ms but no paused clock fact is representable in BrowserTranscriptSnapshot.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u126a/running.rs:16-24",
+        "rust/apps/dsh-gpui/src/main.rs (host clock ownership)"
+      ]
+    },
+    {
+      "severity": "medium",
+      "gap": "Turn-process footer is exact chrome/copy but does not actually hide/show member rows because active transcript lacks process-group membership and presentation policy.",
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1482-1539"
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-core/src/chat/projection.rs",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass"
+    },
+    {
+      "command": "test -z \"$(git diff --name-only -- rust/apps/dsh-gpui/src/main.rs client/web apps/web)\"",
+      "result": "pass",
+      "meaning": "forbidden files untouched"
+    },
+    {
+      "command": "cargo check/build/test",
+      "result": "not-run",
+      "reason": "shared-VM lane instruction forbids compilation unless explicitly allowed; only static/rustfmt validation was permitted"
+    },
+    {
+      "command": "python3 -m json.tool transcript-thinking-process-tool-actions.json >/dev/null",
+      "result": "pass"
+    }
+  ],
+  "screenshots": [],
+  "screenshot_blocking_evidence": {
+    "status": "blocked",
+    "reason": "No cargo/application launch/server restart permitted on shared VM; oracle browser/client web could not be run from the read-only checkout in this lane. Source-line evidence is supplied instead."
+  },
+  "forbidden_file_status": "rust/apps/dsh-gpui/src/main.rs, client/web, and apps/web were not edited.",
+  "notes": [
+    "This is an implementation checkpoint, not full parity. The static-global disclosure fallback and cwd fallback are explicitly recorded as defects rather than claimed exactness."
+  ]
+}

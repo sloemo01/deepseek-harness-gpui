@@ -1,0 +1,66 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "oracle-menu-transition-ms",
+      "ok": true,
+      "detail": "MenuSurface.tsx line 8 and u131a/render.rs MENU_TRANSITION_MS"
+    },
+    {
+      "name": "oracle-menu-opacity-only-keyframes",
+      "ok": true,
+      "detail": "opacity-only keyframes represented with zero transform residual"
+    },
+    {
+      "name": "oracle-menu-ease-and-reduced-motion",
+      "ok": true,
+      "detail": "CSS ease-out/ease-in cubic-bezier values and reduced-motion terminal state"
+    },
+    {
+      "name": "menu-surface-material-and-width",
+      "ok": true,
+      "detail": "menu card uses translucent fill, prominent elevation, CSS min/max width and viewport max height"
+    },
+    {
+      "name": "modal-oracle-geometry-motion",
+      "ok": true,
+      "detail": "modal backdrop/dialog geometry, default blur contract, enter fade, reduced-motion seam"
+    },
+    {
+      "name": "focus-restoration-model",
+      "ok": true,
+      "detail": "initial focus, menu popup ownership, connectivity fallback and deferred revalidation"
+    },
+    {
+      "name": "host-facts-seams",
+      "ok": true,
+      "detail": "host media/modality/frame propagation and hover closing pointer ownership"
+    },
+    {
+      "name": "no-hidden-cargo-validation",
+      "ok": true,
+      "detail": "cargo check/build/test intentionally not run because lane instructions prohibit compilation on shared disk"
+    },
+    {
+      "name": "lane-file-scope",
+      "ok": true,
+      "detail": {
+        "files": [
+          "rust/crates/client/ui-primitives/src/units/u129a/hover.rs",
+          "rust/crates/client/ui-primitives/src/units/u129a/mod.rs",
+          "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+          "rust/crates/client/ui-primitives/src/units/u130b/menu_modal.rs",
+          "rust/crates/client/ui-primitives/src/units/u130b/mod.rs",
+          "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+          "rust/crates/client/ui-primitives/src/units/u131b/platform.rs",
+          "rust/crates/client/ui-primitives/src/units/u133a/menu.rs"
+        ]
+      }
+    },
+    {
+      "name": "advanced-base-before-commit",
+      "ok": true,
+      "detail": "214a7664009335d9d0f1b21f2c83b3e35b538eb3"
+    }
+  ]
+}

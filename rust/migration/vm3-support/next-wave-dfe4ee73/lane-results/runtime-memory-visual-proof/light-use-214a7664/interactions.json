@@ -1,0 +1,13 @@
+{
+  "schema": "dsh-light-use-interactions/v1",
+  "binary": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+  "viewport": {"x": 80, "y": 170, "width": 1440, "height": 900},
+  "memory_prefix": "memory-light",
+  "captures": [
+    {"surface": "hero", "path": "light-hero.png"},
+    {"surface": "composer-filled", "path": "light-composer-filled.png", "click": {"x": 930, "y": 665}, "typed": "Reply with a short markdown sample"},
+    {"surface": "composer-attempt", "path": "light-composer-attempt.png", "key": "enter"},
+    {"surface": "settings-open", "path": "light-settings-open.png", "click": {"x": 140, "y": 1041}},
+    {"surface": "more-menu", "path": "light-more-menu.png", "click": {"x": 132, "y": 398}}
+  ]
+}

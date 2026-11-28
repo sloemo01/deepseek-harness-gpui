@@ -1,0 +1,112 @@
+{
+  "artifacts": {
+    "jsonl": "light-use-214a7664/memory-light.jsonl",
+    "stderr": "light-use-214a7664/memory-light.stderr.log",
+    "stdout": "light-use-214a7664/memory-light.stdout.log"
+  },
+  "command": [
+    "/tmp/dsh13-runtime-target/debug/dsh-gpui"
+  ],
+  "duration_ms": 20000,
+  "exit_code": -15,
+  "interval_ms": 100,
+  "os": "Darwin ip-172-16-4-2.us-west-2.compute.internal 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE",
+  "platform": "darwin-arm64",
+  "rss_mib": {
+    "backend_first_seen": null,
+    "final_before_sigterm": {
+      "elapsed_ms": 19945.894,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+          "pgid": 66706,
+          "pid": 66706,
+          "ppid": 66693,
+          "rss_mib": 110.062
+        }
+      ],
+      "total_rss_mib": 110.062,
+      "type": "sample"
+    },
+    "first_sample": {
+      "elapsed_ms": 128.219,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+          "pgid": 66706,
+          "pid": 66706,
+          "ppid": 66693,
+          "rss_mib": 18.125
+        }
+      ],
+      "total_rss_mib": 18.125,
+      "type": "sample"
+    },
+    "idle_10s": {
+      "elapsed_ms": 9859.296,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+          "pgid": 66706,
+          "pid": 66706,
+          "ppid": 66693,
+          "rss_mib": 110.141
+        }
+      ],
+      "total_rss_mib": 110.141,
+      "type": "sample"
+    },
+    "launch_2s": {
+      "elapsed_ms": 1362.169,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+          "pgid": 66706,
+          "pid": 66706,
+          "ppid": 66693,
+          "rss_mib": 80.641
+        }
+      ],
+      "total_rss_mib": 80.641,
+      "type": "sample"
+    },
+    "node_bridge_first_seen": null,
+    "peak_sample": {
+      "elapsed_ms": 11475.935,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/tmp/dsh13-runtime-target/debug/dsh-gpui",
+          "pgid": 66706,
+          "pid": 66706,
+          "ppid": 66693,
+          "rss_mib": 110.156
+        }
+      ],
+      "total_rss_mib": 110.156,
+      "type": "sample"
+    },
+    "peak_total": 110.156
+  },
+  "schema": "dsh-process-tree-rss-summary/v1",
+  "state_root_removed": true
+}

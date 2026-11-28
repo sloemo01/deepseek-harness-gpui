@@ -1,0 +1,605 @@
+--- backend ContentBlock construction ---
+   414	    define_tool(DefineToolOptions {
+   415	        name: TOOL_NAME.into(),
+   416	        description: TOOL_DESCRIPTION.into(),
+   417	        parameters: parameters_schema(),
+   418	        output_schema: serde_json::json!({"type":"string"}),
+   419	        render: std::sync::Arc::new(|_, value| {
+   420	            Ok(vec![ContentBlock::Text {
+   421	                text: value
+   422	                    .as_str()
+   423	                    .map(str::to_owned)
+   424	                    .unwrap_or_else(|| value.to_string()),
+   425	            }])
+   426	        }),
+   427	        presentation_meta: None,
+   428	        defer_loading: None,
+--- merge-extensible ContentBlock type ---
+   108	}
+   109	
+   110	/// Merge-extensible model content. Unknown future blocks are retained losslessly.
+   111	#[derive(Clone, Debug, PartialEq)]
+   112	pub enum ContentBlock {
+   113	    Text {
+   114	        text: String,
+   115	        extra: serde_json::Map<String, Value>,
+   116	    },
+   117	    Reasoning {
+   118	        text: String,
+   119	        extra: serde_json::Map<String, Value>,
+   120	    },
+   121	    Image {
+   122	        attachment: ImageAttachmentRef,
+   123	        offloaded: Option<bool>,
+   124	        extra: serde_json::Map<String, Value>,
+   125	    },
+   126	    File {
+   127	        attachment: FileAttachmentRef,
+   128	        extra: serde_json::Map<String, Value>,
+   129	    },
+   130	    ToolCall {
+   131	        id: ToolCallId,
+   132	        name: String,
+   133	        arguments: String,
+   134	        extra: serde_json::Map<String, Value>,
+   135	    },
+   136	    ToolAddition {
+   137	        tool_name: String,
+   138	        extra: serde_json::Map<String, Value>,
+   139	    },
+   140	    ToolRemoval {
+   141	        tool_name: String,
+   142	        extra: serde_json::Map<String, Value>,
+   143	    },
+   144	    Other(Value),
+   145	}
+   146	
+--- backend discovery ---
+   145	/// `DSH_DESKTOP_HOST` names the Host executable; otherwise a sibling `dsh`
+   146	/// binary is used. Without either the shell runs without a backend.
+   147	fn host_launch(instance_dir: &std::path::Path) -> Option<HostLaunch> {
+   148	    let program = std::env::var_os("DSH_DESKTOP_HOST")
+   149	        .map(PathBuf::from)
+   150	        .or_else(|| {
+   151	            let sibling = std::env::current_exe().ok()?.with_file_name("dsh");
+   152	            sibling.is_file().then_some(sibling)
+   153	        })?;
+   154	    let layout = desktop_runtime::layout(instance_dir);
+   155	    if let Err(error) = desktop_runtime::ensure_project_profile(&layout.project_dir) {
+   156	        tracing_error(&format!(
+   157	            "desktop project profile initialization failed at {}: {error}",
+   158	            layout.project_dir.display()
+   159	        ));
+   160	        return None;
+   161	    }
+   162	    let primary_runtime = std::env::var_os("DSH_PRIMARY_RUNTIME")
+   163	        .map(PathBuf::from)
+   164	        .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
+   165	    Some(HostLaunch {
+   166	        program,
+   167	        args: vec![
+   168	            "desktop-host".into(),
+   169	            layout.runtime_dir.clone().into_os_string(),
+   170	            layout.project_dir.clone().into_os_string(),
+   171	        ],
+   172	        env: vec![
+   173	            ("DSH_DESKTOP_RUNTIME_DIR".into(), layout.runtime_dir.into()),
+   174	            (
+--- disconnected composer error ---
+   632	
+   633	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+   634	        self.pending_central_events.take()
+   635	    }
+   636	
+   637	    fn begin_text_submission(&mut self, text: String) -> Option<ComposerPromptSubmission> {
+   638	        let Some(session) = self.session.clone() else {
+   639	            self.error = Some("Host session is not connected".into());
+   640	            return None;
+   641	        };
+   642	        let submission = session.begin_submission(BeginSubmissionInput {
+   643	            mode: PromptMode::Queue,
+   644	            text: text.clone(),
+   645	            attachments: Vec::new(),
+   646	            on_accept: None,
+--- stop shortcut/cancel and submission ---
+  8384	    /// Stop the active turn through the session cancel operation, preserving
+  8385	    /// queued messages. A rejection is published through Session prompt_error
+  8386	    /// inside `Session::cancel` itself, exactly as the oracle's `stop` —
+  8387	    /// the composer error toast is the same surface prompt failures use.
+  8388	    fn cancel_active_turn(&mut self, cx: &mut Context<Self>) {
+  8389	        let session = self.runtime.read(cx).session.clone();
+  8390	        let Some(session) = session else { return };
+  8391	        cx.spawn(async move |this, cx| {
+  8392	            let _ = session.cancel().await;
+  8393	            let _ = this.update(cx, |_, cx| cx.notify());
+  8394	        })
+  8395	        .detach();
+  8396	        cx.notify();
+  8397	    }
+  8398	
+  8399	    /// Route one clean Escape into the double-press stop sequence, mirroring
+  8400	    /// `stop-shortcut.ts`: cancellation is eligible while the session runs,
+  8401	    /// is not removed, and is either ordinary or a continuable subagent; both
+  8402	    /// the first and the second valid press are consumed, and only a second
+  8403	    /// press matching session and turn identity inside the inclusive
+  8404	    /// `stopSequenceMs` interval requests cancellation.
+  8405	    fn route_stop_escape(&mut self, cx: &mut Context<Self>) -> bool {
+  8406	        let facts = {
+  8407	            let runtime = self.runtime.read(cx);
+  8408	            runtime.session.as_ref().map(|session| {
+  8409	                let snapshot = session.snapshot();
+  8410	                let cancelable = match snapshot.subagent.as_ref() {
+  8411	                    None => true,
+  8412	                    Some(address) => address.mode == api::SubagentMode::Continuable,
+  8413	                };
+  8414	                (
+  8415	                    snapshot.session_id.as_str().to_owned(),
+  8416	                    snapshot.running && !snapshot.removed && cancelable,
+  8417	                    runtime.running_turn_start_ms,
+  8418	                )
+  8419	            })
+  8420	        };
+  8421	        let Some((session_id, eligible, turn_marker)) = facts else {
+  8422	            self.stop_sequence = None;
+  8423	            return false;
+  8424	        };
+  8425	        if !eligible {
+  8426	            self.stop_sequence = None;
+  8427	            return false;
+  8428	        }
+  8429	        let now = std::time::Instant::now();
+  8430	        let matching = self.stop_sequence.as_ref().is_some_and(|first| {
+  8431	            first.session_id == session_id
+  8432	                && first.turn_marker == turn_marker
+  8433	                && now <= first.deadline
+  8434	        });
+  8435	        self.stop_sequence = None;
+  8436	        if matching {
+  8437	            self.cancel_active_turn(cx);
+  8438	            return true;
+  8439	        }
+  8440	        // Host schema default of the validated `stopSequenceMs` configuration;
+  8441	        // the shell does not rewire the host value, so the default interval is
+  8442	        // the constant the oracle validates to.
+  8443	        self.stop_sequence = Some(StopSequencePress {
+  8444	            session_id,
+  8445	            turn_marker,
+  8446	            deadline: now + Duration::from_millis(500),
+  8447	        });
+  8448	        true
+  8449	    }
+  8450	
+  8451	    fn submit_composer(&mut self, cx: &mut Context<Self>) {
+  8452	        let body = self.composer.read(cx).draft().text().trim().to_owned();
+  8453	        if body.is_empty() {
+  8454	            return;
+  8455	        }
+  8456	        let submission = self
+  8457	            .runtime
+  8458	            .update(cx, |runtime, _| runtime.begin_text_submission(body));
+  8459	        let Some(submission) = submission else {
+  8460	            cx.notify();
+  8461	            return;
+  8462	        };
+  8463	        let runtime_entity = self.runtime.clone();
+  8464	        cx.spawn(async move |_, cx| {
+  8465	            let generation = submission.generation;
+  8466	            let result = submit_composer_prompt(&submission).await;
+  8467	            if let Err(error) = result {
+  8468	                let _ = runtime_entity.update(cx, |runtime, cx| {
+--- stop button/tooltip render ---
+ 12012	        };
+ 12013	        // Stop/control parity with `InputBar.tsx`: an ordinary running
+ 12014	        // session exposes Stop as the primary action while the composer is
+ 12015	        // empty; a continuable subagent exposes it as an independent control
+ 12016	        // beside Send. One-shot subagents expose neither.
+ 12017	        let (session_running, subagent_mode) = {
+ 12018	            let runtime = self.runtime.read(cx);
+ 12019	            runtime.session.as_ref().map_or((false, None), |session| {
+ 12020	                let snapshot = session.snapshot();
+ 12021	                (
+ 12022	                    snapshot.running,
+ 12023	                    snapshot.subagent.as_ref().map(|address| address.mode),
+ 12024	                )
+ 12025	            })
+ 12026	        };
+ 12027	        let primary_stops = session_running && subagent_mode.is_none() && empty;
+ 12028	        let interruptible =
+ 12029	            session_running && subagent_mode == Some(api::SubagentMode::Continuable);
+ 12030	        // Exact oracle glyph geometry: `<rect x=3 y=3 width=10 height=10
+ 12031	        // rx=3 fill=currentColor>` inside the 16px view box — a centered 10px
+ 12032	        // square with a 3px corner radius painted in the label colour.
+ 12033	        let stop_glyph = |fg| {
+ 12034	            div()
+ 12035	                .size(px(16.0))
+ 12036	                .flex()
+ 12037	                .flex_none()
+ 12038	                .items_center()
+ 12039	                .justify_center()
+ 12040	                .child(div().size(px(10.0)).rounded(px(3.0)).bg(fg))
+ 12041	        };
+ 12042	        let stop_label = cx.t(ns::CONVERSATION, "input.stop");
+ 12043	        let send = round(
+ 12044	            "composer-send",
+ 12045	            "send-outline",
+ 12046	            p.alias_button_info_fill,
+ 12047	            p.alias_label_on_color,
+ 12048	        )
+ 12049	        .when(empty, |b| b.opacity(0.4).cursor_default())
+ 12050	        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+ 12051	        let send_label = cx.t(ns::CONVERSATION, "input.send");
+ 12052	        let primary: gpui::AnyElement = if primary_stops {
+ 12053	            let label = stop_label.clone();
+ 12054	            div()
+ 12055	                .id("composer-stop")
+ 12056	                .flex()
+ 12057	                .flex_none()
+ 12058	                .items_center()
+ 12059	                .justify_center()
+ 12060	                .size(px(cm::ROUND_BUTTON))
+ 12061	                .rounded(px(radius::PILL))
+ 12062	                .cursor_pointer()
+ 12063	                .bg(p.alias_button_info_fill)
+ 12064	                .text_color(p.alias_label_on_color)
+ 12065	                .hover(move |style| style.bg(p.alias_button_info_hover))
+ 12066	                .tooltip(move |_, cx| {
+ 12067	                    cx.new(|_| ShortcutTooltip {
+ 12068	                        label: label.clone(),
+ 12069	                        keys: vec!["Esc".into(), "Esc".into()],
+ 12070	                    })
+ 12071	                    .into()
+ 12072	                })
+ 12073	                .on_click(cx.listener(|this, _, _, cx| this.cancel_active_turn(cx)))
+ 12074	                .child(stop_glyph(p.alias_label_on_color))
+ 12075	                .into_any_element()
+ 12076	        } else {
+ 12077	            send.when(!empty, |button| {
+ 12078	                button.hover(move |style| style.bg(p.alias_button_info_hover))
+ 12079	            })
+ 12080	            .tooltip(move |_, cx| cx.new(|_| Tooltip(send_label.clone())).into())
+ 12081	            .into_any_element()
+ 12082	        };
+ 12083	        let independent_stop: Option<gpui::AnyElement> = interruptible.then(|| {
+ 12084	            let label = stop_label.clone();
+ 12085	            div()
+ 12086	                .id("composer-independent-stop")
+ 12087	                .flex()
+ 12088	                .flex_none()
+ 12089	                .items_center()
+ 12090	                .justify_center()
+ 12091	                .size(px(cm::ROUND_BUTTON))
+ 12092	                .rounded(px(radius::PILL))
+ 12093	                .cursor_pointer()
+ 12094	                .bg(p.alias_button_info_fill)
+ 12095	                .text_color(p.alias_label_on_color)
+ 12096	                .hover(move |style| style.bg(p.alias_button_info_hover))
+ 12097	                .tooltip(move |_, cx| {
+ 12098	                    cx.new(|_| ShortcutTooltip {
+ 12099	                        label: label.clone(),
+ 12100	                        keys: vec!["Esc".into(), "Esc".into()],
+ 12101	                    })
+ 12102	                    .into()
+ 12103	                })
+ 12104	                .on_click(cx.listener(|this, _, _, cx| this.cancel_active_turn(cx)))
+ 12105	                .child(stop_glyph(p.alias_label_on_color))
+ 12106	                .into_any_element()
+ 12107	        });
+ 12108	        let performance_mode = self
+ 12109	            .setting("ui-chat", "performanceUsage")
+ 12110	            .and_then(Value::as_str)
+ 12111	            .and_then(PerformanceUsageMode::parse)
+ 12112	            .unwrap_or_default();
+--- rust unconditional composer clear on submit ---
+  2804	        let composer_focus = composer.read(cx).focus_handle(cx);
+  2805	        window.focus(&composer_focus);
+  2806	        let composer_events = cx.subscribe(&composer, |this, input, event, cx| {
+  2807	            if matches!(event, ComposerInputEvent::Submit { .. }) {
+  2808	                this.submit_composer(cx);
+  2809	                input.update(cx, |input, cx| {
+  2810	                    input.set_draft(Draft::new(""), cx);
+  2811	                    input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+  2812	                });
+  2813	            }
+  2814	        });
+  8958	    }
+  8959	
+  8960	    fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
+  8961	        self.submit_composer(cx);
+  8962	        self.composer.update(cx, |input, cx| {
+  8963	            input.set_draft(Draft::new(""), cx);
+  8964	            input.set_placeholder(cx.t(ns::CONVERSATION, "placeholder.default"), cx);
+  8965	        });
+  8966	    }
+  8967	
+--- rust settings truncated title/row use ---
+   143	/// Single-line text that ellipsizes instead of wrapping.
+   144	pub fn truncated(text: impl IntoElement) -> Div {
+   145	    div()
+   146	        .min_w_0()
+   147	        .overflow_hidden()
+   148	        .whitespace_nowrap()
+   149	        .text_ellipsis()
+   150	        .child(text)
+   151	}
+   978	    let title = div()
+   979	        .flex_none()
+   980	        .min_w_0()
+   981	        .overflow_hidden()
+   982	        .whitespace_nowrap()
+   983	        .text_size(px(16.0))
+   984	        .line_height(px(24.0))
+   985	        .font_weight(FontWeight::MEDIUM)
+   986	        .text_color(p.alias_label_primary)
+   987	        .when(compact, |d| d.pt(px(22.0)).pl(px(16.0)))
+   988	        .when(!compact, |d| {
+   989	            d.pt(px(22.0)).pr(px(12.0)).pb(px(8.0)).pl(px(24.0))
+   990	        })
+   991	        .child(components::truncated(copy(locale, "title")))
+   992	        .track_focus(&focus.title);
+ 10394	        // Shared settings row text (Language/Permission/Upload rows): 4px
+ 10395	        // title-description rhythm and a 48px wide-row gutter before control.
+ 10396	        let mut text = div()
+ 10397	            .flex()
+ 10398	            .flex_col()
+ 10399	            .flex_1()
+ 10400	            .min_w_0()
+ 10401	            .gap(px(4.0))
+ 10402	            .pr(px(48.0))
+ 10403	            .child(
+ 10404	                truncated(title.into())
+ 10405	                    .text_size(px(14.0))
+ 10406	                    .line_height(px(22.0))
+ 10407	                    .text_color(p.alias_label_primary),
+ 10408	            );
+--- rust hardcoded general row order excerpt ---
+ 11282	        col = col
+ 11283	            .child(self.settings_row(
+ 11284	                language_title,
+ 11285	                None,
+ 11286	                Some(language_control.into_any_element()),
+ 11287	                cx,
+ 11288	            ))
+ 11289	            .child(self.appearance_row.clone())
+ 11290	            .child(self.font_settings_group.clone())
+ 11291	            .child(self.transcript_preferences.clone());
+ 11292	
+ 11293	        let dev_title = settings_shell::copy(locale, "developerTools.title");
+ 11294	        let dev_description = settings_shell::copy(locale, "developerTools.description");
+ 11295	        let toggle_label = if self.developer_tools {
+ 11296	            cx.t(ns::COMMON, "close")
+ 11297	        } else {
+ 11298	            cx.t(ns::COMMON, "ok")
+ 11299	        };
+ 11300	        let enabled = self.developer_tools;
+ 11301	        col = col.child(
+ 11302	            self.settings_row(
+ 11303	                dev_title,
+ 11304	                Some(dev_description.into()),
+ 11305	                Some(
+ 11306	                    switch_visual(enabled, cx)
+ 11307	                        .id("settings-developer-tools")
+ 11308	                        .cursor_pointer()
+ 11309	                        .on_click(cx.listener(move |this, _, _, cx| {
+ 11310	                            this.developer_tools = !this.developer_tools;
+ 11311	                            cx.notify();
+ 11312	                        }))
+ 11313	                        .into_any_element(),
+ 11314	                ),
+ 11315	                cx,
+ 11316	            ),
+ 11317	        );
+ 11318	        let _ = toggle_label;
+ 11319	
+ 11320	        let shortcut_keys = self
+ 11321	            .shortcut_system
+ 11322	            .registry
+ 11323	            .catalog()
+ 11324	            .into_iter()
+ 11325	            .find(|row| row.id.0 == "shortcuts.open")
+ 11326	            .map_or_else(Vec::new, |row| row.keys);
+ 11327	        let shortcuts_copy = cx.global::<Catalog>();
+ 11328	        let mut shortcut_row = shortcut_ui::settings_row(
+ 11329	            shortcuts_copy
+ 11330	                .lookup("shortcuts", "settings")
+ 11331	                .unwrap_or("Keyboard shortcuts"),
+ 11332	            shortcuts_copy
+ 11333	                .lookup("shortcuts", "description")
+ 11334	                .unwrap_or("View and edit available shortcuts and input actions"),
+ 11335	            shortcuts_copy
+ 11336	                .lookup("shortcuts", "view")
+ 11337	                .unwrap_or("Edit shortcuts"),
+ 11338	            &shortcut_keys,
+ 11339	            p,
+ 11340	            cx.listener(|this, _, window, cx| this.open_shortcut_reference(window, cx)),
+ 11341	        );
+ 11342	        if !shortcut_keys.is_empty() {
+ 11343	            let label = shortcuts_copy
+ 11344	                .lookup("shortcuts", "global-hint")
+ 11345	                .unwrap_or("Open from anywhere")
+ 11346	                .to_owned();
+ 11347	            let keys = shortcut_keys.clone();
+ 11348	            shortcut_row = shortcut_row.tooltip(move |_, cx| {
+ 11349	                cx.new(|_| ShortcutTooltip {
+ 11350	                    label: label.clone().into(),
+ 11351	                    keys: keys.clone(),
+ 11352	                })
+ 11353	                .into()
+ 11354	            });
+ 11355	        }
+ 11356	        col = col.child(shortcut_row);
+ 11357	
+ 11358	        // Oracle order 17: Chat HTTP(S) links. This native composition always
+ 11359	        // has its built-in browser surface, matching the oracle availability test.
+ 11360	        let link_opening = self
+ 11361	            .setting("ui-chat", "linkOpening")
+ 11362	            .and_then(Value::as_str)
+ 11363	            .and_then(LinkOpening::parse)
+ 11364	            .unwrap_or_default();
+ 11365	        let link_label = |mode: LinkOpening| match mode {
+ 11366	            LinkOpening::Sidebar => "settings.links.sidebar",
+ 11367	            LinkOpening::NewTab => "settings.links.newTab",
+ 11368	        };
+ 11369	        let link_options = LinkOpening::ALL
+ 11370	            .iter()
+ 11371	            .map(|mode| (mode.as_str().to_owned(), chat_t(locale, link_label(*mode))))
+ 11372	            .collect();
+ 11373	        col = col.child(self.chat_preference_menu_row(
+ 11374	            "link-opening",
+ 11375	            chat_t(locale, "settings.links.title"),
+ 11376	            chat_t(locale, "settings.links.description"),
+ 11377	            chat_t(locale, link_label(link_opening)),
+ 11378	            link_options,
+ 11379	            "ui-chat",
+ 11380	            "linkOpening",
+ 11381	            cx,
+ 11382	        ));
+ 11383	
+ 11384	        // Oracle order 30: performance and usage detail. The same accepted
+ 11385	        // value already drives composer pills and turn-tail usage rendering.
+ 11386	        let performance_mode = self.performance_usage_mode();
+ 11387	        let performance_label = |mode: PerformanceUsageMode| match mode {
+ 11388	            PerformanceUsageMode::Compact => "settings.performance.compact",
+ 11389	            PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 11390	        };
+ 11391	        let performance_options = PerformanceUsageMode::ALL
+ 11392	            .iter()
+ 11393	            .map(|mode| {
+ 11394	                (
+ 11395	                    mode.as_str().to_owned(),
+ 11396	                    chat_t(locale, performance_label(*mode)),
+ 11397	                )
+ 11398	            })
+ 11399	            .collect();
+ 11400	        col = col.child(self.chat_preference_menu_row(
+ 11401	            "performance-usage",
+ 11402	            chat_t(locale, "settings.performance.title"),
+ 11403	            chat_t(locale, "settings.performance.description"),
+ 11404	            chat_t(locale, performance_label(performance_mode)),
+ 11405	            performance_options,
+ 11406	            "ui-chat",
+ 11407	            "performanceUsage",
+ 11408	            cx,
+ 11409	        ));
+ 11410	
+ 11411	        let permission_unavailable =
+ 11412	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 11413	        if !permission_unavailable {
+ 11414	            col = col.child(self.permission_picker.clone());
+ 11415	            let mut permission_error = self
+ 11416	                .permission_descriptor_error
+--- rust unused enter behavior row implementation ---
+    33	/// Native state behind the Enter behavior settings row.
+    34	pub struct EnterBehaviorRow {
+    35	    behavior: InputSubmitMode,
+    36	    set_behavior: Rc<dyn Fn(InputSubmitMode)>,
+    37	    open: bool,
+    38	    focus: FocusHandle,
+    39	}
+    40	
+    41	impl EnterBehaviorRow {
+    42	    pub fn new(
+    43	        behavior: InputSubmitMode,
+    44	        set_behavior: impl Fn(InputSubmitMode) + 'static,
+    45	        cx: &mut Context<Self>,
+    46	    ) -> Self {
+    47	        Self {
+    48	            behavior,
+    49	            set_behavior: Rc::new(set_behavior),
+    50	            open: false,
+    51	            focus: cx.focus_handle(),
+    52	        }
+    53	    }
+    54	
+    55	    pub fn from_preference(
+    56	        preference: Rc<dyn EnterBehaviorPreference>,
+    57	        cx: &mut Context<Self>,
+    58	    ) -> Self {
+    59	        let behavior = preference.busy_enter();
+    60	        Self::new(behavior, move |next| preference.set_busy_enter(next), cx)
+    61	    }
+    62	
+    63	    /// Mirror a preference snapshot after the owning service notifies.
+    64	    pub fn sync(&mut self, behavior: InputSubmitMode, cx: &mut Context<Self>) {
+    65	        if self.behavior != behavior {
+    66	            self.behavior = behavior;
+    67	            cx.notify();
+    68	        }
+    69	    }
+    70	
+    71	    pub fn behavior(&self) -> InputSubmitMode {
+    72	        self.behavior
+    73	    }
+    74	
+    75	    pub fn is_open(&self) -> bool {
+    76	        self.open
+    77	    }
+    78	
+    79	    fn choose(&mut self, behavior: InputSubmitMode, cx: &mut Context<Self>) {
+    80	        self.open = false;
+    81	        (self.set_behavior)(behavior);
+    82	        self.behavior = behavior;
+    83	        cx.notify();
+    84	    }
+    85	}
+    86	
+    87	fn option_key(behavior: InputSubmitMode) -> &'static str {
+    88	    match behavior {
+    89	        InputSubmitMode::Queue => "settings.enter.queue",
+    90	        InputSubmitMode::Steer => "settings.enter.steer",
+    91	    }
+    92	}
+    93	
+    94	impl Render for EnterBehaviorRow {
+    95	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    96	        let palette = cx.theme().palette;
+    97	        let active = self.behavior;
+    98	        let selected_label = cx.t(ns::CONVERSATION, option_key(active));
+    99	        let mut control = div().relative().flex_none().child(
+   100	            div()
+   101	                .id("enter-behavior-selector")
+   102	                .track_focus(&self.focus)
+   103	                .focus_ring(cx)
+   104	                .flex()
+   105	                .items_center()
+   106	                .gap(px(12.0))
+   107	                .h(px(36.0))
+   108	                .px(px(14.0))
+   109	                .rounded(px(radius::MD))
+   110	                .bg(palette.alias_bg_module_platform)
+   190	            .child(
+   191	                div()
+   192	                    .flex_1()
+   193	                    .min_w_0()
+   194	                    .flex()
+   195	                    .flex_col()
+   196	                    .gap(px(4.0))
+   197	                    .pr(px(48.0))
+   198	                    .child(
+   199	                        div()
+   200	                            .text_size(px(14.0))
+   201	                            .line_height(px(22.0))
+   202	                            .text_color(palette.alias_label_primary)
+   203	                            .child(cx.t(ns::CONVERSATION, "settings.enter.title")),
+   204	                    )
+   205	                    .child(
+   206	                        div()
+   207	                            .text_size(px(12.0))
+   208	                            .line_height(px(18.0))
+   209	                            .text_color(palette.alias_label_tertiary)
+   210	                            .child(cx.t(ns::CONVERSATION, "settings.enter.description")),
+   211	                    ),
+   212	            )
+   213	            .child(control)
+   214	    }
+   215	}
+   216	
+   217	#[cfg(test)]
+   218	mod tests {
+   219	    use super::*;
+   220	
+   221	    #[test]
+   222	    fn memory_preference_round_trips() {
+   223	        let preference = MemoryEnterBehaviorPreference::default();
+   224	        assert_eq!(preference.busy_enter(), InputSubmitMode::Queue);
+   225	        preference.set_busy_enter(InputSubmitMode::Steer);
+--- main.rs has no enter behavior references (validated by grep; no lines emitted) ---
