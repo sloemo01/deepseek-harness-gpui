@@ -740,10 +740,12 @@ impl NativeSessionEventStream {
         address: SessionAddress,
         options: SessionPageOptions,
         publish: JournalListener,
+        failed: StreamFailureListener,
         mut stop: watch::Receiver<bool>,
         ready: oneshot::Sender<RemoteResult<()>>,
     ) {
         let mut ready = Some(ready);
+        let mut opened = false;
         macro_rules! finish_ready {
             ($value:expr) => {
                 if let Some(ready) = ready.take() {
@@ -813,6 +815,7 @@ impl NativeSessionEventStream {
                                     projections: Some(projections),
                                     assistant_stream,
                                 });
+                                opened = true;
                                 finish_ready!(Ok(()));
                             }
                             SessionFollowFrame::Event { event } => {
@@ -849,6 +852,9 @@ impl NativeSessionEventStream {
         }
         .await;
         if let Err(error) = result {
+            if opened {
+                failed(error.clone());
+            }
             finish_ready!(Err(error));
         }
     }
@@ -866,6 +872,7 @@ impl SessionEventStream for NativeSessionEventStream {
             self.address.clone(),
             options,
             self.publish.clone(),
+            self.failed.clone(),
             self.stop.subscribe(),
             ready,
         ));
@@ -902,6 +909,7 @@ impl SessionEventStream for NativeSessionEventStream {
             self.address.clone(),
             options,
             self.publish.clone(),
+            self.failed.clone(),
             self.stop.subscribe(),
             ready,
         ));
