@@ -935,16 +935,17 @@ const serviceOwners = new Map();
 const pendingInjects = [];
 const lifecycleListeners = new Map();
 
-function servicePresent(name, scopeServices) {
+function servicePresent(name, scopeServices, serviceNames) {
   if (serviceRegistry[name] !== undefined) return true;
   if (scopeServices && Object.prototype.hasOwnProperty.call(scopeServices, name)) return true;
+  if (serviceNames && serviceNames.has(name)) return true;
   return false;
 }
 
 function firePendingInjects() {
   for (let index = pendingInjects.length - 1; index >= 0; index -= 1) {
     const pending = pendingInjects[index];
-    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices))) {
+    if (pending.deps.every((dep) => servicePresent(dep, pending.scopeServices, pending.serviceNames))) {
       pendingInjects.splice(index, 1);
       try {
         pending.callback(pending.ctx);
@@ -1384,7 +1385,7 @@ async function handleActivate(params) {
 
   const effectiveEnv = Object.assign({}, process.env, scope?.env ?? {});
   installBridgeProjections(scope);
-  const { ctxObj, services } = makeContextView(scope, effectiveEnv);
+  const { ctxObj, services, serviceNames } = makeContextView(scope, effectiveEnv);
   const providedServices = Object.create(null);
   const activation = {
     disposers: [],
@@ -1457,7 +1458,7 @@ async function handleActivate(params) {
     inject(deps, callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
-      if (list.every((dep) => servicePresent(dep, services))) {
+      if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
         const previous = currentActivation;
         currentActivation = activation;
         try {
@@ -1466,7 +1467,7 @@ async function handleActivate(params) {
           currentActivation = previous;
         }
       } else {
-        pendingInjects.push({ deps: list, callback, activationId, ctx: pluginCtx, scopeServices: services });
+        pendingInjects.push({ deps: list, callback, activationId, ctx: pluginCtx, scopeServices: services, serviceNames });
       }
       return () => {};
     },
