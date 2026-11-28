@@ -640,7 +640,7 @@ impl LlmAdapter for PiAiAdapter {
         let request = self.prepare_stream_request(options, &model)?;
         let mut stream_options = profile_options(profile, reasoning.as_deref(), api_key);
         stream_options.temperature = request.temperature;
-        stream_options.max_tokens = request.max_tokens.map(|value| value as f64);
+        stream_options.max_tokens = request.max_tokens;
         stream_options.session_id = request.session_id.clone();
         let header_context = PiAiRequestHeaderContext {
             provider: request.provider.clone(),
