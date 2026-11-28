@@ -2020,9 +2020,22 @@ async fn host_rpc_named(
 async fn host_ready_metadata(
     backend: &Arc<BackendController<ProcessBackend>>,
 ) -> Result<(String, String), HostRpcError> {
-    let (_, process_backend) = backend
-        .host()
-        .ok_or_else(|| HostRpcError::transport("desktop backend is not ready"))?;
+    // Startup races the supervised Host child: the shell issues its first
+    // reads before the backend reaches Ready, and an instant failure here was
+    // the red Disconnected indicator that only a manual reconnect cleared.
+    // Await the attempt for a bounded window instead of failing the first
+    // call of every cold launch.
+    let mut attempts = 0_u32;
+    let (_, process_backend) = loop {
+        if let Some(host) = backend.host() {
+            break host;
+        }
+        attempts += 1;
+        if attempts > 300 {
+            return Err(HostRpcError::transport("desktop backend is not ready"));
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    };
     let process = process_backend
         .process()
         .ok_or_else(|| HostRpcError::transport("desktop host process is not ready"))?;
