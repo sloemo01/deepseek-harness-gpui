@@ -120,7 +120,7 @@ pub struct SettingsNamespaceView {
     /// Every schema-declared secret slot with its configured state.
     pub secrets: Vec<SettingsSecretView>,
     /// Monotonic revision of the raw entry configuration this view was read at.
-    pub revision: i64,
+    pub revision: u64,
 }
 
 /// One path-addressed edit carried by a remote settings write.
@@ -187,7 +187,7 @@ pub fn settings_rejected_details(ns: &str) -> JsonValue {
 
 /// `settings/conflict` details: the stored revision moved after the caller
 /// read it.
-pub fn settings_conflict_details(ns: &str, expected: i64, actual: i64) -> JsonValue {
+pub fn settings_conflict_details(ns: &str, expected: u64, actual: u64) -> JsonValue {
     serde_json::json!({ "ns": ns, "expected": expected, "actual": actual })
 }
 
