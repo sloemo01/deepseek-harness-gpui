@@ -8215,16 +8215,20 @@ impl HarnessShell {
             return;
         }
         self.workspace_invalidation_key = key;
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+        // Capacity-one coalescing channel: the receiver drains every queued
+        // notification into one `cx.notify()`, so a notification already
+        // pending makes further sends redundant. The bounded queue keeps
+        // recurrent model callbacks from accumulating without a count limit.
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<()>(1);
         let session_tx = tx.clone();
         let sessions_unsubscriber = sessions.subscribe_list(Arc::new(move || {
-            let _ = session_tx.send(());
+            let _ = session_tx.try_send(());
         }));
         // The disposer only runs when called; dropping it keeps the
         // registration for the model's app lifetime.
         drop(sessions_unsubscriber);
         let workspace_unsubscriber = workspaces.subscribe(Arc::new(move || {
-            let _ = tx.send(());
+            let _ = tx.try_send(());
         }));
         drop(workspace_unsubscriber);
         cx.spawn(async move |entity, cx| {
@@ -15142,8 +15146,11 @@ fn main() {
             let handle = launch.runtime_handle();
             let runtime = runtime.clone();
             let (created_tx, mut created_rx) = tokio::sync::mpsc::unbounded_channel();
+            // Capacity-one coalescing channel: the select arm only triggers
+            // one `cx.notify()` per receipt, so a queued notification makes
+            // further sends redundant and the queue stays count-bounded.
             let (workspace_changed_tx, mut workspace_changed_rx) =
-                tokio::sync::mpsc::unbounded_channel::<()>();
+                tokio::sync::mpsc::channel::<()>(1);
             cx.spawn(async move |cx| {
                 let mut connecting = false;
                 loop {
@@ -15181,7 +15188,7 @@ fn main() {
                                         );
                                         let workspace_notify = workspace_changed_tx.clone();
                                         let workspace_subscription = workspaces.subscribe_owned(Arc::new(move || {
-                                            let _ = workspace_notify.send(());
+                                            let _ = workspace_notify.try_send(());
                                         }));
                                         let follow = remote::NativeWorkspaceFollowControl::start(
                                             client.clone(),

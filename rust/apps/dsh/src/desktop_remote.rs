@@ -200,6 +200,9 @@ pub async fn install_desktop_remote(
         "terminal/shells",
         "terminal/environment",
         "terminal/list",
+        "terminal/create",
+        "terminal/rename",
+        "terminal/close",
         "llm/listProviders",
         "llm/listConfigurableProviders",
         "llm/discoverModels",
@@ -413,6 +416,54 @@ mod tests {
             shells["result"]["value"]
                 .as_array()
                 .is_some_and(|shells| !shells.is_empty())
+        );
+
+        let created = unary(
+            state.clone(),
+            "terminal/create",
+            json!({
+                "agentId": "desktop-test-session",
+                "request": {
+                    "id": "desktop-test-terminal",
+                    "cols": 80,
+                    "rows": 24
+                }
+            }),
+        )
+        .await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "terminal/create failed: {created}"
+        );
+        assert_eq!(created["result"]["value"]["id"], "desktop-test-terminal");
+
+        let renamed = unary(
+            state.clone(),
+            "terminal/rename",
+            json!({
+                "agentId": "desktop-test-session",
+                "id": "desktop-test-terminal",
+                "title": "Desktop test"
+            }),
+        )
+        .await;
+        assert_eq!(
+            renamed["result"]["ok"], true,
+            "terminal/rename failed: {renamed}"
+        );
+
+        let closed = unary(
+            state.clone(),
+            "terminal/close",
+            json!({
+                "agentId": "desktop-test-session",
+                "id": "desktop-test-terminal"
+            }),
+        )
+        .await;
+        assert_eq!(
+            closed["result"]["ok"], true,
+            "terminal/close failed: {closed}"
         );
 
         let sessions = unary(
