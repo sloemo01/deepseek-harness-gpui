@@ -154,7 +154,7 @@ pub fn translate(locale: Locale, key: TrajectoryKey, params: &[(&str, &str)]) ->
 mod tests {
     use super::*;
 
-    fn keys(table: &[(&str, &str)]) -> impl Iterator<Item = &str> + '_ {
+    fn keys<'a>(table: &'a [(&'a str, &'a str)]) -> impl Iterator<Item = &'a str> + 'a {
         table.iter().map(|&(key, _)| key)
     }
 
