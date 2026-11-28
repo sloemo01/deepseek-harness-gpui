@@ -37,6 +37,14 @@ use std::{
 
 const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+/// runaway worker serialization grows without limit. 32 MiB is two orders of
+/// magnitude above the largest legitimate activation report the bounded
+/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+/// it means the worker is malfunctioning and the frame is a transport fault.
+const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+
 /// Configuration for [`NodeJsBridge`].
 #[derive(Debug, Clone)]
 pub struct NodeJsBridgeConfig {
@@ -135,41 +143,86 @@ impl NodeJsBridge {
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
         let reader = tokio::spawn(async move {
+            // Frames are newline-delimited JSON. The worker bounds its own
+            // serialized output, but the host must never buffer an unbounded
+            // line: one runaway frame otherwise multiplies the worker's own
+            // memory explosion into the host process (observed: host RSS
+            // ballooning past 8 GiB before readiness while one oversized
+            // activation frame was still being written). Any frame beyond
+            // this budget is a transport fault handled exactly like worker
+            // death: every pending request fails and the caller retires the
+            // worker.
             let mut lines = BufReader::new(stdout);
-            let mut line = String::new();
+            let mut line: Vec<u8> = Vec::new();
+            let mut overlong = false;
             loop {
+                let (take, newline) = {
+                    match lines.fill_buf().await {
+                        Ok(fill) if fill.is_empty() => {
+                            // Worker exited or the pipe broke: fail every pending
+                            // request so callers never hang.
+                            reader_pending.lock().await.clear();
+                            return;
+                        }
+                        Ok(fill) => {
+                            let newline = fill.iter().position(|byte| *byte == b'\n');
+                            let take = newline.map_or(fill.len(), |index| index + 1);
+                            if !overlong {
+                                let content = newline.map_or(take, |index| index);
+                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+                                    line.extend_from_slice(&fill[..content]);
+                                } else {
+                                    overlong = true;
+                                    line.clear();
+                                }
+                            }
+                            (take, newline.is_some())
+                        }
+                        Err(_) => {
+                            reader_pending.lock().await.clear();
+                            return;
+                        }
+                    }
+                };
+                lines.consume(take);
+                if !newline {
+                    continue;
+                }
+                if overlong {
+                    tracing::error!(
+                        budget = MAX_WORKER_FRAME_BYTES,
+                        "cordis js worker frame exceeded the memory budget; retiring worker"
+                    );
+                    reader_pending.lock().await.clear();
+                    return;
+                }
+                let frame = {
+                    let trimmed = String::from_utf8_lossy(&line);
+                    let trimmed = trimmed.trim();
+                    if trimmed.is_empty() {
+                        None
+                    } else {
+                        serde_json::from_str::<Value>(trimmed).ok()
+                    }
+                };
                 line.clear();
-                match lines.read_line(&mut line).await {
-                    Ok(0) | Err(_) => {
-                        // Worker exited or the pipe broke: fail every pending
-                        // request so callers never hang.
-                        reader_pending.lock().await.clear();
-                        return;
-                    }
-                    Ok(_) => {
-                        let trimmed = line.trim();
-                        if trimmed.is_empty() {
-                            continue;
-                        }
-                        let Ok(frame) = serde_json::from_str::<Value>(trimmed) else {
-                            continue;
-                        };
-                        if frame.get("notify").is_some() {
-                            // Asynchronous worker-originated event emission
-                            // (`ctx.emit` inside plugin code). The native
-                            // event-plane projection is a separate interop
-                            // lane; until then the frames are traced, never
-                            // dropped silently.
-                            tracing::debug!(frame = %trimmed, "cordis js worker event");
-                            continue;
-                        }
-                        let Some(id) = frame.get("id").and_then(Value::as_u64) else {
-                            continue;
-                        };
-                        if let Some(sender) = reader_pending.lock().await.remove(&id) {
-                            let _ = sender.send(frame);
-                        }
-                    }
+                let Some(frame) = frame else {
+                    continue;
+                };
+                if frame.get("notify").is_some() {
+                    // Asynchronous worker-originated event emission
+                    // (`ctx.emit` inside plugin code). The native
+                    // event-plane projection is a separate interop
+                    // lane; until then the frames are traced, never
+                    // dropped silently.
+                    tracing::debug!(frame = %frame, "cordis js worker event");
+                    continue;
+                }
+                let Some(id) = frame.get("id").and_then(Value::as_u64) else {
+                    continue;
+                };
+                if let Some(sender) = reader_pending.lock().await.remove(&id) {
+                    let _ = sender.send(frame);
                 }
             }
         });
@@ -1014,12 +1067,34 @@ function handleEval(params) {
   return { value: sanitizeJson(value), isUndefined: false };
 }
 
+// Upper bound on object/array expansions inside one sanitizeJson call. Cycle
+// detection alone cannot contain acyclic object meshes: service instances are
+// densely cross-referenced graphs, and expanding every shared reference per
+// path multiplies nodes combinatorially. In the oracle services never cross a
+// process boundary, so no faithful serialization exists for those graphs;
+// values this large cannot be plain data and their remaining subtrees
+// collapse to null, the same lossy semantic the depth cap already applies.
+const SANITIZE_NODE_BUDGET = 16384;
+
+function isPlainDataObject(input) {
+  const proto = Object.getPrototypeOf(input);
+  return proto === Object.prototype || proto === null;
+}
+
 function sanitizeJson(value) {
-  // Service instances are cyclic object graphs (instance -> ctx -> registry ->
-  // instance). Cycles and non-serializable facades collapse to null rather
-  // than recursing, matching the oracle's lossless-JSON publication rule for
-  // values that cross the runtime boundary.
+  // Values crossing the bridge are plain-data projections. Service instances
+  // are class objects whose enumerable state is the runtime object graph
+  // itself (instance -> ctx -> every other service -> their ctx): expanding
+  // them per reference path multiplied activation frames quadratically across
+  // the composition — observed as multi-MiB frames by the third dozen
+  // activations growing into a multi-GiB boot-time memory explosion in both
+  // the worker and the host. In the oracle those graphs are live object
+  // references inside one process, which the worker already reproduces
+  // through its own service registry; nothing a JSON copy of a class instance
+  // could mean crosses the boundary faithfully, so non-plain objects collapse
+  // to null while their service presence is still reported.
   const seen = new WeakSet();
+  let budget = SANITIZE_NODE_BUDGET;
   const sanitize = (input, depth) => {
     if (input === undefined) return null;
     if (input === null || typeof input === 'boolean' || typeof input === 'number' || typeof input === 'string') {
@@ -1028,12 +1103,15 @@ function sanitizeJson(value) {
     if (typeof input === 'function') return null;
     if (depth > 32) return null;
     if (typeof input === 'object') {
+      if (budget <= 0) return null;
+      budget -= 1;
       if (seen.has(input)) return null;
       seen.add(input);
       try {
         if (Array.isArray(input)) {
           return input.map((item) => sanitize(item, depth + 1));
         }
+        if (!isPlainDataObject(input)) return null;
         const out = {};
         for (const [k, v] of Object.entries(input)) {
           if (typeof v === 'function') continue;

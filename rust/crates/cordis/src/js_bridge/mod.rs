@@ -1307,4 +1307,61 @@ export default class DemoService {
         runtime.shutdown().await;
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[tokio::test]
+    async fn js_plugin_providing_densely_shared_service_mesh_completes_activation_bounded() {
+        // A service value whose object graph is a heavily cross-referenced
+        // acyclic mesh expands combinatorially when every shared reference is
+        // serialized per path (3^24 expansions below). Activation must still
+        // complete promptly, and the published projection collapses the
+        // runaway subtrees rather than ballooning the worker, the frame and
+        // the host past multiple GiB — the boot-time memory explosion this
+        // regression test pins.
+        let dir = temp_dir("mesh");
+        fs::write(
+            dir.join("mesh.mjs"),
+            r#"
+export const name = 'mesh';
+export function apply(ctx) {
+  let level = [{ a: 1 }, { a: 2 }, { a: 3 }];
+  for (let i = 0; i < 24; i += 1) {
+    level = [
+      { x: level[0], y: level[1], z: level[2] },
+      { x: level[1], y: level[2], z: level[0] },
+      { x: level[2], y: level[0], z: level[1] },
+    ];
+  }
+  ctx.provide('meshService', { root: level[0], other: level[1] });
+  ctx.provide('smallService', { plain: true, count: 3 });
+}
+"#,
+        )
+        .unwrap();
+
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        let mesh = JsBridgePlugin::new(
+            JsPluginSpec::new("mesh", "./mesh.mjs").with_base_url(dir.to_string_lossy().into_owned()),
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(30), runtime.mount(&mesh))
+            .await
+            .expect("mesh activation must complete within the activation deadline")
+            .unwrap();
+
+        let small = runtime.get_str::<JsServiceValue>("smallService").unwrap();
+        assert_eq!(small.0, json!({ "plain": true, "count": 3 }));
+        let mesh_value = &runtime.get_str::<JsServiceValue>("meshService").unwrap().0;
+        let serialized = serde_json::to_string(mesh_value).unwrap();
+        assert!(
+            serialized.len() <= 8 * 1024 * 1024,
+            "mesh projection serialized to {} bytes",
+            serialized.len()
+        );
+
+        runtime.shutdown().await;
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
