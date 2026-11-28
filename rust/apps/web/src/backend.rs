@@ -1119,7 +1119,12 @@ impl BrowserBackend {
                 format_status: None,
                 session_id: snapshot.header.id.as_str().into(),
                 updated_at,
-                running: false,
+                running: CommandAgentResolver::live_agent(
+                    &self.agent_host,
+                    snapshot.header.id.as_str(),
+                )
+                .map(|agent| agent.status() == "running")
+                .unwrap_or(false),
                 blank,
                 parent_session_id: snapshot
                     .header
@@ -1369,14 +1374,14 @@ impl BrowserBackend {
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, session_id.as_str())
-        {
+        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) {
             agent.cancel_user_keep_inbox().map_err(|reason| {
-                failure("session/agent-busy", format!("prompt rejected: {reason}"))
+                failure(
+                    "session/agent-busy",
+                    format!("session cancellation was not accepted: {reason}"),
+                )
             })?;
         }
-        // An idle durable session has no running turn to interrupt; accepting
-        // that no-op preserves the protocol without fabricating stop work.
         encode(json!({"accepted": true}))
     }
 

@@ -106,6 +106,7 @@ fn sending_spinner(size: u32) -> impl IntoView {
     view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
 }
 
+
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
 }
@@ -314,6 +315,7 @@ struct ShellState {
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
+    running: RwSignal<bool>,
     locale: RwSignal<String>,
     welcome_acknowledged: RwSignal<Option<bool>>,
     welcome_revision: RwSignal<Option<u64>>,
@@ -518,9 +520,15 @@ fn upsert_session_rows(rows: &mut Vec<SessionRow>, incoming: Vec<SessionRow>) {
 
 async fn refresh_sessions(state: ShellState) {
     if let Ok(value) = unary_call("session/list", json!({})).await {
+        let rows = parse_session_rows(&value);
+        if let Some(session_id) = state.session_id.get_untracked() {
+            state
+                .running
+                .set(rows.iter().any(|row| row.id == session_id && row.running));
+        }
         state
             .sessions
-            .update(|rows| upsert_session_rows(rows, parse_session_rows(&value)));
+            .update(|existing| upsert_session_rows(existing, rows));
     }
 }
 
@@ -1085,22 +1093,29 @@ async fn load_terminal_shells(state: ShellState) {
     }
 }
 
-async fn cancel_session_prompt(state: ShellState) {
+async fn cancel_turn(state: ShellState) {
     let Some(session_id) = state.session_id.get_untracked() else {
         return;
     };
     match unary_call(
         "session/cancel",
-        json!({"request":{"sessionId":session_id}}),
+        json!({"request": {"sessionId": session_id}}),
     )
     .await
     {
-        Ok(_) => state.notice.set(None),
-        Err(error) => state.notice.set(Some(format!(
-            "Stop failed: {}",
-            error.chars().take(512).collect::<String>()
-        ))),
+        Ok(_) => {
+            state.notice.set(None);
+            state.running.set(true);
+            refresh_sessions(state).await;
+            refresh_transcript(state).await;
+            schedule_transcript_refresh(state, 800);
+        }
+        Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
     }
+}
+
+async fn cancel_session_prompt(state: ShellState) {
+    cancel_turn(state).await;
 }
 
 async fn send_prompt(state: ShellState) {
@@ -2129,9 +2144,15 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><Show when=move || {
-              state.sending.get() || state.session_id.get().and_then(|selected| state.sessions.get().into_iter().find(|session| session.id == selected)).is_some_and(|session| session.running)
-            }><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || format!("{} · Esc Esc", copy_value(&locale.get(), "conversation:input.stop")) on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_session_prompt(state))>{stop_icon(16)}</button></Show><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) aria-busy=move || state.sending.get().to_string() attr:data-sending=move || state.sending.get().then_some("") disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{move || if state.sending.get() { sending_spinner(16).into_any() } else { send_icon(16).into_any() }}</button></div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>{move || {
+              let running = state.running.get();
+              let sending = state.sending.get();
+              if running && empty() && !sending {
+                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || copy_value(&locale.get(), "conversation:input.stop") on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button> }.into_any()
+              } else {
+                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if sending { "conversation:input.sending" } else { "conversation:input.send" }) aria-busy=sending.to_string() attr:data-sending=sending.then_some("") disabled=move || empty() || sending on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{move || if sending { sending_spinner(16).into_any() } else { send_icon(16).into_any() }}</button> }.into_any()
+              }
+            }}</div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -2290,6 +2311,7 @@ fn BrowserApp() -> impl IntoView {
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
+        running: RwSignal::new(false),
         locale,
         welcome_acknowledged: RwSignal::new(None),
         welcome_revision: RwSignal::new(None),
