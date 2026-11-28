@@ -22,8 +22,13 @@ use futures::stream::BoxStream;
 /// Result of a carrier unary call before the Connection envelope is emitted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CarrierUnaryResult {
-    /// A present JSON value.
-    Value(Value),
+    /// A present JSON value, with byte positions represented by null metadata placeholders.
+    Value {
+        /// JSON metadata value.
+        value: Value,
+        /// Canonical Connection multipart attachment rows.
+        attachments: Vec<crate::unary::RpcAttachment>,
+    },
     /// The business method returned the native equivalent of `undefined`; the
     /// Connection envelope omits the optional `value` field for this case.
     Absent,
@@ -72,11 +77,19 @@ impl TypertGatewayRuntime {
             return Ok(CarrierUnaryResult::Absent);
         }
         let request = remote_request(endpoint, payload, peer, Some(signal), None)?;
-        let (value, codec) = self.dispatcher.invoke_with_result_codec(request).await?;
+        let (value, attachments, codec) = self
+            .dispatcher
+            .invoke_binary_with_result_codec(request)
+            .await?;
         let encoded = codec
             .encode(value)
             .map_err(|message| RemoteFailure::new("gateway/internal", message))?;
-        Ok(CarrierUnaryResult::Value(encoded))
+        crate::unary::validate_attachment_placeholders(&encoded, &attachments)
+            .map_err(|message| RemoteFailure::new("gateway/internal", message))?;
+        Ok(CarrierUnaryResult::Value {
+            value: encoded,
+            attachments,
+        })
     }
 
     /// Open one logical stream. `$events` is broker-owned; every other endpoint
