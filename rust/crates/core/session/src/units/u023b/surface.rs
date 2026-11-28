@@ -12,7 +12,7 @@ use dsh_core::events::is_known_session_event_type;
 use dsh_core::ids::{SessionLogOffset, SessionSeq};
 use dsh_prelude::serde_json::Value;
 
-use super::types::{SURFACE_EVENT_TYPES, SessionEvent, SessionEventPayload};
+use super::types::{SURFACE_EVENT_TYPES, SessionEvent};
 
 /// Model messages are provider/plugin-extensible JSON at this layer.
 pub type Message = Value;
@@ -196,9 +196,10 @@ pub fn validate_session_event_data(
     data: &Value,
     subject: &str,
 ) -> Result<(), String> {
-    if let Err(error) = SessionEventPayload::from_value(event_type, data.clone()) {
-        return Err(format!("{subject} has invalid data: {error}"));
-    }
+    // The oracle intentionally checks only the locally related invariants
+    // here: complete payload interpretation is owner/plugin-specific, and
+    // merge-extensible nested unions (notably turn-end reasons) are not closed
+    // at the Session layer.
     if is_surface_eligible_type(event_type) && is_record(data) {
         let message = if event_type == "user/message" {
             data
@@ -1283,6 +1284,18 @@ mod tests {
             Some(json!("append")),
             None,
         )
+    }
+
+    #[test]
+    fn validation_does_not_close_merge_extensible_turn_end_reasons() {
+        assert!(
+            validate_session_event_data(
+                "turn/end",
+                &json!({"turn":1,"reason":{"kind":"plugin/custom","detail":{"owner":"test"}}}),
+                "turn/end at seq 0",
+            )
+            .is_ok()
+        );
     }
 
     #[test]

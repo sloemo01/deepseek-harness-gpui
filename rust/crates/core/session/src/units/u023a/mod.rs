@@ -395,6 +395,7 @@ struct SessionInner {
     header: SessionHeader,
     events: Vec<EventEnvelope>,
     cached_messages: Option<Vec<Value>>,
+    message_projections: SharedMessageProjectionRegistry,
     tool_history_projection: ToolHistoryProjection,
     tool_history_seq: usize,
     header_fold: Option<EpochHeader>,
@@ -415,11 +416,39 @@ pub struct LiveSession {
     inner: Arc<RwLock<SessionInner>>,
 }
 
+fn registered_message_projections(
+    registry: &SharedMessageProjectionRegistry,
+) -> Result<Vec<SharedMessageProjection>, SessionRuntimeError> {
+    registry
+        .read()
+        .map(|projections| projections.clone())
+        .map_err(|_| {
+            SessionRuntimeError::Validation(
+                "session message projection registry lock poisoned".into(),
+            )
+        })
+}
+
 impl LiveSession {
+    /// Create a detached live session without plugin-owned message projections.
     pub fn new(
         header: SessionHeader,
         seed_events: Vec<EventEnvelope>,
     ) -> Result<Self, SessionRuntimeError> {
+        Self::new_with_projections(header, seed_events, Vec::new())
+    }
+
+    /// Create a detached live session with the exact projection definitions used
+    /// to interpret plugin-owned message-changing events. Passing a shared
+    /// registry preserves the oracle's live registration semantics; passing an
+    /// initial vector is sufficient for detached replay.
+    pub fn new_with_projections(
+        header: SessionHeader,
+        seed_events: Vec<EventEnvelope>,
+        projections: impl IntoMessageProjectionRegistry,
+    ) -> Result<Self, SessionRuntimeError> {
+        let message_projections = projections.into_message_projection_registry();
+        let registered = registered_message_projections(&message_projections)?;
         let zero = SessionSeq::try_from(0).expect("0 is valid seq");
         validate_event_sequence(&seed_events, zero)?;
         for event in &seed_events {
@@ -430,7 +459,8 @@ impl LiveSession {
             )
             .map_err(SessionRuntimeError::Validation)?;
         }
-        fold_surface(&seed_events).map_err(SessionRuntimeError::Validation)?;
+        crate::units::u023b::surface::fold_surface(&seed_events, &registered)
+            .map_err(SessionRuntimeError::Validation)?;
         let mut tool_history_projection = ToolHistoryProjection::new();
         for event in &seed_events {
             tool_history_projection
@@ -444,6 +474,7 @@ impl LiveSession {
                 header,
                 events: seed_events,
                 cached_messages: None,
+                message_projections,
                 tool_history_projection,
                 tool_history_seq,
                 header_fold: None,
@@ -516,6 +547,13 @@ impl LiveSession {
         find_inherited_event_count(&guard.events)
     }
 
+    /// Registered pure interpreters for plugin-owned message-changing events.
+    pub fn message_projections(&self) -> Vec<SharedMessageProjection> {
+        let guard = self.inner.read().expect("session lock poisoned");
+        registered_message_projections(&guard.message_projections)
+            .expect("session message projection registry lock poisoned")
+    }
+
     pub fn observe(&self, cb: SessionObserver) -> u64 {
         let mut guard = self.inner.write().expect("session lock poisoned");
         let id = guard.next_observer_id;
@@ -534,7 +572,6 @@ impl LiveSession {
         &self,
         inputs: &[SessionEventInput],
     ) -> Result<Vec<EventEnvelope>, SessionRuntimeError> {
-        let now_ms = dsh_prelude::chrono::Utc::now().timestamp_millis();
         let (committed, observers) = {
             let mut guard = self.inner.write().expect("session lock poisoned");
             if guard.publishing {
@@ -580,7 +617,9 @@ impl LiveSession {
                 staged.push(EventEnvelope {
                     kind: input.kind.clone(),
                     seq,
-                    time: input.time.unwrap_or(now_ms),
+                    time: input
+                        .time
+                        .unwrap_or_else(|| dsh_prelude::chrono::Utc::now().timestamp_millis()),
                     data: input.data.clone(),
                     surface_op: input.surface_op.clone(),
                     source_event_seqs: input.source_event_seqs.clone(),
@@ -589,7 +628,9 @@ impl LiveSession {
             }
             let mut candidate_events = guard.events.clone();
             candidate_events.extend(staged.iter().cloned());
-            fold_surface(&candidate_events).map_err(SessionRuntimeError::Validation)?;
+            let registered = registered_message_projections(&guard.message_projections)?;
+            crate::units::u023b::surface::fold_surface(&candidate_events, &registered)
+                .map_err(SessionRuntimeError::Validation)?;
             guard.events.extend(staged.iter().cloned());
             guard.cached_messages = None;
             guard.publishing = true;
@@ -620,7 +661,9 @@ impl LiveSession {
         if let Some(cached) = &guard.cached_messages {
             return Ok(cached.clone());
         }
-        let derived = derive_messages(&guard.events).map_err(SessionRuntimeError::Validation)?;
+        let registered = registered_message_projections(&guard.message_projections)?;
+        let derived = crate::units::u023b::surface::derive_messages(&guard.events, &registered)
+            .map_err(SessionRuntimeError::Validation)?;
         guard.cached_messages = Some(derived.clone());
         Ok(derived)
     }
@@ -679,13 +722,17 @@ impl LiveSession {
         child_id: SessionId,
     ) -> Result<LiveSession, SessionRuntimeError> {
         let now_ms = dsh_prelude::chrono::Utc::now().timestamp_millis();
-        let (header, events) = {
+        let (header, events, projections) = {
             let guard = self.inner.read().expect("session lock poisoned");
-            (guard.header.clone(), guard.events.clone())
+            (
+                guard.header.clone(),
+                guard.events.clone(),
+                guard.message_projections.clone(),
+            )
         };
         let (child_header, child_events) =
             build_fork_seed(&header, &events, boundary, child_id, now_ms)?;
-        LiveSession::new(child_header, child_events)
+        LiveSession::new_with_projections(child_header, child_events, projections)
     }
 }
 
@@ -852,6 +899,75 @@ mod tests {
         let msgs = sess.derive_messages().unwrap();
         assert_eq!(msgs.len(), 1);
         assert_eq!(msgs[0]["content"][0]["text"], "summary");
+    }
+
+    struct TestImageOffloadProjection;
+
+    impl SessionMessageProjection for TestImageOffloadProjection {
+        fn event_type(&self) -> &str {
+            "image/offload"
+        }
+
+        fn project(
+            &self,
+            _event: &EventEnvelope,
+            context: &SessionMessageProjectionContext,
+        ) -> Result<ProjectedMessages, String> {
+            let mut projected = ProjectedMessages::new();
+            let target = context.nodes[0];
+            let mut message = context.events[target.get() as usize].data.clone();
+            message["content"][0]["text"] = json!("projected");
+            projected.insert(target, message);
+            Ok(projected)
+        }
+    }
+
+    #[test]
+    fn live_session_uses_registered_message_projections_for_append_and_derivation() {
+        let without_projection =
+            LiveSession::new(test_header("projection-missing"), vec![]).unwrap();
+        assert!(
+            without_projection
+                .append(SessionEventInput {
+                    kind: "image/offload".into(),
+                    data: json!({"targets":[]}),
+                    surface_op: None,
+                    source_event_seqs: None,
+                    ignorable: None,
+                    time: Some(0),
+                })
+                .is_err()
+        );
+
+        let session = LiveSession::new_with_projections(
+            test_header("projection-present"),
+            vec![],
+            vec![Arc::new(TestImageOffloadProjection) as SharedMessageProjection],
+        )
+        .unwrap();
+        session
+            .append(SessionEventInput {
+                kind: "user/message".into(),
+                data: json!({"id":"u","role":"user","source":{"kind":"test"},"content":[{"type":"text","text":"original"}]}),
+                surface_op: Some(json!("append")),
+                source_event_seqs: None,
+                ignorable: None,
+                time: Some(1),
+            })
+            .unwrap();
+        session
+            .append(SessionEventInput {
+                kind: "image/offload".into(),
+                data: json!({"targets":[]}),
+                surface_op: None,
+                source_event_seqs: None,
+                ignorable: None,
+                time: Some(2),
+            })
+            .unwrap();
+        let messages = session.derive_messages().unwrap();
+        assert_eq!(messages[0]["content"][0]["text"], "projected");
+        assert_eq!(session.message_projections().len(), 1);
     }
 
     #[test]

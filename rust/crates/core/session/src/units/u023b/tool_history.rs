@@ -50,19 +50,18 @@ fn json_u64(value: &Value) -> Option<u64> {
     (number.is_finite() && number.fract() == 0.0 && number >= 0.0).then_some(number as u64)
 }
 
-fn serialized(tool: &ToolSchema) -> String {
-    canonical_json_string(
-        &dsh_prelude::serde_json::to_value(tool).expect("ToolSchema is JSON-serializable"),
-    )
-}
-
 /// Folds committed headers and developer messages independently of model capability.
 #[derive(Debug, Default)]
 pub struct ToolHistoryProjection {
     /// Historical declarations indexed by the header sequence referenced by additions.
     headers: HashMap<SessionSeq, Vec<ToolSchema>>,
+    /// Raw historical declaration JSON indexed by header sequence. Redeclaration
+    /// identity in the oracle is `JSON.stringify` equality over these objects.
+    raw_headers: HashMap<SessionSeq, Vec<Value>>,
     /// Definitions retained in the current declaration series, including removed tools.
     declared: HashMap<String, ToolSchema>,
+    /// Raw durable JSON for `declared`, preserving object insertion order.
+    raw_declared: HashMap<String, Value>,
     /// Active definitions from the latest request header.
     active: Vec<ToolSchema>,
     /// Active names reconstructed from the baseline and recorded updates.
@@ -94,10 +93,17 @@ impl ToolHistoryProjection {
                 .map(decode_tool)
                 .collect::<Result<Vec<_>, _>>()?;
             self.headers.insert(event.seq, tools.clone());
-            let redeclared = tools.iter().any(|tool| {
-                self.declared
-                    .get(&tool.name)
-                    .is_some_and(|before| serialized(before) != serialized(tool))
+            self.raw_headers.insert(event.seq, raw_tools.clone());
+            // The oracle compares `JSON.stringify` over the durable schema
+            // objects. That comparison observes property insertion order, which
+            // typed deserialization and re-serialization would normalize away.
+            let redeclared = raw_tools.iter().any(|raw_tool| {
+                let Some(name) = raw_tool.get("name").and_then(Value::as_str) else {
+                    return false;
+                };
+                self.raw_declared.get(name).is_some_and(|before| {
+                    canonical_json_string(before) != canonical_json_string(raw_tool)
+                })
             });
             let starts_series =
                 event.data.get("startsSeries").and_then(Value::as_bool) == Some(true);
@@ -107,6 +113,15 @@ impl ToolHistoryProjection {
                 self.declared = tools
                     .iter()
                     .map(|tool| (tool.name.clone(), tool.clone()))
+                    .collect();
+                self.raw_declared = raw_tools
+                    .iter()
+                    .filter_map(|raw_tool| {
+                        raw_tool
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .map(|name| (name.to_owned(), raw_tool.clone()))
+                    })
                     .collect();
                 self.history = ToolHistory {
                     tools: tools.clone(),
@@ -131,12 +146,17 @@ impl ToolHistoryProjection {
         let definitions = header_seq
             .and_then(|seq| self.headers.get(&seq))
             .unwrap_or(&empty);
+        let raw_definitions = header_seq
+            .and_then(|seq| self.raw_headers.get(&seq))
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
         let content = message
             .get("content")
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
         let mut additions = Vec::new();
+        let mut raw_additions = Vec::new();
         for block in &content {
             if block.get("type").and_then(Value::as_str) != Some("tool-addition") {
                 continue;
@@ -145,7 +165,18 @@ impl ToolHistoryProjection {
             let Some(tool) = definitions.iter().find(|tool| tool.name == name) else {
                 return Err(format!("tool history: missing definition for {name}"));
             };
+            if let Some(raw_tool) = raw_definitions
+                .iter()
+                .find(|raw_tool| raw_tool.get("name").and_then(Value::as_str) == Some(name))
+            {
+                raw_additions.push((name.to_owned(), raw_tool.clone()));
+            }
             additions.push(tool.clone());
+        }
+        // Resolution is atomic in the oracle: a missing later definition means
+        // no earlier addition enters the retained declaration set.
+        for (name, raw_tool) in raw_additions {
+            self.raw_declared.insert(name, raw_tool);
         }
         for tool in &additions {
             self.declared.insert(tool.name.clone(), tool.clone());
@@ -278,6 +309,86 @@ mod tests {
         assert_eq!(
             projection.snapshot().tools,
             vec![decode_tool(&integer).unwrap()]
+        );
+    }
+
+    #[test]
+    fn redeclaration_comparison_preserves_javascript_property_order() {
+        let search = json!({"name":"search","description":"Search","parameters":{}});
+        let fetch = json!({"name":"fetch","description":"Fetch","parameters":{}});
+        let reordered_search = json!({"description":"Search","name":"search","parameters":{}});
+        let mut projection = ToolHistoryProjection::new();
+        projection
+            .apply(&event(
+                "request/header",
+                0,
+                json!({"reason":"initial","header":{"tools":[search.clone(),fetch.clone()]}}),
+            ))
+            .unwrap();
+        projection
+            .apply(&event(
+                "request/header",
+                1,
+                json!({"reason":"change","header":{"tools":[reordered_search.clone()]}}),
+            ))
+            .unwrap();
+        // JSON.stringify observes the insertion-order difference, so the second
+        // header starts a new declaration series even though the typed fields are equal.
+        assert_eq!(
+            projection.snapshot().tools,
+            vec![decode_tool(&reordered_search).unwrap()]
+        );
+    }
+
+    #[test]
+    fn failed_addition_resolution_does_not_mutate_retained_declarations() {
+        let search = json!({"name":"search","description":"Search","parameters":{}});
+        let fetch = json!({"name":"fetch","description":"Fetch","parameters":{}});
+        let reordered_fetch = json!({"description":"Fetch","name":"fetch","parameters":{}});
+        let mut projection = ToolHistoryProjection::new();
+        projection
+            .apply(&event(
+                "request/header",
+                0,
+                json!({"reason":"initial","header":{"tools":[search.clone()]}}),
+            ))
+            .unwrap();
+        projection
+            .apply(&event(
+                "request/header",
+                1,
+                json!({"reason":"change","header":{"tools":[search.clone(),fetch.clone()]}}),
+            ))
+            .unwrap();
+        assert!(
+            projection
+                .apply(&event(
+                    "developer/message",
+                    2,
+                    json!({"headerSeq":1,"message":{"id":"bad","content":[{"type":"tool-addition","toolName":"fetch"},{"type":"tool-addition","toolName":"missing"}]}}),
+                ))
+                .is_err()
+        );
+        projection
+            .apply(&event(
+                "request/header",
+                3,
+                json!({"reason":"change","header":{"tools":[search.clone(),reordered_fetch.clone()]}}),
+            ))
+            .unwrap();
+        projection
+            .apply(&event(
+                "developer/message",
+                4,
+                json!({"headerSeq":3,"message":{"id":"good","content":[{"type":"tool-addition","toolName":"fetch"}]}}),
+            ))
+            .unwrap();
+        // The failed first addition must not declare fetch early: the unchanged
+        // original series still begins at search alone, rather than restarting at
+        // the reordered header through phantom retained state.
+        assert_eq!(
+            projection.snapshot().tools,
+            vec![decode_tool(&search).unwrap()]
         );
     }
 

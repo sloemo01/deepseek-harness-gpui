@@ -323,10 +323,10 @@ pub struct TurnEndReasonMap {
     pub forked: TurnEndReason,
 }
 
-/// Why a turn ended. Provider/plugin failure facts remain lossless JSON.
+/// Core variants of the merge-extensible turn-end union.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
-pub enum TurnEndReason {
+enum CoreTurnEndReason {
     Completed,
     Aborted { reason: TurnEndCancelCause },
     Blocked,
@@ -334,6 +334,95 @@ pub enum TurnEndReason {
     MaxTokens,
     Interrupted,
     Forked,
+}
+
+/// Why a turn ended. TypeScript declaration merging allows plugins to add
+/// variants to this union, so unknown `kind` objects retain their exact raw JSON
+/// instead of being closed over or discarded by core.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TurnEndReason {
+    Completed,
+    Aborted {
+        reason: TurnEndCancelCause,
+    },
+    Blocked,
+    Error {
+        error: LlmFailure,
+    },
+    MaxTokens,
+    Interrupted,
+    Forked,
+    /// Plugin-owned variant retained losslessly as its complete JSON object.
+    Extension(Value),
+}
+
+impl From<CoreTurnEndReason> for TurnEndReason {
+    fn from(value: CoreTurnEndReason) -> Self {
+        match value {
+            CoreTurnEndReason::Completed => Self::Completed,
+            CoreTurnEndReason::Aborted { reason } => Self::Aborted { reason },
+            CoreTurnEndReason::Blocked => Self::Blocked,
+            CoreTurnEndReason::Error { error } => Self::Error { error },
+            CoreTurnEndReason::MaxTokens => Self::MaxTokens,
+            CoreTurnEndReason::Interrupted => Self::Interrupted,
+            CoreTurnEndReason::Forked => Self::Forked,
+        }
+    }
+}
+
+impl Serialize for TurnEndReason {
+    fn serialize<S: dsh_prelude::serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Completed => CoreTurnEndReason::Completed.serialize(serializer),
+            Self::Aborted { reason } => CoreTurnEndReason::Aborted {
+                reason: reason.clone(),
+            }
+            .serialize(serializer),
+            Self::Blocked => CoreTurnEndReason::Blocked.serialize(serializer),
+            Self::Error { error } => CoreTurnEndReason::Error {
+                error: error.clone(),
+            }
+            .serialize(serializer),
+            Self::MaxTokens => CoreTurnEndReason::MaxTokens.serialize(serializer),
+            Self::Interrupted => CoreTurnEndReason::Interrupted.serialize(serializer),
+            Self::Forked => CoreTurnEndReason::Forked.serialize(serializer),
+            Self::Extension(value) => value.serialize(serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for TurnEndReason {
+    fn deserialize<D: dsh_prelude::serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        let kind = value.get("kind").and_then(Value::as_str);
+        if matches!(
+            kind,
+            Some(
+                "completed"
+                    | "aborted"
+                    | "blocked"
+                    | "error"
+                    | "max-tokens"
+                    | "interrupted"
+                    | "forked"
+            )
+        ) {
+            let core: CoreTurnEndReason = dsh_prelude::serde_json::from_value(value)
+                .map_err(dsh_prelude::serde::de::Error::custom)?;
+            return Ok(core.into());
+        }
+        if value.is_object() && kind.is_some() {
+            return Ok(Self::Extension(value));
+        }
+        Err(dsh_prelude::serde::de::Error::custom(
+            "turn end reason must be an object with a string kind",
+        ))
+    }
 }
 
 /// JSON literal `true` for oracle fields typed as optional `true` rather than boolean.
@@ -1046,6 +1135,18 @@ mod tests {
             "{\"0\":\"zero\",\"2\":\"two\",\"a\":1,\"small\":1e-7,\"large\":1e+21,\"fraction\":0.000001,\"negativeZero\":0}"
         );
     }
+    #[test]
+    fn turn_end_reason_retains_plugin_extension_variants() {
+        let raw = json!({"kind":"plugin/custom","detail":{"owner":"test","n":1}});
+        let reason: TurnEndReason = dsh_prelude::serde_json::from_value(raw.clone()).unwrap();
+        assert!(matches!(reason, TurnEndReason::Extension(_)));
+        assert_eq!(dsh_prelude::serde_json::to_value(&reason).unwrap(), raw);
+
+        let payload =
+            SessionEventPayload::from_value("turn/end", json!({"turn":1,"reason":raw})).unwrap();
+        assert!(matches!(payload, SessionEventPayload::TurnEnd(_)));
+    }
+
     #[test]
     fn precise_event_roundtrips_core_payload_and_surface_metadata() {
         let envelope = EventEnvelope {
