@@ -5018,6 +5018,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(root);
     }
 
+    /// Last bytes of the durable tool-chain trace, for failure evidence. The
+    /// trace captures every link of the live chain (request tools payload, raw
+    /// model stream events, dispatch decisions, mirror invocation outcomes) so
+    /// a failed live run names the broken link instead of a bare assert.
+    fn tool_chain_trace_tail() -> String {
+        let Ok(path) = std::env::var("DSH_TOOL_TRACE_LOG") else {
+            return "DSH_TOOL_TRACE_LOG unset".to_owned();
+        };
+        let Ok(content) = std::fs::read_to_string(&path) else {
+            return format!("trace log {path} unreadable");
+        };
+        let tail = content
+            .char_indices()
+            .rev()
+            .nth(8192)
+            .map(|(index, _)| &content[index..])
+            .unwrap_or(&content);
+        format!("trace {path} tail:\n{tail}")
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     #[ignore = "requires a real NVIDIA_NIM_API_KEY, network access, and a materialized legacy payload"]
     async fn nvidia_nim_legacy_write_tool_turn_writes_durable_tool_events() {
@@ -5028,6 +5048,16 @@ mod tests {
         let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
             .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
         let root = test_root();
+        if std::env::var("DSH_TOOL_TRACE_LOG").is_err() {
+            // The trace sink is process-global by design; this ignored proof
+            // never runs beside another live tool-chain consumer in one process.
+            unsafe {
+                std::env::set_var(
+                    "DSH_TOOL_TRACE_LOG",
+                    root.join("tool-chain-trace.jsonl").display().to_string(),
+                )
+            };
+        }
         let backend = BrowserBackend::open_with_options(
             &root,
             BrowserBackendOptions {
@@ -5067,11 +5097,22 @@ mod tests {
             .as_str()
             .expect("session id")
             .to_owned();
+        // The prompt carries the absolute target path because per-session
+        // working-directory resolution is a documented JS-interop gap: mirrored
+        // executions cross the bridge without an agent projection, so the
+        // oracle fs-local backend can only fall back to its activation cwd
+        // (the process cwd) for relative paths. The mirror unit test
+        // (`oracle_tool_fs_activates_and_executes_through_mirror`) pins the
+        // same absolute-path contract for exactly this reason.
+        let target = work.join("nim-legacy-proof.txt");
         backend.session_prompt(SessionPromptRequest {
             request_id: "request-nim-legacy-write".into(), session_id: session_id.as_str().into(),
             mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
             content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                text: "Use the write tool exactly once to create a file named nim-legacy-proof.txt containing exactly the text vm4-legacy-tool-ok. After the tool result returns, reply with only the word done.".into(),
+                text: format!(
+                    "Use the write tool exactly once to create a file at the absolute path {} containing exactly the text vm4-legacy-tool-ok. After the tool result returns, reply with only the word done.",
+                    target.display()
+                ),
             }], client_time_zone: None,
         }, None).await.expect("prompt accepted");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
@@ -5087,11 +5128,13 @@ mod tests {
             if kinds.contains(&"turn/end") {
                 assert!(
                     kinds.contains(&"tool/call"),
-                    "missing tool/call in {kinds:?}"
+                    "missing tool/call in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
                 );
                 assert!(
                     kinds.contains(&"tool/result"),
-                    "missing tool/result in {kinds:?}"
+                    "missing tool/result in {kinds:?}\n{}",
+                    tool_chain_trace_tail()
                 );
                 let calls = events
                     .iter()
@@ -5101,13 +5144,15 @@ mod tests {
                     .join(" ");
                 assert!(
                     calls.contains("\"write\"") || calls.contains("write"),
-                    "expected oracle write tool call: {calls}"
+                    "expected oracle write tool call: {calls}\n{}",
+                    tool_chain_trace_tail()
                 );
                 let written = work.join("nim-legacy-proof.txt");
                 let content = std::fs::read_to_string(&written).unwrap_or_else(|error| {
                     panic!(
-                        "oracle write tool must have created {}: {error}",
-                        written.display()
+                        "oracle write tool must have created {}: {error}\n{}",
+                        written.display(),
+                        tool_chain_trace_tail()
                     )
                 });
                 assert!(
@@ -5122,7 +5167,10 @@ mod tests {
                 break;
             }
             if std::time::Instant::now() >= deadline {
-                panic!("turn did not settle; kinds={kinds:?}");
+                panic!(
+                    "turn did not settle; kinds={kinds:?}\n{}",
+                    tool_chain_trace_tail()
+                );
             }
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
         }
