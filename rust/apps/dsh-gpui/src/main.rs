@@ -189,6 +189,9 @@ use dsh_client_ui_sidebar::units::u168a::{
     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
 };
 use dsh_client_ui_sidebar::units::u168b::official_entry;
+use dsh_client_ui_sidebar_browser::units::u169b::{
+    BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
+};
 use dsh_client_ui_sidebar_documentpreview::units::u164a::{
     face::document_content,
     model::ExcelLimits,
@@ -204,11 +207,11 @@ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
     zoom::ZoomPreference,
 };
 use dsh_client_ui_sidebar_files::units::u162a::{
-    EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry,
+    EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry, files_copy,
 };
 use dsh_client_ui_sidebar_right::units::u161a::{
     SidebarRightController, SidebarRightLayout, SidebarRightView, SidebarTabState, close_tab,
-    occurrence_key, open_tab,
+    occurrence_key, open_tab, sidebar_copy,
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, status_locale_key,
@@ -838,6 +841,12 @@ const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 
 
 /// Oracle `CompassGlyph`, converted as SVG bytes rather than redrawn with native shapes.
 const GUIDE_COMPASS_SVG: &str = r#"<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg>"#;
+
+/// Oracle `GuideArtworkFiles`, converted as SVG bytes rather than redrawn with native shapes.
+const GUIDE_FILES_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10.7603 27.922H24.6817C26.3441 27.922 27.1753 27.922 27.8102 27.5984C28.3687 27.3139 28.8228 26.8598 29.1074 26.3012C29.4309 25.6663 29.4309 24.8351 29.4309 23.1727V15.4936" stroke="#FFCD78" stroke-width="1.97886"/><path d="M13.1597 8.07812C13.4182 8.07818 13.6727 8.14336 13.8989 8.26855L16.7554 9.84961C16.9817 9.97485 17.2369 10.041 17.4956 10.041H26.106C26.9492 10.0412 27.6323 10.7251 27.6323 11.5684V24.5371C27.6323 25.3805 26.9483 26.0645 26.105 26.0645H8.09619C7.25281 26.0645 6.56884 25.3805 6.56885 24.5371V9.60449C6.56909 8.76133 7.25297 8.07812 8.09619 8.07812H13.1597ZM9.81592 14.5508V16.5293H24.3999V14.5508H9.81592Z" fill="#FFBC4D"/></svg>"##;
+
+/// Oracle `GuideArtworkBrowser`, converted as SVG bytes rather than redrawn with native shapes.
+const GUIDE_BROWSER_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg>"##;
 
 /// Shell choices are Host-provided wire data displayed in one transient menu.
 /// The count and complete retained text stay bounded even if a malformed Host
@@ -2731,6 +2740,11 @@ struct HarnessShell {
     terminal_error: Option<String>,
     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
     terminal_pump_started: bool,
+    browser_store: SharedBrowserStore,
+    browser_views: HashMap<String, Entity<BrowserTabView>>,
+    right_tab_menu: Option<String>,
+    right_more_menu_open: bool,
+    right_unpinned_guide_entries: BTreeSet<String>,
     runtime: Entity<ChatRuntime>,
     usage_open_turns: BTreeSet<u32>,
     copied_turn: Option<(u32, u64)>,
@@ -3929,6 +3943,11 @@ impl HarnessShell {
             terminal_error: None,
             terminal_scrolls: HashMap::new(),
             terminal_pump_started: false,
+            browser_store: Rc::new(RefCell::new(BrowserState::default())),
+            browser_views: HashMap::new(),
+            right_tab_menu: None,
+            right_more_menu_open: false,
+            right_unpinned_guide_entries: BTreeSet::new(),
             runtime,
             usage_open_turns: BTreeSet::new(),
             copied_turn: None,
@@ -6670,7 +6689,7 @@ impl HarnessShell {
     }
 
     fn toggle_files(&mut self, _: &ToggleFiles, _: &mut Window, cx: &mut Context<Self>) {
-        self.files_open = !self.files_open;
+        self.open_files_page();
         cx.notify();
     }
 
@@ -7393,7 +7412,7 @@ impl HarnessShell {
             cx.notify();
             return;
         };
-        self.files_open = true;
+        self.open_files_page();
         self.select_workspace_file(relative, cx);
     }
 
@@ -8833,14 +8852,29 @@ impl HarnessShell {
                 }
             }
         }
-        let _ = self.ensure_terminal_view(key);
+        if self
+            .right_tab(key)
+            .is_some_and(|tab| tab.id == "terminal" || tab.page == "terminal")
+        {
+            let _ = self.ensure_terminal_view(key);
+        }
     }
 
     fn close_terminal_tab(&mut self, key: &str) {
         let session = self.terminal_sidebar.session_id.clone();
+        let kind = self.right_tab(key).map(|tab| tab.id);
         let content_id = self.terminal_content_for_key(key);
-        if let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id) {
+        if kind.as_deref() == Some("terminal")
+            && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+        {
             service.close(&session, key, &content_id, None);
+        }
+        if kind.as_deref() == Some("browser") {
+            self.browser_store.borrow_mut().forget(key);
+        }
+        self.browser_views.remove(key);
+        if self.right_tab_menu.as_deref() == Some(key) {
+            self.right_tab_menu = None;
         }
         if let Some(presentation) = self
             .terminal_presentations
@@ -8857,22 +8891,95 @@ impl HarnessShell {
         self.sync_terminal_retention();
     }
 
-    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
-        let key = self
-            .terminal_sidebar
-            .layout
+    fn right_tab(&self, key: &str) -> Option<SidebarTabState> {
+        [&self.terminal_sidebar.layout.primary]
+            .into_iter()
+            .chain(self.terminal_sidebar.layout.secondary.iter())
+            .chain(self.terminal_sidebar.layout.floating.values())
+            .flat_map(|pane| pane.tabs.iter())
+            .find(|tab| occurrence_key(tab) == key)
+            .cloned()
+    }
+
+    fn active_right_tab(&self) -> Option<SidebarTabState> {
+        let layout = &self.terminal_sidebar.layout;
+        layout
             .primary
             .active
-            .clone()
+            .as_deref()
+            .and_then(|key| self.right_tab(key))
             .or_else(|| {
-                self.terminal_sidebar
-                    .layout
+                layout
                     .secondary
                     .as_ref()
-                    .and_then(|pane| pane.active.clone())
-            })?;
+                    .and_then(|pane| pane.active.as_deref())
+                    .and_then(|key| self.right_tab(key))
+            })
+            .or_else(|| {
+                layout
+                    .floating
+                    .values()
+                    .filter_map(|pane| pane.active.as_deref())
+                    .find_map(|key| self.right_tab(key))
+            })
+    }
+
+    fn active_terminal(&mut self) -> Option<(String, Arc<TerminalView>)> {
+        let tab = self.active_right_tab()?;
+        if tab.id != "terminal" && tab.page != "terminal" {
+            return None;
+        }
+        let key = occurrence_key(&tab);
         let view = self.ensure_terminal_view(&key)?;
         Some((key, view))
+    }
+
+    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+        let existing = [&self.terminal_sidebar.layout.primary]
+            .into_iter()
+            .chain(self.terminal_sidebar.layout.secondary.iter())
+            .chain(self.terminal_sidebar.layout.floating.values())
+            .flat_map(|pane| pane.tabs.iter())
+            .find(|tab| tab.id == kind)
+            .map(occurrence_key);
+        if let Some(key) = existing {
+            self.select_terminal_tab(&key);
+            self.terminal_sidebar.layout.expanded = true;
+            self.terminal_sidebar.hidden = false;
+            return key;
+        }
+        let content = uuid::Uuid::new_v4().to_string();
+        self.terminal_sidebar.open_content(
+            kind,
+            Some(format!("sidebar://{kind}/{content}")),
+            Some(content),
+            Some(title),
+        )
+    }
+
+    fn open_files_page(&mut self) -> String {
+        self.files_open = true;
+        self.open_dock_page("files", "Workspace files".into())
+    }
+
+    fn open_browser_page(&mut self) -> String {
+        self.open_dock_page("browser", "Browser".into())
+    }
+
+    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+        if let Some(view) = self.browser_views.get(key) {
+            return view.clone();
+        }
+        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+        let controller = BrowserController::new(
+            key,
+            "https://app.deepseek.local",
+            initial,
+            self.browser_store.clone(),
+        );
+        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+        self.browser_views.insert(key.to_owned(), view.clone());
+        view
     }
 
     fn write_terminal_input(&mut self, data: &str, typed: bool, cx: &mut Context<Self>) {
@@ -9858,6 +9965,9 @@ impl HarnessShell {
         let p = theme.palette;
         let title = terminal_copy(cx, "title", &[]);
         let new_label = terminal_copy(cx, "new", &[]);
+        let active_tab = self.active_right_tab();
+        let active_tab_key = active_tab.as_ref().map(occurrence_key);
+        let active_tab_kind = active_tab.as_ref().map(|tab| tab.id.clone());
         let body_height = (height - 38.0).max(80.0);
         let terminal_size = self.theme_snapshot.font_sizes.get(FontRole::Terminal) as f32;
         let terminal_scale = terminal_size / 13.0;
@@ -9947,6 +10057,7 @@ impl HarnessShell {
                 });
             let select_key = key.clone();
             let close_key = key.clone();
+            let menu_key = key.clone();
             strip = strip.child(
                 div()
                     .id(SharedString::from(format!("terminal-tab-{key}")))
@@ -9965,7 +10076,16 @@ impl HarnessShell {
                     } else {
                         p.alias_label_secondary
                     })
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _, _, cx| {
+                            this.right_tab_menu = Some(menu_key.clone());
+                            cx.stop_propagation();
+                            cx.notify();
+                        }),
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
+                        this.right_tab_menu = None;
                         this.select_terminal_tab(&select_key);
                         window.focus(&this.terminal_focus);
                         cx.notify();
@@ -10029,10 +10149,63 @@ impl HarnessShell {
                     let label = new_label.clone();
                     move |_, cx| cx.new(|_| Tooltip(label.clone())).into()
                 })
-                .on_click(cx.listener(|this, _, window, cx| this.open_terminal(None, window, cx)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.terminal_sidebar.open_guide();
+                    cx.notify();
+                }))
                 .child(icon("plus-outline").size(15.0).color(p.alias_label_primary)),
         );
-        strip = strip.child(div().flex_1()).child(
+        strip = strip.child(div().flex_1().min_w_0());
+        if let Some(split_key) = self.terminal_sidebar.layout.primary.active.clone() {
+            strip = strip.child(
+                div()
+                    .id("terminal-split-pane")
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .size(px(28.0))
+                    .rounded(px(6.0))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_secondary)
+                    .when(self.terminal_sidebar.layout.secondary.is_some(), |this| {
+                        this.opacity(0.4)
+                    })
+                    .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.terminal_sidebar.layout.secondary.is_none() {
+                            let _ = this.terminal_sidebar.split(&split_key);
+                        }
+                        cx.notify();
+                    }))
+                    .child(icon("compare-split-outline").size(15.0)),
+            );
+        }
+        let fullscreen = self.terminal_sidebar.layout.fullscreen;
+        strip = strip.child(
+            div()
+                .id("terminal-toggle-fullscreen")
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(px(28.0))
+                .rounded(px(6.0))
+                .cursor_pointer()
+                .text_color(p.alias_label_secondary)
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.terminal_sidebar.toggle_fullscreen();
+                    cx.notify();
+                }))
+                .child(
+                    icon(if fullscreen {
+                        "sidebar-right-exit-fullscreen"
+                    } else {
+                        "sidebar-right-fullscreen"
+                    })
+                    .size(15.0),
+                ),
+        );
+        strip = strip.child(
             div()
                 .id("terminal-sidebar-collapse")
                 .flex()
@@ -10310,6 +10483,72 @@ impl HarnessShell {
                         .child(terminal_copy(cx, "failed", &[("message", &error)])),
                 );
             }
+        } else if active_tab_kind.as_deref() == Some("files") {
+            let mut files_body = div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .overflow_hidden()
+                .bg(p.alias_bg_base);
+            if self.base_entries.is_empty() && !self.scan_in_flight {
+                files_body = files_body.child(
+                    div()
+                        .px(px(12.0))
+                        .py(px(5.0))
+                        .bg(p.alias_bg_layer_2)
+                        .text_color(p.alias_label_secondary)
+                        .child(files_copy(cx, "loading", &[])),
+                );
+            }
+            if let Some(error) = self.workspace_error.clone() {
+                files_body = files_body.child(
+                    div()
+                        .px(px(12.0))
+                        .py(px(5.0))
+                        .bg(p.alias_bg_layer_2)
+                        .text_color(p.alias_label_primary)
+                        .child(error),
+                );
+            }
+            body = body.child(
+                files_body.child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .flex_1()
+                        .min_h_0()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex_none()
+                                .h_full()
+                                .border_r(px(0.5))
+                                .border_color(p.alias_border_l4)
+                                .child(self.files_navigator.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .min_h_0()
+                                .child(self.document_preview.clone()),
+                        ),
+                ),
+            );
+        } else if active_tab_kind.as_deref() == Some("browser") {
+            if let Some(key) = active_tab_key.clone() {
+                let browser = self.ensure_browser_view(&key, cx);
+                body = body.child(browser);
+            } else {
+                body = body.child(
+                    div()
+                        .p(px(12.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                );
+            }
         } else {
             let description = terminal_copy(cx, "description", &[]);
             let mut guide = div()
@@ -10515,6 +10754,67 @@ impl HarnessShell {
             } else {
                 "Ctrl"
             };
+            if !self
+                .right_unpinned_guide_entries
+                .contains("files:workspace")
+            {
+                guide = guide.child(
+                    div()
+                        .id("guide-entry-files-workspace")
+                        .flex()
+                        .items_center()
+                        .gap(px(14.0))
+                        .w(px(380.0))
+                        .max_w_full()
+                        .min_h(px(56.0))
+                        .px(px(20.0))
+                        .py(px(14.0))
+                        .overflow_hidden()
+                        .rounded(px(12.0))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l3)
+                        .bg(p.alias_bg_layer_1)
+                        .cursor_pointer()
+                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_files_page();
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(26.0))
+                                .h(px(26.0))
+                                .items_center()
+                                .justify_center()
+                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(3.0))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .line_height(px(19.6))
+                                        .text_color(p.alias_label_primary)
+                                        .truncate()
+                                        .child("Workspace files"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .line_height(px(15.4))
+                                        .text_color(p.alias_label_tertiary)
+                                        .truncate()
+                                        .child("Browse files in this session's workspace"),
+                                ),
+                        ),
+                );
+            }
             guide = guide.child(
                 div()
                     .id("terminal-guide-entry")
@@ -10560,6 +10860,64 @@ impl HarnessShell {
                             .child("`"),
                     ),
             );
+            if !self.right_unpinned_guide_entries.contains("browser:new") {
+                guide = guide.child(
+                    div()
+                        .id("guide-entry-browser-new")
+                        .flex()
+                        .items_center()
+                        .gap(px(14.0))
+                        .w(px(380.0))
+                        .max_w_full()
+                        .min_h(px(56.0))
+                        .px(px(20.0))
+                        .py(px(14.0))
+                        .overflow_hidden()
+                        .rounded(px(12.0))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l3)
+                        .bg(p.alias_bg_layer_1)
+                        .cursor_pointer()
+                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_browser_page();
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .flex_none()
+                                .w(px(26.0))
+                                .h(px(26.0))
+                                .items_center()
+                                .justify_center()
+                                .child(inline_svg(GUIDE_BROWSER_ARTWORK_SVG, 26.0)),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w_0()
+                                .gap(px(3.0))
+                                .child(
+                                    div()
+                                        .text_size(px(14.0))
+                                        .line_height(px(19.6))
+                                        .text_color(p.alias_label_primary)
+                                        .truncate()
+                                        .child("Browser"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.0))
+                                        .line_height(px(15.4))
+                                        .text_color(p.alias_label_tertiary)
+                                        .truncate()
+                                        .child("Browse web pages"),
+                                ),
+                        ),
+                );
+            }
             if self.terminal_shells_requested {
                 guide = guide.child(
                     div()
@@ -10605,7 +10963,8 @@ impl HarnessShell {
             body = body.child(guide);
         }
 
-        div()
+        let mut surface = div()
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
@@ -10617,7 +10976,98 @@ impl HarnessShell {
             .text_color(p.alias_label_primary)
             .text_size(px(13.0))
             .child(strip)
-            .child(body)
+            .child(body);
+        if let Some(menu_key) = self.right_tab_menu.clone() {
+            let keys: Vec<String> = self
+                .terminal_sidebar
+                .layout
+                .primary
+                .tabs
+                .iter()
+                .map(occurrence_key)
+                .collect();
+            let position = keys.iter().position(|key| key == &menu_key).unwrap_or(0);
+            let other_keys: Vec<String> = keys
+                .iter()
+                .filter(|key| **key != menu_key)
+                .cloned()
+                .collect();
+            let right_keys: Vec<String> = keys.iter().skip(position + 1).cloned().collect();
+            let close_target = menu_key.clone();
+            let mut menu = div()
+                .id("right-dock-tab-menu")
+                .absolute()
+                .top(px(38.0))
+                .left(px(8.0))
+                .flex()
+                .flex_col()
+                .min_w(px(96.0))
+                .p(px(4.0))
+                .rounded(px(6.0))
+                .border(px(0.5))
+                .border_color(p.alias_border_l2)
+                .bg(p.alias_bg_layer_2)
+                .shadow_lg()
+                .child(
+                    div()
+                        .id("right-tab-menu-close")
+                        .h(px(28.0))
+                        .px(px(8.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.right_tab_menu = None;
+                            this.close_terminal_tab(&close_target);
+                            cx.notify();
+                        }))
+                        .child(sidebar_copy(cx, "menu.close", &[])),
+                )
+                .child(
+                    div()
+                        .id("right-tab-menu-close-others")
+                        .h(px(28.0))
+                        .px(px(8.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.right_tab_menu = None;
+                            for key in other_keys.clone() {
+                                this.close_terminal_tab(&key);
+                            }
+                            cx.notify();
+                        }))
+                        .child(sidebar_copy(cx, "menu.closeOthers", &[])),
+                );
+            if !right_keys.is_empty() {
+                menu = menu.child(
+                    div()
+                        .id("right-tab-menu-close-right")
+                        .h(px(28.0))
+                        .px(px(8.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.right_tab_menu = None;
+                            for key in right_keys.clone() {
+                                this.close_terminal_tab(&key);
+                            }
+                            cx.notify();
+                        }))
+                        .child(sidebar_copy(cx, "menu.closeRight", &[])),
+                );
+            }
+            surface = surface.child(menu);
+        }
+        surface
     }
 
     fn cycle_locale(&mut self, cx: &mut Context<Self>) {
@@ -13094,12 +13544,7 @@ impl Render for HarnessShell {
         } else {
             0.0
         };
-        let files_width = if session_present && self.files_open {
-            (viewport * layout::RIGHTBAR_DEFAULT_RATIO).max(layout::RIGHTBAR_MIN)
-        } else {
-            0.0
-        };
-        let rightbar = right_sidebar_width + terminal_width + files_width;
+        let rightbar = right_sidebar_width + terminal_width;
         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
         let theme = cx.theme();
         let p = theme.palette;
@@ -13212,9 +13657,7 @@ impl Render for HarnessShell {
             let height = f32::from(window.viewport_size().height);
             root = root.child(self.terminal_sidebar(terminal_width, height, window, cx));
         }
-        if files_width > 0.0 {
-            root = root.child(self.workspace_panel(files_width, window, cx));
-        }
+        // Workspace files render as a tab inside the unified right dock surface.
         if !drawer && self.sidebar_open {
             let width = self.sidebar_width;
             root = root.child(
