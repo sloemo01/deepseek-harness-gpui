@@ -100,7 +100,8 @@ use dsh_client_ui_sidebar_right::units::u161a::{
 };
 use dsh_client_ui_sidebar_terminal::units::u168c::{
     TerminalPhase, TerminalProcessState, TerminalStatus, fit_grid, status_locale_key,
-    terminal_copy, terminal_status,
+    terminal_copy, terminal_row_styled_text, terminal_row_window, terminal_status,
+    terminal_visible_rows,
 };
 use dsh_client_ui_theme::units::u138a::locales::t as theme_copy;
 use dsh_client_ui_workflow_run::units::u156c::{SessionId, SubagentAddress, WorkflowRunPanel};
@@ -177,6 +178,8 @@ struct ChatRuntime {
     reference: Option<SessionReference>,
     terminals: Option<Arc<ClientTerminals>>,
     error: Option<String>,
+    backend_state: Option<launch::BackendState>,
+    backend_revision: u64,
     revision: u64,
 }
 
@@ -329,6 +332,31 @@ fn install_session_runtime(
         }
     })
     .detach();
+}
+
+/// Oracle sidebar-right state starts collapsed; opening a tab is the operation
+/// that expands the column (`ui-dockkit/src/engine/initial.ts`). The Rust layout
+/// type currently defaults to expanded for legacy callers, so terminal-owned
+/// session layouts correct the seed at this composition boundary.
+fn collapsed_sidebar_right_layout() -> SidebarRightLayout {
+    let mut layout = SidebarRightLayout::default();
+    layout.expanded = false;
+    layout
+}
+
+/// Oracle `PluginArtworkTerminal`, converted as SVG bytes rather than redrawn with native shapes.
+const TERMINAL_ARTWORK_SVG: &str = r##"<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg>"##;
+
+/// Oracle `CompassGlyph`, converted as SVG bytes rather than redrawn with native shapes.
+const GUIDE_COMPASS_SVG: &str = r#"<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg>"#;
+
+fn inline_svg(svg: &'static str, size: f32) -> gpui::Img {
+    gpui::img(Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Svg,
+        svg.as_bytes().to_vec(),
+    )))
+    .size(px(size))
+    .flex_none()
 }
 
 fn ui_session_list(list: &api::SessionListState) -> ui_workspace_model::SessionListState {
@@ -630,6 +658,7 @@ fn row_resident_bytes(row: &Row) -> usize {
 #[derive(Clone)]
 pub(crate) struct HostBridge {
     pub(crate) backend: Option<Arc<BackendController<ProcessBackend>>>,
+    pub(crate) backend_error: Option<String>,
     pub(crate) runtime: tokio::runtime::Handle,
 }
 
@@ -647,6 +676,10 @@ impl HostRpcError {
             message: message.into(),
             details: json!({}),
         }
+    }
+
+    fn describe(&self) -> String {
+        format!("{}: {}", self.code, self.message)
     }
 }
 
@@ -723,7 +756,7 @@ async fn host_rpc(
 ) -> Result<Value, String> {
     host_rpc_typed(backend, method, args)
         .await
-        .map_err(|error| error.message)
+        .map_err(|error| error.describe())
 }
 
 pub(crate) async fn host_rpc_typed(
@@ -862,12 +895,14 @@ struct HarnessShell {
     terminal_agent_controlled: HashMap<String, BTreeSet<String>>,
     terminal_shells: Vec<HostTerminalShell>,
     terminal_shells_requested: bool,
+    terminal_shell_menu_open: bool,
     terminal_selected_shell: Option<String>,
     terminal_error: Option<String>,
     terminal_scroll: ScrollHandle,
     terminal_pump_started: bool,
     runtime: Entity<ChatRuntime>,
     runtime_revision: u64,
+    backend_revision: u64,
     transcript_list: ListState,
     transcript_limits: ResidencyLimits,
     sidebar_scroll: ScrollHandle,
@@ -950,7 +985,19 @@ impl HarnessShell {
         let mut right_controller = SidebarRightController::new("local-session");
         right_controller.hide();
         let right_sidebar = cx.new(|_| SidebarRightView::new(right_controller));
-        let runtime_subscription = cx.observe(&runtime, |_, _, cx| cx.notify());
+        let initial_backend_revision = runtime.read(cx).backend_revision;
+        let launch_backend_error = host_bridge.backend_error.clone();
+        let runtime_subscription = cx.observe(&runtime, |this, runtime, cx| {
+            let (revision, state) = {
+                let runtime = runtime.read(cx);
+                (runtime.backend_revision, runtime.backend_state.clone())
+            };
+            if revision != this.backend_revision {
+                this.backend_revision = revision;
+                this.apply_backend_state(state, cx);
+            }
+            cx.notify();
+        });
         let terminal_shutdown = cx.on_app_quit(|this, _| {
             for presentation in this.terminal_presentations.values_mut() {
                 presentation.unmount();
@@ -1165,6 +1212,8 @@ impl HarnessShell {
         sidebar_state.width = layout::SIDEBAR_DEFAULT;
         let (host_events, host_rx) = mpsc::channel();
         let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
+        let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+        terminal_sidebar.hide();
         let mut this = Self {
             sidebar_open,
             sidebar_state,
@@ -1181,7 +1230,7 @@ impl HarnessShell {
             settings_values: BTreeMap::new(),
             settings_loading: false,
             settings_writable: false,
-            settings_error: None,
+            settings_error: launch_backend_error.clone(),
             models_store,
             browser_settings_report,
             account_ui,
@@ -1195,7 +1244,11 @@ impl HarnessShell {
             agent_preset_form,
             _agent_preset_section_observation: agent_preset_section_observation,
             plugin_bundles: None,
-            connection_indicator: Some(ConnectionIndicatorState::Connecting),
+            connection_indicator: if launch_backend_error.is_some() {
+                Some(ConnectionIndicatorState::Disconnected)
+            } else {
+                Some(ConnectionIndicatorState::Connecting)
+            },
             developer_tools: false,
             session_log_upload: false,
             sidebar_width: layout::SIDEBAR_DEFAULT,
@@ -1211,7 +1264,7 @@ impl HarnessShell {
             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
-            terminal_sidebar: SidebarRightController::new("gpui-local"),
+            terminal_sidebar,
             terminals: None,
             terminal_views: HashMap::new(),
             terminal_presentations: HashMap::new(),
@@ -1222,12 +1275,14 @@ impl HarnessShell {
             terminal_agent_controlled: HashMap::new(),
             terminal_shells: Vec::new(),
             terminal_shells_requested: false,
+            terminal_shell_menu_open: false,
             terminal_selected_shell: None,
             terminal_error: None,
             terminal_scroll: ScrollHandle::new(),
             terminal_pump_started: false,
             runtime,
             runtime_revision: 0,
+            backend_revision: initial_backend_revision,
             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
             transcript_limits: ResidencyLimits::default(),
             sidebar_scroll: ScrollHandle::new(),
@@ -1283,9 +1338,41 @@ impl HarnessShell {
         this.load_open_apps(cx);
         this.start_workspace_polling(cx);
         this.start_host_listener(host_rx, cx);
-        this.refresh_account_data(cx);
-        this.request_settings_describe();
+        let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+        this.apply_backend_state(initial_backend_state, cx);
         this
+    }
+
+    /// Backend readiness owns the first RPC. The oracle connection layer does
+    /// not probe services before its endpoint exists; doing so produced a sticky
+    /// transport failure and a permanent red disconnected indicator here.
+    fn apply_backend_state(&mut self, state: Option<launch::BackendState>, cx: &mut Context<Self>) {
+        match state {
+            Some(launch::BackendState::Starting) => {
+                if self.host_bridge.backend_error.is_none() {
+                    self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                }
+            }
+            Some(launch::BackendState::Ready) => {
+                self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                self.request_settings_describe();
+                self.refresh_account_data(cx);
+            }
+            Some(launch::BackendState::Error { message }) => {
+                self.settings_loading = false;
+                self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                self.settings_error = Some(message.clone());
+                self.settings_document.apply_describe(None, Some(message));
+            }
+            None => {
+                if let Some(error) = self.host_bridge.backend_error.clone() {
+                    self.settings_loading = false;
+                    self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                    self.settings_error = Some(error.clone());
+                    self.settings_document.apply_describe(None, Some(error));
+                }
+            }
+        }
     }
 
     fn start_host_listener(&mut self, rx: mpsc::Receiver<HostEvent>, cx: &mut Context<Self>) {
@@ -3112,7 +3199,10 @@ impl HarnessShell {
         let previous = self.terminal_sidebar.session_id.clone();
         self.terminal_layouts
             .insert(previous, self.terminal_sidebar.layout.clone());
-        self.terminal_sidebar.layout = self.terminal_layouts.remove(&session).unwrap_or_default();
+        self.terminal_sidebar.layout = self
+            .terminal_layouts
+            .remove(&session)
+            .unwrap_or_else(collapsed_sidebar_right_layout);
         self.terminal_sidebar.session_id = session;
         self.terminal_sidebar.hidden = !self.terminal_sidebar.layout.expanded;
         self.sync_terminal_retention();
@@ -3292,7 +3382,9 @@ impl HarnessShell {
         if self.terminal_sidebar.session_id == session {
             &mut self.terminal_sidebar.layout
         } else {
-            self.terminal_layouts.entry(session.to_owned()).or_default()
+            self.terminal_layouts
+                .entry(session.to_owned())
+                .or_insert_with(collapsed_sidebar_right_layout)
         }
     }
 
@@ -4113,8 +4205,8 @@ impl HarnessShell {
                 .child(icon("plus-outline").size(15.0).color(p.alias_label_primary)),
         );
 
-        let mut body = div().flex().flex_col().flex_1().min_h_0();
-        if let Some((_key, view, state, (cursor_row, cursor_col, cursor_hidden))) = active {
+        let mut body = div().flex().flex_col().flex_1().min_h_0().pt(px(8.0));
+        if let Some((_key, view, state, (_, _, cursor_hidden))) = active {
             let status = terminal_status(&state);
             let ended = matches!(
                 status,
@@ -4132,12 +4224,14 @@ impl HarnessShell {
                 let mut row = div()
                     .flex()
                     .flex_none()
+                    .flex_wrap()
                     .items_center()
-                    .min_h(px(28.0))
-                    .px(px(10.0))
+                    .px(px(12.0))
+                    .py(px(5.0))
                     .gap(px(8.0))
-                    .text_size(px(12.0))
-                    .text_color(p.alias_label_secondary);
+                    .bg(p.alias_bg_layer_2)
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_primary);
                 if let Some(status) = status {
                     let code = state
                         .exit_code
@@ -4230,26 +4324,32 @@ impl HarnessShell {
                 }
                 body = body.child(row);
             }
-            let lines: Vec<String> = if state.screen_text.is_empty() {
-                vec![String::new()]
-            } else {
-                state.screen_text.lines().map(str::to_owned).collect()
-            };
             let focused = self.terminal_focus.is_focused(window);
-            let screen_lines = div()
-                .flex()
-                .flex_col()
-                .min_w_0()
-                .children(lines.into_iter().map(|line| {
-                    div()
-                        .h(px(18.0))
-                        .whitespace_nowrap()
-                        .child(if line.is_empty() {
-                            SharedString::from(" ")
-                        } else {
-                            SharedString::from(line)
-                        })
-                }));
+            let scroll_offset_y: f32 = self.terminal_scroll.offset().y.into();
+            let scroll_top = (-scroll_offset_y).max(0.0);
+            let rows = terminal_visible_rows(&state.styled_screen);
+            let (row_start, row_end) =
+                terminal_row_window(rows.len(), scroll_top, body_height, 18.0, 4);
+            let mut screen_lines = div().flex().flex_col().min_w_0();
+            if row_start > 0 {
+                screen_lines = screen_lines.child(div().h(px(row_start as f32 * 18.0)));
+            }
+            for row in &rows[row_start..row_end] {
+                screen_lines = screen_lines.child(div().h(px(18.0)).whitespace_nowrap().child(
+                    terminal_row_styled_text(
+                        row,
+                        &state.theme,
+                        p.alias_label_primary,
+                        p.alias_bg_base,
+                    ),
+                ));
+            }
+            if row_end < rows.len() {
+                screen_lines =
+                    screen_lines.child(div().h(px((rows.len() - row_end) as f32 * 18.0)));
+            }
+            let cursor_screen_y = state.styled_screen.cursor_row as f32 * 18.0 - scroll_top;
+            let cursor_visible = cursor_screen_y >= 0.0 && cursor_screen_y <= body_height;
             body = body.child(
                 div()
                     .id("terminal-screen")
@@ -4257,10 +4357,8 @@ impl HarnessShell {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .m(px(4.0))
                     .p(px(8.0))
-                    .rounded(px(4.0))
-                    .bg(p.alias_bg_layer_1)
+                    .bg(p.alias_bg_base)
                     .text_color(if focused {
                         p.alias_label_primary
                     } else {
@@ -4283,13 +4381,14 @@ impl HarnessShell {
                     .when(
                         focused
                             && state.process_state == Some(TerminalProcessState::Running)
-                            && !cursor_hidden,
+                            && !cursor_hidden
+                            && cursor_visible,
                         |this| {
                             this.child(
                                 div()
                                     .absolute()
-                                    .left(px(8.0 + f32::from(cursor_col) * 7.8))
-                                    .top(px(8.0 + f32::from(cursor_row) * 18.0))
+                                    .left(px(8.0 + state.styled_screen.cursor_col as f32 * 7.8))
+                                    .top(px(8.0 + cursor_screen_y))
                                     .w(px(8.0))
                                     .h(px(17.0))
                                     .rounded(px(1.0))
@@ -4313,81 +4412,203 @@ impl HarnessShell {
                 body = body.child(
                     div()
                         .flex_none()
-                        .px(px(10.0))
-                        .py(px(5.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
+                        .px(px(12.0))
+                        .py(px(10.0))
+                        .bg(p.alias_bg_layer_2)
+                        .text_size(px(13.0))
+                        .text_color(p.alias_label_primary)
                         .child(terminal_copy(cx, "failed", &[("message", &error)])),
                 );
             }
         } else {
+            let description = terminal_copy(cx, "description", &[]);
             let mut guide = div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .gap(px(12.0))
-                .px(px(18.0))
+                .gap(px(14.0))
+                .px(px(24.0))
+                .py(px(14.0))
+                .id("terminal-guide-scroll")
+                .overflow_y_scroll()
                 .child(
-                    icon("code-outline")
-                        .size(34.0)
-                        .color(p.alias_label_secondary),
-                )
+                    div()
+                        .flex_none()
+                        .w(px(56.0))
+                        .h(px(56.0))
+                        .mb(px(16.0))
+                        .text_color(p.specific_guide_hero)
+                        .child(inline_svg(GUIDE_COMPASS_SVG, 56.0)),
+                );
+
+            let mut title_row = div()
+                .flex()
+                .items_center()
+                .min_w_0()
+                .gap(px(4.0))
                 .child(
                     div()
                         .text_size(px(14.0))
-                        .font_weight(FontWeight::MEDIUM)
+                        .line_height(px(19.6))
+                        .text_color(p.alias_label_primary)
+                        .truncate()
                         .child(title.clone()),
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(terminal_copy(cx, "description", &[])),
-                );
-            if self.terminal_shells.is_empty() {
-                guide = guide.child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(terminal_copy(cx, "shellEmpty", &[])),
-                );
-            } else {
-                guide = guide.child(
-                    div()
-                        .flex()
-                        .flex_wrap()
+                        .id("terminal-shell-menu-trigger")
+                        .flex_none()
+                        .w(px(20.0))
+                        .h(px(20.0))
+                        .items_center()
                         .justify_center()
-                        .gap(px(6.0))
-                        .children(self.terminal_shells.clone().into_iter().map(|shell| {
-                            let path = shell.path.clone();
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.terminal_shell_menu_open = !this.terminal_shell_menu_open;
+                            if this.terminal_shell_menu_open {
+                                this.ensure_terminal_service(cx);
+                            }
+                            cx.notify();
+                        }))
+                        .child(
+                            icon("chevron-down-outline")
+                                .size(14.0)
+                                .color(p.alias_label_tertiary),
+                        ),
+                );
+            if self.terminal_shell_menu_open {
+                let mut menu = div()
+                    .flex()
+                    .flex_col()
+                    .min_w(px(160.0))
+                    .max_w(px(300.0))
+                    .py(px(4.0))
+                    .rounded(px(8.0))
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l3)
+                    .bg(p.alias_bg_layer_1)
+                    .shadow_md();
+                if let Some(error) = self.terminal_error.clone() {
+                    menu = menu
+                        .child(
+                            div()
+                                .px(px(10.0))
+                                .py(px(6.0))
+                                .text_size(px(12.0))
+                                .text_color(p.alias_label_primary)
+                                .child(terminal_copy(cx, "failed", &[("message", &error)])),
+                        )
+                        .child(
+                            div()
+                                .id("terminal-shell-retry")
+                                .px(px(10.0))
+                                .py(px(6.0))
+                                .cursor_pointer()
+                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.ensure_terminal_service(cx);
+                                    cx.notify();
+                                }))
+                                .child(terminal_copy(cx, "retry", &[])),
+                        );
+                } else if self.terminal_shells_requested {
+                    menu = menu.child(
+                        div()
+                            .px(px(10.0))
+                            .py(px(6.0))
+                            .text_size(px(12.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(terminal_copy(cx, "shellLoading", &[])),
+                    );
+                } else if self.terminal_shells.is_empty() {
+                    menu = menu.child(
+                        div()
+                            .px(px(10.0))
+                            .py(px(6.0))
+                            .text_size(px(12.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(terminal_copy(cx, "shellEmpty", &[])),
+                    );
+                } else {
+                    for shell in self.terminal_shells.clone() {
+                        let path = shell.path.clone();
+                        let selected =
+                            self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+                        menu = menu.child(
                             div()
                                 .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
-                                .h(px(26.0))
-                                .px(px(9.0))
                                 .flex()
                                 .items_center()
-                                .rounded(px(radius::MD))
+                                .gap(px(6.0))
+                                .px(px(10.0))
+                                .py(px(6.0))
                                 .cursor_pointer()
-                                .bg(p.alias_button_tool_bar_fill)
-                                .hover(move |style| style.bg(p.alias_button_tool_bar_hover))
+                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.terminal_selected_shell = Some(path.clone());
+                                    this.terminal_shell_menu_open = false;
                                     this.open_terminal(Some(path.clone()), window, cx);
                                 }))
-                                .child(shell.name)
-                        })),
-                );
+                                .child(div().w(px(12.0)).when(selected, |this| {
+                                    this.child(icon("check-outline").size(12.0))
+                                }))
+                                .child(shell.name),
+                        );
+                    }
+                }
+                title_row = title_row.child(menu);
             }
-            if let Some(error) = &self.terminal_error {
-                guide = guide.child(
+
+            let card_text = div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(px(3.0))
+                .child(title_row)
+                .child(
                     div()
-                        .text_size(px(12.0))
-                        .text_color(p.alias_state_error_primary)
-                        .child(terminal_copy(cx, "failed", &[("message", error)])),
+                        .text_size(px(11.0))
+                        .line_height(px(15.4))
+                        .text_color(p.alias_label_tertiary)
+                        .truncate()
+                        .child(description),
                 );
-            }
+            guide = guide.child(
+                div()
+                    .id("terminal-guide-entry")
+                    .flex()
+                    .items_center()
+                    .gap(px(14.0))
+                    .w(px(380.0))
+                    .max_w_full()
+                    .min_h(px(56.0))
+                    .px(px(20.0))
+                    .py(px(14.0))
+                    .rounded(px(12.0))
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l3)
+                    .bg(p.alias_bg_layer_1)
+                    .cursor_pointer()
+                    .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_terminal(None, window, cx);
+                    }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(26.0))
+                            .h(px(26.0))
+                            .items_center()
+                            .justify_center()
+                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
+                    )
+                    .child(card_text),
+            );
             body = body.child(guide);
         }
 
@@ -5991,6 +6212,7 @@ fn main() {
     let launch = std::rc::Rc::new(launch);
     let host_bridge = HostBridge {
         backend: launch.backend(),
+        backend_error: launch.backend_error(),
         runtime: launch.runtime_handle(),
     };
     let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
@@ -6069,6 +6291,15 @@ fn main() {
                     tokio::select! {
                         state = states.recv() => {
                             let Some(state) = state else { break };
+                            let ui_state = state.clone();
+                            let _ = runtime.update(cx, |runtime, cx| {
+                                runtime.backend_revision = runtime.backend_revision.saturating_add(1);
+                                if let launch::BackendState::Error { message } = &ui_state {
+                                    runtime.error = Some(message.clone());
+                                }
+                                runtime.backend_state = Some(ui_state);
+                                cx.notify();
+                            });
                             eprintln!("dsh-gpui: backend {state:?}");
                             if state == launch::BackendState::Ready && !connecting {
                                 connecting = true;
@@ -6127,6 +6358,7 @@ fn main() {
                                     let _ = runtime.update(cx, |runtime, cx| {
                                         runtime.workspaces = Some(workspaces);
                                         runtime.workspace_follow = Some(follow);
+                                        runtime.error = None;
                                         cx.notify();
                                     });
                                     let _ = cx.update(|cx| {
