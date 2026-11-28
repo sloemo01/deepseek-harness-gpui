@@ -629,19 +629,52 @@ impl ChatRuntime {
         self.pending_central_events.take()
     }
 
-    fn send_text(&mut self, text: String) {
+    fn begin_text_submission(&mut self, text: String) -> Option<ComposerPromptSubmission> {
         let Some(session) = self.session.clone() else {
             self.error = Some("Host session is not connected".into());
-            return;
+            return None;
         };
-        session.begin_submission(BeginSubmissionInput {
+        let submission = session.begin_submission(BeginSubmissionInput {
             mode: PromptMode::Queue,
-            text,
+            text: text.clone(),
             attachments: Vec::new(),
             on_accept: None,
             on_retire: None,
         });
+        Some(ComposerPromptSubmission {
+            session,
+            request_id: submission.request_id,
+            generation: self.session_generation,
+            text,
+        })
     }
+}
+
+/// Identity and content for one composer prompt whose local echo has been
+/// registered but whose Host admission round-trip has not completed yet.
+struct ComposerPromptSubmission {
+    session: Arc<api::Session>,
+    request_id: api::SessionRequestId,
+    generation: u64,
+    text: String,
+}
+
+/// Admit one registered composer echo through the same Session object operation
+/// as the browser oracle: local echo first, Host prompt round-trip second.
+async fn submit_composer_prompt(
+    submission: &ComposerPromptSubmission,
+) -> api::RemoteResult<api::SessionPromptValue> {
+    submission
+        .session
+        .prompt(
+            vec![api::PromptContentPart::Text {
+                text: submission.text.clone(),
+            }],
+            PromptMode::Queue,
+            None,
+            Some(submission.request_id.clone()),
+        )
+        .await
 }
 
 fn install_session_runtime(
@@ -8222,8 +8255,27 @@ impl HarnessShell {
         if body.is_empty() {
             return;
         }
-        self.runtime
-            .update(cx, |runtime, _| runtime.send_text(body));
+        let submission = self
+            .runtime
+            .update(cx, |runtime, _| runtime.begin_text_submission(body));
+        let Some(submission) = submission else {
+            cx.notify();
+            return;
+        };
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let generation = submission.generation;
+            let result = submit_composer_prompt(&submission).await;
+            if let Err(error) = result {
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    if runtime.owns_session_generation(generation) {
+                        runtime.error = Some(error.to_string());
+                        cx.notify();
+                    }
+                });
+            }
+        })
+        .detach();
         cx.notify();
     }
 
@@ -13511,5 +13563,209 @@ mod tests {
                 path: "/current-cwd".to_owned(),
             }
         );
+    }
+
+    fn unsupported_remote<T>() -> api::RemoteResult<T> {
+        Err(api::RemoteFailure::internal("unsupported test remote"))
+    }
+
+    #[derive(Default)]
+    struct RecordingSessionNamespace {
+        prompt: std::sync::Mutex<Option<api::SessionPromptRequest>>,
+    }
+
+    #[async_trait]
+    impl api::SessionNamespace for RecordingSessionNamespace {
+        async fn prompt(
+            &self,
+            request: api::SessionPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionPromptValue> {
+            *self.prompt.lock().expect("prompt lock poisoned") = Some(request);
+            Ok(api::SessionPromptValue { accepted: true })
+        }
+
+        async fn attachment(
+            &self,
+            _request: api::SessionAttachmentRequest,
+        ) -> api::RemoteResult<api::SessionAttachmentValue> {
+            unsupported_remote()
+        }
+
+        async fn update_queue(
+            &self,
+            _request: api::SessionUpdateQueueRequest,
+        ) -> api::RemoteResult<api::SessionUpdateQueueValue> {
+            unsupported_remote()
+        }
+
+        async fn cancel(
+            &self,
+            _request: api::SessionCancelRequest,
+        ) -> api::RemoteResult<api::SessionCancelValue> {
+            unsupported_remote()
+        }
+
+        async fn rename(
+            &self,
+            _request: api::SessionRenameRequest,
+        ) -> api::RemoteResult<api::SessionRenameValue> {
+            unsupported_remote()
+        }
+
+        async fn list(
+            &self,
+            _request: api::SessionListRequest,
+        ) -> api::RemoteResult<api::SessionListValue> {
+            unsupported_remote()
+        }
+
+        async fn search(
+            &self,
+            _request: api::SessionSearchRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<api::SessionSearchValue> {
+            unsupported_remote()
+        }
+
+        async fn create(
+            &self,
+            _request: api::SessionCreateRequest,
+        ) -> api::RemoteResult<api::SessionCreateValue> {
+            unsupported_remote()
+        }
+
+        async fn fork(
+            &self,
+            _request: api::SessionForkRequest,
+        ) -> api::RemoteResult<api::SessionForkValue> {
+            unsupported_remote()
+        }
+
+        async fn projections(
+            &self,
+            _request: api::SessionProjectionsRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<Option<api::SessionProjectionsValue>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedSubagents;
+
+    #[async_trait]
+    impl api::SubagentsNamespace for UnusedSubagents {
+        async fn prompt(
+            &self,
+            _request: api::remote::SubagentPromptRequest,
+            _signal: Option<api::CancelToken>,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn interrupt_by_user(
+            &self,
+            _child_session_id: api::SessionId,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedCommands;
+
+    #[async_trait]
+    impl api::CommandsNamespace for UnusedCommands {
+        async fn execute(
+            &self,
+            _session_id: api::SessionId,
+            _line: String,
+            _args: Vec<Value>,
+        ) -> api::RemoteResult<Option<Value>> {
+            unsupported_remote()
+        }
+    }
+
+    struct UnusedEventStream;
+
+    #[async_trait]
+    impl api::SessionEventStream for UnusedEventStream {
+        async fn open(&self, _options: api::remote::SessionPageOptions) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        async fn prepend(
+            &self,
+            _options: api::remote::SessionPrependOptions,
+        ) -> api::RemoteResult<()> {
+            unsupported_remote()
+        }
+
+        fn buffer_older(
+            &self,
+            _entries: Vec<api::SessionEventLikeEntry>,
+            _first_seq: i64,
+            _has_more: bool,
+        ) {
+        }
+
+        fn restart(&self) {}
+
+        async fn dispose(&self) {}
+    }
+
+    struct UnusedEventStreams;
+
+    impl api::SessionEventStreamFactory for UnusedEventStreams {
+        fn create(
+            &self,
+            _address: api::SessionAddress,
+            _publish: api::remote::JournalListener,
+            _failed: api::remote::StreamFailureListener,
+        ) -> Arc<dyn api::SessionEventStream> {
+            Arc::new(UnusedEventStream)
+        }
+    }
+
+    #[tokio::test]
+    async fn composer_prompt_admission_sends_registered_echo_identity_and_text() {
+        let namespace = Arc::new(RecordingSessionNamespace::default());
+        let session = api::Session::new(
+            api::SessionId::new("session-a"),
+            api::SessionRemotes {
+                session: namespace.clone(),
+                subagents: Arc::new(UnusedSubagents),
+                commands: Arc::new(UnusedCommands),
+                event_streams: Arc::new(UnusedEventStreams),
+            },
+            api::SessionOptions::default(),
+        );
+        let mut runtime = ChatRuntime::default();
+        runtime.session = Some(session.clone());
+        runtime.session_generation = 1;
+        let submission = runtime
+            .begin_text_submission("hello host".to_owned())
+            .expect("connected runtime accepts a composer submission");
+
+        let result = submit_composer_prompt(&submission)
+            .await
+            .expect("composer prompt admission succeeds");
+
+        assert!(result.accepted);
+        let request = namespace
+            .prompt
+            .lock()
+            .expect("prompt lock poisoned")
+            .clone()
+            .expect("Session prompt reached the remote namespace");
+        assert_eq!(request.request_id, submission.request_id);
+        assert_eq!(request.session_id, api::SessionId::new("session-a"));
+        assert_eq!(request.mode, PromptMode::Queue);
+        assert_eq!(
+            request.content,
+            vec![api::PromptContentPart::Text {
+                text: "hello host".to_owned()
+            }]
+        );
+        assert!(session.snapshot().prompt_attempted);
     }
 }
