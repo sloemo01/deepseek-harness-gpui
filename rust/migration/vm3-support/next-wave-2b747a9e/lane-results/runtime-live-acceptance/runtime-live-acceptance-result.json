@@ -1,0 +1,218 @@
+{
+  "lane": "runtime-live-acceptance",
+  "baseline_label": "old-baseline validation candidate ec4c41ce; central advanced to e4bc48122c after build",
+  "status": "completed_with_residual_gaps",
+  "branch": "vm3rem10/runtime-acceptance",
+  "commit": "d002ae757f9c95e4d31a82777aba570af38d2759",
+  "worktree": "/Users/devin/dsh10-lane-runtime-acceptance",
+  "target_dir": "/tmp/dsh10-runtime-target",
+  "binary_paths": {
+    "gpui": "/tmp/dsh10-runtime-target/debug/dsh-gpui",
+    "host": "/tmp/dsh10-runtime-target/debug/dsh"
+  },
+  "binary_sha256": {
+    "gpui": "1104afb9c0eb83013a435d9822643259f99d3b42ff8739afdcd77913f512a0a3",
+    "host": "357ad43a0eb0c840f33bb7d53c244b51d3cfcfbb77eb8fd1edb1fa1774d4da85"
+  },
+  "launch": {
+    "command": "/tmp/dsh10-runtime-target/debug/dsh-gpui > <artifact>/dsh-gpui-isolated.stdout.log 2> <artifact>/dsh-gpui-isolated.stderr.log",
+    "environment": [
+      "DSH_HOME=<artifact>/isolated-home",
+      "DSH_DESKTOP_INSTANCE_DIR=<artifact>/instance",
+      "DEEPSEEK_API_KEY=<secret:org:DEEPSEEK_API_KEY>",
+      "NVIDIA_NIM_API_KEY=<secret:org:NVIDIA_NIM_API_KEY>"
+    ],
+    "stderr": "dsh-gpui: backend Starting; dsh-gpui: backend Ready",
+    "host_command": "/tmp/dsh10-runtime-target/debug/dsh desktop-host /Users/devin/dsh10-lane-runtime-acceptance <artifact>/isolated-home/profiles/desktop"
+  },
+  "viewport": {
+    "screenshot_pixels": "1600x1200",
+    "window_accessibility_position": "160,190",
+    "window_accessibility_size": "1280,820",
+    "evidence": "runtime-evidence.txt"
+  },
+  "rss_methodology": "macOS ps -axo pid,ppid,rss,vsz,stat,comm,args; rss is KiB. App pair means dsh-gpui plus its dsh desktop-host child. Supervised tree additionally includes the harness-created bash wrapper only where explicitly stated; terminal child is reported separately/included in light-use totals as stated.",
+  "memory": {
+    "target_mib": 150,
+    "base_idle": {
+      "pids": {
+        "bash_wrapper": 14109,
+        "dsh_gpui": 14112,
+        "dsh_host": 14113
+      },
+      "rss_kib": {
+        "bash_wrapper": 8672,
+        "dsh_gpui": 106096,
+        "dsh_host": 32608
+      },
+      "app_pair_kib": 138704,
+      "app_pair_mib": 135.453,
+      "including_wrapper_kib": 147376,
+      "including_wrapper_mib": 143.922,
+      "target_result": "pass both interpretations"
+    },
+    "light_use_after_terminal_create_and_echo": {
+      "pids": {
+        "bash_wrapper": 14109,
+        "dsh_gpui": 14112,
+        "dsh_host": 14113,
+        "zsh": 17434
+      },
+      "rss_kib": {
+        "bash_wrapper": 8656,
+        "dsh_gpui": 122032,
+        "dsh_host": 33536,
+        "zsh": 3024
+      },
+      "app_pair_kib": 155568,
+      "app_pair_mib": 151.922,
+      "app_pair_plus_terminal_kib": 158592,
+      "app_pair_plus_terminal_mib": 154.875,
+      "including_wrapper_and_terminal_kib": 167248,
+      "including_wrapper_and_terminal_mib": 163.328,
+      "target_result": "fail: +1.922 MiB over target for app pair, +4.875 MiB including terminal child, +13.328 MiB including wrapper and terminal"
+    },
+    "note": "Debug unoptimized binaries; no memory production fix was implemented in this old-baseline lane."
+  },
+  "terminal_acceptance": {
+    "shell_discovery": "Real UI terminal guide displayed zsh and bash choices in hero-row-isolated-initial.png.",
+    "create": "Corrected coordinate click at 1255,690 on zsh created /bin/zsh -i as pid 17434, child of host pid 14113.",
+    "attach_and_input": "Clicked terminal viewport at 1250,300, typed echo TERM_OK plus Return through System Events; terminal-input-output.png shows echoed command, TERM_OK output, and a fresh prompt.",
+    "evidence": [
+      "terminal-panel-zsh-corrected.png",
+      "terminal-input-output.png"
+    ],
+    "initial_coordinate_note": "Earlier clicks at 1227,678 and 214,686 missed because screenshot display scaling was misread; corrected coordinates use the original 1600x1200 screenshot coordinate space."
+  },
+  "visual_acceptance": {
+    "hero_row": "hero-row-isolated-initial.png: DSH Local Build shell, workspace navigator, Into the Unknown Preview hero, composer, terminal guide with zsh/bash, right terminal sidebar present.",
+    "settings": "settings-surface-corrected.png: Settings dialog open on General; Models/Plugins/Agent presets entries visible; Appearance Light/Dark/System, font size, update channel visible. Several General labels render as ellipsis (...) in this build.",
+    "terminal_panel": "terminal-input-output.png: right terminal sidebar present, zsh tab, prompt, echo input, TERM_OK output, cursor.",
+    "right_sidebar_absence": "right-sidebar-absent-after-cmd-j.png: Cmd+J hid the terminal/right sidebar; composer and Host session error remained.",
+    "transcript_statspills_elapsed": "Blocked: transcript-statspills-elapsed-blocked-host-session-disconnected.png and transcript-submit-2s.png show New session plus Host session is not connected; no transcript rows, StatsPills, elapsed working state, thinking rows, tool/activity rows, or generating state were produced.",
+    "stop_control": "Absent because no model generation ever started. Oracle requires a square SVG rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor with aria label input.stop / Stop generating at packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 548-559 and 564-578 (primaryStops/input.stop logic lines 376-396). No custom close icon was observed because the control itself was not present.",
+    "popovers_dialogs": "Settings modal captured. macOS notification bubbles outside the app are visible in several screenshots; no in-app popover beyond Settings was exercised."
+  },
+  "session_residual_gaps": [
+    {
+      "gap": "Host session is not connected after session creation",
+      "evidence": "transcript-submit-2s.png and transcript-statspills-elapsed-blocked-host-session-disconnected.png",
+      "code_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:632-635 emits this exact error when runtime.session is absent",
+        "rust/apps/dsh-gpui/src/main.rs:699-805 installs the session only after ready_reference.ready() completes",
+        "rust/apps/dsh-gpui/src/remote.rs:738-848 session/follow readiness waits for a Snapshot frame or a stream error"
+      ],
+      "durable_evidence": "isolated-home/profiles/desktop/desktop-backend/sessions/--Users-devin--/ae35794c-75f6-4ed4-bf1c-b7f9dd118405/session.v4.jsonl.zstd contained only the session header, proving session/create reached durable storage but prompt submission never entered the session journal"
+    },
+    {
+      "gap": "No production agent/model adapter is composed in this browser backend baseline",
+      "code_refs": [
+        "rust/apps/web/src/backend.rs:1408-1423 session_prompt ends with session/agent-unavailable: no production agent-loop/model adapter is composed for browser prompt execution yet"
+      ],
+      "impact": "even if session attach were fixed, transcript/model completion requires the newer central lane or further composition"
+    },
+    {
+      "gap": "Desktop unary endpoint coverage is partial",
+      "code_refs": [
+        "rust/apps/dsh/src/desktop_remote.rs:95-115 registers workspace/session/terminal unary endpoints but omits session/events, session/updateQueue, session/attachment, session/search, session/fork and terminal unary/input convenience endpoints; streaming endpoints are represented in the dispatcher composition"
+      ],
+      "impact": "not validated as the immediate cause of the session attach failure; recorded as residual composition risk"
+    }
+  ],
+  "implementation": "No production files were edited in this lane and no commits were made. Evidence-only per old-baseline instruction; no right-sidebar implementation duplication and no broad terminal/memory fixes.",
+  "oracle_refs": [
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376-396",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:548-559",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:564-578"
+  ],
+  "target_cleanup_note": "Parent reported that /tmp/dsh10-runtime-target/debug/{deps,build,.fingerprint,incremental,examples} were removed after compile/test completion because of disk pressure; debug/dsh and debug/dsh-gpui remained and running processes were unaffected. No further cargo build was attempted.",
+  "screenshots": {
+    "after-dismiss.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/after-dismiss.png",
+      "sha256": "74d1c7a9547b9e4bcb425e6c37ac1f0fa73e7f3490c25c173569e3dbeea0f1f8",
+      "bytes": 1591472
+    },
+    "after-dismiss2.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/after-dismiss2.png",
+      "sha256": "dc4df2a24769a357e61af6bd863f21d8423cc44997744e25f1238e04b4454edb",
+      "bytes": 1514650
+    },
+    "hero-row-base.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/hero-row-base.png",
+      "sha256": "06da444c614b628eee6948f7029548c0840a67feb15a1c064db8811cebe15497",
+      "bytes": 1505172
+    },
+    "hero-row-isolated-initial.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/hero-row-isolated-initial.png",
+      "sha256": "1b00b7526040bb346f1b36f29335365ef4dde305d79c9108ebd7fe6a41c64dd3",
+      "bytes": 1514522
+    },
+    "initial-screen.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/initial-screen.png",
+      "sha256": "74d1c7a9547b9e4bcb425e6c37ac1f0fa73e7f3490c25c173569e3dbeea0f1f8",
+      "bytes": 1591472
+    },
+    "input-test.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/input-test.png",
+      "sha256": "f508741042112cf2a1e60fc9c48290f229f29cf7bffc601d72524ca7ba10b954",
+      "bytes": 1511630
+    },
+    "right-sidebar-absent-after-cmd-j.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/right-sidebar-absent-after-cmd-j.png",
+      "sha256": "be53cd833e63613c42186dcad51bc03a739ae9faa1e4554fe80e787a0cabb2bf",
+      "bytes": 1499356
+    },
+    "settings-surface-corrected.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/settings-surface-corrected.png",
+      "sha256": "70280abc820319aaa096e890b10bf37f1505e9cdd0ca5fd17804c404191a1ba9",
+      "bytes": 1520596
+    },
+    "settings-surface.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/settings-surface.png",
+      "sha256": "463fe14fa9f3ea54f83cdbe51918878f94976260ae4384fc3a1aa66eff878b84",
+      "bytes": 1510149
+    },
+    "terminal-after-swift-zsh-click.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-after-swift-zsh-click.png",
+      "sha256": "8642f3048235862bdf73a8657c497f8a444be1ef6a9e59c904aee3d350d0c084",
+      "bytes": 1514627
+    },
+    "terminal-after-zsh-click.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-after-zsh-click.png",
+      "sha256": "4d21f916aff5aafe11c796bda0680d840a5c75cd3aa14b11453a27ab12a159eb",
+      "bytes": 1514540
+    },
+    "terminal-input-output.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-input-output.png",
+      "sha256": "02d8638211d36f4f988cbf4b6a3739725f5e2e27f9651baeb28f02dd5f4f0b18",
+      "bytes": 1514362
+    },
+    "terminal-panel-after-zsh.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-panel-after-zsh.png",
+      "sha256": "463fe14fa9f3ea54f83cdbe51918878f94976260ae4384fc3a1aa66eff878b84",
+      "bytes": 1510149
+    },
+    "terminal-panel-zsh-corrected.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-panel-zsh-corrected.png",
+      "sha256": "d972f532ffcd977ee34c7ad89302d056cbc8a6a821659de224916faf583eedc1",
+      "bytes": 1505901
+    },
+    "transcript-statspills-elapsed-blocked-host-session-disconnected.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/transcript-statspills-elapsed-blocked-host-session-disconnected.png",
+      "sha256": "be53cd833e63613c42186dcad51bc03a739ae9faa1e4554fe80e787a0cabb2bf",
+      "bytes": 1499356
+    },
+    "transcript-submit-2s.png": {
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/transcript-submit-2s.png",
+      "sha256": "053a5a6f0128a52f3e20419d172205332cfac56114b981584f07f9795a4bd8ea",
+      "bytes": 1510031
+    }
+  },
+  "artifact_files": [
+    "runtime-evidence.txt",
+    "dsh-gpui-isolated.stdout.log",
+    "dsh-gpui-isolated.stderr.log",
+    "runtime-live-acceptance-result.json"
+  ],
+  "created_at_epoch": 1795874499
+}

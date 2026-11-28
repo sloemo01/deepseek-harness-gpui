@@ -1,0 +1,31 @@
+commit:
+d002ae757f9c95e4d31a82777aba570af38d2759
+status:
+## vm3rem10/runtime-acceptance
+window:
+position=160190 size=1280820
+processes-final:
+14109   672   8656 435301712 SNs  bash             bash -c /tmp/dsh10-runtime-target/debug/dsh-gpui > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/dsh-gpui-isolated.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/dsh-gpui-isolated.stderr.log
+14112 14109 122256 435733456 SN   /tmp/dsh10-runti /tmp/dsh10-runtime-target/debug/dsh-gpui
+14113 14112  33536 435422368 SN   /tmp/dsh10-runti /tmp/dsh10-runtime-target/debug/dsh desktop-host /Users/devin/dsh10-lane-runtime-acceptance /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/isolated-home/profiles/desktop
+17434 14113   3024 435308624 SNs+ /bin/zsh         /bin/zsh -i
+screen-shot-hashes:
+74d1c7a9547b9e4bcb425e6c37ac1f0fa73e7f3490c25c173569e3dbeea0f1f8  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/after-dismiss.png
+dc4df2a24769a357e61af6bd863f21d8423cc44997744e25f1238e04b4454edb  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/after-dismiss2.png
+06da444c614b628eee6948f7029548c0840a67feb15a1c064db8811cebe15497  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/hero-row-base.png
+1b00b7526040bb346f1b36f29335365ef4dde305d79c9108ebd7fe6a41c64dd3  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/hero-row-isolated-initial.png
+74d1c7a9547b9e4bcb425e6c37ac1f0fa73e7f3490c25c173569e3dbeea0f1f8  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/initial-screen.png
+f508741042112cf2a1e60fc9c48290f229f29cf7bffc601d72524ca7ba10b954  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/input-test.png
+be53cd833e63613c42186dcad51bc03a739ae9faa1e4554fe80e787a0cabb2bf  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/right-sidebar-absent-after-cmd-j.png
+70280abc820319aaa096e890b10bf37f1505e9cdd0ca5fd17804c404191a1ba9  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/settings-surface-corrected.png
+463fe14fa9f3ea54f83cdbe51918878f94976260ae4384fc3a1aa66eff878b84  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/settings-surface.png
+8642f3048235862bdf73a8657c497f8a444be1ef6a9e59c904aee3d350d0c084  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-after-swift-zsh-click.png
+4d21f916aff5aafe11c796bda0680d840a5c75cd3aa14b11453a27ab12a159eb  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-after-zsh-click.png
+02d8638211d36f4f988cbf4b6a3739725f5e2e27f9651baeb28f02dd5f4f0b18  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-input-output.png
+463fe14fa9f3ea54f83cdbe51918878f94976260ae4384fc3a1aa66eff878b84  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-panel-after-zsh.png
+d972f532ffcd977ee34c7ad89302d056cbc8a6a821659de224916faf583eedc1  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/terminal-panel-zsh-corrected.png
+be53cd833e63613c42186dcad51bc03a739ae9faa1e4554fe80e787a0cabb2bf  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/transcript-statspills-elapsed-blocked-host-session-disconnected.png
+053a5a6f0128a52f3e20419d172205332cfac56114b981584f07f9795a4bd8ea  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-live-acceptance/transcript-submit-2s.png
+binary-hashes:
+1104afb9c0eb83013a435d9822643259f99d3b42ff8739afdcd77913f512a0a3  /tmp/dsh10-runtime-target/debug/dsh-gpui
+357ad43a0eb0c840f33bb7d53c244b51d3cfcfbb77eb8fd1edb1fa1774d4da85  /tmp/dsh10-runtime-target/debug/dsh

@@ -1,0 +1,21 @@
+{
+  "summary": "Built the native arm64 debug binaries in the explicit runtime-acceptance lane after one validated minimal compile fix. Primary GPUI binary: /tmp/dsh10-runtime-target/debug/dsh-gpui (140 MiB, sha256 1104afb9c0eb83013a435d9822643259f99d3b42ff8739afdcd77913f512a0a3). Host binary: /tmp/dsh10-runtime-target/debug/dsh (86 MiB, sha256 357ad43a0eb0c840f33bb7d53c244b51d3cfcfbb77eb8fd1edb1fa1774d4da85). Fixed rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:419-425 to use ContentBlock::text_block because current Rust defines ContentBlock::Text with required extra at rust/crates/llm/llm/src/units/u085b/types.rs:112-116 and the constructor at lines 298-302. Machine-readable evidence: /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-2b747a9e/lane-results/runtime-build/runtime-build-result.json. No UI or memory testing was performed, per lane scope.",
+  "status": "success",
+  "branch": "vm3rem10/runtime-acceptance",
+  "commit": "d002ae757f9c95e4d31a82777aba570af38d2759",
+  "validation": [
+    "Created isolated worktree with: git worktree add /Users/devin/dsh10-lane-runtime-acceptance -b vm3rem10/runtime-acceptance ec4c41cec3c216f305a01b6bafa9fa550d21ff8d",
+    "Initial focused build command reproduced integration compile failure: CARGO_TARGET_DIR=/tmp/dsh10-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui -p dsh; cargo-build-initial.log line 1140 has E0063 missing field `extra` in initializer of `ContentBlock` at rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:420",
+    "Applied minimal fix and formatted with: rustfmt --edition 2024 crates/boot/plugin-manager/src/units/u094c/tools.rs",
+    "Final focused build command succeeded with pipefail: set -o pipefail; CARGO_TARGET_DIR=/tmp/dsh10-runtime-target CARGO_INCREMENTAL=0 cargo build -p dsh-gpui -p dsh; cargo-build-after-fix.log line 1488: Finished `dev` profile [unoptimized + debuginfo] target(s) in 20.84s",
+    "git diff --check passed with no output before commit",
+    "/tmp/dsh10-runtime-target/debug/dsh --help exited 0 and printed Usage: dsh [--profile] <name> [--patch <file>] [app-args...]",
+    "file identified both outputs as Mach-O 64-bit executable arm64; both are executable and hashes are recorded in runtime-build-result.json",
+    "cargo metadata confirmed rust/apps/desktop/Cargo.toml and rust/apps/desktop-host/Cargo.toml expose lib targets only, so dsh-gpui plus dsh are the native binary targets needed here",
+    "Artifact JSON validated with python3 -m json.tool; screenshot blocking evidence is recorded because UI testing is explicitly out of scope"
+  ],
+  "blockers": [],
+  "worktree": "/Users/devin/dsh10-lane-runtime-acceptance",
+  "binary_path": "/tmp/dsh10-runtime-target/debug/dsh-gpui; /tmp/dsh10-runtime-target/debug/dsh",
+  "target_dir": "/tmp/dsh10-runtime-target"
+}

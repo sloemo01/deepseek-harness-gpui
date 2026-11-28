@@ -1,0 +1,2 @@
+Usage: dsh [--profile] <name> [--patch <file>] [app-args...]
+       dsh desktop-host [<runtime-dir> <project-dir>]

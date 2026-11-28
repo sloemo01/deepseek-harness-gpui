@@ -1,0 +1,28 @@
+{
+  "summary": "Old-baseline live runtime acceptance completed against validation candidate commit d002ae757f9c95e4d31a82777aba570af38d2759 (from ec4c41ce; central later advanced to e4bc48122c). Native GPUI launched successfully with isolated profile state. Terminal shell discovery, zsh creation, attach/input, and output were validated through the real UI: zsh pid 17434 started under host pid 14113 and `echo TERM_OK` produced visible TERM_OK output. Base idle RSS passed the <150 MiB target (app pair 135.453 MiB; including harness wrapper 143.922 MiB), but light-use RSS after terminal creation/input failed (app pair 151.922 MiB; app+terminal 154.875 MiB; including wrapper+terminal 163.328 MiB). Hero, Settings, terminal, and right-sidebar presence/absence screenshots were captured. Transcript/StatsPills/elapsed/stop-control acceptance was blocked because the created durable session never connected in the UI (`Host session is not connected`); no model generation started. No production files were edited or committed. Full machine-readable evidence is runtime-live-acceptance-result.json in the same artifact directory. Parent disk-pressure cleanup of target subdirectories is recorded there; binaries remained and no further cargo build was attempted.",
+  "status": "completed_with_residual_gaps",
+  "branch": "vm3rem10/runtime-acceptance",
+  "commit": "d002ae757f9c95e4d31a82777aba570af38d2759",
+  "validation": [
+    "Launch command: /tmp/dsh10-runtime-target/debug/dsh-gpui > <artifact>/dsh-gpui-isolated.stdout.log 2> <artifact>/dsh-gpui-isolated.stderr.log with DSH_HOME=<artifact>/isolated-home, DSH_DESKTOP_INSTANCE_DIR=<artifact>/instance, DEEPSEEK_API_KEY and NVIDIA_NIM_API_KEY secret bindings. stderr contained `dsh-gpui: backend Starting` then `dsh-gpui: backend Ready`.",
+    "Host child command observed by ps: /tmp/dsh10-runtime-target/debug/dsh desktop-host /Users/devin/dsh10-lane-runtime-acceptance <artifact>/isolated-home/profiles/desktop.",
+    "Viewport evidence: screenshots 1600x1200 px; Accessibility window position=160,190 and size=1280,820 recorded in runtime-evidence.txt.",
+    "Terminal create/input: corrected real-screen click at 1255,690 selected zsh; /bin/zsh -i pid 17434 appeared as a child of host pid 14113. Click at 1250,300 plus System Events keystrokes `echo TERM_OK` and Return produced visible TERM_OK and a fresh prompt in terminal-input-output.png.",
+    "Memory methodology: macOS ps -axo pid,ppid,rss,vsz,stat,comm,args, RSS in KiB. Base app pair dsh-gpui 106096 + host 32608 = 138704 KiB = 135.453 MiB; including bash wrapper 147376 KiB = 143.922 MiB. Light use dsh-gpui 122032 + host 33536 = 155568 KiB = 151.922 MiB; plus zsh 3024 KiB = 154.875 MiB; including wrapper+terminal 167248 KiB = 163.328 MiB.",
+    "Screenshots captured and sha256-hashed in runtime-live-acceptance-result.json: hero-row-isolated-initial.png, settings-surface-corrected.png, terminal-panel-zsh-corrected.png, terminal-input-output.png, right-sidebar-absent-after-cmd-j.png, transcript-submit-2s.png, transcript-statspills-elapsed-blocked-host-session-disconnected.png.",
+    "Durable session evidence: isolated-home/profiles/desktop/desktop-backend/sessions/--Users-devin--/ae35794c-75f6-4ed4-bf1c-b7f9dd118405/session.v4.jsonl.zstd contained only the session header, proving session/create reached storage but prompt submission never entered the journal.",
+    "Session blocking code references: rust/apps/dsh-gpui/src/main.rs:632-635 emits Host session is not connected when runtime.session is absent; main.rs:699-805 installs session only after ready_reference.ready(); rust/apps/dsh-gpui/src/remote.rs:738-848 waits for session/follow Snapshot or error.",
+    "Model backend residual reference: rust/apps/web/src/backend.rs:1408-1423 session_prompt ends with session/agent-unavailable because no production agent-loop/model adapter is composed in this baseline.",
+    "Oracle stop-control reference checked: packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 376-396 and 548-578 require input.stop/Stop generating and square SVG rect x=3 y=3 width=10 height=10 rx=3 fill=currentColor. The control was absent in runtime only because generation never started; no custom close icon was observed.",
+    "Artifact JSON validated with python3 -m json.tool. Git worktree remained clean on branch vm3rem10/runtime-acceptance at d002ae757f9c95e4d31a82777aba570af38d2759. Owned app processes were terminated after evidence capture; ps showed no remaining pids 14112/14113/17434."
+  ],
+  "blockers": [
+    "Transcript/StatsPills/elapsed/stop-control surfaces could not be acceptance-tested because the GPUI client never connected the created session and displayed `Host session is not connected`; exact root cause remains unproven in this old baseline.",
+    "Light-use memory target failed after terminal create/input even excluding the harness wrapper and terminal child: app pair 151.922 MiB versus target 150 MiB.",
+    "This is old-baseline evidence for validation candidate ec4c41ce/commit d002ae757f9c95e4d31a82777aba570af38d2759, not latest central e4bc48122c; parent should decide whether a fresh runtime lane is required.",
+    "Parent disk-pressure cleanup removed /tmp/dsh10-runtime-target/debug/{deps,build,.fingerprint,incremental,examples}; binaries remain, but no further cargo builds are possible in that target without rebuilding."
+  ],
+  "worktree": "/Users/devin/dsh10-lane-runtime-acceptance",
+  "binary_path": "/tmp/dsh10-runtime-target/debug/dsh-gpui; /tmp/dsh10-runtime-target/debug/dsh",
+  "target_dir": "/tmp/dsh10-runtime-target"
+}

@@ -1,0 +1,20 @@
+diff --git a/rust/crates/boot/plugin-manager/src/units/u094c/tools.rs b/rust/crates/boot/plugin-manager/src/units/u094c/tools.rs
+index 5529c995..4e996c8c 100644
+--- a/rust/crates/boot/plugin-manager/src/units/u094c/tools.rs
++++ b/rust/crates/boot/plugin-manager/src/units/u094c/tools.rs
+@@ -417,12 +417,12 @@ pub fn plugin_manager_tool_definition(
+         parameters: parameters_schema(),
+         output_schema: serde_json::json!({"type":"string"}),
+         render: std::sync::Arc::new(|_, value| {
+-            Ok(vec![ContentBlock::Text {
+-                text: value
++            Ok(vec![ContentBlock::text_block(
++                value
+                     .as_str()
+                     .map(str::to_owned)
+                     .unwrap_or_else(|| value.to_string()),
+-            }])
++            )])
+         }),
+         presentation_meta: None,
+         defer_loading: None,
