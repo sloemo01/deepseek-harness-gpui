@@ -3414,6 +3414,8 @@ impl HarnessShell {
                 slots.borrow_mut().channel = Some(state);
             }))
         };
+        let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+        terminal_sidebar.hide();
         let mut this = Self {
             agent_presets: None,
             sidebar_open,
@@ -3555,7 +3557,7 @@ impl HarnessShell {
             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
-            terminal_sidebar: SidebarRightController::new("gpui-local"),
+            terminal_sidebar,
             terminals: None,
             terminal_views: HashMap::new(),
             terminal_presentations: HashMap::new(),
@@ -11583,8 +11585,8 @@ impl HarnessShell {
             .flex()
             .flex_col()
             .gap(px(cm::CARD_GAP))
-            .w_full()
-            .max_w(px(cm::card_max_width(column)))
+            .w(px(cm::card_max_width(column)))
+            .max_w(relative(1.0))
             .pt(px(cm::CARD_PADDING_TOP))
             .rounded(px(cm::CARD_RADIUS))
             .bg(p.specific_input_major)
