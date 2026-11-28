@@ -14,7 +14,7 @@ use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::message_actions::{
     BranchAction, MessageClockSide, MessageIconActionsModel, render_message_icon_actions,
 };
-use crate::units::u116b::usage::render_turn_usage_panel;
+use crate::units::u116b::usage::{TurnUsageDispatch, render_turn_usage_panel};
 use crate::units::u125d::feedback::{
     ChatFeedbackEntry, feedback_entry_available, render_chat_feedback_entry,
 };
@@ -141,7 +141,7 @@ pub fn render_turn_tail_node(
     feedback_entry: Option<&ChatFeedbackEntry>,
     copy_action: RowCallback,
     branch_action: RowCallback,
-    usage_toggle: RowCallback,
+    usage_dispatch: TurnUsageDispatch,
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
@@ -168,7 +168,7 @@ pub fn render_turn_tail_node(
                 &format!("{key}-{}", data.turn),
                 usage,
                 model.usage_open,
-                usage_toggle,
+                usage_dispatch,
                 locale,
                 cx,
             )

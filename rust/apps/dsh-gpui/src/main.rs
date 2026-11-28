@@ -92,6 +92,9 @@ use dsh_client_ui_chat::units::u115a::transcript::{
     browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
     render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
 };
+use dsh_client_ui_chat::units::u116b::usage::{
+    TurnUsageDispatch, TurnUsageGesture, TurnUsageToggleSuppressions, apply_turn_usage_gesture,
+};
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
 use dsh_client_ui_chat::units::u116d::transcript_view_row::{
@@ -3190,6 +3193,7 @@ struct HarnessShell {
     right_unpinned_guide_entries: BTreeSet<String>,
     runtime: Entity<ChatRuntime>,
     usage_open_turns: BTreeSet<u32>,
+    usage_toggle_suppressions: TurnUsageToggleSuppressions,
     copied_turn: Option<(u32, u64)>,
     backend_revision: u64,
     transcript_list: ListState,
@@ -4532,6 +4536,7 @@ impl HarnessShell {
             right_unpinned_guide_entries: BTreeSet::new(),
             runtime,
             usage_open_turns: BTreeSet::new(),
+            usage_toggle_suppressions: BTreeMap::new(),
             copied_turn: None,
             backend_revision: initial_backend_revision,
             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
@@ -5693,10 +5698,19 @@ impl HarnessShell {
     }
 
     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        if event.keystroke.key == "escape"
-            && self.composer_stats_open != ComposerStatsOpen::default()
-        {
+        if event.keystroke.key != "escape" {
+            return;
+        }
+        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();
+        let usage_open = !self.usage_open_turns.is_empty();
+        if stats_open {
             self.composer_stats_open = ComposerStatsOpen::default();
+        }
+        if usage_open {
+            self.usage_open_turns.clear();
+        }
+        self.usage_toggle_suppressions.clear();
+        if stats_open || usage_open {
             cx.notify();
         }
     }
@@ -7441,6 +7455,7 @@ impl HarnessShell {
         cx: &mut Context<Self>,
     ) {
         if gpui_key_identity(&event.keystroke).code == "Escape" {
+            self.close_stats_popover_on_escape(event, cx);
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
         }
@@ -8401,6 +8416,7 @@ impl HarnessShell {
     ) {
         self.sidebar_state.active_panel_id = None;
         self.usage_open_turns.clear();
+        self.usage_toggle_suppressions.clear();
         self.copied_turn = None;
         let previous_draft = if draft_prompt.is_some() {
             Some(self.composer_draft_text(cx))
@@ -9560,6 +9576,7 @@ impl HarnessShell {
     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
         self.composer_stats_open = ComposerStatsOpen::default();
         self.usage_open_turns.clear();
+        self.usage_toggle_suppressions.clear();
         self.copied_turn = None;
         self.publish_workspace_snapshot(cx);
         let runtime_state = self.runtime.read(cx);
@@ -15780,23 +15797,30 @@ impl HarnessShell {
                             })
                                 as dsh_client_ui_chat::units::u116b::controls::RowCallback
                         };
-                        let usage_toggle = {
+                        let usage_dispatch = {
                             let entity = shell_entity.clone();
-                            Rc::new(move |_window: &mut Window, cx: &mut App| {
-                                let _ = entity.update(cx, |this, cx| {
-                                    if !this.usage_open_turns.insert(turn) {
-                                        this.usage_open_turns.remove(&turn);
-                                    }
-                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
-                                        && let Some(oldest) =
-                                            this.usage_open_turns.iter().next().copied()
-                                    {
-                                        this.usage_open_turns.remove(&oldest);
-                                    }
-                                    cx.notify();
-                                });
-                            })
-                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                            Rc::new(
+                                move |gesture: TurnUsageGesture,
+                                      _window: &mut Window,
+                                      cx: &mut App| {
+                                    let _ = entity.update(cx, |this, cx| {
+                                        apply_turn_usage_gesture(
+                                            &mut this.usage_open_turns,
+                                            &mut this.usage_toggle_suppressions,
+                                            turn,
+                                            gesture,
+                                        );
+                                        if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+                                            && let Some(oldest) =
+                                                this.usage_open_turns.iter().next().copied()
+                                        {
+                                            this.usage_open_turns.remove(&oldest);
+                                            this.usage_toggle_suppressions.remove(&oldest);
+                                        }
+                                        cx.notify();
+                                    });
+                                },
+                            ) as TurnUsageDispatch
                         };
                         let branch_action = {
                             let entity = shell_entity.clone();
@@ -15820,7 +15844,7 @@ impl HarnessShell {
                             },
                             copy_action,
                             branch_action,
-                            usage_toggle,
+                            usage_dispatch,
                             locale: chat_locale,
                         });
                     } else {
@@ -15932,6 +15956,7 @@ impl Render for HarnessShell {
                 // statistics dialog never survives a session switch.
                 self.composer_stats_open = ComposerStatsOpen::default();
                 self.usage_open_turns.clear();
+                self.usage_toggle_suppressions.clear();
                 self.copied_turn = None;
             }
             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
@@ -16057,7 +16082,9 @@ impl Render for HarnessShell {
             .capture_key_down(cx.listener(Self::shortcut_key_down))
             .on_key_down(cx.listener(Self::escape_key_down))
             .capture_key_up(cx.listener(Self::shortcut_key_up))
-            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+            .capture_any_mouse_down(cx.listener(|this, _, _, cx| {
+                this.composer_stats_open.begin_pointer_sequence();
+                this.usage_toggle_suppressions.clear();
                 if InputModality::set(cx, InputModality::Pointer) {
                     cx.notify();
                 }

@@ -1,13 +1,20 @@
 //! Completed-turn token usage pill and accounting dialog.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
 use dsh_ui_prelude::gpui::prelude::*;
-use dsh_ui_prelude::gpui::{self, AnyElement, App, ElementId, FontWeight, IntoElement, div, px};
+use dsh_ui_prelude::gpui::{
+    self, AnyElement, App, ElementId, FontWeight, IntoElement, Window, div, px,
+};
 use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
 
 use crate::units::u115a::format::{format_cache_hit_percent, format_exact_tokens, format_tokens};
 use crate::units::u115a::locale::{t, t_with};
 use crate::units::u115a::model::TurnTokenUsage;
-use crate::units::u116b::controls::{RowCallback, action_control};
+use crate::units::u116b::controls::{
+    action_control_with_click, click_mouse_down_position, mouse_down_position,
+};
 
 pub fn format_compact_count(value: u64, locale: Locale) -> String {
     t_with(
@@ -110,6 +117,62 @@ pub fn turn_usage_detail_rows(usage: &TurnTokenUsage, locale: Locale) -> Vec<Tur
     rows
 }
 
+/// Pointer positions are compared exactly because GPUI click events carry the
+/// same pointer-down position that the popover's outside-capture listener saw.
+pub type PopoverPointerPosition = (f32, f32);
+
+/// Suppressed trigger activations keyed by turn. Several completed-turn usage
+/// dialogs may be open at once, so one suppression slot cannot describe the
+/// oracle's independent component instances.
+pub type TurnUsageToggleSuppressions = BTreeMap<u32, PopoverPointerPosition>;
+
+/// Position-aware interaction emitted by the native TurnUsagePanel.
+pub enum TurnUsageGesture {
+    /// Trigger activation. Mouse activation carries the original pointer-down
+    /// position; keyboard activation carries none.
+    Toggle {
+        mouse_down_position: Option<PopoverPointerPosition>,
+    },
+    /// Capture-phase pointer-down outside the deferred panel.
+    CloseOutside { position: PopoverPointerPosition },
+}
+
+/// Dispatch owned by the shell for one rendered turn-usage panel.
+pub type TurnUsageDispatch = Rc<dyn Fn(TurnUsageGesture, &mut Window, &mut App)>;
+
+/// Oracle disclosure semantics for one turn. A trigger click that first closed
+/// its own deferred panel in the capture phase must not reopen in the bubbling
+/// click phase; a later pointer sequence clears that stale suppression before
+/// any new outside-close listener runs.
+pub fn apply_turn_usage_gesture(
+    open_turns: &mut BTreeSet<u32>,
+    suppressions: &mut TurnUsageToggleSuppressions,
+    turn: u32,
+    gesture: TurnUsageGesture,
+) {
+    match gesture {
+        TurnUsageGesture::Toggle {
+            mouse_down_position,
+        } => {
+            if mouse_down_position
+                .is_some_and(|position| suppressions.get(&turn).copied() == Some(position))
+            {
+                suppressions.remove(&turn);
+                return;
+            }
+            suppressions.remove(&turn);
+            if !open_turns.insert(turn) {
+                open_turns.remove(&turn);
+            }
+        }
+        TurnUsageGesture::CloseOutside { position } => {
+            if open_turns.remove(&turn) {
+                suppressions.insert(turn, position);
+            }
+        }
+    }
+}
+
 fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement {
     let palette = cx.theme().palette;
     div()
@@ -199,13 +262,14 @@ pub fn render_turn_usage_panel(
     key: &str,
     usage: &TurnTokenUsage,
     open: bool,
-    toggle: RowCallback,
+    dispatch: TurnUsageDispatch,
     locale: Locale,
     cx: &App,
 ) -> AnyElement {
     let palette = cx.theme().palette;
     let total = format_compact_count(usage.total_tokens, locale);
-    let trigger = action_control(
+    let toggle = dispatch.clone();
+    let trigger = action_control_with_click(
         ElementId::Name(format!("turn-usage-{key}").into()),
         div()
             .flex()
@@ -236,17 +300,35 @@ pub fn render_turn_usage_panel(
                         &[("total", total)],
                     )),
             ),
-        toggle,
+        Rc::new(move |event, window, cx| {
+            toggle(
+                TurnUsageGesture::Toggle {
+                    mouse_down_position: click_mouse_down_position(event),
+                },
+                window,
+                cx,
+            )
+        }),
         cx,
     )
     .hover(move |style| style.bg(palette.alias_interactive_bg_hover));
     let mut root = div().relative().flex().flex_row().min_w_0().child(trigger);
     if open {
+        let close = dispatch.clone();
         let panel = div()
             .absolute()
             .bottom(px(36.0))
             .left(px(0.0))
-            .child(usage_dialog(usage, locale, cx));
+            .child(usage_dialog(usage, locale, cx))
+            .on_mouse_down_out(move |event, window, cx| {
+                close(
+                    TurnUsageGesture::CloseOutside {
+                        position: mouse_down_position(event),
+                    },
+                    window,
+                    cx,
+                )
+            });
         root = root.child(gpui::deferred(panel).with_priority(1));
     }
     root.into_any_element()
@@ -286,6 +368,77 @@ mod tests {
             .expect("output row");
         assert_eq!(output.value, "5,800 tok");
         assert_eq!(output.reasoning_suffix, " (42 tok reasoning)");
+    }
+
+    #[test]
+    fn outside_close_suppresses_only_the_same_trigger_click_sequence() {
+        let position = (240.0, 720.0);
+        let mut open = BTreeSet::new();
+        let mut suppressions = TurnUsageToggleSuppressions::new();
+        apply_turn_usage_gesture(
+            &mut open,
+            &mut suppressions,
+            7,
+            TurnUsageGesture::Toggle {
+                mouse_down_position: Some(position),
+            },
+        );
+        assert!(open.contains(&7));
+
+        suppressions.clear();
+        apply_turn_usage_gesture(
+            &mut open,
+            &mut suppressions,
+            7,
+            TurnUsageGesture::CloseOutside { position },
+        );
+        apply_turn_usage_gesture(
+            &mut open,
+            &mut suppressions,
+            7,
+            TurnUsageGesture::Toggle {
+                mouse_down_position: Some(position),
+            },
+        );
+        assert!(!open.contains(&7));
+
+        suppressions.clear();
+        apply_turn_usage_gesture(
+            &mut open,
+            &mut suppressions,
+            7,
+            TurnUsageGesture::Toggle {
+                mouse_down_position: Some(position),
+            },
+        );
+        assert!(open.contains(&7));
+    }
+
+    #[test]
+    fn independent_turn_usage_popovers_keep_independent_suppressions() {
+        let position = (240.0, 720.0);
+        let mut open = BTreeSet::from([6, 7]);
+        let mut suppressions = TurnUsageToggleSuppressions::new();
+        for turn in [6, 7] {
+            apply_turn_usage_gesture(
+                &mut open,
+                &mut suppressions,
+                turn,
+                TurnUsageGesture::CloseOutside { position },
+            );
+        }
+        assert!(suppressions.contains_key(&6));
+        assert!(suppressions.contains_key(&7));
+        apply_turn_usage_gesture(
+            &mut open,
+            &mut suppressions,
+            7,
+            TurnUsageGesture::Toggle {
+                mouse_down_position: Some(position),
+            },
+        );
+        assert!(!open.contains(&7));
+        assert!(suppressions.contains_key(&6));
     }
 
     #[test]
