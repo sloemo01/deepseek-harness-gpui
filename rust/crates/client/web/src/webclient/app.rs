@@ -895,46 +895,8 @@ fn prompt_and_rename_workspace(store: AppStore, workspace_id: String) {
     });
 }
 
-fn shell_styles() -> &'static str {
-    "
-    :root{color-scheme:light dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#f6f7f9;color:#17191d}
-    body{margin:0}.dsh-app{display:grid;grid-template-columns:300px 1fr;height:100vh;background:#f6f7f9}
-    .dsh-workspace-nav{border-right:1px solid #d9dde3;background:#fff;padding:12px;overflow:auto}
-    .dsh-nav-heading{display:flex;align-items:center;justify-content:space-between}.dsh-nav-heading h2{font-size:13px;text-transform:uppercase;color:#68707c}
-    button{border:1px solid #ccd2db;border-radius:7px;background:#fff;color:inherit;padding:6px 9px;cursor:pointer}button:hover{background:#eef2f7}
-    input,textarea{border:1px solid #cbd2dc;border-radius:8px;background:#fff;color:inherit;padding:8px;font:inherit;box-sizing:border-box}
-    .dsh-workspace-create{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px}.dsh-workspace-list,.dsh-session-list,.dsh-attachments{list-style:none;margin:0;padding:0}
-    .dsh-workspace-row{display:grid;grid-template-columns:1fr auto;gap:4px;margin-bottom:5px}.dsh-workspace-row>button:first-child{text-align:left;display:flex;flex-direction:column;gap:2px}.dsh-workspace-row small{color:#68707c;overflow:hidden;text-overflow:ellipsis}
-    .dsh-selected>*:first-child,.dsh-selected{border-color:#4078d4}.dsh-session-row{padding:4px 0;border-bottom:1px solid #edf0f4}.dsh-session-main{display:block;width:100%;border:0;text-align:left}.dsh-session-title{display:block;font-weight:600}.dsh-session-meta{font-size:12px;color:#68707c}.dsh-session-actions{display:flex;gap:4px}.dsh-session-actions button{font-size:11px;padding:3px 5px}
-    .dsh-conversation-column{display:grid;grid-template-rows:auto 1fr auto;min-width:0;height:100vh}.dsh-topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #d9dde3;background:#fff}.dsh-status{font-size:12px;color:#596474}.dsh-error{color:#9c2634;font-size:13px}.dsh-initializing{margin:auto;color:#68707c}
-    .dsh-transcript{overflow-y:auto;padding:22px min(5vw,48px);scroll-behavior:smooth}.dsh-empty-transcript{margin:20vh auto;color:#68707c}.dsh-transcript-window-control{text-align:center;margin-bottom:12px}.dsh-row{max-width:840px;margin:0 auto 14px;padding:12px 14px;border-radius:12px;box-shadow:0 1px 2px #0001;content-visibility:auto;contain-intrinsic-size:120px}.dsh-row header{display:flex;gap:8px;font-size:12px;color:#68707c;margin-bottom:5px}.dsh-row-user{background:#dceafe;margin-left:max(8vw,80px)}.dsh-row-assistant{background:#fff}.dsh-row-reasoning{background:#f0eefc;color:#474168}.dsh-row-process{background:#edf6ef;color:#28543a;font-size:13px}.dsh-row-notice{background:transparent;color:#68707c;text-align:center;padding:4px}.dsh-row-error{background:#f8e2e5;color:#84232f}
-    .dsh-markdown p{white-space:pre-wrap;line-height:1.45;margin:0 0 .7em}.dsh-markdown p:last-child{margin-bottom:0}.dsh-md-code{white-space:pre-wrap;background:#20242a;color:#edf2f7;border-radius:8px;padding:10px;overflow:auto}
-    .dsh-composer{border-top:1px solid #d9dde3;background:#fff;padding:12px min(5vw,48px) 16px}.dsh-composer textarea{display:block;width:100%;resize:vertical;min-height:76px}.dsh-composer-actions{display:flex;align-items:center;gap:10px;margin-top:8px}.dsh-primary{background:#245fce;border-color:#245fce;color:white;margin-left:auto}.dsh-danger{background:#b4232f;border-color:#b4232f;color:white;margin-left:auto}.dsh-composer-hint{font-size:12px;color:#68707c}.dsh-visually-hidden{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-    .dsh-attachments,.dsh-reference-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;padding:0;list-style:none}.dsh-reference-chips li{border:1px solid #b9c9e6;border-radius:999px;padding:3px 8px;background:#edf4ff;color:#24538f;font-size:12px}.dsh-command-claim{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:#5d4a13;font-size:12px}.dsh-command-chip{border-radius:999px;background:#fff0bf;padding:4px 8px;font-weight:700;color:#5d4a13}.dsh-attachment{display:flex;align-items:center;gap:6px;border:1px solid #ccd2db;border-radius:999px;padding:4px 7px;background:#f4f6f9;font-size:12px}.dsh-attachment-state{color:#68707c}
-    @media (max-width:760px){.dsh-app{grid-template-columns:1fr}.dsh-workspace-nav{max-height:36vh;border-right:0;border-bottom:1px solid #d9dde3}.dsh-conversation-column{height:64vh}.dsh-row-user{margin-left:24px}}
-    @media (prefers-color-scheme:dark){:root{background:#111318;color:#e8ebef}.dsh-app{background:#111318}.dsh-workspace-nav,.dsh-topbar,.dsh-composer{background:#191c21;border-color:#343941}button,input,textarea{background:#20242a;color:inherit;border-color:#454c57}.dsh-row-assistant{background:#20242a}.dsh-row-user{background:#173a68}.dsh-row-reasoning{background:#272543;color:#c9c3ed}.dsh-row-process{background:#183326;color:#aad8bb}.dsh-attachment{background:#242932;border-color:#454c57}}
-    "
-}
-
-fn install_styles() {
-    let Some(document) = window().and_then(|window| window.document()) else {
-        return;
-    };
-    let Some(head) = document.head() else { return };
-    if document.get_element_by_id("dsh-rust-web-styles").is_some() {
-        return;
-    }
-    let Ok(style) = document.create_element("style") else {
-        return;
-    };
-    style.set_id("dsh-rust-web-styles");
-    style.set_text_content(Some(shell_styles()));
-    let _ = head.append_child(&style);
-}
-
 #[component]
 pub fn BrowserApp() -> impl IntoView {
-    install_styles();
     let store = AppStore::new();
 
     let boot_store = store.clone();
