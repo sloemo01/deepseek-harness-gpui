@@ -1891,17 +1891,21 @@ fn render_row_impl(
                 });
             }
             if let Some(state) = process {
-                content = content.child(
-                    div().flex_none().ml(px(4.0)).child(
-                        icon(if state.open {
-                            "chevron-up-outline"
+                let chevron = dsh_ui_prelude::gpui::svg()
+                    .path(dsh_ui_prelude::icons::icon_asset_path(
+                        "chevron-down-outline",
+                        dsh_ui_prelude::icons::IconWeight::Regular,
+                    ))
+                    .size(px(14.0))
+                    .text_color(c.alias_label_tertiary)
+                    .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+                        dsh_ui_prelude::gpui::radians(if state.open {
+                            std::f32::consts::PI
                         } else {
-                            "chevron-down-outline"
-                        })
-                        .size(14.0)
-                        .color(c.alias_label_tertiary),
-                    ),
-                );
+                            0.0
+                        }),
+                    ));
+                content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
             }
             let mut root = div()
                 .id("turn-process-row")
