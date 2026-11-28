@@ -964,7 +964,7 @@ impl Render for InputBar {
                 true,
                 cx,
             )
-            .child(icon("stop-fill").size(14.0));
+            .child(icon("stop-fill").size(16.0));
             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
@@ -974,7 +974,10 @@ impl Render for InputBar {
                 icon("stop-fill").size(16.0).into_any_element()
             } else if decision.sending {
                 svg()
-                    .path(icon_asset_path("loading-outline", IconWeight::Regular))
+                    .path(icon_asset_path(
+                        "composer-sending-exact",
+                        IconWeight::Regular,
+                    ))
                     .size(px(16.0))
                     .with_animation(
                         "composer-send-spin",
@@ -989,7 +992,7 @@ impl Render for InputBar {
             } else if decision.primary_retries {
                 icon("triangle-right-fill").size(16.0).into_any_element()
             } else {
-                icon("send-outline").size(16.0).into_any_element()
+                icon("composer-send-exact").size(16.0).into_any_element()
             };
             let mut primary = Self::circular_button(
                 "composer-primary",
