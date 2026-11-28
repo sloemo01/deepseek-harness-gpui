@@ -552,6 +552,59 @@ mod tests {
         }
     }
 
+    fn rss_mib() -> Option<f64> {
+        let output = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &std::process::id().to_string()])
+            .output()
+            .ok()?;
+        String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<f64>()
+            .ok()
+            .map(|kib| kib / 1024.0)
+    }
+
+    fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {
+        BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+            key: format!("user:{seq}"),
+            kind: "user".into(),
+            seq,
+            time: seq,
+            message_id: None,
+            content: vec![json!({"type":"text","text":text})],
+            attachments: Vec::new(),
+            source: None,
+            data: None,
+        })
+    }
+
+    #[test]
+    #[ignore = "memory measurement harness; run explicitly"]
+    fn browser_tail_projection_memory_stays_bounded() {
+        let payload = "x".repeat(4 * 1024);
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: (1..=4096)
+                .map(|seq| browser_user_row(seq as f64, &payload))
+                .collect(),
+            running: false,
+            revision: 4096,
+            diagnostics: Vec::new(),
+        };
+        let before = rss_mib().expect("ps RSS unavailable");
+        let rows = browser_rows_within(&snapshot, "en", 64 * 1024);
+        let during = rss_mib().expect("ps RSS unavailable");
+        println!(
+            "memsample transcript-projection before_mib={before:.1} during_mib={during:.1} rows={}",
+            rows.len()
+        );
+        assert_eq!(rows.len(), 256);
+        assert!(
+            during - before < 8.0,
+            "tail projection retained {:.1} MiB beyond the populated transcript snapshot",
+            during - before
+        );
+    }
+
     #[test]
     fn groups_tools_between_prose() {
         let a = ConversationAssembler::load([
