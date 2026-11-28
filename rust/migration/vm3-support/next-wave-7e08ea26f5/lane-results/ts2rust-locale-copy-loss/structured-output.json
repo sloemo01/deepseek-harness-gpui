@@ -1,0 +1,24 @@
+{
+  "summary": "Confirmed TS2RUST locale extraction was not preserving exact TypeScript source runtime dictionaries. Fixed extraction to execute oracle TypeScript/TSX locale sources through tsx, validate per-language key parity and interpolation placeholders, and write the generated catalog consistently to ui-prelude/ui-core.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/ts2rust-locale-copy-loss",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "locale extraction used compiler projection rather than exact current TypeScript source runtime dictionaries",
+    "manual copy drift risk existed between ui-prelude and ui-core generated locale catalogs"
+  ],
+  "fixes_made": [
+    "extract-locales.mjs executes source .ts/.tsx dictionaries through oracle tsx loader",
+    "per-language key-set and interpolation-placeholder validation",
+    "gen_assets.py writes both generated locale catalogs atomically from one extraction"
+  ],
+  "branch": "vm3rem2/ts2rust-locale-copy-loss",
+  "commit": "239fd84b204a4f2af242aa142cc3d643c8a2c355",
+  "validation": [
+    "node --check rust/crates/ui-prelude/tools/extract-locales.mjs: passed",
+    "node extract-locales.mjs --root /Users/devin/repos/deepseek-harness: passed, 25224 rows across 66 namespaces",
+    "extraction SHA-256 6175fd09d5b069de3c5e10115e85b8aaeca6e6e15fd830bb484a2089d2b01d8e"
+  ],
+  "blockers": [
+    "No cargo validation run because change is limited to extraction/generation tooling; generated downstream consistency remains integration-owned"
+  ]
+}
