@@ -8,7 +8,7 @@ use std::{
     future::Future,
     panic::AssertUnwindSafe,
     pin::Pin,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, Weak},
 };
 
 pub mod events;
@@ -97,7 +97,43 @@ pub struct Context {
     scope: u64,
 }
 
+/// A weak live-service lookup surface for plugin-owned operation closures.
+///
+/// Unlike cloning [`Context`], this does not retain the activation's effect
+/// ownership, so tool bodies can perform oracle-style late `ctx.get` lookups
+/// without creating a registration/effect reference cycle. Once the runtime
+/// service map is dropped the lookup behaves as absence.
+#[derive(Clone)]
+pub struct WeakServices {
+    services: Weak<Services>,
+}
+
+impl WeakServices {
+    pub fn get<T: Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
+        self.get_str(key)
+    }
+
+    pub fn get_str<T: Any + Send + Sync>(&self, key: &str) -> Option<Arc<T>> {
+        self.services
+            .upgrade()?
+            .lock()
+            .expect("services poisoned")
+            .get(key)
+            .cloned()?
+            .downcast()
+            .ok()
+    }
+}
+
 impl Context {
+    /// Downgrade the live service view for late dynamic lookups. The result is
+    /// cheap to clone and intentionally cannot keep the activation alive.
+    pub fn weak_services(&self) -> WeakServices {
+        WeakServices {
+            services: Arc::downgrade(&self.services),
+        }
+    }
+
     pub fn get<T: Any + Send + Sync>(&self, key: &'static str) -> Option<Arc<T>> {
         self.get_str(key)
     }
