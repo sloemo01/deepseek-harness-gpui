@@ -249,7 +249,8 @@ impl SessionMessageProjection for ImageOffloadMessageProjection {
 mod tests {
     use super::*;
     use dsh_llm_llm::units::u085a::{
-        ContentBlock, ImageAttachmentRef, MessageSource, create_tool_result_message,
+        ContentBlock, ImageAttachmentRef, MessageSource, ToolResultMessageInput,
+        create_tool_result_message,
         create_user_message,
     };
     use serde_json::json;
@@ -287,7 +288,11 @@ mod tests {
     }
 
     fn tool_result_event(seq: u64, images: usize) -> EventEnvelope {
-        let message = create_tool_result_message("shot".into(), vec![image(); images], false);
+        let message = create_tool_result_message(ToolResultMessageInput {
+            call_id: "shot".into(),
+            content: vec![image(); images],
+            is_error: false,
+        });
         EventEnvelope {
             kind: "tool/result".into(),
             seq: SessionSeq::try_from(seq).unwrap(),
