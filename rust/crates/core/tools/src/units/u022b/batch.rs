@@ -583,10 +583,9 @@ mod tests {
             parameters: json!({}),
             output_schema: json!({"type":"string"}),
             render: Arc::new(|_args, value| {
-                Ok(vec![ContentBlock::Text {
-                    extra: Default::default(),
-                    text: value.as_str().unwrap_or_default().to_owned(),
-                }])
+                Ok(vec![ContentBlock::text_block(
+                    value.as_str().unwrap_or_default().to_owned(),
+                )])
             }),
             presentation_meta: None,
             defer_loading: None,
@@ -694,10 +693,9 @@ mod tests {
                     parameters: json!({}),
                     output_schema: json!({"type":"string"}),
                     render: Arc::new(|_args, value| {
-                        Ok(vec![ContentBlock::Text {
-                            extra: Default::default(),
-                            text: value.as_str().unwrap_or_default().to_owned(),
-                        }])
+                        Ok(vec![ContentBlock::text_block(
+                            value.as_str().unwrap_or_default().to_owned(),
+                        )])
                     }),
                     presentation_meta: None,
                     defer_loading: None,
@@ -761,10 +759,9 @@ mod tests {
                 parameters: json!({}),
                 output_schema: json!({"type":"string"}),
                 render: Arc::new(|_args, value| {
-                    Ok(vec![ContentBlock::Text {
-                        extra: Default::default(),
-                        text: value.as_str().unwrap_or_default().to_owned(),
-                    }])
+                    Ok(vec![ContentBlock::text_block(
+                        value.as_str().unwrap_or_default().to_owned(),
+                    )])
                 }),
                 presentation_meta: None,
                 defer_loading: None,
