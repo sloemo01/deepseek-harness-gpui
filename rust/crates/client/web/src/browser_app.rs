@@ -21,12 +21,22 @@ use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
 };
 use dsh_client_ui_core::chat::locale::{t as chat_t, t_with as chat_t_with};
+use dsh_client_ui_core::chat::settings::{
+    ChatSettings, StepGrouping, TranscriptViewMode, presentation_policy_for,
+};
+use dsh_client_ui_core::composer::input_machine::{
+    ComposerSubmitGesture, InputSubmitMode, resolve_submit_mode,
+};
 use dsh_client_ui_core::conversation::{
     SessionFollowFrame, SessionWireEvent, TranscriptProjection, TranscriptRow,
     TranscriptRowContent, TranscriptRowKind,
 };
 use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
 use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
+use dsh_client_ui_core::theme::ThemePreference;
+use dsh_client_ui_core::theme::settings::{
+    FontRole, ThemeSettings, is_font_size, normalize_font_family,
+};
 use dsh_client_ui_leptos::shell::AppFrame as OracleAppFrame;
 use futures::channel::mpsc;
 use gloo_net::http::Request;
@@ -37,6 +47,8 @@ use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
+use crate::webclient::settings::BrowserSettingsSnapshot;
+use crate::webclient::settings_leptos::BrowserWebSettingsController;
 use crate::webclient::transport::websocket::BrowserWebSocketMux;
 
 const FISH_PATH: &str = "M22.9168 1.43018C22.6713 1.31018 22.5658 1.53918 22.4223 1.65519C22.3733 1.69269 22.3318 1.74169 22.2903 1.78669C21.9317 2.1697 21.5127 2.42121 20.9657 2.39121C20.1657 2.34621 19.4827 2.59771 18.8787 3.20973C18.7502 2.45521 18.3236 2.0047 17.6746 1.71569C17.3351 1.56568 16.9916 1.41518 16.7536 1.08867C16.5876 0.856163 16.5421 0.597155 16.4591 0.341647C16.4061 0.187643 16.3536 0.0301382 16.1761 0.00363739C15.9836 -0.0263635 15.9081 0.135141 15.8326 0.270145C15.5306 0.822162 15.4136 1.43018 15.4251 2.0462C15.4516 3.43174 16.0366 4.53527 17.1991 5.3203C17.3311 5.4103 17.3651 5.5003 17.3236 5.63181C17.2441 5.90231 17.1501 6.16482 17.0671 6.43533C17.0141 6.60784 16.9351 6.64584 16.7501 6.57033C16.1121 6.30383 15.5611 5.90931 15.074 5.4328C14.2475 4.63328 13.5 3.75075 12.568 3.05973C12.349 2.89822 12.13 2.74822 11.9034 2.60522C10.9524 1.68169 12.028 0.923165 12.277 0.833162C12.5375 0.739159 12.3675 0.41615 11.5259 0.42015C10.6844 0.42365 9.91439 0.705658 8.93286 1.08117C8.78935 1.13767 8.63835 1.17867 8.48384 1.21267C7.59332 1.04367 6.66829 1.00617 5.70226 1.11517C3.88321 1.31768 2.43016 2.1777 1.36213 3.64575C0.0790928 5.4103 -0.222916 7.41536 0.146595 9.50642C0.535106 11.7105 1.66014 13.535 3.38869 14.9616C5.18125 16.4406 7.24581 17.1657 9.60138 17.0266C11.0319 16.9441 12.6245 16.7526 14.421 15.2321C14.874 15.4576 15.3496 15.5476 16.1381 15.6151C16.7456 15.6716 17.3306 15.5851 17.7836 15.4911C18.4931 15.3411 18.4441 14.6841 18.1876 14.5636C16.1081 13.595 16.5646 13.9891 16.1496 13.67C17.2061 12.42 18.8202 10.1979 19.3182 7.17235C19.3672 6.83834 19.4297 6.36783 19.4222 6.09732C19.4182 5.93231 19.4562 5.86831 19.6447 5.84931C20.1657 5.78931 20.6712 5.64681 21.1357 5.3913C22.4833 4.65528 23.0268 3.44624 23.1548 1.9972C23.1738 1.77569 23.1508 1.54668 22.9168 1.43018ZM11.1749 14.4736C9.15936 12.889 8.18184 12.3675 7.77832 12.39C7.40081 12.4125 7.46881 12.8445 7.55182 13.126C7.63882 13.404 7.75182 13.5955 7.91033 13.8396C8.01983 14.0011 8.09533 14.2411 7.80083 14.4216C7.15181 14.8231 6.02327 14.2866 5.97027 14.2601C4.65673 13.4865 3.5587 12.4655 2.78467 11.069C2.03715 9.72493 1.60314 8.28289 1.53164 6.74384C1.51264 6.37233 1.62214 6.24082 1.99215 6.17332C2.47916 6.08332 2.98118 6.06432 3.46769 6.13582C5.52476 6.43633 7.27581 7.35586 8.74385 8.8129C9.58188 9.64243 10.2159 10.634 10.8689 11.6025C11.5634 12.631 12.3105 13.611 13.262 14.4146C13.598 14.6961 13.866 14.9101 14.1225 15.0681C13.349 15.1546 12.058 15.1731 11.1749 14.4746L11.1749 14.4736ZM12.141 8.25988C12.141 8.09488 12.273 7.96338 12.439 7.96338C12.4765 7.96338 12.5105 7.97088 12.541 7.98188C12.5825 7.99688 12.6205 8.01938 12.6505 8.05338C12.7035 8.10588 12.7335 8.18088 12.7335 8.25988C12.7335 8.42489 12.6015 8.55639 12.4355 8.55639C12.2695 8.55639 12.141 8.42489 12.141 8.25988ZM15.1415 9.79893C14.949 9.87793 14.7565 9.94544 14.5715 9.95294C14.2845 9.96794 13.9715 9.85143 13.8015 9.70893C13.5375 9.48742 13.3485 9.36342 13.2695 8.97691C13.2355 8.8119 13.2545 8.55639 13.2845 8.40989C13.3525 8.09438 13.277 7.89187 13.0545 7.70787C12.8735 7.55786 12.643 7.51636 12.39 7.51636C12.2955 7.51636 12.209 7.47486 12.1445 7.44136C12.039 7.38886 11.9519 7.25735 12.035 7.09585C12.0615 7.04335 12.19 6.91584 12.22 6.89334C12.5635 6.69784 12.9595 6.76184 13.326 6.90834C13.6655 7.04735 13.9225 7.30236 14.292 7.66287C14.6695 8.09838 14.7375 8.21838 14.9525 8.54539C15.1225 8.8009 15.277 9.06341 15.3831 9.36392C15.4471 9.55142 15.3641 9.70493 15.1415 9.79893Z";
@@ -108,6 +120,18 @@ fn chevron_icon(size: u32) -> impl IntoView {
 }
 fn settings_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg> }
+}
+fn check_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.25 8.5L5.49732 11.7473C5.90519 12.1552 6.57263 12.1344 6.95426 11.7018L13.75 4" stroke="currentColor"></path></svg> }
+}
+fn light_theme_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.00007 11.8117C10.1052 11.8117 11.8117 10.1052 11.8117 8.00007C11.8117 5.89499 10.1052 4.18848 8.00007 4.18848C5.89499 4.18848 4.18848 5.89499 4.18848 8.00007C4.18848 10.1052 5.89499 11.8117 8.00007 11.8117Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M13.3899 8H15.1499" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M11.8115 11.8115L13.0556 13.0556" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 13.3901V15.1501" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.18868 11.8115L2.94458 13.0556" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.6101 8H0.850098" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M4.18868 4.18856L2.94458 2.94446" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 2.6101V0.850098" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M11.8115 4.18856L13.0556 2.94446" stroke="currentColor"></path></svg> }
+}
+fn dark_theme_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M14.1127 8.70663C14.2576 8.60602 14.4627 8.71355 14.4386 8.88834C14.2901 9.96567 13.8731 10.9912 13.2229 11.8692C12.479 12.8735 11.4613 13.6421 10.2917 14.0829C9.1222 14.5236 7.85038 14.6179 6.62865 14.3543C5.40692 14.0907 4.28709 13.4805 3.40332 12.5967C2.51955 11.7129 1.90931 10.5931 1.64572 9.37135C1.38212 8.14962 1.47635 6.87779 1.91711 5.70825C2.35787 4.5387 3.12647 3.52103 4.13083 2.77714C5.00878 2.12689 6.03433 1.70994 7.11166 1.5614C7.28645 1.5373 7.39397 1.74238 7.29337 1.88734C6.68703 2.76099 6.37885 3.81241 6.42313 4.88345C6.47392 6.11194 6.98471 7.27645 7.85413 8.14587C8.72355 9.01529 9.88805 9.52608 11.1166 9.57687C12.1876 9.62114 13.239 9.31296 14.1127 8.70663Z" stroke="currentColor"></path></svg> }
+}
+fn system_theme_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 2.5H2.5C1.94772 2.5 1.5 2.94772 1.5 3.5V11.5C1.5 12.0523 1.94772 12.5 2.5 12.5H13.5C14.0523 12.5 14.5 12.0523 14.5 11.5V3.5C14.5 2.94772 14.0523 2.5 13.5 2.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5 14.5H11" stroke="currentColor"></path></svg> }
 }
 fn eye_icon(size: u32, off: bool) -> impl IntoView {
     if off {
@@ -510,6 +534,15 @@ struct BrowserResizeObservation {
 
 type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum BrowserSettingsConnection {
+    #[default]
+    Connecting,
+    Disconnected,
+    Recovered,
+    Connected,
+}
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -548,6 +581,15 @@ struct ShellState {
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
     performance_usage: RwSignal<String>,
+    transcript_mode: RwSignal<TranscriptViewMode>,
+    chat_settings: RwSignal<ChatSettings>,
+    busy_enter: RwSignal<InputSubmitMode>,
+    theme_settings: RwSignal<ThemeSettings>,
+    settings_open: RwSignal<bool>,
+    settings_snapshot: RwSignal<BrowserSettingsSnapshot>,
+    settings_connection: RwSignal<BrowserSettingsConnection>,
+    settings_connection_generation: RwSignal<u64>,
+    settings_controller: StoredValue<BrowserWebSettingsController, LocalStorage>,
     follow_generation: RwSignal<u64>,
     locale: RwSignal<String>,
     welcome_acknowledged: RwSignal<Option<bool>>,
@@ -586,15 +628,6 @@ fn supported_locale(tag: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn settings_namespace<'a>(describe: &'a Value, ns: &str) -> Option<&'a Value> {
-    describe
-        .get("namespaces")
-        .and_then(Value::as_array)?
-        .iter()
-        .find(|namespace| namespace.get("ns").and_then(Value::as_str) == Some(ns))?
-        .get("value")
 }
 
 /// Apply the durable ui-theme fields exactly where the TypeScript boot script
@@ -674,6 +707,190 @@ fn detect_locale() -> String {
         .language()
         .and_then(|tag| supported_locale(&tag))
         .unwrap_or_else(|| "en".to_owned())
+}
+
+fn settings_copy(locale: &str, namespace: &str, key: &str) -> String {
+    let locale = Locale::from_tag(locale).unwrap_or_default();
+    MessageCatalog::new(locale).text(namespace, key)
+}
+
+fn typed_settings_value<'a>(
+    describe: &'a crate::webclient::settings::SettingsDescribeValue,
+    ns: &str,
+) -> Option<&'a Value> {
+    describe
+        .namespaces
+        .iter()
+        .find(|namespace| namespace.ns == ns)
+        .map(|namespace| &namespace.value)
+}
+
+fn theme_settings_from_value(value: &Value) -> ThemeSettings {
+    let mut settings = ThemeSettings::default();
+    if let Some(preference) = value
+        .get("preference")
+        .and_then(Value::as_str)
+        .and_then(ThemePreference::parse)
+    {
+        settings.preference = preference;
+    }
+    for (role, field) in [
+        (FontRole::Text, "fontSize"),
+        (FontRole::Code, "codeFontSize"),
+        (FontRole::Terminal, "terminalFontSize"),
+    ] {
+        if let Some(size) = value.get(field).and_then(Value::as_u64) {
+            let size = u32::try_from(size).unwrap_or_default();
+            if is_font_size(role, size) {
+                match role {
+                    FontRole::Text => settings.font_size = size,
+                    FontRole::Code => settings.code_font_size = size,
+                    FontRole::Terminal => settings.terminal_font_size = size,
+                }
+            }
+        }
+    }
+    for (field, target) in [
+        ("textFontFamily", &mut settings.text_font_family),
+        ("codeFontFamily", &mut settings.code_font_family),
+        ("terminalFontFamily", &mut settings.terminal_font_family),
+    ] {
+        if let Some(family) = value.get(field).and_then(Value::as_str) {
+            *target = family.to_owned();
+        }
+    }
+    settings
+}
+
+fn submit_mode_as_str(mode: InputSubmitMode) -> &'static str {
+    match mode {
+        InputSubmitMode::Queue => "queue",
+        InputSubmitMode::Steer => "steer",
+    }
+}
+
+fn parse_submit_mode(value: Option<&Value>) -> InputSubmitMode {
+    match value.and_then(Value::as_str) {
+        Some("steer") => InputSubmitMode::Steer,
+        Some("queue") => InputSubmitMode::Queue,
+        _ => InputSubmitMode::default(),
+    }
+}
+
+fn publish_settings_snapshot(state: ShellState) {
+    let controller = state.settings_controller.get_value();
+    state.settings_snapshot.set(controller.snapshot());
+}
+
+fn mark_settings_write_pending(state: ShellState, key: &str) {
+    state.settings_snapshot.update(|snapshot| {
+        snapshot.settings_pending.insert(key.to_owned());
+    });
+}
+
+fn settings_field_disabled(state: ShellState, key: &str) -> bool {
+    state.settings_snapshot.with(|snapshot| {
+        snapshot.settings_pending.contains(key)
+            || snapshot
+                .settings
+                .as_ref()
+                .is_some_and(|settings| !settings.writable)
+    })
+}
+
+/// Adopt one bounded typed describe/write readback into every live surface that
+/// consumes Host settings. This is the browser composition point: parsing rules
+/// come from ui-core's feature crates, while this shell only republishes the
+/// resulting scalar preferences to composer, transcript, locale and theme.
+fn apply_host_settings_snapshot(state: ShellState) {
+    let snapshot = state.settings_snapshot.get_untracked();
+    let Some(describe) = snapshot.settings.as_ref() else {
+        return;
+    };
+    if let Some(chat_value) = typed_settings_value(describe, "ui-chat") {
+        let chat = ChatSettings::from_value(chat_value);
+        state
+            .performance_usage
+            .set(chat.performance_usage.as_str().to_owned());
+        let mode = chat.transcript_mode(TranscriptViewMode::Detailed);
+        state.transcript_mode.set(mode);
+        state.chat_settings.set(chat);
+    }
+    if let Some(conversation) = typed_settings_value(describe, "ui-conversation") {
+        state
+            .busy_enter
+            .set(parse_submit_mode(conversation.get("busyEnter")));
+    }
+    if let Some(theme_value) = typed_settings_value(describe, "ui-theme") {
+        apply_browser_theme_settings(theme_value);
+        state
+            .theme_settings
+            .set(theme_settings_from_value(theme_value));
+    }
+    if let Some(locale_value) = typed_settings_value(describe, "locale") {
+        let preference = locale_value
+            .get("preference")
+            .and_then(Value::as_str)
+            .and_then(supported_locale);
+        let active = preference.unwrap_or_else(detect_locale);
+        state.locale.set(active.clone());
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| document.document_element())
+        {
+            let _ = element.set_attribute("lang", &active);
+        }
+    }
+}
+
+fn settle_settings_connection(
+    state: ShellState,
+    generation: u64,
+    started_ms: i64,
+    connected: bool,
+) {
+    wasm_bindgen_futures::spawn_local(async move {
+        // Oracle SettingsRoot keeps even a fast reconnecting pill visible for
+        // 800ms so a successful handshake does not read as flicker.
+        let elapsed = js_sys::Date::now() as i64 - started_ms;
+        let remaining = 800i64 - elapsed;
+        if remaining > 0 {
+            gloo_timers::future::TimeoutFuture::new(remaining as u32).await;
+        }
+        if state.settings_connection_generation.get_untracked() != generation {
+            return;
+        }
+        if !connected {
+            state
+                .settings_connection
+                .set(BrowserSettingsConnection::Disconnected);
+            return;
+        }
+        state
+            .settings_connection
+            .set(BrowserSettingsConnection::Recovered);
+        gloo_timers::future::TimeoutFuture::new(2000).await;
+        if state.settings_connection_generation.get_untracked() == generation {
+            state
+                .settings_connection
+                .set(BrowserSettingsConnection::Connected);
+        }
+    });
+}
+
+async fn load_host_settings(state: ShellState) -> Result<(), String> {
+    let generation = state.settings_connection_generation.get_untracked() + 1;
+    state.settings_connection_generation.set(generation);
+    state
+        .settings_connection
+        .set(BrowserSettingsConnection::Connecting);
+    let started_ms = js_sys::Date::now() as i64;
+    let controller = state.settings_controller.get_value();
+    let result = controller.load_settings().await;
+    publish_settings_snapshot(state);
+    apply_host_settings_snapshot(state);
+    settle_settings_connection(state, generation, started_ms, result.is_ok());
+    result.map_err(|error| error.message)
 }
 
 fn permission_label(value: &str, locale: &str) -> String {
@@ -1845,7 +2062,7 @@ fn select_session(state: ShellState, session_id: String) {
     spawn_session_follow(state, session_id);
 }
 
-async fn send_prompt(state: ShellState) {
+async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
     let Some(session_id) = state.session_id.get_untracked() else {
         state
@@ -1857,10 +2074,14 @@ async fn send_prompt(state: ShellState) {
         return;
     }
     state.sending.set(true);
+    let running = current_session_running(state);
+    // This web host's session/prompt backend owns both queue follow-up and live
+    // steer delivery, so steering is available while a compatible turn runs.
+    let mode = resolve_submit_mode(state.busy_enter.get_untracked(), running, gesture, running);
     let request = json!({
         "requestId": Uuid::new_v4().to_string(),
         "sessionId": session_id,
-        "mode": "queue",
+        "mode": submit_mode_as_str(mode),
         "content": [{"type":"text","text":text}],
     });
     let result = unary_call("session/prompt", json!({"request": request})).await;
@@ -2537,9 +2758,55 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
-        <div class="sb-footArea"><div class="sb-footerActions"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more")><span class="sb-panelGlyph">{more_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span></button></div><div class="sb-settingsArea"></div></div>
+        <div class="sb-footArea"><div class="sb-footerActions"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more")><span class="sb-panelGlyph">{more_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span></button></div><div class="sb-settingsArea"><div class="st-triggerRow"><button type="button" class="sb-panelRow st-trigger" aria-label=move || settings_copy(&locale.get(), "settings", "trigger") aria-haspopup="dialog" aria-expanded=move || state.settings_open.get().to_string() on:click=move |_| {
+                state.settings_open.set(true);
+                focus_settings_dialog();
+            }><span class="sb-panelGlyph">{settings_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || settings_copy(&locale.get(), "settings", "trigger")}</span></button><SettingsConnectionIndicator state=state/></div></div></div>
       </div>
     }
+}
+
+fn position_open_menu(menu: &str) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let anchor_selector = format!("[data-menu-anchor-for='{menu}']");
+    let menu_selector = format!("[data-menu='{menu}']");
+    let (Some(anchor), Some(menu_element)) = (
+        document.query_selector(&anchor_selector).ok().flatten(),
+        document.query_selector(&menu_selector).ok().flatten(),
+    ) else {
+        return;
+    };
+    let Some(menu_element) = menu_element.dyn_into::<web_sys::HtmlElement>().ok() else {
+        return;
+    };
+    let rect = anchor.get_bounding_client_rect();
+    let width = menu_element.offset_width() as f64;
+    let height = menu_element.offset_height() as f64;
+    let viewport_width = window
+        .inner_width()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or(rect.right() + width + 24.0);
+    let viewport_height = window
+        .inner_height()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or(rect.bottom() + height + 24.0);
+    let left = (rect.right() - width)
+        .min((viewport_width - width - 12.0).max(12.0))
+        .max(12.0);
+    let mut top = rect.bottom() + 4.0;
+    if top + height + 12.0 > viewport_height && rect.top() - height - 4.0 >= 12.0 {
+        top = rect.top() - height - 4.0;
+    }
+    let style = menu_element.style();
+    let _ = style.set_property("left", &format!("{}px", left));
+    let _ = style.set_property("top", &format!("{}px", top.max(12.0)));
 }
 
 fn open_menu(state: ShellState, menu: &'static str) {
@@ -2550,6 +2817,7 @@ fn open_menu(state: ShellState, menu: &'static str) {
     }
     wasm_bindgen_futures::spawn_local(async move {
         gloo_timers::future::TimeoutFuture::new(0).await;
+        position_open_menu(menu);
         let selector = format!("[data-menu='{menu}'] [role='menuitem']:not([disabled])");
         if let Some(element) = web_sys::window()
             .and_then(|window| window.document())
@@ -2574,7 +2842,12 @@ fn menu_keydown(event: web_sys::KeyboardEvent) {
     let Some(menu) = event
         .target()
         .and_then(|target| target.dyn_into::<web_sys::Element>().ok())
-        .and_then(|element| element.closest(".dsh-workspace-menu").ok().flatten())
+        .and_then(|element| {
+            element
+                .closest(".dsh-workspace-menu,.st-menu")
+                .ok()
+                .flatten()
+        })
     else {
         return;
     };
@@ -2669,6 +2942,10 @@ fn install_menu_lifecycle(state: ShellState) {
                     || key_state.session_menu.get_untracked().is_some();
                 key_state.active_menu.set(None);
                 key_state.session_menu.set(None);
+                let had_settings_modal = !had_menu && key_state.settings_open.get_untracked();
+                if had_settings_modal {
+                    key_state.settings_open.set(false);
+                }
                 let now = web_sys::window()
                     .and_then(|window| window.performance())
                     .map(|performance| performance.now())
@@ -2686,7 +2963,7 @@ fn install_menu_lifecycle(state: ShellState) {
                             .find(|session| session.id == selected)
                     })
                     .is_some_and(|session| session.running);
-                if double_press && !had_menu && running {
+                if double_press && !had_menu && !had_settings_modal && running {
                     wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));
                 }
             }
@@ -2979,6 +3256,484 @@ fn live_browser_rows(rows: &[TranscriptRow]) -> Vec<BrowserChatRow> {
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GeneralSettingKind {
+    TranscriptView,
+    CollapseTiming,
+    FoldedReplies,
+    PerformanceUsage,
+    EnterBehavior,
+    Language,
+}
+
+fn general_setting_spec(
+    kind: GeneralSettingKind,
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+) {
+    match kind {
+        GeneralSettingKind::TranscriptView => (
+            "ui-chat",
+            "transcriptView",
+            "chat",
+            "settings.transcript.title",
+            "settings.transcript.description",
+        ),
+        GeneralSettingKind::CollapseTiming => (
+            "ui-chat",
+            "collapseTiming",
+            "chat",
+            "settings.collapse.title",
+            "settings.collapse.description",
+        ),
+        GeneralSettingKind::FoldedReplies => (
+            "ui-chat",
+            "foldedReplies",
+            "chat",
+            "settings.foldedReplies.title",
+            "settings.foldedReplies.description",
+        ),
+        GeneralSettingKind::PerformanceUsage => (
+            "ui-chat",
+            "performanceUsage",
+            "chat",
+            "settings.performance.title",
+            "settings.performance.description",
+        ),
+        GeneralSettingKind::EnterBehavior => (
+            "ui-conversation",
+            "busyEnter",
+            "conversation",
+            "settings.enter.title",
+            "settings.enter.description",
+        ),
+        GeneralSettingKind::Language => (
+            "locale",
+            "preference",
+            "settings.locale",
+            "language.title",
+            "language.title",
+        ),
+    }
+}
+
+fn general_setting_options(kind: GeneralSettingKind) -> Vec<(&'static str, &'static str)> {
+    match kind {
+        GeneralSettingKind::TranscriptView => vec![
+            ("compact", "settings.transcript.compact"),
+            ("standard", "settings.transcript.standard"),
+            ("detailed", "settings.transcript.detailed"),
+            ("verbose", "settings.transcript.verbose"),
+        ],
+        GeneralSettingKind::CollapseTiming => vec![
+            ("completion", "settings.collapse.completion"),
+            ("next-input", "settings.collapse.nextInput"),
+        ],
+        GeneralSettingKind::FoldedReplies => vec![
+            ("all", "settings.foldedReplies.all"),
+            ("final", "settings.foldedReplies.final"),
+        ],
+        GeneralSettingKind::PerformanceUsage => vec![
+            ("compact", "settings.performance.compact"),
+            ("detailed", "settings.performance.detailed"),
+        ],
+        GeneralSettingKind::EnterBehavior => vec![
+            ("queue", "settings.enter.queue"),
+            ("steer", "settings.enter.steer"),
+        ],
+        GeneralSettingKind::Language => vec![
+            ("zh", "language.zh"),
+            ("en", "language.en"),
+            ("ja", "language.ja"),
+            ("es", "language.es"),
+            ("fr", "language.fr"),
+            ("de", "language.de"),
+            ("ru", "language.ru"),
+            ("pt", "language.pt"),
+        ],
+    }
+}
+
+fn general_setting_value(state: ShellState, kind: GeneralSettingKind) -> String {
+    match kind {
+        GeneralSettingKind::TranscriptView => state.transcript_mode.get().as_str().to_owned(),
+        GeneralSettingKind::CollapseTiming => state
+            .chat_settings
+            .get()
+            .collapse_timing
+            .unwrap_or_default()
+            .as_str()
+            .to_owned(),
+        GeneralSettingKind::FoldedReplies => state
+            .chat_settings
+            .get()
+            .folded_replies
+            .unwrap_or_default()
+            .as_str()
+            .to_owned(),
+        GeneralSettingKind::PerformanceUsage => state.performance_usage.get(),
+        GeneralSettingKind::EnterBehavior => submit_mode_as_str(state.busy_enter.get()).to_owned(),
+        GeneralSettingKind::Language => state.locale.get(),
+    }
+}
+
+fn general_option_label(kind: GeneralSettingKind, option: &str, locale: &str) -> String {
+    if kind == GeneralSettingKind::Language {
+        return Locale::from_tag(option)
+            .map(|locale| locale.endonym().to_owned())
+            .unwrap_or_else(|| option.to_owned());
+    }
+    let (_, _, namespace, _, _) = general_setting_spec(kind);
+    let key = general_setting_options(kind)
+        .into_iter()
+        .find(|(id, _)| *id == option)
+        .map(|(_, key)| key)
+        .unwrap_or(option);
+    settings_copy(locale, namespace, key)
+}
+
+fn general_setting_menu_id(kind: GeneralSettingKind) -> &'static str {
+    match kind {
+        GeneralSettingKind::TranscriptView => "settings-transcript-view",
+        GeneralSettingKind::CollapseTiming => "settings-collapse-timing",
+        GeneralSettingKind::FoldedReplies => "settings-folded-replies",
+        GeneralSettingKind::PerformanceUsage => "settings-performance-usage",
+        GeneralSettingKind::EnterBehavior => "settings-enter-behavior",
+        GeneralSettingKind::Language => "settings-language",
+    }
+}
+
+async fn mutate_general_setting(
+    state: ShellState,
+    kind: GeneralSettingKind,
+    value: Value,
+) -> Result<(), String> {
+    let (ns, field, _, _, _) = general_setting_spec(kind);
+    let controller = state.settings_controller.get_value();
+    let key = format!("{ns}.{field}");
+    mark_settings_write_pending(state, &key);
+    let result = controller
+        .mutate_settings_path(key, ns, vec![field.to_owned()], value)
+        .await;
+    publish_settings_snapshot(state);
+    // A conflict/refusal performs recovery describe inside the controller; adopt
+    // that authoritative document too, not only successful write readbacks.
+    apply_host_settings_snapshot(state);
+    result.map(|_| ()).map_err(|error| error.message)
+}
+
+fn spawn_general_setting(state: ShellState, kind: GeneralSettingKind, value: Value) {
+    wasm_bindgen_futures::spawn_local(async move {
+        if let Err(error) = mutate_general_setting(state, kind, value).await {
+            state
+                .notice
+                .set(Some(format!("Settings write failed: {error}")));
+        }
+    });
+}
+
+#[component]
+fn GeneralSelectSettingRow(state: ShellState, kind: GeneralSettingKind) -> impl IntoView {
+    let (ns, field, namespace, title_key, description_key) = general_setting_spec(kind);
+    let pending_key = format!("{ns}.{field}");
+    let menu = general_setting_menu_id(kind);
+    view! {
+        <div class="st-prefRow" data-settings-field=format!("{ns}.{field}")>
+            <div class="st-prefText">
+                <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), namespace, title_key)}</div>
+                {if description_key != title_key {
+                    Some(view! { <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), namespace, description_key)}</div> })
+                } else { None }}
+            </div>
+            <span class="st-menuAnchor" data-menu-root data-menu-anchor-for=menu>
+                <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), namespace, title_key) aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some(menu)).to_string() disabled=move || {
+                    settings_field_disabled(state, &pending_key)
+                } on:click=move |_| open_menu(state, menu)>
+                    <span class="st-selectorLabel">{move || {
+                        let value = general_setting_value(state, kind);
+                        general_option_label(kind, &value, &state.locale.get())
+                    }}</span>
+                    <span class="st-selectorChevron">{chevron_icon(14)}</span>
+                </button>
+                <Show when=move || state.active_menu.get() == Some(menu)>
+                    <Portal>
+                    <div class="st-menu" data-menu=menu role="menu" on:keydown=menu_keydown>
+                        {move || general_setting_options(kind).into_iter().map(|(id, _key)| {
+                            let selected = move || general_setting_value(state, kind) == id;
+                            view! {
+                                <div class="st-menuItemWrap"><button type="button" role="menuitem" class=move || if selected() { "st-menuItem st-menuSelected" } else { "st-menuItem" } data-selected=move || selected().then_some("true") on:click=move |_| {
+                                    state.active_menu.set(None);
+                                    spawn_general_setting(state, kind, json!(id));
+                                }>
+                                    <span class="st-menuItemLabel">{move || general_option_label(kind, id, &state.locale.get())}</span>
+                                    {move || selected().then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}
+                                </button></div>
+                            }
+                        }).collect_view()}
+                    </div>
+                    </Portal>
+                </Show>
+            </span>
+        </div>
+    }
+}
+
+#[component]
+fn AppearanceCubesRow(state: ShellState) -> impl IntoView {
+    view! {
+        <div class="st-appearanceGroup" data-settings-field="ui-theme.preference">
+            <div class="st-appearanceTitle">{move || settings_copy(&state.locale.get(), "settings.theme", "appearance.title")}</div>
+            <div class="st-appearanceCubeRow">
+                {["light", "dark", "system"].into_iter().map(|preference| {
+                    let select = move |_| {
+                        let controller = state.settings_controller.get_value();
+                        mark_settings_write_pending(state, "ui-theme.preference");
+                        wasm_bindgen_futures::spawn_local(async move {
+                            let result = controller
+                                .mutate_settings_path(
+                                    "ui-theme.preference",
+                                    "ui-theme",
+                                    vec!["preference".to_owned()],
+                                    json!(preference),
+                                )
+                                .await;
+                            publish_settings_snapshot(state);
+                            apply_host_settings_snapshot(state);
+                            if let Err(error) = result {
+                                state.notice.set(Some(error.message));
+                            }
+                        });
+                    };
+                    view! {
+                        <button type="button" class=move || if state.theme_settings.get().preference.as_str() == preference { "st-themeCube st-selected" } else { "st-themeCube" } aria-pressed=move || (state.theme_settings.get().preference.as_str() == preference).to_string() disabled=move || settings_field_disabled(state, "ui-theme.preference") on:click=select>
+                            <span class="st-themeCubeIcon" aria-hidden="true">{match preference { "light" => light_theme_icon(16).into_any(), "dark" => dark_theme_icon(16).into_any(), _ => system_theme_icon(16).into_any() }}</span>
+                            <span>{move || settings_copy(&state.locale.get(), "settings.theme", match preference { "light" => "appearance.light", "dark" => "appearance.dark", _ => "appearance.system" })}</span>
+                        </button>
+                    }
+                }).collect_view()}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn FontSizeSettingRow(
+    state: ShellState,
+    role: FontRole,
+    expanded: Option<(RwSignal<bool>, &'static str)>,
+) -> impl IntoView {
+    let spec = role.spec();
+    let field = spec.field;
+    let title_key = format!("fontSize.{}.title", role.as_str());
+    let description_key = format!("fontSize.{}.description", role.as_str());
+    let increase_key = format!("fontSize.{}.increase", role.as_str());
+    let decrease_key = format!("fontSize.{}.decrease", role.as_str());
+    let pending_key = format!("ui-theme.{field}");
+    let current = move || state.theme_settings.get().font_sizes().get(role);
+    let step = move |delta: i64| {
+        let next = (current() as i64 + delta).clamp(spec.min as i64, spec.max as i64) as u32;
+        if next == current() {
+            return;
+        }
+        let controller = state.settings_controller.get_value();
+        mark_settings_write_pending(state, &format!("ui-theme.{field}"));
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = controller
+                .mutate_settings_path(
+                    format!("ui-theme.{field}"),
+                    "ui-theme",
+                    vec![field.to_owned()],
+                    json!(next),
+                )
+                .await;
+            publish_settings_snapshot(state);
+            apply_host_settings_snapshot(state);
+            if let Err(error) = result {
+                state.notice.set(Some(error.message));
+            }
+        });
+    };
+    view! {
+        <div class="st-prefRow st-fontSizeRow" data-settings-field=format!("ui-theme.{field}")>
+            <div class="st-prefText">
+                <div class="st-prefTitle">{{
+                let title_key = title_key.clone();
+                move || settings_copy(&state.locale.get(), "settings.theme", &title_key)
+            }}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), "settings.theme", &description_key)}</div>
+            </div>
+            <div class="st-fontControl">
+                <div class="st-stepper"><span class="st-stepperValue">{current}</span><span class="st-stepperArrows">
+                    <button type="button" class="st-stepperArrow" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &increase_key) disabled=move || current() >= spec.max || settings_field_disabled(state, &pending_key) on:click=move |_| step(1)>{chevron_icon(9)}</button>
+                    <button type="button" class="st-stepperArrow st-stepperDown" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", &decrease_key) disabled=move || current() <= spec.min || settings_field_disabled(state, &pending_key) on:click=move |_| step(-1)>{chevron_icon(9)}</button>
+                </span></div>
+                <span class="st-fontUnit">{move || settings_copy(&state.locale.get(), "settings.theme", "fontSize.unit")}</span>
+                {expanded.map(|(open, controls)| view! {
+                    <button type="button" class="st-fontExpander" aria-label=move || settings_copy(&state.locale.get(), "settings.theme", "fontSize.more") aria-expanded=move || open.get().to_string() aria-controls=controls on:click=move |_| open.update(|open| *open = !*open)>{chevron_icon(12)}</button>
+                })}
+            </div>
+        </div>
+    }
+}
+
+#[component]
+fn FontFamilySettingRow(state: ShellState, role: FontRole) -> impl IntoView {
+    let field = role.family_field();
+    let title_key = format!("fontFamily.{}.title", role.as_str());
+    let description_key = format!("fontFamily.{}.description", role.as_str());
+    let commit = move |event: web_sys::Event| {
+        let Some(target) = event.target() else {
+            return;
+        };
+        let input: web_sys::HtmlInputElement = target.unchecked_into();
+        let normalized = normalize_font_family(&input.value());
+        input.set_value(&normalized);
+        let controller = state.settings_controller.get_value();
+        mark_settings_write_pending(state, &format!("ui-theme.{field}"));
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = controller
+                .mutate_settings_path(
+                    format!("ui-theme.{field}"),
+                    "ui-theme",
+                    vec![field.to_owned()],
+                    json!(normalized),
+                )
+                .await;
+            publish_settings_snapshot(state);
+            apply_host_settings_snapshot(state);
+            if let Err(error) = result {
+                state.notice.set(Some(error.message));
+            }
+        });
+    };
+    view! {
+        <div class="st-prefRow st-fontFamilyRow" data-settings-field=format!("ui-theme.{field}")>
+            <div class="st-prefText">
+                <div class="st-prefTitle">{{
+                let title_key = title_key.clone();
+                move || settings_copy(&state.locale.get(), "settings.theme", &title_key)
+            }}</div>
+                <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), "settings.theme", &description_key)}</div>
+            </div>
+            <input class="st-fontFamilyInput" prop:value=move || state.theme_settings.get().font_families().get(role).to_owned() placeholder=move || settings_copy(&state.locale.get(), "settings.theme", "fontFamily.placeholder") aria-label={{
+                let title_key = title_key.clone();
+                move || settings_copy(&state.locale.get(), "settings.theme", &title_key)
+            }} spellcheck="false" autocomplete="off" maxlength=200 disabled=move || settings_field_disabled(state, &format!("ui-theme.{field}")) on:change=commit/>
+        </div>
+    }
+}
+
+#[component]
+fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
+    let fonts_open = RwSignal::new(false);
+    view! {
+        <div class="st-section" data-settings-section-view="general">
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
+            <AppearanceCubesRow state=state/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+            </Show>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+            <div class="st-fontGroup">
+                <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
+                <div id="st-font-details" hidden=move || !fonts_open.get()>
+                    <FontFamilySettingRow state=state role=FontRole::Text/>
+                    <FontFamilySettingRow state=state role=FontRole::Code/>
+                    <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
+                    <FontFamilySettingRow state=state role=FontRole::Terminal/>
+                    <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+fn focus_settings_dialog() {
+    wasm_bindgen_futures::spawn_local(async {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document
+                    .query_selector("[data-shortcut-modal='settings'] .st-navCell.st-active")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+#[component]
+fn SettingsConnectionIndicator(state: ShellState) -> impl IntoView {
+    let reconnect = move |_| {
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = load_host_settings(state).await;
+        });
+    };
+    view! {
+        {move || match state.settings_connection.get() {
+            BrowserSettingsConnection::Connected => None::<AnyView>,
+            BrowserSettingsConnection::Recovered => Some(view! {
+                <div class="st-connectionIndicator st-connectionSuccess" role="status" aria-label=move || settings_copy(&state.locale.get(), "settings", "connection.connected")>
+                    <span class="st-connectionIcon" aria-hidden="true">{check_icon(14)}</span>
+                    <span class="st-connectionLabel">{move || settings_copy(&state.locale.get(), "settings", "connection.connected")}</span>
+                </div>
+            }.into_any()),
+            BrowserSettingsConnection::Connecting => Some(view! {
+                <button type="button" class="st-connectionIndicator st-connectionWarning" data-phase="connecting" aria-label=move || settings_copy(&state.locale.get(), "settings", "connection.restart") on:click=reconnect>
+                    <span class="st-connectionIcon" aria-hidden="true">{state_dot("ongoing")}</span>
+                    <span class="st-connectionLabel">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}<span class="st-connectionDots" aria-hidden="true"><span>.</span><span class="st-connectionSecondDot">.</span><span class="st-connectionThirdDot">.</span></span></span>
+                </button>
+            }.into_any()),
+            BrowserSettingsConnection::Disconnected => Some(view! {
+                <button type="button" class="st-connectionIndicator st-connectionWarning" data-phase="disconnected" aria-label=move || settings_copy(&state.locale.get(), "settings", "connection.reconnect") on:click=reconnect>
+                    <span class="st-connectionIcon" aria-hidden="true">{refresh_icon(14)}</span>
+                    <span class="st-connectionLabel">{move || settings_copy(&state.locale.get(), "settings", "connection.error")}</span>
+                </button>
+            }.into_any()),
+        }}
+    }
+}
+
+#[component]
+fn SettingsModal(state: ShellState) -> impl IntoView {
+    let close = move |_| state.settings_open.set(false);
+    view! {
+        <Show when=move || state.settings_open.get()>
+            <Portal>
+            <div class="st-overlay" role="presentation">
+                <div class="st-mask" aria-hidden="true" on:click=close></div>
+                <div class="st-panel" data-modal-root role="dialog" aria-modal="true" aria-labelledby="st-title" data-shortcut-modal="settings" tabindex="-1">
+                    <div class="st-navTitle" id="st-title" tabindex="-1">{move || settings_copy(&state.locale.get(), "settings", "title")}</div>
+                    <nav class="st-nav"><div class="st-navList">
+                        <button type="button" class="st-navCell st-active" aria-current="true"><span class="st-navIcon" aria-hidden="true">{settings_icon(16)}</span><span class="st-navLabel">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</span></button>
+                    </div></nav>
+                    <div class="st-header"><div class="st-actions"></div><button type="button" class="st-close" aria-label=move || settings_copy(&state.locale.get(), "settings", "close") on:click=close>{close_icon(14)}<span class="st-hiddenLabel">{move || settings_copy(&state.locale.get(), "settings", "close")}</span></button></div>
+                    <div class="st-options">
+                        <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.is_some())>
+                            <p class="st-error" role="alert">{move || state.settings_snapshot.with(|snapshot| snapshot.settings_error.clone().unwrap_or_default())}</p>
+                        </Show>
+                        <Show when=move || state.settings_snapshot.with(|snapshot| snapshot.settings.is_some()) fallback=move || view! { <p role="status">{move || settings_copy(&state.locale.get(), "settings", "connection.connecting")}</p> }>
+                            <GeneralSettingsSection state=state/>
+                        </Show>
+                    </div>
+                </div>
+            </div>
+            </Portal>
+        </Show>
+    }
+}
+
 #[component]
 fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
@@ -2999,7 +3754,14 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
             } on:keydown=move |event| {
               if event.key() == "Enter" && !event.shift_key() {
                 event.prevent_default();
-                wasm_bindgen_futures::spawn_local(send_prompt(state));
+                wasm_bindgen_futures::spawn_local(send_prompt(
+                    state,
+                    if event.ctrl_key() || event.meta_key() {
+                        ComposerSubmitGesture::Accelerated
+                    } else {
+                        ComposerSubmitGesture::Enter
+                    },
+                ));
               }
             }></div>
             <Show when=empty><div class="ib-placeholder">{move || copy_value(&locale.get(), "conversation:placeholder.hero")}</div></Show>
@@ -3060,7 +3822,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 if current_session_running(state) && empty() && !state.sending.get() {
                   wasm_bindgen_futures::spawn_local(cancel_turn(state));
                 } else {
-                  wasm_bindgen_futures::spawn_local(send_prompt(state));
+                  wasm_bindgen_futures::spawn_local(send_prompt(state, ComposerSubmitGesture::Enter));
                 }
               }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
@@ -4854,6 +5616,17 @@ fn BrowserApp() -> impl IntoView {
         sending: RwSignal::new(false),
         clock_ms: RwSignal::new(js_sys::Date::now() as i64),
         performance_usage: RwSignal::new("detailed".to_owned()),
+        transcript_mode: RwSignal::new(TranscriptViewMode::Detailed),
+        chat_settings: RwSignal::new(ChatSettings::default()),
+        busy_enter: RwSignal::new(InputSubmitMode::Queue),
+        theme_settings: RwSignal::new(ThemeSettings::default()),
+        settings_open: RwSignal::new(false),
+        settings_snapshot: RwSignal::new(BrowserSettingsSnapshot::default()),
+        settings_connection: RwSignal::new(BrowserSettingsConnection::Connecting),
+        settings_connection_generation: RwSignal::new(0),
+        settings_controller: StoredValue::new_local(BrowserWebSettingsController::new(
+            crate::webclient::settings::FetchSettingsTransport::new(),
+        )),
         follow_generation: RwSignal::new(0),
         locale,
         welcome_acknowledged: RwSignal::new(None),
@@ -4919,42 +5692,17 @@ fn BrowserApp() -> impl IntoView {
             Err(error) => state.connection_error.set(Some(error)),
         }
         refresh_workspace_state(state).await;
-        if let Ok(value) = unary_call("settings/describe", json!({})).await {
-            if let Some(theme) = settings_namespace(&value, "ui-theme") {
-                apply_browser_theme_settings(theme);
-            }
-            if let Some(mode) = settings_namespace(&value, "ui-chat")
-                .and_then(|chat| chat.get("performanceUsage"))
-                .and_then(Value::as_str)
+        if load_host_settings(state).await.is_ok() {
+            if let Some(describe) = state
+                .settings_snapshot
+                .get_untracked()
+                .settings
+                .and_then(|describe| serde_json::to_value(describe).ok())
             {
-                if mode == "compact" || mode == "detailed" {
-                    state.performance_usage.set(mode.to_owned());
-                }
-            }
-            let (available, acknowledged, revision) = welcome_projection(&value);
-            state.welcome_available.set(available);
-            state.welcome_acknowledged.set(Some(acknowledged));
-            state.welcome_revision.set(revision);
-            if let Some(preference) = value
-                .get("namespaces")
-                .and_then(Value::as_array)
-                .and_then(|namespaces| {
-                    namespaces.iter().find(|namespace| {
-                        namespace.get("ns").and_then(Value::as_str) == Some("locale")
-                    })
-                })
-                .and_then(|namespace| namespace.get("value"))
-                .and_then(|value| value.get("preference"))
-                .and_then(Value::as_str)
-                .and_then(supported_locale)
-            {
-                state.locale.set(preference.clone());
-                if let Some(element) = web_sys::window()
-                    .and_then(|window| window.document())
-                    .and_then(|document| document.document_element())
-                {
-                    let _ = element.set_attribute("lang", &preference);
-                }
+                let (available, acknowledged, revision) = welcome_projection(&describe);
+                state.welcome_available.set(available);
+                state.welcome_acknowledged.set(Some(acknowledged));
+                state.welcome_revision.set(revision);
             }
         }
         if let Ok(value) = unary_call("session/modelCatalog", json!({})).await {
@@ -5143,7 +5891,26 @@ fn BrowserApp() -> impl IntoView {
                           view! { <div class="cr-chatEmpty" data-conversation-empty></div> }.into_any()
                         } else {
                           view! {
-                            <div class="tm-column" role="log" aria-live="polite">
+                            <div class="tm-column" role="log" aria-live="polite" data-transcript-view=move || state.transcript_mode.get().as_str() data-step-grouping=move || {
+                                  let chat = state.chat_settings.get();
+                                  let policy = presentation_policy_for(
+                                    chat.transcript_mode(TranscriptViewMode::Detailed),
+                                    chat.collapse_timing.unwrap_or_default(),
+                                    chat.folded_replies.unwrap_or_default(),
+                                  );
+                                  match policy.step_grouping {
+                                    StepGrouping::Collapsed => "collapsed",
+                                    StepGrouping::History => "history",
+                                    StepGrouping::None => "none",
+                                  }
+                                } data-live-process-detail=move || {
+                                  let chat = state.chat_settings.get();
+                                  presentation_policy_for(
+                                    chat.transcript_mode(TranscriptViewMode::Detailed),
+                                    chat.collapse_timing.unwrap_or_default(),
+                                    chat.folded_replies.unwrap_or_default(),
+                                  ).live_process_detail.to_string()
+                                }>
                               {move || {
                                 let locale = locale_value(&state.locale.get());
                                 let durable_rows = state.browser_transcript.get().rows;
@@ -5180,7 +5947,7 @@ fn BrowserApp() -> impl IntoView {
             </div>
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
-          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><SessionRenameDialog state=state/> }.into_any())
+          overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><SessionRenameDialog state=state/><SettingsModal state=state/> }.into_any())
           leading=std::sync::Arc::new(move || view! {
             <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
           }.into_any())
