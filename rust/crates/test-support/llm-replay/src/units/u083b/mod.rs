@@ -21,9 +21,8 @@ pub use script::{
     derive_replay_script, load_replay_script, load_session_scripts, resolve_scripted_entry,
 };
 
-use dsh_llm_llm::units::u085a::{
-    LlmModelBadge, ModelModality, RetryPolicyOptions, StreamChunk, ToolUpdate,
-};
+use dsh_llm_llm::units::u085a::{LlmModelBadge, ModelModality, StreamChunk, ToolUpdate};
+use dsh_llm_llm::units::u085b::retry_policy::RetryPolicyConfig;
 use dsh_prelude::serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
@@ -144,7 +143,7 @@ pub struct ReplayProviderConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub models: Option<Vec<ReplayModelConfig>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub retry_policy: Option<RetryPolicyOptions>,
+    pub retry_policy: Option<RetryPolicyConfig>,
 }
 
 /// Resolved replay installation configuration.

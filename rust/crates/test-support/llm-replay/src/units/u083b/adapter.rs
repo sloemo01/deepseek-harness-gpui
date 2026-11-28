@@ -335,7 +335,7 @@ impl ReplayAdapter {
             .retry_policy
             .as_ref()
             .map(|policy| {
-                resolve_retry_policy(Some(policy)).map_err(|error| {
+                resolve_retry_policy(Some(policy), "retryPolicy").map_err(|error| {
                     ReplayError::new(format!(
                         "llm-replay: provider \"{provider}\" retryPolicy: {error}"
                     ))
