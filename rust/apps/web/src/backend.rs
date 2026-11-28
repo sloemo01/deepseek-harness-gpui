@@ -2391,7 +2391,6 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
         { Arc::new(move |_args, _invocation| Box::pin(async move { Ok(json!([])) })) },
     );
 
-
     register_unary(&mut dispatcher, "account", "getState", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
