@@ -212,6 +212,159 @@ fn clickable(
         .when(!enabled, |el| el.opacity(0.45).cursor_default())
 }
 
+/// Primitive `Button` sizes used by this page. `Add` is the toolbar's local
+/// 32px variant (`.addButton`); `Small` is the primitive's 28px `sm` size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ButtonSize {
+    Small,
+    Medium,
+    Add,
+}
+
+/// Destructive buttons keep the primitive shape but rebind ink/outline/fill
+/// exactly as `.danger` and `.dangerButton` do in the oracle sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ButtonTone {
+    Normal,
+    Danger,
+}
+
+fn button_element(
+    id: impl Into<ElementId>,
+    content: impl IntoElement,
+    primary: bool,
+    size: ButtonSize,
+    tone: ButtonTone,
+    enabled: bool,
+    gesture: PageGesture,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let (height, pad_x, font, line, corner) = match size {
+        ButtonSize::Small => (28.0, 10.0, 12.0, 18.0, radius::SM),
+        ButtonSize::Medium => (36.0, 14.0, 14.0, 22.0, radius::MD),
+        ButtonSize::Add => (
+            style::add_menu::BUTTON_HEIGHT,
+            style::add_menu::BUTTON_PAD_X,
+            style::add_menu::BUTTON_FONT,
+            style::add_menu::BUTTON_LINE,
+            radius::MD,
+        ),
+    };
+    let error: Hsla = p.alias_state_error_primary.into();
+    let (fill, foreground, outline, hover): (Option<Hsla>, Hsla, Option<Hsla>, Hsla) =
+        match (primary, tone) {
+            (true, ButtonTone::Normal) => (
+                Some(p.alias_button_primary_fill.into()),
+                p.alias_label_primary_foreground.into(),
+                None,
+                p.alias_button_primary_hover.into(),
+            ),
+            (true, ButtonTone::Danger) => (
+                Some(error),
+                p.alias_label_primary_foreground.into(),
+                None,
+                error,
+            ),
+            (false, ButtonTone::Normal) => (
+                None,
+                p.alias_label_primary.into(),
+                Some(p.alias_border_l3.into()),
+                p.alias_interactive_bg_hover.into(),
+            ),
+            (false, ButtonTone::Danger) => {
+                (None, error, Some(error.opacity(0.3)), error.opacity(0.08))
+            }
+        };
+    let mut base = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(4.0))
+        .h(px(height))
+        .px(px(pad_x))
+        .rounded(px(corner))
+        .text_size(px(font))
+        .line_height(px(line))
+        .text_color(foreground)
+        .whitespace_nowrap()
+        .child(content);
+    if let Some(fill) = fill {
+        base = base.bg(fill);
+    }
+    if let Some(outline) = outline {
+        base = base.border(px(0.5)).border_color(outline);
+    }
+    if enabled {
+        base = base.hover(move |style| style.bg(hover));
+    }
+    let control = clickable(base, id.into(), enabled, gesture, dispatch, cx);
+    if enabled {
+        control.into_any_element()
+    } else {
+        control.opacity(0.4).into_any_element()
+    }
+}
+
+fn button_sized(
+    id: impl Into<ElementId>,
+    label: String,
+    primary: bool,
+    size: ButtonSize,
+    tone: ButtonTone,
+    enabled: bool,
+    gesture: PageGesture,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    button_element(
+        id, label, primary, size, tone, enabled, gesture, dispatch, cx,
+    )
+}
+
+fn icon_button_content(glyph: &'static str, label: String, foreground: impl Into<Hsla>) -> Div {
+    let foreground = foreground.into();
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .child(icon(glyph).size(13.0).color(foreground))
+        .child(label)
+}
+
+fn icon_text_button(
+    id: impl Into<ElementId>,
+    glyph: &'static str,
+    label: String,
+    primary: bool,
+    size: ButtonSize,
+    tone: ButtonTone,
+    enabled: bool,
+    gesture: PageGesture,
+    dispatch: Dispatch,
+    cx: &App,
+) -> AnyElement {
+    let p = cx.theme().palette;
+    let foreground = match (primary, tone) {
+        (true, _) => p.alias_label_primary_foreground,
+        (false, ButtonTone::Normal) => p.alias_label_primary,
+        (false, ButtonTone::Danger) => p.alias_state_error_primary,
+    };
+    button_element(
+        id,
+        icon_button_content(glyph, label, foreground),
+        primary,
+        size,
+        tone,
+        enabled,
+        gesture,
+        dispatch,
+        cx,
+    )
+}
+
 pub(crate) fn button(
     id: impl Into<ElementId>,
     label: String,
@@ -221,40 +374,17 @@ pub(crate) fn button(
     dispatch: Dispatch,
     cx: &App,
 ) -> AnyElement {
-    let p = cx.theme().palette;
-    let (bg, fg, border) = if primary {
-        (
-            p.alias_button_primary_fill,
-            p.alias_label_primary_foreground,
-            p.alias_button_primary_fill,
-        )
-    } else {
-        (p.alias_bg_layer_2, p.alias_label_primary, p.alias_border_l3)
-    };
-    clickable(
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .h(px(style::add_menu::BUTTON_HEIGHT))
-            .px(px(style::add_menu::BUTTON_PAD_X))
-            .rounded(px(radius::MD))
-            .bg(bg)
-            .border(px(0.5))
-            .border_color(border)
-            .text_size(px(style::add_menu::BUTTON_FONT))
-            .line_height(px(style::add_menu::BUTTON_LINE))
-            .text_color(fg)
-            .whitespace_nowrap()
-            .child(label),
-        id.into(),
+    button_sized(
+        id,
+        label,
+        primary,
+        ButtonSize::Add,
+        ButtonTone::Normal,
         enabled,
         gesture,
         dispatch,
         cx,
     )
-    .into_any_element()
 }
 
 fn icon_button(
@@ -1033,25 +1163,32 @@ fn detail_top(
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
+    let crumb_icon = dsh_ui_prelude::gpui::svg()
+        .path(dsh_ui_prelude::icons::icon_asset_path(
+            "chevron-down-outline",
+            dsh_ui_prelude::icons::IconWeight::Regular,
+        ))
+        .size(px(16.0))
+        .text_color(p.alias_label_tertiary)
+        .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+            dsh_ui_prelude::gpui::radians(std::f32::consts::FRAC_PI_2),
+        ));
+    let crumb_body = div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .text_size(px(12.5))
+        .line_height(px(15.0))
+        .text_color(p.alias_label_tertiary)
+        .hover(move |style| style.text_color(p.alias_label_primary))
+        .child(crumb_icon)
+        .child(crumb);
     div()
         .flex()
         .flex_col()
-        .gap(px(16.0))
         .pt(px(style::detail::TOP_INSET))
         .child(clickable(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(4.0))
-                .text_size(px(13.0))
-                .line_height(px(20.0))
-                .text_color(p.alias_label_secondary)
-                .child(
-                    icon("chevron-left-outline")
-                        .size(18.0)
-                        .color(p.alias_label_secondary),
-                )
-                .child(crumb),
+            crumb_body,
             ElementId::Name("plugin-detail-back".into()),
             true,
             back,
@@ -1063,7 +1200,8 @@ fn detail_top(
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(16.0))
+                .gap(px(style::detail::HEAD_GAP))
+                .mt(px(style::detail::HEAD_TOP_MARGIN))
                 .child(icon_el)
                 .child(
                     div()
@@ -1098,10 +1236,13 @@ fn package_detail(
     let newer = version_update(snapshot.versions.get(&pkg.name));
     let mut actions = slots.detail_actions.remove(&pkg.name).unwrap_or_default();
     if update_available(pkg) {
-        actions.push(button(
+        actions.push(icon_text_button(
             ElementId::Name(SharedString::from(format!("update-{}", pkg.name))),
+            "refresh-outline",
             tr0(locale, "update"),
             false,
+            ButtonSize::Small,
+            ButtonTone::Normal,
             !busy,
             PageGesture::Manager(ManagerAction::UpdateCatalog(pkg.name.clone())),
             dispatch.clone(),
@@ -1109,10 +1250,13 @@ fn package_detail(
         ));
     }
     if let Some(version) = newer {
-        actions.push(button(
+        actions.push(icon_text_button(
             ElementId::Name(SharedString::from(format!("update-version-{}", pkg.name))),
+            "refresh-outline",
             tr(locale, "versionsUpdateLabel", &[("version", version)]),
             true,
+            ButtonSize::Small,
+            ButtonTone::Normal,
             !busy,
             PageGesture::Manager(ManagerAction::OpenUpdate {
                 package: pkg.name.clone(),
@@ -1123,10 +1267,13 @@ fn package_detail(
         ));
     }
     if pkg.installed || pkg.removable {
-        actions.push(button(
+        actions.push(icon_text_button(
             ElementId::Name(SharedString::from(format!("uninstall-{}", pkg.name))),
+            "trash-outline",
             tr0(locale, "uninstall"),
             false,
+            ButtonSize::Small,
+            ButtonTone::Danger,
             !busy && pkg.removable && pkg.read_only_reason.is_none(),
             PageGesture::Manager(ManagerAction::Uninstall(pkg.name.clone())),
             dispatch.clone(),
@@ -1270,7 +1417,6 @@ fn package_detail(
     div()
         .flex()
         .flex_col()
-        .gap(px(style::detail::SECTIONS_GAP))
         .child(detail_top(
             crumb_root,
             artwork(
@@ -1290,6 +1436,7 @@ fn package_detail(
                 .flex()
                 .flex_col()
                 .gap(px(style::detail::MAIN_GAP))
+                .mt(px(style::detail::MAIN_TOP_MARGIN))
                 .child(
                     div()
                         .flex()
@@ -1323,6 +1470,12 @@ fn package_detail(
                     .into_any_element()
                 })),
         )
+        .children(
+            pkg.meta
+                .as_ref()
+                .and_then(|meta| meta.error.as_ref())
+                .map(|error| reason_line(tr(locale, "metadataError", &[("error", error)]), cx)),
+        )
         .children(pkg.error.as_ref().map(|error| {
             reason_line(
                 format!(
@@ -1339,11 +1492,28 @@ fn package_detail(
                 cx,
             )
         }))
+        .children(pkg.read_only_reason.map(|reason| {
+            let code = match reason {
+                crate::units::u153b::protocol::ReadOnlyReason::ManagementRequired => {
+                    crate::units::u153b::protocol::ErrorCode::ManagementRequired
+                }
+                crate::units::u153b::protocol::ReadOnlyReason::Unaddressable => {
+                    crate::units::u153b::protocol::ErrorCode::Unaddressable
+                }
+            };
+            reason_line(
+                management_text(code, None, &[], false, &|key, params| {
+                    tr(locale, key, params)
+                }),
+                cx,
+            )
+        }))
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(style::detail::SECTIONS_GAP))
+                .mt(px(style::detail::SECTIONS_TOP_MARGIN))
                 .children(sections),
         )
         .into_any_element()
@@ -1366,7 +1536,6 @@ fn item_detail(
     div()
         .flex()
         .flex_col()
-        .gap(px(style::detail::SECTIONS_GAP))
         .child(detail_top(
             tr0(locale, "crumbRoot"),
             artwork(None, item_glyph(&item.id), CARD_ARTWORK_SIZE, false, cx),
@@ -1380,6 +1549,7 @@ fn item_detail(
                 .flex()
                 .flex_col()
                 .gap(px(style::detail::MAIN_GAP))
+                .mt(px(style::detail::MAIN_TOP_MARGIN))
                 .child(
                     div()
                         .flex()
@@ -1397,13 +1567,22 @@ fn item_detail(
                         )
                         .children(badges),
                 )
-                .child(div().flex().flex_col().children(summary)),
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .text_size(px(style::detail::DESCRIPTION_FONT))
+                        .line_height(px(style::detail::DESCRIPTION_LINE))
+                        .text_color(p.alias_label_secondary)
+                        .children(summary),
+                ),
         )
         .child(
             div()
                 .flex()
                 .flex_col()
                 .gap(px(style::detail::SECTIONS_GAP))
+                .mt(px(style::detail::SECTIONS_TOP_MARGIN))
                 .children(page)
                 .children(sections),
         )
@@ -1495,19 +1674,25 @@ fn page_header(
             },
         ));
     }
-    toolbar = toolbar.child(button(
+    toolbar = toolbar.child(icon_text_button(
         ElementId::Name("plugin-refresh".into()),
+        "refresh-outline",
         tr0(locale, "refresh"),
         false,
+        ButtonSize::Add,
+        ButtonTone::Normal,
         loaded && !refreshing,
         PageGesture::Manager(ManagerAction::Refresh),
         dispatch.clone(),
         cx,
     ));
-    toolbar = toolbar.child(button(
+    toolbar = toolbar.child(icon_text_button(
         ElementId::Name("plugin-add".into()),
+        "plus-outline",
         add_label,
         true,
+        ButtonSize::Add,
+        ButtonTone::Normal,
         loaded,
         PageGesture::Manager(ManagerAction::OpenInstall),
         dispatch.clone(),
@@ -1853,10 +2038,12 @@ pub fn render_plugin_manager_page(
                             p.alias_state_error_primary,
                         )),
                 )
-                .child(button(
+                .child(button_sized(
                     ElementId::Name("plugin-retry".into()),
                     tr0(input.locale, "retry"),
                     false,
+                    ButtonSize::Small,
+                    ButtonTone::Normal,
                     true,
                     PageGesture::Manager(ManagerAction::Refresh),
                     dispatch.clone(),
@@ -1893,7 +2080,6 @@ pub fn render_plugin_manager_page(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(style::detail::SECTIONS_GAP))
                     .child(detail_top(
                         pkg_title,
                         artwork(
@@ -1919,10 +2105,12 @@ pub fn render_plugin_manager_page(
                             .flex()
                             .flex_col()
                             .gap(px(style::detail::MAIN_GAP))
+                            .mt(px(style::detail::MAIN_TOP_MARGIN))
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
+                                    .flex_wrap()
                                     .gap(px(8.0))
                                     .child(
                                         text(
@@ -1950,14 +2138,36 @@ pub fn render_plugin_manager_page(
                                 p.alias_label_tertiary,
                             ))
                             .children(row_desc.map(|d| {
-                                text(d, 13.0, 20.0, p.alias_label_secondary).into_any_element()
+                                text(
+                                    d,
+                                    style::detail::DESCRIPTION_FONT,
+                                    style::detail::DESCRIPTION_LINE,
+                                    p.alias_label_secondary,
+                                )
+                                .into_any_element()
                             })),
                     )
+                    .children(
+                        row.declared
+                            .meta
+                            .as_ref()
+                            .and_then(|meta| meta.error.as_ref())
+                            .map(|error| {
+                                reason_line(
+                                    tr(input.locale, "metadataError", &[("error", error)]),
+                                    cx,
+                                )
+                            }),
+                    )
+                    .children(row.diagnostic.as_ref().map(|error| {
+                        reason_line(format!("{}: {error}", tr0(input.locale, "reasonLabel")), cx)
+                    }))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap(px(style::detail::SECTIONS_GAP))
+                            .mt(px(style::detail::SECTIONS_TOP_MARGIN))
                             .children(page)
                             .children(sections),
                     ),
@@ -2162,19 +2372,23 @@ pub fn render_plugin_manager_page(
             .items_center()
             .justify_end()
             .gap(px(8.0))
-            .child(button(
+            .child(button_sized(
                 "confirm-uninstall-cancel",
                 tr0(input.locale, "cancel"),
                 false,
+                ButtonSize::Medium,
+                ButtonTone::Normal,
                 true,
                 PageGesture::Manager(ManagerAction::CancelConfirm),
                 dispatch.clone(),
                 cx,
             ))
-            .child(button(
+            .child(button_sized(
                 "confirm-uninstall-confirm",
                 tr0(input.locale, "confirmUninstall"),
                 true,
+                ButtonSize::Medium,
+                ButtonTone::Danger,
                 true,
                 PageGesture::Manager(ManagerAction::Confirm),
                 dispatch.clone(),
