@@ -377,7 +377,14 @@ pub fn validate_config(config: &WebServerConfig) -> Result<(), WebServerError> {
 type AuthorizeHook =
     Arc<dyn Fn(&WebAuthRequest, WebAuthPolicy) -> Option<WebAdmission> + Send + Sync>;
 type IndexInjectionHook = Arc<dyn Fn(&mut Vec<IndexInjection>, &WebPeer) + Send + Sync>;
-type IndexTap = Arc<dyn Fn(&str) -> String + Send + Sync>;
+/// Synchronous native transform registered through the oracle-shaped `tapIndex` facade.
+type SyncIndexTap = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
+/// Asynchronous transform used when the owning JavaScript closure lives behind
+/// the compatibility bridge. The oracle contract itself remains synchronous
+/// html-in/html-out; only the cross-process invocation is asynchronous.
+pub type AsyncIndexTap =
+    Arc<dyn Fn(String) -> BoxedWebFuture<Result<String, anyhow::Error>> + Send + Sync>;
 
 #[derive(Default)]
 struct Tables {
@@ -393,7 +400,7 @@ struct Tables {
     handler_routes: HashSet<(WebRouteKind, String)>,
     authorize_hooks: Vec<AuthorizeHook>,
     injection_hooks: Vec<IndexInjectionHook>,
-    index_taps: Vec<IndexTap>,
+    index_taps: Vec<AsyncIndexTap>,
 }
 
 /// Registration disposer. Dropping it removes the contribution; `dispose` is
@@ -672,8 +679,22 @@ impl WebServer {
         })
     }
 
-    /// Register a raw-HTML index transform.
-    pub fn tap_index(&self, tap: IndexTap) -> RegistrationGuard {
+    /// Register a raw-HTML index transform. This is the oracle-shaped native
+    /// facade; the service stores the same transform behind the async tap
+    /// representation used by the cross-process JavaScript mirror.
+    pub fn tap_index(&self, tap: SyncIndexTap) -> RegistrationGuard {
+        let async_tap: AsyncIndexTap = Arc::new(move |html| {
+            let transformed = tap(&html);
+            Box::pin(async move { Ok(transformed) })
+        });
+        self.tap_index_async(async_tap)
+    }
+
+    /// Register a raw-HTML index transform whose implementation is
+    /// asynchronous only because it crosses the compatibility-bridge process
+    /// boundary. Taps still apply strictly in registration order, one complete
+    /// document at a time, exactly as the oracle's synchronous chain does.
+    pub fn tap_index_async(&self, tap: AsyncIndexTap) -> RegistrationGuard {
         let weak = Arc::downgrade(&self.tables);
         let mut tables = self.tables.lock().expect("webserver route mutex poisoned");
         tables.index_taps.push(tap.clone());
@@ -844,8 +865,9 @@ impl WebServer {
         table
     }
 
-    /// Apply raw index taps in registration order.
-    pub fn apply_index_taps(&self, html: &str) -> String {
+    /// Apply raw index taps in registration order. A tap failure rejects the
+    /// render exactly as the oracle's synchronous transform throw does.
+    pub async fn apply_index_taps(&self, html: &str) -> Result<String, anyhow::Error> {
         let taps = self
             .tables
             .lock()
@@ -854,17 +876,18 @@ impl WebServer {
             .clone();
         let mut out = html.to_owned();
         for tap in taps {
-            out = tap(&out);
+            out = tap(out).await?;
         }
-        out
+        Ok(out)
     }
 
     /// Render one index body for one Peer: structured rows first, raw taps last.
-    pub fn render_index(&self, html: &str, peer: &WebPeer) -> String {
+    pub async fn render_index(&self, html: &str, peer: &WebPeer) -> Result<String, anyhow::Error> {
         self.apply_index_taps(&render_index_injections(
             html,
             &self.collect_index_injections(peer),
         ))
+        .await
     }
 }
 

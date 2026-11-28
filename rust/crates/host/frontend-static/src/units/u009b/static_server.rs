@@ -239,6 +239,7 @@ impl FallbackResource {
         }
         let rendered = renderer
             .render_index(&html, peer)
+            .await
             .map_err(ServeError::Render)?;
         let body = insert_document_base(&rendered).into_bytes();
         let headers = vec![
