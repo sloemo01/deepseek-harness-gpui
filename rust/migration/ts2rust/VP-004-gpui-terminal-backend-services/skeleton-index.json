@@ -1,0 +1,39 @@
+{
+  "schema": "dsh-ts2rust-skeleton-index-v2",
+  "sources": [
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+      "lines": 274,
+      "bytes": 12032,
+      "parseDiagnostics": 0
+    },
+    {
+      "path": "packages/client/ui-sidebar-terminal/src/client/index.ts",
+      "lines": 173,
+      "bytes": 10400,
+      "parseDiagnostics": 0
+    }
+  ],
+  "interfaces": [
+    "Breadcrumb"
+  ],
+  "enums": [],
+  "typeAliases": [
+    "ConversationSessionProps",
+    "ConversationSessionHeaderProps",
+    "ViewsMoreMenuProps"
+  ],
+  "classes": [],
+  "functions": [
+    "ViewsMoreMenu",
+    "labelNeedsTooltip",
+    "ViewTabLabel",
+    "deriveAncestry",
+    "equalBreadcrumbs",
+    "ConversationSessionHeader",
+    "ConversationSession",
+    "apply"
+  ],
+  "jsxRoots": 4,
+  "typeConversionNotes": 5
+}
