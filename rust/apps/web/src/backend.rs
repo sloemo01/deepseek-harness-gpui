@@ -1951,6 +1951,20 @@ impl BrowserBackend {
                 ));
             }
         };
+        // Oracle opening order (`WebController.follow`): the committed-event
+        // subscription and the assistant-stream binding both exist before the
+        // opening read, so nothing committed or streamed in between is lost.
+        let mut receiver = self.session_events.subscribe();
+        let assistant_binding = if request.assistant_stream == Some(true) {
+            let signal = dsh_api_session_controller::units::u003::remote::CancelToken::new();
+            self.agent_host
+                .assistant_streams()
+                .bind(session_id.clone(), signal.clone())
+                .ok()
+                .map(|listener| (listener, signal))
+        } else {
+            None
+        };
         let (header, events) = self.read_session(session_id.as_str()).await?;
         let cursor = events
             .last()
@@ -1967,29 +1981,139 @@ impl BrowserBackend {
                 },
             )
             .collect::<Vec<_>>();
+        let mut assistant_stream = None;
+        if let Some((listener, _)) = &assistant_binding {
+            let (baseline, ordinal) = listener.snapshot();
+            assistant_stream = Some(baseline);
+            listener.set_ordinal_cut(ordinal);
+        }
         let snapshot = SessionFollowFrame::Snapshot {
             header: wire_header(&header),
             cursor,
             records,
             has_more: false,
             projections,
-            assistant_stream: None,
+            assistant_stream,
         };
         let session_key = session_id.as_str().to_owned();
-        let mut receiver = self.session_events.subscribe();
         Ok(stream! {
             yield Ok(Some(serde_json::to_value(snapshot).unwrap_or(Value::Null)));
+            // Dropping the stream cancels the binding signal, completing the
+            // hub's cancellation watcher instead of leaking it per connection.
+            let _assistant = assistant_binding.map(|(listener, signal)| {
+                struct CancelOnDrop(dsh_api_session_controller::units::u003::remote::CancelToken);
+                impl Drop for CancelOnDrop {
+                    fn drop(&mut self) {
+                        self.0.cancel();
+                    }
+                }
+                (listener, CancelOnDrop(signal))
+            });
+            let listener = _assistant.as_ref().map(|(listener, _)| listener);
+            let mut assistant_open = listener.is_some();
+            enum Follow {
+                Event(String, dsh_api_session_controller::units::u003::wire::SessionWireEvent),
+                Assistant(dsh_api_session_controller::units::u010b::assistant_streams::AssistantEntry),
+                Lagged,
+                AssistantClosed,
+                Closed,
+            }
+            // Events drained past a settlement point wait here; being older
+            // than anything that can still arrive, they always flush first.
+            let mut pending_events: std::collections::VecDeque<dsh_api_session_controller::units::u003::wire::SessionWireEvent> = std::collections::VecDeque::new();
             loop {
-                match receiver.recv().await {
-                    Ok((id, event)) if id == session_key => {
+                while let Some(pending) = pending_events.pop_front() {
+                    yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event: pending }).unwrap_or(Value::Null)));
+                }
+                let selected = tokio::select! {
+                    received = receiver.recv() => {
+                        match received {
+                            Ok((id, event)) => Follow::Event(id, event),
+                            Err(broadcast::error::RecvError::Lagged(_)) => Follow::Lagged,
+                            Err(broadcast::error::RecvError::Closed) => Follow::Closed,
+                        }
+                    }
+                    frame = async {
+                        match listener {
+                            Some(listener) if assistant_open => listener.next().await,
+                            _ => std::future::pending().await,
+                        }
+                    } => {
+                        match frame {
+                            Some(entry) => Follow::Assistant(entry),
+                            None => Follow::AssistantClosed,
+                        }
+                    }
+                };
+                match selected {
+                    Follow::Event(id, event) => {
+                        if id != session_key || event.seq <= cursor {
+                            continue;
+                        }
                         yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
                     }
-                    Ok(_) => {}
-                    Err(broadcast::error::RecvError::Lagged(_)) => {
+                    Follow::Assistant(entry) => {
+                        // A terminal frame is published only after its durable
+                        // settlement commit returns, and both sends are
+                        // synchronous in the one producer task, so the committed
+                        // event is already buffered in the broadcast channel
+                        // whenever the end frame exists. Draining up to that
+                        // settlement seq first preserves the oracle's
+                        // single-queue commit-before-end invariant across the
+                        // two transport channels; anything newer stays pending.
+                        let settlement_seq = match &entry.frame {
+                            dsh_api_session_controller::units::u003::wire::SessionAssistantStreamFrame::End {
+                                outcome: dsh_api_session_controller::units::u003::wire::AssistantStreamOutcome::Committed { seq, .. },
+                                ..
+                            } => Some(*seq),
+                            _ => None,
+                        };
+                        if let Some(settlement_seq) = settlement_seq {
+                            let mut lagged = false;
+                            let mut settled = false;
+                            while !settled {
+                                match receiver.try_recv() {
+                                    Ok((id, event)) => {
+                                        if id == session_key && event.seq <= cursor {
+                                            settled = event.seq == settlement_seq;
+                                            continue;
+                                        }
+                                        if id != session_key {
+                                            continue;
+                                        }
+                                        settled = event.seq == settlement_seq;
+                                        pending_events.push_back(event);
+                                    }
+                                    Err(broadcast::error::TryRecvError::Empty) => break,
+                                    Err(broadcast::error::TryRecvError::Lagged(_)) => {
+                                        lagged = true;
+                                        break;
+                                    }
+                                    Err(broadcast::error::TryRecvError::Closed) => break,
+                                }
+                            }
+                            if lagged {
+                                yield Err(failure("gateway/internal", "session follow stream lagged"));
+                                break;
+                            }
+                            while let Some(front) = pending_events.front() {
+                                if front.seq > settlement_seq {
+                                    break;
+                                }
+                                let event = pending_events.pop_front().expect("front exists");
+                                yield Ok(Some(serde_json::to_value(SessionFollowFrame::Event { event }).unwrap_or(Value::Null)));
+                            }
+                        }
+                        yield Ok(Some(serde_json::to_value(SessionFollowFrame::AssistantStream { frame: entry.frame }).unwrap_or(Value::Null)));
+                    }
+                    Follow::AssistantClosed => {
+                        assistant_open = false;
+                    }
+                    Follow::Lagged => {
                         yield Err(failure("gateway/internal", "session follow stream lagged"));
                         break;
                     }
-                    Err(broadcast::error::RecvError::Closed) => break,
+                    Follow::Closed => break,
                 }
             }
         }.boxed())
@@ -2683,6 +2807,36 @@ mod tests {
             assert!(values.contains_key(key), "missing baseline key {key}");
         }
         assert_eq!(projections["asOfSeq"], json!(-1));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn follow_snapshot_with_assistant_stream_opt_in_carries_baseline() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut stream = backend
+            .session_follow_stream(SessionFollowRequest {
+                address: SessionAddress::Session {
+                    session_id: session_id.as_str().into(),
+                },
+                max_messages: None,
+                turn_window: None,
+                activate: None,
+                assistant_stream: Some(true),
+            })
+            .await
+            .expect("follow stream");
+        let first = stream
+            .next()
+            .await
+            .expect("snapshot frame")
+            .expect("frame ok");
+        let frame = first.expect("frame value");
+        assert_eq!(frame["type"], json!("snapshot"));
+        assert_eq!(
+            frame["assistantStream"],
+            json!({ "revision": 0 }),
+            "opted-in openings carry the oracle assistant stream baseline"
+        );
         let _ = std::fs::remove_dir_all(root);
     }
 

@@ -49,6 +49,8 @@ use crate::units::u002::wire::{
     JsonMap, ModelSelection, SessionOrigin, SessionProjectionBaseline, SessionWireEvent,
     SessionWireHeader,
 };
+use crate::units::u003::wire::SessionId as WireSessionId;
+use crate::units::u010b::assistant_streams::SessionAssistantStreamsListener;
 
 /// Convert a core Session header into the exact browser wire shape.
 pub fn core_header_to_wire(header: &CoreSessionHeader) -> SessionWireHeader {
@@ -633,6 +635,7 @@ pub struct LiveAgentHost {
     projection_observers: Arc<Mutex<HashMap<String, u64>>>,
     persistence: Option<SessionPersistenceRuntime>,
     composers: Arc<Mutex<HashMap<CoreSessionId, Arc<AgentTurnComposer>>>>,
+    assistant_streams: Arc<SessionAssistantStreamsListener>,
 }
 
 impl LiveAgentHost {
@@ -683,6 +686,8 @@ impl LiveAgentHost {
         let disposal_projection_observers = projection_observers.clone();
         let composers = Arc::new(Mutex::new(HashMap::new()));
         let disposal_composers = composers.clone();
+        let assistant_streams = Arc::new(SessionAssistantStreamsListener::new());
+        let disposal_assistant_streams = assistant_streams.clone();
         registry.observe_lifecycle(move |agent, edge| {
             if edge == AgentLifecycleEdge::Disposed {
                 disposal_sessions.remove(&agent.id());
@@ -697,6 +702,7 @@ impl LiveAgentHost {
                     .lock()
                     .expect("agent turn composers poisoned")
                     .remove(&agent.id());
+                disposal_assistant_streams.dispose_agent(&WireSessionId::new(agent.id().as_str()));
             }
         });
         Self {
@@ -712,6 +718,7 @@ impl LiveAgentHost {
             projection_observers,
             persistence: None,
             composers,
+            assistant_streams,
         }
     }
 
@@ -747,6 +754,14 @@ impl LiveAgentHost {
         self.sessions.clone()
     }
 
+    /// The process-local assistant-stream hub shared by every live Agent this
+    /// host activates. Follow streams bind their per-connection listeners to
+    /// it, exactly as the oracle's Web followers bind through the shared
+    /// `SessionAssistantStreamsListener`.
+    pub fn assistant_streams(&self) -> Arc<SessionAssistantStreamsListener> {
+        self.assistant_streams.clone()
+    }
+
     fn composer_for(&self, agent: &Arc<Agent>) -> Option<Arc<AgentTurnComposer>> {
         let services = self.turn_composition.as_ref()?;
         let mut composers = self
@@ -757,6 +772,15 @@ impl LiveAgentHost {
             return Some(composer.clone());
         }
         let composer = AgentTurnComposer::install(agent.clone(), services.clone());
+        // The oracle's agent-scoped `agent/assistant-stream` dispatch reaches
+        // the shared listener synchronously at emission time; this observer is
+        // that dispatch edge for the exact Agent lifecycle owning the composer.
+        let streams = self.assistant_streams.clone();
+        let session = agent.session();
+        let session_id = WireSessionId::new(agent.id().as_str());
+        composer.frames().observe(move |frame| {
+            streams.accept_agent_frame(&session_id, &frame, session.len() as i64);
+        });
         composers.insert(agent.id(), composer.clone());
         Some(composer)
     }
