@@ -16,6 +16,7 @@ pub mod locale_data;
 pub mod locales;
 pub mod markdown_view;
 pub mod model;
+pub mod navigation_text;
 pub mod process;
 pub mod projection;
 pub mod scroll;

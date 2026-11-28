@@ -6,6 +6,9 @@
 use std::collections::BTreeMap;
 
 use super::store::{MutableChatLocationIndex, NodeLookup};
+use crate::units::u115a::navigation_text::{
+    collapse_js_whitespace, trim_js_end, utf16_len, utf16_take_atomic,
+};
 
 /// Sized to the rail card's clamps (one prompt line, up to three response
 /// lines) and mirrored by the turnOutline projection.
@@ -14,27 +17,6 @@ const RESPONSE_PREVIEW_LIMIT: usize = 120;
 
 /// Join rendered text, collapse whitespace, and cap at `limit` with a trailing
 /// ellipsis when clipped.
-/// Length in UTF-16 code units, matching JavaScript string semantics.
-fn utf16_len(text: &str) -> usize {
-    text.chars().map(char::len_utf16).sum()
-}
-
-/// Truncate to at most `units` UTF-16 code units, rounding down to a char
-/// boundary (JavaScript `slice` could split a surrogate pair; native strings
-/// cannot represent lone surrogates, so astral characters are kept whole).
-fn utf16_take(text: &str, units: usize) -> String {
-    let mut used = 0;
-    let mut end = text.len();
-    for (index, ch) in text.char_indices() {
-        if used + ch.len_utf16() > units {
-            end = index;
-            break;
-        }
-        used += ch.len_utf16();
-    }
-    text[..end].to_string()
-}
-
 fn preview<'a>(parts: impl Iterator<Item = &'a str>, limit: usize) -> String {
     let mut text = String::new();
     let mut unread = false;
@@ -47,7 +29,7 @@ fn preview<'a>(parts: impl Iterator<Item = &'a str>, limit: usize) -> String {
         // for a preview this short.
         let clipped = utf16_len(part) > limit * 2;
         let chunk: String = if clipped {
-            utf16_take(part, limit * 2)
+            utf16_take_atomic(part, limit * 2)
         } else {
             part.to_string()
         };
@@ -62,40 +44,16 @@ fn preview<'a>(parts: impl Iterator<Item = &'a str>, limit: usize) -> String {
             break;
         }
     }
-    let normalized = normalize_whitespace(&text);
+    let normalized = collapse_js_whitespace(&text);
     if utf16_len(&normalized) > limit - 1 {
-        let truncated = utf16_take(&normalized, limit - 1);
-        return format!("{}…", truncated.trim_end());
+        let truncated = utf16_take_atomic(&normalized, limit - 1);
+        return format!("{}…", trim_js_end(&truncated));
     }
     if unread {
         format!("{normalized}…")
     } else {
         normalized
     }
-}
-
-/// `\s+/g` collapse with trim; `\s` in JS is Unicode whitespace plus a few
-/// control characters — approximate with `char::is_whitespace` (documented in
-/// the module README as the native equivalent).
-fn normalize_whitespace(text: &str) -> String {
-    let mut out = String::new();
-    let mut pending_space = false;
-    let mut started = false;
-    for ch in text.chars() {
-        if ch.is_whitespace() {
-            if started {
-                pending_space = true;
-            }
-            continue;
-        }
-        if pending_space {
-            out.push(' ');
-            pending_space = false;
-        }
-        out.push(ch);
-        started = true;
-    }
-    out
 }
 
 fn prompt_text(data: &dsh_prelude::serde_json::Value) -> String {

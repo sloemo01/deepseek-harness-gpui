@@ -344,6 +344,9 @@ pub struct ChatNavigationState {
     pub busy_turn: Option<u32>,
     pub intent: HistoryIntent,
     pub jump: Option<TurnJump>,
+    /// Monotonic identity distinguishing replacement jumps with the same turn.
+    /// The oracle compares the captured jump object when a load promise settles.
+    next_generation: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -360,6 +363,8 @@ pub struct TurnJump {
     pub phase: TurnJumpPhase,
     pub landing: TurnJumpLanding,
     pub repage_head: Option<u64>,
+    /// Replacement identity supplied back to [`ChatNavigationState::settle_jump`].
+    pub generation: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -380,32 +385,49 @@ pub enum TurnJumpLanding {
 /// represented by replacing or cancelling this state.
 impl ChatNavigationState {
     pub fn reset(&mut self) {
-        *self = Self::default();
+        let next_generation = self.next_generation;
+        *self = Self {
+            next_generation,
+            ..Self::default()
+        };
     }
 
     /// Selecting an unloaded turn starts a replaceable jump and its busy indicator.
     pub fn navigate_to_unloaded(&mut self, turn: u32, seq: u64) {
-        *self = Self {
-            busy_turn: Some(turn),
-            intent: HistoryIntent::None,
-            jump: Some(TurnJump {
-                turn,
-                seq,
-                phase: TurnJumpPhase::Loading,
-                landing: TurnJumpLanding::Pending,
-                repage_head: None,
-            }),
+        self.next_generation = self.next_generation.wrapping_add(1).max(1);
+        let generation = self.next_generation;
+        let jump = TurnJump {
+            turn,
+            seq,
+            phase: TurnJumpPhase::Loading,
+            landing: TurnJumpLanding::Pending,
+            repage_head: None,
+            generation,
         };
+        self.busy_turn = Some(turn);
+        self.intent = HistoryIntent::None;
+        self.jump = Some(jump);
     }
 
     /// Reader interaction releases the jump and busy indicator but does not
-    /// cancel an accepted history click.
+    /// cancel an accepted history click. The oracle's `readerInteracted` drops
+    /// the task immediately; it does not wait for a later landing settlement.
     pub fn reader_interacted(&mut self) {
-        if let Some(mut jump) = self.jump {
+        self.jump = None;
+        self.busy_turn = None;
+    }
+
+    /// Settled reader movement interrupts only a jump that already landed.
+    /// This is the oracle's `readerSampled` transition; input gestures use
+    /// [`Self::reader_interacted`] instead.
+    pub fn reader_sampled(&mut self, moved_by_reader: bool) {
+        if moved_by_reader
+            && let Some(mut jump) = self.jump
+            && jump.landing == TurnJumpLanding::Landed
+        {
             jump.landing = TurnJumpLanding::Interrupted;
             self.jump = Some(jump);
         }
-        self.busy_turn = None;
     }
 
     pub fn cancel(&mut self) {
@@ -426,9 +448,12 @@ impl ChatNavigationState {
         }
     }
 
-    /// A load-through promise settles; stale callers cannot revive a cancelled jump.
-    pub fn settle_jump(&mut self, turn: u32) {
-        if self.jump.is_some_and(|jump| jump.turn == turn)
+    /// A load-through promise settles only for the exact jump generation that
+    /// requested it; a stale completion cannot revive or mutate a replacement.
+    pub fn settle_jump(&mut self, turn: u32, generation: u64) {
+        if self
+            .jump
+            .is_some_and(|jump| jump.turn == turn && jump.generation == generation)
             && let Some(mut jump) = self.jump
         {
             jump.phase = TurnJumpPhase::Settled;
@@ -443,6 +468,10 @@ impl ChatNavigationState {
         };
         if jump.phase == TurnJumpPhase::Loading {
             return JumpDecision::Wait;
+        }
+        if jump.landing == TurnJumpLanding::Interrupted {
+            self.cancel();
+            return JumpDecision::None;
         }
         let uncovered = first_seq.is_none_or(|first| first > jump.seq);
         if uncovered && has_more && jump.repage_head != first_seq {
@@ -461,6 +490,7 @@ impl Default for ChatNavigationState {
             busy_turn: None,
             intent: HistoryIntent::None,
             jump: None,
+            next_generation: 0,
         }
     }
 }
@@ -544,16 +574,61 @@ mod tests {
     fn unloaded_turn_jump_repages_until_window_covers_the_sequence() {
         let mut nav = ChatNavigationState::default();
         nav.navigate_to_unloaded(8, 400);
-        nav.settle_jump(8);
+        let generation = nav.jump.expect("jump").generation;
+        nav.settle_jump(8, generation);
         assert_eq!(
             nav.reconcile_jump(Some(500), true),
             JumpDecision::LoadThrough(400)
         );
-        nav.settle_jump(8);
+        nav.settle_jump(8, generation);
         assert_eq!(
             nav.reconcile_jump(Some(350), true),
             JumpDecision::LandOrFallback(8)
         );
+    }
+
+    #[test]
+    fn stale_load_settlement_cannot_mutate_a_replacement_jump() {
+        let mut nav = ChatNavigationState::default();
+        nav.navigate_to_unloaded(8, 400);
+        let stale = nav.jump.expect("jump").generation;
+        nav.navigate_to_unloaded(8, 400);
+        let current = nav.jump.expect("jump").generation;
+        assert_ne!(stale, current);
+        nav.settle_jump(8, stale);
+        assert_eq!(nav.jump.expect("jump").phase, TurnJumpPhase::Loading);
+        nav.settle_jump(8, current);
+        assert_eq!(nav.jump.expect("jump").phase, TurnJumpPhase::Settled);
+    }
+
+    #[test]
+    fn reader_interaction_cancels_jump_but_preserves_history_intent() {
+        let mut nav = ChatNavigationState::default();
+        nav.navigate_to_unloaded(8, 400);
+        nav.intent = HistoryIntent::Manual;
+        nav.reader_interacted();
+        assert_eq!(nav.jump, None);
+        assert_eq!(nav.busy_turn, None);
+        assert_eq!(nav.intent, HistoryIntent::Manual);
+    }
+
+    #[test]
+    fn only_settled_reader_movement_interrupts_a_landed_jump() {
+        let mut nav = ChatNavigationState::default();
+        nav.navigate_to_unloaded(8, 400);
+        nav.reader_sampled(true);
+        assert_eq!(nav.jump.expect("jump").landing, TurnJumpLanding::Pending);
+        let mut jump = nav.jump.expect("jump");
+        jump.phase = TurnJumpPhase::Settled;
+        jump.landing = TurnJumpLanding::Landed;
+        nav.jump = Some(jump);
+        nav.reader_sampled(true);
+        assert_eq!(
+            nav.jump.expect("jump").landing,
+            TurnJumpLanding::Interrupted
+        );
+        assert_eq!(nav.reconcile_jump(Some(350), true), JumpDecision::None);
+        assert_eq!(nav.jump, None);
     }
 
     #[test]

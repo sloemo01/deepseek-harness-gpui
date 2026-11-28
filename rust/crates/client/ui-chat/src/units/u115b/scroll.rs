@@ -144,12 +144,16 @@ pub fn history_action_for(
 }
 
 /// Reader interaction behavior shared by wheel/touch/keyboard adapters.
+///
+/// The oracle interrupts outstanding native follow motion and releases paging
+/// ownership, but it does not publish a new follow decision until the resulting
+/// scroll position is sampled. Calling `pause_following` here would falsely
+/// treat the gesture itself as settled reader movement.
 pub fn reader_interaction(
     reading: &mut ChatReading,
     navigation: &mut ChatNavigationState,
     metrics: ViewportMetrics,
 ) -> ScrollCommand {
-    reading.pause_following();
     navigation.reader_interacted();
     reading.follow.interrupt(metrics)
 }
@@ -202,6 +206,29 @@ mod tests {
             ),
             HistoryAction::Consume
         );
+    }
+
+    #[test]
+    fn reader_interaction_interrupts_motion_without_deciding_follow_yet() {
+        let mut reading = ChatReading::new(None, None);
+        let mut navigation = ChatNavigationState::default();
+        navigation.navigate_to_unloaded(4, 100);
+        let metrics = ViewportMetrics {
+            top: 0.0,
+            floor: 500.0,
+            height: 100.0,
+        };
+        assert_eq!(
+            reading
+                .follow
+                .to_bottom(metrics, FollowBehavior::Smooth, false),
+            ScrollCommand::Smooth { top: 500.0 }
+        );
+        let command = reader_interaction(&mut reading, &mut navigation, metrics);
+        assert_eq!(command, ScrollCommand::Interrupt { top: 0.0 });
+        assert!(reading.state.following_tail);
+        assert!(reading.follow.active());
+        assert_eq!(navigation.jump, None);
     }
 }
 

@@ -158,7 +158,9 @@ fn TranscriptRowView(row: TranscriptRow) -> impl IntoView {
 pub fn ConversationTranscript(rows: ReadSignal<Vec<TranscriptRow>>) -> impl IntoView {
     const INITIAL_ROWS: usize = 200;
     const PAGE_ROWS: usize = 200;
-    const FOLLOW_BOTTOM_PX: i32 = 64;
+    // Oracle: `use-scroll-follow` receives FOLLOW_THRESHOLD + 1, where the
+    // source threshold is 24. The browser port must use the same 25px edge.
+    const FOLLOW_BOTTOM_PX: i32 = 25;
 
     let scroll_ref = NodeRef::<leptos::html::Div>::new();
     let follow_bottom = Rc::new(Cell::new(true));

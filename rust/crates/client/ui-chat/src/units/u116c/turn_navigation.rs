@@ -1,6 +1,9 @@
 //! Loaded-turn navigation rail projection.
 
 use crate::units::u115a::model::AssistantBlock;
+use crate::units::u115a::navigation_text::{
+    collapse_js_whitespace, trim_js_end, utf16_len, utf16_take_atomic,
+};
 
 use super::chat_nodes::{
     ChatLocationNodeIndex, ChatNode, ChatNodeData, ChatNodeStore, TurnNavigationItem,
@@ -8,15 +11,6 @@ use super::chat_nodes::{
 
 pub const PROMPT_PREVIEW_LIMIT: usize = 50;
 pub const RESPONSE_PREVIEW_LIMIT: usize = 120;
-
-fn utf16_len(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-fn utf16_prefix(text: &str, units: usize) -> String {
-    let units: Vec<u16> = text.encode_utf16().take(units).collect();
-    String::from_utf16_lossy(&units)
-}
 
 /// Join rendered text, collapse whitespace, and cap at `limit` UTF-16 code
 /// units with a trailing ellipsis when clipped. Rust strings cannot contain
@@ -31,7 +25,7 @@ pub fn preview<'a>(parts: impl IntoIterator<Item = &'a str>, limit: usize) -> St
         }
         let clipped = utf16_len(part) > limit * 2;
         let chunk = if clipped {
-            utf16_prefix(part, limit * 2)
+            utf16_take_atomic(part, limit * 2)
         } else {
             part.to_owned()
         };
@@ -46,9 +40,12 @@ pub fn preview<'a>(parts: impl IntoIterator<Item = &'a str>, limit: usize) -> St
             break;
         }
     }
-    let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let normalized = collapse_js_whitespace(&text);
     if utf16_len(&normalized) > limit - 1 {
-        return format!("{}…", utf16_prefix(&normalized, limit - 1).trim_end());
+        return format!(
+            "{}…",
+            trim_js_end(&utf16_take_atomic(&normalized, limit - 1))
+        );
     }
     if unread {
         format!("{normalized}…")
@@ -122,4 +119,26 @@ pub fn turn_navigation_item(
         prompt: user.map_or_else(String::new, prompt_text),
         response: response.map_or_else(String::new, response_text),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_uses_exact_oracle_whitespace_semantics() {
+        assert_eq!(
+            preview(["\u{FEFF}a\u{FEFF}\u{0085}b "], PROMPT_PREVIEW_LIMIT),
+            "a \u{0085}b"
+        );
+    }
+
+    #[test]
+    fn preview_truncates_astral_scalars_atomically_at_the_utf16_budget() {
+        let text = format!("a{}z", "🙂".repeat(PROMPT_PREVIEW_LIMIT));
+        let preview = preview([text.as_str()], PROMPT_PREVIEW_LIMIT);
+        assert!(preview.ends_with('…'));
+        assert!(!preview.contains('\u{FFFD}'));
+        assert!(utf16_len(preview.trim_end_matches('…')) <= PROMPT_PREVIEW_LIMIT - 1);
+    }
 }
