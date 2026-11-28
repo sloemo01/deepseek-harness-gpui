@@ -103,7 +103,7 @@ mod tests {
         let mut notice = DesktopBackgroundNotice::new(marker.clone());
         assert!(matches!(notice.close(), BackgroundNoticeClose::Prompt));
         assert!(matches!(notice.close(), BackgroundNoticeClose::FocusPrompt));
-        assert_eq!(notice.confirm(Some(1)), (false, Ok(())));
+        assert!(matches!(notice.confirm(Some(1)), (false, Ok(()))));
         assert!(matches!(notice.close(), BackgroundNoticeClose::Prompt));
         assert!(notice.confirm(Some(0)).0);
         assert!(marker.is_file());
