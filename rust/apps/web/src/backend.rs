@@ -28,9 +28,10 @@ use dsh_api_session_controller::units::u003::wire::{
 };
 use dsh_api_workspace_controller::units::u005a::{
     WorkspaceArchiveSessionRequest, WorkspaceArchiveValue, WorkspaceBaseline,
-    WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceFollowFrame, WorkspacePinSessionRequest,
-    WorkspacePinValue, WorkspaceRenameRequest, WorkspaceUnarchiveSessionRequest,
-    WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
+    WorkspaceCreateRequest, WorkspaceCreateValue, WorkspaceDeleteRequest, WorkspaceDeleteValue,
+    WorkspaceFollowFrame, WorkspaceInsertBeforeRequest, WorkspaceInsertSessionBeforeRequest,
+    WorkspaceOrderValue, WorkspacePinSessionRequest, WorkspacePinValue, WorkspaceRenameRequest,
+    WorkspaceUnarchiveSessionRequest, WorkspaceUnpinSessionRequest, WorkspaceValue, WorkspaceView,
 };
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId as CoreSessionId, SessionSeq};
@@ -64,8 +65,50 @@ fn internal(message: impl Into<String>) -> RemoteFailure {
     failure("gateway/internal", message)
 }
 
+fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+    RemoteFailure::with_details(
+        code,
+        message.into(),
+        details.as_object().cloned().unwrap_or_default(),
+    )
+}
+
 fn workspace_failure(error: WorkspaceError) -> RemoteFailure {
-    failure("workspace/rejected", error.to_string())
+    match error {
+        WorkspaceError::MoveInvalid(error) => {
+            failure_with_details("workspace/move-invalid", error.to_string(), json!({}))
+        }
+        WorkspaceError::UnknownSession(error) => failure_with_details(
+            "session/not-found",
+            error.to_string(),
+            json!({ "sessionId": error.session_id.as_str() }),
+        ),
+        WorkspaceError::ActiveSession(error) => failure_with_details(
+            "workspace/session-active",
+            error.to_string(),
+            json!({
+                "sessionId": error.session_id.as_str(),
+                "activity": error.activity,
+            }),
+        ),
+        WorkspaceError::ArchivedSessionPin(error) => {
+            failure_with_details("gateway/bad-request", error.to_string(), json!({}))
+        }
+        WorkspaceError::OrderInvalid(error) => failure_with_details(
+            "workspace/not-found",
+            format!("Workspace \"{}\" not found", error.workspace_id),
+            json!({ "workspaceId": error.workspace_id.as_str() }),
+        ),
+        error => internal(error.to_string()),
+    }
+}
+
+fn workspace_not_found(workspace_id: &str) -> RemoteFailure {
+    failure_with_details(
+        "workspace/not-found",
+        format!("Workspace \"{workspace_id}\" not found"),
+        json!({ "workspaceId": workspace_id }),
+    )
 }
 
 fn now_ms() -> i64 {
@@ -330,7 +373,7 @@ fn parameter(name: &str) -> InvocationParameterDescriptor {
         source: InvocationParameterSource::Json,
         lookup: None,
         codec: TypertCodec::SrcJson,
-        accepts_undefined: true,
+        accepts_undefined: false,
     }
 }
 
@@ -602,10 +645,12 @@ impl BrowserBackend {
         if let Some(workspace) = &workspace {
             self.emit_workspace_upsert(workspace);
         }
-        encode(json!({
-            "workspace": workspace.as_ref().map(workspace_view),
-            "created": workspace.is_some(),
-        }))
+        match workspace.as_ref() {
+            Some(workspace) => encode(WorkspaceValue {
+                workspace: workspace_view(workspace),
+            }),
+            None => Ok(Value::Null),
+        }
     }
 
     async fn workspace_create(
@@ -625,7 +670,16 @@ impl BrowserBackend {
             .workspace
             .create(&request.path, None)
             .await
-            .map_err(workspace_failure)?;
+            .map_err(|error| {
+                failure_with_details(
+                    "workspace/invalid-path",
+                    format!(
+                        "cannot create a Workspace at \"{}\": {}",
+                        request.path, error
+                    ),
+                    json!({ "path": request.path }),
+                )
+            })?;
         let view = workspace_view(&workspace);
         self.emit_workspace_upsert(&workspace);
         encode(WorkspaceCreateValue {
@@ -643,16 +697,107 @@ impl BrowserBackend {
         }
         let id =
             dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
-        let workspace = self.workspace.get(&id).ok_or_else(|| {
-            failure(
-                "workspace/not-found",
-                format!("unknown workspace '{}'", request.workspace_id),
-            )
-        })?;
+        let workspace = self
+            .workspace
+            .get(&id)
+            .ok_or_else(|| workspace_not_found(&request.workspace_id))?;
         workspace
             .set_title(request.title)
             .await
             .map_err(workspace_failure)?;
+        self.emit_workspace_upsert(&workspace);
+        encode(WorkspaceValue {
+            workspace: workspace_view(&workspace),
+        })
+    }
+
+    async fn workspace_delete(
+        &self,
+        request: WorkspaceDeleteRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let deleted = self
+            .workspace
+            .delete(&id)
+            .await
+            .map_err(workspace_failure)?;
+        if !deleted {
+            return Err(workspace_not_found(&request.workspace_id));
+        }
+        self.emit_workspace(WorkspaceFollowFrame::Remove {
+            workspace_id: request.workspace_id,
+        });
+        encode(WorkspaceDeleteValue { deleted: true })
+    }
+
+    async fn workspace_insert_before(
+        &self,
+        request: WorkspaceInsertBeforeRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let anchor = request.before_workspace_id.as_ref().map(|before| {
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(before.as_str())
+        });
+        let workspace_ids = self
+            .workspace
+            .insert_before(&id, anchor.as_ref())
+            .await
+            .map_err(workspace_failure)?
+            .into_iter()
+            .map(|workspace_id| workspace_id.as_str().to_owned())
+            .collect::<Vec<_>>();
+        self.emit_workspace(WorkspaceFollowFrame::Order {
+            workspace_ids: workspace_ids.clone(),
+        });
+        encode(WorkspaceOrderValue { workspace_ids })
+    }
+
+    async fn workspace_insert_session_before(
+        &self,
+        request: WorkspaceInsertSessionBeforeRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let id =
+            dsh_workspace_workspace::units::u036b::WorkspaceId::from(request.workspace_id.as_str());
+        let workspace = self
+            .workspace
+            .get(&id)
+            .ok_or_else(|| workspace_not_found(&request.workspace_id))?;
+        workspace
+            .insert_session_before(
+                WorkspaceSessionId::from(request.session_id.as_str()),
+                request
+                    .before_session_id
+                    .as_ref()
+                    .map(|before| WorkspaceSessionId::from(before.as_str())),
+            )
+            .await
+            .map_err(|error| match error {
+                WorkspaceError::MoveInvalid(error) => {
+                    let mut details = serde_json::Map::new();
+                    details.insert(
+                        "workspaceId".to_owned(),
+                        Value::String(request.workspace_id.clone()),
+                    );
+                    details.insert(
+                        "sessionId".to_owned(),
+                        Value::String(request.session_id.clone()),
+                    );
+                    if let Some(before_session_id) = &request.before_session_id {
+                        details.insert(
+                            "beforeSessionId".to_owned(),
+                            Value::String(before_session_id.clone()),
+                        );
+                    }
+                    failure_with_details(
+                        "workspace/move-invalid",
+                        error.to_string(),
+                        Value::Object(details),
+                    )
+                }
+                error => workspace_failure(error),
+            })?;
         self.emit_workspace_upsert(&workspace);
         encode(WorkspaceValue {
             workspace: workspace_view(&workspace),
@@ -1030,6 +1175,48 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
             })
         })
     });
+    register_unary(&mut dispatcher, "workspace", "delete", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "workspace/delete request")?;
+                backend.workspace_delete(request).await
+            })
+        })
+    });
+    register_unary(
+        &mut dispatcher,
+        "workspace",
+        "insertBefore",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "workspace/insertBefore request")?;
+                    backend.workspace_insert_before(request).await
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspace",
+        "insertSessionBefore",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "workspace/insertSessionBefore request")?;
+                    backend.workspace_insert_session_before(request).await
+                })
+            })
+        },
+    );
     register_unary(
         &mut dispatcher,
         "workspace",

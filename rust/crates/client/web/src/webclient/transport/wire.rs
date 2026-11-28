@@ -286,6 +286,7 @@ fn parse_path(value: &[Value]) -> Result<Vec<PathSegment>, WireError> {
             Value::String(key) => Ok(PathSegment::Key(key.clone())),
             Value::Number(number) => number
                 .as_u64()
+                .filter(|index| *index <= 9_007_199_254_740_991)
                 .filter(|index| usize::try_from(*index).is_ok())
                 .map(|index| PathSegment::Index(index as usize))
                 .ok_or(WireError::InvalidBinaryPath),
@@ -491,6 +492,7 @@ pub fn parse_remote_stream_server_frame(text: &str) -> Result<RemoteStreamServer
         Some("error") if exact_keys(fields, &["type", "streamId", "error"]) => {
             let error = fields["error"]
                 .as_object()
+                .filter(|error| exact_keys(error, &["code", "message", "details"]))
                 .ok_or(WireError::InvalidStreamFrame)?;
             let code = error
                 .get("code")
@@ -616,6 +618,28 @@ mod tests {
         assert_eq!(
             parse_multipart_response(body.as_bytes(), "multipart/form-data; boundary=b"),
             Err(WireError::InvalidBinaryPlaceholder)
+        );
+    }
+
+    #[test]
+    fn stream_error_rejects_extra_failure_keys() {
+        assert_eq!(
+            parse_remote_stream_server_frame(
+                r#"{"type":"error","streamId":"s","error":{"code":"c","message":"m","details":{},"extra":true}}"#
+            ),
+            Err(WireError::InvalidStreamFrame)
+        );
+    }
+
+    #[test]
+    fn multipart_rejects_non_js_safe_array_indexes() {
+        let metadata = r#"{"type":"server-response","rpcId":"r","result":{"ok":true,"value":[null]},"attachments":[{"path":[9007199254740992],"codec":"bytes","part":"bytes-0"}]}"#;
+        let body = format!(
+            "--b\r\nContent-Disposition: form-data; name=\"bytes-0\"\r\n\r\nx\r\n--b\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n{metadata}\r\n--b--\r\n"
+        );
+        assert_eq!(
+            parse_multipart_response(body.as_bytes(), "multipart/form-data; boundary=b"),
+            Err(WireError::InvalidBinaryPath)
         );
     }
 }

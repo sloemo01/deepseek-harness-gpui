@@ -503,46 +503,50 @@ fn parse_multipart_fields(
     if !body.starts_with(&marker) {
         return Err("connection: invalid binary response fields".to_owned());
     }
+    let invalid = || "connection: invalid binary response fields".to_owned();
     let mut fields = HashMap::new();
     let mut cursor = marker.len();
     loop {
-        if body[cursor..].starts_with(b"--") {
+        let Some(rest) = body.get(cursor..) else {
+            return Err(invalid());
+        };
+        if rest.starts_with(b"--") {
             return Ok(fields);
         }
-        if !body[cursor..].starts_with(b"\r\n") {
-            return Err("connection: invalid binary response fields".to_owned());
+        if !rest.starts_with(b"\r\n") {
+            return Err(invalid());
         }
         cursor += 2;
-        let header_end = find_subslice(&body[cursor..], b"\r\n\r\n")
-            .ok_or_else(|| "connection: invalid binary response fields".to_owned())?
-            + cursor;
-        let headers = std::str::from_utf8(&body[cursor..header_end])
-            .map_err(|_| "connection: invalid binary response fields".to_owned())?;
+        let Some(rest) = body.get(cursor..) else {
+            return Err(invalid());
+        };
+        let header_end = find_subslice(rest, b"\r\n\r\n").ok_or_else(invalid)? + cursor;
+        let headers = std::str::from_utf8(body.get(cursor..header_end).ok_or_else(invalid)?)
+            .map_err(|_| invalid())?;
         let disposition = headers
             .split("\r\n")
             .find(|line| {
                 line.to_ascii_lowercase()
                     .starts_with("content-disposition:")
             })
-            .ok_or_else(|| "connection: invalid binary response fields".to_owned())?;
+            .ok_or_else(invalid)?;
         let name = disposition
             .split(';')
             .filter_map(|part| part.trim().strip_prefix("name="))
             .next()
             .map(|name| name.trim_matches('"').to_owned())
-            .ok_or_else(|| "connection: invalid binary response fields".to_owned())?;
+            .ok_or_else(invalid)?;
         cursor = header_end + 4;
+        let Some(rest) = body.get(cursor..) else {
+            return Err(invalid());
+        };
         let next_marker = [b"\r\n".as_slice(), marker.as_slice()].concat();
-        let next = find_subslice(&body[cursor..], &next_marker)
-            .ok_or_else(|| "connection: invalid binary response fields".to_owned())?
-            + cursor;
-        if fields.insert(name, body[cursor..next].to_vec()).is_some() {
-            return Err("connection: invalid binary response fields".to_owned());
+        let next = find_subslice(rest, &next_marker).ok_or_else(invalid)? + cursor;
+        let part = body.get(cursor..next).ok_or_else(invalid)?;
+        if fields.insert(name, part.to_vec()).is_some() {
+            return Err(invalid());
         }
         cursor = next + 2 + marker.len();
-        if cursor > body.len() {
-            return Err("connection: invalid binary response fields".to_owned());
-        }
     }
 }
 
@@ -563,6 +567,9 @@ fn insert_binary_placeholder(
     }
     fn segment_key(segment: &Value) -> Result<PathSegment, String> {
         if let Some(index) = segment.as_u64() {
+            if index > 9_007_199_254_740_991 {
+                return Err("connection: invalid binary response path".to_owned());
+            }
             return Ok(PathSegment::Index(index as usize));
         }
         if let Some(key) = segment.as_str() {
@@ -754,6 +761,51 @@ mod tests {
         assert_eq!(
             file.get("content"),
             Some(&ClientValue::Bytes(vec![1, 2, 255]))
+        );
+    }
+
+    #[test]
+    fn binary_response_rejects_non_js_safe_array_indexes() {
+        let metadata = json!({
+            "type":"server-response","rpcId":"r",
+            "result":{"ok":true,"value":[null]},
+            "attachments":[{"codec":"bytes","part":"p0","path":[9007199254740992u64]}]
+        });
+        let body = [
+            b"--b\r\ncontent-disposition: form-data; name=\"metadata\"\r\n\r\n".as_slice(),
+            serde_json::to_string(&metadata).unwrap().as_bytes(),
+            b"\r\n--b\r\ncontent-disposition: form-data; name=\"p0\"\r\n\r\n".as_slice(),
+            &[1],
+            b"\r\n--b--\r\n".as_slice(),
+        ]
+        .concat();
+        let response = RpcTransportResponse {
+            status: 200,
+            headers: HashMap::from([(
+                "content-type".into(),
+                "multipart/form-data; boundary=b".into(),
+            )]),
+            body,
+        };
+        assert_eq!(
+            parse_binary_response(&response).unwrap_err(),
+            "connection: invalid binary response path"
+        );
+    }
+
+    #[test]
+    fn binary_response_rejects_truncated_multipart_without_panicking() {
+        let response = RpcTransportResponse {
+            status: 200,
+            headers: HashMap::from([(
+                "content-type".into(),
+                "multipart/form-data; boundary=b".into(),
+            )]),
+            body: b"--b\r\ncontent-disposition: form-data; name=\"metadata\"\r\n\r\n{".to_vec(),
+        };
+        assert_eq!(
+            parse_binary_response(&response).unwrap_err(),
+            "connection: invalid binary response fields"
         );
     }
 
