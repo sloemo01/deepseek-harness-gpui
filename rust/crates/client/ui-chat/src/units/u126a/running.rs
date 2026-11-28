@@ -5,6 +5,7 @@ use dsh_ui_prelude::{ActiveTheme, Locale};
 
 use crate::units::u115a::format::format_run_duration;
 use crate::units::u115a::locale::{t, t_with};
+use dsh_client_ui_primitives::units::u131b::controls::text_shimmer;
 
 pub const LIVE_RUN_CLOCK_INTERVAL_MS: u64 = 1000;
 pub const RUNNING_WHALE_ASSET: &str = "assets/ui-chat/running-whale@2x.png";
@@ -78,7 +79,7 @@ pub fn render_running_status(
                 .mt(px(4.0))
                 .h(px(28.0))
                 .child(render_running_whale_tail(cx))
-                .child(div().min_w_0().child(label)),
+                .child(text_shimmer(label, !holding, false, cx)),
         )
         .into_any_element()
 }

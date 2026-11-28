@@ -25,6 +25,7 @@ use super::compaction_preview::{CompactionInteractionState, render_compaction_it
 use super::format::RunDurationPart;
 use super::l10n::t;
 use super::locale::t as locale_t;
+use super::markdown_view::markdown_document;
 use super::model::{
     AssistantBlock as ChatAssistantBlock, AssistantChatData, AssistantMessageNode, TurnTailChatData,
 };
@@ -33,6 +34,10 @@ use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
 use crate::units::u126a::running::render_running_status;
+use crate::units::u126a::user_content::{
+    PreparedUserAttachment, PreparedUserContent, PreparedUserFile, UserContentSlots,
+    render_user_content,
+};
 
 /// Shell-owned interaction state for one rendered turn-tail footer row. The
 /// pure renderer stays platform-neutral while the shell supplies clipboard,
@@ -50,7 +55,7 @@ pub enum Row {
     User {
         seq: u64,
         text: String,
-        attachments: Vec<String>,
+        attachments: Vec<PreparedUserAttachment>,
     },
     Assistant {
         seq: u64,
@@ -482,6 +487,31 @@ fn compaction_progress(value: Option<&serde_json::Value>) -> Option<CompactionPr
 /// Project the lossless browser transcript into native display rows. Unlike
 /// [`rows`], this path does not collapse tool calls into process summaries and
 /// carries attachment/request/provider/tool metadata through to the renderer.
+fn prepared_user_attachment(attachment: &crate::browser::AttachmentRow) -> PreparedUserAttachment {
+    let is_image = attachment.kind == "image"
+        || attachment
+            .mime_type
+            .as_deref()
+            .is_some_and(|mime| mime.starts_with("image/"));
+    if is_image {
+        PreparedUserAttachment::Image {
+            image: attachment.raw.clone(),
+        }
+    } else {
+        PreparedUserAttachment::File {
+            file: PreparedUserFile {
+                name: attachment
+                    .name
+                    .clone()
+                    .or_else(|| attachment.path.clone())
+                    .or_else(|| attachment.url.clone())
+                    .unwrap_or_else(|| attachment.kind.clone()),
+                bytes: attachment.size.unwrap_or(0),
+            },
+        }
+    }
+}
+
 fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
     match row {
         BrowserTranscriptRow::Assistant(row) => {
@@ -517,13 +547,11 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
             }
         }
         BrowserTranscriptRow::Tool(row) => push_browser_tool(out, &row.call, 0),
-        BrowserTranscriptRow::Turn(row) => out(Row::Notice {
-            seq: browser_seq(row.anchor_seq),
-            text: format!(
-                "Turn {} · {} · {} tools · {} messages",
-                row.turn, row.status, row.tool_call_count, row.message_count
-            ),
-        }),
+        BrowserTranscriptRow::Turn(_) => {
+            // Turn rows are structural process anchors in the oracle projection, not
+            // user-visible English debug notices. The completed-Turn footer and the
+            // process rows own their visible chrome.
+        }
         BrowserTranscriptRow::Surface(row) => {
             let seq = browser_seq(row.seq);
             match row.kind.as_str() {
@@ -534,15 +562,7 @@ fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang:
                         .attachments
                         .iter()
                         .take(4)
-                        .map(|attachment| {
-                            let label = attachment
-                                .name
-                                .clone()
-                                .or_else(|| attachment.path.clone())
-                                .or_else(|| attachment.url.clone())
-                                .unwrap_or_else(|| attachment.kind.clone());
-                            format!("{} {}", label, compact_json(&attachment.raw))
-                        })
+                        .map(prepared_user_attachment)
                         .collect(),
                 }),
                 "compaction" => out(Row::Compaction {
@@ -711,7 +731,16 @@ pub fn enforce_row_budget(row: &mut Row, max_item_bytes: usize) {
         } => {
             clip_budget(text, field_budget);
             for attachment in attachments {
-                clip_budget(attachment, field_budget);
+                match attachment {
+                    PreparedUserAttachment::Image { image } => {
+                        if image.to_string().len() > field_budget {
+                            *image = dsh_ui_prelude::serde_json::Value::Null;
+                        }
+                    }
+                    PreparedUserAttachment::File { file } => {
+                        clip_budget(&mut file.name, field_budget);
+                    }
+                }
             }
         }
         Row::Assistant { text, metadata, .. } => {
@@ -862,7 +891,16 @@ pub fn row_resident_bytes(row: &Row) -> usize {
     let text_bytes = match row {
         Row::User {
             text, attachments, ..
-        } => text.len() + attachments.iter().map(String::len).sum::<usize>(),
+        } => {
+            text.len()
+                + attachments
+                    .iter()
+                    .map(|attachment| match attachment {
+                        PreparedUserAttachment::Image { image } => image.to_string().len(),
+                        PreparedUserAttachment::File { file } => file.name.len() + 8,
+                    })
+                    .sum::<usize>()
+        }
         Row::Assistant { text, metadata, .. } => {
             text.len() + metadata.as_ref().map_or(0, String::len)
         }
@@ -1172,38 +1210,35 @@ pub fn render_row(
         }
         Row::User {
             text, attachments, ..
-        } => div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .max_w(px(560.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(dsh_ui_prelude::metrics::radius::XL))
-                    .bg(c.alias_card_fill)
-                    .text_color(c.alias_label_primary)
-                    .child(text.clone())
-                    .children(attachments.iter().map(|attachment| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(c.alias_label_secondary)
-                            .child(attachment.clone())
-                    })),
-            )
-            .into_any_element(),
-        Row::Assistant { text, metadata, .. } => div()
+        } => {
+            let locale = cx
+                .try_global::<Catalog>()
+                .map_or(Locale::En, |catalog| catalog.locale());
+            let content = PreparedUserContent {
+                text: text.clone(),
+                attachments: attachments.clone(),
+                extra_blocks: Vec::new(),
+                reference_labels: Vec::new(),
+            };
+            div()
+                .flex()
+                .justify_end()
+                .child(render_user_content(
+                    &content,
+                    false,
+                    true,
+                    &UserContentSlots::default(),
+                    locale,
+                    cx,
+                ))
+                .into_any_element()
+        }
+        Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
             .gap(px(4.))
             .text_color(c.alias_label_primary)
-            .child(text.clone())
-            .children(metadata.iter().map(|metadata| {
-                div()
-                    .text_size(px(11.))
-                    .text_color(c.alias_label_secondary)
-                    .child(metadata.clone())
-            }))
+            .child(markdown_document(text, None, cx))
             .into_any_element(),
         Row::Reasoning { text, .. } => div()
             .text_size(px(13.))
