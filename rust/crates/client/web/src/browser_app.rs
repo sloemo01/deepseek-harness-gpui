@@ -72,6 +72,9 @@ fn folder_icon(size: u32) -> impl IntoView {
 fn send_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor"></path></svg> }
 }
+fn stop_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
+}
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
 }
@@ -230,6 +233,7 @@ struct ShellState {
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
+    running: RwSignal<bool>,
     locale: RwSignal<String>,
 }
 
@@ -424,9 +428,15 @@ fn upsert_session_rows(rows: &mut Vec<SessionRow>, incoming: Vec<SessionRow>) {
 
 async fn refresh_sessions(state: ShellState) {
     if let Ok(value) = unary_call("session/list", json!({})).await {
+        let rows = parse_session_rows(&value);
+        if let Some(session_id) = state.session_id.get_untracked() {
+            state
+                .running
+                .set(rows.iter().any(|row| row.id == session_id && row.running));
+        }
         state
             .sessions
-            .update(|rows| upsert_session_rows(rows, parse_session_rows(&value)));
+            .update(|existing| upsert_session_rows(existing, rows));
     }
 }
 
@@ -749,6 +759,27 @@ fn schedule_transcript_refresh(state: ShellState, millis: i32) {
         refresh_sessions(state).await;
         refresh_transcript(state).await;
     });
+}
+
+async fn cancel_turn(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    match unary_call(
+        "session/cancel",
+        json!({"request": {"sessionId": session_id}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            state.notice.set(None);
+            state.running.set(true);
+            refresh_sessions(state).await;
+            refresh_transcript(state).await;
+            schedule_transcript_refresh(state, 800);
+        }
+        Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
+    }
 }
 
 async fn send_prompt(state: ShellState) {
@@ -1234,7 +1265,15 @@ fn Composer(state: ShellState) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{send_icon(16)}</button></div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>{move || {
+              let running = state.running.get();
+              let sending = state.sending.get();
+              if running && empty() && !sending {
+                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || copy_value(&locale.get(), "conversation:input.stop") on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button> }.into_any()
+              } else {
+                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if sending { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || empty() || sending on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{send_icon(16)}</button> }.into_any()
+              }
+            }}</div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -1371,6 +1410,7 @@ fn BrowserApp() -> impl IntoView {
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
+        running: RwSignal::new(false),
         locale,
     };
     install_menu_lifecycle(state);

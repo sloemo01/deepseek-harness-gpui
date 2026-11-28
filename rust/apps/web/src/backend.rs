@@ -1253,8 +1253,14 @@ impl BrowserBackend {
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        // No agent runtime is composed yet. Cancellation is therefore a real
-        // no-op over an idle durable session rather than a fabricated stop.
+        if let Some(agent) = CommandAgentResolver::live_agent(&self.agent_host, &session_id) {
+            agent.cancel_user_keep_inbox().map_err(|reason| {
+                failure(
+                    "session/agent-busy",
+                    format!("session cancellation was not accepted: {reason}"),
+                )
+            })?;
+        }
         encode(json!({"accepted": true}))
     }
 
