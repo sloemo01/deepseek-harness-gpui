@@ -126,7 +126,7 @@ pub struct SettingsNamespaceView {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user: Option<Value>,
     #[serde(default)]
-    pub applies: bool,
+    pub applies: String,
     #[serde(default)]
     pub secrets: Vec<SettingsSecretView>,
     #[serde(default)]
@@ -1326,7 +1326,7 @@ mod tests {
                 "value": {"performanceUsage": "detailed"},
                 "base": null,
                 "user": {"performanceUsage": "detailed"},
-                "applies": true,
+                "applies": "live",
                 "secrets": [],
                 "revision": revision
             }]
@@ -1376,7 +1376,7 @@ mod tests {
                         "autoGenerate": false,
                         "schema": {},
                         "value": Value::Object(object),
-                        "applies": true,
+                        "applies": "live",
                         "secrets": [],
                         "revision": *revision
                     }))
