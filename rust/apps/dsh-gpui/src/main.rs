@@ -8,6 +8,7 @@ mod remote;
 mod resilience;
 mod settings_integrations;
 mod shortcuts;
+mod stop_sequence;
 mod terminal;
 mod workspace_files;
 
@@ -105,7 +106,6 @@ use dsh_client_ui_conversation::units::u117a::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
-use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117b::view_binding::{
     ComposerSubmitGesture, resolve_submit_mode,
 };
@@ -114,6 +114,9 @@ use dsh_client_ui_conversation::units::u117c::{
     ContextPressureProjection, HeroGesture, PopoverViewport, render_context_meter,
     render_workspace_chip,
 };
+use dsh_client_ui_conversation::units::u117a::InputPhase;
+use dsh_client_ui_conversation::units::u119c::{InputBarFacts, derive_input_bar};
+use dsh_client_ui_conversation::units::u121a::fixed_stop_shortcut;
 use dsh_client_ui_conversation::units::u121b::hub::decode_inbox_projection;
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
@@ -403,10 +406,16 @@ struct ComposerProjectionValues {
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
+    retryable_failure_seq: Option<u64>,
+    pending_human_input: bool,
+    queued_message_count: usize,
+    plan_active: bool,
+    has_goal: bool,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
     let projections = &session.projections;
+    let inbox = projections.get("inbox");
     ComposerProjectionValues {
         session_stats: projections
             .get(SESSION_STATS_KEY)
@@ -420,7 +429,40 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
+        retryable_failure_seq: projections
+            .get("conversationContinuation")
+            .and_then(|value| value.as_u64()),
+        pending_human_input: inbox.as_ref().is_some_and(|inbox| {
+            inbox
+                .get("next-step")
+                .and_then(Value::as_array)
+                .is_some_and(|messages| {
+                    messages.iter().any(|message| {
+                        message
+                            .get("source")
+                            .and_then(|source| source.get("kind"))
+                            .and_then(Value::as_str)
+                            == Some("user")
+                    })
+                })
+        }),
+        queued_message_count: inbox
+            .as_ref()
+            .and_then(|inbox| inbox.get("next-turn"))
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len),
+        plan_active: plan_projection_active(projections.get("plan").as_ref()),
+        has_goal: projections.get("goal").is_some_and(|goal| !goal.is_null()),
     }
+}
+
+/// InputBar's plan fact: `pending ? !active : active`; an absent projection is inactive.
+fn plan_projection_active(plan: Option<&Value>) -> bool {
+    plan.is_some_and(|plan| {
+        let active = plan.get("active").and_then(Value::as_bool) == Some(true);
+        let pending = plan.get("pending").and_then(Value::as_bool) == Some(true);
+        if pending { !active } else { active }
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -683,6 +725,7 @@ struct ChatRuntime {
     /// keeping only the latest left Session bounds native resident history.
     recent_session_view: Option<(api::SessionId, RetainedRecentSession)>,
     running_turn_start_ms: Option<i64>,
+    running_turn_id: Option<u64>,
     session_runtime: Option<SessionRuntimeOwner>,
     session_generation: u64,
     active_workspace_hint: Option<WorkspaceSessionHint>,
@@ -740,7 +783,7 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
     }
 }
 
-fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> {
+fn open_turns(entries: &[api::SessionEventLikeEntry]) -> Vec<(u64, i64)> {
     let mut open: Vec<(u64, i64)> = Vec::new();
     for entry in entries {
         let api::SessionEventLikeEntry::Event(event) = entry else {
@@ -759,7 +802,15 @@ fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> 
             _ => {}
         }
     }
-    open.last().map(|(_, time)| *time)
+    open
+}
+
+fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> {
+    open_turns(entries).last().map(|(_, time)| *time)
+}
+
+fn running_turn_id(entries: &[api::SessionEventLikeEntry]) -> Option<u64> {
+    open_turns(entries).last().map(|(turn, _)| *turn)
 }
 
 impl ChatRuntime {
@@ -782,6 +833,7 @@ impl ChatRuntime {
         composer_projections: ComposerProjectionValues,
     ) {
         self.running_turn_start_ms = running_turn_start_ms(&entries);
+        self.running_turn_id = running_turn_id(&entries);
         self.turn_statuses = completed_turn_evidence(&entries);
         self.turn_tail_rows = project_turn_tail_rows(&entries);
         let central_events = entries.iter().map(runtime_central_event).collect();
@@ -2982,6 +3034,7 @@ struct HarnessShell {
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
+    stop_sequence: stop_sequence::StopSequence,
     context_meter: ContextMeterState,
     context_meter_dispatch: ContextMeterDispatch,
     running_clock_active: Cell<bool>,
@@ -4206,6 +4259,7 @@ impl HarnessShell {
             composer_submitting: false,
             composer_submit_gate,
             composer_stats_open: ComposerStatsOpen::default(),
+            stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
             context_meter: ContextMeterState::default(),
@@ -4838,6 +4892,74 @@ impl HarnessShell {
             if let Ok(value) = event.result {
                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+                if name == "api-session/status" {
+                    // Forwarded Host running-bit: the sole live authority for
+                    // `snapshot.running` between control baselines, exactly as
+                    // the oracle client's api-session/status subscription.
+                    let pair = args.as_array();
+                    let session_id = pair
+                        .and_then(|pair| pair.first())
+                        .and_then(Value::as_str)
+                        .map(str::to_owned);
+                    let running = pair
+                        .and_then(|pair| pair.get(1))
+                        .and_then(Value::as_bool);
+                    if let (Some(session_id), Some(running)) = (session_id, running)
+                        && let Some(sessions) = self.runtime.read(cx).sessions.clone()
+                    {
+                        sessions.handle_session_status(&api::SessionId::new(session_id), running);
+                        cx.notify();
+                    }
+                    return;
+                }
+                if name.starts_with("api-session/") {
+                    // The remaining forwarded Session Controller lifecycle
+                    // events, mirroring the oracle client's subscriptions.
+                    let pair = args.as_array().cloned().unwrap_or_default();
+                    if let Some(sessions) = self.runtime.read(cx).sessions.clone() {
+                        match name {
+                            "api-session/added" => {
+                                if let Some(first) = pair.first()
+                                    && let Ok(summary) =
+                                        serde_json::from_value::<api::SessionSummary>(first.clone())
+                                {
+                                    sessions.handle_session_added(summary);
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/removed" => {
+                                if let Some(id) = pair.first().and_then(Value::as_str) {
+                                    sessions.handle_session_removed(&api::SessionId::new(id));
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/activity" => {
+                                if let (Some(id), Some(updated_at)) = (
+                                    pair.first().and_then(Value::as_str),
+                                    pair.get(1).and_then(Value::as_i64),
+                                ) {
+                                    sessions
+                                        .handle_session_activity(&api::SessionId::new(id), updated_at);
+                                    cx.notify();
+                                }
+                            }
+                            "api-session/error" => {
+                                if let (Some(id), Some(message)) = (
+                                    pair.first().and_then(Value::as_str),
+                                    pair.get(1).and_then(Value::as_str),
+                                ) {
+                                    sessions.handle_session_error(
+                                        &api::SessionId::new(id),
+                                        message.to_owned(),
+                                    );
+                                    cx.notify();
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                    return;
+                }
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
@@ -4862,6 +4984,14 @@ impl HarnessShell {
                         surface.subagent_catalog_changed(cx);
                     });
                 }
+            }
+            return;
+        }
+        if event.method == "session/cancel-request" {
+            if let Ok(value) = event.result
+                && let Some(generation) = value.get("generation").and_then(Value::as_u64)
+            {
+                self.cancel_active_session(generation, cx);
             }
             return;
         }
@@ -7046,10 +7176,86 @@ impl HarnessShell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if gpui_key_identity(&event.keystroke).code == "Escape" {
+        let identity = gpui_key_identity(&event.keystroke);
+        if identity.code != "Escape" {
+            return;
+        }
+        // Ported from the oracle `installStopShortcut` input gate: repeated,
+        // composed, modified, modal, or terminal-region presses are ineligible
+        // for stop sequencing and reset any pending first press.
+        let modifiers = event.keystroke.modifiers;
+        let filtered = event.is_held
+            || identity.composition
+            || modifiers.control
+            || modifiers.alt
+            || modifiers.shift
+            || modifiers.platform
+            || self.shortcut_modal(cx).is_some()
+            || self.shortcut_region(window, cx) == ShortcutRegion::Terminal;
+        if filtered {
+            self.stop_sequence.reset();
             self.close_drawer_surface(window, cx);
             cx.stop_propagation();
+            return;
         }
+        if self.composer_stats_open != ComposerStatsOpen::default() {
+            self.composer_stats_open = ComposerStatsOpen::default();
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
+        if !self.usage_open_turns.is_empty() {
+            self.usage_open_turns.clear();
+            cx.notify();
+            cx.stop_propagation();
+            return;
+        }
+        let target = {
+            let runtime = self.runtime.read(cx);
+            runtime.session.as_ref().and_then(|session| {
+                let snapshot = session.snapshot();
+                if !snapshot.running
+                    || snapshot.removed
+                    || snapshot
+                        .subagent
+                        .as_ref()
+                        .is_some_and(|address| address.mode != api::SubagentMode::Continuable)
+                {
+                    return None;
+                }
+                Some((
+                    snapshot.session_id.to_string(),
+                    runtime.running_turn_id?,
+                    runtime.session_generation,
+                ))
+            })
+        };
+        let Some((session_id, turn, generation)) = target else {
+            self.stop_sequence.reset();
+            self.close_drawer_surface(window, cx);
+            cx.stop_propagation();
+            return;
+        };
+        let events = self.host_events.clone();
+        let cancel = Arc::new(move || {
+            let _ = events.send(HostEvent {
+                method: "session/cancel-request",
+                result: Ok(json!({ "generation": generation })),
+            });
+        }) as Arc<dyn Fn() + Send + Sync>;
+        let composer_focused = self
+            .composer
+            .read(cx)
+            .focus_handle(cx)
+            .contains_focused(window, cx);
+        self.stop_sequence.press(stop_sequence::StopTarget {
+            session_id,
+            turn,
+            generation,
+            region: if composer_focused { 1 } else { 2 },
+            cancel,
+        });
+        cx.stop_propagation();
     }
 
     fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
@@ -9137,6 +9343,89 @@ impl HarnessShell {
             }
         })
         .detach();
+    }
+
+    /// Scoped stop operation from the oracle input hub: cancel the live turn
+    /// while preserving pending inbox work, surfacing failure verbatim.
+    fn cancel_active_session(&mut self, generation: u64, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        if !self.runtime.read(cx).owns_session_generation(generation) {
+            return;
+        }
+        let (done_tx, done_rx) = tokio::sync::oneshot::channel();
+        self.runtime_handle.spawn(async move {
+            let _ = done_tx.send(session.cancel().await);
+        });
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            let outcome = done_rx.await;
+            let _ = runtime_entity.update(cx, |runtime, cx| {
+                if !runtime.owns_session_generation(generation) {
+                    return;
+                }
+                let failure = match outcome {
+                    Ok(Ok(value)) if value.accepted => None,
+                    Ok(Ok(_)) => Some("Host did not accept turn cancellation".to_owned()),
+                    Ok(Err(error)) => Some(error.to_string()),
+                    Err(_) => Some("Host cancellation ended without a result".to_owned()),
+                };
+                if let Some(failure) = failure {
+                    runtime.error = Some(failure);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Pure `InputBar.tsx` branch derivation over the native shell's live
+    /// facts; the oracle decision machine in u119c owns every branch rule.
+    fn composer_decision(&self, cx: &App) -> dsh_client_ui_conversation::units::u119c::InputBarDecision {
+        let draft = self.composer.read(cx).draft().text().to_owned();
+        let runtime = self.runtime.read(cx);
+        let session_snapshot = runtime.session.as_ref().map(|session| session.snapshot());
+        let live = session_snapshot.is_some();
+        let subagent = session_snapshot
+            .as_ref()
+            .and_then(|snapshot| snapshot.subagent.as_ref());
+        derive_input_bar(&InputBarFacts {
+            live_input: live,
+            live_keyboard: live,
+            live_actions: live,
+            draft,
+            queue_len: runtime.composer_projections.queued_message_count,
+            phase: if self.composer_submitting {
+                InputPhase::Sending
+            } else {
+                InputPhase::Plain
+            },
+            inert: !live,
+            removed: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.removed),
+            running: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.running),
+            retryable_failure: runtime.composer_projections.retryable_failure_seq.is_some(),
+            retry_available: live,
+            pending_human_input: runtime.composer_projections.pending_human_input,
+            history_open: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.open_state == api::OpenState::Open),
+            submission_pending: session_snapshot
+                .as_ref()
+                .is_some_and(|snapshot| !snapshot.pending_submissions.is_empty()),
+            subagent: subagent.is_some(),
+            continuable_subagent: subagent
+                .is_some_and(|address| address.mode == api::SubagentMode::Continuable),
+            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            plan_active: runtime.composer_projections.plan_active,
+            has_goal: runtime.composer_projections.has_goal,
+            session_present: live,
+            ..InputBarFacts::default()
+        })
     }
 
     fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
@@ -13878,14 +14167,79 @@ impl HarnessShell {
                 .bg(bg)
                 .child(icon(glyph).size(16.0).color(fg))
         };
-        let send = round(
-            "composer-send",
-            "send-outline",
-            p.alias_button_info_fill,
-            p.alias_label_on_color,
-        )
-        .when(empty, |b| b.opacity(0.4).cursor_default())
-        .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)));
+        let decision = self.composer_decision(cx);
+        // Exact oracle Stop glyph: a 10×10 rounded square centered in the
+        // 16×16 icon box (`rect x=3 y=3 width=10 height=10 rx=3`).
+        let stop_visual = |color| {
+            div().relative().size(px(16.0)).child(
+                div()
+                    .absolute()
+                    .left(px(3.0))
+                    .top(px(3.0))
+                    .size(px(10.0))
+                    .rounded(px(3.0))
+                    .bg(color),
+            )
+        };
+        let stop_label: SharedString = cx.t(ns::CONVERSATION, "input.stop");
+        let stop_keys = fixed_stop_shortcut().keys;
+        let build_stop =
+            |id: &'static str, generation: u64, label: SharedString, keys: Vec<String>| {
+                div()
+                    .id(id)
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(cm::ROUND_BUTTON))
+                    .rounded(px(radius::PILL))
+                    .cursor_pointer()
+                    .bg(p.alias_button_info_fill)
+                    .tooltip(move |_, cx| {
+                        cx.new(|_| ShortcutTooltip {
+                            label: label.clone(),
+                            keys: keys.clone(),
+                        })
+                        .into()
+                    })
+                    .child(div().hidden().child(stop_label.clone()))
+                    .child(stop_visual(p.alias_label_on_color))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.cancel_active_session(generation, cx);
+                    }))
+            };
+        let session_generation = self.runtime.read(cx).session_generation;
+        let primary = if decision.primary_stops {
+            build_stop(
+                "composer-stop-primary",
+                session_generation,
+                stop_label.clone(),
+                stop_keys.clone(),
+            )
+            .when(decision.primary_disabled, |b| {
+                b.opacity(0.4).cursor_default()
+            })
+            .into_any_element()
+        } else {
+            round(
+                "composer-send",
+                "send-outline",
+                p.alias_button_info_fill,
+                p.alias_label_on_color,
+            )
+            .when(empty, |b| b.opacity(0.4).cursor_default())
+            .on_click(cx.listener(|this, _, window, cx| this.send(&SendMessage, window, cx)))
+            .into_any_element()
+        };
+        let independent_stop = decision.interruptible.then(|| {
+            build_stop(
+                "composer-stop-independent",
+                session_generation,
+                stop_label.clone(),
+                stop_keys.clone(),
+            )
+            .into_any_element()
+        });
         let performance_mode = self
             .setting("ui-chat", "performanceUsage")
             .and_then(Value::as_str)
@@ -13936,7 +14290,14 @@ impl HarnessShell {
                         p.specific_selector,
                         p.alias_label_primary,
                     ))
-                    .child(send),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .when_some(independent_stop, |row, stop| row.child(stop))
+                            .child(primary),
+                    ),
             );
         let (projections, session_connected) = {
             let runtime = self.runtime.read(cx);
@@ -14209,18 +14570,31 @@ impl HarnessShell {
         } else {
             leading_chrome_clearance(platform, window.is_fullscreen())
         };
-        let title: SharedString = snapshot
-            .rows
-            .iter()
-            .find_map(|node| match node {
-                BrowserTranscriptRow::Surface(row)
-                    if row.kind == "user" || row.kind == "steering" =>
-                {
-                    Some(SharedString::from(content_text(&row.content)))
-                }
-                _ => None,
-            })
-            .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"));
+        // Oracle `displayTitleOf`: the catalog row's durable title projection,
+        // then the project directory basename, then the raw id — never the
+        // first user message, which is transcript content, not chrome.
+        let title: SharedString = {
+            let runtime_state = self.runtime.read(cx);
+            let summary_title = runtime_state
+                .active_session_id
+                .as_ref()
+                .and_then(|id| {
+                    runtime_state
+                        .sessions
+                        .as_ref()
+                        .and_then(|sessions| sessions.list_snapshot().by_id.get(id).cloned())
+                })
+                .map(|summary| summary.display_title);
+            summary_title
+                .map(SharedString::from)
+                .or_else(|| {
+                    runtime_state
+                        .active_session_id
+                        .as_ref()
+                        .map(|id| SharedString::from(id.to_string()))
+                })
+                .unwrap_or_else(|| cx.t(ns::SIDEBAR, "session.new.label"))
+        };
         let header = div()
             .flex()
             .flex_none()

@@ -105,7 +105,7 @@ impl FilesNavigatorView {
             }))
             .child(icon("search-outline").size(13.0))
             .child(if query.is_empty() {
-                SharedString::from(files_copy(cx, "searchPlaceholder", &[]))
+                SharedString::from(files_copy(cx, "search.placeholder", &[]))
             } else {
                 SharedString::from(query)
             })
