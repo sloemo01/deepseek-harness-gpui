@@ -488,7 +488,7 @@ fn queued_message_ids(session: &api::Session) -> Vec<api::MessageId> {
     let Some(inbox) = session.projections.get("inbox") else {
         return Vec::new();
     };
-    decode_inbox_projection(inbox)
+    decode_inbox_projection(&inbox)
         .next_turn
         .into_iter()
         .map(|message| api::MessageId::from(message.id))
