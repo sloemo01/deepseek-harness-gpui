@@ -639,6 +639,36 @@ mod tests {
         assert_eq!(ui_chat["revision"], 1);
         assert_eq!(ui_chat["value"]["performanceUsage"], "compact");
 
+        let settings_path = root.path().join("settings.json");
+        let mut document: Value = serde_json::from_str(
+            &std::fs::read_to_string(&settings_path).expect("read durable settings document"),
+        )
+        .expect("durable settings document is json");
+        document["ui-chat"]["value"]["collapseTiming"] = json!("next-input");
+        std::fs::write(
+            &settings_path,
+            serde_json::to_string_pretty(&document).expect("serialize external settings edit"),
+        )
+        .expect("write external settings edit");
+        let external = tokio::time::timeout(std::time::Duration::from_secs(3), event_stream.next())
+            .await
+            .expect("external settings edit publishes a document-updated event")
+            .expect("event stream remains open");
+        assert_eq!(external["type"], "emit");
+        assert_eq!(external["event"], "settings/document-updated");
+        assert_eq!(external["args"], json!(["ui-chat", 2]));
+        let reloaded = unary(state.clone(), "settings/describe", json!({})).await;
+        let ui_chat = reloaded["result"]["value"]["namespaces"]
+            .as_array()
+            .and_then(|namespaces| {
+                namespaces
+                    .iter()
+                    .find(|namespace| namespace["ns"] == "ui-chat")
+            })
+            .unwrap_or_else(|| panic!("ui-chat missing after external edit: {reloaded}"));
+        assert_eq!(ui_chat["revision"], 2);
+        assert_eq!(ui_chat["value"]["collapseTiming"], "next-input");
+
         let shells = unary(state.clone(), "terminal/shells", json!({})).await;
         assert_eq!(
             shells["result"]["ok"], true,
