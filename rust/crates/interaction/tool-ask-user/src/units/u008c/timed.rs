@@ -12,8 +12,8 @@ use std::sync::Arc;
 use dsh_prelude::serde_json::{Value, json};
 
 use super::facade::{
-    QuestionWait, TimedUserQuestionResult, ToolContextUnavailableError, ToolDefinition, ToolError,
-    UserQuestions, render_json,
+    HarnessError, QuestionWait, TimedUserQuestionResult, ToolContextUnavailableError,
+    ToolDefinition, UserQuestions, render_json, service_error,
 };
 use super::questions::{
     answer_result, execution_parts, parse_questions, parse_timeout_arg, question_request,
@@ -43,7 +43,7 @@ pub fn timed_description() -> String {
 pub fn timed_tool_definition(
     user_questions: Arc<dyn UserQuestions>,
     default_timeout: i64,
-) -> Result<ToolDefinition, ToolError> {
+) -> Result<ToolDefinition, HarnessError> {
     let default_timeout = validate_timeout(default_timeout)?;
     let mut parameters = serde_json::Map::new();
     parameters.insert(
@@ -81,15 +81,14 @@ pub fn timed_tool_definition(
                 let mut request = question_request(&questions, agent.clone(), signal);
                 if timeout != -1 {
                     let agent = agent.ok_or_else(|| {
-                        ToolError::ContextUnavailable(ToolContextUnavailableError(
-                            "timed questions require a live agent".to_string(),
-                        ))
+                        ToolContextUnavailableError::new("timed questions require a live agent")
+                            .into_harness_error()
                     })?;
                     request.agent = Some(agent);
                     let result = user_questions
                         .ask_timed(request, call_id.clone(), timeout as u64 * 1000)
                         .await
-                        .map_err(ToolError::Service)?;
+                        .map_err(service_error)?;
                     return Ok(match result {
                         TimedUserQuestionResult::Pending { call_id } => json!({
                             "pending": true,
@@ -109,10 +108,7 @@ pub fn timed_tool_definition(
                     call_id,
                     timed: false,
                 });
-                let result = user_questions
-                    .ask(request)
-                    .await
-                    .map_err(ToolError::Service)?;
+                let result = user_questions.ask(request).await.map_err(service_error)?;
                 Ok(answer_result(result).to_value())
             })
         }),

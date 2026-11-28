@@ -21,11 +21,10 @@ use super::presentation::{ToolCallView, ToolResultView};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 pub type JsonValue = Value;
-pub use dsh_llm_llm::units::u085a::{ContentBlock, ToolSchema};
-pub use dsh_llm_llm::units::u085b::ToolCallBlock;
+pub use dsh_llm_llm::units::u085b::{ContentBlock, ToolCallBlock, ToolSchema};
 
 /// A durable user-role conversation message, owned by the LLM vocabulary crate.
-pub type UserMessage = dsh_llm_llm::units::u085a::Message;
+pub type UserMessage = dsh_llm_llm::units::u085b::Message;
 
 pub const RUN_CODE_NAME: &str = "run_code";
 pub const TOOL_ABORTED: &str = "ABORTED";
@@ -624,6 +623,7 @@ impl ToolExecutionResult {
             content: vec![ContentBlock::Text {
                 extra: Default::default(),
                 text: format!("Error: {message}"),
+                extra: Default::default(),
             }],
             meta: None,
             additional_contexts: Vec::new(),
