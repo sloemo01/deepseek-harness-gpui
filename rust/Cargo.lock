@@ -3591,6 +3591,7 @@ dependencies = [
  "dsh-core-scope",
  "dsh-core-tools",
  "dsh-prelude",
+ "tokio",
 ]
 
 [[package]]

@@ -9,3 +9,6 @@ publish = false
 dsh-core-scope = { path = "../scope" }
 dsh-core-tools = { path = "../tools" }
 dsh-prelude = { path = "../../prelude" }
+
+[dev-dependencies]
+tokio = { workspace = true }

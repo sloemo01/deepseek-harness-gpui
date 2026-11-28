@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use dsh_prelude::serde_json::json;
 
-use super::facade::{ToolDefinition, ToolError, UserQuestions, render_json};
+use super::facade::{ToolDefinition, UserQuestions, render_json, service_error};
 use super::questions::{answer_result, execution_parts, parse_questions, question_request};
 use super::schema::{SKIPPED_ANSWER_GUIDANCE, legacy_output_schema, questions_parameter};
 
@@ -47,7 +47,7 @@ pub fn legacy_tool_definition(user_questions: Arc<dyn UserQuestions>) -> ToolDef
                 let result = user_questions
                     .ask(request)
                     .await
-                    .map_err(ToolError::Service)?;
+                    .map_err(service_error)?;
                 Ok(answer_result(result).to_value())
             })
         }),

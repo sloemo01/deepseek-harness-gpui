@@ -3,9 +3,10 @@
 //!
 //! The TypeScript oracle imports these seams from other packages:
 //!
-//! - `defineTool`, `ToolArgsError`, `ToolContextUnavailableError`, and the
-//!   `ctx.tools` registry come from `@deepseek-ai/dsh-tools` (Rust lane for
-//!   `crates/core/tools` is not yet implemented).
+//! - `defineTool` and the `ctx.tools` registry come from `@deepseek-ai/dsh-tools`;
+//!   the canonical Rust ownership now lives in `dsh-core-tools` (`u022a`/`u022b`),
+//!   and the canonical `ToolArgsError`/`ToolContextUnavailableError`/`HarnessError`
+//!   taxonomy is re-exported here rather than duplicated.
 //! - `ctx.userQuestions` (`ask` / `askTimed`) comes from
 //!   `@deepseek-ai/dsh-user-questions` (Rust lane `u006c` of
 //!   `crates/interaction/user-questions` is not yet implemented).
@@ -27,6 +28,15 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+
+pub use dsh_core_tools::units::u022b::{HarnessError, ToolArgsError, ToolContextUnavailableError};
+
+/// Service failure surface for the user-questions capability seam. The
+/// canonical binding converts tool errors unchanged; service failures carry
+/// the same `USER_QUESTIONS_ERROR` routing the first integration lane chose.
+pub fn service_error(error: anyhow::Error) -> HarnessError {
+    HarnessError::harness(error.to_string(), "USER_QUESTIONS_ERROR")
+}
 
 /// Opaque agent identity passed through to the user-questions service.
 ///
@@ -107,58 +117,6 @@ pub struct ToolExecution {
     /// Cancellation lifetime of the pending request.
     pub signal: CancellationToken,
 }
-
-/// Invalid tool arguments (`ToolArgsError` in `@deepseek-ai/dsh-tools`).
-///
-/// Carries the same validation-message list shape the executor surfaces to
-/// the model as a failed tool result rather than a crash.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ToolArgsError(pub Vec<String>);
-
-impl fmt::Display for ToolArgsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid arguments: {}", self.0.join("; "))
-    }
-}
-
-impl std::error::Error for ToolArgsError {}
-
-/// A tool required runtime context that was unavailable
-/// (`ToolContextUnavailableError` in `@deepseek-ai/dsh-tools`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ToolContextUnavailableError(pub String);
-
-impl fmt::Display for ToolContextUnavailableError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ToolContextUnavailableError {}
-
-/// Failure of tool execution, mirroring the `@deepseek-ai/dsh-tools` error
-/// taxonomy for the cases this tool raises.
-#[derive(Debug)]
-pub enum ToolError {
-    /// Invalid arguments supplied by the model.
-    Args(ToolArgsError),
-    /// Required execution context was unavailable.
-    ContextUnavailable(ToolContextUnavailableError),
-    /// The user-questions service failed or the request was aborted.
-    Service(anyhow::Error),
-}
-
-impl fmt::Display for ToolError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            ToolError::Args(error) => write!(f, "{error}"),
-            ToolError::ContextUnavailable(error) => write!(f, "{error}"),
-            ToolError::Service(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for ToolError {}
 
 /// One selectable answer offered to the user, in service-request form
 /// (`AskUserQuestionOption` in `@deepseek-ai/dsh-user-questions/types`).
@@ -270,7 +228,7 @@ pub trait UserQuestions: Send + Sync {
 
 /// Type-erased asynchronous tool execute implementation.
 pub type ExecuteFn = Arc<
-    dyn Fn(Value, &ToolExecution) -> Pin<Box<dyn Future<Output = Result<Value, ToolError>> + Send>>
+    dyn Fn(Value, &ToolExecution) -> Pin<Box<dyn Future<Output = Result<Value, HarnessError>> + Send>>
         + Send
         + Sync,
 >;
