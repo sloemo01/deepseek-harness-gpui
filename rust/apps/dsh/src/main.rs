@@ -2,6 +2,7 @@ mod config;
 #[cfg(unix)]
 mod desktop;
 mod desktop_remote;
+mod desktop_settings;
 mod runtime_boot;
 
 use crate::runtime_boot::{
@@ -60,14 +61,13 @@ fn web_host_options(startup: Option<WebStartup>) -> anyhow::Result<HostOptions> 
     let Some(startup) = startup else {
         return Ok(options);
     };
-    anyhow::ensure!(
-        startup.tls.is_none(),
-        "web TLS listeners are not implemented by the Rust Host yet"
-    );
-    anyhow::ensure!(
-        startup.public_url.is_none() && startup.trusted_hosts.is_empty(),
-        "public-url and trusted-host admission are not implemented by the Rust Host yet"
-    );
+    if let Some(tls) = &startup.tls {
+        options.tls = Some(dsh_host::TlsConfig {
+            cert_file: tls.cert_file.clone(),
+            key_file: tls.key_file.clone(),
+        });
+    }
+    options.trusted_hosts = startup.trusted_hosts.clone();
     if let Some(host) = startup.host {
         let ip = host.parse::<IpAddr>().map_err(|_| {
             anyhow::anyhow!("web host names are not implemented by the Rust Host yet: {host:?}")
@@ -177,6 +177,54 @@ async fn serve_web(
     )
     .await;
     finish(exit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn web_startup_tls_and_trusted_hosts_reach_host_options() {
+        let startup = WebStartup {
+            open_application: false,
+            host: Some("127.0.0.1".to_owned()),
+            port: Some(4443),
+            public_url: Some("https://harness.internal/".to_owned()),
+            trusted_hosts: vec!["harness.internal".to_owned()],
+            tls: Some(dsh_bundle_web_app::units::u099c::Tls {
+                cert_file: "server-chain.pem".to_owned(),
+                key_file: "server-key.pem".to_owned(),
+            }),
+        };
+        let options = web_host_options(Some(startup)).unwrap();
+        assert_eq!(
+            options.bind,
+            std::net::SocketAddr::from(([127, 0, 0, 1], 4443))
+        );
+        assert_eq!(options.trusted_hosts, ["harness.internal"]);
+        let tls = options.tls.unwrap();
+        assert_eq!(tls.cert_file, "server-chain.pem");
+        assert_eq!(tls.key_file, "server-key.pem");
+    }
+
+    #[test]
+    fn web_startup_without_secure_options_keeps_plain_loopback_default() {
+        let startup = WebStartup {
+            open_application: true,
+            host: None,
+            port: None,
+            public_url: None,
+            trusted_hosts: Vec::new(),
+            tls: None,
+        };
+        let options = web_host_options(Some(startup)).unwrap();
+        assert_eq!(
+            options.bind,
+            std::net::SocketAddr::from(([127, 0, 0, 1], 3080))
+        );
+        assert!(options.tls.is_none());
+        assert!(options.trusted_hosts.is_empty());
+    }
 }
 
 fn init_tracing() {

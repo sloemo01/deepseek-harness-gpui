@@ -17,6 +17,7 @@ pub mod credentials;
 pub mod opener;
 pub mod ports;
 pub mod settings;
+pub mod settings_service;
 pub mod validation;
 pub mod wire;
 
@@ -27,6 +28,7 @@ pub use ports::{
     SettingsDescriptor, SettingsFormsPort, SettingsWriteError, StaticServiceLocator,
 };
 pub use settings::{SETTINGS_ABSENT_MESSAGE, SettingsController, SettingsWriteInput};
+pub use settings_service::SettingsFormsAdapter;
 pub use validation::{CREDENTIAL_REF_PATTERN, MAX_DESCRIBE_REFS, is_valid_credential_ref};
 pub use wire::{
     CredentialInfo, CredentialInfoMap, JsonValue, RemoteFailure, RemoteResult, SettingsApplies,

@@ -469,10 +469,9 @@ mod fixture_tool_turn {
             .boxed()
         });
         tool.finalize_content = Some(Arc::new(|_context, _result| {
-            Ok(Some(vec![ContentBlock::Text {
-                text: "redacted tool failure".into(),
-                extra: Default::default(),
-            }]))
+            Ok(Some(vec![ContentBlock::text_block(
+                "redacted tool failure",
+            )]))
         }));
         tool
     }
