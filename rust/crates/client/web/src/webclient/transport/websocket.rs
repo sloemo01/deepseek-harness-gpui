@@ -97,6 +97,13 @@ mod browser {
         waiters: Vec<oneshot::Sender<Result<(), MuxError>>>,
     }
 
+    fn detach_socket_handlers(socket: &WebSocket) {
+        socket.set_onopen(None);
+        socket.set_onmessage(None);
+        socket.set_onerror(None);
+        socket.set_onclose(None);
+    }
+
     /// Shared physical browser WebSocket carrying independent logical Remote streams.
     #[derive(Clone)]
     pub struct BrowserWebSocketMux {
@@ -167,6 +174,7 @@ mod browser {
                 state.registration.take()
             };
             if let Some(old) = old {
+                detach_socket_handlers(&old.socket);
                 if old.alive {
                     self.fail_all(&MuxError::carrier_lost("reconnect requested"));
                     let _ = old
@@ -194,6 +202,7 @@ mod browser {
             };
             self.fail_all(&MuxError::Disposed);
             if let Some(old) = old {
+                detach_socket_handlers(&old.socket);
                 if old.socket.ready_state() < WebSocket::CLOSING {
                     let _ = old.socket.close_with_code_and_reason(1000, "disposed");
                 }

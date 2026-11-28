@@ -9,6 +9,7 @@
 pub mod chat;
 pub mod composer;
 pub mod conversation;
+pub mod interaction;
 pub mod layout;
 pub mod locale;
 pub mod markdown;
