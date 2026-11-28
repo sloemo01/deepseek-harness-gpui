@@ -1,0 +1,268 @@
+{
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "branch": "vm3rem19/runtime-live-acceptance-79-final",
+  "build": {
+    "binary_hashes": {
+      "dsh": "0b381fe91dedef64b1ff71dfe9d34304256ae2a43d9f08a2318fb95b724e7bef",
+      "dsh-gpui": "18b92381ac1ed48ec0cdd60735ee2b59c5fd49a80507313d0240b35c2989bc15"
+    },
+    "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh19-rta79-target cargo build -j2 -p dsh -p dsh-gpui",
+    "result": "Finished dev profile [unoptimized] target(s) in 3m08s; exit 0; warnings only",
+    "status": "pass"
+  },
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "defect_summary": [
+    {
+      "id": "RTA79-001",
+      "item": "exact square Stop visible during running",
+      "severity": "critical"
+    },
+    {
+      "id": "RTA79-002",
+      "item": "double-Escape cancellation and stopped state",
+      "severity": "critical"
+    },
+    {
+      "id": "RTA79-003",
+      "item": "tool/process rows",
+      "severity": "major"
+    },
+    {
+      "id": "RTA79-004",
+      "item": "workspace/right-sidebar evidence",
+      "severity": "minor"
+    },
+    {
+      "id": "RTA79-005",
+      "item": "memory RSS base/after turn/final",
+      "severity": "major"
+    },
+    {
+      "id": "RTA79-006",
+      "item": "stale floating user-message overlay",
+      "severity": "major"
+    },
+    {
+      "id": "RTA79-007",
+      "item": "settings backend catalog",
+      "severity": "major"
+    }
+  ],
+  "disk": {
+    "min_free_mb_during_build": 6142,
+    "note": "30s sampling may miss transient link-step peaks; no other large writes attributed to this lane",
+    "peak_target_mb": 3006,
+    "post_clean_free_mb": 8796,
+    "sampling_interval_s": 30
+  },
+  "environment": {
+    "isolated_home": true,
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "provider": "nvidia-nim",
+    "seeded_settings": "seed-settings.json"
+  },
+  "head": "a5143da926563b02f332975611f800f330b06f11",
+  "lane": "runtime-live-acceptance-79-final",
+  "memory": {
+    "after-cancel-test": {
+      "process_count": 2,
+      "total_rss_mib": 190.312
+    },
+    "after-first-turn": {
+      "process_count": 2,
+      "total_rss_mib": 184.656
+    },
+    "base": {
+      "process_count": 2,
+      "total_rss_mib": 166.391
+    },
+    "final": {
+      "process_count": 2,
+      "total_rss_mib": 212.688
+    }
+  },
+  "overall": "fail-critical-defects",
+  "quit": "clean exit after cmd-q; final websocket reset in stderr is shutdown-order noise",
+  "rows": [
+    {
+      "detail": "backend Starting -> backend Ready; connected hero with workspace and composer rendered; no onboarding blocker after seeded settings",
+      "evidence": [
+        "01-initial-connecting.png",
+        "02-connected-hero.png",
+        "dsh-gpui.stderr.log"
+      ],
+      "item": "launch/connect",
+      "status": "pass"
+    },
+    {
+      "detail": "live incremental number streaming visible across frames; reasoning row Analysis completed rendered before text",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "04-running-streaming-second-view.png",
+        "05-after-double-escape-800ms.png",
+        "21-cancel-test-streaming-3s.png"
+      ],
+      "item": "streaming",
+      "status": "pass"
+    },
+    {
+      "defect": "RTA79-001",
+      "detail": "composer primary button renders the send up-arrow glyph through the entire active streaming period in all frames; oracle InputBar.tsx primaryStops requires the 16px square stop (rect x/y=3 size=10 rx=3) when running with empty composer",
+      "evidence": [
+        "zoom-03-composer-button.png",
+        "zoom-04-composer-button.png",
+        "zoom-05-composer-button.png",
+        "zoom-06-composer-button.png",
+        "zoom-21-composer-button.png"
+      ],
+      "item": "exact square Stop visible during running",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "defect": "RTA79-002",
+      "detail": "two independent Escape presses 263ms apart during active streaming in turn 1, and again 150ms apart in turn 3; streaming continued to completion in both cases; zero cancel events in session log; all 3 turn/end reasons completed; Escape key delivery itself proven by settings dialog dismissal",
+      "evidence": [
+        "actions.jsonl",
+        "05-after-double-escape-800ms.png",
+        "06-stopped-state.png",
+        "22-cancel-test-after-escape-700ms.png",
+        "23-cancel-test-after-escape-3s.png",
+        "session-summary.json"
+      ],
+      "item": "double-Escape cancellation and stopped state",
+      "severity": "critical",
+      "status": "fail"
+    },
+    {
+      "detail": "no Unknown surface row and no raw JSON in any transcript frame; system-prompt surface produces no ordinary row (matches oracle visibility)",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "08-second-turn-complete-stats.png",
+        "24-cancel-test-later.png"
+      ],
+      "item": "no raw/unknown transcript JSON",
+      "status": "pass"
+    },
+    {
+      "detail": "Analysis completed reasoning disclosure row rendered; 3 reasoning blocks in session log",
+      "evidence": [
+        "03-running-stop-visible.png",
+        "session-summary.json"
+      ],
+      "item": "reasoning rows",
+      "status": "pass"
+    },
+    {
+      "defect": "RTA79-003",
+      "detail": "zero tool events: desktop command plane passes an empty ToolRegistry into TurnCompositionServices, so no bash/file schemas reach the model and no tool/process rows can occur; vm4-owned composition gap confirmed by tool-registry-runtime-composition lane",
+      "evidence": [
+        "session-summary.json",
+        "rust/apps/web/src/backend.rs:1992"
+      ],
+      "item": "tool/process rows",
+      "severity": "major",
+      "status": "fail"
+    },
+    {
+      "detail": "usage pill opens Turn usage panel (2,737 tok, provider/model, uncached input 819, output 1,918); stats pill opens Session statistics (3 turns 3 steps, LLM 37.2s, TTFT 0.7s, 75 tok/s)",
+      "evidence": [
+        "28-turn-usage-panel-click-corrected.png",
+        "29-stats-pills-click-corrected.png"
+      ],
+      "item": "StatsPills/TurnUsagePanel click behavior",
+      "status": "pass"
+    },
+    {
+      "detail": "transcript tail follows streaming (49-70, 120-141, 181-200, 38-59 across successive frames)",
+      "evidence": [
+        "05-after-double-escape-800ms.png",
+        "06-stopped-state.png",
+        "06b-turn1-later.png",
+        "21-cancel-test-streaming-3s.png"
+      ],
+      "item": "assistant auto-scroll",
+      "status": "pass"
+    },
+    {
+      "detail": "Completed in 19s/1s/16s footers match session-log turn durations 19.9/0.7/16.7s; session statistics LLM time 37.2s and TTFT 0.7s consistent",
+      "evidence": [
+        "06b-turn1-later.png",
+        "24-cancel-test-later.png",
+        "29-stats-pills-click-corrected.png"
+      ],
+      "item": "elapsed clocks",
+      "status": "pass"
+    },
+    {
+      "detail": "dark mutation applies window-wide, system roundtrip reverts, Escape closes; on-disk settings.json ui-theme revision 2 records user.preference system",
+      "evidence": [
+        "36-settings-opened.png",
+        "37-settings-dark.png",
+        "38-settings-system-roundtrip.png",
+        "39-settings-closed.png"
+      ],
+      "item": "settings roundtrip",
+      "status": "pass"
+    },
+    {
+      "detail": "ctrl-` creates zsh terminal in right panel; echo TERM_OK input produces TERM_OK output with live prompt; tab close removes terminal and returns panel picker",
+      "evidence": [
+        "30-terminal-create-attempt.png",
+        "31-terminal-input-output.png",
+        "33-terminal-after-close2.png"
+      ],
+      "item": "terminal lifecycle",
+      "status": "pass"
+    },
+    {
+      "defect": "RTA79-004",
+      "detail": "right-sidebar panel picker (Workspace files/Terminal/Browser/More tools) and Workspace files browser open; search field renders raw unlocalized key searchPlaceholder instead of localized copy",
+      "evidence": [
+        "33-terminal-after-close2.png",
+        "34-workspace-files-panel.png",
+        "zoom-34-search-placeholder.png"
+      ],
+      "item": "workspace/right-sidebar evidence",
+      "severity": "minor",
+      "status": "pass-with-defect"
+    },
+    {
+      "defect": "RTA79-005",
+      "detail": "process-tree RSS: base 166.4 MiB, after first turn 184.7, after cancel test 190.3, final 212.7 MiB across 2 processes; above the 150 MiB lane aspiration and monotonically growing with turns",
+      "evidence": [
+        "memory-base.json",
+        "memory-after-first-turn.json",
+        "memory-after-cancel-test.json",
+        "memory-final.json"
+      ],
+      "item": "memory RSS base/after turn/final",
+      "severity": "major",
+      "status": "measured-over-target"
+    },
+    {
+      "defect": "RTA79-006",
+      "detail": "first prompt text Count from 1 to 200... renders persistently floating at the top edge of the window in every frame after first submit and is never cleared or updated across turns",
+      "evidence": [
+        "zoom-floating-overlay.png",
+        "24-cancel-test-later.png"
+      ],
+      "item": "stale floating user-message overlay",
+      "severity": "major",
+      "status": "fail-extra"
+    },
+    {
+      "defect": "RTA79-007",
+      "detail": "settings General shows gateway/http: Host endpoint permissionPresets/catalog failed with HTTP 404 Not Found and an Unavailable dropdown",
+      "evidence": [
+        "36-settings-opened.png"
+      ],
+      "item": "settings backend catalog",
+      "severity": "major",
+      "status": "fail-extra"
+    }
+  ],
+  "schema": "dsh.vm3.runtime-live-acceptance-79-final.v1",
+  "screenshot_index": "screenshot-index.json",
+  "target_cleanup": "/tmp/dsh19-rta79-target deleted after evidence capture; verified absent"
+}

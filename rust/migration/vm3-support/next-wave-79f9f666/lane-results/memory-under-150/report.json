@@ -1,0 +1,74 @@
+{
+  "lane": "memory-under-150",
+  "status": "complete-with-runtime-measurement-blocked",
+  "branch": "vm3rem19/memory-under-150",
+  "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+  "commits": [
+    "e51981beab19416ef9d5d4f0bfbb58be25738aec Harden gateway and JS bridge memory retention"
+  ],
+  "pushed": false,
+  "productionChanges": [
+    {
+      "path": "rust/crates/api/gateway/src/units/u001/host_events.rs",
+      "summary": "Replaced per-client unbounded mpsc event queues with bounded pull queues (256 frames/about 1 MiB) that clear and terminate the client generation on overload; fanout frames and waterfall frames are immutable Arc-shared; pending waterfall retention is bounded (256/about 4 MiB) with explicit gateway/event-overload rejection."
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "summary": "Added a global JavaScript activation log budget (1024 entries/262144 chars) across live activations while preserving wave18 per-activation bounds; added direct proof that recognized first-party deployment expressions do not spawn the Node worker."
+    }
+  ],
+  "validation": {
+    "lane": "memory-under-150",
+    "branch": "vm3rem19/memory-under-150",
+    "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+    "baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+    "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+    "commands": [
+      {
+        "command": "python3 mechanical !!js scan vs native_eval.rs",
+        "result": "pass",
+        "output": "33 occurrences / 25 unique expressions; 25 recognized; missing=[]",
+        "evidence": "static-expression-coverage.json"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-cordis js_bridge --lib -q",
+        "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+        "result": "pass",
+        "output": "18 passed; 0 failed; 5 filtered out; includes first-party no-spawn, Node worker idle reap/respawn, live activation protection, per-activation bounds, and new global activation-log budget"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-api-gateway host_events --lib -q",
+        "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+        "result": "pass",
+        "output": "4 passed; 0 failed; 28 filtered out; broadcast Arc sharing, per-client count/byte overload close, pending waterfall overload rejection"
+      },
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-api-gateway --lib -q",
+        "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+        "result": "partial",
+        "output": "30 passed; 1 failed. Only failure: pre-existing untouched json::tests::numbers_match_json_stringify expected 123456789012345670000 but implementation emitted 123456789012345680000. Central bounded-channel tests in the same binary therefore passed except that unrelated JSON test."
+      },
+      {
+        "command": "rustfmt --edition 2024 crates/api/gateway/src/units/u001/host_events.rs crates/cordis/src/js_bridge/node_worker.rs",
+        "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+        "result": "pass"
+      },
+      {
+        "command": "git diff --check",
+        "cwd": "/Users/devin/dsh19-lane-memory-under-150",
+        "result": "pass"
+      }
+    ],
+    "cleanup": {
+      "/tmp/dsh19-memory-target": "deleted after validation; disk pressure was 696 MiB free before deletion and about 1.1 GiB after"
+    }
+  },
+  "memoryEvidence": "memory-bounds-and-rss-evidence.json",
+  "defects": [
+    "Whole-app post-patch RSS was not measured: no dsh/dsh-gpui binaries existed on the VM, shared disk fell to 696 MiB free during targeted checks, and building release artifacts was unsafe. The lane target was deleted.",
+    "The prior debug baseline shell+host was about 162 MiB after the transient Node worker disappeared, already above 150 MiB; only a release-mode whole-app measurement can decide the product budget.",
+    "cargo test -p dsh-api-gateway --lib had one unrelated failure in untouched json::tests::numbers_match_json_stringify (123456789012345670000 vs 123456789012345680000); 30/31 tests passed.",
+    "Session-control in-process streams remain intentionally oracle-unbounded in u002/control.rs and were not changed because wave18 documentation identifies that as oracle parity rather than the gateway broker defect.",
+    "Long interactive light-use and multi-hour idle growth remain unmeasured."
+  ]
+}

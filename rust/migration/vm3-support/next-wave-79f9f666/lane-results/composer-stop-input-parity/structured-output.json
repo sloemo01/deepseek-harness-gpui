@@ -1,0 +1,22 @@
+{
+  "lane": "composer-stop-input-parity",
+  "status": "complete-with-residuals",
+  "branch": "vm3rem19/composer-stop-input-parity",
+  "head": "ff74cab3e044f2b77fade13e23fe64eb3634019a",
+  "commits": [
+    "ff74cab3e composer input parity: native queue dock, retry capability fact, edit escape routing"
+  ],
+  "validation": "RTA-001 and RTA-002 verified already fixed in the merged baseline by code inspection: exact oracle stop rectangle (x=3 y=3 10x10 rx=3 in 16px box) driven by derive_input_bar primary_stops/interruptible, and stop_sequence.rs mechanically ports stop-sequence.ts with escape filters matching stop-shortcut.ts, cancel through session/cancel-request -> Session.cancel(), failures visible as transcript Error rows. PASS: cargo check -p dsh-gpui exit 0 (pre-existing warnings only). PASS: cargo test -p dsh-gpui, 65 passed/0 failed including 2 new queue-dock unit tests. PASS: rustfmt --edition 2024 --check clean. NOT RUN: cargo test -p dsh-client-ui-conversation (stopped under the disk-critical policy; crate unmodified by this lane, central79 baseline had 142 passing). Temporary target deleted (disk recovered to ~9.5GiB free); stale wave18 /tmp/dsh18-controlled-target also removed. Branch not pushed (task did not request a push); no PR; canonical checkout untouched.",
+  "defects": [
+    "Attachment state/intake still absent from the native composer: no picker/drop/uploads/rail/intake pre-check; ui-conversation intake helpers unwired in the shell.",
+    "Slash-command claim/blocked state unwired: shell composer phase is only Plain/Sending; no command menu, claim ghost hint, adjudicating/submitting phases, or blocked surface despite the input machine existing in dsh_client_ui_core.",
+    "Permission/model/plan composer slots are not rendered in the shell composer row.",
+    "stop-shortcut pendingInteractions exclusion unported (no pending-interaction source in the native shell).",
+    "stopSequenceMs hardcoded to the 500ms host-schema default behind the re-reading closure seam; no Host-synced volatile config channel exists natively.",
+    "Access-denial facts (prompt/cancel/upload denied) never populated; useAccess source missing natively.",
+    "Queue dock rows with attachments render text preview only: no image thumbnails or file chips; exact QueueDock.module.css geometry not reproduced (vm5 visual territory).",
+    "Shell composer send arrow still uses the icon-font glyph rather than the oracle verbatim path geometry.",
+    "No runtime/visual validation performed; validation is compile + unit tests only."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/composer-stop-input-parity/evidence.json"
+}

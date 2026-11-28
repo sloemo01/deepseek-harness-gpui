@@ -1,0 +1,18 @@
+{
+  "schema": "dsh.vm3.rta006.static-contract-checks.v1",
+  "all_passed": true,
+  "checks": {
+    "baseline_backend_inline_empty_registry": true,
+    "baseline_backend_no_registration_call": true,
+    "central_backend_inline_empty_registry": true,
+    "central_no_native_bash_registration": true,
+    "turn_services_installs_executor_only": true,
+    "oracle_web_disables_host_tool_rows": true,
+    "oracle_standard_preset_mounts_shell_and_file_tools": true,
+    "oracle_base_mounts_security_plane": true,
+    "vm4_branch_registers_bash": true,
+    "vm4_branch_has_no_file_tool_registration": true,
+    "vm4_bash_uses_raw_command_not_sandbox_executor": true,
+    "vm4_bash_schema_omits_workdir": true
+  }
+}

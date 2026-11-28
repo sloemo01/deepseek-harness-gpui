@@ -1,0 +1,246 @@
+{
+  "backendDefectsFixed": [
+    {
+      "defect": "Mutation path segments accepted only strings, so numeric array indexes such as models[0] were rejected before mutation.",
+      "fix": "Unsigned integer JSON path segments are converted to their oracle string index form before json_path/apply_path_op.",
+      "location": "rust/apps/web/src/backend.rs:1449"
+    },
+    {
+      "defect": "settings/rejected failures carried empty details instead of the exact SettingsRejectionDetails object.",
+      "fix": "All validation/access rejection paths now use details exactly {ns}.",
+      "location": "rust/apps/web/src/backend.rs:1116-1127"
+    },
+    {
+      "defect": "openSettingsDocument returned an extra implementation path and used a non-oracle failure shape.",
+      "fix": "Success is exactly {opened:true}; spawn failure is gateway/internal with message path open failed: <error>.",
+      "location": "rust/apps/web/src/backend.rs:4227-4244"
+    },
+    {
+      "defect": "llm-deepseek-account autoGenerate was hand-approximated false although the oracle never configures that plugin instance false.",
+      "fix": "autoGenerate for llm-deepseek-account is now true; the remaining false list matches mechanical grep evidence for production configure({auto:false}) registrations.",
+      "location": "rust/apps/web/src/backend.rs:715-737"
+    },
+    {
+      "defect": "Writes used schema-default-resolved base as the replacement/unset write base. This dropped explicitly inherited composition values (notably agent-default-model provider deepseek-official/model deepseek-flash) and made replacement/unset roundtrips differ from ConfigEditor.",
+      "fix": "Catalog generation now emits raw inherited writeBase and backend writes pin, compare, and canonicalize against that raw inherited layer. User override is omitted when equal to raw inherited config.",
+      "location": "rust/apps/web/src/backend.rs:655-663,1335-1365"
+    },
+    {
+      "defect": "Revision and document-updated emission advanced even when a write produced no raw override change; oracle revisions are fingerprints of uid/schema/raw config and advance only on raw change.",
+      "fix": "Writes compare canonical prior/next user layer, increment revision and publish settings/document-updated only when the override changed. Legacy stored user equal to writeBase is canonicalized away at open.",
+      "location": "rust/apps/web/src/backend.rs:1174-1176,1318-1388"
+    }
+  ],
+  "baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "branch": "vm3rem19/settings-catalog-visual-validation",
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "chatAffectingExactOptions": {
+    "additionalShellConsumedKeys": [
+      "action-cards.enabled",
+      "locale.preference",
+      "permission.defaultPreset",
+      "session-log-deepseek.enabled",
+      "ui-settings.enabled",
+      "ui-settings-account.modelOnboarding",
+      "ui-settings-models.credentialOnboarding",
+      "ui-theme.preference/font sizes/font families"
+    ],
+    "ui-chat": {
+      "collapseTiming": {
+        "default": "completion",
+        "type": "union",
+        "values": [
+          "completion",
+          "next-input"
+        ]
+      },
+      "foldedReplies": {
+        "default": "all",
+        "type": "union",
+        "values": [
+          "all",
+          "final"
+        ]
+      },
+      "linkOpening": {
+        "default": "sidebar",
+        "type": "union",
+        "values": [
+          "sidebar",
+          "new-tab"
+        ]
+      },
+      "performanceUsage": {
+        "default": "detailed",
+        "type": "union",
+        "values": [
+          "compact",
+          "detailed"
+        ]
+      },
+      "transcriptView": {
+        "meta": {
+          "loose": true
+        },
+        "schemaDefault": null,
+        "shellFallback": "standard",
+        "type": "union",
+        "values": [
+          "compact",
+          "standard",
+          "detailed",
+          "verbose",
+          "normal",
+          "expanded"
+        ]
+      }
+    },
+    "ui-conversation": {
+      "busyEnter": {
+        "default": "queue",
+        "type": "union",
+        "values": [
+          "queue",
+          "steer"
+        ]
+      },
+      "maxConcurrentFileUploads": {
+        "default": 2,
+        "min": 1,
+        "step": 1,
+        "type": "number"
+      }
+    }
+  },
+  "commits": [
+    {
+      "sha": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+      "subject": "Fix oracle settings catalog write semantics"
+    }
+  ],
+  "evidenceFiles": [
+    "evidence.json",
+    "extract-settings-catalog.oracle.mjs",
+    "settings-catalog.oracle.json",
+    "cargo-check-dsh-app-web.log",
+    "cargo-test-settings-catalog.log"
+  ],
+  "head": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+  "lane": "settings-catalog-visual-validation",
+  "oracleCatalog": {
+    "artifact": "settings-catalog.oracle.json",
+    "artifactSha256": "95843aa56f4dc993ee121167d5e16910ecfc5f86932f571aed2ac643a031dd43",
+    "byteForByteEqual": true,
+    "embeddedBytes": 91298,
+    "embeddedPath": "rust/apps/web/src/settings_catalog.json",
+    "embeddedSha256": "95843aa56f4dc993ee121167d5e16910ecfc5f86932f571aed2ac643a031dd43",
+    "extractor": "extract-settings-catalog.oracle.mjs",
+    "extractorSha256": "6ee54183a300bc2e767bd258a3af93cc19f1c380b062f787ac65d2584eda9910",
+    "method": "Mechanically executed the TypeScript oracle parseEntryYaml over packages/bundle/base/cordis.patch.yml and packages/bundle/web-app/cordis.patch.yml, composed entry config layers, projected volatile forms, and emitted schema/defaultValue/volatileAccess/writeBase.",
+    "namespaceCount": 30,
+    "namespaces": [
+      "action-cards",
+      "agent-default-model",
+      "agent-loop",
+      "agent-preset-registry",
+      "connection",
+      "llm-deepseek",
+      "llm-deepseek-account",
+      "llm-pi-ai",
+      "locale",
+      "mcp-manager",
+      "permission",
+      "product-analytics",
+      "session-log-deepseek",
+      "shortcuts",
+      "subagent",
+      "subagent-model-selection-settings",
+      "ui-account-notifications",
+      "ui-chat",
+      "ui-context-menu",
+      "ui-conversation",
+      "ui-settings",
+      "ui-settings-account",
+      "ui-settings-general",
+      "ui-settings-models",
+      "ui-sidebar-documentpreview",
+      "ui-theme",
+      "ui-workspace",
+      "web",
+      "web-deepseek-api",
+      "web-search-deepseek"
+    ],
+    "nonemptyWriteBase": {
+      "agent-default-model": {
+        "model": "deepseek-flash",
+        "provider": "deepseek-official"
+      },
+      "product-analytics": {
+        "enabled": true
+      },
+      "web": {
+        "fetchProvider": "http"
+      },
+      "web-search-deepseek": {
+        "apiKeyEnv": "DEEPSEEK_API_KEY"
+      }
+    }
+  },
+  "repository": "/Users/devin/dsh19-lane-settings-catalog-visual-validation",
+  "residuals": [
+    "No GUI screenshot was produced because this lane is backend/catalog validation and vm5 owns the visual Settings/right-sidebar implementation.",
+    "The Rust backend models only volatile settings overrides in its JSON store. Nonvolatile/manual external profile edits and overlay startup-only profile failures remain outside this lane backend emulation.",
+    "A disk-critical interruption occurred after the final passing focused test output had been written; compilation was stopped as instructed and /tmp/dsh19-settings-target was deleted. No further build was started."
+  ],
+  "roundtripValidation": {
+    "conflict": "A stale ui-chat update with expectedRevision 0 after revision 1 is settings/conflict with details {ns,expected,actual}.",
+    "describe": "Initial ui-chat value includes schema/default composition, base includes inherited/schema-resolved values, user is {} when no override.",
+    "mutate": "Ordered set operations create llm-pi-ai providers.custom and then mutate providers.custom.models[0].id; nested object-form effective values validate.",
+    "persistence": "Reopening the same state root preserves the sparse ui-chat and llm-pi-ai user layers while refreshing catalog-owned base rows.",
+    "rawInheritedReplace": "replace agent-default-model with {model:deepseek-v4-pro} pins provider deepseek-official in user; replace {} canonicalizes user away and effective model returns inherited deepseek-flash.",
+    "replace": "replace ui-conversation with {busyEnter:steer} yields sparse user exactly {busyEnter:steer}; schema default maxConcurrentFileUploads remains effective 2 but is not written into user.",
+    "unchangedWrite": "Repeating the same ui-chat update with expectedRevision 1 returns revision 1, matching raw-config fingerprint semantics.",
+    "unset": "unset ui-conversation.busyEnter removes the sparse override and effective busyEnter returns queue.",
+    "update": "update ui-chat.performanceUsage compact with expectedRevision 0 returns revision 1, sparse user {performanceUsage:compact}, effective value compact while unrelated linkOpening remains sidebar."
+  },
+  "scopeObserved": "Backend/catalog/mutation/persistence/copy-contract validation only; no vm5-owned visual Settings/right-sidebar implementation was changed.",
+  "status": "completed",
+  "temporaryTarget": {
+    "deleted": true,
+    "path": "/tmp/dsh19-settings-target"
+  },
+  "validation": [
+    {
+      "command": "cmp -s /tmp/dsh19-oracle-catalog-writebase.json rust/apps/web/src/settings_catalog.json",
+      "result": "exit 0; byte-for-byte equal"
+    },
+    {
+      "command": "shasum -a 256 rust/apps/web/src/settings_catalog.json",
+      "result": "95843aa56f4dc993ee121167d5e16910ecfc5f86932f571aed2ac643a031dd43"
+    },
+    {
+      "command": "git diff --check",
+      "result": "exit 0"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib",
+      "log": "cargo-check-dsh-app-web.log",
+      "result": "exit 0; Finished dev profile in 5.32s; 14 pre-existing warnings"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib settings_catalog_tests --no-fail-fast",
+      "log": "cargo-test-settings-catalog.log",
+      "result": "exit 0; test result: ok. 7 passed; 0 failed; 0 ignored; 86 filtered out"
+    }
+  ],
+  "visualIntegrationContracts": {
+    "canonicalWriteBase": "Visual reset/replace behavior must not assume schema defaults are raw inherited config; backend now canonicalizes against raw writeBase, so user {} means no override even when effective values are nonzero defaults or explicit composition config.",
+    "copy": "User-facing copy remains locale-owned frontend copy. Backend supplies schema/meta/data only and must not invent labels; schema extraction preserves oracle volatile/default/min/max/step/pattern/role metadata for visual rendering.",
+    "describeConsumption": "Visual code must consume namespace.value as effective settings, namespace.user only as sparse override/draft state, namespace.base only as inherited/schema-resolved reference, and namespace.revision for optimistic writes. rust/apps/dsh-gpui/src/main.rs:5248-5456 does consume value through setting().",
+    "invalidation": "settings/document-updated must trigger a fresh settings/describe rather than local hand-merging. rust/apps/dsh-gpui/src/main.rs:5052-5056 does this.",
+    "ownership": "No vm5-owned visual/right-sidebar code was edited. These are contracts central79/vm5 must continue to satisfy.",
+    "secrets": "Remote describe must use redacted secret values plus the {path,set} sidecar; visual editors must write replacements through mutation rather than expecting plaintext secrets in value/base/user.",
+    "wireArguments": "settings/update and settings/mutate use named Typert object arguments and omit expectedRevision entirely when unfenced. rust/apps/dsh-gpui/src/main.rs:2176-2184 and settings_integrations.rs:150-170 implement this; positional projection tests at main.rs:16250-16280 cover exact wire names."
+  },
+  "workingTreeAfterCommit": "clean"
+}

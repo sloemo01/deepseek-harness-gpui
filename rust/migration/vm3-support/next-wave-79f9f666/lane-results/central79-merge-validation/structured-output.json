@@ -1,0 +1,17 @@
+{
+  "lane": "central79-merge-validation",
+  "status": "complete",
+  "branch": "vm3rem19/central79-merge-validation",
+  "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "commits": [
+    "0c4b9b003a03920de4b50223b0f8000816aa0b71 Merge central 79f9f666 into wave18 validation"
+  ],
+  "validation": "PASS: CARGO_TARGET_DIR=/tmp/dsh19-central79-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web (exit 0, warnings only). PASS: cargo test -p dsh-client-ui-conversation -p dsh-client-ui-chat --lib (ui-chat 268 passed/0 failed/1 ignored; ui-conversation 142 passed/0 failed). rustfmt exit 0. Temporary 1.2G target directory deleted. Branch pushed; remote head matches local head.",
+  "defects": [
+    "No runtime/native/browser visual screenshot validation was performed in this merge lane.",
+    "cargo check still reports pre-existing workspace warnings, including 70 warnings in dsh-gpui; there are no compile errors.",
+    "Central's simplified flat tool-row renderer and browser Turn-row suppression were intentionally not adopted where they conflicted with required wave18 TurnProcess/process-group/tool residual behavior; later visual lanes should inspect this integration surface.",
+    "Incoming central evidence Markdown retains intentional hard-break trailing spaces, so git diff --check reports whitespace in rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/central79-merge-validation/evidence.json"
+}

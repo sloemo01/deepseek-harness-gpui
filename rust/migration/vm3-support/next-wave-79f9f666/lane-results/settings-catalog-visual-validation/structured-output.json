@@ -1,0 +1,21 @@
+{
+  "lane": "settings-catalog-visual-validation",
+  "status": "completed",
+  "branch": "vm3rem19/settings-catalog-visual-validation",
+  "head": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+  "commits": [
+    "bd59951a016a6fd2f1fd58be4d53ffbb88b71185 Fix oracle settings catalog write semantics"
+  ],
+  "validation": "PASS: oracle-extracted catalog is byte-for-byte equal to embedded rust/apps/web/src/settings_catalog.json (sha256 95843aa56f4dc993ee121167d5e16910ecfc5f86932f571aed2ac643a031dd43, 91298 bytes, 30 namespaces); git diff --check exit 0; CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib exit 0; CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib settings_catalog_tests --no-fail-fast passed 7/7. Roundtrips covered describe/update/unchanged write/conflict/mutate/replace/unset/raw-inherited canonicalization/persistence reopen. Temporary target was deleted after the disk-critical instruction; no further build started.",
+  "defects": [
+    "FIXED: numeric JSON mutation path indexes were rejected; unsigned integer segments now map to oracle array indexes.",
+    "FIXED: settings/rejected details were empty; they are now exactly {ns}.",
+    "FIXED: openSettingsDocument returned an extra path and wrong failure shape; success is exactly {opened:true} and spawn failure uses gateway/internal path open failed: <error>.",
+    "FIXED: llm-deepseek-account autoGenerate was incorrectly false; oracle production registrations leave it true.",
+    "FIXED: replace/unset used schema defaults rather than raw inherited composition config as write base; catalog now carries writeBase and backend pins/canonicalizes sparse user overrides against it.",
+    "FIXED: revision/document-updated advanced for no-op writes; revision now follows raw override changes and unchanged writes retain revision.",
+    "RESIDUAL: no GUI screenshot because vm5 owns visual Settings/right-sidebar and this lane did not reimplement it.",
+    "RESIDUAL: backend store models volatile overrides only; nonvolatile/manual external profile edits and startup-only overlay failures remain outside this lane emulation."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/settings-catalog-visual-validation/evidence.json plus settings-catalog.oracle.json, extract-settings-catalog.oracle.mjs, cargo-check-dsh-app-web.log, cargo-test-settings-catalog.log. Visual integration contracts are recorded in evidence.json: consume effective value, sparse user, schema/inherited base, revision-fenced named-object writes, refresh on settings/document-updated, preserve raw-write-base canonicalization and locale-owned copy."
+}

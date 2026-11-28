@@ -1,0 +1,170 @@
+{
+  "01-initial-connecting.png": {
+    "bytes": 1410701,
+    "sha256": "33fcfde0b074e966363e9395cce47b629027d2007fceed077f14529f2a6c3ed4"
+  },
+  "02-connected-hero.png": {
+    "bytes": 1410691,
+    "sha256": "11d01fe553bab8a85cced37de5cbeb21ec6ae6800a817b79e73a34bd1b512f84"
+  },
+  "03-running-stop-visible.png": {
+    "bytes": 1416752,
+    "sha256": "275ca9eec4f6a8b6c6d5075edef66d33a6cabe81b150045a7a5c3c7fbbe3e6e7"
+  },
+  "04-running-streaming-second-view.png": {
+    "bytes": 1415625,
+    "sha256": "c2ecf9637d69051a18ffee83665fe2ca06585582cc73a897e55d895744800907"
+  },
+  "05-after-double-escape-800ms.png": {
+    "bytes": 1419964,
+    "sha256": "2a6b567d1e3f68aef087194f680bfd31a2092cf13bf3599af404170e67a32915"
+  },
+  "06-stopped-state.png": {
+    "bytes": 1421494,
+    "sha256": "1405e7500c9df0ad6b8e18d09cd32fd55cba0a194ed6fb7d9f8e1dd0f9a49170"
+  },
+  "06b-turn1-later.png": {
+    "bytes": 1433500,
+    "sha256": "17fd76140bb61c027034255b9c3e48f1dce2e469d13a0bdcc828514170b89785"
+  },
+  "07-second-turn-running.png": {
+    "bytes": 1432001,
+    "sha256": "87c118e5b8ad18ea3c7d2af3e5d6de6a843f812cdf5cae57bc7f6e5b519e5e20"
+  },
+  "08-second-turn-complete-stats.png": {
+    "bytes": 1432084,
+    "sha256": "61b687c012f93df055fe61301aad1fe7d2f43b470412952fecb7c1838c5bd131"
+  },
+  "09-terminal-created.png": {
+    "bytes": 1435864,
+    "sha256": "73f330e6428687b6223772f8cdf580d4ca2031aad1447ced65914ddd066bc511"
+  },
+  "10-terminal-input-output.png": {
+    "bytes": 1436499,
+    "sha256": "115b2f4cd6160ab4273c84c2fd45b621ebc22268728341713caa1d715fada499"
+  },
+  "18-final-screen-after-quit.png": {
+    "bytes": 2052470,
+    "sha256": "c32cbfabb7834193de2172fe0cba921e83dd8e9387d25e39fb3535fd79ada14b"
+  },
+  "20-cancel-test-streaming.png": {
+    "bytes": 1435658,
+    "sha256": "4b3adfcedff2dd79289106bfd674b3b79ac83d074b8dcecd5c45c221077920d3"
+  },
+  "21-cancel-test-streaming-3s.png": {
+    "bytes": 1425546,
+    "sha256": "7407304dbd3457921e0c82d9a93903da0c5b2282b49f73992dae1ac7bc4159f9"
+  },
+  "22-cancel-test-after-escape-700ms.png": {
+    "bytes": 1426447,
+    "sha256": "442dcc545c098fcd1c723d7049d4fa641b76c101250a5718bec2f703efb6d256"
+  },
+  "23-cancel-test-after-escape-3s.png": {
+    "bytes": 1427721,
+    "sha256": "34ab29e97bf2da3ba48b998e8eabf0006f9a67c159d1ebefe28e2efa5b125642"
+  },
+  "24-cancel-test-later.png": {
+    "bytes": 1436172,
+    "sha256": "36358134b6642d07e1025c0bf7ec7b40e94b505f3d7e37524826769cf20a5a73"
+  },
+  "25-turn-usage-panel-click.png": {
+    "bytes": 1435973,
+    "sha256": "7df4013abea585e5e14bfce6da834deb65f4ad4c35c04bbdc2f9087259e698ff"
+  },
+  "26-stats-pills-click.png": {
+    "bytes": 1435915,
+    "sha256": "3a268bc48f2041e139cbf60cee4f4e3a99b5c0c592854f1dc3a26c40a5248b22"
+  },
+  "27-after-pill-clicks.png": {
+    "bytes": 1435973,
+    "sha256": "7df4013abea585e5e14bfce6da834deb65f4ad4c35c04bbdc2f9087259e698ff"
+  },
+  "28-turn-usage-panel-click-corrected.png": {
+    "bytes": 1455711,
+    "sha256": "62f18ac6b1e95b36b3ebe865e1f3ad4a5f9b1a5567fac1bfc1c425268c8925c2"
+  },
+  "29-stats-pills-click-corrected.png": {
+    "bytes": 1453968,
+    "sha256": "4a448c3259ac0fc38d78a283cbcbcc16db0037f63d68c117c40d9a0934b3307f"
+  },
+  "30-terminal-create-attempt.png": {
+    "bytes": 1438402,
+    "sha256": "fb3d6268b3e7ee446e8fb191c3639be3ba770bac86d736708d8e8364b798f664"
+  },
+  "31-terminal-input-output.png": {
+    "bytes": 1447044,
+    "sha256": "e440fa6a95f1a64e45db084de9db8f0fb4f4036aab6d70744acd9090f04be52f"
+  },
+  "32-terminal-after-close.png": {
+    "bytes": 1446816,
+    "sha256": "98b26c74189ba8278a626cae3ab5d95966f020dd9623c7d9dc718a9309ac6924"
+  },
+  "33-terminal-after-close2.png": {
+    "bytes": 1471839,
+    "sha256": "696dfd1b91d0e53a6a0f998f60f2b6fd945c627476a2507d7335e94515053a69"
+  },
+  "34-workspace-files-panel.png": {
+    "bytes": 1453810,
+    "sha256": "de7970c9ba9f074a88c8bbe57a08e0d78207a8a05a95e501c536ffb8821c7a71"
+  },
+  "35-settings-general.png": {
+    "bytes": 1453556,
+    "sha256": "4b5fe122e343db59b9a3ed9bc26fc0b17f8a7eedb97ff16b8325d6d252c4e40a"
+  },
+  "36-settings-opened.png": {
+    "bytes": 1465603,
+    "sha256": "90adaf134780a94630d10fd36b1aca558aebde6f57c79cb7162f0816944c1319"
+  },
+  "37-settings-dark.png": {
+    "bytes": 1428637,
+    "sha256": "a1491538be79810520160ef85f36702636f938e12ecbb58d6ec9cac4911958a5"
+  },
+  "38-settings-system-roundtrip.png": {
+    "bytes": 1465656,
+    "sha256": "e0532110ef52a63943e4740c4b461de7461c0f16e259ce48844775404ae4427e"
+  },
+  "39-settings-closed.png": {
+    "bytes": 1453636,
+    "sha256": "6e970116e0de8567a5006f60ed07dc9e37482bbeff0d5c19c2f5428a5ebdb65e"
+  },
+  "40-sidebar-more-menu.png": {
+    "bytes": 1457175,
+    "sha256": "882454d6946980da75446b68e2dfa0d2bbd13afb7ad254e51e947290c75f3f37"
+  },
+  "zoom-02-top-before.png": {
+    "bytes": 6815,
+    "sha256": "6e0bbeb4985e81c53c3cd5f80a3f66cd06968bb93b6121001b9b3ef9afaecc66"
+  },
+  "zoom-03-composer-button.png": {
+    "bytes": 27671,
+    "sha256": "12a363018dedf146e67f80b702a0e0f678cdf6c37912e39adfd1a20c004fb078"
+  },
+  "zoom-04-composer-button.png": {
+    "bytes": 27671,
+    "sha256": "12a363018dedf146e67f80b702a0e0f678cdf6c37912e39adfd1a20c004fb078"
+  },
+  "zoom-05-composer-button.png": {
+    "bytes": 27671,
+    "sha256": "12a363018dedf146e67f80b702a0e0f678cdf6c37912e39adfd1a20c004fb078"
+  },
+  "zoom-06-composer-button.png": {
+    "bytes": 27671,
+    "sha256": "12a363018dedf146e67f80b702a0e0f678cdf6c37912e39adfd1a20c004fb078"
+  },
+  "zoom-20-composer-button.png": {
+    "bytes": 143417,
+    "sha256": "dae3c859e7dca359a6aab5dcd938fdac8e8b8f7f85f9f65371ede8e77ecdcf0d"
+  },
+  "zoom-21-composer-button.png": {
+    "bytes": 143417,
+    "sha256": "dae3c859e7dca359a6aab5dcd938fdac8e8b8f7f85f9f65371ede8e77ecdcf0d"
+  },
+  "zoom-34-search-placeholder.png": {
+    "bytes": 43192,
+    "sha256": "7c53423213e54bf3c11e7124c1f95a9404948fbe3b97e9717fe9d35a303ae6a1"
+  },
+  "zoom-floating-overlay.png": {
+    "bytes": 53128,
+    "sha256": "aa07d7a8747c2a178412bc626a8aa0c3f75f800eae3b89dc8301424dfe27c5ff"
+  }
+}

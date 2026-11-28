@@ -1,0 +1,146 @@
+{
+  "lane": "central79-merge-validation",
+  "status": "complete",
+  "branch": "vm3rem19/central79-merge-validation",
+  "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "remote_head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "pushed": true,
+  "parents": [
+    "ec3c2e7fbcd0c6df91505f8a7ac50ecb70f8443f",
+    "79f9f666bd07bdb561e93df4d15481bf9028ec9e"
+  ],
+  "worktree": "/Users/devin/dsh19-lane-central79-merge-validation",
+  "merge": "Merge commit created locally from validation baseline ec3c2e7fb and central 79f9f666; no PR created; no force-push; canonical repository checkout was not switched or edited.",
+  "conflict_resolutions": [
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "resolution": "Combined central backend readiness/apply_backend_state boot sequencing with wave18 InputPhase composer state. Deliberately did not restore the pre-wave18 unconditional start_running_clock ticker; the wave18 paused/resumable running_clock_active bridge remains the canonical clock path.",
+      "central_preserved": [
+        "backend_state readiness handoff",
+        "settings/account refresh on backend ready",
+        "vm5 shell composition"
+      ],
+      "wave18_preserved": [
+        "paused running clock lifecycle",
+        "composer input-machine state",
+        "stop/cancel sequencing",
+        "settings and terminal composition"
+      ]
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "resolution": "Merged central typed transcript facts, localized system-prompt projection, reasoning language, process activity icons, markdown geometry, and terminal TurnStatus typography into the wave18 lossless/rich transcript. Wave18 prepared user content, reasoning disclosures, process groups, browser TurnProcess projection, native ui-tool trees, ask-input threading, memory bounding, and tests were retained.",
+      "central_preserved": [
+        "typed system-prompt/context surfaces",
+        "Reasoning language field",
+        "ProcessActivity icons",
+        "markdown transcript geometry",
+        "typed TurnStatus typography"
+      ],
+      "wave18_preserved": [
+        "PreparedUserContent user rows",
+        "expandable ReasoningRow",
+        "ProcessGroup and TurnProcess rows",
+        "render_browser_tool_tree/ui-tool assembly",
+        "browser_rows_tail_within memory bounds",
+        "tool/ask-input residuals"
+      ],
+      "integration_note": "The central simplified flat Tool row renderer was not adopted because it would remove the explicitly required wave18 oracle-derived tool residual presentation; central typed/visual facts were applied around that richer renderer."
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs",
+      "resolution": "Used central canonical rotated single chevron asset and hover styling, while preserving wave18 stable per-turn footer ids and Enter/Space keyboard activation.",
+      "central_preserved": [
+        "oracle chevron-down asset rotated 180 degrees while open",
+        "footer hover color"
+      ],
+      "wave18_preserved": [
+        "keyboard activation",
+        "stable turn/step element identity"
+      ]
+    },
+    {
+      "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "resolution": "Combined central retry/file-intake capability facts, Enter claiming, viewport-aware slots, and canonical contextPressure/contextBreakdown meter with wave18 exact vector stop/sending/send glyphs, reduced-motion timing, queue steering, independent stop cancellation, and oracle interruptible derivation.",
+      "central_preserved": [
+        "canonical ContextMeter projections and popover viewport slot signature",
+        "retry_available and file_intake_available capability gates",
+        "primary/non-primary button color split",
+        "oracle interruptible formula"
+      ],
+      "wave18_preserved": [
+        "exact vector action glyphs derived from InputBar.tsx markup",
+        "reduced-motion spinner duration",
+        "queue steering/cancel behavior",
+        "composer input-machine facts"
+      ],
+      "wave18_behavior_dropped": [
+        "plain context_used_percent dock text was superseded by the central canonical ContextMeter surface",
+        "the two-argument InputBarSlotRenderer surface was superseded by the central viewport/application-aware renderer"
+      ]
+    }
+  ],
+  "wave18_unique_files_still_different_from_central": [
+    "rust/Cargo.lock",
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh-gpui/src/stop_sequence.rs",
+    "rust/apps/web/Cargo.toml",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/settings_catalog.json",
+    "rust/apps/web/src/terminal.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/controller.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs",
+    "rust/crates/client/ui-chat/Cargo.toml",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+    "rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+    "rust/crates/client/ui-primitives/src/units/u131a/render.rs",
+    "rust/crates/client/ui-primitives/src/units/u131b/platform.rs",
+    "rust/crates/client/ui-primitives/src/units/u133a/menu.rs",
+    "rust/crates/client/ui-tool/Cargo.toml",
+    "rust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs",
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+    "rust/crates/cordis/src/js_bridge/mod.rs",
+    "rust/crates/cordis/src/js_bridge/native_eval.rs",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "rust/crates/ui-prelude/src/composer_view.rs"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh19-central79-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh19-lane-central79-merge-validation/rust",
+      "exit_code": 0,
+      "result": "Finished dev profile in 5.82s on final run; warnings only",
+      "log": "cargo-check.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh19-central79-target CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-client-ui-conversation -p dsh-client-ui-chat --lib",
+      "cwd": "/Users/devin/dsh19-lane-central79-merge-validation/rust",
+      "exit_code": 0,
+      "result": "dsh-client-ui-chat: 268 passed, 0 failed, 1 ignored; dsh-client-ui-conversation: 142 passed, 0 failed",
+      "log": "cargo-test-ui.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-chat/src/units/u115a/transcript.rs crates/client/ui-chat/src/units/u126a/turn_process_view.rs crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "exit_code": 0,
+      "result": "conflicted Rust files formatted"
+    },
+    {
+      "command": "rm -rf /tmp/dsh19-central79-target",
+      "exit_code": 0,
+      "result": "temporary low-debug target directory deleted after validation; measured approximately 1.2G before deletion"
+    }
+  ],
+  "residuals": [
+    "Validation is compile/unit-test evidence only; this lane did not launch the native or browser UI and captured no new screenshot.",
+    "cargo check emits pre-existing warnings across the workspace, including 70 warnings in dsh-gpui; no errors remain.",
+    "git diff --check flags intentional Markdown hard-break trailing spaces in the incoming central evidence file rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md; they were left byte-for-byte as central content.",
+    "The central simplified flat Tool row and central suppression of browser Turn rows were intentionally not used where they conflicted with the explicitly required wave18 TurnProcess/process-group/tool residual implementation; this is the main behavioral integration risk for later visual lanes to inspect."
+  ],
+  "screenshots": []
+}

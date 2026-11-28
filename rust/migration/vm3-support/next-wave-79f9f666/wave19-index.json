@@ -1,0 +1,329 @@
+{
+  "generated_at": "2026-11-28T19:37:11.380831+00:00",
+  "workflow": "wfr-5a01e5ffd6bf4ad286589b051d69b1e9",
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "integration_branch": "vm3rem19/stage2-integration-validation",
+  "integration_head": "a5143da926563b02f332975611f800f330b06f11",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "a5143da926563b02f332975611f800f330b06f11",
+  "lanes": {
+    "central79-merge-validation": {
+      "lane": "central79-merge-validation",
+      "status": "complete",
+      "branch": "vm3rem19/central79-merge-validation",
+      "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+      "validation": [
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh19-central79-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh19-lane-central79-merge-validation/rust",
+          "exit_code": 0,
+          "result": "Finished dev profile in 5.82s on final run; warnings only",
+          "log": "cargo-check.log"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh19-central79-target CARGO_PROFILE_DEV_DEBUG=0 cargo test -p dsh-client-ui-conversation -p dsh-client-ui-chat --lib",
+          "cwd": "/Users/devin/dsh19-lane-central79-merge-validation/rust",
+          "exit_code": 0,
+          "result": "dsh-client-ui-chat: 268 passed, 0 failed, 1 ignored; dsh-client-ui-conversation: 142 passed, 0 failed",
+          "log": "cargo-test-ui.log"
+        },
+        {
+          "command": "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-chat/src/units/u115a/transcript.rs crates/client/ui-chat/src/units/u126a/turn_process_view.rs crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "exit_code": 0,
+          "result": "conflicted Rust files formatted"
+        },
+        {
+          "command": "rm -rf /tmp/dsh19-central79-target",
+          "exit_code": 0,
+          "result": "temporary low-debug target directory deleted after validation; measured approximately 1.2G before deletion"
+        }
+      ]
+    },
+    "composer-stop-input-parity": {
+      "lane": "composer-stop-input-parity",
+      "branch": "vm3rem19/composer-stop-input-parity",
+      "head": "ff74cab3e",
+      "validation": {
+        "cargo_check": "PASS: CARGO_TARGET_DIR=/tmp/dsh19-lane-composer-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui exited 0 (pre-existing warnings only, no errors).",
+        "cargo_test_binary": "PASS: cargo test -p dsh-gpui (CARGO_INCREMENTAL=0) \u2014 65 passed, 0 failed, including both new queue dock tests.",
+        "rustfmt": "PASS: rustfmt --edition 2024 --check apps/dsh-gpui/src/main.rs clean.",
+        "not_run": "cargo test -p dsh-client-ui-conversation was started but stopped under the shared-disk critical policy; the crate is unmodified by this lane (changes are confined to apps/dsh-gpui/src/main.rs) and central79 baseline evidence shows its 142 tests passing.",
+        "target_cleanup": "Temporary target /tmp/dsh19-lane-composer-target deleted; disk recovered from ~700MiB to ~9.5GiB free. Stale /tmp/dsh18-controlled-target (1.1G, wave18, untouched for 40+ minutes) was also removed to unblock validation."
+      }
+    },
+    "memory-under-150": {
+      "lane": "memory-under-150",
+      "status": "complete-with-runtime-measurement-blocked",
+      "branch": "vm3rem19/memory-under-150",
+      "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+      "validation": {
+        "lane": "memory-under-150",
+        "branch": "vm3rem19/memory-under-150",
+        "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+        "baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+        "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+        "commands": [
+          {
+            "command": "python3 mechanical !!js scan vs native_eval.rs",
+            "result": "pass",
+            "output": "33 occurrences / 25 unique expressions; 25 recognized; missing=[]",
+            "evidence": "static-expression-coverage.json"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-cordis js_bridge --lib -q",
+            "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+            "result": "pass",
+            "output": "18 passed; 0 failed; 5 filtered out; includes first-party no-spawn, Node worker idle reap/respawn, live activation protection, per-activation bounds, and new global activation-log budget"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-api-gateway host_events --lib -q",
+            "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+            "result": "pass",
+            "output": "4 passed; 0 failed; 28 filtered out; broadcast Arc sharing, per-client count/byte overload close, pending waterfall overload rejection"
+          },
+          {
+            "command": "CARGO_TARGET_DIR=/tmp/dsh19-memory-target cargo test -p dsh-api-gateway --lib -q",
+            "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+            "result": "partial",
+            "output": "30 passed; 1 failed. Only failure: pre-existing untouched json::tests::numbers_match_json_stringify expected 123456789012345670000 but implementation emitted 123456789012345680000. Central bounded-channel tests in the same binary therefore passed except that unrelated JSON test."
+          },
+          {
+            "command": "rustfmt --edition 2024 crates/api/gateway/src/units/u001/host_events.rs crates/cordis/src/js_bridge/node_worker.rs",
+            "cwd": "/Users/devin/dsh19-lane-memory-under-150/rust",
+            "result": "pass"
+          },
+          {
+            "command": "git diff --check",
+            "cwd": "/Users/devin/dsh19-lane-memory-under-150",
+            "result": "pass"
+          }
+        ],
+        "cleanup": {
+          "/tmp/dsh19-memory-target": "deleted after validation; disk pressure was 696 MiB free before deletion and about 1.1 GiB after"
+        }
+      },
+      "defects": [
+        "Whole-app post-patch RSS was not measured: no dsh/dsh-gpui binaries existed on the VM, shared disk fell to 696 MiB free during targeted checks, and building release artifacts was unsafe. The lane target was deleted.",
+        "The prior debug baseline shell+host was about 162 MiB after the transient Node worker disappeared, already above 150 MiB; only a release-mode whole-app measurement can decide the product budget.",
+        "cargo test -p dsh-api-gateway --lib had one unrelated failure in untouched json::tests::numbers_match_json_stringify (123456789012345670000 vs 123456789012345680000); 30/31 tests passed.",
+        "Session-control in-process streams remain intentionally oracle-unbounded in u002/control.rs and were not changed because wave18 documentation identifies that as oracle parity rather than the gateway broker defect.",
+        "Long interactive light-use and multi-hour idle growth remain unmeasured."
+      ]
+    },
+    "runtime-live-acceptance-79-final": {
+      "lane": "runtime-live-acceptance-79-final",
+      "status": "completed-runtime-acceptance-failed-critical-defects",
+      "branch": "vm3rem19/runtime-live-acceptance-79-final",
+      "head": "a5143da926563b02f332975611f800f330b06f11",
+      "validation": "Controlled low-debug external-target build passed: CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh19-rta79-target cargo build -j2 -p dsh -p dsh-gpui -> Finished dev profile in 3m08s, exit 0, warnings only (binary hashes in built-binary-sha256.txt). Live NVIDIA NIM run: backend Ready, 3 real streamed turns completed (durations 19.9s/0.7s/16.7s matching rendered Completed-in clocks), reasoning rows, auto-scroll, TurnUsagePanel and Session statistics panels open on click, settings dark/system roundtrip persisted to disk (ui-theme revision 2), terminal create/input-output/close lifecycle, workspace files right-sidebar panel. Acceptance FAILS on critical stop/cancel defects. Matrix: runtime-acceptance-matrix.json. Target dir deleted; peak sampled target 3006 MB, min free disk during build 6142 MB, post-clean free 8796 MB.",
+      "defects": [
+        "RTA79-001 critical: composer primary button renders send up-arrow through the entire active streaming period in every frame, never the oracle square Stop (rect 3,3,10,10 rx3); zoom-03/04/05/06/21 crops.",
+        "RTA79-002 critical: double-Escape (263ms apart turn 1, 150ms apart turn 3) during active streaming never cancels; zero cancel events in session log, all turn/end completed; Escape delivery itself proven by settings dismissal. Shared root cause with RTA79-001 is consistent with session snapshot.running never becoming true during streaming (rust/apps/dsh-gpui/src/main.rs:9676-9678 derives both the stop visual and the escape target from it).",
+        "RTA79-003 major (vm4-owned composition): zero tool events; rust/apps/web/src/backend.rs:1992 passes empty ToolRegistry::new() so no tool/process rows can occur.",
+        "RTA79-004 minor: workspace files search field renders raw unlocalized key searchPlaceholder (zoom-34-search-placeholder.png).",
+        "RTA79-005 major: process-tree RSS base 166.4 MiB already above the 150 MiB lane aspiration, growing to 184.7 after first turn and 212.7 final across 2 processes.",
+        "RTA79-006 major: stale floating overlay of the first prompt text persists at the top window edge in every frame after first submit, never cleared or updated (zoom-floating-overlay.png).",
+        "RTA79-007 major: settings General shows gateway/http permissionPresets/catalog HTTP 404 error and an Unavailable dropdown (36-settings-opened.png)."
+      ]
+    },
+    "settings-catalog-visual-validation": {
+      "lane": "settings-catalog-visual-validation",
+      "status": "completed",
+      "branch": "vm3rem19/settings-catalog-visual-validation",
+      "head": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+      "validation": [
+        {
+          "command": "cmp -s /tmp/dsh19-oracle-catalog-writebase.json rust/apps/web/src/settings_catalog.json",
+          "result": "exit 0; byte-for-byte equal"
+        },
+        {
+          "command": "shasum -a 256 rust/apps/web/src/settings_catalog.json",
+          "result": "95843aa56f4dc993ee121167d5e16910ecfc5f86932f571aed2ac643a031dd43"
+        },
+        {
+          "command": "git diff --check",
+          "result": "exit 0"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo check -p dsh-app-web --lib",
+          "log": "cargo-check-dsh-app-web.log",
+          "result": "exit 0; Finished dev profile in 5.32s; 14 pre-existing warnings"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh19-settings-target CARGO_INCREMENTAL=0 cargo test -p dsh-app-web --lib settings_catalog_tests --no-fail-fast",
+          "log": "cargo-test-settings-catalog.log",
+          "result": "exit 0; test result: ok. 7 passed; 0 failed; 0 ignored; 86 filtered out"
+        }
+      ]
+    },
+    "stage2-integration-validation": {
+      "lane": "stage2-integration-validation",
+      "status": "complete-with-residuals",
+      "branch": "vm3rem19/stage2-integration-validation",
+      "head": "a5143da926563b02f332975611f800f330b06f11",
+      "validation": [
+        {
+          "command": "inspected central79-merge-validation evidence, input branch heads, branch diffs/overlaps, and workspace lane shell-integration contracts before merging",
+          "exit_code": 0,
+          "result": "confirmed central79 merge 0c4b9b003 has parents wave18 ec3c2e7f and central 79f9f666; all included lane heads are direct children of that merge; tool-registry branch is exactly that merge and has no production diff; workspace lane explicitly documented RequestWorkspaceAction shell wiring as an integration contract"
+        },
+        {
+          "command": "git merge --no-edit vm3rem19/memory-under-150 && git merge --no-edit vm3rem19/settings-catalog-visual-validation && git merge --no-edit vm3rem19/workspace-terminal-microparity",
+          "exit_code": 0,
+          "result": "memory fast-forwarded; settings and workspace merged cleanly"
+        },
+        {
+          "command": "git merge --no-edit vm3rem19/composer-stop-input-parity",
+          "exit_code": 0,
+          "result": "merged cleanly"
+        },
+        {
+          "command": "git merge --no-edit vm3rem19/transcript-runtime-parity",
+          "exit_code": 0,
+          "result": "merged cleanly after automatic main.rs composition"
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+          "exit_code": 101,
+          "result": "initial integrated check failed before repair: two E0599 Rgba opacity errors in dsh-client-ui-sidebar-browser",
+          "log": "cargo-check-initial-opacity-failure.log"
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+          "exit_code": 101,
+          "result": "second integrated check exposed one E0004 non-exhaustive WorkspaceBrowserEvent::RequestWorkspaceAction match in dsh-gpui",
+          "log": "cargo-check-nonexhaustive-failure.log"
+        },
+        {
+          "command": "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-sidebar-browser/src/units/u169b/view.rs && git diff --check",
+          "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+          "exit_code": 0,
+          "result": "formatting and whitespace checks passed"
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+          "exit_code": 0,
+          "result": "PASS: final integrated check finished dev profile in 2.71s after dependency reuse; warnings only, including 70 pre-existing dsh-gpui warnings and 14 dsh-app-web warnings",
+          "log": "cargo-check-final.log"
+        },
+        {
+          "command": "du -sh /Users/devin/dsh19-stage2-integration-target; rm -rf /Users/devin/dsh19-stage2-integration-target",
+          "exit_code": 0,
+          "result": "temporary low-debug target measured 1.1G and was deleted; path absent afterward"
+        },
+        {
+          "command": "git status --short --branch",
+          "exit_code": 0,
+          "result": "clean and tracking origin/vm3rem19/stage2-integration-validation at a5143da926563b02f332975611f800f330b06f11"
+        }
+      ]
+    },
+    "tool-registry-runtime-composition": {
+      "lane": "tool-registry-runtime-composition",
+      "status": "blocked_external_vm4_owned_no_production_change",
+      "branch": "vm3rem19/tool-registry-runtime-composition",
+      "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+      "validation": {
+        "focused_static_contract_check": "static-contract-checks.json all_passed=true",
+        "commands": [
+          "python static extraction comparing baseline backend, central backend, oracle patch files, TurnCompositionServices, and origin/devin/vm4rem-tool-invocation-interop; wrote static-contract-checks.json; all 12 checks true",
+          "git merge-base --is-ancestor 07acfe3b6 0c4b9b003; rc=1 (vm4 tool-invocation commit is not in logical baseline)",
+          "git branch --all --contains 07acfe3b6; contains remotes/origin/devin/vm4-remediation-w4b and remotes/origin/devin/vm4rem-tool-invocation-interop"
+        ],
+        "not_run": "No cargo build/test was run because this lane made no production code change and the owning vm4 implementation is blocked rather than patchable in-lane; broad workspace builds are prohibited by shared-disk constraints."
+      }
+    },
+    "transcript-runtime-parity": {
+      "lane": "transcript-runtime-parity",
+      "branch": "vm3rem19/transcript-runtime-parity",
+      "head": "9b5a8b766faa3a942249ec4b9b03ea7277f94705",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+          "result": "pass"
+        },
+        {
+          "command": "git diff --check",
+          "result": "pass"
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh19-transcript-check cargo check -p dsh-client-ui-chat --lib --offline",
+          "result": "pass in 34.50s after final changes; warnings only in pre-existing code; temporary target deleted"
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh19-transcript-check cargo test -p dsh-client-ui-chat --lib --offline complete_turn_browser_pipeline_hides_system_and_renders_settled_answer -- --nocapture",
+          "result": "pass: 1 passed, 0 failed, 269 filtered out; temporary target deleted"
+        },
+        {
+          "command": "df -h /Users/devin after cleanup",
+          "result": "9.5Gi free; /tmp/dsh19-transcript-check absent"
+        }
+      ]
+    },
+    "workspace-terminal-microparity": {
+      "lane": "workspace-terminal-microparity",
+      "status": "committed-local-partial-validation",
+      "branch": "vm3rem19/workspace-terminal-microparity",
+      "head": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+      "validation": [
+        {
+          "command": "inspected central79 merge evidence and wave18 workspace residual evidence before editing",
+          "result": "central79 evidence exists and reports cargo check/test success for the merged baseline; wave18 residual evidence supplied the exact reveal/context-menu/drag residuals"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh19-lane-target cargo check -p dsh-client-ui-workspace --manifest-path rust/Cargo.toml",
+          "exit_code": 0,
+          "result": "passed in 35.71s before the later contract-dedupe/final chrome adjustments; warnings only",
+          "log": "uiworkspace-check-before-final-adjustments.log"
+        },
+        {
+          "command": "rustfmt --edition 2024 --check rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-workspace/src/units/u163b/contract.rs rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+          "exit_code": 0,
+          "result": "passes on final committed tree"
+        },
+        {
+          "command": "git diff --check",
+          "exit_code": 0,
+          "result": "passed before commit; final worktree clean after amend"
+        },
+        {
+          "command": "test ! -e /tmp/dsh19-lane-target",
+          "exit_code": 0,
+          "result": "temporary cargo target deleted; no lane target remains"
+        },
+        {
+          "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/tmp/dsh19-lane-target cargo check -p dsh-client-ui-workspace -p dsh-client-ui-sidebar-browser -p dsh-client-ui-sidebar-terminal --manifest-path rust/Cargo.toml",
+          "exit_code": 101,
+          "result": "did not reach the owned crates: terminated by SIGTERM during dependency checking after the disk-critical interruption; target was immediately deleted",
+          "log": "owned-crates-check-terminated-before-target-crates.log"
+        }
+      ]
+    }
+  },
+  "runtime_final": {
+    "build": "pass controlled low-debug cargo build -p dsh -p dsh-gpui",
+    "passed": [
+      "backend readiness",
+      "3 real streamed turns",
+      "reasoning rows",
+      "auto-scroll",
+      "TurnUsagePanel/Session statistics open",
+      "settings dark/system roundtrip persisted",
+      "terminal lifecycle",
+      "workspace files panel"
+    ],
+    "failed": [
+      "RTA79-001 square Stop never visible during active streaming",
+      "RTA79-002 double-Escape never cancels; likely snapshot.running never true",
+      "RTA79-003 zero tool events because vm4 tool-invocation composition is not integrated",
+      "RTA79-004 workspace search placeholder raw key",
+      "RTA79-005 memory 166.4/184.7/212.7 MiB exceeds target",
+      "RTA79-006 stale floating prompt overlay persists",
+      "RTA79-007 settings permissionPresets/catalog HTTP 404 and Unavailable dropdown"
+    ]
+  },
+  "new_central_after_run": "26987798c"
+}

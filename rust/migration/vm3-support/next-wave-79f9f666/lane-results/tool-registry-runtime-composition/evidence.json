@@ -1,0 +1,140 @@
+{
+  "schema": "dsh.vm3.rta006.tool-registry-runtime-composition.v1",
+  "lane": "tool-registry-runtime-composition",
+  "generated_at": "2026-11-28T18:44:59Z",
+  "status": "blocked_external_vm4_owned_no_production_change",
+  "baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "worktree": "/Users/devin/dsh19-lane-tool-registry-runtime-composition",
+  "branch": "vm3rem19/tool-registry-runtime-composition",
+  "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "git_status": "## vm3rem19/tool-registry-runtime-composition",
+  "root_cause": {
+    "summary": "The live desktop command plane constructs a fresh empty ToolRegistry inline and passes only that registry into TurnCompositionServices. TurnCompositionServices installs the native executor selection but registers no tool definitions. Admission and schema projection read definitions only from that registry, so the model request contains no bash/read/write/edit/search schemas; the model cannot emit ordinary tool calls and consequently no tool/call or tool/result rows/events can occur.",
+    "causal_chain": [
+      {
+        "step": "desktop boots profile then composes a separate browser command plane",
+        "evidence": "rust/apps/dsh/src/desktop.rs:155-175 boot_profile is awaited, but only llm and agentDefaultModel are read from runtime.booted; no tools service is read or passed."
+      },
+      {
+        "step": "desktop remote opens BrowserBackend without composition services",
+        "evidence": "rust/apps/dsh/src/desktop_remote.rs:156-164 install_desktop_remote accepts llm_runtime/default_model but no ToolRegistry, shell, fs, sandbox, system-prompt, working-directory, or preset service and calls BrowserBackend::open(state_root)."
+      },
+      {
+        "step": "backend creates an empty registry inline",
+        "evidence": "rust/apps/web/src/backend.rs:1896-1899 passes Arc::new(ToolRegistry::new()) directly into TurnCompositionServices::nvidia_nim_with_api_key_resolver."
+      },
+      {
+        "step": "turn services do not populate it",
+        "evidence": "rust/crates/api/session-controller/src/units/u002/composer.rs:2209-2220 installs only dsh_core_tool_executor_native::apply; no ToolRegistry::register call exists in TurnCompositionServices."
+      },
+      {
+        "step": "model-visible schemas are projected only from registry definitions",
+        "evidence": "rust/crates/api/session-controller/src/units/u002/composer.rs:1979-1993 resolves the agent scope and converts registry.definitions(...) into the model ToolDefinition list."
+      },
+      {
+        "step": "execution would use the same empty registry if a call existed",
+        "evidence": "rust/crates/api/session-controller/src/units/u002/composer.rs:2160-2171 sends model tool-call blocks to registry.execute_batch; with no registrations they cannot become successful ordinary shell/file executions."
+      }
+    ]
+  },
+  "oracle_contract": {
+    "composition_ownership": [
+      {
+        "evidence": "packages/bundle/base/cordis.patch.yml:246-259",
+        "fact": "host security plane mounts sandbox-local, sandbox-policy mode workspace-write rooted at process.cwd, and bash-sandbox."
+      },
+      {
+        "evidence": "packages/bundle/base/cordis.patch.yml:265-284",
+        "fact": "approval, permission presets, and shell-env remain host plane."
+      },
+      {
+        "evidence": "packages/bundle/base/cordis.patch.yml:551-554",
+        "fact": "fs-sandbox is the sandboxed ctx.fs provider."
+      },
+      {
+        "evidence": "packages/bundle/web-app/cordis.patch.yml:535-539",
+        "fact": "Web moves one-agent contributions behind agent presets rather than composing them process-wide."
+      },
+      {
+        "evidence": "packages/bundle/web-app/cordis.patch.yml:554-577",
+        "fact": "Web disables host-plane tool-bash/tool-pwsh/tool-fs/tool-fs-search rows."
+      },
+      {
+        "evidence": "packages/bundle/web-app/presets/standard.patch.yml:21-35",
+        "fact": "the standard preset mounts tool-bash or tool-pwsh by platform, tool-fs with applyPatch:false, and tool-fs-search."
+      }
+    ],
+    "required_security_properties": [
+      "shell execution must resolve through the sandboxing shell executor and sandbox-policy, never a raw unconfined child process;",
+      "file mutation must use the sandboxed filesystem provider, with workspace-write default and denial preservation;",
+      "working directory must be the session working-directory contract, not ambient process.cwd alone;",
+      "cancellation must reach the executing tool after dispatch, not only pre-dispatch;",
+      "tool schemas/output schemas/presentation must be mechanically derived from the oracle tool implementations and include file tools as well as shell."
+    ]
+  },
+  "ownership": {
+    "central_status": "central 79f9f666 still has the same inline empty ToolRegistry in rust/apps/web/src/backend.rs and no central tool-registration fix.",
+    "boot_profile_status": "rust/crates/boot/app-boot/src/units/u093a/factories.rs:781-792 creates another fresh empty ToolRegistry for the booted profile; inventory marks bash-sandbox/fs-sandbox/tool-bash/tool-fs/tool-fs-search as legacy admissions pending native factories (inventory.rs:91,443,687,707,711). Even if populated, desktop.rs does not pass that registry into BrowserBackend.",
+    "vm4_owner": "origin/devin/vm4rem-tool-invocation-interop",
+    "vm4_head": "07acfe3b641c4a850772125465cd2fa9966b5e2d",
+    "vm4_commit_subject": "Enable native bash tool invocation",
+    "vm4_ancestry": "commit 07acfe3b6 is contained by origin/devin/vm4rem-tool-invocation-interop and origin/devin/vm4-remediation-w4b, but is not an ancestor of logical baseline 0c4b9b003 (git merge-base --is-ancestor rc=1).",
+    "decision": "Do not duplicate or overwrite the vm4-owned backend tool-invocation composition in this lane. Produce blocker evidence and integration contracts instead."
+  },
+  "vm4_blocker_defects": [
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1244-1253",
+      "defect": "schema is hand-approximated: shortened description, omits workdir, background, escalation, conditional schema shape, and exact oracle output oneOf contract."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1282-1294",
+      "defect": "executes raw /bin/bash through tokio::process::Command using ambient process current_dir; no bash-sandbox, sandbox-policy, workspace root, approval, or sandbox result metadata participates."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1283-1290",
+      "defect": "writes the model command to a temp script and invokes bash on that path rather than preserving oracle bash -c argv behavior."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1303-1328",
+      "defect": "timeout behavior is a local select/drop approximation and does not preserve oracle shell settlement/background promotion semantics; cancellation after dispatch is not bridged into process termination."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1218-1225 plus 1326-1327/1347-1348",
+      "defect": "output capture reads the first 64 KiB and reports no spillPath, while oracle semantics are bounded tail output plus spill paths when available."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1585-1597",
+      "defect": "registers bash only; ordinary oracle file tools read/write/edit/read_image and fs-search tools remain absent, so the file/process rows required by RTA-006 still cannot occur."
+    },
+    {
+      "evidence": "vm4 rust/apps/web/src/backend.rs:1358-1360",
+      "defect": "registers globally in the ad-hoc BrowserBackend registry rather than through the oracle preset/scoped composition plane."
+    }
+  ],
+  "integration_contract_forOwningLane": [
+    "Expose or inject the composition-owned ToolRegistry and required host capabilities into BrowserBackend instead of constructing an anonymous empty registry at backend.rs:1897; desktop.rs must pass the booted composition services or BrowserBackend must become the single composition owner.",
+    "Register the standard-preset ordinary tools in the same scope model as the oracle: bash on POSIX or pwsh on Windows; read/read_image/write/edit with applyPatch disabled; fs-search; retain registrations for backend lifetime.",
+    "Construct shell execution through sandboxed_bash/SandboxBashExecutor over sandbox-local with the workspace-write policy; never use tokio::process::Command directly for model commands.",
+    "Construct file execution through fs-sandbox over fs-local using the same workspace-write policy and the session working-directory contract.",
+    "Adapt existing Rust u113a Tool implementations into canonical u022 ToolDefinition values without rewriting schemas by hand: preserve schema, output schema, ToolError name/code, cancellation after dispatch, presentation metadata, and render behavior.",
+    "Add focused tests proving registry schemas include bash/read/write/edit before a turn, a scripted model shell call commits tool/call and tool/result, file mutation inside workspace succeeds, outside-workspace mutation is sandbox-denied, and cancellation settles the tool event."
+  ],
+  "validation": {
+    "focused_static_contract_check": "static-contract-checks.json all_passed=true",
+    "commands": [
+      "python static extraction comparing baseline backend, central backend, oracle patch files, TurnCompositionServices, and origin/devin/vm4rem-tool-invocation-interop; wrote static-contract-checks.json; all 12 checks true",
+      "git merge-base --is-ancestor 07acfe3b6 0c4b9b003; rc=1 (vm4 tool-invocation commit is not in logical baseline)",
+      "git branch --all --contains 07acfe3b6; contains remotes/origin/devin/vm4-remediation-w4b and remotes/origin/devin/vm4rem-tool-invocation-interop"
+    ],
+    "not_run": "No cargo build/test was run because this lane made no production code change and the owning vm4 implementation is blocked rather than patchable in-lane; broad workspace builds are prohibited by shared-disk constraints."
+  },
+  "production_changes": [],
+  "commits": [],
+  "screenshots": [],
+  "residuals": [
+    "RTA-006 remains unresolved in the logical baseline until the vm4/general-host-composition owner replaces the ad-hoc empty registry with the oracle-derived secure scoped tool composition.",
+    "The existing vm4 bash-only branch must not be integrated as-is: it is security-unsafe and incomplete for file tools.",
+    "No runtime screenshot is relevant because this is a composition-plane blocker; absence of tool rows is the expected externally visible consequence."
+  ]
+}

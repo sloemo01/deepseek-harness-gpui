@@ -1,0 +1,142 @@
+warning: unused imports: `Deserialize` and `Serialize`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:8:13
+  |
+8 | use serde::{Deserialize, Serialize};
+  |             ^^^^^^^^^^^  ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `tokio_util::sync::CancellationToken`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:9:5
+  |
+9 | use tokio_util::sync::CancellationToken;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::message::RequestMessage`
+  --> crates/llm/llm/src/units/u085a/runtime.rs:13:5
+   |
+13 | use super::message::RequestMessage;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/llm/llm/src/units/u085a/mod.rs:23:9
+   |
+23 | pub use error::*;
+   |         ^^^^^^^^ the name `RETRY_CODE_CHOICES` in the value namespace is first re-exported here
+24 | pub use message::*;
+25 | pub use retry_policy::*;
+   |         --------------- but the name `RETRY_CODE_CHOICES` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: `dsh-llm-llm` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-llm-llm` to apply 3 suggestions)
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+    Checking dsh-client-ui-workspace v0.0.0 (/Users/devin/dsh19-lane-workspace-terminal-microparity/rust/crates/client/ui-workspace)
+warning: unused import: `ActiveTheme`
+ --> crates/client/ui-workspace/src/units/u163c/rename.rs:9:5
+  |
+9 |     ActiveTheme, div,
+  |     ^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+  --> crates/client/ui-workspace/src/units/u163c/toast.rs:11:34
+   |
+11 |         Animation, AnimationExt, App, Context, EventEmitter, IntoElement, Render, SharedString,
+   |                                  ^^^
+
+warning: unused import: `abbreviate_home_path`
+  --> crates/client/ui-workspace/src/units/u165b/view.rs:23:49
+   |
+23 |     DropHalf, SESSION_DRAG_TYPE, StateDotState, abbreviate_home_path, created_label, display_title,
+   |                                                 ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `reveal`
+    --> crates/client/ui-workspace/src/units/u165c/view.rs:1403:9
+     |
+1403 |         reveal: Option<&SessionId>,
+     |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_reveal`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `id`
+    --> crates/client/ui-workspace/src/units/u165c/view.rs:2053:53
+     |
+2053 |             if let Some(reveal_id) = reveal.filter(|id| reveal_group == Some(group.key.as_str())) {
+     |                                                     ^^ help: if this is intentional, prefix it with an underscore: `_id`
+
+warning: `dsh-client-ui-workspace` (lib) generated 5 warnings (run `cargo fix --lib -p dsh-client-ui-workspace` to apply 5 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 35.71s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

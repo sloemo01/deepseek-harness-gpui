@@ -1,0 +1,18 @@
+{
+  "lane": "memory-under-150",
+  "status": "complete-with-runtime-measurement-blocked",
+  "branch": "vm3rem19/memory-under-150",
+  "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+  "commits": [
+    "e51981beab19416ef9d5d4f0bfbb58be25738aec Harden gateway and JS bridge memory retention"
+  ],
+  "validation": "PASS mechanical !!js scan: 33 occurrences/25 unique first-party expressions, 25 recognized, missing=[] (static-expression-coverage.json). PASS cargo test -p dsh-cordis js_bridge --lib -q: 18 passed/0 failed, including native fast-path no-spawn, idle worker reap/respawn, live activation protection, per-activation and global activation-log bounds. PASS cargo test -p dsh-api-gateway host_events --lib -q: 4 passed/0 failed, covering Arc-shared broadcast retention, client count/byte overload termination, and pending waterfall overload rejection. PARTIAL cargo test -p dsh-api-gateway --lib -q: 30 passed/1 failed; sole failure is unrelated untouched json::tests::numbers_match_json_stringify numeric formatting. PASS rustfmt and git diff --check. Whole-app post-patch RSS not measured because no binaries existed and shared disk pressure made targeted release/debug builds unsafe; 592 MiB lane target deleted.",
+  "defects": [
+    "Whole-app post-patch RSS was not measured: no dsh/dsh-gpui binaries existed on the VM, shared disk fell to 696 MiB free during targeted checks, and building release artifacts was unsafe. The lane target was deleted.",
+    "Prior debug baseline shell+host was about 162 MiB after transient Node worker reaping, already above 150 MiB; release-mode whole-app measurement remains the decisive blocker.",
+    "cargo test -p dsh-api-gateway --lib has one unrelated pre-existing failure in untouched json::tests::numbers_match_json_stringify: expected 123456789012345670000, got 123456789012345680000.",
+    "Session-control in-process streams remain intentionally oracle-unbounded in rust/crates/api/session-controller/src/units/u002/control.rs; not changed because existing documentation identifies oracle parity rather than the gateway broker defect.",
+    "Long interactive light-use and multi-hour idle growth remain unmeasured."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/memory-under-150/report.json"
+}

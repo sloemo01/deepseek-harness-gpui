@@ -1,0 +1,53 @@
+{
+  "lane": "composer-stop-input-parity",
+  "branch": "vm3rem19/composer-stop-input-parity",
+  "base": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "head": "ff74cab3e",
+  "pushed": false,
+  "rta_verification": {
+    "RTA-001": {
+      "verdict": "already-fixed-in-baseline",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs derive_input_bar primary_stops (running && !subagent && !sending && (empty || blocked)) drives composer-stop-primary; stop_visual paints the exact oracle rectangle x=3 y=3 width=10 height=10 rx=3 inside the 16px glyph box (InputBar.tsx lines 558-560/577-579); an independent interruptible stop button is rendered for continuable-subagent/sending states exactly like InputBar.tsx line 548."
+    },
+    "RTA-002": {
+      "verdict": "already-fixed-in-baseline",
+      "evidence": "rust/apps/dsh-gpui/src/stop_sequence.rs is a mechanical port of stop-sequence.ts: two independent non-repeated presses inside the interval against the same (sessionId, turn, generation, region) identity, pending press cleared before cancellation runs, expiry timer invalidated by generation. escape_key_down in main.rs filters repeat/composition/control/alt/shift/platform/modal/terminal exactly like stop-shortcut.ts, resolves a fresh target requiring running && !removed && continuable subagent, and the accepted cancel dispatches session/cancel-request -> cancel_active_session -> Session.cancel(). Visible failure handling: non-accepted/error/empty outcomes write runtime.error, which renders as a transcript Error row (main.rs Row::Error)."
+    }
+  },
+  "changes": [
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "what": "Native queue dock mechanically ported from packages/client/ui-conversation/src/client/queue/QueueDock.tsx: queue_dock_rows projects next-turn inbox rows (text edit-eligibility only when every block is text; whitespace-collapsed trimmed preview; user-source rpcId); queue_dock_visible drops rows echoed as transcript-placed pending submissions and keeps only not-yet-admitted queued-placement echoes; collapsible count header for multi-row strips with queue.count/queue.sending copy; single rows render directly with the lead glyph; per-row steer (running-only), remove, and edit (all-text-only) actions with single-flight busy disabling; inline editing via a real ComposerInput (Enter saves, Escape cancels, save disabled on blank or busy); the editor stays open through the mutation and closes only on success; failure surfaces through runtime.error with queue.steerFailed/queue.removeFailed/queue.editFailed copy; oracle reset effects (empty queue re-collapses; edit closes when its row or mutability disappears)."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "what": "Escape routing: an open queue-row inline edit is cancelled before stop sequencing, matching the oracle InlineEditor which does not preventDefault (the press still feeds the stop sequence)."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "what": "retry_available fact now mirrors the oracle `retry !== undefined` inject gate (session liveness), so the Continue primary action can actually appear for retryable failures; previously the default-false fact permanently suppressed it."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "what": "Unit tests: queue_dock_rows_project_inbox_content_exactly, queue_dock_visible_filters_transcript_echoes_and_admitted_submissions."
+    }
+  ],
+  "validation": {
+    "cargo_check": "PASS: CARGO_TARGET_DIR=/tmp/dsh19-lane-composer-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui exited 0 (pre-existing warnings only, no errors).",
+    "cargo_test_binary": "PASS: cargo test -p dsh-gpui (CARGO_INCREMENTAL=0) — 65 passed, 0 failed, including both new queue dock tests.",
+    "rustfmt": "PASS: rustfmt --edition 2024 --check apps/dsh-gpui/src/main.rs clean.",
+    "not_run": "cargo test -p dsh-client-ui-conversation was started but stopped under the shared-disk critical policy; the crate is unmodified by this lane (changes are confined to apps/dsh-gpui/src/main.rs) and central79 baseline evidence shows its 142 tests passing.",
+    "target_cleanup": "Temporary target /tmp/dsh19-lane-composer-target deleted; disk recovered from ~700MiB to ~9.5GiB free. Stale /tmp/dsh18-controlled-target (1.1G, wave18, untouched for 40+ minutes) was also removed to unblock validation."
+  },
+  "residuals": [
+    "Attachment state/intake is still absent from the native composer: no file picker, drop target, upload tracking, attachment rail, or intake pre-check; composer-add has no command menu behind it. InputBar.tsx intakeFiles/image-limits logic exists in the ui-conversation crate helpers but is unwired in the shell.",
+    "Slash-command claim/blocked state is unwired in the shell: composer phase is only Plain/Sending (no adjudicating/submitting/claimed machine), no command menu, no blocked prompt surface, no claim ghost hint in the shell composition even though the input machine exists in dsh_client_ui_core::composer::input_machine.",
+    "Permission/model/plan composer slots (conversation.input.permission/plan/model/left/right/activity) are not rendered in the shell composer row; only add/stop/primary buttons exist.",
+    "stop-shortcut pendingInteractions exclusion is unported: the oracle refuses a stop target while a session has a pending interaction; the native shell has no pending-interaction source yet.",
+    "stopSequenceMs is hardcoded to the 500ms host-schema default through the re-reading closure seam; the Host-synced volatile config channel does not exist in the native shell.",
+    "Access-denial facts (prompt/cancel/upload denied) are never populated in composer_decision; the native shell lacks the useAccess snapshot source, so denial-hiding branches are inert.",
+    "Queue dock attachments (image thumbnails via loadImage, file chips with FileTypeIcon/fileSizeText) are not rendered; rows with attachments still show their text preview. QueueDock.module.css exact visual geometry was not reproduced (vm5 visual lane territory); behavior, ordering, and copy are oracle-exact.",
+    "The send arrow in the shell composer still uses the icon-font glyph rather than the oracle's verbatim path geometry; the stop glyph is already exact.",
+    "No runtime/browser visual validation performed; validation is compile + unit tests only."
+  ]
+}

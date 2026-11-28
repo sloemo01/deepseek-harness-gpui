@@ -1,0 +1,2 @@
+18b92381ac1ed48ec0cdd60735ee2b59c5fd49a80507313d0240b35c2989bc15  /tmp/dsh19-rta79-target/debug/dsh-gpui
+0b381fe91dedef64b1ff71dfe9d34304256ae2a43d9f08a2318fb95b724e7bef  /tmp/dsh19-rta79-target/debug/dsh

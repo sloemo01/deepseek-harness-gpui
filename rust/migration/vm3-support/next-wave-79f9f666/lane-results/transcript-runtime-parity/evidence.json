@@ -1,0 +1,96 @@
+{
+  "lane": "transcript-runtime-parity",
+  "branch": "vm3rem19/transcript-runtime-parity",
+  "head": "9b5a8b766faa3a942249ec4b9b03ea7277f94705",
+  "base": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "commit": "9b5a8b766faa3a942249ec4b9b03ea7277f94705",
+  "pushed": false,
+  "oracle_mechanics": [
+    {
+      "source": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/contract/chat-visibility.ts",
+      "finding": "ordinary chat visibility excludes kind system-prompt even though system/message has a typed owner"
+    },
+    {
+      "source": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/stat-dialog.ts",
+      "finding": "trigger and portaled panel are inside; outside pointerdown/click and Escape close the shared stat dialog seat"
+    },
+    {
+      "source": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+      "finding": "turn usage dialog skin uses rounded-2xl, border, menu background, exact consumed count, and detail rows"
+    },
+    {
+      "source": "/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs",
+      "finding": "bottom-follow is logical_scroll_top=None; reset forces the tail while appending with splice preserves reader intent"
+    },
+    {
+      "source": "/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/deferred.rs",
+      "finding": "deferred panels paint after ancestors while remaining in the element tree"
+    }
+  ],
+  "changes": [
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "757-763",
+      "change": "system-prompt browser surface now emits no ordinary transcript row, matching oracle isVisibleChatNode; this removes the raw localized Unknown surface system/message fallback without exposing prompt contents"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "lines": "3452-3590",
+      "change": "added browser-pipeline regression coverage proving a settled append assistant remains visible as markdown while system/message produces neither Unknown surface nor prompt text"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+      "lines": "623-705, 720-750, 765-841",
+      "change": "StatsPills dialog/pinned tooltip outside dismissal now treats trigger pointerdown as inside using GPUI capture ordering, preserving oracle trigger-toggle behavior while retaining geometric panel dismissal"
+    },
+    {
+      "file": "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+      "lines": "113-150, 213-267",
+      "change": "TurnUsagePanel skin corrected to rounded-2xl/border/menu exact oracle surface; outside dismissal added with trigger-inside suppression for deferred GPUI panel geometry"
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "7180-7191",
+      "change": "Escape closes open composer stats first, then open per-turn usage panels, before falling through to the central stop/cancel path"
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "14999-15015",
+      "change": "transcript ListState growth now splices appended rows instead of resetting the whole list, preserving bottom-follow auto-scroll for tail readers without yanking scrolled-away readers; shrink/session identity changes still reset"
+    }
+  ],
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh19-transcript-check cargo check -p dsh-client-ui-chat --lib --offline",
+      "result": "pass in 34.50s after final changes; warnings only in pre-existing code; temporary target deleted"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh19-transcript-check cargo test -p dsh-client-ui-chat --lib --offline complete_turn_browser_pipeline_hides_system_and_renders_settled_answer -- --nocapture",
+      "result": "pass: 1 passed, 0 failed, 269 filtered out; temporary target deleted"
+    },
+    {
+      "command": "df -h /Users/devin after cleanup",
+      "result": "9.5Gi free; /tmp/dsh19-transcript-check absent"
+    }
+  ],
+  "runtime_evidence": {
+    "screenshots": [],
+    "live_gpui_reproduction": false,
+    "reason": "shared-VM lane did not launch the GPUI shell/real API; validation is focused compile/unit/static evidence only"
+  },
+  "residual_defects": [
+    "RTA-003 projection regression is covered by the new focused unit test, but no live GPUI screenshot proves the production event stream after central79.",
+    "RTA-004/005 interaction behavior is compiled and mechanically aligned, but no live GPUI pointer/scroll runtime reproduction exists in this lane.",
+    "rust/apps/dsh-gpui/src/main.rs was rustfmt/diff validated but not typechecked because a dsh-gpui binary check would be a much broader build prohibited by shared-disk constraints.",
+    "Exact GPUI click-pinning tooltip presentation for noninteractive PlainPill remains structural rather than browser-verified; interactive dialog open/close behavior is the owned fix."
+  ]
+}

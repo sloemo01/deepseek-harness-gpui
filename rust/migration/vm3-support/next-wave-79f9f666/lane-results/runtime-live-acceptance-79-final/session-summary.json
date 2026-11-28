@@ -1,0 +1,52 @@
+{
+  "assistant_completed_200": true,
+  "assistant_completed_500": true,
+  "assistant_text_lengths": [
+    691,
+    2,
+    1891
+  ],
+  "cancel_events_present": false,
+  "event_count": 27,
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "reasoning_count": 3,
+  "reasoning_samples": [
+    "The user wants me to count from 1 to 200 with one number per line and no extra commentary. I'll output just the numbers, one per line.",
+    "The user wants me to say \"OK\".",
+    "The user wants a list of numbers from 1 to 500, one per line, with no extra text."
+  ],
+  "tool_event_count": 0,
+  "turn_durations_s": [
+    19.9,
+    0.7,
+    16.7
+  ],
+  "turn_end_reasons": [
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    },
+    {
+      "kind": "completed"
+    }
+  ],
+  "usage": [
+    {
+      "inputTokens": 35,
+      "outputTokens": 728,
+      "totalTokens": 763
+    },
+    {
+      "inputTokens": 777,
+      "outputTokens": 12,
+      "totalTokens": 789
+    },
+    {
+      "inputTokens": 819,
+      "outputTokens": 1918,
+      "totalTokens": 2737
+    }
+  ]
+}

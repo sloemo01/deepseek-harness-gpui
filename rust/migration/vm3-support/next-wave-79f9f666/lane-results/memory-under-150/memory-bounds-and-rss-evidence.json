@@ -1,0 +1,137 @@
+{
+  "measurementStatus": "runtime-after-not-measurable-on-shared-vm",
+  "priorWholeAppBaseline": {
+    "measurement": "debug baseline controlled runtime-lane binaries, before this lane patch; custom process-tree probe using ps -axo pid,ppid,rss,comm every second",
+    "shellBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+    "hostBinary": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+    "peak": {
+      "elapsedMs": 6155,
+      "totalRssMiB": 204.3,
+      "processCount": 3,
+      "processes": [
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+          "rssMiB": 103.4
+        },
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+          "rssMiB": 58.4
+        },
+        {
+          "command": "node",
+          "rssMiB": 42.6
+        }
+      ]
+    },
+    "atFiveSeconds": {
+      "elapsedMs": 6155,
+      "totalRssMiB": 204.3,
+      "processCount": 3,
+      "processes": [
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+          "rssMiB": 103.4
+        },
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+          "rssMiB": 58.4
+        },
+        {
+          "command": "node",
+          "rssMiB": 42.6
+        }
+      ]
+    },
+    "firstPostWarmupWithoutNode": {
+      "elapsedMs": 18928,
+      "totalRssMiB": 161.8,
+      "processCount": 2,
+      "processes": [
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+          "rssMiB": 103.5
+        },
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+          "rssMiB": 58.3
+        }
+      ]
+    },
+    "last": {
+      "elapsedMs": 37040,
+      "totalRssMiB": 162.2,
+      "processCount": 2,
+      "processes": [
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+          "rssMiB": 103.7
+        },
+        {
+          "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+          "rssMiB": 58.4
+        }
+      ]
+    },
+    "nodeWorkerObservation": {
+      "sampleCountWithNode": 13,
+      "firstElapsedMs": 2399,
+      "lastElapsedMs": 17833,
+      "maxNodeRssMiB": 42.6,
+      "interpretation": "Node worker appears only transiently and disappears in the central 15-second idle-reap window; no live legacy activation is resident in this validation launch."
+    },
+    "vmmapAtEightSeconds": {
+      "shell": {
+        "physicalFootprint": "47.8M",
+        "mallocSmallVirtualResident": [
+          "31.9M",
+          "16.1M"
+        ]
+      },
+      "host": {
+        "physicalFootprint": "23.6M",
+        "mallocSmallVirtualResident": [
+          "32.0M",
+          "18.9M"
+        ]
+      },
+      "note": "ps RSS used by the harness includes shared library pages in each process; vmmap physical footprint is lower and is corroborating composition evidence, not a replacement gate."
+    }
+  },
+  "beforeAfterStaticRetentionBounds": {
+    "remoteEventClientQueue": {
+      "before": "tokio mpsc unbounded frame count and bytes per client; broadcast Value deep-cloned into every client queue",
+      "after": "at most 256 frames and approximately 1 MiB of broker-owned queued JSON per client; overflow closes the event generation and clears queued frames; fanout shares one immutable Arc<Value>"
+    },
+    "remoteEventPendingWaterfalls": {
+      "before": "unbounded pending invocation count/bytes retained in BrokerState pending map",
+      "after": "at most 256 pending invocations and approximately 4 MiB of immutable waterfall frames; excess invocations are explicitly rejected with code gateway/event-overload"
+    },
+    "javascriptActivationLogs": {
+      "before": "256 entries / 65,536 chars per activation with no global cap, so live plugin count multiplied retention",
+      "after": "per-activation cap preserved plus global 1,024 entries / 262,144 chars across live activations; drained/evicted records are untracked"
+    },
+    "nodeBridgeStartup": {
+      "before": "wave18 native fast path existed in merged baseline but had no direct no-spawn regression test",
+      "after": "all 25 first-party expressions still mechanically recognized; direct regression test proves dshHomePath fast-path evaluation leaves worker absent"
+    }
+  },
+  "runtimeBefore": {
+    "source": "prior wave18 lane measurement copied to prior-whole-app-baseline-memory-summary.json; measured debug baseline before wave18 native fast-path patch, not this exact merged tree",
+    "peakTotalMiB": 204.3,
+    "postNodeReapTotalMiB": 161.8,
+    "finalTotalMiB": 162.2,
+    "processesAtFinal": [
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh-gpui",
+        "rssMiB": 103.7
+      },
+      {
+        "command": "/tmp/dsh18-runtime-live-acceptance-target/debug/dsh",
+        "rssMiB": 58.4
+      }
+    ]
+  },
+  "runtimeAfter": null,
+  "runtimeAfterBlocker": "No dsh/dsh-gpui binaries existed anywhere on the VM after prior lanes deleted their targets. Building even targeted debug artifacts was unsafe: shared disk fell to 696 MiB free after only cargo checks/tests, so the 592 MiB lane target was deleted. Release measurement required by the product budget was therefore impossible in this lane.",
+  "interpretation": "The static before/after bounds are exact source-level memory-retention limits. They do not demonstrate the whole-app <150 MiB release budget. Prior debug two-process shell+host baseline was about 162 MiB even after the transient Node worker disappeared, so release-mode measurement remains the decisive residual gate."
+}

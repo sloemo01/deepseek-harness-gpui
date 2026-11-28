@@ -1,0 +1,25 @@
+{
+  "root_pid": 6544,
+  "total_rss_kib": 170384,
+  "total_rss_mib": 166.391,
+  "processes": [
+    {
+      "pid": 6544,
+      "ppid": 6541,
+      "rss_kib": 107680,
+      "vsz": 435563216,
+      "stat": "SNs",
+      "comm": "/tmp/dsh19-rta79",
+      "args": "/tmp/dsh19-rta79-target/debug/dsh-gpui"
+    },
+    {
+      "pid": 6549,
+      "ppid": 6544,
+      "rss_kib": 62704,
+      "vsz": 435472272,
+      "stat": "SN",
+      "comm": "/tmp/dsh19-rta79",
+      "args": "/tmp/dsh19-rta79-target/debug/dsh desktop-host /Users/devin/dsh19-lane-runtime-live-acceptance-79-final /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/runtime-live-acceptance-79-final/isolated-home/profiles/desktop"
+    }
+  ]
+}

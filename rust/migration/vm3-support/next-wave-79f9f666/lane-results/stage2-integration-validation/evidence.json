@@ -1,0 +1,232 @@
+{
+  "lane": "stage2-integration-validation",
+  "status": "complete-with-residuals",
+  "branch": "vm3rem19/stage2-integration-validation",
+  "head": "a5143da926563b02f332975611f800f330b06f11",
+  "remote_head": "a5143da926563b02f332975611f800f330b06f11",
+  "pushed": true,
+  "push": "git push -u origin vm3rem19/stage2-integration-validation created the remote branch; no PR created; no force-push; canonical checkout /Users/devin/repos/deepseek-harness-gpui was not switched or edited.",
+  "base": {
+    "central79_merge_validation": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+    "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+    "logical_baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71"
+  },
+  "worktree": "/Users/devin/dsh19-lane-stage2-integration-validation",
+  "merged_inputs": [
+    {
+      "lane": "memory-under-150",
+      "branch": "vm3rem19/memory-under-150",
+      "head": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+      "input_status": "complete-with-runtime-measurement-blocked",
+      "integrated": true,
+      "integration": "fast-forwarded first because it was a direct child of the central79 validation merge"
+    },
+    {
+      "lane": "settings-catalog-visual-validation",
+      "branch": "vm3rem19/settings-catalog-visual-validation",
+      "head": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+      "input_status": "completed",
+      "integrated": true,
+      "integration": "merged cleanly"
+    },
+    {
+      "lane": "workspace-terminal-microparity",
+      "branch": "vm3rem19/workspace-terminal-microparity",
+      "head": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+      "input_status": "committed-local-partial-validation",
+      "integrated": true,
+      "integration": "merged cleanly textually; required the documented shell event wiring and one GPUI color API compile repair before final validation"
+    },
+    {
+      "lane": "composer-stop-input-parity",
+      "branch": "vm3rem19/composer-stop-input-parity",
+      "head": "ff74cab3e044f2b77fade13e23fe64eb3634019a",
+      "input_status": "complete-with-residuals",
+      "integrated": true,
+      "integration": "merged cleanly"
+    },
+    {
+      "lane": "transcript-runtime-parity",
+      "branch": "vm3rem19/transcript-runtime-parity",
+      "head": "9b5a8b766faa3a942249ec4b9b03ea7277f94705",
+      "input_status": "completed_with_residuals",
+      "integrated": true,
+      "integration": "merged cleanly; automatic ort merge preserved both queue-edit Escape routing and transcript stats/usage Escape precedence"
+    },
+    {
+      "lane": "tool-registry-runtime-composition",
+      "branch": "vm3rem19/tool-registry-runtime-composition",
+      "head": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+      "input_status": "blocked_external_vm4_owned_no_production_change",
+      "integrated": false,
+      "integration": "excluded because its head is exactly the central79 validation merge and it carries no production change; vm4 ownership not duplicated"
+    }
+  ],
+  "merge_commits_and_integration_commit": [
+    {
+      "hash": "e51981beab19416ef9d5d4f0bfbb58be25738aec",
+      "subject": "Harden gateway and JS bridge memory retention"
+    },
+    {
+      "hash": "ff74cab3e044f2b77fade13e23fe64eb3634019a",
+      "subject": "composer input parity: native queue dock, retry capability fact, edit escape routing"
+    },
+    {
+      "hash": "bd59951a016a6fd2f1fd58be4d53ffbb88b71185",
+      "subject": "Fix oracle settings catalog write semantics"
+    },
+    {
+      "hash": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+      "subject": "Implement workspace terminal microparity residuals"
+    },
+    {
+      "hash": "9b5a8b766faa3a942249ec4b9b03ea7277f94705",
+      "subject": "Fix transcript runtime parity regressions"
+    },
+    {
+      "hash": "46d52e3daa71aa6cbd27295f5b34b202618d0ae1",
+      "subject": "Merge branch 'vm3rem19/settings-catalog-visual-validation' into vm3rem19/stage2-integration-validation"
+    },
+    {
+      "hash": "17d6d5b29db2e8e858328c07c2425ecb2f1b043b",
+      "subject": "Merge branch 'vm3rem19/workspace-terminal-microparity' into vm3rem19/stage2-integration-validation"
+    },
+    {
+      "hash": "eb53bb400af1902596428e93a7ebbf2aa9754f5c",
+      "subject": "Merge branch 'vm3rem19/composer-stop-input-parity' into vm3rem19/stage2-integration-validation"
+    },
+    {
+      "hash": "781de7eafdebbf91e02f600f67382a2863383731",
+      "subject": "Merge branch 'vm3rem19/transcript-runtime-parity' into vm3rem19/stage2-integration-validation"
+    },
+    {
+      "hash": "a5143da926563b02f332975611f800f330b06f11",
+      "subject": "Integrate workspace action dialog wiring"
+    }
+  ],
+  "merge_conflicts": {
+    "textual_conflicts": 0,
+    "resolution": "No git conflict markers occurred. Because every input branch was a direct child of 0c4b9b003, automatic ort merges preserved central79 canonical visual work. The overlapping main.rs edits composed without dropping composer queue/stop behavior or transcript stats/usage behavior.",
+    "semantic_repairs": [
+      {
+        "file": "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+        "issue": "initial integrated cargo check failed E0599 because Rgba has no opacity method at lines 421 and 432",
+        "repair": "converted the lane-intended 8 percent error-strip backgrounds through gpui::Hsla::from(...).opacity(0.08), preserving color and alpha semantics with the GPUI color API"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "issue": "second integrated cargo check failed E0004 because workspace-terminal added WorkspaceBrowserEvent::RequestWorkspaceAction while the shell match had no arm",
+        "repair": "wired the event exactly to the existing WorkspaceDialogsView shell contract documented by the owning lane: open rename/delete requests, perform workspace rename/delete hops, surface oracle message-only failures, settle rename immediately, and settle delete only after the workspace list projection loses the id"
+      }
+    ]
+  },
+  "files_changed_relative_to_central79_merge": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/settings_catalog.json",
+    "rust/crates/api/gateway/src/units/u001/host_events.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+    "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+    "rust/crates/client/ui-workspace/src/units/u163b/contract.rs",
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs"
+  ],
+  "ownership_preservation": [
+    "central79 is an ancestor through 0c4b9b003; no central commit was rewritten and central visual parity work was not reverted",
+    "no browser stop/cancel/CSP ownership was newly implemented in this integration lane",
+    "tool-registry-runtime-composition/vm4 general host composition was not duplicated; that branch had no production diff and was excluded",
+    "no vm5 right-sidebar visual implementation was reimplemented; shell edits are limited to the documented workspace-dialog event/mutation seam plus compile repair",
+    "WASM isolation, wildcard-bind rejection, live streaming/cancellation, settings/terminal composition, memory bounds, and boot fixes were preserved by ancestry; this lane made no edits to those subsystems beyond merging the validated branches"
+  ],
+  "validation": [
+    {
+      "command": "inspected central79-merge-validation evidence, input branch heads, branch diffs/overlaps, and workspace lane shell-integration contracts before merging",
+      "exit_code": 0,
+      "result": "confirmed central79 merge 0c4b9b003 has parents wave18 ec3c2e7f and central 79f9f666; all included lane heads are direct children of that merge; tool-registry branch is exactly that merge and has no production diff; workspace lane explicitly documented RequestWorkspaceAction shell wiring as an integration contract"
+    },
+    {
+      "command": "git merge --no-edit vm3rem19/memory-under-150 && git merge --no-edit vm3rem19/settings-catalog-visual-validation && git merge --no-edit vm3rem19/workspace-terminal-microparity",
+      "exit_code": 0,
+      "result": "memory fast-forwarded; settings and workspace merged cleanly"
+    },
+    {
+      "command": "git merge --no-edit vm3rem19/composer-stop-input-parity",
+      "exit_code": 0,
+      "result": "merged cleanly"
+    },
+    {
+      "command": "git merge --no-edit vm3rem19/transcript-runtime-parity",
+      "exit_code": 0,
+      "result": "merged cleanly after automatic main.rs composition"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+      "exit_code": 101,
+      "result": "initial integrated check failed before repair: two E0599 Rgba opacity errors in dsh-client-ui-sidebar-browser",
+      "log": "cargo-check-initial-opacity-failure.log"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+      "exit_code": 101,
+      "result": "second integrated check exposed one E0004 non-exhaustive WorkspaceBrowserEvent::RequestWorkspaceAction match in dsh-gpui",
+      "log": "cargo-check-nonexhaustive-failure.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-sidebar-browser/src/units/u169b/view.rs && git diff --check",
+      "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+      "exit_code": 0,
+      "result": "formatting and whitespace checks passed"
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "cwd": "/Users/devin/dsh19-lane-stage2-integration-validation/rust",
+      "exit_code": 0,
+      "result": "PASS: final integrated check finished dev profile in 2.71s after dependency reuse; warnings only, including 70 pre-existing dsh-gpui warnings and 14 dsh-app-web warnings",
+      "log": "cargo-check-final.log"
+    },
+    {
+      "command": "du -sh /Users/devin/dsh19-stage2-integration-target; rm -rf /Users/devin/dsh19-stage2-integration-target",
+      "exit_code": 0,
+      "result": "temporary low-debug target measured 1.1G and was deleted; path absent afterward"
+    },
+    {
+      "command": "git status --short --branch",
+      "exit_code": 0,
+      "result": "clean and tracking origin/vm3rem19/stage2-integration-validation at a5143da926563b02f332975611f800f330b06f11"
+    }
+  ],
+  "logs": {
+    "cargo-check-final.log": {
+      "sha256": "7a301eef358bf08219eed52852b40b81b2aa692ee507f8035bbde07bc4f48151",
+      "bytes": 78780
+    },
+    "cargo-check-initial-opacity-failure.log": {
+      "sha256": "0164da6851d464f61a60d0326a40dbb14c353c264798b23a94c92c55bef0c695",
+      "bytes": 52580
+    },
+    "cargo-check-nonexhaustive-failure.log": {
+      "sha256": "041ef2579576e6b6f3aa51f71999171842cfe621669d18ea97a3e69ef300b142",
+      "bytes": 70072
+    }
+  },
+  "screenshots": [],
+  "runtime_validation": {
+    "performed": false,
+    "reason": "Task owned compile validation for the integration candidate; no native/browser runtime was launched and no new screenshot was captured."
+  },
+  "inherited_residuals": [
+    "No runtime visual validation of the integrated candidate: composer queue/stop, transcript scrolling/dialogs, settings catalog, workspace reveal/context menu, browser chrome, and terminal status chrome remain compile/static/unit-evidence only.",
+    "Memory lane still lacks decisive whole-app post-patch RSS measurement; prior debug baseline was about 162 MiB after transient worker reaping, above the 150 MiB target, and long idle growth is unmeasured.",
+    "Memory lane reported one unrelated pre-existing dsh-api-gateway json::tests::numbers_match_json_stringify failure; this integration lane did not rerun that test.",
+    "Composer lane residuals remain: attachments/intake, slash-command claim/blocked state, permission/model/plan slots, pending-interaction stop exclusion, Host-synced stopSequenceMs, access-denial facts, attachment-rich queue rows, exact send icon geometry, and live visual validation are absent or incomplete.",
+    "Transcript lane residuals remain reduced but not eliminated: no live GPUI screenshot/pointer/scroll runtime reproduction; exact click-pinning tooltip presentation for noninteractive PlainPill is structural rather than browser-verified.",
+    "Workspace/terminal lane residuals remain: shared contextMenu.button factory replacement, HTML5 external drag interoperability, exact DOM hover-card positioning, oracle model.refresh for failed terminal activation, and browser carrier mount/input integration are not complete.",
+    "Settings lane residuals remain: no GUI screenshot in this lane; volatile-only override emulation and external/nonvolatile profile-edit behavior remain outside the validated emulation.",
+    "Integrated cargo check still emits broad pre-existing workspace warnings; no warnings were treated as errors."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "lane": "workspace-terminal-microparity",
+  "status": "committed-local-partial-validation",
+  "branch": "vm3rem19/workspace-terminal-microparity",
+  "head": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+  "commits": [
+    "1fb98751b1a8076552e0bb545c1ba881f97a38e2 Implement workspace terminal microparity residuals"
+  ],
+  "validation": "Central79/wave18 evidence was inspected before editing. Final-tree non-build checks passed: rustfmt --edition 2024 --check on all four changed Rust files exit 0; git diff --check exit 0; evidence.json is valid JSON; temporary /tmp/dsh19-lane-target is absent. A targeted pre-adjustment cargo check of dsh-client-ui-workspace passed with exit 0 in 35.71s. A later combined targeted cargo check for ui-workspace/ui-sidebar-browser/ui-sidebar-terminal was terminated by SIGTERM while still checking dependencies (before owned crates) after the disk-critical interruption, so the final committed tree is not fully typechecked. No runtime UI or screenshot validation was run. The lane branch was committed locally and not pushed.",
+  "defects": [
+    "Final committed tree lacks complete cargo typecheck after the last adjustments because the disk-critical instruction prohibited further builds.",
+    "No runtime screenshot or visual measurement validates reveal scrolling, workspace menu placement, focus-within action visibility, browser chrome, or terminal status chrome.",
+    "Workspace context-menu factory replacement remains a documented shell contract plus native fallback; main.rs was not edited by rule.",
+    "HTML5 external drag-and-drop interoperability remains unimplemented; native mouse reorder is still an approximation, with MIME/effect contracts documented for shell integration.",
+    "Hover cards remain fixed-anchor native summaries rather than exact DOM hover-card positioning/client-rect behavior.",
+    "Terminal retry label precedence is corrected, but failed-without-process-info activation still uses the reconnect callback rather than oracle model.refresh.",
+    "Browser mountEpoch/real carrier navigation and input behavior remain shell/carrier integration concerns."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/workspace-terminal-microparity/evidence.json"
+}

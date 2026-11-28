@@ -1,0 +1,128 @@
+{
+  "lane": "workspace-terminal-microparity",
+  "status": "committed-local-partial-validation",
+  "branch": "vm3rem19/workspace-terminal-microparity",
+  "head": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+  "baseline": "0c4b9b003a03920de4b50223b0f8000816aa0b71",
+  "central": "79f9f666bd07bdb561e93df4d15481bf9028ec9e",
+  "pushed": false,
+  "commits": [
+    {
+      "hash": "1fb98751b1a8076552e0bb545c1ba881f97a38e2",
+      "subject": "Implement workspace terminal microparity residuals"
+    }
+  ],
+  "owned_files_changed": [
+    "rust/crates/client/ui-workspace/src/units/u163b/contract.rs",
+    "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs"
+  ],
+  "oracle_derivation": {
+    "workspace_rows": "packages/client/ui-workspace/src/client/rows/Rows.tsx: scrollIntoView({block:'nearest'}), workspace/session contextMenu.button targets, detail-1 rename arming, keyboard Enter/Space activation, HTML5 drag contracts",
+    "workspace_slots": "packages/client/ui-workspace/src/client/contract/slots.ts: ContextMenuTargetMap.workspace {workspaceId,path,displayTitle}; WorkspaceActionRequest {action,workspaceId,displayTitle,storedTitle}; SESSION_DRAG_TYPE",
+    "workspace_menu": "packages/client/ui-workspace/src/client/index.ts: workspace.rename order 100 and workspace.delete order 300 with separatorBefore/danger and endpoint gates",
+    "workspace_css": "packages/client/ui-workspace/src/client/rows/Rows.module.css and WorkspaceBrowser.module.css: rowActions/resting display exchange, keyboard-modality focus-within visibility, expanded list margins/padding/overflow",
+    "terminal": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx: status/retry/error precedence and terminal.module.css chrome",
+    "browser": "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx and Browser.module.css: 38px toolbar, focus-within go control/changed marker, sandbox warning, failure, restore and unknown-address chrome"
+  },
+  "implemented": [
+    {
+      "item": "true reveal scrolling",
+      "files": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+      ],
+      "detail": "Replaced the mouse-move acknowledgement with measured direct-child bounds captured through on_children_prepainted in grouped sections (line 2012) and flat lists (line 2746), then applied the same block-nearest equations as GPUI ScrollStrategy::FirstVisible in scroll_child_nearest (line 3079). Reveal acknowledgement is deferred after measurement."
+    },
+    {
+      "item": "workspace context-menu data/factory contracts",
+      "files": [
+        "rust/crates/client/ui-workspace/src/units/u163b/contract.rs",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+      ],
+      "detail": "Added WorkspaceContextMenuTarget, ContextMenuButtonTarget, and ContextMenuButtonRequest at contract.rs lines 339-362; rows construct the exact workspaceId/path/displayTitle target at view.rs line 232. Native fallback menu renders rename/delete with oracle ordering/access gates and emits RequestWorkspaceAction carrying stored_title at view.rs lines 2315 and 2415."
+    },
+    {
+      "item": "hover/keyboard semantics",
+      "files": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+      ],
+      "detail": "Corrected display-none row-action exchange to restore Display::Flex on group hover/focus instead of mutating visibility, added stable per-session FocusHandle storage with pruning, propagated focus tracking to row strips, made row-action buttons tab stops, and consumed activation keydown bubbles in action strips so child-button Enter/Space does not also open the row (lines 443, 1363, 1535, 2210, 3070)."
+    },
+    {
+      "item": "workspace list geometry",
+      "files": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+      ],
+      "detail": "Expanded list now applies the oracle margins/padding (-4/-6 margins and 4/1 padding) around the vertical scroller at line 3572."
+    },
+    {
+      "item": "terminal state chrome",
+      "files": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs"
+      ],
+      "detail": "Retry chrome now uses the oracle retry label for failed state without process info and reconnect otherwise (line 353); error detail is suppressed while disconnected and localized issue text takes precedence over direct/process error text (line 429)."
+    },
+    {
+      "item": "browser state chrome",
+      "files": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs"
+      ],
+      "detail": "Toolbar geometry/colors now match the oracle (38px, 6px horizontal padding, l3 border, base background); Go is visibility-hidden until address focus; changed marker uses tertiary copy and hides during focus; sandbox-off uses error color; sandbox/failure/unknown strips use oracle 11px text, colors, backgrounds, padding, and border levels; restore overlay no longer adds a non-oracle card and uses oracle typography/spacing."
+    }
+  ],
+  "validation": [
+    {
+      "command": "inspected central79 merge evidence and wave18 workspace residual evidence before editing",
+      "result": "central79 evidence exists and reports cargo check/test success for the merged baseline; wave18 residual evidence supplied the exact reveal/context-menu/drag residuals"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh19-lane-target cargo check -p dsh-client-ui-workspace --manifest-path rust/Cargo.toml",
+      "exit_code": 0,
+      "result": "passed in 35.71s before the later contract-dedupe/final chrome adjustments; warnings only",
+      "log": "uiworkspace-check-before-final-adjustments.log"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-workspace/src/units/u163b/contract.rs rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs",
+      "exit_code": 0,
+      "result": "passes on final committed tree"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "passed before commit; final worktree clean after amend"
+    },
+    {
+      "command": "test ! -e /tmp/dsh19-lane-target",
+      "exit_code": 0,
+      "result": "temporary cargo target deleted; no lane target remains"
+    },
+    {
+      "command": "CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2 CARGO_TARGET_DIR=/tmp/dsh19-lane-target cargo check -p dsh-client-ui-workspace -p dsh-client-ui-sidebar-browser -p dsh-client-ui-sidebar-terminal --manifest-path rust/Cargo.toml",
+      "exit_code": 101,
+      "result": "did not reach the owned crates: terminated by SIGTERM during dependency checking after the disk-critical interruption; target was immediately deleted",
+      "log": "owned-crates-check-terminated-before-target-crates.log"
+    }
+  ],
+  "screenshots": [],
+  "runtime_validation": "not run; no native/browser UI launch or screenshot was possible within the disk constraint",
+  "shell_integration_contracts": [
+    "Install WorkspaceAccessResolvers from session/workspace access sources. Required endpoints include workspace/rename, workspace/delete, workspace/insertBefore, session/create, session/rename, session/fork, workspace/pinSession, workspace/unpinSession, workspace/archiveSession, and workspace/unarchiveSession.",
+    "Handle WorkspaceBrowserEvent::RequestWorkspaceAction by opening the existing workspace rename/delete dialog with action, workspace_id, display_title, and stored_title; this lane could not wire main.rs.",
+    "A shell that owns the shared contextMenu.button factory must consume ContextMenuButtonRequest/ContextMenuButtonTarget exactly: session targets carry session_id/display_title; workspace targets carry workspace_id/path/display_title; label is the row-action aria label. The native fallback menu is only a substitute until that factory is mounted.",
+    "Handle SetSessionOrder with account_key/order plus the active session orders for reorderable sessions, and InsertWorkspaceBefore for workspace sibling-relative moves, matching WorkspaceBrowser.tsx.",
+    "Handle RenameSessionRequest, PinSession/UnpinSession, ArchiveSession/UnarchiveSession, CopySessionId, ForkSession, StartSession, and expansion intents through the existing shell seams.",
+    "Terminal failed-state refresh remains a shell seam: oracle model.refresh is distinct from reconnect when failure has no process info. The native crate currently exposes connect/reconnect/new callbacks only.",
+    "Browser mountEpoch is a shell/carrier seam: oracle disables reload/restore until the presentation mount completes; the native controller target/started state must expose equivalent mounting state if the carrier can defer mounting.",
+    "HTML5 external drag interoperability remains shell/platform-owned: payloads use application/x-dsh-session, effectAllowed copyMove for reorderable session rows/copy otherwise, text/plain session/workspace fallback, dropEffect move for internal moves, and copy acceptance for external drops."
+  ],
+  "residual_defects": [
+    "Final committed tree did not receive a complete cargo typecheck after the last adjustments because the disk-critical instruction prohibited further builds; rustfmt and diff checks pass, and the pre-adjustment workspace crate check passed.",
+    "No runtime screenshot or visual measurement validates reveal scrolling, workspace menu placement, focus-within action visibility, browser chrome, or terminal status chrome.",
+    "Workspace context-menu factory replacement is a documented data contract plus native fallback, not the shared shell contextMenu.button composition; main.rs was not edited by rule.",
+    "Session/workspace drag is still native mouse reorder rather than HTML5 external drag-and-drop interoperability; MIME/effect contracts are documented for the shell but not implemented as platform drag objects.",
+    "Hover cards remain native fixed-anchor summaries rather than exact DOM hover-card positioning/client-rect behavior.",
+    "Terminal retry label precedence is corrected, but failed-without-process-info activation still uses the available reconnect callback rather than the oracle model.refresh operation.",
+    "Browser chrome corrections are presentation-level; native carrier mount epoch, real webview input interception, and provider navigation events remain carrier integration concerns."
+  ]
+}

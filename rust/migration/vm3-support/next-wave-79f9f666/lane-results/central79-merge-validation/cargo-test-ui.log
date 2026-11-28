@@ -1,0 +1,908 @@
+warning: unused imports: `Deserialize` and `Serialize`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:8:13
+  |
+8 | use serde::{Deserialize, Serialize};
+  |             ^^^^^^^^^^^  ^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `tokio_util::sync::CancellationToken`
+ --> crates/llm/llm/src/units/u085a/runtime.rs:9:5
+  |
+9 | use tokio_util::sync::CancellationToken;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `super::message::RequestMessage`
+  --> crates/llm/llm/src/units/u085a/runtime.rs:13:5
+   |
+13 | use super::message::RequestMessage;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/llm/llm/src/units/u085a/mod.rs:23:9
+   |
+23 | pub use error::*;
+   |         ^^^^^^^^ the name `RETRY_CODE_CHOICES` in the value namespace is first re-exported here
+24 | pub use message::*;
+25 | pub use retry_policy::*;
+   |         --------------- but the name `RETRY_CODE_CHOICES` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: `dsh-llm-llm` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-llm-llm` to apply 3 suggestions)
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:635:8
+    |
+490 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+635 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+warning: unused import: `Div`
+  --> crates/client/ui-conversation/src/units/u117b/render.rs:11:22
+   |
+11 |     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+   |                      ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `StatefulInteractiveElement`
+   --> crates/client/ui-conversation/src/units/u117c/width.rs:301:5
+    |
+301 |     StatefulInteractiveElement, Styled, Window, div, px,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `HashSet`
+ --> crates/client/ui-conversation/src/units/u121b/hub.rs:9:33
+  |
+9 | use std::collections::{HashMap, HashSet};
+  |                                 ^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21
+    |
+139 |                 let mut strip = div()
+    |                     ----^^^^^
+    |                     |
+    |                     help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `len`
+   --> crates/client/ui-conversation/src/units/u121b/runtime.rs:381:13
+    |
+381 |         let len = utf16_len(text);
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_len`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `Dependency` is more private than the item `u118b::ConversationContextReader::dependencies`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1160:5
+     |
+1160 |     pub(crate) dependencies: Rc<RefCell<HashMap<String, Dependency>>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `u118b::ConversationContextReader::dependencies` is reachable at visibility `pub(crate)`
+     |
+note: but type `Dependency` is only usable at visibility `pub(self)`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1345:1
+     |
+1345 | struct Dependency {
+     | ^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: field `target` is never read
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1393:5
+     |
+1392 | struct ViewState {
+     |        --------- field in this struct
+1393 |     target: String,
+     |     ^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `STOP_RECT_ORACLE` is never used
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:477:7
+    |
+477 | const STOP_RECT_ORACLE: &str =
+    |       ^^^^^^^^^^^^^^^^
+
+warning: constant `SENDING_CIRCLE_ORACLE` is never used
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:479:7
+    |
+479 | const SENDING_CIRCLE_ORACLE: &str = r#"<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWid...
+    |       ^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `SENDING_ARC_ORACLE` is never used
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:480:7
+    |
+480 | const SENDING_ARC_ORACLE: &str = r#"<path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="r...
+    |       ^^^^^^^^^^^^^^^^^^
+
+warning: field `subscription` is never read
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:938:5
+    |
+935 | pub struct InputBar {
+    |            -------- field in this struct
+...
+938 |     subscription: Subscription,
+    |     ^^^^^^^^^^^^
+
+warning: methods `replace_entries` and `entries` are never used
+   --> crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:122:19
+    |
+104 | impl ConversationLocationDataStore {
+    | ---------------------------------- methods in this implementation
+...
+122 |     pub(crate) fn replace_entries(&self, entries: HashMap<String, Value>) {
+    |                   ^^^^^^^^^^^^^^^
+...
+126 |     pub(crate) fn entries(&self) -> Arc<HashMap<String, Value>> {
+    |                   ^^^^^^^
+
+warning: field `scheduler` is never read
+   --> crates/client/ui-conversation/src/units/u121b/assembly.rs:129:5
+    |
+116 | struct BoundConversationInner<E: ConversationAssemblerEngine> {
+    |        ---------------------- field in this struct
+...
+129 |     scheduler: Arc<dyn FrameScheduler>,
+    |     ^^^^^^^^^
+
+warning: function `byte_index_at_utf16` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:37:4
+   |
+37 | fn byte_index_at_utf16(text: &str, offset: usize) -> Option<usize> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `replace_utf16_range` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:54:4
+   |
+54 | fn replace_utf16_range(text: &str, start: usize, end: usize, replacement: &str) -> Option<String> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: method `entries` is never used
+   --> crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:126:19
+    |
+104 | impl ConversationLocationDataStore {
+    | ---------------------------------- method in this implementation
+...
+126 |     pub(crate) fn entries(&self) -> Arc<HashMap<String, Value>> {
+    |                   ^^^^^^^
+
+warning: `dsh-client-ui-conversation` (lib) generated 15 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 5 suggestions)
+warning: `dsh-client-ui-conversation` (lib test) generated 12 warnings (11 duplicates)
+warning: unused import: `FocusRing`
+  --> crates/client/ui-chat/src/units/u115a/transcript.rs:25:35
+   |
+25 | use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, gpui, icon, px};
+   |                                   ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `compact_markdown_document`
+  --> crates/client/ui-chat/src/units/u115a/transcript.rs:36:49
+   |
+36 | use super::markdown_view::{MarkdownLinkHandler, compact_markdown_document, markdown_document};
+   |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+ --> crates/client/ui-chat/src/units/u116b/reasoning.rs:6:35
+  |
+6 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+  |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `ToolCallBlock`
+ --> crates/client/ui-chat/src/units/u116c/chat_nodes.rs:8:52
+  |
+8 |     ManualCompactionChatData, SteeringMessageNode, ToolCallBlock, ToolChatData, TurnErrorNode,
+  |                                                    ^^^^^^^^^^^^^
+
+warning: unused imports: `StartedToolCall` and `ToolCallHead`
+   --> crates/client/ui-chat/src/units/u116c/process_activity.rs:318:38
+    |
+318 |     use crate::units::u115a::model::{StartedToolCall, ToolCallHead};
+    |                                      ^^^^^^^^^^^^^^^  ^^^^^^^^^^^^
+
+warning: unused import: `AssistantStatus`
+ --> crates/client/ui-chat/src/units/u116c/turn_max_tokens.rs:3:34
+  |
+3 | use crate::units::u115a::model::{AssistantStatus, ChatGroupTree, TurnMaxTokensNode};
+  |                                  ^^^^^^^^^^^^^^^
+
+warning: unused imports: `ChatLocationNodeIndex` and `ChatNodeStore`
+  --> crates/client/ui-chat/src/units/u116c/turn_tail.rs:10:25
+   |
+10 | use super::chat_nodes::{ChatLocationNodeIndex, ChatNode, ChatNodeData, ChatNodeStore};
+   |                         ^^^^^^^^^^^^^^^^^^^^^                          ^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/client/ui-chat/src/units/u116c/mod.rs:28:9
+   |
+28 | pub use compaction::*;
+   |         ^^^^^^^^^^^^^ the name `fallback_state` in the value namespace is first re-exported here
+...
+37 | pub use turn_error::*;
+   |         ------------- but the name `fallback_state` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: unused import: `ConversationLocation`
+  --> crates/client/ui-chat/src/units/u120d/tool.rs:11:5
+   |
+11 |     ConversationLocation, ConversationMatch, ConversationMatchResult, ConversationNodeContext,
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `empty_assistant_block` and `is_token_delta`
+  --> crates/client/ui-chat/src/units/u120d/turn_process.rs:13:48
+   |
+13 |     TurnLocation, chat_node, context_location, empty_assistant_block, is_token_delta,
+   |                                                ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^
+
+warning: unused import: `super::*`
+   --> crates/client/ui-chat/src/units/u122b/fold_driver.rs:397:9
+    |
+397 |     use super::*;
+    |         ^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u115a/compaction_preview.rs:13:35
+   |
+13 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u116b/context_injection.rs:11:35
+   |
+11 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-chat/src/units/u116b/context_injection.rs:342:9
+    |
+342 |     let mut build = |rendered_form: Option<KnownContextForm>,
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `changed_index` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:165:29
+    |
+165 |     let mut changed_index = usize::MAX;
+    |                             ^^^^^^^^^^ this value is reassigned later and never used
+...
+171 |             changed_index = *index;
+    |             ---------------------- `changed_index` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `previous_visible` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:166:32
+    |
+166 |     let mut previous_visible = false;
+    |                                ^^^^^ this value is reassigned later and never used
+...
+173 |             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+    |             ------------------------------------------------------------------------------- `previous_visible` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> crates/client/ui-chat/src/units/u122b/viewport.rs:1166:13
+     |
+1166 |         let mut add = |row: S::Row, rect: Rect, anchors: &mut Vec<ShrinkAnchor<Row>>| {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: function `surface_notice_text` is never used
+   --> crates/client/ui-chat/src/units/u115a/transcript.rs:646:4
+    |
+646 | fn surface_notice_text(row: &BrowserSurfaceRow) -> String {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `gpui_transparent` is never used
+    --> crates/client/ui-chat/src/units/u115a/view.rs:1793:4
+     |
+1793 | fn gpui_transparent() -> dsh_ui_prelude::gpui::Rgba {
+     |    ^^^^^^^^^^^^^^^^
+
+warning: function `rounded_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:71:4
+   |
+71 | fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `display_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:93:4
+   |
+93 | fn display_percent_units(units: u64, decimal_places: u8) -> String {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `closing` is never read
+  --> crates/client/ui-chat/src/units/u122b/fold_driver.rs:34:5
+   |
+20 | pub struct FoldDriver<Row> {
+   |            ---------- field in this struct
+...
+34 |     closing: Vec<InputFoldBox<Row>>,
+   |     ^^^^^^^
+
+warning: struct `Observation` is never constructed
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:168:8
+    |
+168 | struct Observation {
+    |        ^^^^^^^^^^^
+
+warning: field `settled_content` is never read
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:190:5
+    |
+185 | pub struct ChatViewport<Row> {
+    |            ------------ field in this struct
+...
+190 |     settled_content: f64,
+    |     ^^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-chat` (lib test) generated 24 warnings (run `cargo fix --lib -p dsh-client-ui-chat --tests` to apply 12 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 0.33s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/lib.rs (/tmp/dsh19-central79-target/debug/deps/dsh_client_ui_chat-71aa214ea3383642)
+
+running 269 tests
+test browser::tests::attachment_rows_preserve_raw_payloads ... ok
+test browser::tests::unclaimed_durable_append_surface_is_the_only_unknown_fallback_row ... ok
+test browser::tests::automatic_compaction_checkpoint_surface_preserves_counts_and_summary_seq ... ok
+test browser::tests::automatic_compaction_checkpoint_projects_one_marker_without_user_echo ... ok
+test browser::tests::turn_end_freezes_visible_streaming_assistant_like_the_oracle ... ok
+test browser::tests::turn_end_interrupts_running_tool_like_the_oracle ... ok
+test browser::tests::steering_inbox_splice_control_is_not_a_transcript_surface_row ... ok
+test browser::tests::empty_or_non_append_system_message_never_renders_unknown_or_raw_json ... ok
+test browser::tests::durable_append_system_message_is_a_typed_system_prompt_row ... ok
+test leptos::tests::advanced_slot_replaces_row_body_but_keeps_extension_output ... ok
+test browser::tests::windowless_root_result_preserves_the_oracles_absent_call_head ... ok
+test browser::tests::unnamed_leading_tool_delta_is_skipped_like_the_oracle ... ok
+test leptos::tests::completed_turn_uses_whole_second_tabular_duration_without_leading_zeroes ... ok
+test units::u115a::assistant::tests::consecutive_images_coalesce_by_first_index ... ok
+test units::u115a::assistant::tests::local_media_url_decodes_once_and_encodes_route ... ok
+test leptos::tests::transcript_html_escapes_content_and_exposes_rows ... ok
+test browser::tests::assistant_rows_retain_fractional_stream_order_provider_and_request_metadata ... ok
+test browser::tests::streaming_tool_preserves_arguments_meta_and_nested_dispatch ... ok
+test leptos::tests::locale_owned_browser_footer_and_running_whale_are_rendered ... ok
+test units::u115a::assistant::tests::reasoning_hiding_matches_folded_reply_rules ... ok
+test leptos::tests::running_slot_holds_open_turn_then_disappears_when_closed_row_arrives ... ok
+test leptos::tests::stats_browser_adapter_preserves_anchor_geometry_and_portal_split ... ok
+test units::u115a::compaction::tests::checkpoint_identity_accepts_empty_string_like_the_oracle_source_reader ... ok
+test units::u115a::compaction::tests::committed_marker_uses_checkpoint_position_and_shadowed_seq_count ... ok
+test leptos::tests::stopped_failed_and_startless_turns_use_oracle_status_variants ... ok
+test units::u115a::compaction::tests::end_without_loaded_start_is_still_terminal_progress ... ok
+test units::u115a::compaction::tests::malformed_shadowed_seqs_make_count_absent ... ok
+test units::u115a::compaction::tests::manual_and_legacy_transactions_are_not_automatic_rows ... ok
+test units::u115a::compaction::tests::progress_lifecycle_distinguishes_running_interrupted_and_ended ... ok
+test units::u115a::compaction_preview::tests::interaction_allows_one_request_and_ignores_retired_settlement ... ok
+test units::u115a::compaction_preview::tests::preview_key_is_compact_identity_json ... ok
+test units::u115a::compaction_preview::tests::summary_extraction_accepts_text_blocks_and_rejects_malformed_payloads ... ok
+test browser::tests::turn_process_rows_preserve_oracle_counts_boundaries_and_answer_anchor ... ok
+test units::u115a::locale::tests::substitutions_use_braced_names ... ok
+test units::u115a::markdown_view::tests::exact_assistant_bold_sentence_is_strong_without_literal_asterisks ... ok
+test units::u115a::markdown_view::tests::inline_markdown_preserves_nested_style_and_link_ranges ... ok
+test units::u115a::stats_pills::tests::browser_fallback_folds_only_settled_rows_with_oracle_timing_semantics ... ok
+test units::u115a::stats_pills::tests::conversation_fallback_counts_nested_tools_and_decode_inputs ... ok
+test units::u115a::stats_pills::tests::activity_compact_and_detailed_modes_match_oracle ... ok
+test units::u115a::stats_pills::tests::detailed_dialog_width_and_height_clamp_to_the_oracle_viewport ... ok
+test units::u115a::stats_pills::tests::sibling_activation_swaps_the_single_open_dialog ... ok
+test units::u115a::stats_pills::tests::usage_reading_total_cache_hit_and_exact_rows_match_oracle ... ok
+test units::u115a::stats_pills::tests::durable_session_stats_projection_wins_over_window_fallback ... ok
+test units::u115a::transcript::tests::assistant_transport_metadata_is_not_projected_as_transcript_text ... ok
+test units::u115a::transcript::tests::automatic_compaction_projects_checkpoint_counts_and_progress ... ok
+test units::u115a::transcript::tests::browser_live_process_title_uses_sealed_argument_detail ... ok
+test units::u115a::transcript::tests::browser_process_group_reconstructs_reasoning_tool_range_before_reply ... ok
+test units::u115a::transcript::tests::browser_tail_projection_memory_stays_bounded ... ignored, memory measurement harness; run explicitly
+test units::u115a::transcript::tests::browser_scaling_changes_only_the_ordering_key ... ok
+test units::u115a::transcript::tests::browser_recursive_subcalls_stay_inside_the_root_tool_row ... ok
+test units::u115a::transcript::tests::browser_projection_hides_control_splices_and_never_renders_assistant_metadata_json ... ok
+test units::u115a::transcript::tests::browser_timed_question_inputs_track_pending_and_admitted_reply_states ... ok
+test units::u115a::transcript::tests::merged_tail_follows_same_position_rows_and_precedes_later_rows ... ok
+test units::u115a::transcript::tests::groups_tools_between_prose ... ok
+test units::u115a::transcript::tests::merged_tail_retention_respects_count_and_byte_budgets ... ok
+test units::u115a::transcript::tests::manual_compaction_projects_command_then_checkpoint_marker ... ok
+test units::u115a::transcript::tests::native_tool_conversion_preserves_argument_streaming_state ... ok
+test units::u115a::transcript::tests::native_tool_conversion_preserves_exact_call_edge_state ... ok
+test units::u115a::transcript::tests::reasoning_rows_retain_the_projection_language_for_rendered_chrome ... ok
+test units::u115a::transcript::tests::reasoning_summary_matches_oracle_streaming_and_settled_forms ... ok
+test units::u115a::transcript::tests::turn_tail_budget_bounds_copy_text_and_drops_duplicate_usage ... ok
+test units::u115a::transcript::tests::typed_system_prompt_surface_is_localized_content_not_unknown_or_json ... ok
+test units::u115a::transcript::tests::user_content_partitions_text_attachments_and_extras_without_transport_fallback ... ok
+test units::u115a::turn_navigator::tests::bounded_window_includes_overscan_and_focus_neighbors ... ok
+test units::u115a::turn_navigator::tests::centers_only_outside_fade_free_band ... ok
+test units::u115a::transcript::tests::unknown_append_surface_is_type_only_and_turn_error_is_typed ... ok
+test units::u115a::locale::tests::all_source_locales_expose_the_complete_key_set ... ok
+test units::u115a::transcript::tests::tail_projection_preserves_order_within_count_and_byte_budgets ... ok
+test units::u115a::turn_navigator::tests::malformed_wire_entries_drop_and_loaded_anchor_wins ... ok
+test units::u115a::view::tests::projected_48_second_closed_turn_drives_completed_footer_input ... ok
+test units::u115a::view::tests::closed_process_titles_follow_shared_prefix_and_more_rules ... ok
+test units::u115a::view::tests::projected_stopped_and_failed_turns_drive_replacement_footer_input ... ok
+test units::u115b::scroll::tests::initial_layout_waits_for_measurable_nodes ... ok
+test units::u115b::scroll::tests::manual_history_consumes_pending_page ... ok
+test units::u115b::scroll::tests::own_input_wins_before_tail_follow ... ok
+test units::u115b::text_interaction::tests::composer_clips_visible_bottom ... ok
+test units::u115b::text_interaction::tests::placement_prefers_above_selection_when_visible ... ok
+test units::u115b::text_selection::tests::br_projects_newline ... ok
+test units::u115b::text_selection::tests::collapses_soft_breaks_and_inserts_block_boundaries ... ok
+test units::u115b::text_selection::tests::excludes_renderer_chrome_and_trims_selection ... ok
+test units::u115c::command::tests::compact_checkpoint_builds_combined_manual_compaction ... ok
+test units::u115c::command::tests::done_without_run_soft_falls_with_null_name_and_args ... ok
+test units::u115c::command::tests::matcher_correlates_compaction_lifecycle_to_source_command ... ok
+test units::u115c::event_projection::tests::assistant_wire_blocks_classify_exactly ... ok
+test units::u115c::event_projection::tests::context_producers_follow_durable_source_kinds ... ok
+test units::u115c::event_projection::tests::display_failure_never_retains_auth_messages ... ok
+test units::u115c::events::tests::surface_marker_distinguishes_append_and_replacement ... ok
+test units::u115c::message::tests::append_checkpoint_never_matches_input_messages ... ok
+test units::u115c::message::tests::human_message_claimed_by_next_step_is_steering ... ok
+test units::u115c::message::tests::notice_that_claims_idle_step_one_wakes_turn ... ok
+test units::u115c::process_groups::tests::reasoning_groups_until_reply_boundary ... ok
+test units::u115c::tool_call_tree::tests::rejects_self_parenting_edges ... ok
+test units::u115c::tool_call_tree::tests::rejects_edges_that_would_close_cycles ... ok
+test units::u116a::presentation_policy::tests::derived_policy_composes_all_three_preferences ... ok
+test units::u116a::presentation_policy::tests::derived_policy_subscribes_to_every_source ... ok
+test units::u116a::transcript_view::tests::legacy_saved_mode_reads_as_detailed_but_new_writes_use_current_modes ... ok
+test units::u116a::transcript_view::tests::setters_publish_before_persisting ... ok
+test units::u116b::assistant::tests::compatibility_media_resolution_is_the_canonical_behavior ... ok
+test units::u116b::assistant::tests::compatibility_types_are_the_canonical_types ... ok
+test units::u116b::chrome::tests::duration_matches_oracle_boundaries ... ok
+test units::u116b::chrome::tests::throughput_rounding_matches_oracle ... ok
+test units::u116b::chrome::tests::running_and_completed_turn_labels_match_oracle_edges ... ok
+test units::u116b::context_injection::tests::adjacent_text_joins_without_inserting_a_separator ... ok
+test units::u116b::context_injection::tests::empty_catalog_is_real_and_not_malformed ... ok
+test units::u116b::context_injection::tests::notices_expose_the_collapsed_summary ... ok
+test units::u116b::context_injection::tests::malformed_catalog_falls_back_to_opaque ... ok
+test units::u116b::chrome::tests::midnight_delay_is_positive ... ok
+test units::u116b::context_injection::tests::single_tool_update_is_not_expandable ... ok
+test units::u116b::context_injection::tests::tool_update_counts_and_names_are_projected ... ok
+test units::u116b::flow::tests::empty_open_process_receives_leading_echoes_before_tail ... ok
+test units::u116b::flow::tests::local_transcript_echoes_lead_and_open_in_claim_order ... ok
+test units::u116b::flow::tests::nontranscript_echoes_follow_the_stable_running_slot ... ok
+test units::u116b::message_actions::tests::branch_visibility_is_tri_state ... ok
+test units::u116b::message_actions::tests::clipboard_feedback_is_single_flight_and_retires_on_unmount ... ok
+test units::u116b::message_actions::tests::clock_side_data_matches_source ... ok
+test units::u116b::process_group::tests::body_cap_and_fades_match_css_contract ... ok
+test units::u116b::process_group::tests::live_title_enforces_minimum_display_duration ... ok
+test units::u116b::process_group::tests::process_title_uses_shared_prefix_and_more_rule ... ok
+test units::u116b::reasoning::tests::first_line_is_physical ... ok
+test units::u116b::reasoning::tests::streaming_preview_uses_latest_completed_paragraph ... ok
+test units::u116b::reasoning::tests::summary_removes_double_asterisks_and_signature_only_rows_hide ... ok
+test units::u116b::registry::tests::assistant_and_turn_tail_inject_the_source_hooks ... ok
+test units::u116b::registry::tests::registration_graph_is_complete_and_unique ... ok
+test units::u116b::turn_tail::tests::assistant_text_concatenates_without_separator ... ok
+test units::u116b::turn_tail::tests::last_content_reverse_scans_and_skips_chrome ... ok
+test units::u116b::turn_tail::tests::response_detection_requires_latest_turn_and_visible_reply ... ok
+test units::u116b::usage::tests::optional_facts_are_omitted ... ok
+test units::u116c::common::tests::coordinate_accepts_only_non_negative_integer_values ... ok
+test units::u116b::usage::tests::partial_cache_hit_does_not_round_to_full ... ok
+test units::u116c::compaction::tests::compaction_checkpoint_requires_replacement_surface_and_source ... ok
+test units::u116c::compaction::tests::malformed_shadowed_sequences_make_count_absent ... ok
+test units::u116c::compaction::tests::manual_compaction_checkpoint_is_not_automatic_match ... ok
+test units::u116c::group_tree_segments::tests::opening_counts_track_replacement_and_removal ... ok
+test units::u116c::inbox::tests::canceled_removal_is_not_a_claim ... ok
+test units::u116c::inbox::tests::claim_materializes_pending_chain_and_first_human ... ok
+test units::u116c::process_activity::tests::activity_categories_match_source_names ... ok
+test units::u116c::process_activity::tests::detail_keys_have_source_priority ... ok
+test units::u116c::process_activity::tests::sealed_tool_without_detail_falls_back_to_name ... ok
+test units::u116c::process_activity::tests::string_arrays_join_and_objects_are_empty ... ok
+test units::u116c::process_scroll::tests::closed_or_ungrouped_layout_discards_pending_initial_position ... ok
+test units::u116c::process_scroll::tests::initial_bottom_is_consumed_by_resize ... ok
+test units::u116c::process_scroll::tests::scroll_keys_match_source_set ... ok
+test units::u116c::process_scroll::tests::uncapped_body_resets_edges_but_keeps_pending_initial_position ... ok
+test units::u116c::retry::tests::closed_step_cancels_last_scheduled_attempt ... ok
+test units::u116c::retry::tests::schedules_and_marks_started ... ok
+test units::u116c::token_format::tests::compact_and_exact_counts_match_source_examples ... ok
+test units::u116c::turn_error::tests::auth_message_is_never_retained ... ok
+test units::u116c::turn_error::tests::ordinary_user_abort_has_no_failure_row ... ok
+test units::u116c::process_activity::tests::normalizes_unicode_graphemes_not_bytes ... ok
+test units::u116c::turn_tail::tests::attempt_stream_usage_without_explicit_message_usage_is_not_dropped ... ok
+test units::u116c::turn_tail::tests::bridge_drops_incomplete_turns_and_marks_post_answer_work ... ok
+test units::u116c::turn_trigger::tests::retry_continue_is_compact ... ok
+test units::u116c::turn_tail::tests::bridge_emits_tail_rows_with_usage_closing_and_branch_facts ... ok
+test units::u116c::turn_tail::tests::decodes_usage_from_raw_chunk_records_inside_packed_streams ... ok
+test units::u116c::turn_tail::tests::missing_usage_anywhere_fails_closed ... ok
+test units::u116c::turn_trigger::tests::webhook_uses_github_family_only_for_github_provider ... ok
+test units::u116d::steering_history::tests::canceled_next_step_removal_is_not_a_claim ... ok
+test units::u116c::turn_tail::tests::packed_run_members_never_count_as_usage ... ok
+test units::u116d::steering_history::tests::human_message_claimed_from_next_step_is_steering ... ok
+test units::u116c::turn_tail::tests::settled_attempt_rejects_a_second_retry ... ok
+test units::u120a::slot_plan::tests::factories_are_not_entries ... ok
+test units::u120a::slot_plan::tests::complete_plan_matches_source_shape ... ok
+test units::u120a::tests::file_addresses_resolve_relative_paths_at_click_time ... ok
+test units::u120a::tests::fork_payload_contains_parent_message_only_when_available ... ok
+test units::u120a::tests::stale_quota_hold_release_leaves_newer_hold ... ok
+test units::u120b::context::tests::adjacent_text_runs_join_without_a_separator_and_foreign_blocks_keep_order ... ok
+test units::u120b::context::tests::empty_catalog_is_real_but_malformed_catalog_falls_back ... ok
+test units::u120b::context::tests::context_body_reports_rendered_form_or_opaque_fallback ... ok
+test units::u120b::context::tests::notice_summary_is_required_for_the_notice_form ... ok
+test units::u120b::context::tests::instruction_changes_are_all_or_nothing_and_deduplicate_first_seen_paths ... ok
+test units::u120b::context::tests::opaque_source_fields_hide_kind_and_use_javascript_integer_key_order ... ok
+test units::u120b::message::tests::facts_receive_session_labels_and_skill_names_without_replacing_input_facts ... ok
+test units::u120b::message::tests::content_parts_join_text_and_keep_attachment_order ... ok
+test units::u120b::message::tests::failure_codes_replace_provider_copy_exactly ... ok
+test units::u120b::message::tests::pending_echo_content_and_previews_match_submission_shape ... ok
+test units::u120b::message::tests::retry_countdown_anchors_to_first_render_clock_and_stops_at_one_second ... ok
+test units::u120b::message::tests::retry_model_uses_infinity_outside_normal_mode_and_scheduled_seconds_when_inactive ... ok
+test units::u120b::message::tests::retry_seconds_is_positive_ceiling ... ok
+test units::u120b::context::tests::bounded_text_uses_utf16_total_and_native_safe_prefix ... ok
+test units::u120b::view::tests::user_stack_width_uses_axis_share_capped_by_parent_share ... ok
+test units::u120c::motion::tests::batch_includes_non_nested_closing_and_remaining_reveal_growth_in_order ... ok
+test units::u120c::motion::tests::cancelling_a_collapse_restores_the_row_and_never_commits ... ok
+test units::u120c::motion::tests::cubic_bezier_matches_standard_endpoints_and_midpoint_direction ... ok
+test units::u120c::motion::tests::independent_collapse_finishes_on_the_close_clock_and_notifies_idle ... ok
+test units::u120c::motion::tests::reduced_motion_completes_a_driver_batch_synchronously ... ok
+test units::u120c::motion::tests::rows_closing_during_a_batch_survive_settlement_and_drive_the_next_batch ... ok
+test units::u120c::motion::tests::visibility_transition_cancels_a_stale_hide_when_reopened ... ok
+test units::u120c::motion::tests::zero_size_collapse_commits_synchronously ... ok
+test units::u120c::slots::tests::quota_notice_code_uses_stable_session_log_strings ... ok
+test units::u120c::slots::tests::slot_declarations_keep_wire_names_scopes_and_cardinality ... ok
+test units::u120d::tests::assistant_retry_clears_blocks_but_preserves_first_token_time ... ok
+test units::u120d::tests::assistant_sparse_indexes_compact_like_javascript_holes ... ok
+test units::u120d::tests::assistant_whitespace_stays_hidden_but_still_records_first_token ... ok
+test units::u120d::tests::tool_edge_validation_rejects_existing_cycles_and_deep_overflow ... ok
+test units::u120d::tests::tool_named_delta_opens_preparing_root_and_unnamed_prefix_is_ignored ... ok
+test units::u120d::tests::turn_process_counts_tools_separately_from_subagents ... ok
+test units::u120d::tests::turn_process_visibility_matches_stream_and_final_content_rules ... ok
+test units::u122a::tests::exact_copy_and_substitutions_are_preserved ... ok
+test units::u122a::tests::zh_key_list_matches_source_table_exactly ... ok
+test units::u122b::fold_driver::tests::aim_targets_floor_for_tail ... ok
+test units::u122b::motion::tests::closing_frames_shrink_fade_and_translate ... ok
+test units::u122b::motion::tests::progress_is_delayed_smoothstep ... ok
+test units::u122b::motion::tests::reveal_share_continues_own_transition ... ok
+test units::u120b::view::tests::json_block_body_pretty_prints_and_truncates ... ok
+test units::u122c::builder::tests::hidden_command_nodes_keep_inactive ... ok
+test units::u122c::model::tests::group_tree_depth ... ok
+test units::u122c::model::tests::recall_labels_first_seen_order ... ok
+test units::u122c::builder::tests::legacy_slice_collects_finalized_and_partial ... ok
+test units::u122c::builder::tests::apply_content_only_preserves_order ... ok
+test units::u122c::legacy::tests::contributions_by_kind ... ok
+test units::u122c::builder::tests::replace_orders_and_projects_navigation ... ok
+test units::u122c::model::tests::skill_invocation_names ... ok
+test units::u122c::builder::tests::per_key_sources_publish_on_change ... ok
+test units::u122c::model::tests::visibility_rules ... ok
+test units::u122c::navigation::tests::preview_collapses_and_ellipsizes ... ok
+test units::u122c::ordering::tests::control_without_opening_input_anchors_at_earliest_process ... ok
+test units::u122c::ordering::tests::opening_input_precedes_process_candidates ... ok
+test units::u122c::projectors::tests::reference_labels_follow_messages ... ok
+test units::u122c::projectors::tests::skill_names_attach_to_batch_messages ... ok
+test units::u122c::segments::tests::segments_settle_tracks_latest_exchange ... ok
+test units::u125d::feedback::tests::feedback_target_requires_final_durable_message_id ... ok
+test units::u125d::interactions::tests::question_and_plan_calls_project_lossless_interaction_data ... ok
+test units::u125d::interactions::tests::settlement_is_one_shot ... ok
+test units::u125d::queue::tests::cancellation_keeps_inbox ... ok
+test units::u125d::queue::tests::edit_is_text_only_nonblank_and_preserves_source ... ok
+test units::u125d::queue::tests::queue_projection_is_explicitly_memory_bounded ... ok
+test units::u125d::queue::tests::inbox_projection_replays_complete_message_splices ... ok
+test units::u125d::queue::tests::steer_requires_next_turn_and_running ... ok
+test units::u125d::queue_controls::tests::copy_is_locale_owned_for_every_locale ... ok
+test units::u122a::tests::every_locale_has_the_complete_key_set ... ok
+test units::u126a::approval::tests::command_of_accepts_only_non_empty_string_command_from_valid_json ... ok
+test units::u126a::approval::tests::terminal_send_reads_typed_text_not_write_text ... ok
+test units::u126a::commands::tests::generic_card_summary_matches_settlement_and_multiline_body_rule ... ok
+test units::u126a::contracts::tests::group_tree_depth_matches_outer_to_inner_order ... ok
+test units::u126a::contracts::tests::running_activity_excludes_context_only ... ok
+test units::u126a::conversation_nodes::tests::inherited_history_uses_latest_marker_at_turn_depth ... ok
+test units::u126a::conversation_nodes::tests::render_key_is_json_array_with_null_group_part ... ok
+test units::u126a::conversation_nodes::tests::unknown_fallback_claims_append_surfaces_except_live_chunks ... ok
+test units::u126a::file_path::tests::resolution_preserves_absolute_and_joins_relative_paths ... ok
+test units::u126a::performance::tests::choice_is_live_immediately_and_written_to_host ... ok
+test units::u126a::quota::tests::later_quota_rekeys_unheld_notice_and_holds_block_replacement ... ok
+test units::u126a::reasoning::tests::assistant_text_concatenates_only_text_blocks ... ok
+test units::u126a::reasoning::tests::reasoning_text_matches_streaming_signature_rules ... ok
+test units::u126a::running::tests::running_label_waits_for_start_and_clamps_duration ... ok
+test units::u126a::state::tests::disclosure_choice_is_scoped_to_reset_generation ... ok
+test units::u126a::settings_rows::tests::options_match_wire_ids_and_locale_copy ... ok
+test units::u126a::state::tests::hidden_focused_subtree_reveals_instead_of_hiding ... ok
+test units::u126a::state::tests::snapshot_store_publishes_and_unsubscribes ... ok
+test units::u126a::state::tests::stat_dialog_closes_on_escape_and_outside_click_only ... ok
+test units::u126a::stores::tests::reader_choice_wins_only_for_same_answer_generation ... ok
+test units::u126a::state::tests::next_midnight_delay_is_positive ... ok
+test units::u126a::turn_process_view::tests::footer_is_hidden_until_the_turn_closes ... ok
+test units::u126a::turn_process_view::tests::footer_renders_exact_completed_elapsed_time ... ok
+test units::u126a::turn_process_view::tests::footer_replaces_elapsed_time_for_failed_turns ... ok
+test units::u126a::turn_process_view::tests::footer_replaces_elapsed_time_for_stopped_turns ... ok
+test units::u126a::turn_process_view::tests::missing_start_uses_completed_without_elapsed_time ... ok
+test units::u126a::turn_process_view::tests::other_end_reasons_retain_elapsed_time ... ok
+test units::u126a::turn_process_view::tests::process_title_ranks_three_and_falls_back_to_thinking ... ok
+test units::u126a::turn_process_view::tests::raw_turn_events_project_completed_status_row ... ok
+test units::u126a::turn_trigger::tests::retry_with_empty_content_is_compact_continuation ... ok
+test units::u126a::turn_process_view::tests::raw_turn_events_project_replacement_statuses ... ok
+test units::u126a::turn_trigger::tests::unknown_subagent_reason_never_implies_success ... ok
+test units::u126a::user_content::tests::extra_blocks_force_a_bubble_even_when_text_is_empty ... ok
+test units::u126a::user_content::tests::metadata_uppercases_and_clips_extension_then_appends_size ... ok
+test units::u126a::markdown::tests::markdown_labels_use_shared_copy_verbatim ... ok
+test units::u116b::usage::tests::usage_projection_matches_dialog_facts ... ok
+test leptos::tests::context_browser_adapter_renders_ring_breakdown_and_viewport_clamps ... ok
+test units::u115c::tool_call_tree::tests::rejects_edges_beyond_depth_limit ... ok
+test browser::tests::transcript_memory_indexes_and_streaming_arguments_are_bounded ... ok
+
+test result: ok. 268 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running unittests src/lib.rs (/tmp/dsh19-central79-target/debug/deps/dsh_client_ui_conversation-ee49ab7941153cd8)
+
+running 142 tests
+test units::u117a::historical_images::tests::base64_matches_standard_vectors ... ok
+test units::u117a::request_inspection::tests::initial_header_reports_system_origin ... ok
+test units::u117a::request_inspection::tests::in_history_system_update_is_not_reported_again_by_header ... ok
+test units::u117a::l10n::tests::missing_key_is_visible ... ok
+test units::u117a::request_inspection::tests::tool_changes_use_json_value_equality ... ok
+test units::u117b::tests::command_chip_projects_claim_and_token_without_separator ... ok
+test units::u117b::tests::displaced_command_chip_releases_to_literal_text ... ok
+test units::u117a::historical_images::tests::seeded_preview_is_synchronous_then_canonical_replaces_it ... ok
+test units::u117a::historical_images::tests::resolve_returns_data_url_and_peek_reuses_it ... ok
+test units::u117a::historical_images::tests::seeded_preview_is_released_when_canonical_read_fails ... ok
+test units::u117b::tests::offsets_are_utf16_not_bytes ... ok
+test units::u117b::tests::paragraph_gaps_and_linebreaks_project_as_newlines ... ok
+test units::u117b::tests::editor_state_json_round_trips_and_command_imports_as_text ... ok
+test units::u117b::tests::projects_chip_atomically_and_expanded_in_clipboard ... ok
+test units::u117b::tests::reference_chip_carries_owner_projections_and_json ... ok
+test units::u117c::content::tests::composer_inertness_never_replaces_the_input_tree ... ok
+test units::u117b::tests::scan_text_refs_enforces_lexicon_and_path_boundaries ... ok
+test units::u117c::content::tests::measurements_publish_all_lengths_and_width_identity ... ok
+test units::u117c::content::tests::optimistic_workspace_pick_reconciles_and_rolls_back_exactly ... ok
+test units::u117c::context_meter::tests::losing_capacity_closes_without_sticky_reopen ... ok
+test units::u117c::context_meter::tests::occupancy_requires_numerator_and_capacity ... ok
+test units::u117c::context_meter::tests::panel_viewport_constraints_match_the_oracle_css ... ok
+test units::u117c::context_meter::tests::toggle_and_close_follow_availability ... ok
+test units::u117c::context_meter::tests::zero_occupancy_draws_no_segments_and_missing_breakdown_is_plain ... ok
+test units::u117c::session::tests::active_view_prefers_registered_selection_then_chat ... ok
+test units::u117c::session::tests::split_keeps_chat_first_and_moves_overflow_to_more ... ok
+test units::u117c::session::tests::tooltip_estimate_follows_wide_glyph_width ... ok
+test units::u117c::session::tests::ancestry_walks_subagent_parents_and_stops_at_ordinary_owner ... ok
+test units::u117c::session::tests::workspace_labels_use_final_path_segment ... ok
+test units::u117c::width::tests::adaptive_width_and_preference_clamp_match_the_oracle ... ok
+test units::u117c::width::tests::drag_scales_centered_and_reserved_edges ... ok
+test units::u117c::width::tests::preference_accepts_positive_finite_numbers_only ... ok
+test units::u117c::width::tests::wheel_modes_convert_to_pixels ... ok
+test units::u118a::locales::tests::exact_oracle_rows_are_preserved ... ok
+test units::u118a::locales::tests::fallback_and_interpolation_follow_the_client_chain ... ok
+test units::u118a::locales::tests::shared_plan_copy_is_expanded_verbatim ... ok
+test units::u118b::tests::context_key_is_collision_free_length_prefix ... ok
+test units::u119a::service::tests::base64_is_rfc4648 ... ok
+test units::u119a::service::tests::mime_classification_matches_host_contract ... ok
+test units::u119a::service::tests::probes_png_dimensions ... ok
+test units::u119a::slots::tests::catalog_contains_header_and_composer_slots ... ok
+test units::u119a::slots::tests::input_bar_children_preserve_source_order ... ok
+test units::u118b::tests::assembles_incremental_counts ... ok
+test units::u119b::input_facade::tests::guard_tiers_match_machine_phases ... ok
+test units::u118a::locales::tests::keys_round_trip_through_their_source_spelling ... ok
+test units::u119b::input_facade::tests::loaded_prompts_fold_consecutive_repeats_newest_first ... ok
+test units::u119b::location_index::tests::repeated_boundary_is_reference_stable ... ok
+test units::u119b::location_index::tests::location_data_sources_publish_only_committed_identity_changes ... ok
+test units::u119b::location_index::tests::resolves_nonconsecutive_steps_without_rescanning ... ok
+test units::u119c::input_bar::tests::derivation_matches_ts_primary_branches ... ok
+test units::u119c::input_bar::tests::enter_effect_orders_steering_uploads_and_submission_like_oracle ... ok
+test units::u119c::input_bar::tests::image_size_format_matches_ts ... ok
+test units::u119c::input_bar::tests::intake_rejects_whole_limit_breaking_batch ... ok
+test units::u119c::input_bar::tests::oracle_action_markup_is_pinned_verbatim ... ok
+test units::u119c::input_bar::tests::primary_glyph_selection_matches_oracle_precedence ... ok
+test units::u119c::input_bar::tests::retry_and_drop_require_their_owner_capabilities ... ok
+test units::u119c::input_bar::tests::send_arrow_oracle_path_expands_exact_absolute_commands ... ok
+test units::u119c::input_bar::tests::sending_geometry_is_derived_from_exact_circle_and_stroke_values ... ok
+test units::u119c::input_bar::tests::spinner_rotation_is_clockwise_about_the_viewbox_center ... ok
+test units::u119c::input_bar::tests::steer_queue_hint_requires_empty_actionable_state ... ok
+test units::u118a::locales::tests::dictionaries_are_complete_against_the_zh_key_set ... ok
+test units::u119c::input_bar::tests::stop_outline_uses_rect_extents_not_viewbox_edge ... ok
+test units::u119c::input_bar::tests::stop_visibility_state_derivation_matches_oracle_branches ... ok
+test units::u119c::input_bar::tests::submit_policy_complements_accelerated_busy_enter ... ok
+test units::u119c::layout::tests::embedded_axis_uses_eight_px_clearance ... ok
+test units::u119c::layout::tests::explicit_user_width_wins_like_css_var_fallback ... ok
+test units::u119c::layout::tests::explicit_width_uses_oracle_floor_and_edge_budget ... ok
+test units::u119c::layout::tests::settling_hides_sticky_composer_seat ... ok
+test units::u119c::layout::tests::width_axis_matches_clamped_css_fallback ... ok
+test units::u119c::prompt_error::tests::attachment_refusal_uses_product_reason_copy ... ok
+test units::u119c::prompt_error::tests::ordinary_failures_keep_message_and_code ... ok
+test units::u119c::prompt_error::tests::writer_held_uses_recovery_copy ... ok
+test units::u121a::apply::tests::completed_file_mentions_quote_whitespace_and_reject_quotes ... ok
+test units::u121a::apply::tests::view_selection_uses_preference_then_first ... ok
+test units::u121a::apply::tests::intake_splits_images_references_and_directories_in_order ... ok
+test units::u121a::contract_conversation::tests::context_key_prefixes_kind_length_without_separator_ambiguity ... ok
+test units::u121a::contract_conversation::tests::location_data_sources_track_only_store_commits ... ok
+test units::u121a::snapshot::tests::writes_commit_before_notification_and_unsubscribe_drops ... ok
+test units::u121b::hub::tests::draft_hold_requires_attachments_and_unremoved_session ... ok
+test units::u121b::assembly::tests::system_prompt_replacements_inherit_start_position ... ok
+test units::u121b::hub::tests::unload_marks_roundtrip_once ... ok
+test units::u121b::keymap::tests::held_enter_does_not_machine_gun_sends ... ok
+test units::u121b::keymap::tests::ime_enter_neither_submits_nor_breaks_lines ... ok
+test units::u121b::runtime::tests::displaced_command_chip_releases_to_literal_token ... ok
+test units::u121b::runtime::tests::draft_text_projects_and_replaces_in_utf16_coordinates ... ok
+test units::u121b::runtime::tests::inline_command_chip_immediately_releases_to_literal_token ... ok
+test units::u121b::runtime::tests::reference_is_atomic_in_detect_and_expanded_in_clipboard ... ok
+test units::u121b::runtime::tests::restore_places_reference_nodes_at_clipboard_spans ... ok
+test units::u121b::runtime::tests::sanitizes_reference_placeholders_from_external_text ... ok
+test units::u121c::contracts::tests::selectors_decode_canonical_camel_case_frames ... ok
+test units::u125a::file_intake::tests::focused_accepting_composer_wins_over_main ... ok
+test units::u125a::file_intake::tests::main_is_fallback_and_editable_or_empty_paste_is_not_routed ... ok
+test units::u125a::queue_model::tests::collapse_and_edit_reconciliation_matches_effects ... ok
+test units::u125a::queue_model::tests::file_size_text_matches_primitive_oracle ... ok
+test units::u125a::queue_model::tests::filters_transcript_echoes_and_hands_off_queued_echoes_by_rpc_id ... ok
+test units::u125a::queue_model::tests::mixed_content_is_not_editable_text ... ok
+test units::u125a::stores::tests::active_view_prefers_selection_then_chat_only ... ok
+test units::u125a::queue_model::tests::save_edit_uses_item_identity_and_clears_only_on_success ... ok
+test units::u125a::stores::tests::pins_are_memory_only_stable_and_ignore_repeats ... ok
+test units::u125a::stores::tests::scoped_draft_and_view_reads_tolerate_bad_storage ... ok
+test units::u125b::chip_selection::tests::activation_routes_valid_single_clicks_only ... ok
+test units::u125b::chip_selection::tests::changed_direction_selects_again_and_consumes ... ok
+test units::u125b::chip_selection::tests::deletion_direction_matches_input_types ... ok
+test units::u125b::chip_selection::tests::first_deletion_selects_and_second_passes ... ok
+test units::u125b::chip_selection::tests::non_passive_key_without_deletion_clears_in_microtask ... ok
+test units::u125b::chip_selection::tests::update_repaints_touching_chip_and_clears_moved_caret ... ok
+test units::u125b::draft_editor::tests::binding_attaches_sets_editability_and_detaches_in_order ... ok
+test units::u125b::draft_editor::tests::editable_requires_bound_editor_and_editable_prop ... ok
+test units::u125b::draft_editor::tests::editor_replacement_detaches_before_attaching_new_editor ... ok
+test units::u125b::draft_editor::tests::workspace_trigger_state_tracks_trigger_and_openness ... ok
+test units::u125b::editor_model::tests::chip_covered_by_replacement_is_removed ... ok
+test units::u125b::editor_model::tests::empty_replacement_deletes_span ... ok
+test units::u125b::editor_model::tests::displaced_command_releases_to_plain_token_text ... ok
+test units::u125b::editor_model::tests::inline_command_release_moves_terminal_caret_across_expanded_token ... ok
+test units::u125b::editor_model::tests::inserts_at_chip_boundary_without_touching_chip ... ok
+test units::u125b::editor_model::tests::leading_command_projects_and_adjacency_is_exact ... ok
+test units::u125b::editor_model::tests::rejects_out_of_bounds_inverted_and_surrogate_splitting ... ok
+test units::u125b::editor_model::tests::projects_chip_atomically_and_expanded ... ok
+test units::u125b::editor_model::tests::replaces_mid_text_and_places_caret_after_insert ... ok
+test units::u125b::enter_behavior::tests::memory_preference_round_trips ... ok
+test units::u125b::editor_model::tests::trigger_token_span_accepts_chip_and_caret_follows_it ... ok
+test units::u125b::enter_behavior::tests::option_keys_match_oracle_order ... ok
+test units::u125b::skeleton_model::tests::control_row_measurement_matches_width_budget ... ok
+test units::u125b::skeleton_model::tests::control_row_observer_measures_synchronously_and_disconnects ... ok
+test units::u125b::skeleton_model::tests::conversation_phase_matches_lifecycle_rule ... ok
+test units::u125b::skeleton_model::tests::safari_detection_matches_oracle_cases ... ok
+test units::u125b::skeleton_model::tests::safari_repair_plan_restores_both_heights ... ok
+test units::u125b::skeleton_model::tests::settling_hero_active_matrix_matches_oracle ... ok
+test units::u125b::skeleton_model::tests::todo_progress_uses_en_space_separator_and_omits_zeroes ... ok
+test units::u125b::skeleton_model::tests::view_fallback_only_prefers_chat ... ok
+test units::u125b::skeleton_view::tests::persistence_guard_binds_persists_once_and_unbinds_on_drop ... ok
+test units::u125b::todo_panel::tests::dock_absent_or_empty_projection_is_not_present ... ok
+test units::u125b::todo_panel::tests::empty_projection_is_not_present ... ok
+test units::u125b::user_text_rules::tests::session_positions_are_utf16 ... ok
+test units::u125b::user_text_rules::tests::session_wire_and_longest_bare_label_match ... ok
+test units::u125b::user_text_rules::tests::single_spaces_are_not_collapsed ... ok
+test units::u125b::user_text_view::tests::evaluation_failure_carries_error_and_no_nodes ... ok
+test units::u125b::user_text_rules::tests::whitespace_switches_missing_leave_original ... ok
+test units::u125b::user_text_rules::tests::whitespace_edge_collision_matches_oracle ... ok
+test units::u125b::user_text_view::tests::presenter_evaluates_and_reuses_document_rules ... ok
+test units::u117a::l10n::tests::every_language_has_only_known_keys ... ok
+test units::u117c::context_meter::tests::compact_counts_round_like_the_oracle ... ok
+
+test result: ok. 142 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

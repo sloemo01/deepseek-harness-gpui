@@ -1,0 +1,4314 @@
+{
+  "agent-loop": {
+    "schema": {
+      "uid": 1163,
+      "refs": {
+        "1162": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 10
+          }
+        },
+        "1163": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "maxParallelToolCalls": 1162
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "maxParallelToolCalls": 10
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "maxParallelToolCalls": true
+      }
+    }
+  },
+  "web": {
+    "schema": {
+      "uid": 1167,
+      "refs": {
+        "1165": {
+          "type": "string",
+          "meta": {}
+        },
+        "1166": {
+          "type": "string",
+          "meta": {}
+        },
+        "1167": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "searchProvider": 1165,
+            "fetchProvider": 1166
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "fetchProvider": "http"
+    },
+    "writeBase": {
+      "fetchProvider": "http"
+    },
+    "volatileAccess": {
+      "dict": {
+        "searchProvider": true,
+        "fetchProvider": true
+      }
+    }
+  },
+  "web-search-deepseek": {
+    "schema": {
+      "uid": 1177,
+      "refs": {
+        "1170": {
+          "type": "string",
+          "meta": {
+            "role": "secret"
+          }
+        },
+        "1171": {
+          "type": "string",
+          "meta": {
+            "role": "credential-ref",
+            "default": "DEEPSEEK_API_KEY"
+          }
+        },
+        "1172": {
+          "type": "string",
+          "meta": {}
+        },
+        "1173": {
+          "type": "string",
+          "meta": {
+            "default": "deepseek-v4-flash"
+          }
+        },
+        "1174": {
+          "type": "string",
+          "meta": {
+            "default": "2023-06-01"
+          }
+        },
+        "1175": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 4096
+          }
+        },
+        "1176": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 5
+          }
+        },
+        "1177": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "apiKey": 1170,
+            "apiKeyEnv": 1171,
+            "baseURL": 1172,
+            "model": 1173,
+            "apiVersion": 1174,
+            "maxTokens": 1175,
+            "maxUses": 1176
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "model": "deepseek-v4-flash",
+      "apiVersion": "2023-06-01",
+      "maxTokens": 4096,
+      "maxUses": 5
+    },
+    "writeBase": {
+      "apiKeyEnv": "DEEPSEEK_API_KEY"
+    },
+    "volatileAccess": {
+      "dict": {
+        "apiKey": true,
+        "apiKeyEnv": true,
+        "baseURL": true,
+        "model": true,
+        "apiVersion": true,
+        "maxTokens": true,
+        "maxUses": true
+      }
+    }
+  },
+  "web-deepseek-api": {
+    "schema": {
+      "uid": 1200,
+      "refs": {
+        "1185": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 50,
+            "default": 10
+          }
+        },
+        "1186": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 5
+          }
+        },
+        "1187": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1188": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "auto"
+        },
+        "1189": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "account"
+        },
+        "1190": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "api-key"
+        },
+        "1191": {
+          "type": "union",
+          "meta": {
+            "default": "auto"
+          },
+          "list": [
+            1188,
+            1189,
+            1190
+          ]
+        },
+        "1192": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "auto"
+        },
+        "1193": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "account"
+        },
+        "1194": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "api-key"
+        },
+        "1195": {
+          "type": "union",
+          "meta": {
+            "default": "auto"
+          },
+          "list": [
+            1192,
+            1193,
+            1194
+          ]
+        },
+        "1196": {
+          "type": "string",
+          "meta": {}
+        },
+        "1197": {
+          "type": "string",
+          "meta": {
+            "role": "credential-ref"
+          }
+        },
+        "1198": {
+          "type": "string",
+          "meta": {}
+        },
+        "1199": {
+          "type": "string",
+          "meta": {
+            "role": "credential-ref"
+          }
+        },
+        "1200": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "count": 1185,
+            "searchRequestsPerSecond": 1186,
+            "sendOriginalQuestion": 1187,
+            "searchBilling": 1191,
+            "fetchBilling": 1195,
+            "searchBaseURL": 1196,
+            "searchApiKeyEnv": 1197,
+            "fetchBaseURL": 1198,
+            "fetchApiKeyEnv": 1199
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "count": 10,
+      "searchRequestsPerSecond": 5,
+      "sendOriginalQuestion": true,
+      "searchBilling": "auto",
+      "fetchBilling": "auto"
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "count": true,
+        "searchRequestsPerSecond": true,
+        "sendOriginalQuestion": true,
+        "searchBilling": true,
+        "fetchBilling": true,
+        "searchBaseURL": true,
+        "searchApiKeyEnv": true,
+        "fetchBaseURL": true,
+        "fetchApiKeyEnv": true
+      }
+    }
+  },
+  "subagent": {
+    "schema": {
+      "uid": 1212,
+      "refs": {
+        "1210": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 1
+          }
+        },
+        "1211": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 8
+          }
+        },
+        "1212": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "maxDepth": 1210,
+            "maxActiveSubagents": 1211
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "maxDepth": 1,
+      "maxActiveSubagents": 8
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "maxDepth": true,
+        "maxActiveSubagents": true
+      }
+    }
+  },
+  "mcp-manager": {
+    "schema": {
+      "uid": 1241,
+      "refs": {
+        "1215": {
+          "type": "any",
+          "meta": {}
+        },
+        "1216": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "stdio"
+        },
+        "1217": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "streamable-http"
+        },
+        "1218": {
+          "type": "union",
+          "meta": {
+            "required": true
+          },
+          "list": [
+            1216,
+            1217
+          ]
+        },
+        "1219": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1220": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1221": {
+          "type": "array",
+          "meta": {
+            "default": []
+          },
+          "inner": 1220
+        },
+        "1222": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1223": {
+          "type": "string",
+          "meta": {}
+        },
+        "1224": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1222,
+          "sKey": 1223
+        },
+        "1225": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1226": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1227": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1228": {
+          "type": "string",
+          "meta": {}
+        },
+        "1229": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1227,
+          "sKey": 1228
+        },
+        "1230": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1231": {
+          "type": "number",
+          "meta": {}
+        },
+        "1232": {
+          "type": "number",
+          "meta": {
+            "min": 1,
+            "max": 2147483647,
+            "default": 30000
+          }
+        },
+        "1233": {
+          "type": "number",
+          "meta": {
+            "min": 1,
+            "max": 2147483647
+          }
+        },
+        "1234": {
+          "type": "any",
+          "meta": {}
+        },
+        "1235": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "eager"
+        },
+        "1236": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "on-demand"
+        },
+        "1237": {
+          "type": "union",
+          "meta": {
+            "default": "eager"
+          },
+          "list": [
+            1235,
+            1236
+          ]
+        },
+        "1238": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "oauth": 1215,
+            "transport": 1218,
+            "command": 1219,
+            "args": 1221,
+            "env": 1224,
+            "cwd": 1225,
+            "url": 1226,
+            "headers": 1229,
+            "enabled": 1230,
+            "toolCallTimeoutMs": 1231,
+            "startupTimeoutMs": 1232,
+            "closeTimeoutMs": 1233,
+            "reconnect": 1234,
+            "toolLoading": 1237
+          }
+        },
+        "1239": {
+          "type": "string",
+          "meta": {}
+        },
+        "1240": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1238,
+          "sKey": 1239
+        },
+        "1241": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "servers": 1240
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "servers": {}
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "servers": true
+      }
+    }
+  },
+  "agent-default-model": {
+    "schema": {
+      "uid": 1246,
+      "refs": {
+        "1243": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1244": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1245": {
+          "type": "string",
+          "meta": {}
+        },
+        "1246": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "provider": 1243,
+            "model": 1244,
+            "reasoningEffort": 1245
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash"
+    },
+    "writeBase": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash"
+    },
+    "volatileAccess": {
+      "dict": {
+        "provider": true,
+        "model": true,
+        "reasoningEffort": true
+      }
+    }
+  },
+  "connection": {
+    "schema": {
+      "uid": 1256,
+      "refs": {
+        "1250": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1251": {
+          "type": "number",
+          "meta": {
+            "min": 1,
+            "max": 1.7976931348623157e+308,
+            "default": 2
+          }
+        },
+        "1252": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 10000
+          }
+        },
+        "1253": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 3000
+          }
+        },
+        "1254": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 15000
+          }
+        },
+        "1255": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "backoffBaseMs": 1250,
+            "backoffFactor": 1251,
+            "backoffMaxMs": 1252,
+            "generationReadyWarnMs": 1253,
+            "generationReadyTimeoutMs": 1254
+          }
+        },
+        "1256": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "recovery": 1255
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "recovery": {
+        "backoffBaseMs": 500,
+        "backoffFactor": 2,
+        "backoffMaxMs": 10000,
+        "generationReadyWarnMs": 3000,
+        "generationReadyTimeoutMs": 15000
+      }
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "recovery": true
+      }
+    }
+  },
+  "shortcuts": {
+    "schema": {
+      "uid": 1259,
+      "refs": {
+        "1258": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483646,
+            "default": 500
+          }
+        },
+        "1259": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "stopSequenceMs": 1258
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "stopSequenceMs": 500
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "stopSequenceMs": true
+      }
+    }
+  },
+  "ui-sidebar-documentpreview": {
+    "schema": {
+      "uid": 1270,
+      "refs": {
+        "1261": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 8
+          }
+        },
+        "1262": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 67108864
+          }
+        },
+        "1263": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 8
+          }
+        },
+        "1264": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 32
+          }
+        },
+        "1265": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "maxCachedEntries": 1261,
+            "maxCachedBytes": 1262,
+            "maxPending": 1263,
+            "maxReaders": 1264
+          }
+        },
+        "1266": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 16777216
+          }
+        },
+        "1267": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 250000
+          }
+        },
+        "1268": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 15000
+          }
+        },
+        "1269": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "maxBytes": 1266,
+            "maxCells": 1267,
+            "timeoutMs": 1268
+          }
+        },
+        "1270": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "office": 1265,
+            "excel": 1269
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "office": {
+        "maxCachedEntries": 8,
+        "maxCachedBytes": 67108864,
+        "maxPending": 8,
+        "maxReaders": 32
+      },
+      "excel": {
+        "maxBytes": 16777216,
+        "maxCells": 250000,
+        "timeoutMs": 15000
+      }
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "office": true,
+        "excel": true
+      }
+    }
+  },
+  "ui-workspace": {
+    "schema": {
+      "uid": 1274,
+      "refs": {
+        "1273": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "default": 10
+          }
+        },
+        "1274": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "recentViewLimit": 1273
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "recentViewLimit": 10
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "recentViewLimit": true
+      }
+    }
+  },
+  "ui-account-notifications": {
+    "schema": {
+      "uid": 1277,
+      "refs": {
+        "1276": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 600000
+          }
+        },
+        "1277": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "notificationPollIntervalMs": 1276
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "notificationPollIntervalMs": 600000
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "notificationPollIntervalMs": true
+      }
+    }
+  },
+  "ui-context-menu": {
+    "schema": {
+      "uid": 1280,
+      "refs": {
+        "1279": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 1000
+          }
+        },
+        "1280": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "resolutionTimeoutMs": 1279
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "resolutionTimeoutMs": 1000
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "resolutionTimeoutMs": true
+      }
+    }
+  },
+  "product-analytics": {
+    "schema": {
+      "uid": 1283,
+      "refs": {
+        "1282": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1283": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "enabled": 1282
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "enabled": true
+    },
+    "writeBase": {
+      "enabled": true
+    },
+    "volatileAccess": {
+      "dict": {
+        "enabled": true
+      }
+    }
+  },
+  "subagent-model-selection-settings": {
+    "schema": {
+      "uid": 1290,
+      "refs": {
+        "1285": {
+          "type": "boolean",
+          "meta": {
+            "default": false
+          }
+        },
+        "1286": {
+          "type": "string",
+          "meta": {
+            "min": 1,
+            "required": true
+          }
+        },
+        "1287": {
+          "type": "string",
+          "meta": {
+            "min": 1,
+            "required": true
+          }
+        },
+        "1288": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "provider": 1286,
+            "model": 1287
+          }
+        },
+        "1289": {
+          "type": "array",
+          "meta": {
+            "default": []
+          },
+          "inner": 1288
+        },
+        "1290": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "enabled": 1285,
+            "allowedModels": 1289
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "enabled": false,
+      "allowedModels": []
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "enabled": true,
+        "allowedModels": true
+      }
+    }
+  },
+  "ui-settings-general": {
+    "schema": {
+      "uid": 1294,
+      "refs": {
+        "1293": {
+          "type": "string",
+          "meta": {}
+        },
+        "1294": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "welcomeNoticeVersion": 1293
+          }
+        }
+      }
+    },
+    "defaultValue": {},
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "welcomeNoticeVersion": true
+      }
+    }
+  },
+  "ui-settings-models": {
+    "schema": {
+      "uid": 1297,
+      "refs": {
+        "1296": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1297": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "credentialOnboarding": 1296
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "credentialOnboarding": true
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "credentialOnboarding": true
+      }
+    }
+  },
+  "ui-settings-account": {
+    "schema": {
+      "uid": 1325,
+      "refs": {
+        "1299": {
+          "type": "const",
+          "meta": {
+            "default": 1
+          },
+          "value": 1
+        },
+        "1300": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "welcome"
+        },
+        "1301": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "credit"
+        },
+        "1302": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "purpose"
+        },
+        "1303": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "process"
+        },
+        "1304": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "done"
+        },
+        "1305": {
+          "type": "union",
+          "meta": {
+            "default": "welcome"
+          },
+          "list": [
+            1300,
+            1301,
+            1302,
+            1303,
+            1304
+          ]
+        },
+        "1306": {
+          "type": "const",
+          "meta": {},
+          "value": null
+        },
+        "1307": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "office"
+        },
+        "1308": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "development"
+        },
+        "1309": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "both"
+        },
+        "1310": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1307,
+            1308,
+            1309,
+            1306
+          ]
+        },
+        "1311": {
+          "type": "const",
+          "meta": {},
+          "value": null
+        },
+        "1312": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "compact"
+        },
+        "1313": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "standard"
+        },
+        "1314": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "detailed"
+        },
+        "1315": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1312,
+            1313,
+            1314,
+            1311
+          ]
+        },
+        "1316": {
+          "type": "const",
+          "meta": {},
+          "value": null
+        },
+        "1317": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "completed"
+        },
+        "1318": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "skipped"
+        },
+        "1319": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "api-key"
+        },
+        "1320": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1317,
+            1318,
+            1319,
+            1316
+          ]
+        },
+        "1321": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "compact"
+        },
+        "1322": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "detailed"
+        },
+        "1323": {
+          "type": "union",
+          "meta": {
+            "default": "compact"
+          },
+          "list": [
+            1321,
+            1322
+          ]
+        },
+        "1324": {
+          "type": "boolean",
+          "meta": {
+            "default": false
+          }
+        },
+        "1325": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "version": 1299,
+            "step": 1305,
+            "purpose": 1310,
+            "process": 1315,
+            "completion": 1320,
+            "usage": 1323,
+            "developerTools": 1324
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "version": 1,
+      "step": "welcome",
+      "usage": "compact",
+      "developerTools": false
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "version": true,
+        "step": true,
+        "purpose": true,
+        "process": true,
+        "completion": true,
+        "usage": true,
+        "developerTools": true
+      }
+    }
+  },
+  "ui-chat": {
+    "schema": {
+      "uid": 1352,
+      "refs": {
+        "1333": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "compact"
+        },
+        "1334": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "standard"
+        },
+        "1335": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "detailed"
+        },
+        "1336": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "verbose"
+        },
+        "1337": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "normal"
+        },
+        "1338": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "expanded"
+        },
+        "1339": {
+          "type": "union",
+          "meta": {
+            "loose": true
+          },
+          "list": [
+            1333,
+            1334,
+            1335,
+            1336,
+            1337,
+            1338
+          ]
+        },
+        "1340": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "completion"
+        },
+        "1341": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "next-input"
+        },
+        "1342": {
+          "type": "union",
+          "meta": {
+            "default": "completion"
+          },
+          "list": [
+            1340,
+            1341
+          ]
+        },
+        "1343": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "all"
+        },
+        "1344": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "final"
+        },
+        "1345": {
+          "type": "union",
+          "meta": {
+            "default": "all"
+          },
+          "list": [
+            1343,
+            1344
+          ]
+        },
+        "1346": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "compact"
+        },
+        "1347": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "detailed"
+        },
+        "1348": {
+          "type": "union",
+          "meta": {
+            "default": "detailed"
+          },
+          "list": [
+            1346,
+            1347
+          ]
+        },
+        "1349": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "sidebar"
+        },
+        "1350": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "new-tab"
+        },
+        "1351": {
+          "type": "union",
+          "meta": {
+            "default": "sidebar"
+          },
+          "list": [
+            1349,
+            1350
+          ]
+        },
+        "1352": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "transcriptView": 1339,
+            "collapseTiming": 1342,
+            "foldedReplies": 1345,
+            "performanceUsage": 1348,
+            "linkOpening": 1351
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "collapseTiming": "completion",
+      "foldedReplies": "all",
+      "performanceUsage": "detailed",
+      "linkOpening": "sidebar"
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "transcriptView": true,
+        "collapseTiming": true,
+        "foldedReplies": true,
+        "performanceUsage": true,
+        "linkOpening": true
+      }
+    }
+  },
+  "ui-conversation": {
+    "schema": {
+      "uid": 1362,
+      "refs": {
+        "1358": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "queue"
+        },
+        "1359": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "steer"
+        },
+        "1360": {
+          "type": "union",
+          "meta": {
+            "default": "queue"
+          },
+          "list": [
+            1358,
+            1359
+          ]
+        },
+        "1361": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 2
+          }
+        },
+        "1362": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "busyEnter": 1360,
+            "maxConcurrentFileUploads": 1361
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "busyEnter": "queue",
+      "maxConcurrentFileUploads": 2
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "busyEnter": true,
+        "maxConcurrentFileUploads": true
+      }
+    }
+  },
+  "ui-settings": {
+    "schema": {
+      "uid": 1366,
+      "refs": {
+        "1365": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1366": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "enabled": 1365
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "enabled": true
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "enabled": true
+      }
+    }
+  },
+  "locale": {
+    "schema": {
+      "uid": 1369,
+      "refs": {
+        "1368": {
+          "type": "string",
+          "meta": {
+            "pattern": {
+              "source": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$",
+              "flags": "u"
+            },
+            "required": false
+          }
+        },
+        "1369": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "preference": 1368
+          }
+        }
+      }
+    },
+    "defaultValue": {},
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "preference": true
+      }
+    }
+  },
+  "ui-theme": {
+    "schema": {
+      "uid": 1381,
+      "refs": {
+        "1371": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "light"
+        },
+        "1372": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "dark"
+        },
+        "1373": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "system"
+        },
+        "1374": {
+          "type": "union",
+          "meta": {
+            "default": "system"
+          },
+          "list": [
+            1371,
+            1372,
+            1373
+          ]
+        },
+        "1375": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 10,
+            "max": 22,
+            "default": 14
+          }
+        },
+        "1376": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 10,
+            "max": 16,
+            "default": 11
+          }
+        },
+        "1377": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 10,
+            "max": 20,
+            "default": 13
+          }
+        },
+        "1378": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1379": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1380": {
+          "type": "string",
+          "meta": {
+            "default": ""
+          }
+        },
+        "1381": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "preference": 1374,
+            "fontSize": 1375,
+            "codeFontSize": 1376,
+            "terminalFontSize": 1377,
+            "textFontFamily": 1378,
+            "codeFontFamily": 1379,
+            "terminalFontFamily": 1380
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "preference": "system",
+      "fontSize": 14,
+      "codeFontSize": 11,
+      "terminalFontSize": 13,
+      "textFontFamily": "",
+      "codeFontFamily": "",
+      "terminalFontFamily": ""
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "preference": true,
+        "fontSize": true,
+        "codeFontSize": true,
+        "terminalFontSize": true,
+        "textFontFamily": true,
+        "codeFontFamily": true,
+        "terminalFontFamily": true
+      }
+    }
+  },
+  "permission": {
+    "schema": {
+      "uid": 1390,
+      "refs": {
+        "1389": {
+          "type": "string",
+          "meta": {}
+        },
+        "1390": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "defaultPreset": 1389
+          }
+        }
+      }
+    },
+    "defaultValue": {},
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "defaultPreset": true
+      }
+    }
+  },
+  "action-cards": {
+    "schema": {
+      "uid": 1393,
+      "refs": {
+        "1392": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1393": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "enabled": 1392
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "enabled": true
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "enabled": true
+      }
+    }
+  },
+  "session-log-deepseek": {
+    "schema": {
+      "uid": 1396,
+      "refs": {
+        "1395": {
+          "type": "boolean",
+          "meta": {
+            "default": true
+          }
+        },
+        "1396": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "enabled": 1395
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "enabled": true
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "enabled": true
+      }
+    }
+  },
+  "agent-preset-registry": {
+    "schema": {
+      "uid": 1399,
+      "refs": {
+        "1398": {
+          "type": "string",
+          "meta": {}
+        },
+        "1399": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "selectedDefault": 1398
+          }
+        }
+      }
+    },
+    "defaultValue": {},
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "selectedDefault": true
+      }
+    }
+  },
+  "llm-deepseek": {
+    "schema": {
+      "uid": 1469,
+      "refs": {
+        "1401": {
+          "type": "string",
+          "meta": {}
+        },
+        "1402": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "enabled"
+        },
+        "1403": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "disabled"
+        },
+        "1404": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1402,
+            1403
+          ]
+        },
+        "1405": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "off"
+        },
+        "1406": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1407": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "high"
+        },
+        "1408": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max"
+        },
+        "1409": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1405,
+            1406,
+            1407,
+            1408
+          ]
+        },
+        "1410": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 256000
+          }
+        },
+        "1411": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 1000000
+          }
+        },
+        "1412": {
+          "type": "string",
+          "meta": {}
+        },
+        "1413": {
+          "type": "string",
+          "meta": {}
+        },
+        "1414": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1415": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1416": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1417": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1416,
+            1418
+          ]
+        },
+        "1418": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1419": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 33554432
+          }
+        },
+        "1420": {
+          "type": "const",
+          "meta": {},
+          "value": "in-history"
+        },
+        "1421": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1422,
+            1423
+          ]
+        },
+        "1422": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "in-history"
+        },
+        "1423": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "addition-only"
+        },
+        "1424": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1425": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1426,
+            1427
+          ]
+        },
+        "1426": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "text"
+        },
+        "1427": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "image"
+        },
+        "1428": {
+          "type": "array",
+          "meta": {
+            "default": [
+              "text"
+            ],
+            "min": 1
+          },
+          "inner": 1425
+        },
+        "1429": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "id": 1424,
+            "name": 1412,
+            "description": 1413,
+            "contextWindow": 1414,
+            "maxTokens": 1415,
+            "imagePixelBudget": 1417,
+            "imageTargetBytes": 1419,
+            "systemPromptUpdate": 1420,
+            "toolUpdate": 1421,
+            "inputModalities": 1428
+          }
+        },
+        "1430": {
+          "type": "array",
+          "meta": {
+            "default": [
+              {
+                "id": "deepseek-flash",
+                "name": "DeepSeek-V4.1-Flash",
+                "contextWindow": 1048576,
+                "systemPromptUpdate": "in-history",
+                "toolUpdate": "addition-only",
+                "inputModalities": [
+                  "text",
+                  "image"
+                ]
+              },
+              {
+                "id": "deepseek-v4-pro",
+                "name": "DeepSeek-V4-Pro",
+                "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+                "contextWindow": 1048576
+              }
+            ]
+          },
+          "inner": 1429
+        },
+        "1431": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 300000
+          }
+        },
+        "1432": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 134217728
+          }
+        },
+        "1433": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 20971520
+          }
+        },
+        "1434": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 600
+          }
+        },
+        "1435": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 67108864
+          }
+        },
+        "1436": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 10485760
+          }
+        },
+        "1437": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 20
+          }
+        },
+        "1438": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 3,
+            "default": 3
+          }
+        },
+        "1439": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 2,
+            "default": 2
+          }
+        },
+        "1440": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1441": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 20000
+          }
+        },
+        "1442": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 3600,
+            "max": 2592000,
+            "default": 604800
+          }
+        },
+        "1443": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "default": 3600
+          }
+        },
+        "1444": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 1000,
+            "default": 100
+          }
+        },
+        "1445": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1446": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 10000
+          }
+        },
+        "1447": {
+          "type": "number",
+          "meta": {
+            "min": 0,
+            "max": 1,
+            "default": 0.1
+          }
+        },
+        "1448": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "initialDelayMs": 1445,
+            "maxDelayMs": 1446,
+            "jitterRatio": 1447
+          }
+        },
+        "1449": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "normal"
+        },
+        "1450": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 5
+          }
+        },
+        "1451": {
+          "type": "const",
+          "meta": {},
+          "value": "EMPTY_RESPONSE"
+        },
+        "1452": {
+          "type": "const",
+          "meta": {},
+          "value": "MALFORMED_RESPONSE"
+        },
+        "1453": {
+          "type": "const",
+          "meta": {},
+          "value": "QUOTA"
+        },
+        "1454": {
+          "type": "const",
+          "meta": {},
+          "value": "RATE_LIMIT"
+        },
+        "1455": {
+          "type": "const",
+          "meta": {},
+          "value": "SERVER"
+        },
+        "1456": {
+          "type": "const",
+          "meta": {},
+          "value": "STREAM_CLOSED"
+        },
+        "1457": {
+          "type": "const",
+          "meta": {},
+          "value": "TIMEOUT"
+        },
+        "1458": {
+          "type": "const",
+          "meta": {},
+          "value": "TRANSPORT"
+        },
+        "1459": {
+          "type": "string",
+          "meta": {
+            "min": 1
+          }
+        },
+        "1460": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1451,
+            1452,
+            1453,
+            1454,
+            1455,
+            1456,
+            1457,
+            1458,
+            1459
+          ]
+        },
+        "1461": {
+          "type": "array",
+          "meta": {
+            "default": [
+              "EMPTY_RESPONSE",
+              "RATE_LIMIT",
+              "SERVER",
+              "TIMEOUT",
+              "TRANSPORT"
+            ],
+            "min": 1
+          },
+          "inner": 1460
+        },
+        "1462": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1449,
+            "maxRetries": 1450,
+            "retryableCodes": 1461,
+            "backoff": 1448
+          }
+        },
+        "1463": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "always"
+        },
+        "1464": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1463,
+            "backoff": 1448
+          }
+        },
+        "1465": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1462,
+            1464
+          ]
+        },
+        "1466": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 5000
+          }
+        },
+        "1467": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 600000
+          }
+        },
+        "1468": {
+          "type": "string",
+          "meta": {
+            "role": "credential-ref",
+            "default": "DEEPSEEK_API_KEY"
+          }
+        },
+        "1469": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "baseURL": 1401,
+            "thinking": 1404,
+            "reasoningEffort": 1409,
+            "maxTokens": 1410,
+            "defaultContextWindow": 1411,
+            "models": 1430,
+            "streamIdleTimeoutMs": 1431,
+            "maxRequestFilesBytes": 1432,
+            "maxInlineRequestImageBytes": 1433,
+            "maxImagesPerRequest": 1434,
+            "imageOffloadByteQuantum": 1435,
+            "inlineImageOffloadByteQuantum": 1436,
+            "imageOffloadCountQuantum": 1437,
+            "fileUploadConcurrency": 1438,
+            "fileUploadMaxRetries": 1439,
+            "fileUploadRetryDelayMs": 1440,
+            "filesApiTimeoutMs": 1441,
+            "fileExpiresAfterSeconds": 1442,
+            "fileRefreshMarginSeconds": 1443,
+            "fileQuotaCleanupBatch": 1444,
+            "retryPolicy": 1465,
+            "modelsTimeoutMs": 1466,
+            "modelsMaxAgeMs": 1467,
+            "apiKeyEnv": 1468
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "maxTokens": 256000,
+      "defaultContextWindow": 1000000,
+      "models": [
+        {
+          "id": "deepseek-flash",
+          "name": "DeepSeek-V4.1-Flash",
+          "contextWindow": 1048576,
+          "systemPromptUpdate": "in-history",
+          "toolUpdate": "addition-only",
+          "inputModalities": [
+            "text",
+            "image"
+          ]
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek-V4-Pro",
+          "description": "Stronger agentic coding, knowledge, and difficult reasoning; suited to complex or quality-critical tasks at higher cost.",
+          "contextWindow": 1048576,
+          "inputModalities": [
+            "text"
+          ]
+        }
+      ],
+      "streamIdleTimeoutMs": 300000,
+      "maxRequestFilesBytes": 134217728,
+      "maxInlineRequestImageBytes": 20971520,
+      "maxImagesPerRequest": 600,
+      "imageOffloadByteQuantum": 67108864,
+      "inlineImageOffloadByteQuantum": 10485760,
+      "imageOffloadCountQuantum": 20,
+      "fileUploadConcurrency": 3,
+      "fileUploadMaxRetries": 2,
+      "fileUploadRetryDelayMs": 500,
+      "filesApiTimeoutMs": 20000,
+      "fileExpiresAfterSeconds": 604800,
+      "fileRefreshMarginSeconds": 3600,
+      "fileQuotaCleanupBatch": 100,
+      "modelsTimeoutMs": 5000,
+      "modelsMaxAgeMs": 600000,
+      "apiKeyEnv": "DEEPSEEK_API_KEY"
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "baseURL": true,
+        "thinking": true,
+        "reasoningEffort": true,
+        "maxTokens": true,
+        "defaultContextWindow": true,
+        "models": true,
+        "streamIdleTimeoutMs": true,
+        "maxRequestFilesBytes": true,
+        "maxInlineRequestImageBytes": true,
+        "maxImagesPerRequest": true,
+        "imageOffloadByteQuantum": true,
+        "inlineImageOffloadByteQuantum": true,
+        "imageOffloadCountQuantum": true,
+        "fileUploadConcurrency": true,
+        "fileUploadMaxRetries": true,
+        "fileUploadRetryDelayMs": true,
+        "filesApiTimeoutMs": true,
+        "fileExpiresAfterSeconds": true,
+        "fileRefreshMarginSeconds": true,
+        "fileQuotaCleanupBatch": true,
+        "retryPolicy": true,
+        "modelsTimeoutMs": true,
+        "modelsMaxAgeMs": true,
+        "apiKeyEnv": true
+      }
+    }
+  },
+  "llm-deepseek-account": {
+    "schema": {
+      "uid": 1561,
+      "refs": {
+        "1494": {
+          "type": "string",
+          "meta": {}
+        },
+        "1495": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "enabled"
+        },
+        "1496": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "disabled"
+        },
+        "1497": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1495,
+            1496
+          ]
+        },
+        "1498": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "off"
+        },
+        "1499": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1500": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "high"
+        },
+        "1501": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max"
+        },
+        "1502": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1498,
+            1499,
+            1500,
+            1501
+          ]
+        },
+        "1503": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 256000
+          }
+        },
+        "1504": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 1000000
+          }
+        },
+        "1505": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 300000
+          }
+        },
+        "1506": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 134217728
+          }
+        },
+        "1507": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 20971520
+          }
+        },
+        "1508": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 600
+          }
+        },
+        "1509": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 67108864
+          }
+        },
+        "1510": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 10485760
+          }
+        },
+        "1511": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 20
+          }
+        },
+        "1512": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 3,
+            "default": 3
+          }
+        },
+        "1513": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 2,
+            "default": 2
+          }
+        },
+        "1514": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1515": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 20000
+          }
+        },
+        "1516": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 3600,
+            "max": 2592000,
+            "default": 604800
+          }
+        },
+        "1517": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "default": 3600
+          }
+        },
+        "1518": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 1000,
+            "default": 100
+          }
+        },
+        "1519": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1520": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 10000
+          }
+        },
+        "1521": {
+          "type": "number",
+          "meta": {
+            "min": 0,
+            "max": 1,
+            "default": 0.1
+          }
+        },
+        "1522": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "initialDelayMs": 1519,
+            "maxDelayMs": 1520,
+            "jitterRatio": 1521
+          }
+        },
+        "1523": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "normal"
+        },
+        "1524": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 5
+          }
+        },
+        "1525": {
+          "type": "const",
+          "meta": {},
+          "value": "EMPTY_RESPONSE"
+        },
+        "1526": {
+          "type": "const",
+          "meta": {},
+          "value": "MALFORMED_RESPONSE"
+        },
+        "1527": {
+          "type": "const",
+          "meta": {},
+          "value": "QUOTA"
+        },
+        "1528": {
+          "type": "const",
+          "meta": {},
+          "value": "RATE_LIMIT"
+        },
+        "1529": {
+          "type": "const",
+          "meta": {},
+          "value": "SERVER"
+        },
+        "1530": {
+          "type": "const",
+          "meta": {},
+          "value": "STREAM_CLOSED"
+        },
+        "1531": {
+          "type": "const",
+          "meta": {},
+          "value": "TIMEOUT"
+        },
+        "1532": {
+          "type": "const",
+          "meta": {},
+          "value": "TRANSPORT"
+        },
+        "1533": {
+          "type": "string",
+          "meta": {
+            "min": 1
+          }
+        },
+        "1534": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1525,
+            1526,
+            1527,
+            1528,
+            1529,
+            1530,
+            1531,
+            1532,
+            1533
+          ]
+        },
+        "1535": {
+          "type": "array",
+          "meta": {
+            "default": [
+              "EMPTY_RESPONSE",
+              "RATE_LIMIT",
+              "SERVER",
+              "TIMEOUT",
+              "TRANSPORT"
+            ],
+            "min": 1
+          },
+          "inner": 1534
+        },
+        "1536": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1523,
+            "maxRetries": 1524,
+            "retryableCodes": 1535,
+            "backoff": 1522
+          }
+        },
+        "1537": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "always"
+        },
+        "1538": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1537,
+            "backoff": 1522
+          }
+        },
+        "1539": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1536,
+            1538
+          ]
+        },
+        "1540": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 5000
+          }
+        },
+        "1541": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 600000
+          }
+        },
+        "1542": {
+          "type": "string",
+          "meta": {}
+        },
+        "1543": {
+          "type": "string",
+          "meta": {}
+        },
+        "1544": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1545": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1546": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1547": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1546,
+            1548
+          ]
+        },
+        "1548": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1549": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 33554432
+          }
+        },
+        "1550": {
+          "type": "const",
+          "meta": {},
+          "value": "in-history"
+        },
+        "1551": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1552,
+            1553
+          ]
+        },
+        "1552": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "in-history"
+        },
+        "1553": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "addition-only"
+        },
+        "1554": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1555,
+            1556
+          ]
+        },
+        "1555": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "text"
+        },
+        "1556": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "image"
+        },
+        "1557": {
+          "type": "array",
+          "meta": {
+            "default": []
+          },
+          "inner": 1554
+        },
+        "1558": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "name": 1542,
+            "description": 1543,
+            "contextWindow": 1544,
+            "maxTokens": 1545,
+            "imagePixelBudget": 1547,
+            "imageTargetBytes": 1549,
+            "systemPromptUpdate": 1550,
+            "toolUpdate": 1551,
+            "inputModalities": 1557
+          }
+        },
+        "1559": {
+          "type": "string",
+          "meta": {}
+        },
+        "1560": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1558,
+          "sKey": 1559
+        },
+        "1561": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "baseURL": 1494,
+            "thinking": 1497,
+            "reasoningEffort": 1502,
+            "maxTokens": 1503,
+            "defaultContextWindow": 1504,
+            "streamIdleTimeoutMs": 1505,
+            "maxRequestFilesBytes": 1506,
+            "maxInlineRequestImageBytes": 1507,
+            "maxImagesPerRequest": 1508,
+            "imageOffloadByteQuantum": 1509,
+            "inlineImageOffloadByteQuantum": 1510,
+            "imageOffloadCountQuantum": 1511,
+            "fileUploadConcurrency": 1512,
+            "fileUploadMaxRetries": 1513,
+            "fileUploadRetryDelayMs": 1514,
+            "filesApiTimeoutMs": 1515,
+            "fileExpiresAfterSeconds": 1516,
+            "fileRefreshMarginSeconds": 1517,
+            "fileQuotaCleanupBatch": 1518,
+            "retryPolicy": 1539,
+            "modelsTimeoutMs": 1540,
+            "modelsMaxAgeMs": 1541,
+            "modelOverrides": 1560
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "maxTokens": 256000,
+      "defaultContextWindow": 1000000,
+      "streamIdleTimeoutMs": 300000,
+      "maxRequestFilesBytes": 134217728,
+      "maxInlineRequestImageBytes": 20971520,
+      "maxImagesPerRequest": 600,
+      "imageOffloadByteQuantum": 67108864,
+      "inlineImageOffloadByteQuantum": 10485760,
+      "imageOffloadCountQuantum": 20,
+      "fileUploadConcurrency": 3,
+      "fileUploadMaxRetries": 2,
+      "fileUploadRetryDelayMs": 500,
+      "filesApiTimeoutMs": 20000,
+      "fileExpiresAfterSeconds": 604800,
+      "fileRefreshMarginSeconds": 3600,
+      "fileQuotaCleanupBatch": 100,
+      "modelsTimeoutMs": 5000,
+      "modelsMaxAgeMs": 600000,
+      "modelOverrides": {}
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "baseURL": true,
+        "thinking": true,
+        "reasoningEffort": true,
+        "maxTokens": true,
+        "defaultContextWindow": true,
+        "streamIdleTimeoutMs": true,
+        "maxRequestFilesBytes": true,
+        "maxInlineRequestImageBytes": true,
+        "maxImagesPerRequest": true,
+        "imageOffloadByteQuantum": true,
+        "inlineImageOffloadByteQuantum": true,
+        "imageOffloadCountQuantum": true,
+        "fileUploadConcurrency": true,
+        "fileUploadMaxRetries": true,
+        "fileUploadRetryDelayMs": true,
+        "filesApiTimeoutMs": true,
+        "fileExpiresAfterSeconds": true,
+        "fileRefreshMarginSeconds": true,
+        "fileQuotaCleanupBatch": true,
+        "retryPolicy": true,
+        "modelsTimeoutMs": true,
+        "modelsMaxAgeMs": true,
+        "modelOverrides": true
+      }
+    }
+  },
+  "llm-pi-ai": {
+    "schema": {
+      "uid": 1742,
+      "refs": {
+        "1585": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 500
+          }
+        },
+        "1586": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 10000
+          }
+        },
+        "1587": {
+          "type": "number",
+          "meta": {
+            "min": 0,
+            "max": 1,
+            "default": 0.1
+          }
+        },
+        "1588": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "initialDelayMs": 1585,
+            "maxDelayMs": 1586,
+            "jitterRatio": 1587
+          }
+        },
+        "1589": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "normal"
+        },
+        "1590": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0,
+            "max": 9007199254740991,
+            "default": 5
+          }
+        },
+        "1591": {
+          "type": "const",
+          "meta": {},
+          "value": "EMPTY_RESPONSE"
+        },
+        "1592": {
+          "type": "const",
+          "meta": {},
+          "value": "MALFORMED_RESPONSE"
+        },
+        "1593": {
+          "type": "const",
+          "meta": {},
+          "value": "QUOTA"
+        },
+        "1594": {
+          "type": "const",
+          "meta": {},
+          "value": "RATE_LIMIT"
+        },
+        "1595": {
+          "type": "const",
+          "meta": {},
+          "value": "SERVER"
+        },
+        "1596": {
+          "type": "const",
+          "meta": {},
+          "value": "STREAM_CLOSED"
+        },
+        "1597": {
+          "type": "const",
+          "meta": {},
+          "value": "TIMEOUT"
+        },
+        "1598": {
+          "type": "const",
+          "meta": {},
+          "value": "TRANSPORT"
+        },
+        "1599": {
+          "type": "string",
+          "meta": {
+            "min": 1
+          }
+        },
+        "1600": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1591,
+            1592,
+            1593,
+            1594,
+            1595,
+            1596,
+            1597,
+            1598,
+            1599
+          ]
+        },
+        "1601": {
+          "type": "array",
+          "meta": {
+            "default": [
+              "EMPTY_RESPONSE",
+              "RATE_LIMIT",
+              "SERVER",
+              "TIMEOUT",
+              "TRANSPORT"
+            ],
+            "min": 1
+          },
+          "inner": 1600
+        },
+        "1602": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1589,
+            "maxRetries": 1590,
+            "retryableCodes": 1601,
+            "backoff": 1588
+          }
+        },
+        "1603": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "always"
+        },
+        "1604": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "mode": 1603,
+            "backoff": 1588
+          }
+        },
+        "1605": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1602,
+            1604
+          ]
+        },
+        "1606": {
+          "type": "number",
+          "meta": {}
+        },
+        "1607": {
+          "type": "number",
+          "meta": {}
+        },
+        "1608": {
+          "type": "number",
+          "meta": {}
+        },
+        "1609": {
+          "type": "number",
+          "meta": {}
+        },
+        "1610": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "minimal": 1606,
+            "low": 1607,
+            "medium": 1608,
+            "high": 1609
+          }
+        },
+        "1611": {
+          "type": "string",
+          "meta": {}
+        },
+        "1612": {
+          "type": "number",
+          "meta": {}
+        },
+        "1613": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1614": {
+          "type": "const",
+          "meta": {},
+          "value": null
+        },
+        "1615": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking.enabled"
+        },
+        "1616": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking.effort"
+        },
+        "1617": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking.budget"
+        },
+        "1618": {
+          "type": "union",
+          "meta": {
+            "required": true
+          },
+          "list": [
+            1615,
+            1616,
+            1617
+          ]
+        },
+        "1619": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1620": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "$var": 1618,
+            "omitWhenOff": 1619
+          }
+        },
+        "1621": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1611,
+            1612,
+            1613,
+            1614,
+            1620
+          ]
+        },
+        "1622": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1623": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1624": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1625": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1626": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1627": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1628,
+            1629
+          ]
+        },
+        "1628": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max_completion_tokens"
+        },
+        "1629": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max_tokens"
+        },
+        "1630": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1631": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1632": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1633": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1634": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1635,
+            1636,
+            1637,
+            1638,
+            1639,
+            1640,
+            1641,
+            1642,
+            1643,
+            1644,
+            1645
+          ]
+        },
+        "1635": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "openai"
+        },
+        "1636": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "deepseek"
+        },
+        "1637": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "openrouter"
+        },
+        "1638": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "together"
+        },
+        "1639": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "baseten"
+        },
+        "1640": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "zai"
+        },
+        "1641": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "qwen"
+        },
+        "1642": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "chat-template"
+        },
+        "1643": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "qwen-chat-template"
+        },
+        "1644": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "string-thinking"
+        },
+        "1645": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "ant-ling"
+        },
+        "1646": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1621,
+          "sKey": 1647
+        },
+        "1647": {
+          "type": "string",
+          "meta": {}
+        },
+        "1648": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1621,
+          "sKey": 1649
+        },
+        "1649": {
+          "type": "string",
+          "meta": {}
+        },
+        "1650": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1651": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1652,
+            1653,
+            1654
+          ]
+        },
+        "1652": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking_token_budget"
+        },
+        "1653": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking_budget"
+        },
+        "1654": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "thinking_budget_tokens"
+        },
+        "1655": {
+          "type": "number",
+          "meta": {
+            "step": 1
+          }
+        },
+        "1656": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1657": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1658": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1659
+          ]
+        },
+        "1659": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "anthropic"
+        },
+        "1660": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1661": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1662": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1663": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1664": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1665": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1666": {
+          "type": "boolean",
+          "meta": {}
+        },
+        "1667": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "supportsStore": 1622,
+            "supportsDeveloperRole": 1623,
+            "supportsReasoningEffort": 1624,
+            "supportsUsageInStreaming": 1625,
+            "supportsFinishReason": 1626,
+            "maxTokensField": 1627,
+            "requiresToolResultName": 1630,
+            "requiresAssistantAfterToolResult": 1631,
+            "requiresThinkingAsText": 1632,
+            "requiresReasoningContentOnAssistantMessages": 1633,
+            "thinkingFormat": 1634,
+            "chatTemplateKwargs": 1646,
+            "chatTemplateArgs": 1648,
+            "supportsThinkingTokenBudget": 1650,
+            "thinkingTokenBudgetField": 1651,
+            "vllmPriority": 1655,
+            "supportsMaxOutputTokens": 1656,
+            "supportsStrictMode": 1657,
+            "cacheControlFormat": 1658,
+            "supportsLongCacheRetention": 1660,
+            "supportsEagerToolInputStreaming": 1661,
+            "supportsCacheControlOnTools": 1662,
+            "supportsTemperature": 1663,
+            "forceAdaptiveThinking": 1664,
+            "allowEmptySignature": 1665,
+            "supportsStrictTools": 1666
+          }
+        },
+        "1668": {
+          "type": "string",
+          "meta": {}
+        },
+        "1669": {
+          "type": "const",
+          "meta": {},
+          "value": null
+        },
+        "1670": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1668,
+            1669
+          ]
+        },
+        "1671": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1672,
+            1673,
+            1674,
+            1675,
+            1676,
+            1677,
+            1678
+          ]
+        },
+        "1672": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "off"
+        },
+        "1673": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "minimal"
+        },
+        "1674": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1675": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "medium"
+        },
+        "1676": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "high"
+        },
+        "1677": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "xhigh"
+        },
+        "1678": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max"
+        },
+        "1679": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1670,
+          "sKey": 1671
+        },
+        "1680": {
+          "type": "string",
+          "meta": {}
+        },
+        "1681": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1682": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1683": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1684,
+            1685
+          ]
+        },
+        "1684": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "text"
+        },
+        "1685": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "image"
+        },
+        "1686": {
+          "type": "array",
+          "meta": {
+            "default": []
+          },
+          "inner": 1683
+        },
+        "1687": {
+          "type": "const",
+          "meta": {},
+          "value": false
+        },
+        "1688": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1687,
+            1679
+          ]
+        },
+        "1689": {
+          "type": "string",
+          "meta": {
+            "required": true
+          }
+        },
+        "1690": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "id": 1689,
+            "name": 1680,
+            "contextWindow": 1681,
+            "maxTokens": 1682,
+            "input": 1686,
+            "reasoningEfforts": 1688,
+            "compat": 1667
+          }
+        },
+        "1691": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "name": 1680,
+            "contextWindow": 1681,
+            "maxTokens": 1682,
+            "input": 1686,
+            "reasoningEfforts": 1688,
+            "compat": 1667
+          }
+        },
+        "1692": {
+          "type": "string",
+          "meta": {
+            "role": "credential-ref"
+          }
+        },
+        "1693": {
+          "type": "string",
+          "meta": {}
+        },
+        "1694": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1695,
+            1696,
+            1697,
+            1698
+          ]
+        },
+        "1695": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "openai-completions"
+        },
+        "1696": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "openai-responses"
+        },
+        "1697": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "anthropic-messages"
+        },
+        "1698": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "google-generative-ai"
+        },
+        "1699": {
+          "type": "string",
+          "meta": {}
+        },
+        "1700": {
+          "type": "array",
+          "meta": {
+            "default": []
+          },
+          "inner": 1690
+        },
+        "1701": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1691,
+          "sKey": 1702
+        },
+        "1702": {
+          "type": "string",
+          "meta": {}
+        },
+        "1703": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 1000000
+          }
+        },
+        "1704": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 128000
+          }
+        },
+        "1705": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1706,
+            1707
+          ]
+        },
+        "1706": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "text"
+        },
+        "1707": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "image"
+        },
+        "1708": {
+          "type": "array",
+          "meta": {
+            "default": [
+              "text"
+            ]
+          },
+          "inner": 1705
+        },
+        "1709": {
+          "type": "string",
+          "meta": {}
+        },
+        "1710": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1709,
+          "sKey": 1711
+        },
+        "1711": {
+          "type": "string",
+          "meta": {}
+        },
+        "1712": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1713,
+            1714,
+            1715,
+            1716,
+            1717,
+            1718,
+            1719
+          ]
+        },
+        "1713": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "off"
+        },
+        "1714": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "minimal"
+        },
+        "1715": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "low"
+        },
+        "1716": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "medium"
+        },
+        "1717": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "high"
+        },
+        "1718": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "xhigh"
+        },
+        "1719": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "max"
+        },
+        "1720": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1721,
+            1722,
+            1723
+          ]
+        },
+        "1721": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "none"
+        },
+        "1722": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "short"
+        },
+        "1723": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "long"
+        },
+        "1724": {
+          "type": "union",
+          "meta": {},
+          "list": [
+            1725,
+            1726,
+            1727,
+            1728
+          ]
+        },
+        "1725": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "sse"
+        },
+        "1726": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "websocket"
+        },
+        "1727": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "websocket-cached"
+        },
+        "1728": {
+          "type": "const",
+          "meta": {
+            "required": true
+          },
+          "value": "auto"
+        },
+        "1729": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0
+          }
+        },
+        "1730": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 0
+          }
+        },
+        "1731": {
+          "type": "number",
+          "meta": {
+            "min": 5e-324,
+            "max": 2147483647,
+            "default": 300000
+          }
+        },
+        "1732": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 20971520
+          }
+        },
+        "1733": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 50
+          }
+        },
+        "1734": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1
+          }
+        },
+        "1735": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991,
+            "default": 20
+          }
+        },
+        "1736": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "default": 4194304
+          }
+        },
+        "1737": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991
+          }
+        },
+        "1738": {
+          "type": "number",
+          "meta": {
+            "step": 1,
+            "min": 1,
+            "max": 9007199254740991
+          }
+        },
+        "1739": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "apiKeyEnv": 1692,
+            "displayName": 1693,
+            "api": 1694,
+            "baseURL": 1699,
+            "models": 1700,
+            "modelOverrides": 1701,
+            "compat": 1667,
+            "defaultContextWindow": 1703,
+            "defaultMaxTokens": 1704,
+            "defaultInput": 1708,
+            "headers": 1710,
+            "reasoning": 1712,
+            "thinkingBudgets": 1610,
+            "cacheRetention": 1720,
+            "transport": 1724,
+            "timeoutMs": 1729,
+            "websocketConnectTimeoutMs": 1730,
+            "streamIdleTimeoutMs": 1731,
+            "maxRequestImageBytes": 1732,
+            "maxRequestImages": 1733,
+            "imageOffloadCountQuantum": 1734,
+            "requestImageBudgetCount": 1735,
+            "requestImagePixelBudget": 1736,
+            "requestImageMaxDimension": 1737,
+            "requestImageMaxBytes": 1738,
+            "retryPolicy": 1605
+          }
+        },
+        "1740": {
+          "type": "string",
+          "meta": {}
+        },
+        "1741": {
+          "type": "dict",
+          "meta": {
+            "default": {}
+          },
+          "inner": 1739,
+          "sKey": 1740
+        },
+        "1742": {
+          "type": "object",
+          "meta": {
+            "default": {}
+          },
+          "dict": {
+            "providers": 1741
+          }
+        }
+      }
+    },
+    "defaultValue": {
+      "providers": {}
+    },
+    "writeBase": {},
+    "volatileAccess": {
+      "dict": {
+        "providers": true
+      }
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "lane": "stage2-integration-validation",
+  "status": "complete-with-residuals",
+  "branch": "vm3rem19/stage2-integration-validation",
+  "head": "a5143da926563b02f332975611f800f330b06f11",
+  "commits": [
+    "e51981beab19416ef9d5d4f0bfbb58be25738aec Harden gateway and JS bridge memory retention",
+    "ff74cab3e044f2b77fade13e23fe64eb3634019a composer input parity: native queue dock, retry capability fact, edit escape routing",
+    "bd59951a016a6fd2f1fd58be4d53ffbb88b71185 Fix oracle settings catalog write semantics",
+    "1fb98751b1a8076552e0bb545c1ba881f97a38e2 Implement workspace terminal microparity residuals",
+    "9b5a8b766faa3a942249ec4b9b03ea7277f94705 Fix transcript runtime parity regressions",
+    "46d52e3daa71aa6cbd27295f5b34b202618d0ae1 Merge branch 'vm3rem19/settings-catalog-visual-validation' into vm3rem19/stage2-integration-validation",
+    "17d6d5b29db2e8e858328c07c2425ecb2f1b043b Merge branch 'vm3rem19/workspace-terminal-microparity' into vm3rem19/stage2-integration-validation",
+    "eb53bb400af1902596428e93a7ebbf2aa9754f5c Merge branch 'vm3rem19/composer-stop-input-parity' into vm3rem19/stage2-integration-validation",
+    "781de7eafdebbf91e02f600f67382a2863383731 Merge branch 'vm3rem19/transcript-runtime-parity' into vm3rem19/stage2-integration-validation",
+    "a5143da926563b02f332975611f800f330b06f11 Integrate workspace action dialog wiring"
+  ],
+  "validation": "Inspected central79 evidence, branch heads/diffs/overlaps, and lane shell-integration contracts first: central79 merge 0c4b9b003a03920de4b50223b0f8000816aa0b71 has central 79f9f666bd07bdb561e93df4d15481bf9028ec9e as its second parent; every included lane head is a direct child; tool-registry-runtime-composition is exactly the base/no-production-change vm4-blocked lane and was excluded. Merged memory-under-150, settings-catalog-visual-validation, workspace-terminal-microparity, composer-stop-input-parity, and transcript-runtime-parity onto the central79 merge. No textual git conflicts occurred. Initial integrated cargo check exposed two Rgba.opacity E0599 errors; fixed by converting the intended 8% error backgrounds through Hsla. Second check exposed the new WorkspaceBrowserEvent::RequestWorkspaceAction non-exhaustive shell match; wired the owning lane's documented existing WorkspaceDialogsView contract for rename/delete. PASS final command in /Users/devin/dsh19-lane-stage2-integration-validation/rust: CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/Users/devin/dsh19-stage2-integration-target cargo check -p dsh-gpui -p dsh -p dsh-app-web, exit 0, warnings only. PASS rustfmt --edition 2024 on the two integration-edited Rust files and git diff --check. Temporary low-debug target measured 1.1G and was deleted; path absent afterward. Branch pushed to origin at a5143da926563b02f332975611f800f330b06f11; no PR, no force-push, canonical checkout left on gpui-rust-rewrite without edits.",
+  "defects": [
+    "No runtime visual validation of the integrated candidate: no native/browser launch or screenshot; composer queue/stop, transcript scrolling/dialogs, settings catalog, workspace reveal/context menu, browser chrome, and terminal status chrome remain compile/static/unit-evidence only.",
+    "Memory lane still lacks decisive whole-app post-patch RSS measurement; prior debug baseline was about 162 MiB after transient worker reaping, above the 150 MiB target, and long idle growth is unmeasured.",
+    "Memory lane reported one unrelated pre-existing dsh-api-gateway json::tests::numbers_match_json_stringify failure; this integration lane did not rerun that test.",
+    "Composer lane residuals remain: attachments/intake, slash-command claim/blocked state, permission/model/plan slots, pending-interaction stop exclusion, Host-synced stopSequenceMs, access-denial facts, attachment-rich queue rows, exact send icon geometry, and live visual validation are absent or incomplete.",
+    "Transcript lane residuals remain reduced but not eliminated: no live GPUI screenshot/pointer/scroll runtime reproduction; exact click-pinning tooltip presentation for noninteractive PlainPill is structural rather than browser-verified.",
+    "Workspace/terminal lane residuals remain: shared contextMenu.button factory replacement, HTML5 external drag interoperability, exact DOM hover-card positioning, oracle model.refresh for failed terminal activation, and browser carrier mount/input integration are not complete.",
+    "Settings lane residuals remain: no GUI screenshot in this integration lane; volatile-only override emulation and external/nonvolatile profile-edit behavior remain outside the validated emulation.",
+    "Integrated cargo check still emits broad pre-existing workspace warnings, including 70 dsh-gpui warnings and 14 dsh-app-web warnings; no warning was treated as an error."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-79f9f666/lane-results/stage2-integration-validation/evidence.json"
+}
