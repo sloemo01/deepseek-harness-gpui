@@ -39,6 +39,7 @@ use dsh_api_workspace_controller::units::u005a::{
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::SessionId as CoreSessionId;
 use dsh_core::session_header::SessionHeader as CoreSessionHeader;
+use dsh_core_agent::CancelCause;
 use dsh_core_agent::units::u031b::{AgentOptions, AgentRuntimeStatus};
 use dsh_core_agent::{Agent, UserMessage};
 use dsh_core_session::units::u023a::LiveSession;
@@ -1156,8 +1157,26 @@ impl BrowserBackend {
 
     async fn session_cancel(&self, session_id: String) -> Result<Value, RemoteFailure> {
         self.read_session(&session_id).await?;
-        // Cancellation is not yet wired to live agents; this endpoint remains
-        // the pre-existing idle-session no-op.
+        let active = {
+            let active = self.active_agents.lock().await;
+            active.get(session_id.as_str()).cloned()
+        };
+        let Some(active) = active else {
+            return Err(failure(
+                "session/not-found",
+                format!("session \"{session_id}\" not found (not attached)"),
+            ));
+        };
+        active
+            .agent
+            .cancel(CancelCause::User, true)
+            .map_err(|error| {
+                failure(
+                    "session/agent-busy",
+                    format!("cancel rejected by the live agent: {error}"),
+                )
+            })?;
+        self.flush_live_session(&active.agent.session()).await?;
         encode(json!({"accepted": true}))
     }
 
@@ -1479,6 +1498,13 @@ mod tests {
             })
             .await
             .expect("create session");
+        assert!(
+            backend
+                .session_cancel("missing-session".to_owned())
+                .await
+                .is_err(),
+            "cancel for an unknown session must fail honestly"
+        );
         backend
             .session_prompt(SessionPromptRequest {
                 request_id: "request-happy-path".into(),
@@ -1609,6 +1635,11 @@ mod tests {
             .cloned()
             .expect("active composed agent");
         assert_eq!(active.composer.last_error(), None);
+        let cancel = backend
+            .session_cancel(session_id.to_owned())
+            .await
+            .expect("attached live agent accepts cancellation");
+        assert_eq!(cancel.get("accepted"), Some(&json!(true)));
         backend.close().await.expect("close backend writers");
 
         let reopened = BrowserBackend::open_with_composer_config(&root, composer_config)
