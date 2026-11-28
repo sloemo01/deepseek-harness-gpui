@@ -1704,29 +1704,29 @@ impl PreparedModel for OpenAiPreparedModel {
                             json!({ "reason": format!("{reason:?}") }),
                         );
                         vec![Ok(StreamChunk::Finish {
-                        reason: match reason {
-                            ChatFinishReason::Stop => dsh_core_agent_loop::FinishReason::Stop,
-                            ChatFinishReason::Length => {
-                                dsh_core_agent_loop::FinishReason::MaxTokens
-                            }
-                            ChatFinishReason::ToolCalls => {
-                                dsh_core_agent_loop::FinishReason::ToolCalls
-                            }
-                            ChatFinishReason::ContentFilter => {
-                                provider_failure_chunk(ProviderErrorKind::InvalidRequest)
-                            }
-                            ChatFinishReason::Other(reason) => {
-                                dsh_core_agent_loop::FinishReason::Error {
-                                    failure: failure(
-                                        "PROVIDER_FINISH_UNKNOWN",
-                                        format!(
-                                            "provider finished with unsupported reason \"{reason}\""
-                                        ),
-                                    ),
+                            reason: match reason {
+                                ChatFinishReason::Stop => dsh_core_agent_loop::FinishReason::Stop,
+                                ChatFinishReason::Length => {
+                                    dsh_core_agent_loop::FinishReason::MaxTokens
                                 }
-                            }
-                        },
-                        replay_state: None,
+                                ChatFinishReason::ToolCalls => {
+                                    dsh_core_agent_loop::FinishReason::ToolCalls
+                                }
+                                ChatFinishReason::ContentFilter => {
+                                    provider_failure_chunk(ProviderErrorKind::InvalidRequest)
+                                }
+                                ChatFinishReason::Other(reason) => {
+                                    dsh_core_agent_loop::FinishReason::Error {
+                                        failure: failure(
+                                            "PROVIDER_FINISH_UNKNOWN",
+                                            format!(
+                                                "provider finished with unsupported reason \"{reason}\""
+                                            ),
+                                        ),
+                                    }
+                                }
+                            },
+                            replay_state: None,
                         })]
                     }
                     Err(error) => {
@@ -1739,16 +1739,16 @@ impl PreparedModel for OpenAiPreparedModel {
                             }),
                         );
                         vec![Ok(StreamChunk::Finish {
-                        reason: if error.kind == ProviderErrorKind::Cancelled {
-                            dsh_core_agent_loop::FinishReason::Aborted {
-                                failure: provider_failure(&error),
-                            }
-                        } else {
-                            dsh_core_agent_loop::FinishReason::Error {
-                                failure: provider_failure(&error),
-                            }
-                        },
-                        replay_state: None,
+                            reason: if error.kind == ProviderErrorKind::Cancelled {
+                                dsh_core_agent_loop::FinishReason::Aborted {
+                                    failure: provider_failure(&error),
+                                }
+                            } else {
+                                dsh_core_agent_loop::FinishReason::Error {
+                                    failure: provider_failure(&error),
+                                }
+                            },
+                            replay_state: None,
                         })]
                     }
                 };

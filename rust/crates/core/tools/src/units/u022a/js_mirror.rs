@@ -511,7 +511,9 @@ export function apply(ctx) {
         let mirror = ToolRegistryMirror::new(registry.clone());
         let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
 
-        mirror.mirror_tool(&capture, bridge).expect("mirror registers");
+        mirror
+            .mirror_tool(&capture, bridge)
+            .expect("mirror registers");
 
         let schemas = registry.schemas(None);
         assert_eq!(schemas.len(), 1);
