@@ -2152,8 +2152,11 @@ dependencies = [
  "dsh-api-session-controller",
  "dsh-api-terminal-controller",
  "dsh-api-workspace-controller",
+ "dsh-attachment-attachment",
+ "dsh-attachment-attachment-local",
  "dsh-bundle-web-app",
  "dsh-client-connection",
+ "dsh-client-file-upload",
  "dsh-client-web",
  "dsh-core",
  "dsh-core-session",
@@ -2203,6 +2206,7 @@ dependencies = [
 name = "dsh-attachment-attachment-local"
 version = "0.0.0"
 dependencies = [
+ "dsh-attachment-attachment",
  "dsh-prelude",
  "futures",
  "image",

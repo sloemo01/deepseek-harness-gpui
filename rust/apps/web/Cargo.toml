@@ -28,6 +28,9 @@ dsh-session-session-projection = { path = "../../crates/session/session-projecti
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }
 dsh-workspace-workspace = { path = "../../crates/workspace/workspace" }
+dsh-client-file-upload = { path = "../../crates/client/file-upload" }
+dsh-attachment-attachment-local = { path = "../../crates/attachment/attachment-local" }
+dsh-attachment-attachment = { path = "../../crates/attachment/attachment" }
 async-stream = "0.3"
 axum = { workspace = true, features = ["ws"] }
 bytes = { workspace = true }

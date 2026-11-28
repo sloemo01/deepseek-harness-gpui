@@ -143,6 +143,9 @@ pub type ImageMediaType = String;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ImageAttachmentRef {
+    // Oracle parity: the wire field is `attachmentId`; the in-tree name stays
+    // `id` to avoid churn across consumers.
+    #[serde(rename = "attachmentId")]
     pub id: String,
     pub media_type: ImageMediaType,
     pub bytes: u64,
@@ -152,12 +155,24 @@ pub struct ImageAttachmentRef {
     pub height: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Input dimensions before normalization scaling; present only when
+    /// normalization reduced the image, exactly as the oracle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_dimensions: Option<ImageDimensions>,
+}
+
+/// Pixel dimensions of one image, mirroring the oracle contract.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImageDimensions {
+    pub width: u32,
+    pub height: u32,
 }
 
 /// Durable file reference staged through file upload.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileAttachmentRef {
+    #[serde(rename = "attachmentId")]
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -204,7 +219,11 @@ pub struct SessionProjectionBaseline {
 
 /// Browser-submitted prompt content.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum PromptContentPart {
     Text {
         text: String,

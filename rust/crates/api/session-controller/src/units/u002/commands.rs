@@ -550,8 +550,13 @@ impl SessionCommandController {
             let message = create_user_message(Vec::new(), source);
             let mut operation = || {
                 let inbox = agent.inbox_snapshot();
+                // Oracle parity: continuation is admitted only when the
+                // projection is available AND its ending is a concrete seq —
+                // a continuable failure exists. `Some(None)` is the wire-null
+                // ending and outer `None` is an unavailable projection; both
+                // reject exactly as the oracle's `ending === null` gate.
                 if request.mode != PromptMode::Queue
-                    || continuation != Some(None)
+                    || !matches!(continuation, Some(Some(_)))
                     || !inbox.next_turn.is_empty()
                     || inbox
                         .next_step
