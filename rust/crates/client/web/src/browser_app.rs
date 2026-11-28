@@ -9,6 +9,14 @@
 
 #![cfg(target_arch = "wasm32")]
 
+use crate::browser_geometry::{
+    RIGHTBAR_DEFAULT_RATIO, RIGHTBAR_MAX_RATIO, RIGHTBAR_MIN, SIDEBAR_AUTO_COLLAPSE,
+    SIDEBAR_COLLAPSED, SIDEBAR_DEFAULT, SIDEBAR_DRAWER_BREAKPOINT, SIDEBAR_MAX, SIDEBAR_MIN,
+    clamp_width, rightbar_preference, rightbar_track, sidebar_collapsed,
+};
+use crate::browser_settings::{
+    welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
+};
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
@@ -183,6 +191,14 @@ struct DirectoryListing {
     truncated: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum TerminalPanelState {
+    Idle,
+    Loading,
+    Empty,
+    Failed(String),
+}
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -200,6 +216,16 @@ struct ShellState {
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
     locale: RwSignal<String>,
+    welcome_acknowledged: RwSignal<Option<bool>>,
+    welcome_revision: RwSignal<Option<u64>>,
+    welcome_available: RwSignal<bool>,
+    welcome_saving: RwSignal<bool>,
+    welcome_error: RwSignal<bool>,
+    sidebar_width: RwSignal<f64>,
+    rightbar_open: RwSignal<bool>,
+    rightbar_width: RwSignal<Option<f64>>,
+    rightbar_tab: RwSignal<String>,
+    terminal_panel: RwSignal<TerminalPanelState>,
 }
 
 fn copy_value(locale: &str, key: &str) -> String {
@@ -431,6 +457,49 @@ fn parse_directory_listing(value: &Value) -> Option<DirectoryListing> {
     })
 }
 
+async fn read_welcome_settings(state: ShellState) -> Result<(), String> {
+    let value = unary_call("settings/describe", json!({})).await?;
+    let (available, acknowledged, revision) = welcome_projection(&value);
+    state.welcome_available.set(available);
+    state.welcome_acknowledged.set(Some(acknowledged));
+    state.welcome_revision.set(revision);
+    Ok(())
+}
+
+async fn acknowledge_welcome(state: ShellState) {
+    if state.welcome_saving.get_untracked() {
+        return;
+    }
+    state.welcome_saving.set(true);
+    state.welcome_error.set(false);
+    let args = welcome_acknowledge_args(state.welcome_revision.get_untracked());
+    let result = unary_call("settings/mutate", args).await;
+    let persisted = result
+        .as_ref()
+        .ok()
+        .is_some_and(welcome_acknowledgement_persisted);
+    if persisted {
+        state.welcome_acknowledged.set(Some(true));
+        state.welcome_available.set(true);
+        state.welcome_revision.set(
+            result
+                .as_ref()
+                .ok()
+                .and_then(|namespace| namespace.get("revision"))
+                .and_then(Value::as_u64),
+        );
+    } else {
+        state.welcome_error.set(true);
+        state.welcome_acknowledged.set(Some(false));
+        let _ = read_welcome_settings(state).await;
+    }
+    state.welcome_saving.set(false);
+}
+
+fn copy_with_message(locale: &str, key: &str, message: &str) -> String {
+    copy_value(locale, key).replace("{message}", message)
+}
+
 async fn create_session(state: ShellState, workspace_id: Option<String>) {
     let preset = state.selected_preset.get_untracked();
     let mut request = json!({});
@@ -450,6 +519,31 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
         Err(error) => state
             .connection_error
             .set(Some(format!("session/create: {error}"))),
+    }
+}
+
+async fn load_terminal_shells(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        state.terminal_panel.set(TerminalPanelState::Failed(
+            "Select a session first".to_owned(),
+        ));
+        return;
+    };
+    state.terminal_panel.set(TerminalPanelState::Loading);
+    match unary_call("terminal/shells", json!({"agentId": session_id})).await {
+        Ok(value) => {
+            let count = value.as_array().map_or(0, Vec::len);
+            if count == 0 {
+                state.terminal_panel.set(TerminalPanelState::Empty);
+            } else {
+                // Shell discovery succeeded, but no terminal tab has been opened yet.
+                // The oracle's empty terminal pane is therefore the correct body.
+                state.terminal_panel.set(TerminalPanelState::Empty);
+            }
+        }
+        Err(error) => state.terminal_panel.set(TerminalPanelState::Failed(
+            error.chars().take(512).collect(),
+        )),
     }
 }
 
@@ -496,15 +590,123 @@ async fn send_prompt(state: ShellState) {
 }
 
 #[component]
-fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
+fn WelcomeNotice(state: ShellState) -> impl IntoView {
     let locale = state.locale;
+    let visible = move || state.welcome_acknowledged.get() == Some(false);
     view! {
-      <div class=move || if collapsed.get() { "sb-root sb-collapsed" } else { "sb-root sb-wide" }>
+      <Show when=visible>
+        <div class="dsh-onboarding-root" role="presentation">
+          <div class="dsh-onboarding-mask"></div>
+          <div class="dsh-onboarding-dialog dsh-welcome-dialog" role="dialog" aria-modal="true" aria-labelledby="dsh-welcome-title">
+            <div class="dsh-onboarding-content">
+              <h2 id="dsh-welcome-title" class="dsh-onboarding-title" tabindex="-1">{move || copy_value(&locale.get(), "settings.onboarding:welcomeTitle")}</h2>
+              <div class="dsh-onboarding-body">
+                <div class="dsh-welcome-copy">
+                  {move || copy_value(&locale.get(), "settings.onboarding:welcomeBody").split("\n\n").map(str::to_owned).map(|paragraph| view!{<p>{paragraph}</p>}).collect_view()}
+                </div>
+                <Show when=move || state.welcome_error.get() || !state.welcome_available.get()>
+                  <p class="dsh-welcome-error" role="alert">{move || copy_value(&locale.get(), "settings.onboarding:welcomeError")}</p>
+                </Show>
+                <div class="dsh-welcome-actions"><button type="button" class="dsh-button-primary dsh-welcome-primary" disabled=move || state.welcome_saving.get() on:click=move |_| wasm_bindgen_futures::spawn_local(acknowledge_welcome(state))>{move || copy_value(&locale.get(), "settings.onboarding:welcomeContinue")}</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Show>
+    }
+}
+
+#[component]
+fn RightSidebar(
+    state: ShellState,
+    width: RwSignal<Option<f64>>,
+    viewport_width: RwSignal<f64>,
+) -> impl IntoView {
+    let locale = state.locale;
+    let panel_width = move || {
+        width.get().unwrap_or_else(|| {
+            (viewport_width.get() * RIGHTBAR_DEFAULT_RATIO)
+                .round()
+                .max(RIGHTBAR_MIN)
+        })
+    };
+    view! {
+      <div class="dsh-rightbar-panel" data-sidebar-right-open style=move || format!("width:{}px;--dsh-sidebar-right-panel-width:{}px", panel_width(), panel_width())>
+        <div class="dsh-rightbar-strip" role="tablist" aria-label="Right sidebar">
+          <button type="button" role="tab" aria-selected=move || (state.rightbar_tab.get() == "terminal").to_string() class=move || if state.rightbar_tab.get() == "terminal" { "dsh-rightbar-tab dsh-rightbar-tabActive" } else { "dsh-rightbar-tab" } on:click=move |_| {
+            state.rightbar_tab.set("terminal".to_owned());
+            wasm_bindgen_futures::spawn_local(load_terminal_shells(state));
+          }>{move || copy_value(&locale.get(), "sidebar.right:terminal")}</button>
+          <button type="button" role="tab" aria-selected=move || (state.rightbar_tab.get() == "browser").to_string() class=move || if state.rightbar_tab.get() == "browser" { "dsh-rightbar-tab dsh-rightbar-tabActive" } else { "dsh-rightbar-tab" } on:click=move |_| state.rightbar_tab.set("browser".to_owned())>{move || copy_value(&locale.get(), "sidebar.right:browser")}</button>
+          <button type="button" role="tab" aria-selected=move || (state.rightbar_tab.get() == "tools").to_string() class=move || if state.rightbar_tab.get() == "tools" { "dsh-rightbar-tab dsh-rightbar-tabActive" } else { "dsh-rightbar-tab" } on:click=move |_| state.rightbar_tab.set("tools".to_owned())>{move || copy_value(&locale.get(), "sidebar.right:tools")}</button>
+          <span class="dsh-rightbar-stripSpacer"></span>
+          <button type="button" class="dsh-rightbar-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar.right:collapseAria") on:click=move |_| state.rightbar_open.set(false)>{panel_icon(15)}</button>
+        </div>
+        <div class="dsh-rightbar-body">
+          {move || match state.rightbar_tab.get().as_str() {
+            "terminal" => {
+              let body = match state.terminal_panel.get() {
+                TerminalPanelState::Idle | TerminalPanelState::Loading => copy_value(&locale.get(), "sidebar.terminal:loading"),
+                TerminalPanelState::Empty => copy_value(&locale.get(), "sidebar.terminal:shellEmpty"),
+                TerminalPanelState::Failed(message) => copy_with_message(&locale.get(), "sidebar.terminal:failed", &message),
+              };
+              let failed = matches!(state.terminal_panel.get(), TerminalPanelState::Failed(_));
+              view! {
+                <section class="dsh-rightbar-pane" data-terminal>
+                  <div class="dsh-rightbar-paneTitle"><strong>{move || copy_value(&locale.get(), "sidebar.terminal:title")}</strong><span class=move || if failed { "dsh-rightbar-status dsh-rightbar-statusError" } else { "dsh-rightbar-status" }>{move || copy_value(&locale.get(), if failed { "sidebar.terminal:unavailable" } else { "sidebar.terminal:title" })}</span></div>
+                  <div class="dsh-rightbar-empty" role="status">{body}</div>
+                </section>
+              }.into_any()
+            }
+            "browser" => view! {
+              <section class="dsh-rightbar-pane" data-browser-panel>
+                <div class="dsh-rightbar-paneTitle"><strong>{move || copy_value(&locale.get(), "sidebar.right:browser")}</strong></div>
+                <div class="dsh-rightbar-empty" role="status">{move || copy_value(&locale.get(), "sidebar.right:empty")}</div>
+              </section>
+            }.into_any(),
+            _ => view! {
+              <section class="dsh-rightbar-pane" data-tool-panel>
+                <div class="dsh-rightbar-paneTitle"><strong>{move || copy_value(&locale.get(), "sidebar.right:tools")}</strong></div>
+                <div class="dsh-rightbar-empty" role="status">{move || copy_value(&locale.get(), "sidebar.right:empty")}</div>
+              </section>
+            }.into_any(),
+          }}
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn Sidebar(
+    sidebar_closed: RwSignal<bool>,
+    narrow_expanded: RwSignal<bool>,
+    viewport_width: RwSignal<f64>,
+    state: ShellState,
+) -> impl IntoView {
+    let locale = state.locale;
+    let collapsed = move || {
+        sidebar_collapsed(
+            viewport_width.get(),
+            sidebar_closed.get(),
+            narrow_expanded.get(),
+        )
+    };
+    view! {
+      <div class=move || if collapsed() { "sb-root sb-collapsed" } else { "sb-root sb-wide" }>
         <div class="sb-logoRow" data-window-drag>
           <button type="button" class="sb-brand" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label")>
             <span class="sb-brandIdentity"><span class="sb-brandMark"><span class="sb-copyVersion" data-copy-version>{fish(24, "")}</span></span><span class="sb-brandName"><span class="sb-localBuildBrand sb-copyVersion" data-copy-version><span class="sb-localBuildTitle">"DSH Local Build"</span><span class="sb-buildVersion">"0.2.3-alpha.2-4b399c3"</span></span></span></span>
           </button>
-          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| collapsed.update(|value| *value = !*value)>
+          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| {
+            if viewport_width.get_untracked() < SIDEBAR_AUTO_COLLAPSE {
+              narrow_expanded.update(|value| *value = !*value);
+            } else {
+              sidebar_closed.update(|value| *value = !*value);
+              if !sidebar_closed.get_untracked() {
+                state.sidebar_width.set(SIDEBAR_DEFAULT);
+              }
+            }
+          }>
             <span class="sb-panelIcon">{panel_icon(16)}</span><span class="sb-railMark">{fish(20, "")}</span>
           </button>
         </div>
@@ -557,7 +759,7 @@ fn spawn_permission_select(state: ShellState, preset: String) {
 }
 
 #[component]
-fn Composer(state: ShellState) -> impl IntoView {
+fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let locale = state.locale;
     let empty = move || state.draft.with(|text| text.trim().is_empty());
     let permission_open = RwSignal::new(false);
@@ -566,7 +768,7 @@ fn Composer(state: ShellState) -> impl IntoView {
     let model_open = RwSignal::new(false);
     let model_query = RwSignal::new(String::new());
     view! {
-      <div class="ib-root ib-hero">
+      <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
         <div class="ib-dock"></div>
         <div class="ib-card" data-composer-card>
           <div class="ib-scroll"><div class="ib-grow">
@@ -741,7 +943,7 @@ fn Hero(state: ShellState) -> impl IntoView {
           </div></Show>
           </span>
         </div>
-        <Composer state=state/>
+        <Composer state=state hero=true/>
       </div>
     }
 }
@@ -753,7 +955,15 @@ fn BrowserApp() -> impl IntoView {
         .and_then(|width| width.as_f64())
         .unwrap_or(1440.0);
     let viewport_width = RwSignal::new(initial_width);
-    let collapsed = RwSignal::new(initial_width < 1024.0);
+    let sidebar_closed = RwSignal::new(false);
+    let narrow_expanded = RwSignal::new(false);
+    let collapsed = move || {
+        sidebar_collapsed(
+            viewport_width.get(),
+            sidebar_closed.get(),
+            narrow_expanded.get(),
+        )
+    };
     if let Some(window) = web_sys::window() {
         let resize_window = window.clone();
         let listener = Closure::<dyn FnMut()>::new(move || {
@@ -763,8 +973,10 @@ fn BrowserApp() -> impl IntoView {
                 .and_then(|value| value.as_f64())
                 .unwrap_or_else(|| viewport_width.get_untracked());
             let previous = viewport_width.get_untracked();
-            if (previous < 1024.0) != (width < 1024.0) || (previous < 768.0) != (width < 768.0) {
-                collapsed.set(width < 1024.0);
+            if (previous < SIDEBAR_AUTO_COLLAPSE) != (width < SIDEBAR_AUTO_COLLAPSE)
+                || (previous < SIDEBAR_DRAWER_BREAKPOINT) != (width < SIDEBAR_DRAWER_BREAKPOINT)
+            {
+                narrow_expanded.set(false);
             }
             viewport_width.set(width);
         });
@@ -794,7 +1006,52 @@ fn BrowserApp() -> impl IntoView {
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
         locale,
+        welcome_acknowledged: RwSignal::new(None),
+        welcome_revision: RwSignal::new(None),
+        welcome_available: RwSignal::new(true),
+        welcome_saving: RwSignal::new(false),
+        welcome_error: RwSignal::new(false),
+        sidebar_width: RwSignal::new(SIDEBAR_DEFAULT),
+        rightbar_open: RwSignal::new(false),
+        rightbar_width: RwSignal::new(None),
+        rightbar_tab: RwSignal::new("terminal".to_owned()),
+        terminal_panel: RwSignal::new(TerminalPanelState::Idle),
     };
+    let resize_drag = RwSignal::new(None::<(&'static str, f64, f64)>);
+    if let Some(window) = web_sys::window() {
+        let mousemove =
+            Closure::<dyn FnMut(web_sys::MouseEvent)>::new(move |event: web_sys::MouseEvent| {
+                let Some((kind, start_x, start_width)) = resize_drag.get_untracked() else {
+                    return;
+                };
+                let x = f64::from(event.client_x());
+                match kind {
+                    "sidebar" => state.sidebar_width.set(clamp_width(
+                        start_width + x - start_x,
+                        SIDEBAR_MIN,
+                        SIDEBAR_MAX,
+                    )),
+                    "rightbar" => {
+                        let viewport = viewport_width.get_untracked();
+                        state.rightbar_width.set(Some(clamp_width(
+                            start_width + start_x - x,
+                            RIGHTBAR_MIN,
+                            (viewport * RIGHTBAR_MAX_RATIO).max(RIGHTBAR_MIN),
+                        )));
+                    }
+                    _ => {}
+                }
+            });
+        let _ = window
+            .add_event_listener_with_callback("mousemove", mousemove.as_ref().unchecked_ref());
+        mousemove.forget();
+        let mouseup = Closure::<dyn FnMut(web_sys::MouseEvent)>::new(move |_| {
+            resize_drag.set(None);
+        });
+        let _ =
+            window.add_event_listener_with_callback("mouseup", mouseup.as_ref().unchecked_ref());
+        mouseup.forget();
+    }
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -827,6 +1084,10 @@ fn BrowserApp() -> impl IntoView {
             Err(error) => state.connection_error.set(Some(error)),
         }
         if let Ok(value) = unary_call("settings/describe", json!({})).await {
+            let (available, acknowledged, revision) = welcome_projection(&value);
+            state.welcome_available.set(available);
+            state.welcome_acknowledged.set(Some(acknowledged));
+            state.welcome_revision.set(revision);
             if let Some(preference) = value
                 .get("namespaces")
                 .and_then(Value::as_array)
@@ -889,22 +1150,69 @@ fn BrowserApp() -> impl IntoView {
     view! {
       <style>{STYLE}</style>
       <div class="dsh-wasm-root">
-        <div class="af-frame" data-sidebar-drawer=move || (viewport_width.get() < 768.0).then_some("") data-sidebar-collapsed=move || collapsed.get().then_some("") style=move || {
-          let drawer = viewport_width.get() < 768.0;
-          let sidebar = if drawer { 0 } else if collapsed.get() { 56 } else { 280 };
-          format!("grid-template-columns: {sidebar}px minmax(0px, 1fr) minmax(0px, 0px);")
+        <div class="af-frame" data-sidebar-drawer=move || (viewport_width.get() < SIDEBAR_DRAWER_BREAKPOINT).then_some("") data-sidebar-collapsed=move || collapsed().then_some("") style=move || {
+          let drawer = viewport_width.get() < SIDEBAR_DRAWER_BREAKPOINT;
+          let sidebar = if drawer { 0.0 } else if collapsed() { SIDEBAR_COLLAPSED } else { clamp_width(state.sidebar_width.get(), SIDEBAR_MIN, SIDEBAR_MAX) };
+          let rightbar = rightbar_track(state.rightbar_width.get(), viewport_width.get(), sidebar, state.rightbar_open.get());
+          format!("grid-template-columns: {sidebar}px minmax(0px, 1fr) minmax(0px, {rightbar}px);")
         }>
-          <div class="af-sidebarCol" style=move || (viewport_width.get() < 768.0).then(|| "width:280px".to_string())><Sidebar collapsed=collapsed state=state/></div>
-          <div class="af-drawerMask" on:click=move |_| collapsed.set(true)></div>
-          <Show when=move || collapsed.get()><div class="af-leadingSeat"><button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| collapsed.set(false)>{panel_icon(16)}</button></div></Show>
+          <div class="af-sidebarCol" style=move || if viewport_width.get() < SIDEBAR_DRAWER_BREAKPOINT { format!("width:{}px", clamp_width(state.sidebar_width.get(), SIDEBAR_MIN, SIDEBAR_MAX)) } else { String::new() }><Sidebar sidebar_closed=sidebar_closed narrow_expanded=narrow_expanded viewport_width=viewport_width state=state/></div>
+          <div class="af-drawerMask" on:click=move |_| narrow_expanded.set(false)></div>
+          <Show when=move || collapsed()><div class="af-leadingSeat"><button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| {
+              if viewport_width.get_untracked() < SIDEBAR_AUTO_COLLAPSE {
+                narrow_expanded.set(true);
+              } else {
+                sidebar_closed.set(false);
+                state.sidebar_width.set(SIDEBAR_DEFAULT);
+              }
+            }>{panel_icon(16)}</button></div></Show>
+          <Show when=move || !collapsed() && (viewport_width.get() >= SIDEBAR_DRAWER_BREAKPOINT)>
+            <span class="af-handle" data-side="sidebar" style=move || format!("left:{}px", clamp_width(state.sidebar_width.get(), SIDEBAR_MIN, SIDEBAR_MAX)) on:mousedown=move |event| {
+              event.prevent_default();
+              resize_drag.set(Some(("sidebar", f64::from(event.client_x()), state.sidebar_width.get_untracked())));
+            }></span>
+          </Show>
+          <Show when=move || state.rightbar_open.get()>
+            <span class="af-handle" data-side="rightbar" style=move || {
+              let drawer = viewport_width.get() < SIDEBAR_DRAWER_BREAKPOINT;
+              let sidebar = if drawer { 0.0 } else if collapsed() { SIDEBAR_COLLAPSED } else { clamp_width(state.sidebar_width.get(), SIDEBAR_MIN, SIDEBAR_MAX) };
+              let rightbar = rightbar_track(state.rightbar_width.get(), viewport_width.get(), sidebar, true);
+              format!("left:{}px", viewport_width.get() - rightbar)
+            } on:mousedown=move |event| {
+              event.prevent_default();
+              resize_drag.set(Some(("rightbar", f64::from(event.client_x()), rightbar_preference(state.rightbar_width.get_untracked(), viewport_width.get_untracked()))));
+            }></span>
+          </Show>
           <div class="af-centerCol"><div class="af-mainPanel">
-            <div class="cr-root" data-phase="hero">
-              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"></div></div></div>
-              <div class="cr-body" style=move || format!("--dsh-conversation-column-width: calc(100vw - {}px);", if viewport_width.get() < 768.0 { 0 } else if collapsed.get() { 56 } else { 280 })><div class="cr-scrollBody"><div class="cr-composerSeat"><Hero state=state/></div></div></div>
+            <div class="cr-root" data-phase=move || if state.session_id.get().is_some() { "active" } else { "hero" }>
+              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"><Show when=move || !state.rightbar_open.get()><button type="button" class="cr-headerMenuButton" aria-label=move || copy_value(&state.locale.get(), "sidebar.right:expandAria") on:click=move |_| {
+                if state.rightbar_width.get_untracked().is_none() {
+                  state.rightbar_width.set(Some((viewport_width.get_untracked() * RIGHTBAR_DEFAULT_RATIO).round().max(RIGHTBAR_MIN)));
+                }
+                if viewport_width.get_untracked() < SIDEBAR_AUTO_COLLAPSE {
+                  narrow_expanded.set(false);
+                }
+                state.rightbar_open.set(true);
+                state.rightbar_tab.set("terminal".to_owned());
+                wasm_bindgen_futures::spawn_local(load_terminal_shells(state));
+              }>{panel_icon(16)}</button></Show></div><div class="cr-headerCorner"></div></div></div>
+              <div class="cr-body" style=move || {
+                let drawer = viewport_width.get() < SIDEBAR_DRAWER_BREAKPOINT;
+                let sidebar = if drawer { 0.0 } else if collapsed() { SIDEBAR_COLLAPSED } else { clamp_width(state.sidebar_width.get(), SIDEBAR_MIN, SIDEBAR_MAX) };
+                let rightbar = rightbar_track(state.rightbar_width.get(), viewport_width.get(), sidebar, state.rightbar_open.get());
+                format!("--dsh-conversation-column-width: calc(100vw - {}px);", sidebar + rightbar)
+              }><div class="cr-scrollBody">{move || if state.session_id.get().is_some() {
+                view! {
+                  <div class="cr-viewArea" data-conversation-empty></div>
+                  <div class="cr-composerSeat"><Composer state=state hero=false/></div>
+                }.into_any()
+              } else {
+                view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
+              }}</div></div>
             </div>
           </div></div>
-          <div class="af-rightbarCol"></div>
-          <div class="af-bottomRow"></div><div class="af-overlayLayer"></div>
+          <div class="af-rightbarCol"><Show when=move || state.rightbar_open.get()><RightSidebar state=state width=state.rightbar_width viewport_width=viewport_width/></Show></div>
+          <div class="af-bottomRow"></div><div class="af-overlayLayer"><WelcomeNotice state=state/></div>
         </div>
         {move || state.connection_error.get().map(|error| view! { <div class="dsh-connection-banner" role="status">{format!("Host connection is unavailable: {error}")}</div> })}
         {move || state.notice.get().map(|notice| view! { <div class="dsh-connection-banner" role="status" style="top:auto;bottom:12px">{notice}</div> })}
