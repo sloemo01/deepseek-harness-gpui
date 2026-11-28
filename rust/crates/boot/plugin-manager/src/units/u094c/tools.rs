@@ -418,6 +418,7 @@ pub fn plugin_manager_tool_definition(
         output_schema: serde_json::json!({"type":"string"}),
         render: std::sync::Arc::new(|_, value| {
             Ok(vec![ContentBlock::Text {
+                extra: Default::default(),
                 text: value
                     .as_str()
                     .map(str::to_owned)
