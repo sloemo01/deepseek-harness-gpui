@@ -285,7 +285,7 @@ mod tests {
         let mut capture = StructuredCapture::new();
         let err = capture
             .execute(
-                schema(),
+                &schema(),
                 json!({"count":1}),
                 StructuredToolExecution::structured(1, "t", None),
                 true,
@@ -300,7 +300,7 @@ mod tests {
         let mut capture = StructuredCapture::new();
         let exec = StructuredToolExecution::structured(1, "token", None);
         capture
-            .execute(schema(), json!({"answer":"yes"}), exec.clone(), true)
+            .execute(&schema(), json!({"answer":"yes"}), exec.clone(), true)
             .unwrap();
         assert!(!capture.accepts_input());
         assert!(capture.captured().is_none());
@@ -320,7 +320,7 @@ mod tests {
         let mut capture = StructuredCapture::new();
         let exec = StructuredToolExecution::structured(1, "token", None);
         capture
-            .execute(schema(), json!({"answer":"yes"}), exec.clone(), true)
+            .execute(&schema(), json!({"answer":"yes"}), exec.clone(), true)
             .unwrap();
         capture.tools_result(&exec, true);
         assert!(capture.accepts_input());
@@ -333,7 +333,7 @@ mod tests {
         let child =
             StructuredToolExecution::structured(1, "child-token", Some("parent-token".into()));
         capture
-            .execute(schema(), json!({"answer":"yes"}), child.clone(), true)
+            .execute(&schema(), json!({"answer":"yes"}), child.clone(), true)
             .unwrap();
         capture.tools_result(&child, false);
         assert!(capture.captured().is_none());
