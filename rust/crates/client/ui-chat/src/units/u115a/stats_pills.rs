@@ -7,6 +7,8 @@ use std::rc::Rc;
 use dsh_client_ui_conversation::units::u117a::records::{
     ConversationNode, ToolPhase as ConversationToolPhase,
 };
+use dsh_client_ui_conversation::units::u117c::PopoverViewport;
+use dsh_client_ui_conversation::units::u117c::styles::popover;
 use dsh_llm_token_meter::units::u090b::{TokenUsageProjection, TokenUsageProjectionDefinition};
 use dsh_session_session_stats::units::u028c::{
     SESSION_STATS_PROJECTION_KEY, SessionStatsProjection,
@@ -503,7 +505,12 @@ fn pill_label(model: &StatPillModel) -> AnyElement {
     row.into_any_element()
 }
 
-fn stat_dialog(model: &StatPillModel, dispatch: &StatsPillDispatch, cx: &App) -> AnyElement {
+fn stat_dialog(
+    model: &StatPillModel,
+    dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     let close = dispatch.clone();
     let stat = model.stat;
@@ -556,8 +563,21 @@ fn stat_dialog(model: &StatPillModel, dispatch: &StatsPillDispatch, cx: &App) ->
         .bottom(relative(1.0))
         .left_0()
         .mb(px(10.0))
-        .min_w(px(300.0))
-        .max_w(px(440.0))
+        .min_w(px(popover::clamped_width_bounds(
+            300.0,
+            440.0,
+            viewport.width,
+        )
+        .0))
+        .max_w(px(popover::clamped_width_bounds(
+            300.0,
+            440.0,
+            viewport.width,
+        )
+        .1))
+        .max_h(px(popover::max_height(viewport)))
+        .overflow_x_hidden()
+        .overflow_y_scroll()
         .p(px(16.0))
         .rounded(px(16.0))
         .border(px(0.5))
@@ -610,6 +630,7 @@ pub fn render_stat_pill(
     model: &StatPillModel,
     open: bool,
     dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -671,7 +692,7 @@ pub fn render_stat_pill(
     };
     let mut root = div().relative().flex().flex_none().min_w_0().child(pill);
     if open && model.interactive {
-        root = root.child(stat_dialog(model, dispatch, cx));
+        root = root.child(stat_dialog(model, dispatch, viewport, cx));
     } else if open {
         root = root.child(pinned_stat_tooltip(&model.text, stat, dispatch, cx));
     }
@@ -686,14 +707,21 @@ pub fn render_stats_pills(
     usage: Option<&StatPillModel>,
     open: ComposerStatsOpen,
     dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> Vec<AnyElement> {
     let mut entries = Vec::new();
     if let Some(activity) = activity {
-        entries.push(render_stat_pill(activity, open.activity, dispatch, cx));
+        entries.push(render_stat_pill(
+            activity,
+            open.activity,
+            dispatch,
+            viewport,
+            cx,
+        ));
     }
     if let Some(usage) = usage {
-        entries.push(render_stat_pill(usage, open.usage, dispatch, cx));
+        entries.push(render_stat_pill(usage, open.usage, dispatch, viewport, cx));
     }
     entries
 }
@@ -752,5 +780,21 @@ mod tests {
         apply_stats_pill_gesture(&mut open, StatsPillGesture::Toggle(StatId::Usage));
         assert!(!open.activity);
         assert!(open.usage);
+    }
+
+    #[test]
+    fn detailed_dialog_width_and_height_clamp_to_the_oracle_viewport() {
+        assert_eq!(
+            popover::clamped_width_bounds(300.0, 440.0, 800.0),
+            (300.0, 440.0)
+        );
+        assert_eq!(
+            popover::clamped_width_bounds(300.0, 440.0, 320.0),
+            (296.0, 296.0)
+        );
+        assert_eq!(
+            popover::max_height(PopoverViewport::new(320.0, 480.0)),
+            456.0
+        );
     }
 }

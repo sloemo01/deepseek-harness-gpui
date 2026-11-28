@@ -490,6 +490,19 @@ pub fn surface_component(row: &BrowserSurfaceRow) -> BrowserViewNode {
         .children(children)
 }
 
+/// Locale and host presentation inputs for one browser transcript render.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TranscriptRenderOptions<'a> {
+    /// BCP-47 tag owned by the host locale seat.
+    pub language: &'a str,
+}
+
+impl Default for TranscriptRenderOptions<'_> {
+    fn default() -> Self {
+        Self { language: "en" }
+    }
+}
+
 /// Optional advanced card contribution seam. A returned node replaces only the
 /// inner advanced-card region; ordinary transcript rows remain available.
 pub type BrowserCardRenderer<'a> = dyn Fn(&BrowserTranscriptRow) -> Option<BrowserViewNode> + 'a;
@@ -503,7 +516,10 @@ pub struct TranscriptRenderSlots<'a> {
 pub fn transcript_component(
     snapshot: &BrowserTranscriptSnapshot,
     slots: &TranscriptRenderSlots<'_>,
+    options: TranscriptRenderOptions<'_>,
 ) -> BrowserViewNode {
+    let language = options.language;
+    let locale = Locale::from_tag(language).unwrap_or_default();
     let mut ordered: Vec<(f64, BrowserViewNode)> = Vec::new();
     for row in &snapshot.rows {
         let (seq, fallback) = match row {
@@ -526,18 +542,17 @@ pub fn transcript_component(
             reason,
             BrowserTurnEndReason::Aborted | BrowserTurnEndReason::Interrupted
         ) {
-            t("en", "message.stopped", &[])
+            t(language, "message.stopped", &[])
         } else if reason == BrowserTurnEndReason::Error {
-            t("en", "message.turnProcess.failed", &[])
+            t(language, "message.turnProcess.failed", &[])
         } else if let (Some(start), Some(end)) = (fact.start_time, fact.end_time) {
-            let duration: String =
-                format_run_duration((end - start).max(1000.0) as i64, Locale::detect())
-                    .into_iter()
-                    .map(|part| part.text)
-                    .collect();
-            format!("{}{duration}", t("en", "message.turnProcess.took", &[]))
+            let duration: String = format_run_duration((end - start).max(1000.0) as i64, locale)
+                .into_iter()
+                .map(|part| part.text)
+                .collect();
+            format!("{}{duration}", t(language, "message.turnProcess.took", &[]))
         } else {
-            t("en", "message.turnProcess.worked", &[])
+            t(language, "message.turnProcess.worked", &[])
         };
         ordered.push((
             fact.end_seq.unwrap_or(f64::MAX),
@@ -575,14 +590,14 @@ pub fn transcript_component(
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_millis() as i64)
             .unwrap_or(start);
-        let duration: String = format_run_duration((now - start).max(1000), Locale::detect())
+        let duration: String = format_run_duration((now - start).max(1000), locale)
             .into_iter()
             .map(|part| part.text)
             .collect();
         let label = if start > 0 {
-            t("en", "chat.deepDivingFor", &[("duration", &duration)])
+            t(language, "chat.deepDivingFor", &[("duration", &duration)])
         } else {
-            t("en", "chat.deepDiving", &[])
+            t(language, "chat.deepDiving", &[])
         };
         section = section.child(
             BrowserViewNode::element("div")
@@ -590,17 +605,86 @@ pub fn transcript_component(
                 .attr("data-start-time", start.to_string())
                 .attr(
                     "style",
-                    "position:relative;display:flex;align-items:center;gap:6px;height:28px;margin-top:4px;padding-top:4px;border-top:0.5px solid var(--dsw-alias-border-l1);font-size:12px;line-height:calc(22px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-deep-diving);",
+                    "position:relative;display:flex;flex-direction:column;align-items:flex-start;font-size:calc(var(--dsh-content-font-size,14px) - 2px);line-height:calc(22px + var(--dsh-content-font-delta,0px));color:var(--dsw-alias-label-deep-diving);",
                 )
-                .child(BrowserViewNode::text(label)),
+                .child(
+                    BrowserViewNode::element("span")
+                        .attr("class", "dsh-visually-hidden")
+                        .attr("role", "status")
+                        .attr("aria-live", "polite")
+                        .attr("aria-atomic", "true")
+                        .attr(
+                            "style",
+                            "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;",
+                        )
+                        .child(BrowserViewNode::text(t(language, "chat.deepDiving", &[]))),
+                )
+                .child(
+                    BrowserViewNode::element("span")
+                        .attr("class", "dsh-chat-running-divider")
+                        .attr("aria-hidden", "true")
+                        .attr(
+                            "style",
+                            "position:absolute;top:-4px;left:0;right:0;height:0.5px;background:var(--dsw-alias-border-l1);pointer-events:none;",
+                        ),
+                )
+                .child(
+                    BrowserViewNode::element("span")
+                        .attr("class", "dsh-chat-running-content")
+                        .attr(
+                            "style",
+                            "display:inline-flex;align-items:center;min-width:0;gap:6px;margin-top:4px;height:calc(28px + var(--dsh-content-font-delta,0px));",
+                        )
+                        .child(running_whale_tail_component())
+                        .child(
+                            BrowserViewNode::element("span")
+                                .attr("class", "dsh-chat-running-text")
+                                .attr("style", "min-width:0;font-variant-numeric:tabular-nums;")
+                                .child(BrowserViewNode::text(label)),
+                        ),
+                ),
         );
     }
     section
 }
 
+fn running_whale_tail_component() -> BrowserViewNode {
+    const REST_PATH: &str = "M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742";
+    BrowserViewNode::element("span")
+        .attr("class", "dsh-chat-running-icon")
+        .attr("aria-hidden", "true")
+        .attr(
+            "style",
+            "position:relative;display:inline-flex;flex:none;width:calc(14px + var(--dsh-content-font-delta,0px));height:calc(14px + var(--dsh-content-font-delta,0px));contain:strict;overflow:hidden;",
+        )
+        .child(
+            BrowserViewNode::element("svg")
+                .attr("width", "100%")
+                .attr("height", "100%")
+                .attr("viewBox", "0 0 16 16")
+                .attr("fill", "none")
+                .child(
+                    BrowserViewNode::element("path")
+                        .attr("d", REST_PATH)
+                        .attr("stroke", "currentColor")
+                        .attr("stroke-width", "1"),
+                ),
+        )
+}
+
 /// Render SSR/static HTML for smoke tests and non-hydrated browser loading.
 pub fn transcript_html(snapshot: &BrowserTranscriptSnapshot) -> String {
-    transcript_component(snapshot, &TranscriptRenderSlots::default()).to_html()
+    transcript_html_for_locale(snapshot, "en")
+}
+
+/// Render SSR/static HTML through the host's selected locale seat.
+pub fn transcript_html_for_locale(snapshot: &BrowserTranscriptSnapshot, language: &str) -> String {
+    transcript_component(
+        snapshot,
+        &TranscriptRenderSlots::default(),
+        TranscriptRenderOptions { language },
+    )
+    .to_html()
 }
 
 #[cfg(test)]
@@ -643,8 +727,52 @@ mod tests {
         let slots = TranscriptRenderSlots {
             advanced_row_card: Some(&custom),
         };
-        let html = transcript_component(&assembler.snapshot(), &slots).to_html();
+        let html = transcript_component(
+            &assembler.snapshot(),
+            &slots,
+            TranscriptRenderOptions::default(),
+        )
+        .to_html();
         assert!(html.contains("advanced"));
         assert!(!html.contains("dsh-chat-surface-user"));
+    }
+
+    #[test]
+    fn locale_owned_browser_footer_and_running_whale_are_rendered() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: Vec::new(),
+            running: true,
+            revision: 1,
+            diagnostics: Vec::new(),
+            turn_facts: vec![
+                crate::browser::BrowserTurnFacts {
+                    turn: 1,
+                    start_seq: Some(1.0),
+                    start_time: Some(1_000.0),
+                    end_seq: Some(2.0),
+                    end_time: Some(62_000.0),
+                    end_reason: Some(crate::browser::BrowserTurnEndReason::Completed),
+                    message_count: 1,
+                    tool_call_count: 0,
+                    subagent_count: 0,
+                },
+                crate::browser::BrowserTurnFacts {
+                    turn: 2,
+                    start_seq: Some(3.0),
+                    start_time: Some(63_000.0),
+                    end_seq: None,
+                    end_time: None,
+                    end_reason: None,
+                    message_count: 0,
+                    tool_call_count: 0,
+                    subagent_count: 0,
+                },
+            ],
+        };
+        let html = transcript_html_for_locale(&snapshot, "zh");
+        assert!(html.contains("已完成，用时"));
+        assert!(html.contains("深度求索中"));
+        assert!(html.contains("dsh-chat-running-icon"));
+        assert!(html.contains("M8.844 13.742"));
     }
 }

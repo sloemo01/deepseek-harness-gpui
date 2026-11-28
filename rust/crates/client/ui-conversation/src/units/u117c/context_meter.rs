@@ -12,6 +12,7 @@ use dsh_ui_prelude::{ActiveTheme, FluentBuilder, FocusRing};
 use crate::units::u117a::l10n::t as translate;
 
 use super::styles::context_meter as metrics;
+use super::styles::popover::{self, PopoverViewport};
 
 /// Canonical token-meter pressure projection needed by the meter. The UI uses
 /// the wire type directly so there is exactly one projection representation.
@@ -284,6 +285,7 @@ pub fn render_context_meter(
     state: &ContextMeterState,
     language: &str,
     dispatch: &ContextMeterDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> Option<AnyElement> {
     let occupancy = state.occupancy()?;
@@ -453,8 +455,17 @@ pub fn render_context_meter(
             .bottom(relative(1.0))
             .left_0()
             .mb(px(10.0))
-            .w(px(metrics::PANEL_WIDTH))
-            .max_w(px(metrics::PANEL_WIDTH))
+            .w(px(popover::clamped_width(
+                metrics::PANEL_WIDTH,
+                viewport.width,
+            )))
+            .max_w(px(popover::clamped_width(
+                metrics::PANEL_WIDTH,
+                viewport.width,
+            )))
+            .max_h(px(popover::max_height(viewport)))
+            .overflow_x_hidden()
+            .overflow_y_scroll()
             .p(px(metrics::PANEL_PADDING))
             .rounded(px(metrics::PANEL_RADIUS))
             .border(px(0.5))
@@ -551,6 +562,45 @@ mod tests {
             }),
             None,
         );
+        assert!(!state.open);
+    }
+
+    #[test]
+    fn panel_viewport_constraints_match_the_oracle_css() {
+        assert_eq!(popover::clamped_width(264.0, 800.0), 264.0);
+        assert_eq!(popover::clamped_width(264.0, 200.0), 176.0);
+        assert_eq!(popover::clamped_width(264.0, 20.0), 0.0);
+        assert_eq!(
+            popover::max_height(PopoverViewport::new(800.0, 600.0)),
+            576.0
+        );
+        assert_eq!(
+            popover::max_height(PopoverViewport {
+                width: 800.0,
+                height: 600.0,
+                frame_overlay_top: 40.0,
+            }),
+            548.0
+        );
+    }
+
+    #[test]
+    fn toggle_and_close_follow_availability() {
+        let mut state = ContextMeterState {
+            pressure: Some(ContextPressureProjection {
+                pressure_tokens: Some(1),
+                projected_tokens: None,
+                context_window: Some(4),
+            }),
+            breakdown: None,
+            open: false,
+        };
+        state.toggle();
+        assert!(state.open);
+        state.close();
+        assert!(!state.open);
+        state.update(None, None);
+        state.toggle();
         assert!(!state.open);
     }
 }

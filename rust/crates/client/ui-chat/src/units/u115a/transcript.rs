@@ -41,6 +41,7 @@ pub enum Row {
     Reasoning {
         seq: u64,
         text: String,
+        language: String,
     },
     Process {
         seq: u64,
@@ -117,12 +118,19 @@ impl<'a> Group<'a> {
     }
 }
 
-fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streaming: bool) {
+fn push_blocks(
+    rows: &mut Vec<Row>,
+    seq: u64,
+    blocks: &[AssistantBlock],
+    streaming: bool,
+    lang: &str,
+) {
     for b in blocks {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
                 seq,
                 text: r.clone(),
+                language: lang.to_owned(),
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
                 seq,
@@ -157,7 +165,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                 if has_prose {
                     group.flush(&mut out, lang);
                 }
-                push_blocks(&mut out, seq, blocks, false);
+                push_blocks(&mut out, seq, blocks, false, lang);
             }
             other => {
                 group.flush(&mut out, lang);
@@ -187,7 +195,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
     }
     group.flush(&mut out, lang);
     if let Some(p) = &snapshot.streaming {
-        push_blocks(&mut out, u64::MAX, &p.blocks, true);
+        push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
     }
     out
 }
@@ -418,10 +426,13 @@ fn turn_process_label(fact: &BrowserTurnFacts, lang: &str) -> Option<String> {
     match (fact.start_time, fact.end_time) {
         (Some(start), Some(end)) => {
             let elapsed = (end - start).max(1000.0) as i64;
-            let duration: String = format_run_duration(elapsed, dsh_ui_prelude::Locale::detect())
-                .into_iter()
-                .map(|part| part.text)
-                .collect();
+            let duration: String = format_run_duration(
+                elapsed,
+                dsh_ui_prelude::Locale::from_tag(lang).unwrap_or_default(),
+            )
+            .into_iter()
+            .map(|part| part.text)
+            .collect();
             Some(format!(
                 "{}{duration}",
                 t(lang, "message.turnProcess.took", &[])
@@ -483,6 +494,7 @@ fn browser_rows_uncapped(snapshot: &BrowserTranscriptSnapshot, lang: &str) -> Ve
                             out.push(Row::Reasoning {
                                 seq: browser_seq(row.anchor_seq),
                                 text: text.clone(),
+                                language: lang.to_owned(),
                             });
                         }
                         _ => {}
@@ -652,9 +664,9 @@ fn process_icon(activity: ProcessActivity) -> &'static str {
     }
 }
 
-fn running_duration_text(start_time_ms: Option<i64>, now_ms: i64) -> String {
+fn running_duration_text(start_time_ms: Option<i64>, now_ms: i64, language: &str) -> String {
     let elapsed = start_time_ms.map_or(1000, |start| (now_ms - start).max(1000));
-    format_run_duration(elapsed, Locale::detect())
+    format_run_duration(elapsed, Locale::from_tag(language).unwrap_or_default())
         .into_iter()
         .map(|part| part.text)
         .collect()
@@ -732,7 +744,7 @@ pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
             .line_height(px(24.0))
             .child(markdown_document(text, None, cx))
             .into_any_element(),
-        Row::Reasoning { text, .. } => {
+        Row::Reasoning { text, language, .. } => {
             let preview = text
                 .lines()
                 .next()
@@ -750,7 +762,7 @@ pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
                 .line_height(px(20.0))
                 .text_color(c.alias_label_secondary)
                 .child(icon("think-outline").size(14.0))
-                .child(t("en", "message.think", &[]))
+                .child(t(language, "message.think", &[]))
                 .child(
                     div()
                         .min_w_0()
@@ -893,7 +905,7 @@ pub fn render_row(row: &Row, cx: &App) -> gpui::AnyElement {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|duration| duration.as_millis() as i64)
                 .unwrap_or(0);
-            let duration = running_duration_text(*start_time_ms, now_ms);
+            let duration = running_duration_text(*start_time_ms, now_ms, language);
             let label = if start_time_ms.is_some() {
                 t(language, "chat.deepDivingFor", &[("duration", &duration)])
             } else {
@@ -999,5 +1011,19 @@ mod tests {
         assert!(matches!(&r[0], Row::User { text, .. } if text == "hi"));
         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
+    }
+
+    #[test]
+    fn reasoning_rows_retain_the_projection_language_for_rendered_chrome() {
+        let a = ConversationAssembler::load([ev(
+            1,
+            "assistant/message",
+            json!({"turn": 1, "step": 1, "message": {"id": "a1", "content": [{"type": "reasoning", "text": "思考"}]}}),
+        )]);
+        let r = rows(&a.snapshot(), "zh");
+        assert!(
+            matches!(&r[0], Row::Reasoning { language, .. } if language == "zh"),
+            "reasoning row did not retain zh: {r:?}"
+        );
     }
 }

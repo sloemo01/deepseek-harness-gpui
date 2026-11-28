@@ -32,6 +32,7 @@ pub use session::{
     split_visible_views, view_action_entries, visible_view_limit, workspace_display_title,
     workspace_label, workspace_title_of,
 };
+pub use styles::popover::PopoverViewport;
 pub use width::{
     CONTENT_EDGE_BUDGET, CONTENT_MIN, ConversationPhase, ConversationWidthControls,
     FALLBACK_WHEEL_LINE_PX, MemoryWidthPreferenceStorage, PublishedWidths, WIDTH_PREF_KEY,

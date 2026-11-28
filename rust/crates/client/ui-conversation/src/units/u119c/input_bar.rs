@@ -5,6 +5,7 @@
 //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
 //! and exact InputBar/ConversationRoot geometry.
 
+use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
@@ -22,6 +23,10 @@ use super::super::u117a::input_machine::{
 };
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
+use crate::units::u117c::PopoverViewport;
+use crate::units::u117c::context_meter::{
+    ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+};
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -67,7 +72,10 @@ pub struct InputBarFacts {
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
-    pub context_used_percent: Option<f32>,
+    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
 }
 
 /// Notice level of the input machine.
@@ -439,6 +447,7 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    context_meter: ContextMeterState,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -479,11 +488,14 @@ impl InputBar {
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let mut context_meter = ContextMeterState::default();
+        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
         Self {
             props,
             editor,
             subscription,
             applied_draft_rev,
+            context_meter,
         }
     }
 
@@ -506,6 +518,8 @@ impl InputBar {
             }
         });
         self.applied_draft_rev = props.facts.draft_rev;
+        self.context_meter
+            .update(props.facts.context_pressure, props.facts.context_breakdown);
         self.props = props;
         cx.notify();
     }
@@ -582,7 +596,7 @@ impl InputBar {
 }
 
 impl Render for InputBar {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let facts = &self.props.facts;
         let decision = derive_input_bar(facts);
         let language = self.props.language.to_string();
@@ -851,20 +865,26 @@ impl Render for InputBar {
         if let Some(dock) = dock {
             dock_row = dock_row.child(dock);
         }
-        if let Some(percent) = facts.context_used_percent
-            && !facts.activity_expanded
-        {
-            dock_row = dock_row.child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(20.0))
-                    .text_color(palette.alias_label_tertiary)
-                    .child(l10n::t(
-                        &language,
-                        "context.aria",
-                        &[("percent", &format!("{percent:.0}%"))],
-                    )),
+        if !facts.activity_expanded {
+            let entity = cx.entity();
+            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    match gesture {
+                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+                        ContextMeterGesture::Close => this.context_meter.close(),
+                    }
+                    cx.notify();
+                });
+            });
+            let viewport = PopoverViewport::new(
+                f32::from(window.viewport_size().width),
+                f32::from(window.viewport_size().height),
             );
+            if let Some(meter) =
+                render_context_meter(&self.context_meter, &language, &dispatch, viewport, cx)
+            {
+                dock_row = dock_row.child(meter);
+            }
         }
         root.child(dock_row)
     }
