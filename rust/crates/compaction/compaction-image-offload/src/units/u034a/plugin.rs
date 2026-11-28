@@ -104,7 +104,8 @@ mod tests {
     use std::collections::HashMap;
 
     use dsh_llm_llm::units::u085a::{
-        ContentBlock, ImageAttachmentRef, Message, MessageSource, create_user_message,
+        AttachmentId, ContentBlock, ImageAttachmentRef, ImageMediaType, Message, MessageSource,
+        create_user_message,
     };
 
     use super::super::projection::ImageOffloadTarget;
@@ -131,12 +132,13 @@ mod tests {
     fn image() -> ContentBlock {
         ContentBlock::Image {
             attachment: ImageAttachmentRef {
-                attachment_id: format!("sha256:{}", "a".repeat(64)),
+                attachment_id: AttachmentId::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
                 width: 1,
                 height: 1,
                 bytes: 1,
-                media_type: "image/png".into(),
+                media_type: ImageMediaType::Png,
                 name: None,
+                original_dimensions: None,
             },
             offloaded: None,
         }

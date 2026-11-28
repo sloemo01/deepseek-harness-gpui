@@ -171,7 +171,7 @@ mod tests {
         }
     }
 
-    #[dsh_prelude::tokio::test]
+    #[tokio::test]
     async fn exact_limit_and_graceful_finish() {
         let frame = frame();
         let follower = TerminalFollower::new(encoded_frame_bytes(&frame));
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(follower.next(&cancel).await.unwrap(), None);
     }
 
-    #[dsh_prelude::tokio::test]
+    #[tokio::test]
     async fn overflow_fails_with_recovery_guidance() {
         let frame = frame();
         let follower = TerminalFollower::new(encoded_frame_bytes(&frame));
@@ -204,7 +204,7 @@ mod tests {
         );
     }
 
-    #[dsh_prelude::tokio::test]
+    #[tokio::test]
     async fn close_discards_queued_data() {
         let follower = TerminalFollower::new(1000);
         follower.push(frame());

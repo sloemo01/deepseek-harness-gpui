@@ -199,20 +199,21 @@ pub fn project_image_offload(
 mod tests {
     use super::*;
     use dsh_llm_llm::units::u085a::{
-        ContentBlock, ImageAttachmentRef, MessageSource, create_tool_result_message,
-        create_user_message,
+        AttachmentId, ContentBlock, ImageAttachmentRef, ImageMediaType, MessageSource,
+        create_tool_result_message, create_user_message,
     };
     use serde_json::json;
 
     fn image() -> ContentBlock {
         ContentBlock::Image {
             attachment: ImageAttachmentRef {
-                attachment_id: format!("sha256:{}", "a".repeat(64)),
+                attachment_id: AttachmentId::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
                 width: 1,
                 height: 1,
                 bytes: 1,
-                media_type: "image/png".into(),
+                media_type: ImageMediaType::Png,
                 name: None,
+                original_dimensions: None,
             },
             offloaded: None,
         }
