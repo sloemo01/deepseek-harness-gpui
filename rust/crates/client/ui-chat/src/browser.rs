@@ -8,7 +8,7 @@
 //! result metadata, errors, and recursive PTC subcalls are retained in the
 //! published projection.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use dsh_client_ui_conversation::units::u117a::assembler::{ConversationAssembler, Event};
 use dsh_client_ui_conversation::units::u117a::records::{
@@ -34,6 +34,11 @@ use crate::units::u120d::events::{
 use crate::units::u120d::{assistant, tool, turn_process};
 
 pub(crate) const SEQ_SCALE: f64 = 1024.0;
+
+fn scaled_seq(seq: f64) -> u64 {
+    (seq * SEQ_SCALE).round().max(0.0) as u64
+}
+
 const MAX_PREPARING_ARGUMENT_BYTES: usize = 256 * 1024;
 const MAX_PREPARING_TOTAL_BYTES: usize = 1024 * 1024;
 const MAX_REQUEST_CONFIGS: usize = 64;
@@ -97,7 +102,7 @@ impl BrowserEvent {
             // The reusable assembler stores integer seqs. Scaling preserves the
             // relative order of fractional transient rows without changing the
             // durable ordering; published browser rows use the original float.
-            seq: (self.seq * SEQ_SCALE).round().max(0.0) as u64,
+            seq: scaled_seq(self.seq),
             time: self.time.round() as i64,
             data: self.data.clone(),
             surface_op: self.surface_op.clone(),
@@ -416,6 +421,11 @@ pub struct BrowserSurfaceRow {
     pub source: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<Value>,
+    /// Whether this otherwise unknown row is the oracle's unclaimed
+    /// append-surface fallback. Control, projection, transient, and malformed
+    /// non-append records leave this false and are not user-visible rows.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub unknown_append_surface: bool,
 }
 
 /// Browser transcript row union. Every row is directly renderable before any
@@ -515,6 +525,7 @@ impl<State> ExactContext<State> {
 pub struct BrowserTranscriptAssembler {
     base: ConversationAssembler,
     location_index: ConversationLocationIndex,
+    append_surface_positions: BTreeSet<(u64, String)>,
     request_configs: Vec<(f64, Value)>,
     provider_metadata: BTreeMap<(u32, u32), ProviderMetadata>,
     assistant_contexts: BTreeMap<String, ExactContext<assistant::AssistantState>>,
@@ -533,6 +544,7 @@ impl Default for BrowserTranscriptAssembler {
         Self {
             base: ConversationAssembler::default(),
             location_index: ConversationLocationIndex::default(),
+            append_surface_positions: BTreeSet::new(),
             request_configs: Vec::new(),
             provider_metadata: BTreeMap::new(),
             assistant_contexts: BTreeMap::new(),
@@ -666,6 +678,10 @@ impl BrowserTranscriptAssembler {
 
     /// Apply one durable or live event in window order.
     pub fn apply(&mut self, event: BrowserEvent) -> bool {
+        if !event.transient && event.is_append_surface() {
+            self.append_surface_positions
+                .insert((scaled_seq(event.seq), event.kind.clone()));
+        }
         let locations_changed = self.index_event_location(&event);
         if locations_changed {
             self.refresh_exact_locations();
@@ -1324,6 +1340,7 @@ impl BrowserTranscriptAssembler {
                     attachments: attachment_rows(content),
                     source: Some(source.clone()),
                     data: None,
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::Steering {
                     message_id,
@@ -1341,6 +1358,7 @@ impl BrowserTranscriptAssembler {
                     attachments: attachment_rows(content),
                     source: Some(source.clone()),
                     data: None,
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::Context {
                     seq,
@@ -1360,6 +1378,7 @@ impl BrowserTranscriptAssembler {
                     data: producer
                         .as_ref()
                         .map(|producer| serde_json::json!({"producer": producer})),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::ModelRetry {
                     seq,
@@ -1379,6 +1398,7 @@ impl BrowserTranscriptAssembler {
                         "retry": data,
                         "retryState": format!("{:?}", retry_state).to_lowercase(),
                     })),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::TurnError {
                     seq,
@@ -1402,6 +1422,7 @@ impl BrowserTranscriptAssembler {
                         "message": message,
                         "code": code,
                     })),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::TurnMaxTokens {
                     seq,
@@ -1418,6 +1439,7 @@ impl BrowserTranscriptAssembler {
                     attachments: Vec::new(),
                     source: None,
                     data: Some(serde_json::json!({"turn": turn, "step": step})),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::Command {
                     seq,
@@ -1458,6 +1480,7 @@ impl BrowserTranscriptAssembler {
                             "shadowedTokenCount": compaction.shadowed_token_count,
                         })),
                     })),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::Compaction {
                     seq,
@@ -1489,23 +1512,37 @@ impl BrowserTranscriptAssembler {
                             CompactionProgress::Ended { error } => serde_json::json!({"status":"ended","error":error}),
                         }),
                     })),
+                    unknown_append_surface: false,
                 })),
                 ConversationNode::Unknown {
                     seq,
                     time,
                     kind,
                     data,
-                } => rows.push(BrowserTranscriptRow::Surface(BrowserSurfaceRow {
-                    key: format!("unknown:{kind}:{seq}"),
-                    kind: kind.clone(),
-                    seq: *seq as f64 / SEQ_SCALE,
-                    time: *time as f64,
-                    message_id: None,
-                    content: Vec::new(),
-                    attachments: Vec::new(),
-                    source: None,
-                    data: Some(data.clone()),
-                })),
+                } => {
+                    // The TypeScript oracle's unknown fallback is narrow: only
+                    // an unclaimed durable append-surface event becomes a chat
+                    // node. Log/control/projection records that the reusable
+                    // assembler could not classify are not transcript rows.
+                    if !self
+                        .append_surface_positions
+                        .contains(&(*seq, kind.clone()))
+                    {
+                        continue;
+                    }
+                    rows.push(BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                        key: format!("unknown:{kind}:{seq}"),
+                        kind: kind.clone(),
+                        seq: *seq as f64 / SEQ_SCALE,
+                        time: *time as f64,
+                        message_id: None,
+                        content: Vec::new(),
+                        attachments: Vec::new(),
+                        source: None,
+                        data: Some(data.clone()),
+                        unknown_append_surface: true,
+                    }));
+                }
             }
         }
 
@@ -2005,6 +2042,53 @@ mod tests {
         assert_eq!(row.answer_step, Some(2));
         assert_eq!(row.start_seq, Some(1.0));
         assert_eq!(row.end_seq, Some(9.0));
+    }
+
+    #[test]
+    fn steering_inbox_splice_control_is_not_a_transcript_surface_row() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        for (seq, target) in [(3.5, "next-turn"), (4.5, "next-step")] {
+            assembler.apply(BrowserEvent::transient(
+                "agent/inbox/spliced",
+                seq,
+                seq * 10.0,
+                json!({
+                    "target":target,
+                    "start":0,
+                    "removedCount":0,
+                    "inserted":[{"id":"steer-1","content":[{"type":"text","text":"steer"}]}]
+                }),
+            ));
+        }
+        let snapshot = assembler.snapshot();
+        assert!(
+            !snapshot.rows.iter().any(|row| matches!(
+                row,
+                BrowserTranscriptRow::Surface(row) if row.kind == "agent/inbox/spliced"
+            )),
+            "control splice rows must not enter the user transcript projection: {:?}",
+            snapshot.rows
+        );
+    }
+
+    #[test]
+    fn unclaimed_durable_append_surface_is_the_only_unknown_fallback_row() {
+        let mut assembler = BrowserTranscriptAssembler::new();
+        assembler.apply(append(
+            "system/message",
+            4.0,
+            json!({"custom":{"shape":true}}),
+        ));
+        let snapshot = assembler.snapshot();
+        let row = snapshot
+            .rows
+            .iter()
+            .find_map(|row| match row {
+                BrowserTranscriptRow::Surface(row) if row.kind == "system/message" => Some(row),
+                _ => None,
+            })
+            .expect("unclaimed append-surface fallback");
+        assert!(row.unknown_append_surface);
     }
 
     #[test]
