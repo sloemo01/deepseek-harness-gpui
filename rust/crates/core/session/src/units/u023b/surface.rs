@@ -977,13 +977,6 @@ impl SurfaceManager {
         }
     }
 
-    fn read_log(&self) -> Result<Vec<SessionEvent>, String> {
-        self.log
-            .read()
-            .map(|log| log.clone())
-            .map_err(|_| "session surface log lock poisoned".to_owned())
-    }
-
     fn registered_projections(&self) -> Result<Vec<SharedMessageProjection>, String> {
         self.projections
             .read()
@@ -995,14 +988,13 @@ impl SurfaceManager {
     pub fn validate_next(&mut self, event: &SessionEvent) -> Result<(), String> {
         self.assert_projections()?;
         self.process_delta()?;
-        let len = self
-            .log
+        let log = self.log.clone();
+        let events = log
             .read()
-            .map_err(|_| "session surface log lock poisoned".to_owned())?
-            .len() as u64;
+            .map_err(|_| "session surface log lock poisoned".to_owned())?;
+        let len = events.len() as u64;
         let expected_seq =
             SessionSeq::try_from(self.base_seq.get() + len).map_err(str::to_owned)?;
-        let events = self.read_log()?;
         let registered = self.registered_projections()?;
         let plan = plan_surface_event(
             &self.state,
@@ -1028,7 +1020,10 @@ impl SurfaceManager {
     ) -> Result<PreparedSurfaceBatch, String> {
         self.assert_projections()?;
         self.process_delta()?;
-        let events = self.read_log()?;
+        let log = self.log.clone();
+        let events = log
+            .read()
+            .map_err(|_| "session surface log lock poisoned".to_owned())?;
         let registered = self.registered_projections()?;
         let len = events.len() as u64;
         let raw_last_processed =
@@ -1131,7 +1126,10 @@ impl SurfaceManager {
     /// System nodes in surface order, including nodes whose content array is empty.
     pub fn system_nodes(&mut self) -> Result<Vec<SystemSurfaceNode>, String> {
         let nodes = self.nodes()?;
-        let events = self.read_log()?;
+        let log = self.log.clone();
+        let events = log
+            .read()
+            .map_err(|_| "session surface log lock poisoned".to_owned())?;
         let mut systems = Vec::new();
         for seq in nodes {
             let index = seq
@@ -1155,18 +1153,21 @@ impl SurfaceManager {
 
     /// Fold events appended since the previous access.
     fn process_delta(&mut self) -> Result<(), String> {
-        let events = self.read_log()?;
+        let log = self.log.clone();
+        let events = log
+            .read()
+            .map_err(|_| "session surface log lock poisoned".to_owned())?;
         let registered = self.registered_projections()?;
         let tail_seq = self.base_seq.get() as i64 + events.len() as i64 - 1;
         let mut seq = self.last_processed_seq + 1;
         while seq <= tail_seq {
             let absolute = seq as u64;
             let index = (absolute - self.base_seq.get()) as usize;
-            let Some(event) = events.get(index).cloned() else {
+            let Some(event) = events.get(index) else {
                 break;
             };
             let pending_matches = self.pending_plan.as_ref().is_some_and(|pending| {
-                pending.event == event && pending.expected_seq.get() == absolute
+                pending.event == *event && pending.expected_seq.get() == absolute
             });
             if pending_matches {
                 let plan = self
@@ -1178,7 +1179,7 @@ impl SurfaceManager {
                 let expected = SessionSeq::try_from(absolute).map_err(str::to_owned)?;
                 apply_surface_event(
                     &mut self.state,
-                    &event,
+                    event,
                     expected,
                     &events,
                     self.base_seq,
