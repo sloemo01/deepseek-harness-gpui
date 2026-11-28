@@ -8,6 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use crate::runtime_boot::PermissionPresetComposition;
 use dsh_api_gateway::units::u001::host_api::{CarrierUnaryResult, TypertGatewayRuntime};
 use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
 use dsh_api_gateway::units::u001::types::{
@@ -16,9 +17,14 @@ use dsh_api_gateway::units::u001::types::{
 use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteNamespace;
 use dsh_core_agent_default_model::units::u041a::ModelSelection;
 use dsh_host::rpc::{Invocation, RemoteEndpoint, RemoteFailure, RemoteResult, RpcRouter};
+use dsh_interaction_permission_presets::units::u006b::{
+    ApprovalPolicy, LiveSessions, PermissionPresetService, PermissionPresetsConfig,
+    PermissionPresetsConfigFile, PermissionSession, SandboxMode,
+};
 use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
 use dsh_prelude::async_trait;
 use dsh_prelude::serde_json::{Value, json};
+use dsh_preset_agent_preset_registry::units::u103b::Registry as AgentPresetRegistry;
 
 struct GatewayEndpoint {
     endpoint: &'static str,
@@ -150,6 +156,104 @@ fn register(
         .map_err(|error| anyhow::anyhow!("desktop host Remote registration failed: {error}"))
 }
 
+fn empty_arguments(endpoint: &str, payload: &Option<Value>) -> Result<(), RemoteFailure> {
+    let empty = payload
+        .as_ref()
+        .and_then(|payload| payload.get("args"))
+        .is_none_or(|args| {
+            args.as_object().is_some_and(|args| args.is_empty())
+                || args.as_array().is_some_and(|args| args.is_empty())
+                || args.is_null()
+        });
+    if empty {
+        return Ok(());
+    }
+    Err(RemoteFailure {
+        code: "gateway/arguments-invalid".into(),
+        message: format!("{endpoint} accepts no arguments"),
+        details: Default::default(),
+    })
+}
+
+struct AgentPresetListEndpoint {
+    registry: Arc<AgentPresetRegistry>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for AgentPresetListEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("agentPresets/list", &payload)?;
+        serde_json::to_value(self.registry.remote_export_list().await)
+            .map(Some)
+            .map_err(|error| RemoteFailure {
+                code: "agent-preset/invalid".into(),
+                message: error.to_string(),
+                details: Default::default(),
+            })
+    }
+}
+
+struct CatalogLiveSessions;
+
+impl LiveSessions for CatalogLiveSessions {
+    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+        None
+    }
+}
+
+struct PermissionCatalogEndpoint {
+    service: Arc<PermissionPresetService>,
+}
+
+#[async_trait]
+impl RemoteEndpoint for PermissionCatalogEndpoint {
+    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+        empty_arguments("permissionPresets/catalog", &payload)?;
+        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+            code: "gateway/bad-request".into(),
+            message: error.to_string(),
+            details: Default::default(),
+        })?;
+        serde_json::to_value(catalog)
+            .map(Some)
+            .map_err(|error| RemoteFailure {
+                code: "gateway/internal".into(),
+                message: error.to_string(),
+                details: Default::default(),
+            })
+    }
+}
+
+fn permission_service(
+    composition: PermissionPresetComposition,
+    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+) -> anyhow::Result<Arc<PermissionPresetService>> {
+    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+    let configured_default = file.default_preset.clone();
+    let config =
+        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+            backend
+                .permission_default_preset()
+                .or_else(|| configured_default.clone())
+        }));
+    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+        Some("read-only") => Some(SandboxMode::ReadOnly),
+        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+        None => None,
+    };
+    let approval = match composition.approval_default_policy.as_deref() {
+        Some("ask") => Some(ApprovalPolicy::Ask),
+        Some("never") => Some(ApprovalPolicy::Never),
+        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+        None => None,
+    };
+    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+        .map(Arc::new)
+        .map_err(|error| anyhow::anyhow!("{error}"))
+}
+
 /// Compose the native browser/desktop command plane and register its unary
 /// Remote endpoints on the desktop Host router. The returned gateway is also
 /// installed as the `/api/remote.mux` stream owner.
@@ -158,6 +262,8 @@ pub async fn install_desktop_remote(
     state_root: &Path,
     llm_runtime: Option<Arc<LlmRuntime>>,
     default_model: Option<ModelSelection>,
+    agent_presets: Option<Arc<AgentPresetRegistry>>,
+    permission_presets: Option<PermissionPresetComposition>,
 ) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
     let backend = dsh_app_web::backend::BrowserBackend::open(state_root)
         .await
@@ -165,11 +271,28 @@ pub async fn install_desktop_remote(
     let events = RemoteEventBroker::new(None);
     backend.install_settings_event_broker(events.clone());
     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
-        backend,
+        backend.clone(),
         llm_runtime,
         default_model,
     );
     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+
+    if let Some(registry) = agent_presets {
+        register(
+            router,
+            "agentPresets/list",
+            Arc::new(AgentPresetListEndpoint { registry }),
+        )?;
+    }
+    if let Some(composition) = permission_presets {
+        register(
+            router,
+            "permissionPresets/catalog",
+            Arc::new(PermissionCatalogEndpoint {
+                service: permission_service(composition, backend)?,
+            }),
+        )?;
+    }
 
     const ENDPOINTS: &[&str] = &[
         "workspace/initializeDefault",
@@ -500,6 +623,99 @@ mod tests {
         assert_eq!(
             sessions["result"]["ok"], true,
             "session/list failed: {sessions}"
+        );
+    }
+
+    struct UnusedPresetMounter;
+
+    #[async_trait]
+    impl dsh_preset_agent_preset_registry::units::u103b::PresetMounter for UnusedPresetMounter {
+        async fn mount(
+            &self,
+            _ctx: &dsh_cordis::Context,
+            _definition: &dsh_preset_agent_preset_registry::units::u103b::Definition,
+        ) -> dsh_prelude::anyhow::Result<
+            Arc<dyn dsh_preset_agent_preset_registry::units::u103b::MountedPreset>,
+        > {
+            Err(dsh_prelude::anyhow::anyhow!(
+                "the endpoint smoke test registers no preset definitions"
+            ))
+        }
+    }
+
+    #[tokio::test]
+    async fn desktop_remote_serves_agent_and_permission_preset_catalogs() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let registry = Arc::new(AgentPresetRegistry::new(
+            Arc::new(UnusedPresetMounter),
+            "standard".into(),
+            None,
+        ));
+        let permission_config = json!({
+            "defaultPreset": "read-only",
+            "presets": {
+                "read-only": {"sandbox":"read-only","approval":"ask"},
+                "workspace-write": {"sandbox":"workspace-write","approval":"ask"},
+                "danger-full-access": {"sandbox":"danger-full-access","approval":"never"}
+            }
+        });
+        let gateway = install_desktop_remote(
+            &mut router,
+            root.path(),
+            Some(registry),
+            Some(PermissionPresetComposition {
+                config: permission_config,
+                shell_sandbox_mode: Some("workspace-write".into()),
+                approval_default_policy: Some("ask".into()),
+            }),
+        )
+        .await
+        .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+
+        let missing = dsh_host::router(state.clone())
+            .call(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/agentPresets/list-before-this-lane")
+                    .header(header::HOST, "127.0.0.1")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(
+                        json!({"type":"client-request","rpcId":"missing","method":"agentPresets/list-before-this-lane","payload":{"args":{}}}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        let agents = unary(state.clone(), "agentPresets/list", json!({})).await;
+        assert_eq!(
+            agents["result"]["ok"], true,
+            "agentPresets/list failed: {agents}"
+        );
+        assert_eq!(agents["result"]["value"]["presets"], json!([]));
+
+        let catalog = unary(state, "permissionPresets/catalog", json!({})).await;
+        assert_eq!(
+            catalog["result"]["ok"], true,
+            "permissionPresets/catalog failed: {catalog}"
+        );
+        assert_eq!(catalog["result"]["value"]["defaultPreset"], "read-only");
+        let values = catalog["result"]["value"]["options"]
+            .as_array()
+            .expect("catalog options")
+            .iter()
+            .map(|option| option["value"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            values,
+            ["read-only", "workspace-write", "danger-full-access"]
+        );
+        assert_eq!(
+            catalog["result"]["value"]["defaultOptions"],
+            catalog["result"]["value"]["options"]
         );
     }
 
