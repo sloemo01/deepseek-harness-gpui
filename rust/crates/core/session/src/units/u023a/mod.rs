@@ -783,6 +783,38 @@ impl LiveSession {
         Ok(guard.derived_messages.clone())
     }
 
+    /// Generation of the committed model-visible surface, including replacements.
+    pub fn surface_content_generation(&self) -> Result<u64, SessionRuntimeError> {
+        self.inner
+            .write()
+            .expect("session lock poisoned")
+            .surface_manager
+            .content_generation()
+            .map_err(SessionRuntimeError::Validation)
+    }
+
+    /// Surface event sequences in model-visible order.
+    pub fn surface_nodes(&self) -> Result<Vec<SessionSeq>, SessionRuntimeError> {
+        self.inner
+            .write()
+            .expect("session lock poisoned")
+            .surface_manager
+            .nodes()
+            .map_err(SessionRuntimeError::Validation)
+    }
+
+    /// System-message surface nodes in model-visible order.
+    pub fn system_surface_nodes(
+        &self,
+    ) -> Result<Vec<crate::units::u023b::SystemSurfaceNode>, SessionRuntimeError> {
+        self.inner
+            .write()
+            .expect("session lock poisoned")
+            .surface_manager
+            .system_nodes()
+            .map_err(SessionRuntimeError::Validation)
+    }
+
     /// Project one event with every committed message projection applied.
     pub fn derive_event_message(
         &self,

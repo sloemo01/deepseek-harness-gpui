@@ -1,7 +1,9 @@
 use crate::{
-    Cancellation, ContentBlock, Failure, FinishReason, HeaderReason, ModelRequest, ModelRoute,
-    PreparedModel, RequestHeader, StepPosition, StepTools, StreamChunk, ToolOutcome, ToolRequest,
-    ToolResult, TurnEndReason, TurnError, TurnEvent, TurnInput, TurnSession, WorkStage,
+    BatchToolOutcome, Cancellation, ContentBlock, Failure, FinishReason, HeaderReason,
+    ModelRequest, ModelRoute, PreStepDecision, PreStepHookInput, PreparedModel, RequestErrorAction,
+    RequestErrorHookInput, RequestHeader, RequestHookInput, StepPosition, StepTools, StreamChunk,
+    ToolOutcome, ToolRequest, ToolResult, TurnEndReason, TurnError, TurnEvent, TurnInput,
+    TurnSession, TurnStoppingHookInput, WorkStage,
     assistant_stream::Attempt,
     lifecycle::{Progress, Services},
 };
@@ -67,6 +69,11 @@ enum StepOutcome {
     MaxTokens,
 }
 
+enum ModelStepOutcome {
+    Step(StepOutcome),
+    RetryableFailure(Failure),
+}
+
 impl Driver<'_> {
     async fn steps(
         &mut self,
@@ -76,15 +83,7 @@ impl Driver<'_> {
         let mut messages = messages;
         let mut position = StepPosition { turn, step: 1 };
         if messages.is_empty() {
-            messages = self
-                .services
-                .session
-                .claim_step_input(position)
-                .await
-                .map_err(|failure| session_error("claim step input", failure))?;
-            if messages.is_empty() {
-                return Ok(TurnEndReason::Completed);
-            }
+            messages = self.claim_input(position).await?;
         }
         let mut terminal = None;
         while self.signal.cause().is_none() {
@@ -106,8 +105,68 @@ impl Driver<'_> {
                 .resolve(position, &self.route, self.signal)
                 .await
                 .map_err(|failure| work(position, WorkStage::ToolAdmission, failure))?;
+            let decision_result = async {
+                let fallback = self
+                    .services
+                    .session
+                    .prepare_step_input(position, messages.clone())
+                    .await
+                    .map_err(|failure| session_error("prepare step input", failure))?;
+                self.services
+                    .hooks
+                    .pre_step(
+                        PreStepHookInput {
+                            position,
+                            messages: messages.clone(),
+                            signal: self.signal.clone(),
+                            model_selection: self.route.clone(),
+                        },
+                        fallback,
+                    )
+                    .await
+                    .map_err(|failure| work(position, WorkStage::StepAdmission, failure))
+            }
+            .await;
+            let decision = match decision_result {
+                Ok(decision) => decision,
+                Err(error) => {
+                    let disposal = tools
+                        .dispose()
+                        .await
+                        .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
+                    return combine(Err(error), disposal);
+                }
+            };
+            let (step_messages, starts_series) = match decision {
+                PreStepDecision::Reject => {
+                    let disposal = tools
+                        .dispose()
+                        .await
+                        .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
+                    return combine(Ok(TurnEndReason::Blocked), disposal);
+                }
+                PreStepDecision::Enter {
+                    messages,
+                    starts_request_series,
+                } => (messages, starts_request_series),
+            };
+            if position.step == 1 && step_messages.is_empty() {
+                let disposal = tools
+                    .dispose()
+                    .await
+                    .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
+                return combine(Ok(TurnEndReason::Completed), disposal);
+            }
+            if terminal.is_some() && step_messages.is_empty() {
+                let disposal = tools
+                    .dispose()
+                    .await
+                    .map_err(|failure| work(position, WorkStage::ToolDisposal, failure));
+                combine(Ok(()), disposal)?;
+                return Ok(terminal.expect("terminal checked"));
+            }
             let result = self
-                .enter_step(position, std::mem::take(&mut messages), tools.as_ref())
+                .enter_step(position, step_messages, tools.as_ref(), starts_series)
                 .await;
             let disposal = tools
                 .dispose()
@@ -133,17 +192,31 @@ impl Driver<'_> {
                 ));
             }
             position.step += 1;
-            messages = self
-                .services
-                .session
-                .claim_step_input(position)
-                .await
-                .map_err(|failure| session_error("claim step input", failure))?;
+            messages = self.claim_input(position).await?;
             if terminal.is_some() && messages.is_empty() {
-                return Ok(terminal.expect("terminal checked"));
+                self.services
+                    .hooks
+                    .turn_stopping(TurnStoppingHookInput {
+                        turn,
+                        signal: self.signal.clone(),
+                    })
+                    .await
+                    .map_err(|failure| work(position, WorkStage::StepAdmission, failure))?;
+                messages = self.claim_input(position).await?;
+                if messages.is_empty() {
+                    return Ok(terminal.expect("terminal checked"));
+                }
             }
         }
         Ok(TurnEndReason::Completed)
+    }
+
+    async fn claim_input(&self, position: StepPosition) -> Result<Vec<Message>, TurnError> {
+        self.services
+            .session
+            .claim_step_input(position)
+            .await
+            .map_err(|failure| session_error("claim step input", failure))
     }
 
     async fn enter_step(
@@ -151,13 +224,14 @@ impl Driver<'_> {
         position: StepPosition,
         messages: Vec<Message>,
         tools: &dyn StepTools,
+        starts_series: bool,
     ) -> Result<StepOutcome, TurnError> {
         if self.signal.cause().is_some() {
             return Ok(StepOutcome::Complete);
         }
         let session = self.services.session.as_ref();
         commit(session, TurnEvent::StepStart(position)).await?;
-        let result = self.step(position, messages, tools).await;
+        let result = self.step(position, messages, tools, starts_series).await;
         if result.as_ref().is_err_and(|error| error.session_failed()) {
             return result;
         }
@@ -172,81 +246,149 @@ impl Driver<'_> {
         position: StepPosition,
         messages: Vec<Message>,
         tools: &dyn StepTools,
+        starts_series: bool,
     ) -> Result<StepOutcome, TurnError> {
         if self.signal.cause().is_some() {
             return Ok(StepOutcome::Complete);
         }
-        let model = self
-            .services
-            .model
-            .prepare(&self.route, self.signal)
-            .await
-            .map_err(|failure| work(position, WorkStage::Model, failure))?;
-        if self.signal.cause().is_some() {
-            return Ok(StepOutcome::Complete);
-        }
-        let effective = model.route();
-        if effective.provider != self.route.provider
-            || effective.model != self.route.model
-            || (self.route.reasoning_effort.is_some()
-                && effective.reasoning_effort != self.route.reasoning_effort)
-        {
-            return Err(work(
-                position,
-                WorkStage::Model,
-                Failure::new(
-                    "MODEL_ROUTE_CHANGED",
-                    "model preparation changed the admitted route",
-                ),
-            ));
-        }
         let session = self.services.session.as_ref();
-        for message in messages {
-            commit(session, TurnEvent::Input { position, message }).await?;
+        let mut first_attempt = true;
+        loop {
+            let selected = self.route.clone();
+            let proposed = self
+                .services
+                .hooks
+                .request(
+                    RequestHookInput {
+                        position,
+                        signal: self.signal.clone(),
+                    },
+                    selected.clone(),
+                )
+                .await
+                .map_err(|failure| work(position, WorkStage::Model, failure))?;
+            if proposed.provider != selected.provider
+                || proposed.model != selected.model
+                || proposed.reasoning_effort != selected.reasoning_effort
+            {
+                return Err(work(
+                    position,
+                    WorkStage::Model,
+                    Failure::new(
+                        "MODEL_ROUTE_CHANGED",
+                        "agent/request changed the selected provider, model, or reasoning effort",
+                    ),
+                ));
+            }
+            let model = self
+                .services
+                .model
+                .prepare(&proposed, self.signal)
+                .await
+                .map_err(|failure| work(position, WorkStage::Model, failure))?;
+            if self.signal.cause().is_some() {
+                return Ok(StepOutcome::Complete);
+            }
+            let effective = model.route().clone();
+            let retry_policy = model.retry_policy();
+            if effective.provider != selected.provider
+                || effective.model != selected.model
+                || (selected.reasoning_effort.is_some()
+                    && effective.reasoning_effort != selected.reasoning_effort)
+            {
+                return Err(work(
+                    position,
+                    WorkStage::Model,
+                    Failure::new(
+                        "MODEL_ROUTE_CHANGED",
+                        "model preparation changed the admitted route",
+                    ),
+                ));
+            }
+            session
+                .admit_model_attempt(position, &messages, first_attempt)
+                .await
+                .map_err(|failure| session_error("admit model attempt", failure))?;
+            if self.signal.cause().is_some() {
+                return Ok(StepOutcome::Complete);
+            }
+            let header = RequestHeader {
+                config: effective.clone(),
+                tools: tools.definitions().to_vec(),
+            };
+            let generation = session
+                .surface_content_generation()
+                .map_err(|failure| session_error("project surface generation", failure))?;
+            let series = starts_series || generation != self.progress.request_surface_generation;
+            let previous = session
+                .current_header()
+                .await
+                .map_err(|failure| session_error("current request header", failure))?;
+            let reason = match previous {
+                None => Some(HeaderReason::Initial),
+                Some(_) if !self.progress.header_logged => Some(HeaderReason::Resume),
+                Some(previous) if previous != header => Some(HeaderReason::Change),
+                Some(_) if series => Some(HeaderReason::Series),
+                Some(_) => None,
+            };
+            if let Some(reason) = reason {
+                commit(
+                    session,
+                    TurnEvent::RequestHeader {
+                        header: header.clone(),
+                        reason,
+                        starts_series: series,
+                    },
+                )
+                .await?;
+                self.progress.header_logged = true;
+                self.progress.request_surface_generation = generation;
+            }
+            let model_messages = session
+                .model_messages()
+                .await
+                .map_err(|failure| session_error("project model messages", failure))?;
+            if self.signal.cause().is_some() {
+                return Ok(StepOutcome::Complete);
+            }
+            let outcome = self
+                .model_step(
+                    ModelRequest {
+                        session_id: self.services.session_id.clone(),
+                        position,
+                        header,
+                        messages: model_messages,
+                    },
+                    model,
+                    tools,
+                )
+                .await?;
+            match outcome {
+                ModelStepOutcome::Step(outcome) => return Ok(outcome),
+                ModelStepOutcome::RetryableFailure(failure) => {
+                    let action = self
+                        .services
+                        .hooks
+                        .request_error(RequestErrorHookInput {
+                            position,
+                            provider: effective.provider.clone(),
+                            failure: failure.clone(),
+                            retry_policy,
+                            signal: self.signal.clone(),
+                        })
+                        .await
+                        .map_err(|failure| work(position, WorkStage::Model, failure))?;
+                    if self.signal.cause().is_some() {
+                        return Ok(StepOutcome::Complete);
+                    }
+                    if action == Some(RequestErrorAction::Retry) {
+                        first_attempt = false;
+                        continue;
+                    }
+                    return Err(work(position, WorkStage::Model, failure));
+                }
+            }
         }
-        let header = RequestHeader {
-            config: effective.clone(),
-            tools: tools.definitions().to_vec(),
-        };
-        let previous = session
-            .current_header()
-            .await
-            .map_err(|failure| session_error("current request header", failure))?;
-        let reason = match previous {
-            None => Some(HeaderReason::Initial),
-            Some(_) if !self.progress.header_logged => Some(HeaderReason::Resume),
-            Some(previous) if previous != header => Some(HeaderReason::Change),
-            Some(_) => None,
-        };
-        if let Some(reason) = reason {
-            commit(
-                session,
-                TurnEvent::RequestHeader {
-                    header: header.clone(),
-                    reason,
-                },
-            )
-            .await?;
-            self.progress.header_logged = true;
-        }
-        let messages = session
-            .model_messages()
-            .await
-            .map_err(|failure| session_error("project model messages", failure))?;
-        if self.signal.cause().is_some() {
-            return Ok(StepOutcome::Complete);
-        }
-        self.model_step(
-            ModelRequest {
-                session_id: self.services.session_id.clone(),
-                position,
-                header,
-                messages,
-            },
-            model,
-            tools,
-        )
-        .await
     }
 
     async fn model_step(
@@ -254,7 +396,7 @@ impl Driver<'_> {
         request: ModelRequest,
         model: Box<dyn PreparedModel>,
         tools: &dyn StepTools,
-    ) -> Result<StepOutcome, TurnError> {
+    ) -> Result<ModelStepOutcome, TurnError> {
         let session = self.services.session.as_ref();
         let position = request.position;
         let route = request.header.config.clone();
@@ -262,7 +404,7 @@ impl Driver<'_> {
             .stream(request, self.signal.clone())
             .map_err(|failure| work(position, WorkStage::Model, failure))?;
         if self.signal.cause().is_some() {
-            return Ok(StepOutcome::Complete);
+            return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
         }
         let mut attempt =
             Attempt::start(&self.services.session_id, position, session, self.progress);
@@ -293,14 +435,16 @@ impl Driver<'_> {
         }
         drop(stream);
         let interrupted = self.signal.cause().is_some();
-        let max_tokens = attempt.finish() == FinishReason::MaxTokens;
-        let failure = stream_failure.or_else(|| match attempt.finish() {
+        let finish = attempt.finish();
+        let max_tokens = finish == FinishReason::MaxTokens;
+        let finish_failure = match finish {
             FinishReason::Aborted { ref failure } | FinishReason::Error { ref failure } => {
                 Some(failure.clone())
             }
             _ => None,
-        });
-        let mut content = if interrupted || failure.is_none() {
+        };
+        let any_failure = stream_failure.clone().or_else(|| finish_failure.clone());
+        let mut content = if interrupted || any_failure.is_none() {
             attempt.content(interrupted)
         } else {
             None
@@ -315,39 +459,65 @@ impl Driver<'_> {
                 }
             }
         }
-        let result = if ids.len() != calls.len() {
+        let duplicate = ids.len() != calls.len();
+        if duplicate {
             content = None;
-            Err(work(
+        }
+        let settlement = attempt.settle(session, self.progress, route, content).await;
+        if settlement.is_err() {
+            let primary = if duplicate {
+                Err(work(
+                    position,
+                    WorkStage::Model,
+                    Failure::new(
+                        "DUPLICATE_TOOL_CALL_ID",
+                        "the model reused a tool call identity",
+                    ),
+                ))
+            } else if let Some(failure) = stream_failure.clone().or_else(|| finish_failure.clone())
+            {
+                Err(work(position, WorkStage::Model, failure))
+            } else {
+                Ok(())
+            };
+            combine(primary, settlement)?;
+        }
+        if duplicate {
+            return Err(work(
                 position,
                 WorkStage::Model,
                 Failure::new(
                     "DUPLICATE_TOOL_CALL_ID",
                     "the model reused a tool call identity",
                 ),
-            ))
-        } else {
-            match failure {
-                Some(failure) => Err(work(position, WorkStage::Model, failure)),
-                None => Ok(()),
-            }
-        };
-        let settlement = attempt.settle(session, self.progress, route, content).await;
-        combine(result, settlement)?;
+            ));
+        }
+        if let Some(failure) = stream_failure {
+            return Err(work(position, WorkStage::Model, failure));
+        }
+        if let Some(failure) = finish_failure {
+            return Ok(ModelStepOutcome::RetryableFailure(failure));
+        }
         if max_tokens {
-            return Ok(StepOutcome::MaxTokens);
+            return Ok(ModelStepOutcome::Step(StepOutcome::MaxTokens));
         }
         if calls.is_empty() {
-            return Ok(StepOutcome::Complete);
+            return Ok(ModelStepOutcome::Step(StepOutcome::Complete));
         }
-        self.run_tools(position, tools, &calls).await
+        self.run_tools(position, tools, &calls)
+            .await
+            .map(ModelStepOutcome::Step)
     }
 
     async fn run_tools(
-        &self,
+        &mut self,
         position: StepPosition,
         tools: &dyn StepTools,
         calls: &[ToolRequest],
     ) -> Result<StepOutcome, TurnError> {
+        if tools.supports_parallel_batch() {
+            return self.run_tool_batch(position, tools, calls).await;
+        }
         let session = self.services.session.as_ref();
         let mut concluded = false;
         for (index, call) in calls.iter().enumerate() {
@@ -403,6 +573,59 @@ impl Driver<'_> {
             .await?;
         }
         Ok(if concluded {
+            StepOutcome::Complete
+        } else {
+            StepOutcome::Continue
+        })
+    }
+
+    async fn run_tool_batch(
+        &mut self,
+        position: StepPosition,
+        tools: &dyn StepTools,
+        calls: &[ToolRequest],
+    ) -> Result<StepOutcome, TurnError> {
+        let batch = tools
+            .execute_batch(calls, self.signal)
+            .await
+            .map_err(|failure| work(position, WorkStage::ToolExecution, failure))?;
+        if let Some(failure) = batch.scheduler_failure {
+            if batch.events_committed {
+                let settled = batch
+                    .outcomes
+                    .iter()
+                    .map(|outcome| outcome.call_id.clone())
+                    .collect::<HashSet<_>>();
+                let missing = calls
+                    .iter()
+                    .filter(|call| !settled.contains(&call.id))
+                    .cloned()
+                    .collect::<Vec<_>>();
+                let recovery = self.recover_tools(position, &missing, None).await;
+                return combine(
+                    Err(work(position, WorkStage::ToolExecution, failure)),
+                    recovery,
+                );
+            }
+            return Err(work(position, WorkStage::ToolExecution, failure));
+        }
+        let mut settled = HashSet::new();
+        let mut concluded = batch.concluded;
+        for BatchToolOutcome { call_id, outcome } in batch.outcomes {
+            settled.insert(call_id);
+            if let ToolOutcome::Success { concludes_turn, .. } = outcome {
+                concluded |= concludes_turn;
+            }
+        }
+        if settled.len() != calls.len() {
+            let missing = calls
+                .iter()
+                .filter(|call| !settled.contains(&call.id))
+                .cloned()
+                .collect::<Vec<_>>();
+            self.recover_tools(position, &missing, None).await?;
+        }
+        Ok(if self.signal.cause().is_some() || concluded {
             StepOutcome::Complete
         } else {
             StepOutcome::Continue
