@@ -112,6 +112,9 @@ use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
     EntryMenuFocusHandles, Region as EntryRegion,
 };
+use dsh_client_ui_model_selection::units::u142b::{
+    ModelCatalog as SessionModelCatalog, ModelSelection as SessionModelSelection,
+};
 use dsh_client_ui_open_in_app::units::u169a::{
     applications::app_label_key,
     locales::message as open_in_app_message,
@@ -2358,11 +2361,17 @@ struct HarnessShell {
     permission_directory: PermissionDirectory<String>,
     permission_connection_generation: u64,
     permission_picker: Entity<PermissionPicker>,
+    composer_permission_picker: Entity<PermissionPicker>,
     permission_error: Option<String>,
     permission_descriptor_error: Option<String>,
     permission_refresh_after_pending: bool,
     permission_invalidation_pending: Arc<AtomicBool>,
     settings_invalidation_pending: Arc<AtomicBool>,
+    model_catalog: Option<SessionModelCatalog>,
+    model_catalog_loading: bool,
+    model_catalog_error: Option<String>,
+    model_menu_open: bool,
+    model_selection_pending: bool,
     models_store: Arc<ModelsSettingsStore>,
     settings_account_section: Option<SettingsSectionRegistration>,
     _browser_settings_report: BrowserActivationReport,
@@ -3386,6 +3395,21 @@ impl HarnessShell {
         let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
             this.select_permission_preset(mutation.clone(), cx);
         });
+        let composer_permission_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: "read-only".into(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let composer_permission_events =
+            cx.subscribe(&composer_permission_picker, |this, _, mutation, cx| {
+                this.select_composer_permission_preset(mutation.clone(), cx);
+            });
 
         let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
         let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
@@ -3490,11 +3514,17 @@ impl HarnessShell {
             permission_directory: PermissionDirectory::default(),
             permission_connection_generation: 1,
             permission_picker,
+            composer_permission_picker,
             permission_error: None,
             permission_descriptor_error: None,
             permission_refresh_after_pending: false,
             permission_invalidation_pending,
             settings_invalidation_pending,
+            model_catalog: None,
+            model_catalog_loading: false,
+            model_catalog_error: None,
+            model_menu_open: false,
+            model_selection_pending: false,
             models_store,
             settings_account_section: None,
             _browser_settings_report: browser_settings_report,
@@ -3668,9 +3698,11 @@ impl HarnessShell {
                 font_events,
                 shortcut_write_events,
                 permission_events,
+                composer_permission_events,
             ],
         };
         this.request_permission_catalog(cx);
+        this.request_model_catalog(cx);
         this.start_desktop_carrier_listener(desktop_carrier_slots, cx);
         let update_status_read = DesktopUpdateBridge::status(this.desktop_update_bridge.as_ref());
         cx.spawn(async move |entity, cx| {
@@ -3997,6 +4029,151 @@ impl HarnessShell {
                             Some(HarnessShell::bounded_text(&error.message, 4 * 1024));
                     }
                 }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn composer_permission_projection(&self, cx: &App) -> Option<String> {
+        let runtime = self.runtime.read(cx);
+        let values = runtime.session.as_ref()?.projections.values();
+        let value = values.get("permissions")?;
+        value.get("currentValue")?.as_str().map(str::to_owned)
+    }
+
+    fn project_composer_permission_picker(&mut self, column: f32, cx: &mut Context<Self>) {
+        let catalog = self.permission_directory.value().cloned();
+        let locale = cx.global::<Catalog>().locale();
+        let compact = column < 460.0;
+        if let Some(current) = self.composer_permission_projection(cx) {
+            self.composer_permission_picker.update(cx, |picker, cx| {
+                picker.project(
+                    catalog,
+                    PermissionSurface::Session {
+                        current,
+                        locked: false,
+                        compact,
+                    },
+                    locale,
+                    cx,
+                );
+            });
+        } else {
+            self.composer_permission_picker.update(cx, |picker, cx| {
+                picker.project(
+                    None,
+                    PermissionSurface::Session {
+                        current: String::new(),
+                        locked: true,
+                        compact,
+                    },
+                    locale,
+                    cx,
+                );
+            });
+        }
+    }
+
+    fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+        if self.model_catalog_loading {
+            return;
+        }
+        self.model_catalog_loading = true;
+        self.model_catalog_error = None;
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object("session/modelCatalog", json!({}))
+                .await;
+            let _ = entity.update(cx, |this, cx| {
+                this.model_catalog_loading = false;
+                match result {
+                    Ok(value) => match serde_json::from_value::<SessionModelCatalog>(value) {
+                        Ok(catalog) => {
+                            this.model_catalog = Some(catalog);
+                            this.model_catalog_error = None;
+                        }
+                        Err(error) => {
+                            this.model_catalog = None;
+                            this.model_catalog_error = Some(format!(
+                                "session/modelCatalog returned an invalid catalog: {error}"
+                            ));
+                        }
+                    },
+                    Err(error) => {
+                        this.model_catalog = None;
+                        this.model_catalog_error = Some(error.message);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn composer_model_projection(&self, cx: &App) -> Option<SessionModelSelection> {
+        let runtime = self.runtime.read(cx);
+        let values = runtime.session.as_ref()?.projections.values();
+        let value = values.get("modelSelection")?;
+        let selected = value.get("next").or_else(|| value.get("lastUsed"))?;
+        serde_json::from_value::<SessionModelSelection>(selected.clone()).ok()
+    }
+
+    fn select_composer_model(&mut self, selection: SessionModelSelection, cx: &mut Context<Self>) {
+        let Some(session_id) = self.runtime.read(cx).active_session_id.clone() else {
+            return;
+        };
+        self.model_selection_pending = true;
+        self.model_menu_open = false;
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object(
+                    "session/selectModel",
+                    json!({
+                        "sessionId": session_id,
+                        "provider": selection.provider,
+                        "model": selection.model,
+                        "reasoningEffort": selection.reasoning_effort,
+                    }),
+                )
+                .await;
+            let _ = entity.update(cx, |this, cx| {
+                this.model_selection_pending = false;
+                if let Err(error) = result {
+                    this.permission_error = Some(error.message);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn select_composer_permission_preset(
+        &mut self,
+        mutation: PermissionMutation,
+        cx: &mut Context<Self>,
+    ) {
+        let session = self.runtime.read(cx).session.clone();
+        let Some(session) = session else {
+            self.composer_permission_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        };
+        let line = format!("/permission {}", mutation.preset);
+        cx.spawn(async move |entity, cx| {
+            let result = session.command(line).await;
+            let _ = entity.update(cx, |this, cx| {
+                this.composer_permission_picker.update(cx, |picker, cx| {
+                    picker.settle(&mutation, cx);
+                });
+                this.permission_error = match result {
+                    Ok(true) => None,
+                    Ok(false) => Some("the host offers no /permission command".into()),
+                    Err(error) => Some(HarnessShell::bounded_text(&error.to_string(), 4 * 1024)),
+                };
                 cx.notify();
             });
         })
@@ -11537,6 +11714,236 @@ impl HarnessShell {
             )
     }
 
+    fn render_composer_model_chip(
+        &mut self,
+        column: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        if self.runtime.read(cx).active_session_id.is_none() {
+            return None;
+        }
+        let catalog = self.model_catalog.clone();
+        let projected = self.composer_model_projection(cx);
+        let current = projected.or_else(|| catalog.as_ref().map(|catalog| catalog.default.clone()));
+        let palette = cx.theme().palette.clone();
+        let secondary = palette.alias_label_secondary;
+        let caption = palette.alias_label_caption;
+        let hover = palette.alias_interactive_bg_hover;
+        let border = palette.alias_border_l1;
+        let surface = palette.alias_bg_overlay;
+        let error = palette.alias_state_error_primary;
+        let loading = catalog.is_none() && self.model_catalog_loading;
+        let loading_copy = cx.t("model", "trigger.loading").to_string();
+        let fallback_copy = cx.t("model", "trigger.fallback").to_string();
+        let mut label = if loading {
+            loading_copy.clone()
+        } else if let Some(current) = &current {
+            let mut found = None;
+            if let Some(catalog) = &catalog {
+                for group in &catalog.groups {
+                    if group.id == current.provider {
+                        for model in &group.models {
+                            if model.id == current.model {
+                                found = Some(model.name.clone());
+                            }
+                        }
+                    }
+                }
+            }
+            found.unwrap_or_else(|| fallback_copy.clone())
+        } else {
+            fallback_copy.clone()
+        };
+        let effort_label = current.as_ref().and_then(|selection| {
+            let effort = selection.reasoning_effort.clone()?;
+            catalog
+                .as_ref()
+                .and_then(|catalog| {
+                    catalog
+                        .groups
+                        .iter()
+                        .find(|group| group.id == selection.provider)
+                        .and_then(|group| {
+                            group
+                                .models
+                                .iter()
+                                .find(|model| model.id == selection.model)
+                                .and_then(|model| {
+                                    model.reasoning.as_ref().and_then(|reasoning| {
+                                        reasoning
+                                            .efforts
+                                            .iter()
+                                            .find(|row| row.id == effort)
+                                            .map(|row| row.name.clone())
+                                    })
+                                })
+                        })
+                })
+                .or(Some(effort))
+        });
+        if let Some(effort) = &effort_label {
+            label = format!("{label} · {effort}");
+        }
+        let open = self.model_menu_open;
+        let trigger = div()
+            .id("composer-model-trigger")
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .min_w_0()
+            .max_w(px(360.0))
+            .h(px(28.0))
+            .pl(px(8.0))
+            .pr(px(4.0))
+            .rounded(px(8.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(secondary)
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .when(column < 460.0, |row| {
+                row.child(icon("data-outline").size(16.0))
+            })
+            .when(column >= 460.0, |row| {
+                row.child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(label.clone()),
+                )
+            })
+            .child(
+                div()
+                    .flex_none()
+                    .text_color(caption)
+                    .when(open, |node| node.opacity(0.72))
+                    .child(icon("chevron-down-outline").size(12.0)),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.model_menu_open = !this.model_menu_open;
+                if this.model_menu_open
+                    && this.model_catalog.is_none()
+                    && !this.model_catalog_loading
+                {
+                    this.request_model_catalog(cx);
+                }
+                cx.notify();
+            }));
+        let mut root = div().relative().min_w_0().child(trigger);
+        if open {
+            let mut menu = div()
+                .absolute()
+                .bottom(px(36.0))
+                .right(px(0.0))
+                .flex()
+                .flex_col()
+                .min_w(px(240.0))
+                .max_w(px(420.0))
+                .max_h(px(360.0))
+                .overflow_hidden()
+                .p(px(4.0))
+                .rounded(px(8.0))
+                .bg(surface)
+                .shadow(cx.theme().elevation_prominent(border))
+                .text_color(palette.alias_label_primary);
+            if let Some(message) = &self.model_catalog_error {
+                menu = menu.child(
+                    div()
+                        .m(px(3.0))
+                        .px(px(7.0))
+                        .py(px(6.0))
+                        .rounded(px(6.0))
+                        .text_size(px(11.0))
+                        .line_height(px(16.0))
+                        .text_color(error)
+                        .child(message.clone()),
+                );
+            }
+            if let Some(catalog) = catalog {
+                let mut item_index = 0usize;
+                for group in &catalog.groups {
+                    menu = menu.child(
+                        div()
+                            .px(px(8.0))
+                            .pt(px(7.0))
+                            .pb(px(3.0))
+                            .text_size(px(11.0))
+                            .line_height(px(16.0))
+                            .text_color(palette.alias_label_tertiary)
+                            .child(group.name.clone()),
+                    );
+                    for model in &group.models {
+                        item_index += 1;
+                        let selection = SessionModelSelection {
+                            provider: group.id.clone(),
+                            model: model.id.clone(),
+                            reasoning_effort: model
+                                .reasoning
+                                .as_ref()
+                                .and_then(|reasoning| reasoning.default_effort.clone()),
+                        };
+                        let selected = current.as_ref().is_some_and(|current| {
+                            current.provider == selection.provider
+                                && current.model == selection.model
+                        });
+                        let row_id = SharedString::from(format!(
+                            "composer-model-choice-{item_index}-{}-{}",
+                            group.id, model.id
+                        ));
+                        menu = menu.child(
+                            div()
+                                .id(row_id)
+                                .flex()
+                                .items_center()
+                                .gap(px(6.0))
+                                .min_w_0()
+                                .h(px(28.0))
+                                .px(px(8.0))
+                                .rounded(px(6.0))
+                                .text_size(px(13.0))
+                                .line_height(px(20.0))
+                                .cursor_pointer()
+                                .hover(move |style| style.bg(hover))
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
+                                        .child(model.name.clone()),
+                                )
+                                .when(selected, |row| {
+                                    row.child(
+                                        div()
+                                            .ml_auto()
+                                            .flex_none()
+                                            .text_color(palette.alias_state_business_primary)
+                                            .child(icon("check-outline").size(12.0)),
+                                    )
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.select_composer_model(selection.clone(), cx);
+                                })),
+                        );
+                    }
+                }
+            } else if loading {
+                menu = menu.child(
+                    div()
+                        .p(px(8.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(palette.alias_label_tertiary)
+                        .child(loading_copy),
+                );
+            }
+            root = root.child(menu);
+        }
+        Some(root.into_any_element())
+    }
+
     fn composer(
         &mut self,
         hero: bool,
@@ -11599,6 +12006,8 @@ impl HarnessShell {
             self.composer_stats_mode = performance_mode;
             self.composer_stats_open = ComposerStatsOpen::default();
         }
+        self.project_composer_permission_picker(column, cx);
+        let model_chip = self.render_composer_model_chip(column, cx);
         let card = div()
             .id("composer-card")
             .flex()
@@ -11630,12 +12039,20 @@ impl HarnessShell {
                     .pt(px(cm::ROW_PADDING.0))
                     .px(px(cm::ROW_PADDING.1))
                     .pb(px(cm::ROW_PADDING.2))
-                    .child(round(
-                        "composer-add",
-                        "plus-outline",
-                        p.specific_selector,
-                        p.alias_label_primary,
-                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(2.0))
+                            .child(round(
+                                "composer-add",
+                                "plus-outline",
+                                p.specific_selector,
+                                p.alias_label_primary,
+                            ))
+                            .child(self.composer_permission_picker.clone())
+                            .when_some(model_chip, |row, chip| row.child(chip)),
+                    )
                     .child(send),
             );
         let (projections, session_connected) = {

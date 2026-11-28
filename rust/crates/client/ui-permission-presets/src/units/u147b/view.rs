@@ -346,7 +346,15 @@ impl Render for Picker {
                 .line_height(px(20.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.alias_label_secondary)
-                .when(builtin, |row| row.child(icon("shield-outline").size(16.)))
+                .when(builtin, |row| {
+                    let glyph = match current.value.as_str() {
+                        "workspace-write" => "permission-workspace-write",
+                        super::FULL_ACCESS => "permission-full-access",
+                        AUTO_REVIEW => "permission-auto-review",
+                        _ => "permission-read-only",
+                    };
+                    row.child(icon(glyph).medium().size(16.))
+                })
                 .when(!builtin || !compact, |row| {
                     row.child(truncated(self.label(current)))
                 })
@@ -429,6 +437,25 @@ impl Render for Picker {
                         .when(index == self.highlighted, |row| {
                             row.bg(p.alias_interactive_bg_hover)
                         })
+                        .when(
+                            session_surface
+                                && matches!(
+                                    preset.value.as_str(),
+                                    "read-only"
+                                        | "workspace-write"
+                                        | super::FULL_ACCESS
+                                        | AUTO_REVIEW
+                                ),
+                            |row| {
+                                let glyph = match preset.value.as_str() {
+                                    "workspace-write" => "permission-workspace-write",
+                                    super::FULL_ACCESS => "permission-full-access",
+                                    AUTO_REVIEW => "permission-auto-review",
+                                    _ => "permission-read-only",
+                                };
+                                row.child(icon(glyph).size(16.))
+                            },
+                        )
                         .child(
                             div()
                                 .min_w_0()

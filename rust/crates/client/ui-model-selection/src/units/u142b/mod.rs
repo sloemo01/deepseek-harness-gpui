@@ -13,6 +13,7 @@ use dsh_ui_prelude::async_trait;
 
 /// Complete model selection for one Session.
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelSelection {
     /// Provider route id.
     pub provider: String,
@@ -25,6 +26,7 @@ pub struct ModelSelection {
 
 /// One adapter-owned reasoning effort for an exact model route.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelReasoningEffort {
     /// Effort id sent to the provider.
     pub id: String,
@@ -57,6 +59,7 @@ pub struct LlmModelBadge {
 
 /// One model displayed inside its provider group.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelCatalogModel {
     /// Provider-owned model id.
     pub id: String,

@@ -69,10 +69,10 @@ pub mod hero {
     pub const BADGE_LINE_HEIGHT: f32 = 18.0;
     pub const BADGE_PADDING_X: f32 = 7.0;
     pub const BADGE_RADIUS: f32 = 999.0;
-    pub const WORKSPACE_ROW_GAP: f32 = 0.0;
-    pub const WORKSPACE_ROW_MARGIN_TOP: f32 = 0.0;
-    pub const WORKSPACE_ROW_PADDING_LEFT: f32 = 8.0;
-    pub const WORKSPACE_ROW_PADDING_RIGHT: f32 = 0.0;
+    pub const WORKSPACE_ROW_GAP: f32 = 2.0;
+    pub const WORKSPACE_ROW_MARGIN_TOP: f32 = 4.0;
+    pub const WORKSPACE_ROW_PADDING_LEFT: f32 = 20.0;
+    pub const WORKSPACE_ROW_PADDING_RIGHT: f32 = 16.0;
     pub const COMPOSER_HERO_GAP: f32 = 8.0;
     pub const COMPOSER_HERO_PADDING_BOTTOM: f32 = 32.0;
     pub const CHIP_HEIGHT: f32 = 28.0;

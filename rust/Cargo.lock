@@ -4552,6 +4552,7 @@ dependencies = [
  "dsh-client-ui-directory-picker-native",
  "dsh-client-ui-entry-customization",
  "dsh-client-ui-file-drag",
+ "dsh-client-ui-model-selection",
  "dsh-client-ui-open-in-app",
  "dsh-client-ui-permission-presets",
  "dsh-client-ui-plugin-manager",
