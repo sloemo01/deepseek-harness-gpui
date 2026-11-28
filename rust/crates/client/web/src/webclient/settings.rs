@@ -6,7 +6,7 @@
 //! renderer) consume these projections; neither adapter rewrites wire names or
 //! business rules.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -54,6 +54,8 @@ pub const MAX_AGENT_PRESETS: usize = 256;
 pub const MAX_AGENT_PRESET_DOCUMENT_BYTES: usize = 128 * 1024;
 pub const MAX_PROVIDER_ROWS: usize = 128;
 pub const MAX_PANEL_FAILURE_BYTES: usize = 16 * 1024;
+pub const MAX_SETTINGS_MUTATION_VALUE_BYTES: usize = 64 * 1024;
+pub const MAX_PENDING_SETTINGS_WRITES: usize = 64;
 pub const MAX_ACCOUNT_VIEW_BYTES: usize = 16 * 1024;
 
 fn json_size(value: &Value) -> usize {
@@ -766,6 +768,8 @@ pub struct BrowserSettingsSnapshot {
     pub active_section: Option<SettingsSectionId>,
     pub settings: Option<SettingsDescribeValue>,
     pub settings_error: Option<String>,
+    #[serde(default)]
+    pub settings_pending: BTreeSet<String>,
     pub selected_namespace: Option<String>,
     pub document_draft: String,
     pub document_opening: bool,
@@ -1297,6 +1301,264 @@ mod tests {
         };
         assert!(snapshot.memory_profile().within_budget());
     }
+
+    struct MutationHostTransport {
+        calls: Rc<RefCell<Vec<(String, Value)>>>,
+        revision: Rc<RefCell<u64>>,
+        bad_readback: bool,
+        fail_write: bool,
+    }
+
+    fn mutation_host_describe(revision: u64) -> Value {
+        json!({
+            "writable": true,
+            "hasDocument": true,
+            "namespaces": [{
+                "ns": "ui-chat",
+                "autoGenerate": false,
+                "schema": {},
+                "value": {"performanceUsage": "detailed"},
+                "base": null,
+                "user": {"performanceUsage": "detailed"},
+                "applies": true,
+                "secrets": [],
+                "revision": revision
+            }]
+        })
+    }
+
+    #[async_trait::async_trait(?Send)]
+    impl BrowserUnaryRemote for MutationHostTransport {
+        async fn call(&self, endpoint: &str, args: Value) -> Result<Value, SettingsPanelError> {
+            self.calls
+                .borrow_mut()
+                .push((endpoint.to_owned(), args.clone()));
+            match endpoint {
+                SETTINGS_DESCRIBE_ENDPOINT => Ok(mutation_host_describe(*self.revision.borrow())),
+                SETTINGS_MUTATE_ENDPOINT => {
+                    if self.fail_write {
+                        return Err(SettingsPanelError::new(
+                            "settings/conflict",
+                            "settings changed while the write was pending",
+                        ));
+                    }
+                    let mut revision = self.revision.borrow_mut();
+                    *revision += 1;
+                    let mut object = serde_json::Map::new();
+                    if !self.bad_readback {
+                        for op in args
+                            .get("ops")
+                            .and_then(Value::as_array)
+                            .into_iter()
+                            .flatten()
+                        {
+                            if op.get("op").and_then(Value::as_str) == Some("set") {
+                                let path = op
+                                    .get("path")
+                                    .and_then(Value::as_array)
+                                    .and_then(|path| path.first())
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_owned();
+                                object
+                                    .insert(path, op.get("value").cloned().unwrap_or(Value::Null));
+                            }
+                        }
+                    }
+                    Ok(json!({
+                        "ns": args.get("ns").cloned().unwrap_or(Value::Null),
+                        "autoGenerate": false,
+                        "schema": {},
+                        "value": Value::Object(object),
+                        "applies": true,
+                        "secrets": [],
+                        "revision": *revision
+                    }))
+                }
+                _ => Err(SettingsPanelError::new(
+                    "test/unexpected-endpoint",
+                    endpoint,
+                )),
+            }
+        }
+    }
+
+    #[test]
+    fn settings_mutate_wire_shape_is_object_shaped_and_revision_fenced() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let remote = BrowserSettingsRemote::new(MutationHostTransport {
+            calls: calls.clone(),
+            revision: Rc::new(RefCell::new(7)),
+            bad_readback: false,
+            fail_write: false,
+        });
+        futures::executor::block_on(async {
+            remote
+                .settings_mutate(
+                    "ui-chat",
+                    &[SettingsPathOp::Set {
+                        path: vec!["performanceUsage".to_owned()],
+                        value: json!("compact"),
+                    }],
+                    Some(7),
+                )
+                .await
+                .unwrap();
+        });
+        assert_eq!(calls.borrow()[0].0, SETTINGS_MUTATE_ENDPOINT);
+        assert_eq!(
+            calls.borrow()[0].1,
+            json!({
+                "ns": "ui-chat",
+                "ops": [{"op":"set","path":["performanceUsage"],"value":"compact"}],
+                "expectedRevision": 7
+            })
+        );
+    }
+
+    #[test]
+    fn controller_readback_installs_each_write_and_reuses_accepted_revision() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let controller = BrowserSettingsController::new(MutationHostTransport {
+            calls: calls.clone(),
+            revision: Rc::new(RefCell::new(7)),
+            bad_readback: false,
+            fail_write: false,
+        });
+        futures::executor::block_on(async {
+            controller.load_settings().await.unwrap();
+            controller
+                .mutate_settings_path(
+                    "ui-chat.performanceUsage",
+                    "ui-chat",
+                    vec!["performanceUsage".to_owned()],
+                    json!("compact"),
+                )
+                .await
+                .unwrap();
+            controller
+                .mutate_settings_path(
+                    "ui-chat.transcriptView",
+                    "ui-chat",
+                    vec!["transcriptView".to_owned()],
+                    json!("standard"),
+                )
+                .await
+                .unwrap();
+        });
+        let calls = calls.borrow();
+        assert_eq!(calls[0].0, SETTINGS_DESCRIBE_ENDPOINT);
+        assert_eq!(calls[1].1["expectedRevision"], json!(7));
+        assert_eq!(calls[2].1["expectedRevision"], json!(8));
+        let snapshot = controller.snapshot();
+        let namespace = snapshot
+            .settings
+            .as_ref()
+            .and_then(|settings| settings.namespaces.iter().find(|row| row.ns == "ui-chat"))
+            .unwrap();
+        assert_eq!(namespace.revision, 9);
+        assert_eq!(namespace.value["transcriptView"], json!("standard"));
+        assert!(snapshot.settings_pending.is_empty());
+    }
+
+    #[test]
+    fn controller_rejects_bad_readback_and_recovers_with_describe() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let controller = BrowserSettingsController::new(MutationHostTransport {
+            calls: calls.clone(),
+            revision: Rc::new(RefCell::new(7)),
+            bad_readback: true,
+            fail_write: false,
+        });
+        futures::executor::block_on(async {
+            controller.load_settings().await.unwrap();
+            let error = controller
+                .mutate_settings_path(
+                    "ui-chat.performanceUsage",
+                    "ui-chat",
+                    vec!["performanceUsage".to_owned()],
+                    json!("compact"),
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(error.code, "gateway/result-invalid");
+        });
+        assert_eq!(
+            calls
+                .borrow()
+                .iter()
+                .map(|(endpoint, _)| endpoint.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                SETTINGS_DESCRIBE_ENDPOINT,
+                SETTINGS_MUTATE_ENDPOINT,
+                SETTINGS_DESCRIBE_ENDPOINT
+            ]
+        );
+        assert!(controller.snapshot().settings_pending.is_empty());
+    }
+
+    #[test]
+    fn unset_readback_requires_absent_path_not_null() {
+        let view = SettingsNamespaceView {
+            ns: "ui-chat".to_owned(),
+            value: json!({"performanceUsage": null}),
+            ..SettingsNamespaceView::default()
+        };
+        assert!(!mutation_readback_matches(
+            &view,
+            &[SettingsPathOp::Unset {
+                path: vec!["performanceUsage".to_owned()]
+            }]
+        ));
+        let absent = SettingsNamespaceView {
+            ns: "ui-chat".to_owned(),
+            value: json!({}),
+            ..SettingsNamespaceView::default()
+        };
+        assert!(mutation_readback_matches(
+            &absent,
+            &[SettingsPathOp::Unset {
+                path: vec!["performanceUsage".to_owned()]
+            }]
+        ));
+    }
+
+    #[test]
+    fn failed_write_recovers_describe_before_returning_error() {
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let controller = BrowserSettingsController::new(MutationHostTransport {
+            calls: calls.clone(),
+            revision: Rc::new(RefCell::new(7)),
+            bad_readback: false,
+            fail_write: true,
+        });
+        futures::executor::block_on(async {
+            controller.load_settings().await.unwrap();
+            let error = controller
+                .mutate_settings_path(
+                    "ui-chat.performanceUsage",
+                    "ui-chat",
+                    vec!["performanceUsage".to_owned()],
+                    json!("compact"),
+                )
+                .await
+                .unwrap_err();
+            assert_eq!(error.code, "settings/conflict");
+        });
+        assert_eq!(
+            calls
+                .borrow()
+                .iter()
+                .map(|(endpoint, _)| endpoint.as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                SETTINGS_DESCRIBE_ENDPOINT,
+                SETTINGS_MUTATE_ENDPOINT,
+                SETTINGS_DESCRIBE_ENDPOINT
+            ]
+        );
+    }
 }
 
 /// Collect credential references named by redacted settings values. The walker
@@ -1346,12 +1608,91 @@ pub fn credential_refs_for_snapshot(snapshot: &BrowserSettingsSnapshot) -> Vec<S
     refs.into_iter().take(MAX_DESCRIBE_REFS).collect()
 }
 
+type SettingsWriteResult = Result<SettingsNamespaceView, SettingsPanelError>;
+
+struct SettingsWriteJob {
+    key: String,
+    ns: String,
+    ops: Vec<SettingsPathOp>,
+    expected_revision: Option<u64>,
+    respond: futures::channel::oneshot::Sender<SettingsWriteResult>,
+}
+
+#[derive(Default)]
+struct SettingsWriteQueue {
+    jobs: VecDeque<SettingsWriteJob>,
+    running: bool,
+}
+
+fn value_at_path<'a>(value: &'a Value, path: &[String]) -> Option<&'a Value> {
+    let mut current = value;
+    for part in path {
+        current = current.get(part)?;
+    }
+    Some(current)
+}
+
+fn path_exists(value: &Value, path: &[String]) -> bool {
+    let mut current = value;
+    for part in path {
+        let Some(object) = current.as_object() else {
+            return false;
+        };
+        let Some(next) = object.get(part) else {
+            return false;
+        };
+        current = next;
+    }
+    true
+}
+
+fn mutation_readback_matches(view: &SettingsNamespaceView, ops: &[SettingsPathOp]) -> bool {
+    ops.iter().all(|op| match op {
+        SettingsPathOp::Set { path, value } => value_at_path(&view.value, path) == Some(value),
+        SettingsPathOp::Unset { path } => !path_exists(&view.value, path),
+    })
+}
+
+fn validate_mutation_ops(ops: &[SettingsPathOp]) -> Result<(), SettingsPanelError> {
+    if ops.is_empty() || ops.len() > 32 {
+        return Err(SettingsPanelError::new(
+            "browser/settings-mutation-invalid",
+            "settings mutation requires between 1 and 32 path operations",
+        ));
+    }
+    for op in ops {
+        let (path, value) = match op {
+            SettingsPathOp::Set { path, value } => (path, Some(value)),
+            SettingsPathOp::Unset { path } => (path, None),
+        };
+        if path.is_empty() || path.len() > 32 || path.iter().any(|part| part.is_empty()) {
+            return Err(SettingsPanelError::new(
+                "browser/settings-mutation-invalid",
+                "settings mutation path must contain 1 to 32 non-empty segments",
+            ));
+        }
+        if let Some(value) = value {
+            let bytes = json_size(value);
+            if bytes > MAX_SETTINGS_MUTATION_VALUE_BYTES {
+                return Err(bounded_failure(
+                    "settings mutation value",
+                    MAX_SETTINGS_MUTATION_VALUE_BYTES,
+                    bytes,
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Stateful operation owner shared by renderer adapters. The controller never
-/// stores transport inflight futures; every completed write refreshes only the
-/// bounded projection implicated by that write.
+/// stores transport inflight futures as retained state; settings writes are
+/// serialized in one per-controller queue, carry the newest accepted revision,
+/// and fold only their object-shaped Host readback into the bounded projection.
 pub struct BrowserSettingsController<T> {
     remote: BrowserSettingsRemote<T>,
     snapshot: std::sync::Arc<std::sync::Mutex<BrowserSettingsSnapshot>>,
+    writes: std::sync::Arc<std::sync::Mutex<SettingsWriteQueue>>,
 }
 
 impl<T> Clone for BrowserSettingsController<T>
@@ -1362,6 +1703,7 @@ where
         Self {
             remote: BrowserSettingsRemote::new(self.remote.transport.clone()),
             snapshot: self.snapshot.clone(),
+            writes: self.writes.clone(),
         }
     }
 }
@@ -1375,6 +1717,7 @@ impl<T: BrowserUnaryRemote> BrowserSettingsController<T> {
                 active_section: Some(SettingsSectionId::General),
                 ..BrowserSettingsSnapshot::default()
             })),
+            writes: std::sync::Arc::new(std::sync::Mutex::new(SettingsWriteQueue::default())),
         }
     }
 
@@ -1462,6 +1805,191 @@ impl<T: BrowserUnaryRemote> BrowserSettingsController<T> {
                 Err(error)
             }
         }
+    }
+
+    fn namespace_revision(&self, ns: &str) -> Option<u64> {
+        self.snapshot
+            .lock()
+            .expect("settings snapshot lock")
+            .settings
+            .as_ref()?
+            .namespaces
+            .iter()
+            .find(|namespace| namespace.ns == ns)
+            .map(|namespace| namespace.revision)
+    }
+
+    fn install_settings_namespace(
+        &self,
+        view: SettingsNamespaceView,
+    ) -> Result<(), SettingsPanelError> {
+        let mut snapshot = self.snapshot.lock().expect("settings snapshot lock");
+        let Some(describe) = snapshot.settings.clone() else {
+            // The mirror contract deliberately does not invent a partial document
+            // before the first describe read.
+            return Ok(());
+        };
+        let mut namespaces = describe.namespaces.clone();
+        if let Some(existing) = namespaces
+            .iter_mut()
+            .find(|namespace| namespace.ns == view.ns)
+        {
+            *existing = view;
+        } else {
+            namespaces.push(view);
+        }
+        let next = SettingsDescribeValue {
+            namespaces,
+            ..describe
+        };
+        validate_settings_describe(&next)?;
+        snapshot.settings = Some(next);
+        snapshot.settings_error = None;
+        Ok(())
+    }
+
+    async fn execute_settings_write(
+        &self,
+        key: String,
+        ns: String,
+        ops: Vec<SettingsPathOp>,
+        caller_revision: Option<u64>,
+    ) -> SettingsWriteResult {
+        let expected_revision = caller_revision.or_else(|| self.namespace_revision(&ns));
+        self.publish(|snapshot| {
+            snapshot.settings_pending.insert(key.clone());
+        });
+        let result = self
+            .remote
+            .settings_mutate(&ns, &ops, expected_revision)
+            .await;
+        let superseded = self
+            .writes
+            .lock()
+            .expect("settings write queue lock")
+            .jobs
+            .iter()
+            .any(|job| job.key == key);
+        if !superseded {
+            self.publish(|snapshot| {
+                snapshot.settings_pending.remove(&key);
+            });
+        }
+        match result {
+            Ok(view) => {
+                if view.ns != ns {
+                    let error = SettingsPanelError::new(
+                        "gateway/result-invalid",
+                        format!("settings/mutate returned namespace {} for {}", view.ns, ns),
+                    );
+                    self.record_settings_error(error.message.clone());
+                    let _ = self.load_settings().await;
+                    return Err(error);
+                }
+                if !mutation_readback_matches(&view, &ops) {
+                    let error = SettingsPanelError::new(
+                        "gateway/result-invalid",
+                        "settings/mutate readback does not contain the accepted object-shaped edit",
+                    );
+                    self.record_settings_error(error.message.clone());
+                    let _ = self.load_settings().await;
+                    return Err(error);
+                }
+                self.install_settings_namespace(view.clone())?;
+                Ok(view)
+            }
+            Err(error) => {
+                self.record_settings_error(error.message.clone());
+                // Exact ConfigForm recovery: the latest failed write forces a
+                // describe read so a conflict cannot leave stale effective state.
+                let _ = self.load_settings().await;
+                Err(error)
+            }
+        }
+    }
+
+    /// Queue one object-shaped path mutation. Writes execute FIFO per controller,
+    /// use the latest accepted namespace revision unless the caller supplies a
+    /// stricter fence, and recover through describe after a refusal.
+    pub async fn mutate_settings_path(
+        &self,
+        key: impl Into<String>,
+        ns: impl Into<String>,
+        path: Vec<String>,
+        value: Value,
+    ) -> SettingsWriteResult {
+        self.mutate_settings_ops(key, ns, vec![SettingsPathOp::Set { path, value }], None)
+            .await
+    }
+
+    /// Queue an ordered mutation batch with an optional caller-owned fence.
+    pub async fn mutate_settings_ops(
+        &self,
+        key: impl Into<String>,
+        ns: impl Into<String>,
+        ops: Vec<SettingsPathOp>,
+        expected_revision: Option<u64>,
+    ) -> SettingsWriteResult {
+        validate_mutation_ops(&ops)?;
+        let key = key.into();
+        if key.len() > 128 {
+            return Err(SettingsPanelError::new(
+                "browser/settings-mutation-invalid",
+                "settings mutation key exceeds 128 bytes",
+            ));
+        }
+        let ns = ns.into();
+        let (respond, receive) = futures::channel::oneshot::channel();
+        let drive = {
+            let mut queue = self.writes.lock().expect("settings write queue lock");
+            if queue.jobs.len() >= MAX_PENDING_SETTINGS_WRITES {
+                return Err(bounded_failure(
+                    "pending settings writes",
+                    MAX_PENDING_SETTINGS_WRITES,
+                    queue.jobs.len() + 1,
+                ));
+            }
+            queue.jobs.push_back(SettingsWriteJob {
+                key,
+                ns,
+                ops,
+                expected_revision,
+                respond,
+            });
+            if queue.running {
+                false
+            } else {
+                queue.running = true;
+                true
+            }
+        };
+        if drive {
+            // Drive one job, then requeue ownership of the pump for any jobs that
+            // arrived while it crossed the wire. This preserves FIFO ordering
+            // without retaining in-flight futures in the snapshot.
+            loop {
+                let job = {
+                    let mut queue = self.writes.lock().expect("settings write queue lock");
+                    match queue.jobs.pop_front() {
+                        Some(job) => job,
+                        None => {
+                            queue.running = false;
+                            break;
+                        }
+                    }
+                };
+                let result = self
+                    .execute_settings_write(job.key, job.ns, job.ops, job.expected_revision)
+                    .await;
+                let _ = job.respond.send(result);
+            }
+        }
+        receive.await.map_err(|_| {
+            SettingsPanelError::new(
+                "gateway/internal",
+                "settings write queue stopped before answering the caller",
+            )
+        })?
     }
 
     /// Replace one namespace user section from the bounded textarea draft.
