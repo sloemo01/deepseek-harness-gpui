@@ -2294,6 +2294,9 @@ dependencies = [
  "dsh-core-session",
  "dsh-core-system-prompt",
  "dsh-core-tools",
+ "dsh-credentials-authorization",
+ "dsh-credentials-credentials",
+ "dsh-credentials-credentials-local",
  "dsh-extensions-tool-cordis",
  "dsh-host-directory-picker",
  "dsh-host-directory-picker-browse",
@@ -5185,6 +5188,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
