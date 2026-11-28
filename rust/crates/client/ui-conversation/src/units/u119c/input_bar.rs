@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, Render,
-    SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px, radians,
-    svg,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, KeyDownEvent,
+    Render, SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px,
+    radians, svg,
 };
 use dsh_ui_prelude::icons::icon_asset_path;
 use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
@@ -489,6 +489,8 @@ pub enum InputBarEvent {
     Stop,
     RetryContinuation,
     ToggleCommandMenu,
+    /// Keyboard navigation while a trigger menu owns the composer.
+    CommandMenuKey(String),
     RequestWorkspace,
 }
 
@@ -706,7 +708,20 @@ impl Render for InputBar {
             .px(px(axis.side_clearance))
             .text_size(px(14.0))
             .line_height(px(24.0))
-            .text_color(palette.alias_label_primary);
+            .text_color(palette.alias_label_primary)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if !this.props.facts.command_menu_open {
+                    return;
+                }
+                let key = event.keystroke.key.as_str();
+                if matches!(
+                    key,
+                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+                ) {
+                    cx.stop_propagation();
+                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+                }
+            }));
 
         if let Some((kind, text, seq)) = &facts.notice
             && *kind == NoticeKind::Info
