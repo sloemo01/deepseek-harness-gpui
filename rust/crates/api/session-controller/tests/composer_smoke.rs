@@ -330,3 +330,268 @@ mod fixture_tool_turn {
         assert_eq!(composer.last_error(), None);
     }
 }
+
+mod cancellation_during_model_stream {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    use dsh_api_session_controller::units::u002::composer::{
+        AgentTurnComposer, TurnCompositionServices,
+    };
+    use dsh_core::events::{MessageRole, SESSION_FORMAT_VERSION};
+    use dsh_core::ids::SessionId;
+    use dsh_core::session_header::SessionHeader;
+    use dsh_core_agent::units::u031b::AgentOptions;
+    use dsh_core_agent::{CancelCause, LiveAgentRegistry, UserMessage};
+    use dsh_core_agent_loop::{
+        AssistantFrame, Cancellation, Failure, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
+        PreparedModel, StreamChunk,
+    };
+    use dsh_core_session::units::u023a::LiveSession;
+    use dsh_core_tools::units::u022a::ToolRegistry;
+    use dsh_prelude::async_trait;
+    use dsh_prelude::futures::{StreamExt, stream};
+    use dsh_prelude::serde_json::{Value, json};
+    use tokio::sync::Notify;
+
+    struct DropProbe {
+        dropped: Arc<AtomicBool>,
+    }
+
+    impl Drop for DropProbe {
+        fn drop(&mut self) {
+            self.dropped.store(true, Ordering::SeqCst);
+        }
+    }
+
+    type CapturedRequests = Arc<Mutex<Vec<Vec<(String, Value)>>>>;
+
+    struct PendingStreamModel {
+        dropped: Arc<AtomicBool>,
+        requests: CapturedRequests,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for PendingStreamModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(PendingStreamPrepared {
+                route: route.clone(),
+                dropped: self.dropped.clone(),
+                requests: self.requests.clone(),
+            }))
+        }
+    }
+
+    struct PendingStreamPrepared {
+        route: ModelRoute,
+        dropped: Arc<AtomicBool>,
+        requests: CapturedRequests,
+    }
+
+    impl PreparedModel for PendingStreamPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let captured = request
+                .messages
+                .iter()
+                .map(|message| {
+                    let role = match message.message.role {
+                        MessageRole::System => "system",
+                        MessageRole::Developer => "developer",
+                        MessageRole::User => "user",
+                        MessageRole::Assistant => "assistant",
+                        MessageRole::Tool => "tool",
+                    };
+                    (role.to_owned(), message.message.content.clone())
+                })
+                .collect::<Vec<_>>();
+            let mut requests = self.requests.lock().expect("captured requests poisoned");
+            requests.push(captured);
+            let first_request = requests.len() == 1;
+            drop(requests);
+            let inner = if first_request {
+                stream::iter(vec![Ok::<_, Failure>(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "partial".into(),
+                })])
+                .chain(stream::pending())
+                .boxed()
+            } else {
+                stream::iter(vec![
+                    Ok(StreamChunk::TextDelta {
+                        index: 0,
+                        text: "continued".into(),
+                    }),
+                    Ok(StreamChunk::Finish {
+                        reason: dsh_core_agent_loop::FinishReason::Stop,
+                        replay_state: None,
+                    }),
+                ])
+                .boxed()
+            };
+            let probe = DropProbe {
+                dropped: self.dropped,
+            };
+            Ok(
+                stream::unfold((inner, probe), |(mut inner, probe)| async move {
+                    inner.next().await.map(|item| (item, (inner, probe)))
+                })
+                .boxed(),
+            )
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancellation_commits_the_streamed_prefix_and_releases_the_model_stream() {
+        let header = SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from("composer-cancel-stream"),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        };
+        let session = LiveSession::new(header, Vec::new()).unwrap();
+        let registry = LiveAgentRegistry::new();
+        let agent = registry
+            .activate(
+                session,
+                AgentOptions {
+                    provider: Some("fixture".into()),
+                    model: Some("fixture-model".into()),
+                    reasoning_effort: None,
+                    max_tokens: None,
+                },
+            )
+            .unwrap();
+        let dropped = Arc::new(AtomicBool::new(false));
+        let requests = Arc::new(Mutex::new(Vec::new()));
+        let composer = AgentTurnComposer::install(
+            agent.clone(),
+            TurnCompositionServices::new(
+                Arc::new(PendingStreamModel {
+                    dropped: dropped.clone(),
+                    requests: requests.clone(),
+                }),
+                Arc::new(ToolRegistry::new()),
+            ),
+        );
+        let chunk_seen = Arc::new(Notify::new());
+        composer.frames().observe({
+            let chunk_seen = chunk_seen.clone();
+            move |frame| {
+                if matches!(frame, AssistantFrame::Chunk { .. }) {
+                    chunk_seen.notify_one();
+                }
+            }
+        });
+
+        agent
+            .followup(UserMessage::new_text("stream then hang", "test"))
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), chunk_seen.notified())
+            .await
+            .expect("model stream published its first chunk");
+        agent.cancel(CancelCause::User, true).unwrap();
+        tokio::time::timeout(Duration::from_secs(2), agent.when_idle())
+            .await
+            .expect("cancelled turn reached quiescence");
+
+        assert!(
+            dropped.load(Ordering::SeqCst),
+            "the in-flight model stream was not dropped"
+        );
+        let events = agent.events();
+        let kinds = events
+            .iter()
+            .map(|event| event.kind.as_str())
+            .collect::<Vec<_>>();
+        let assistant_index = kinds
+            .iter()
+            .position(|kind| *kind == "assistant/message")
+            .expect("interrupted assistant message committed");
+        let step_end = kinds
+            .iter()
+            .position(|kind| *kind == "step/end")
+            .expect("step closed");
+        let turn_end = kinds
+            .iter()
+            .position(|kind| *kind == "turn/end")
+            .expect("turn closed");
+        assert!(assistant_index < step_end, "events: {kinds:?}");
+        assert!(step_end < turn_end, "events: {kinds:?}");
+
+        let assistant = &events[assistant_index];
+        assert_eq!(assistant.data.get("interrupted"), Some(&json!(true)));
+        assert_eq!(
+            assistant.data.pointer("/message/content"),
+            Some(&json!([{ "type": "text", "text": "partial" }]))
+        );
+        let stream = assistant
+            .data
+            .get("stream")
+            .and_then(|stream| stream.as_array())
+            .expect("assistant stream records");
+        assert!(
+            stream.iter().any(|record| {
+                record.get("type").and_then(|kind| kind.as_str()) == Some("text-chunks")
+                    && record.get("texts") == Some(&json!(["partial"]))
+            }),
+            "stream records: {stream:?}"
+        );
+        assert_eq!(
+            events[turn_end].data.get("reason"),
+            Some(&json!({ "kind": "aborted", "reason": { "kind": "user" } }))
+        );
+        assert_eq!(composer.last_error(), None);
+
+        agent
+            .followup(UserMessage::new_text("continue", "test"))
+            .unwrap();
+        for _ in 0..100 {
+            if agent
+                .events()
+                .iter()
+                .filter(|event| event.kind == "turn/end")
+                .count()
+                == 2
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let events = agent.events();
+        assert_eq!(
+            events
+                .iter()
+                .filter(|event| event.kind == "turn/end")
+                .count(),
+            2,
+            "continuation turn did not settle"
+        );
+        let requests = requests.lock().expect("captured requests poisoned");
+        assert!(requests.len() >= 2, "requests: {requests:?}");
+        assert!(
+            requests[1].iter().any(|(role, content)| {
+                role == "assistant" && content == &json!([{ "type": "text", "text": "partial" }])
+            }),
+            "second request did not replay the interrupted prefix: {requests:?}"
+        );
+        assert_eq!(composer.last_error(), None);
+    }
+}
