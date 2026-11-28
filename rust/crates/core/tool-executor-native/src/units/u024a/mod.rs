@@ -1,12 +1,19 @@
 //! Native tool executor plugin for the mounting Agent, preset, or deployment scope.
 //!
-//! Ported from `packages/core/tool-executor-native/src/index.ts`.
+//! Ported from `packages/core/tool-executor-native/src/index.ts`. The executor
+//! owns no scheduling machinery of its own: it is exactly the oracle
+//! composition of the canonical staged [`ToolExecutionPipeline`] with
+//! [`execute_tool_batch`], selected through the registry's `set_executor`
+//! seam by [`apply`].
 
 use std::sync::Arc;
 
-use dsh_prelude::async_trait;
-use dsh_prelude::serde::{Deserialize, Serialize};
-use dsh_prelude::serde_json::Value;
+use dsh_core_scope::units::u041a::ScopeKey;
+use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
+use dsh_core_tools::units::u022b::{
+    BoxFuture, HarnessError, ToolBatchError, ToolBatchInput, ToolBatchResult, ToolDefinition,
+    ToolExecutor, ToolExecutionPipeline, ToolModelInput, execute_tool_batch, project_tool_schema,
+};
 
 /// Cordis plugin name.
 pub const PLUGIN_NAME: &str = "native-tool-executor";
@@ -14,189 +21,166 @@ pub const PLUGIN_NAME: &str = "native-tool-executor";
 /// Default maximum parallel tool calls per batch when no override is configured.
 pub const DEFAULT_MAX_PARALLEL_TOOL_CALLS: usize = 10;
 
-/// Minimal model-facing tool schema projected for native execution.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
-pub struct ProjectedToolSchema {
-    pub name: String,
-    pub description: String,
-    pub parameters: Value,
-}
+type MaxParallel = Arc<dyn Fn() -> usize + Send + Sync>;
 
-/// Model-visible tool input produced by `NativeToolExecutor::describe`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "dsh_prelude::serde")]
-pub struct NativeToolModelInput {
-    pub schemas: Vec<ProjectedToolSchema>,
-}
-
-/// One pending model tool call submitted to the native executor.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
-pub struct PendingToolCall {
-    pub id: String,
-    pub name: String,
-    pub arguments: String,
-    #[serde(default)]
-    pub exclusive: bool,
-}
-
-/// One settled tool call outcome in model order.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
-pub struct SettledToolCall {
-    pub call_id: String,
-    pub name: String,
-    pub is_error: bool,
-    pub content: Value,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error_code: Option<String>,
-    #[serde(default)]
-    pub conclude_turn: bool,
-}
-
-/// Narrow facade for executing a single tool call through the owning tool pipeline.
-#[async_trait]
-pub trait SingleToolRunner: Send + Sync {
-    async fn run_call(&self, call: &PendingToolCall) -> SettledToolCall;
-}
-
-/// Executes visible capabilities directly and preserves model-order batch settlement
-/// with parallel rolling pool and exclusive barrier semantics.
+/// Executes visible capabilities directly and owns their complete batch
+/// settlement, exactly the oracle `NativeToolExecutor`: a thin composition
+/// over the canonical pipeline and batch scheduler.
 pub struct NativeToolExecutor {
-    runner: Arc<dyn SingleToolRunner>,
-    default_max_parallel: usize,
+    pipeline: Arc<ToolExecutionPipeline>,
+    max_parallel: MaxParallel,
 }
 
 impl NativeToolExecutor {
-    pub fn new(runner: Arc<dyn SingleToolRunner>, default_max_parallel: usize) -> Self {
+    /// Compose the native executor over the registry's canonical execution
+    /// pipeline, as the oracle composes `new ToolExecutionPipeline(ctx)` over
+    /// `ctx.tools`. `max_parallel` reads the executor's current validated
+    /// limit when a batch carries no override.
+    pub fn new(pipeline: Arc<ToolExecutionPipeline>, max_parallel: MaxParallel) -> Self {
         Self {
-            runner,
-            default_max_parallel: default_max_parallel.max(1),
+            pipeline,
+            max_parallel,
         }
     }
 
-    pub fn describe(&self, schemas: &[ProjectedToolSchema]) -> NativeToolModelInput {
-        NativeToolModelInput {
-            schemas: schemas.to_vec(),
+    /// Compose over the registry's live execution source with the oracle
+    /// default concurrency limit of 10.
+    pub fn with_registry(registry: &ToolRegistry) -> Self {
+        Self::new(
+            Arc::new(registry.execution_pipeline()),
+            Arc::new(|| DEFAULT_MAX_PARALLEL_TOOL_CALLS),
+        )
+    }
+}
+
+impl ToolExecutor for NativeToolExecutor {
+    fn describe(&self, tools: &[Arc<ToolDefinition>]) -> ToolModelInput {
+        ToolModelInput {
+            schemas: tools
+                .iter()
+                .map(|definition| project_tool_schema(definition, false))
+                .collect(),
+            known_names: None,
         }
     }
 
-    /// Execute a batch of tool calls with exclusive calls acting as barriers
-    /// and parallel calls running in a bounded rolling pool, returning results
-    /// in exact input (model) order.
-    pub async fn execute_batch(
-        &self,
-        calls: &[PendingToolCall],
-        max_parallel_override: Option<usize>,
-    ) -> Vec<SettledToolCall> {
-        let limit = max_parallel_override
-            .unwrap_or(self.default_max_parallel)
-            .max(1);
-        let mut results: Vec<Option<SettledToolCall>> = vec![None; calls.len()];
-        let mut idx = 0;
-
-        while idx < calls.len() {
-            if calls[idx].exclusive || limit == 1 {
-                results[idx] = Some(self.runner.run_call(&calls[idx]).await);
-                idx += 1;
-                continue;
-            }
-
-            // Collect maximal contiguous run of parallel calls before next exclusive barrier.
-            let start = idx;
-            while idx < calls.len() && !calls[idx].exclusive {
-                idx += 1;
-            }
-            let semaphore = Arc::new(dsh_prelude::tokio::sync::Semaphore::new(limit));
-            let mut handles = Vec::with_capacity(idx - start);
-            for pos in start..idx {
-                let permit = semaphore
-                    .clone()
-                    .acquire_owned()
-                    .await
-                    .expect("semaphore closed");
-                let runner = self.runner.clone();
-                let call = calls[pos].clone();
-                handles.push((
-                    pos,
-                    dsh_prelude::tokio::spawn(async move {
-                        let _permit = permit;
-                        runner.run_call(&call).await
-                    }),
-                ));
-            }
-            for (pos, handle) in handles {
-                results[pos] = Some(handle.await.expect("tool call task panicked"));
-            }
-        }
-
-        results
-            .into_iter()
-            .map(|r| r.expect("all calls settled"))
-            .collect()
+    fn execute<'a>(
+        &'a self,
+        input: ToolBatchInput,
+    ) -> BoxFuture<'a, Result<ToolBatchResult, ToolBatchError>> {
+        Box::pin(async move {
+            let max_parallel = self.max_parallel.clone();
+            execute_tool_batch(input, self.pipeline.clone(), move || max_parallel()).await
+        })
     }
+}
+
+/// Select native execution in the mounting scope, exactly as the oracle
+/// `apply(ctx)` selects `new NativeToolExecutor(ctx)` through
+/// `ctx.tools.setExecutor(...)`. An unscoped (`None`) selection is the
+/// deployment default. The returned registration retires the executor on
+/// drop without falling through to a different executor.
+pub fn apply(
+    registry: &ToolRegistry,
+    scope: Option<ScopeKey>,
+) -> Result<ToolExecutorRegistration, HarnessError> {
+    registry.set_executor(scope, Arc::new(NativeToolExecutor::with_registry(registry)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dsh_core_tools::units::u022b::{
+        ContentBlock, DefineToolOptions, ToolSignal, define_tool,
+    };
     use dsh_prelude::serde_json::json;
 
-    struct EchoRunner;
-
-    #[async_trait]
-    impl SingleToolRunner for EchoRunner {
-        async fn run_call(&self, call: &PendingToolCall) -> SettledToolCall {
-            SettledToolCall {
-                call_id: call.id.clone(),
-                name: call.name.clone(),
-                is_error: false,
-                content: json!({ "echo": call.arguments }),
-                error_code: None,
-                conclude_turn: false,
-            }
-        }
+    fn echo_registry() -> (ToolRegistry, dsh_core_tools::units::u022a::ToolRegistration) {
+        let registry = ToolRegistry::new();
+        let definition = define_tool(DefineToolOptions {
+            name: "echo".into(),
+            description: "Echo text".into(),
+            parameters: json!({
+                "text": { "type": "string", "required": true }
+            }),
+            output_schema: json!({ "type": "string" }),
+            render: Arc::new(|_args, value| {
+                Ok(vec![ContentBlock::Text {
+                    text: value.as_str().expect("validated string").to_owned(),
+                }])
+            }),
+            presentation_meta: None,
+            defer_loading: None,
+            timeout_ms: None,
+            is_concurrency_safe: Some(Arc::new(|_| true)),
+            execute: Arc::new(|args, _exec| {
+                Box::pin(async move { Ok(args.get("text").cloned().expect("validated text")) })
+            }),
+            project_content: None,
+            finalize_content: None,
+            present_call: None,
+            present_result: None,
+        })
+        .expect("echo definition");
+        let registration = registry
+            .register(Arc::new(definition))
+            .expect("register echo");
+        (registry, registration)
     }
 
     #[test]
-    fn preserves_model_order_across_parallel_and_exclusive_barriers() {
-        let rt = dsh_prelude::tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
-        rt.block_on(async {
-            let exec =
-                NativeToolExecutor::new(Arc::new(EchoRunner), DEFAULT_MAX_PARALLEL_TOOL_CALLS);
-            let calls = vec![
-                PendingToolCall {
-                    id: "c1".into(),
-                    name: "read".into(),
-                    arguments: "1".into(),
-                    exclusive: false,
-                },
-                PendingToolCall {
-                    id: "c2".into(),
-                    name: "read".into(),
-                    arguments: "2".into(),
-                    exclusive: false,
-                },
-                PendingToolCall {
-                    id: "c3".into(),
-                    name: "write".into(),
-                    arguments: "3".into(),
-                    exclusive: true,
-                },
-                PendingToolCall {
-                    id: "c4".into(),
-                    name: "read".into(),
-                    arguments: "4".into(),
-                    exclusive: false,
-                },
-            ];
-            let out = exec.execute_batch(&calls, Some(2)).await;
-            let ids: Vec<&str> = out.iter().map(|r| r.call_id.as_str()).collect();
-            assert_eq!(ids, vec!["c1", "c2", "c3", "c4"]);
-        });
+    fn describe_projects_visible_definitions_without_callbacks() {
+        let (registry, _echo) = echo_registry();
+        let executor = NativeToolExecutor::with_registry(&registry);
+        let input = executor.describe(&registry.definitions(None));
+        assert_eq!(input.schemas.len(), 1);
+        assert_eq!(input.schemas[0].name, "echo");
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn apply_selects_native_execution_and_settles_batches_in_model_order() {
+        let (registry, _echo) = echo_registry();
+        let registration = apply(&registry, None).expect("apply native executor");
+        let input = ToolBatchInput::new(
+            vec![
+                dsh_core_tools::units::u022b::ToolCallBlock::new("c1", "echo", "{\"text\":\"a\"}"),
+                dsh_core_tools::units::u022b::ToolCallBlock::new("c2", "echo", "{\"text\":\"b\"}"),
+            ],
+            ToolSignal::new(),
+        );
+        let result = registry.execute_batch(input).await.expect("batch settles");
+        let ids: Vec<&str> = result
+            .results
+            .iter()
+            .map(|result| result.call_id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["c1", "c2"]);
+        drop(registration);
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn retired_executor_selection_becomes_unavailable_without_falling_through() {
+        let (registry, _echo) = echo_registry();
+        let mut registration = apply(&registry, None).expect("apply native executor");
+        registration.dispose();
+        let error = match registry.select_executor(None) {
+            Ok(_) => panic!("retired selection is unavailable"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            error.code.as_deref(),
+            Some(dsh_core_tools::units::u022b::TOOL_EXECUTOR_UNAVAILABLE)
+        );
+    }
+
+    #[test]
+    fn only_one_executor_may_register_in_each_scope() {
+        let (registry, _echo) = echo_registry();
+        let _first = apply(&registry, None).expect("first executor");
+        let error = apply(&registry, None).expect_err("second executor rejected");
+        assert_eq!(
+            error.message,
+            "Only one tool executor may be registered in each scope"
+        );
     }
 }
