@@ -2345,7 +2345,12 @@ dependencies = [
 name = "dsh-bundle-headless"
 version = "0.0.0"
 dependencies = [
+ "dsh-boot-cmdline",
+ "dsh-cordis",
  "dsh-prelude",
+ "dsh-vendor-loader",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

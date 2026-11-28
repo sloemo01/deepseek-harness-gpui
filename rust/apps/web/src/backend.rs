@@ -462,6 +462,17 @@ pub struct BrowserBackend {
     cwd: String,
 }
 
+impl Drop for BrowserBackend {
+    fn drop(&mut self) {
+        let runtime = self.runtime.clone();
+        if let Ok(handle) = tokio::runtime::Handle::try_current() {
+            handle.spawn(async move {
+                let _ = runtime.close_all().await;
+            });
+        }
+    }
+}
+
 impl BrowserBackend {
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
         let workspace_root = state_root.join("workspace");
@@ -692,21 +703,20 @@ impl BrowserBackend {
                 .await
                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
         };
-        let mut committed = Vec::with_capacity(events.len());
-        for event in &events {
-            committed.push(
-                session
-                    .append(SessionEventInput {
-                        kind: event.kind.clone(),
-                        data: event.data.clone(),
-                        surface_op: event.surface_op.clone(),
-                        source_event_seqs: event.source_event_seqs.clone(),
-                        ignorable: event.ignorable,
-                        time: Some(event.time),
-                    })
-                    .map_err(|error| failure("session/write-failed", error.to_string()))?,
-            );
-        }
+        let inputs = events
+            .iter()
+            .map(|event| SessionEventInput {
+                kind: event.kind.clone(),
+                data: event.data.clone(),
+                surface_op: event.surface_op.clone(),
+                source_event_seqs: event.source_event_seqs.clone(),
+                ignorable: event.ignorable,
+                time: Some(event.time),
+            })
+            .collect::<Vec<_>>();
+        let committed = session
+            .append_many(&inputs)
+            .map_err(|error| failure("session/write-failed", error.to_string()))?;
         self.runtime
             .flush_session(&session)
             .await
