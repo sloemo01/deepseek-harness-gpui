@@ -1045,6 +1045,11 @@ struct ShellState {
     /// Oracle HoverCardGroup warmth: after the first card shows, sibling rows
     /// skip the first-display dwell until a grace close completes.
     workspace_hover_warm: RwSignal<bool>,
+    /// Oracle useNewSession draft: the add-session affordance opens a
+    /// client-side draft row plus hero instead of creating the session
+    /// eagerly; the session materializes on the first prompt. Bounded to one
+    /// draft workspace at a time.
+    draft_workspace: RwSignal<Option<String>>,
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
@@ -2331,7 +2336,28 @@ async fn acknowledge_welcome(state: ShellState) {
     state.welcome_saving.set(false);
 }
 
-async fn create_session(state: ShellState, workspace_id: Option<String>) {
+/// Oracle useNewSession draft entry: expand the workspace, clear the session
+/// selection so the hero shows, and wait for the first prompt to materialize.
+fn open_session_draft(state: ShellState, workspace_id: Option<String>) {
+    let workspace_id = workspace_id
+        .or_else(|| state.selected_workspace.get_untracked())
+        .or_else(|| {
+            state
+                .workspaces
+                .get_untracked()
+                .first()
+                .map(|row| row.id.clone())
+        });
+    let Some(workspace_id) = workspace_id else {
+        return;
+    };
+    set_workspace_expanded(state, workspace_id.clone(), true);
+    state.draft_workspace.set(Some(workspace_id));
+    state.session_id.set(None);
+    state.notice.set(None);
+}
+
+async fn create_session_inner(state: ShellState, workspace_id: Option<String>) -> Option<String> {
     refresh_sessions(state).await;
     let preset = state.selected_preset.get_untracked();
     let workspace_id_for_rows = workspace_id.clone();
@@ -2368,11 +2394,16 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
                 select_session(state, id.to_owned());
                 state.connection_error.set(None);
                 refresh_sessions(state).await;
+                return Some(id.to_owned());
             }
+            None
         }
-        Err(error) => state
-            .connection_error
-            .set(Some(format!("session/create: {error}"))),
+        Err(error) => {
+            state
+                .connection_error
+                .set(Some(format!("session/create: {error}")));
+            None
+        }
     }
 }
 
@@ -3224,7 +3255,21 @@ fn select_session(state: ShellState, session_id: String) {
 
 async fn send_prompt(state: ShellState, gesture: ComposerSubmitGesture) {
     let text = state.draft.get_untracked().trim().to_owned();
-    let Some(session_id) = state.session_id.get_untracked() else {
+    // Oracle useNewSession: the first prompt materializes the draft session.
+    let session_id = match state.session_id.get_untracked() {
+        Some(session_id) => Some(session_id),
+        None => match state.draft_workspace.get_untracked() {
+            Some(workspace) => {
+                let created = create_session_inner(state, Some(workspace)).await;
+                if created.is_some() {
+                    state.draft_workspace.set(None);
+                }
+                created
+            }
+            None => None,
+        },
+    };
+    let Some(session_id) = session_id else {
         state
             .notice
             .set(Some("Session is not connected yet".to_owned()));
@@ -3373,7 +3418,7 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
                         rows.push(row.clone());
                     }
                 });
-                create_session(state, Some(row.id)).await;
+                open_session_draft(state, Some(row.id));
             }
         }
     });
@@ -3962,7 +4007,7 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
           let create_row = project_row.clone();
           move |event| {
             event.stop_propagation();
-            wasm_bindgen_futures::spawn_local(create_session(state, Some(create_row.id.clone())));
+            open_session_draft(state, Some(create_row.id.clone()));
           }
         }>{new_chat_icon(14)}</button></span></div>
         {move || {
@@ -3986,7 +4031,10 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
               .then_with(|| right.updated_at.cmp(&left.updated_at))
               .then_with(|| left.id.cmp(&right.id))
           });
-          if sessions.is_empty() {
+          // Oracle useNewSession draft row: a client-side "New Session" row
+          // sits above the materialized sessions until the first prompt.
+          let draft_active = state.draft_workspace.get().as_deref() == Some(workspace.id.as_str());
+          if sessions.is_empty() && !draft_active {
             sessions.push(SessionRow {
               id: state.session_id.get().unwrap_or_default(),
               title: String::new(),
@@ -3998,7 +4046,24 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
               origin_subagent: false,
             });
           }
-          sessions.into_iter().map(|session| {
+          let draft_row = draft_active.then(|| {
+            view! {
+              <div class=move || if state.session_id.get().is_none() { "wr-sessionRow wr-selected" } else { "wr-sessionRow" } role="treeitem" aria-selected=move || state.session_id.get().is_none().to_string() tabindex="0"
+                on:click=move |_| {
+                  state.session_id.set(None);
+                }
+                on:keydown=move |event| {
+                  if event.key() == "Enter" || event.key() == " " {
+                    event.prevent_default();
+                    state.session_id.set(None);
+                  }
+                }>
+                <span class="wr-slot"></span>
+                <span class="wr-title">{move || copy_value(&locale.get(), "sidebar:session.new")}</span>
+              </div>
+            }
+          });
+          let session_rows = sessions.into_iter().map(|session| {
             let aria_session = session.id.clone();
             let click_session = session.id.clone();
             let selected_id = session.id.clone();
@@ -4101,7 +4166,8 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
                 })}
               </div>
             }
-          }).collect_view().into_any()
+          }).collect_view();
+          view! { <>{draft_row}{session_rows}</> }.into_any()
         }}
       </section>
     }
@@ -4304,8 +4370,7 @@ fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) 
           </button>
         </div>
         <div class="sb-newSessionRow"><button type="button" class="sb-newSession" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label") on:click=move |_| {
-            let workspace = state.selected_workspace.get_untracked().or_else(|| state.workspaces.get_untracked().first().map(|row| row.id.clone()));
-            wasm_bindgen_futures::spawn_local(create_session(state, workspace));
+            open_session_draft(state, None);
         }><span class="sb-newSessionLabelMask"><span class="sb-newSessionContent">{new_chat_icon(14)}<span class="sb-newSessionLabel sb-wide">{move || copy_value(&locale.get(), "sidebar:session.new")}</span></span></span></button></div>
         <div class="sb-scrollRegion"><div class="sb-scrollArea" data-sidebar-scrollport>
           <nav class="sb-panelList" aria-label=move || copy_value(&locale.get(), "sidebar:panels.label")>
@@ -9309,7 +9374,7 @@ fn Hero(state: ShellState) -> impl IntoView {
               view! { <button type="button" role="menuitem" data-selected=move || (state.selected_workspace.get().as_deref() == Some(id.as_str())).then_some("true") on:click=move |_| {
                 state.selected_workspace.set(Some(row.id.clone()));
                 state.active_menu.set(None);
-                wasm_bindgen_futures::spawn_local(create_session(state, Some(row.id.clone())));
+                open_session_draft(state, Some(row.id.clone()));
               }>{workspace_label_copy(&row, &locale.get())}</button> }
             }).collect_view()}
             <button type="button" role="menuitem" on:click=move |_| {
@@ -9372,6 +9437,7 @@ fn BrowserApp() -> impl IntoView {
         workspace_expansion: RwSignal::new(load_workspace_expansion()),
         workspace_hover_card: RwSignal::new(None),
         workspace_hover_warm: RwSignal::new(false),
+        draft_workspace: RwSignal::new(None),
         workspace_hover_generation: RwSignal::new(0),
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
@@ -9487,7 +9553,7 @@ fn BrowserApp() -> impl IntoView {
                             rows.push(row.clone());
                         }
                     });
-                    create_session(state, Some(row.id)).await;
+                    open_session_draft(state, Some(row.id));
                 }
                 state.connection_error.set(None);
             }
