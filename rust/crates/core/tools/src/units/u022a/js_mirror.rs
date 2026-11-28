@@ -15,12 +15,13 @@
 use std::sync::{Arc, Mutex};
 
 use dsh_cordis::js_bridge::{JsBridge, JsToolCapture, JsToolExecFacts, JsToolMirror};
-use dsh_prelude::{serde_json::{self, Value}, tokio};
+use dsh_prelude::{
+    serde_json::{self, Value},
+    tokio,
+};
 
 use super::{ToolRegistration, ToolRegistry};
-use crate::units::u022b::{
-    HarnessError, ToolDefinition, ToolOutputDefinition, TOOL_ABORTED,
-};
+use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
 
 /// Native mirror sink bound to one [`ToolRegistry`].
 ///
@@ -165,9 +166,7 @@ impl JsToolMirror for ToolRegistryMirror {
 mod tests {
     use super::*;
     use crate::units::u022a::ToolRegistry;
-    use dsh_cordis::js_bridge::{
-        JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge,
-    };
+    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     use dsh_cordis::{Context, Plugin, Runtime};
     use dsh_prelude::async_trait;
     use dsh_prelude::serde_json::json;
@@ -291,7 +290,10 @@ export function apply(ctx) {
         let definition = registry
             .get("oracle_echo", None)
             .expect("mirrored tool visible natively");
-        assert_eq!(definition.description, "Echo the input value back through the oracle closure.");
+        assert_eq!(
+            definition.description,
+            "Echo the input value back through the oracle closure."
+        );
 
         // Execute through the canonical definition surface: the oracle JS
         // closure runs in the worker and its value crosses back losslessly.
@@ -430,12 +432,9 @@ export function apply(ctx) {
         );
         let token = crate::units::u022b::contracts::create_execution_token();
         let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
-        let value = (read.execute)(
-            json!({ "file_path": target.display().to_string() }),
-            exec,
-        )
-        .await
-        .expect("oracle read executes");
+        let value = (read.execute)(json!({ "file_path": target.display().to_string() }), exec)
+            .await
+            .expect("oracle read executes");
         let rendered = serde_json::to_string(&value).expect("read json");
         assert!(
             rendered.contains("oracle-js-interop-ok"),

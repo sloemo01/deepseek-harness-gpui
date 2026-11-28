@@ -272,7 +272,6 @@ impl NodeJsBridge {
     }
 }
 
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WorkerResponse {

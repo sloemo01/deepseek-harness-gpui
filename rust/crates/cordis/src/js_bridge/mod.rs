@@ -44,11 +44,8 @@ pub trait JsToolMirror: Send + Sync {
     /// Mirror one captured registration into the native registry. The
     /// implementation retains the registration ownership for exactly the
     /// native runtime lifetime and dispatches execution back through `bridge`.
-    fn mirror_tool(
-        &self,
-        capture: &JsToolCapture,
-        bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String>;
+    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+    -> Result<(), String>;
 }
 
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
@@ -465,7 +462,10 @@ pub trait JsBridge: Send + Sync {
         let _ = (callback_id, invocation_id, args, facts);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "invoke_tool",
-            reason: format!("{} backend does not capture tool callbacks", self.backend_name()),
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
         })
     }
 
@@ -490,7 +490,10 @@ pub trait JsBridge: Send + Sync {
         let _ = (callback_id, args, value);
         Err(JsBridgeError::BridgeUnavailable {
             operation: "render_tool",
-            reason: format!("{} backend does not capture tool callbacks", self.backend_name()),
+            reason: format!(
+                "{} backend does not capture tool callbacks",
+                self.backend_name()
+            ),
         })
     }
 
