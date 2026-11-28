@@ -1,0 +1,98 @@
+{
+  "baseline": "2379520bd7",
+  "source": "parent oracle/static routing extract; implementation lane owns final evidence",
+  "oracleEndpoints": [
+    {
+      "endpoint": "terminal/environment",
+      "mode": "unary",
+      "args": [
+        "agent: Agent",
+        "signal: AbortSignal"
+      ],
+      "result": "TerminalEnvironment"
+    },
+    {
+      "endpoint": "terminal/shells",
+      "mode": "unary",
+      "args": [
+        "agent: Agent",
+        "signal: AbortSignal"
+      ],
+      "result": "TerminalShell[]"
+    },
+    {
+      "endpoint": "terminal/list",
+      "mode": "unary",
+      "args": [
+        "sessionId: SessionId"
+      ],
+      "result": "WebTerminalInfo[]"
+    },
+    {
+      "endpoint": "terminal/create",
+      "mode": "unary",
+      "args": [
+        "agent: Agent",
+        "request: TerminalCreateRequest",
+        "signal: AbortSignal"
+      ],
+      "result": "WebTerminalInfo"
+    },
+    {
+      "endpoint": "terminal/watch",
+      "mode": "stream",
+      "args": [
+        "sessionId: SessionId",
+        "signal: AbortSignal"
+      ],
+      "result": "AsyncIterable<WebTerminalInfo[]>"
+    },
+    {
+      "endpoint": "terminal/retain",
+      "mode": "stream",
+      "args": [
+        "sessionId: SessionId",
+        "id: WebTerminalId",
+        "signal: AbortSignal"
+      ],
+      "result": "AsyncIterable<TerminalRetentionFrame>"
+    },
+    {
+      "endpoint": "terminal/attach",
+      "mode": "stream",
+      "args": [
+        "agent: Agent",
+        "id: WebTerminalId",
+        "signal: AbortSignal"
+      ],
+      "downlink": "TerminalFrame",
+      "uplink": "TerminalInput"
+    },
+    {
+      "endpoint": "terminal/rename",
+      "mode": "unary",
+      "args": [
+        "agent: Agent",
+        "id: WebTerminalId",
+        "title: string"
+      ],
+      "result": "void"
+    },
+    {
+      "endpoint": "terminal/close",
+      "mode": "unary",
+      "args": [
+        "agent: Agent",
+        "id: WebTerminalId"
+      ],
+      "result": "void"
+    }
+  ],
+  "centralCompositionGap": {
+    "clientBridge": "rust/apps/dsh-gpui/src/remote.rs NativeTerminalRemote invokes these endpoints with object args agentId/sessionId",
+    "missingDispatcherRegistrations": "rust/apps/web/src/backend.rs compose_dispatcher_with_backend has no terminal registrations",
+    "missingDesktopUnaryRoutes": "rust/apps/dsh/src/desktop_remote.rs install_desktop_remote ENDPOINTS has no terminal unary routes",
+    "hostCoreExists": "rust/crates/api/terminal-controller/src/units/u004b implements TerminalController behavior core",
+    "runtimeGap": "TerminalHostRuntime requires shell discovery plus PTY/process implementation; no production POSIX PTY-backed implementation was evident before lane work"
+  }
+}
