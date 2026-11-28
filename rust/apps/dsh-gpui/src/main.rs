@@ -383,10 +383,14 @@ struct ComposerProjectionValues {
     context_breakdown: Option<ContextBreakdown>,
     retryable_failure_seq: Option<u64>,
     pending_human_input: bool,
+    queued_message_count: usize,
+    plan_active: bool,
+    has_goal: bool,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
     let projections = &session.projections;
+    let inbox = projections.get("inbox");
     ComposerProjectionValues {
         session_stats: projections
             .get(SESSION_STATS_KEY)
@@ -417,7 +421,60 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
                     })
                 })
         }),
+        queued_message_count: inbox
+            .as_ref()
+            .and_then(|inbox| inbox.get("next-turn"))
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len),
+        plan_active: plan_projection_active(projections.get("plan").as_ref()),
+        has_goal: projections.get("goal").is_some_and(|goal| !goal.is_null()),
     }
+}
+
+/// InputBar's plan fact: `pending ? !active : active`; an absent projection is inactive.
+fn plan_projection_active(plan: Option<&Value>) -> bool {
+    plan.is_some_and(|plan| {
+        let active = plan.get("active").and_then(Value::as_bool) == Some(true);
+        let pending = plan.get("pending").and_then(Value::as_bool) == Some(true);
+        if pending { !active } else { active }
+    })
+}
+
+/// Minimum-scroll caret reveal rule shared by focus restoration and draft adoption.
+fn composer_reveal_scroll_top(
+    caret_top: f32,
+    caret_bottom: f32,
+    viewport_height: f32,
+    max_scroll: f32,
+    current_top: f32,
+) -> f32 {
+    if caret_top < current_top {
+        caret_top
+    } else if caret_bottom > current_top + viewport_height {
+        caret_bottom - viewport_height
+    } else {
+        current_top
+    }
+    .clamp(0.0, max_scroll)
+}
+
+/// Ids of still-pending next-turn inbox messages in FIFO projection order.
+fn queued_message_ids(session: &api::Session) -> Vec<api::MessageId> {
+    let Some(inbox) = session.projections.get("inbox") else {
+        return Vec::new();
+    };
+    inbox
+        .get("next-turn")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|message| {
+            message
+                .get("id")
+                .and_then(Value::as_str)
+                .map(api::MessageId::from)
+        })
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2689,6 +2746,11 @@ struct HarnessShell {
     last_viewport: f32,
     composer: Entity<ComposerInput>,
     composer_submitting: bool,
+    composer_scroll: ScrollHandle,
+    composer_busy_phase_seen: bool,
+    composer_focus_key: Option<(Option<String>, bool)>,
+    composer_draft_was_empty: bool,
+    composer_placeholder_key: Option<&'static str>,
     stop_sequence: stop_sequence::StopSequence,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
@@ -2997,11 +3059,16 @@ impl HarnessShell {
             cx.notify();
         });
         let composer = cx.new(|cx| {
-            ComposerInput::new(
+            let mut input = ComposerInput::new(
                 Draft::new(""),
                 cx.t(ns::CONVERSATION, "placeholder.hero"),
                 cx,
-            )
+            );
+            // The oracle keymap admits the gesture even for an empty draft;
+            // the input machine/host admission path is what rejects it. This
+            // matters for accelerated Enter, which can steer the pending queue.
+            input.set_can_submit(|_| true);
+            input
         });
         let composer_focus = composer.read(cx).focus_handle(cx);
         window.focus(&composer_focus);
@@ -3852,6 +3919,11 @@ impl HarnessShell {
             last_viewport: f32::from(window.viewport_size().width),
             composer,
             composer_submitting: false,
+            composer_scroll: ScrollHandle::new(),
+            composer_busy_phase_seen: false,
+            composer_focus_key: None,
+            composer_draft_was_empty: true,
+            composer_placeholder_key: Some("placeholder.hero"),
             stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
@@ -8686,6 +8758,118 @@ impl HarnessShell {
         .detach();
     }
 
+    /// Scroll the draft scrollport the minimum amount that brings the caret's
+    /// line into view. This is the native equivalent of the oracle's
+    /// `revealDraftSelection`: the shaped text layout supplies the position;
+    /// the shell owns only viewport arithmetic.
+    fn reveal_composer_selection_parts(
+        composer: &Entity<ComposerInput>,
+        scroll: &ScrollHandle,
+        cx: &App,
+    ) {
+        let Some((caret_top, caret_bottom, content_height)) =
+            composer.read(cx).caret_document_metrics()
+        else {
+            return;
+        };
+        let max_scroll = f32::from(scroll.max_offset().height).max(0.0);
+        if max_scroll <= 0.0 {
+            return;
+        }
+        let measured_viewport = f32::from(scroll.bounds().size.height);
+        let viewport_height = if measured_viewport > 1.0 {
+            measured_viewport
+        } else {
+            (content_height - max_scroll).max(1.0)
+        };
+        let current_top = -f32::from(scroll.offset().y);
+        let next_top = composer_reveal_scroll_top(
+            caret_top,
+            caret_bottom,
+            viewport_height,
+            max_scroll,
+            current_top,
+        );
+        if (next_top - current_top).abs() > 0.5 {
+            scroll.set_offset(point(px(0.0), px(-next_top)));
+        }
+    }
+
+    /// InputBar focus ownership: focus on a session/lock transition, restore
+    /// after a busy submission only when focus did not move to another control,
+    /// and reveal the caret when a restored draft becomes non-empty.
+    fn sync_composer_focus_and_selection(
+        &mut self,
+        decision: &dsh_client_ui_conversation::units::u119c::InputBarDecision,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let active_session = self
+            .runtime
+            .read(cx)
+            .active_session_id
+            .as_ref()
+            .map(ToString::to_string);
+        let focus_key = (active_session, decision.locked);
+        let key_changed = self.composer_focus_key.as_ref() != Some(&focus_key);
+        let focus_changed = key_changed && !decision.locked;
+        if key_changed {
+            self.composer_focus_key = Some(focus_key);
+        }
+
+        let busy_finished = self.composer_busy_phase_seen && !decision.machine_busy;
+        if decision.machine_busy {
+            self.composer_busy_phase_seen = true;
+        } else {
+            self.composer_busy_phase_seen = false;
+        }
+        let restore_focus = busy_finished && !decision.locked;
+        if focus_changed || restore_focus {
+            let focus = self.composer.read(cx).focus_handle(cx);
+            window.defer(cx, move |window, cx| {
+                // The unlock path restores only the body/no-focus position;
+                // a control the user selected meanwhile keeps focus.
+                if focus_changed || (restore_focus && window.focused(cx).is_none()) {
+                    focus.focus(window);
+                }
+            });
+        }
+
+        // The oracle effect keys on exact emptiness (`draft !== ''`), so even a
+        // whitespace-only restored draft reveals its trailing caret.
+        let draft_empty = self.composer.read(cx).draft().text().is_empty();
+        let became_non_empty = self.composer_draft_was_empty && !draft_empty;
+        self.composer_draft_was_empty = draft_empty;
+        if !decision.locked && (key_changed || busy_finished || became_non_empty) {
+            let composer = self.composer.clone();
+            let scroll = self.composer_scroll.clone();
+            window.defer(cx, move |_, cx| {
+                Self::reveal_composer_selection_parts(&composer, &scroll, cx);
+            });
+        }
+    }
+
+    /// Placeholder precedence from InputBar: an owner placeholder (the hero
+    /// copy in the native shell) wins; otherwise unavailable, steer-queue,
+    /// plan, then default.
+    fn composer_placeholder_key(
+        hero: bool,
+        decision: &dsh_client_ui_conversation::units::u119c::InputBarDecision,
+        plan_active: bool,
+    ) -> &'static str {
+        if hero {
+            "placeholder.hero"
+        } else if decision.disabled {
+            "placeholder.unavailable"
+        } else if decision.can_steer_queue {
+            "placeholder.steerQueue"
+        } else if plan_active {
+            "placeholder.plan"
+        } else {
+            "placeholder.default"
+        }
+    }
+
     fn composer_decision(
         &self,
         cx: &App,
@@ -8702,7 +8886,7 @@ impl HarnessShell {
             live_keyboard: live,
             live_actions: live,
             draft,
-            queue_len: 0,
+            queue_len: runtime.composer_projections.queued_message_count,
             phase: if self.composer_submitting {
                 InputPhase::Sending
             } else {
@@ -8727,6 +8911,8 @@ impl HarnessShell {
             continuable_subagent: subagent
                 .is_some_and(|address| address.mode == api::SubagentMode::Continuable),
             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+            plan_active: runtime.composer_projections.plan_active,
+            has_goal: runtime.composer_projections.has_goal,
             session_present: live,
             ..InputBarFacts::default()
         })
@@ -8778,7 +8964,51 @@ impl HarnessShell {
     }
 
     fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+        if accelerated && self.composer_decision(cx).can_steer_queue {
+            self.steer_composer_queue(cx);
+            return;
+        }
         self.submit_composer_impl(accelerated, false, cx);
+    }
+
+    /// Empty-draft accelerated Enter: steer every still-pending queued message
+    /// in FIFO order. Host convergence (`steer-unavailable` or a row already
+    /// gone) is a silent no-op exactly as in the oracle hub.
+    fn steer_composer_queue(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        let ids = queued_message_ids(&session);
+        if ids.is_empty() {
+            return;
+        }
+        let generation = self.runtime.read(cx).session_generation;
+        let failure_text: SharedString = cx.t(ns::CONVERSATION, "queue.steerFailed");
+        let runtime_entity = self.runtime.clone();
+        cx.spawn(async move |_, cx| {
+            for id in ids {
+                match session.update_queue(id, api::QueueAction::Steer).await {
+                    Ok(_) => {}
+                    Err(error)
+                        if error.code == "session/steer-unavailable"
+                            || error.code == "session/queue-item-not-found" =>
+                    {
+                        return;
+                    }
+                    Err(_) => {
+                        let failure_text = failure_text.to_string();
+                        let _ = runtime_entity.update(cx, |runtime, cx| {
+                            if runtime.owns_session_generation(generation) {
+                                runtime.error = Some(failure_text);
+                                cx.notify();
+                            }
+                        });
+                        return;
+                    }
+                }
+            }
+        })
+        .detach();
     }
 
     fn submit_composer_impl(
@@ -12412,7 +12642,7 @@ impl HarnessShell {
         hero: bool,
         column: f32,
         transcript: &BrowserTranscriptSnapshot,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = cx.theme();
@@ -12430,6 +12660,8 @@ impl HarnessShell {
                 cm::INPUT_MIN_DOCKED
             }))
             .max_h(px(cm::TEXT_MAX_HEIGHT))
+            .overflow_y_scroll()
+            .track_scroll(&self.composer_scroll)
             .mr(px(cm::SCROLL_MARGIN_RIGHT))
             .pt(px(cm::INPUT_PADDING.0))
             .pr(px(cm::INPUT_PADDING.1))
@@ -12451,6 +12683,19 @@ impl HarnessShell {
                 .child(icon(glyph).size(16.0).color(fg))
         };
         let decision = self.composer_decision(cx);
+        self.sync_composer_focus_and_selection(&decision, window, cx);
+        let placeholder_key = Self::composer_placeholder_key(
+            hero,
+            &decision,
+            self.runtime.read(cx).composer_projections.plan_active,
+        );
+        if self.composer_placeholder_key != Some(placeholder_key) {
+            self.composer_placeholder_key = Some(placeholder_key);
+            let placeholder = cx.t(ns::CONVERSATION, placeholder_key);
+            self.composer.update(cx, |input, cx| {
+                input.set_placeholder(placeholder, cx);
+            });
+        }
         let stop_label: SharedString = cx.t(ns::CONVERSATION, "input.stop");
         let stop_keys = fixed_stop_shortcut().keys;
         let stop_visual = |color| {
@@ -14902,6 +15147,77 @@ mod tests {
         ) -> Arc<dyn api::SessionEventStream> {
             Arc::new(UnusedEventStream)
         }
+    }
+
+    #[test]
+    fn composer_projection_facts_match_inputbar_oracle() {
+        assert!(!plan_projection_active(None));
+        assert!(!plan_projection_active(Some(
+            &json!({ "active": true, "pending": true })
+        )));
+        assert!(plan_projection_active(Some(
+            &json!({ "active": false, "pending": true })
+        )));
+        assert!(plan_projection_active(Some(
+            &json!({ "active": true, "pending": false })
+        )));
+        assert!(!plan_projection_active(Some(
+            &json!({ "active": false, "pending": false })
+        )));
+    }
+
+    #[test]
+    fn accelerated_empty_enter_steer_gate_matches_inputbar_oracle() {
+        let base = InputBarFacts {
+            live_input: true,
+            live_keyboard: true,
+            live_actions: true,
+            running: true,
+            queue_len: 2,
+            ..InputBarFacts::default()
+        };
+        assert!(derive_input_bar(&base).can_steer_queue);
+        assert!(
+            !derive_input_bar(&InputBarFacts {
+                command_menu_open: true,
+                ..base.clone()
+            })
+            .can_steer_queue
+        );
+        assert!(
+            !derive_input_bar(&InputBarFacts {
+                phase: InputPhase::Sending,
+                ..base.clone()
+            })
+            .can_steer_queue
+        );
+        assert!(
+            !derive_input_bar(&InputBarFacts {
+                blocked: true,
+                ..base
+            })
+            .can_steer_queue
+        );
+    }
+
+    #[test]
+    fn caret_reveal_scrolls_the_minimum_clamped_distance() {
+        assert_eq!(
+            composer_reveal_scroll_top(20.0, 40.0, 100.0, 500.0, 80.0),
+            20.0
+        );
+        assert_eq!(
+            composer_reveal_scroll_top(150.0, 170.0, 100.0, 500.0, 0.0),
+            70.0
+        );
+        assert_eq!(
+            composer_reveal_scroll_top(50.0, 70.0, 100.0, 500.0, 10.0),
+            10.0
+        );
+        assert_eq!(
+            composer_reveal_scroll_top(600.0, 620.0, 100.0, 500.0, 0.0),
+            500.0
+        );
     }
 
     #[tokio::test]

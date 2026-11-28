@@ -65,6 +65,27 @@ impl ComposerInput {
         cx.notify();
     }
 
+    /// Caret vertical metrics in the draft document's own coordinate space.
+    /// `top`/`bottom` are relative to the top of the laid-out text, independent
+    /// of the surrounding scrollport's current offset; the third value is the
+    /// full laid-out document height.
+    pub fn caret_document_metrics(&self) -> Option<(f32, f32, f32)> {
+        let layout = self.layout.as_ref()?;
+        let caret = layout.position(self.draft.caret())?;
+        let top = f32::from(caret.y - layout.bounds.origin.y);
+        let line_height = f32::from(layout.line_height);
+        let content_height = if layout.empty {
+            line_height
+        } else {
+            layout
+                .rows
+                .iter()
+                .map(|row| f32::from(row.size(layout.line_height).height))
+                .sum()
+        };
+        Some((top, top + line_height, content_height))
+    }
+
     pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
         self.can_submit = Box::new(gate);
     }
