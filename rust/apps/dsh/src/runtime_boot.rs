@@ -1217,6 +1217,8 @@ mod tests {
         let gateway = crate::desktop_remote::install_desktop_remote(
             &mut router,
             &root.join("backend"),
+            None,
+            None,
             Some(registry),
             Some(test_permission_facts(&composition, &project, &home).await),
         )
