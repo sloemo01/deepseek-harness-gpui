@@ -277,6 +277,15 @@ impl RemoteEventBroker {
         })
     }
 
+    /// Publish one Host-owned notification after its producing commit has completed.
+    pub fn publish_notification(&self, event: impl Into<String>, args: Vec<Value>) {
+        self.broadcast_remote_event(TypertRemoteEventFrame {
+            event: event.into(),
+            args,
+            resources: None,
+        });
+    }
+
     /// Open the Gateway-internal forwarded-event stream for one Peer.
     pub fn open_remote_events(
         &self,
