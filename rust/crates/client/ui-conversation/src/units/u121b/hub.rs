@@ -6,7 +6,7 @@
 //! retry guards, file-pick queries, default-send routing, and FIFO queue
 //! steering convergence.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use dsh_prelude::async_trait;
@@ -151,6 +151,32 @@ impl HubQueuedMessage {
     }
 }
 
+/// Typed projection of the open inbox JSON consumed by composer retry and
+/// whole-queue steering. Rows without the durable id/source shape are filtered
+/// at this wire boundary instead of being interpreted by key order or index.
+pub fn decode_inbox_projection(value: &Value) -> HubInboxSnapshot {
+    fn rows(value: Option<&Value>) -> Vec<HubQueuedMessage> {
+        value
+            .and_then(Value::as_array)
+            .map(|rows| {
+                rows.iter()
+                    .filter_map(|row| {
+                        let object = row.as_object()?;
+                        let id = object.get("id")?.as_str()?.to_owned();
+                        let source = object.get("source")?.clone();
+                        source.as_object()?;
+                        Some(HubQueuedMessage { id, source })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+    HubInboxSnapshot {
+        next_turn: rows(value.get("next-turn")),
+        next_step: rows(value.get("next-step")),
+    }
+}
+
 /// RAII session retention handle.
 pub trait SessionRetainHandle: Send {
     fn release(self: Box<Self>);
@@ -239,6 +265,39 @@ pub trait ConversationAttachmentFace: Send + Sync {
 #[async_trait]
 pub trait PromptSessionFace: Send + Sync {
     async fn prompt_empty(&self, mode: InputSubmitMode) -> bool;
+}
+
+/// Shared implementation of the hub's whole-queue steering gesture. Kept
+/// separate from the registry shell so FIFO and convergence behavior are
+/// directly testable without constructing the session directory.
+async fn steer_queued_messages(
+    session: &dyn QueueSessionFace,
+    inbox: Option<HubInboxSnapshot>,
+    shell: Arc<Mutex<dyn InputShellFace>>,
+    steer_failed_text: &str,
+) {
+    let queued = inbox.map(|inbox| inbox.next_turn).unwrap_or_default();
+    if queued.is_empty() {
+        return;
+    }
+    for item in queued {
+        match session.update_queue(&item.id, QueueAction::Steer).await {
+            Ok(()) => continue,
+            Err(error)
+                if error.code == "session/steer-unavailable"
+                    || error.code == "session/queue-item-not-found" =>
+            {
+                return;
+            }
+            Err(_) => {
+                shell
+                    .lock()
+                    .expect("input shell poisoned")
+                    .notify(NoticeLevel::Error, steer_failed_text);
+                return;
+            }
+        }
+    }
 }
 
 /// Session-addressed input facade registry.
@@ -470,28 +529,7 @@ impl InputHub {
         shell: Arc<Mutex<dyn InputShellFace>>,
         steer_failed_text: &str,
     ) {
-        let queued = inbox.map(|inbox| inbox.next_turn).unwrap_or_default();
-        if queued.is_empty() {
-            return;
-        }
-        for item in queued {
-            match session.update_queue(&item.id, QueueAction::Steer).await {
-                Ok(()) => continue,
-                Err(error)
-                    if error.code == "session/steer-unavailable"
-                        || error.code == "session/queue-item-not-found" =>
-                {
-                    return;
-                }
-                Err(_) => {
-                    shell
-                        .lock()
-                        .expect("input shell poisoned")
-                        .notify(NoticeLevel::Error, steer_failed_text);
-                    return;
-                }
-            }
-        }
+        steer_queued_messages(session, inbox, shell, steer_failed_text).await;
     }
 
     /// Dispose one shell and release every browser-owned draft attachment it
@@ -548,5 +586,187 @@ mod tests {
         write_unload_marks(&store, &["s1".into()]);
         assert!(take_unload_mark(&store, "s1"));
         assert!(!take_unload_mark(&store, "s1"));
+    }
+
+    struct QueueMock {
+        calls: Mutex<Vec<String>>,
+        failures: HashMap<String, QueueUpdateError>,
+    }
+
+    #[async_trait]
+    impl QueueSessionFace for QueueMock {
+        async fn update_queue(
+            &self,
+            item_id: &str,
+            action: QueueAction,
+        ) -> Result<(), QueueUpdateError> {
+            assert_eq!(action, QueueAction::Steer);
+            self.calls
+                .lock()
+                .expect("queue calls poisoned")
+                .push(item_id.to_owned());
+            match self.failures.get(item_id) {
+                Some(error) => Err(error.clone()),
+                None => Ok(()),
+            }
+        }
+    }
+
+    #[derive(Default)]
+    struct ShellMock {
+        notices: Mutex<Vec<(NoticeLevel, String)>>,
+    }
+
+    impl InputShellFace for ShellMock {
+        fn input_state(&self) -> InputState {
+            InputState::default()
+        }
+        fn request_draft_initialization(
+            &mut self,
+            _options: DraftInitializationOptions,
+        ) -> DraftInitializationResult {
+            DraftInitializationResult::Blocked
+        }
+        fn submit(
+            &mut self,
+            _mode: InputSubmitMode,
+            _source: SubmissionClickSource,
+            _allow_empty: bool,
+        ) {
+        }
+        fn notify(&mut self, level: NoticeLevel, text: &str) {
+            self.notices
+                .lock()
+                .expect("shell notices poisoned")
+                .push((level, text.to_owned()));
+        }
+        fn can_pick_files(&self) -> bool {
+            false
+        }
+        fn pick_files(&mut self) {}
+        fn set_draft(&mut self, _text: &str) {}
+        fn dispose_attachments(&mut self) -> Vec<DraftAttachmentId> {
+            Vec::new()
+        }
+    }
+
+    fn steering_inbox(ids: &[&str]) -> HubInboxSnapshot {
+        HubInboxSnapshot {
+            next_turn: ids
+                .iter()
+                .map(|id| HubQueuedMessage {
+                    id: (*id).to_owned(),
+                    source: dsh_ui_prelude::serde_json::json!({"kind":"user"}),
+                })
+                .collect(),
+            next_step: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn queue_steering_is_fifo_and_convergence_or_failure_stops_exactly() {
+        let shell = Arc::new(Mutex::new(ShellMock::default()));
+        let queue = QueueMock {
+            calls: Mutex::new(Vec::new()),
+            failures: HashMap::new(),
+        };
+        steer_queued_messages(
+            &queue,
+            Some(steering_inbox(&["q-1", "q-2"])),
+            shell.clone(),
+            "failed",
+        )
+        .await;
+        assert_eq!(
+            queue.calls.lock().expect("queue calls poisoned").as_slice(),
+            ["q-1", "q-2"]
+        );
+        assert!(
+            shell
+                .lock()
+                .expect("shell poisoned")
+                .notices
+                .lock()
+                .expect("notices poisoned")
+                .is_empty()
+        );
+
+        for code in ["session/steer-unavailable", "session/queue-item-not-found"] {
+            let queue = QueueMock {
+                calls: Mutex::new(Vec::new()),
+                failures: HashMap::from([(
+                    "q-1".to_owned(),
+                    QueueUpdateError {
+                        code: code.to_owned(),
+                        message: "converged".into(),
+                    },
+                )]),
+            };
+            steer_queued_messages(
+                &queue,
+                Some(steering_inbox(&["q-1", "q-2"])),
+                shell.clone(),
+                "failed",
+            )
+            .await;
+            assert_eq!(
+                queue.calls.lock().expect("queue calls poisoned").as_slice(),
+                ["q-1"]
+            );
+        }
+
+        let queue = QueueMock {
+            calls: Mutex::new(Vec::new()),
+            failures: HashMap::from([(
+                "q-1".to_owned(),
+                QueueUpdateError {
+                    code: "gateway/internal".into(),
+                    message: "boom".into(),
+                },
+            )]),
+        };
+        steer_queued_messages(
+            &queue,
+            Some(steering_inbox(&["q-1", "q-2"])),
+            shell.clone(),
+            "failed",
+        )
+        .await;
+        assert_eq!(
+            queue.calls.lock().expect("queue calls poisoned").as_slice(),
+            ["q-1"]
+        );
+        let shell = shell.lock().expect("shell poisoned");
+        let notices = shell.notices.lock().expect("notices poisoned");
+        assert_eq!(notices.as_slice(), [(NoticeLevel::Error, "failed".into())]);
+    }
+
+    #[test]
+    fn inbox_projection_keeps_only_typed_durable_rows() {
+        let inbox = decode_inbox_projection(&dsh_ui_prelude::serde_json::json!({
+            "next-turn": [
+                {"id":"q-1","source":{"kind":"user","rpcId":"r-1"}},
+                {"id":7,"source":{"kind":"user"}},
+                {"id":"q-2","source":null}
+            ],
+            "next-step": [
+                {"id":"s-1","source":{"kind":"user"}}
+            ]
+        }));
+        assert_eq!(
+            inbox
+                .next_turn
+                .iter()
+                .map(|row| row.id.as_str())
+                .collect::<Vec<_>>(),
+            ["q-1"]
+        );
+        assert!(inbox.next_turn[0].is_user_source());
+        assert_eq!(inbox.next_step.len(), 1);
+        assert!(
+            decode_inbox_projection(&dsh_ui_prelude::serde_json::json!({}))
+                .next_turn
+                .is_empty()
+        );
     }
 }
