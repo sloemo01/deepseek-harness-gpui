@@ -420,7 +420,7 @@ fn validate_model_info(
         ));
     }
     if let Some(context) = &info.context {
-        if context.context_window == 0 {
+        if context.context_window <= 0.0 {
             return Err(LlmError::new(
                 "llm model info contextWindow must be a positive integer",
                 "INVALID_MODEL_CONTEXT",
@@ -428,18 +428,10 @@ fn validate_model_info(
         }
     }
     if let Some(max) = info.default_max_tokens {
-        if max == 0 {
+        if max <= 0.0 {
             return Err(LlmError::new(
                 "llm model info defaultMaxTokens must be a positive safe integer",
                 "INVALID_MODEL_MAX_TOKENS",
-            ));
-        }
-    }
-    if let Some(value) = &info.system_prompt_update {
-        if !["replace", "in-history"].contains(&value.as_str()) {
-            return Err(LlmError::new(
-                format!("llm model info systemPromptUpdate \"{value}\" is invalid"),
-                "INVALID_MODEL_INFO",
             ));
         }
     }

@@ -78,8 +78,8 @@ fn discovered(
     LlmDiscoveredModel {
         id,
         name: Some(name.unwrap_or_default()).filter(|name| !name.is_empty()),
-        context_window,
-        max_tokens,
+        context_window: context_window.map(|v| v as f64),
+        max_tokens: max_tokens.map(|v| v as f64),
         input_modalities: None,
     }
 }
@@ -142,8 +142,8 @@ pub fn read_listing(body: &Value) -> Result<Vec<LlmDiscoveredModel>, LlmError> {
         models.push(LlmDiscoveredModel {
             id: id.clone(),
             name: Some(name),
-            context_window,
-            max_tokens,
+            context_window: context_window.map(|v| v as f64),
+            max_tokens: max_tokens.map(|v| v as f64),
             input_modalities: None,
         });
     }
@@ -193,8 +193,8 @@ pub fn read_gemini_listing(body: &Value) -> Result<Vec<LlmDiscoveredModel>, LlmE
                     .unwrap_or(&id)
                     .to_owned(),
             ),
-            context_window: entry.get("inputTokenLimit").and_then(positive_integer),
-            max_tokens: entry.get("outputTokenLimit").and_then(positive_integer),
+            context_window: entry.get("inputTokenLimit").and_then(positive_integer).map(|v| v as f64),
+            max_tokens: entry.get("outputTokenLimit").and_then(positive_integer).map(|v| v as f64),
             input_modalities: None,
         });
     }
@@ -265,8 +265,8 @@ fn catalog_discovered(model: &PiModel) -> LlmDiscoveredModel {
     LlmDiscoveredModel {
         id: model.id.clone(),
         name: Some(model.name.clone()),
-        context_window: Some(model.context_window),
-        max_tokens: Some(model.max_tokens),
+        context_window: Some(model.context_window as f64),
+        max_tokens: Some(model.max_tokens as f64),
         input_modalities: Some(
             model
                 .input

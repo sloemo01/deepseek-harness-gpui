@@ -634,15 +634,16 @@ pub fn translate_deepseek_event(value: &Value) -> Vec<StreamChunk> {
             .unwrap_or(0);
         out.push(StreamChunk::Usage {
             usage: TokenUsage {
-                input_tokens: input.saturating_sub(cached).saturating_sub(written),
-                output_tokens: output,
-                total_tokens: usage.get("total_tokens").and_then(Value::as_u64),
-                cache_read_tokens: (cached > 0).then_some(cached),
-                cache_write_tokens: (written > 0).then_some(written),
+                input_tokens: input.saturating_sub(cached).saturating_sub(written) as f64,
+                output_tokens: output as f64,
+                total_tokens: usage.get("total_tokens").and_then(Value::as_u64).map(|v| v as f64),
+                cache_read_tokens: (cached > 0).then_some(cached as f64),
+                cache_write_tokens: (written > 0).then_some(written as f64),
                 reasoning_tokens: usage
                     .get("completion_tokens_details")
                     .and_then(|details| details.get("reasoning_tokens"))
-                    .and_then(Value::as_u64),
+                    .and_then(Value::as_u64)
+                    .map(|v| v as f64),
             },
         });
     }
@@ -766,10 +767,10 @@ fn update_usage(usage: &mut TokenUsage, raw: Option<&Value>) -> Result<(), LlmEr
                 return Err(malformed(format!("invalid {wire}")));
             };
             match assign {
-                0 => usage.input_tokens = number,
-                1 => usage.output_tokens = number,
-                2 => usage.cache_read_tokens = Some(number),
-                _ => usage.cache_write_tokens = Some(number),
+                0 => usage.input_tokens = number as f64,
+                1 => usage.output_tokens = number as f64,
+                2 => usage.cache_read_tokens = Some(number as f64),
+                _ => usage.cache_write_tokens = Some(number as f64),
             }
         }
     }
@@ -1274,8 +1275,8 @@ impl LlmAdapter for DeepSeekAdapter {
             models.push(LlmDiscoveredModel {
                 id: id.into(),
                 name: official.map(|entry| entry.display_name.clone()),
-                context_window: Some(DEFAULT_MODEL_CONTEXT_WINDOW),
-                max_tokens: Some(DEFAULT_MAX_TOKENS),
+                context_window: Some(DEFAULT_MODEL_CONTEXT_WINDOW as f64),
+                max_tokens: Some(DEFAULT_MAX_TOKENS as f64),
                 input_modalities: Some(if official.is_some_and(|entry| entry.image) {
                     vec![ModelModality::Text, ModelModality::Image]
                 } else {
@@ -1312,11 +1313,11 @@ impl LlmAdapter for DeepSeekAdapter {
             }),
             badge: None,
             context: Some(LlmModelContext {
-                context_window: DEFAULT_MODEL_CONTEXT_WINDOW,
+                context_window: DEFAULT_MODEL_CONTEXT_WINDOW as f64,
             }),
-            default_max_tokens: Some(DEFAULT_MAX_TOKENS),
+            default_max_tokens: Some(DEFAULT_MAX_TOKENS as f64),
             reasoning: Some(reasoning_efforts(true, None)),
-            system_prompt_update: Some("in-history".into()),
+            system_prompt_update: Some(SystemPromptUpdate::InHistory),
             tool_update: Some(ToolUpdate::AdditionOnly),
         })
     }
@@ -1496,10 +1497,10 @@ impl LlmAdapter for DeepSeekAdapter {
 pub fn deepseek_image_budget() -> LlmImageRequestBudget {
     LlmImageRequestBudget {
         representation: ImageBudgetRepresentation::Base64,
-        max_bytes: Some(DEFAULT_MAX_INLINE_REQUEST_IMAGE_BYTES),
+        max_bytes: Some(DEFAULT_MAX_INLINE_REQUEST_IMAGE_BYTES as f64),
         max_images: None,
-        byte_quantum: Some(DEFAULT_IMAGE_OFFLOAD_BYTE_QUANTUM),
-        count_quantum: Some(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM),
+        byte_quantum: Some(DEFAULT_IMAGE_OFFLOAD_BYTE_QUANTUM as f64),
+        count_quantum: Some(DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM as f64),
     }
 }
 

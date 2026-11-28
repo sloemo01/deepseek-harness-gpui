@@ -611,10 +611,10 @@ pub async fn to_pi_context_with_images(
     }
     let budget = LlmImageRequestBudget {
         representation: ImageBudgetRepresentation::Base64,
-        max_bytes: images.max_request_image_bytes,
-        max_images: images.max_request_images,
+        max_bytes: images.max_request_image_bytes.map(|v| v as f64),
+        max_images: images.max_request_images.map(|v| v as f64),
         byte_quantum: None,
-        count_quantum: images.image_offload_count_quantum,
+        count_quantum: images.image_offload_count_quantum.map(|v| v as f64),
     };
     if let Some(failure) = request_image_budget_failure(
         split.messages,

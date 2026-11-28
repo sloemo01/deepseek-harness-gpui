@@ -235,10 +235,10 @@ pub fn fold_assistant_message(
         cache_creation_input_tokens: 0,
         model: model.clone(),
     });
-    folded.input_tokens += usage.input_tokens;
-    folded.output_tokens += usage.output_tokens;
-    folded.cache_read_input_tokens += usage.cache_read_tokens.unwrap_or(0);
-    folded.cache_creation_input_tokens += usage.cache_write_tokens.unwrap_or(0);
+    folded.input_tokens += usage.input_tokens as u64;
+    folded.output_tokens += usage.output_tokens as u64;
+    folded.cache_read_input_tokens += usage.cache_read_tokens.unwrap_or(0.0) as u64;
+    folded.cache_creation_input_tokens += usage.cache_write_tokens.unwrap_or(0.0) as u64;
     folded.model = model.clone();
 }
 

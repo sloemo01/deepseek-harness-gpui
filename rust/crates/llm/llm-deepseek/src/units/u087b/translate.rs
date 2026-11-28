@@ -97,10 +97,10 @@ fn update_usage(usage: &mut TokenUsage, raw: &Value) -> Result<(), LlmError> {
             return Err(malformed(format!("invalid {wire}")));
         };
         match local {
-            "input" => usage.input_tokens = number,
-            "output" => usage.output_tokens = number,
-            "cache-read" => usage.cache_read_tokens = Some(number),
-            _ => usage.cache_write_tokens = Some(number),
+            "input" => usage.input_tokens = number as f64,
+            "output" => usage.output_tokens = number as f64,
+            "cache-read" => usage.cache_read_tokens = Some(number as f64),
+            _ => usage.cache_write_tokens = Some(number as f64),
         }
     }
     Ok(())

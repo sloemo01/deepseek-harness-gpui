@@ -457,12 +457,14 @@ fn offloaded_image_prefix_count(lengths: &[u64], budget: &LlmImageRequestBudget)
     let excess_count = budget
         .max_images
         .map_or(0, |max| lengths.len().saturating_sub(max as usize) as u64);
-    let excess_bytes = budget.max_bytes.map_or(0, |max| total.saturating_sub(max));
+    let excess_bytes = budget
+        .max_bytes
+        .map_or(0, |max| total.saturating_sub(max as u64));
     if excess_count == 0 && excess_bytes == 0 {
         return 0;
     }
-    let count_quantum = budget.count_quantum.unwrap_or(1).max(1);
-    let byte_quantum = budget.byte_quantum.unwrap_or(1).max(1);
+    let count_quantum = budget.count_quantum.unwrap_or(1.0).max(1.0) as u64;
+    let byte_quantum = budget.byte_quantum.unwrap_or(1.0).max(1.0) as u64;
     let remove_count = if excess_count == 0 {
         0
     } else {
