@@ -429,7 +429,11 @@ async fn timed_execute_rejects_invalid_timeout_argument() {
         let error = (tool.execute)(arguments, &exec)
             .await
             .expect_err("must fail");
-        assert_eq!(error.name.as_deref(), Some("ToolArgsError"), "timeout {bad}");
+        assert_eq!(
+            error.name.as_deref(),
+            Some("ToolArgsError"),
+            "timeout {bad}"
+        );
         assert_eq!(
             error.message,
             "invalid arguments: timeout must be -1 or a positive integer up to 2147483 seconds",

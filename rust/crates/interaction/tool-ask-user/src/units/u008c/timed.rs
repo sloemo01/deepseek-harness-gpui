@@ -12,8 +12,8 @@ use std::sync::Arc;
 use dsh_prelude::serde_json::{Value, json};
 
 use super::facade::{
-    QuestionWait, TimedUserQuestionResult, ToolContextUnavailableError, ToolDefinition,
-    HarnessError, UserQuestions, render_json, service_error,
+    HarnessError, QuestionWait, TimedUserQuestionResult, ToolContextUnavailableError,
+    ToolDefinition, UserQuestions, render_json, service_error,
 };
 use super::questions::{
     answer_result, execution_parts, parse_questions, parse_timeout_arg, question_request,
@@ -108,10 +108,7 @@ pub fn timed_tool_definition(
                     call_id,
                     timed: false,
                 });
-                let result = user_questions
-                    .ask(request)
-                    .await
-                    .map_err(service_error)?;
+                let result = user_questions.ask(request).await.map_err(service_error)?;
                 Ok(answer_result(result).to_value())
             })
         }),

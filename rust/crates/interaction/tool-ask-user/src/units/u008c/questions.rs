@@ -11,8 +11,8 @@ use dsh_prelude::serde_json::{self, Value};
 
 use super::facade::{
     AgentHandle, AskUserQuestionAnswer, AskUserQuestionAnswerItem, AskUserQuestionItem,
-    AskUserQuestionOption, AskUserQuestionRequest, CancellationToken, HarnessError,
-    ToolArgsError, ToolExecution,
+    AskUserQuestionOption, AskUserQuestionRequest, CancellationToken, HarnessError, ToolArgsError,
+    ToolExecution,
 };
 use super::schema::MAX_TIMEOUT_SECONDS;
 
@@ -100,17 +100,14 @@ pub fn parse_questions(args: &Value) -> Result<Vec<ToolQuestion>, HarnessError> 
         .get("questions")
         .and_then(Value::as_array)
         .ok_or_else(|| {
-            ToolArgsError::new(vec![
-                "questions must be an array".to_string(),
-            ]).into_harness_error()
+            ToolArgsError::new(vec!["questions must be an array".to_string()]).into_harness_error()
         })?;
     questions
         .iter()
         .map(|question| {
             serde_json::from_value::<ToolQuestion>(question.clone()).map_err(|error| {
-                ToolArgsError::new(vec![format!(
-                    "invalid question item: {error}"
-                )]).into_harness_error()
+                ToolArgsError::new(vec![format!("invalid question item: {error}")])
+                    .into_harness_error()
             })
         })
         .collect()
@@ -122,7 +119,8 @@ pub fn validate_timeout(timeout: i64) -> Result<i64, HarnessError> {
     if timeout != -1 && !(1..=MAX_TIMEOUT_SECONDS).contains(&timeout) {
         return Err(ToolArgsError::new(vec![
             "timeout must be -1 or a positive integer up to 2147483 seconds".to_string(),
-        ]).into_harness_error());
+        ])
+        .into_harness_error());
     }
     Ok(timeout)
 }
@@ -144,7 +142,8 @@ pub fn parse_timeout_arg(args: &Value) -> Result<Option<i64>, HarnessError> {
     } else {
         return Err(ToolArgsError::new(vec![
             "timeout must be -1 or a positive integer up to 2147483 seconds".to_string(),
-        ]).into_harness_error());
+        ])
+        .into_harness_error());
     };
     Ok(Some(timeout))
 }
@@ -163,7 +162,8 @@ pub fn validate_question_ids(questions: &[ToolQuestion]) -> Result<(), HarnessEr
                 serde_json::to_string(&question.id).unwrap_or_else(|_| question.id.clone());
             return Err(ToolArgsError::new(vec![format!(
                 "question id {serialized} must be unique within this call"
-            )]).into_harness_error());
+            )])
+            .into_harness_error());
         }
     }
     Ok(())

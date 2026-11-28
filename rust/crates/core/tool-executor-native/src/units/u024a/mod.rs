@@ -12,7 +12,7 @@ use dsh_core_scope::units::u041a::ScopeKey;
 use dsh_core_tools::units::u022a::{ToolExecutorRegistration, ToolRegistry};
 use dsh_core_tools::units::u022b::{
     BoxFuture, HarnessError, ToolBatchError, ToolBatchInput, ToolBatchResult, ToolDefinition,
-    ToolExecutor, ToolExecutionPipeline, ToolModelInput, execute_tool_batch, project_tool_schema,
+    ToolExecutionPipeline, ToolExecutor, ToolModelInput, execute_tool_batch, project_tool_schema,
 };
 
 /// Cordis plugin name.
@@ -90,9 +90,7 @@ pub fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dsh_core_tools::units::u022b::{
-        ContentBlock, DefineToolOptions, ToolSignal, define_tool,
-    };
+    use dsh_core_tools::units::u022b::{ContentBlock, DefineToolOptions, ToolSignal, define_tool};
     use dsh_prelude::serde_json::json;
 
     fn echo_registry() -> (ToolRegistry, dsh_core_tools::units::u022a::ToolRegistration) {
