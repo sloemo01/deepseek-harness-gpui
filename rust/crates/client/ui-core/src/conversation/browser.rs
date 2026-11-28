@@ -132,12 +132,24 @@ pub enum TranscriptRowDetail {
     Note(String),
 }
 
+/// Usage and elapsed-time metadata carried by the assistant row that ended a
+/// model turn. Duration is filled when the matching `turn/end` event arrives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscriptTurnStats {
+    pub turn: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub total_tokens: u64,
+    pub duration_ms: Option<u64>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscriptRow {
     pub key: String,
     pub kind: TranscriptRowKind,
     pub content: TranscriptRowContent,
     pub detail: Option<TranscriptRowDetail>,
+    pub stats: Option<TranscriptTurnStats>,
     pub seq: Option<i64>,
     pub streaming: bool,
 }
@@ -154,6 +166,7 @@ impl TranscriptRow {
             kind,
             content,
             detail: None,
+            stats: None,
             seq: Some(seq),
             streaming: false,
         }
@@ -227,6 +240,7 @@ fn row_bytes(row: &TranscriptRow) -> usize {
     row.key.len()
         + content_bytes(&row.content)
         + row.detail.as_ref().map_or(0, detail_bytes)
+        + row.stats.as_ref().map_or(0, |_| 40)
         + row.seq.map_or(0, |_| 8)
 }
 
@@ -253,6 +267,7 @@ pub struct TranscriptProjection {
     pub rows: Vec<TranscriptRow>,
     pub budget: TranscriptMemoryBudget,
     seen_sequences: HashSet<i64>,
+    turn_starts: BTreeMap<u64, i64>,
     live_attempt_id: Option<String>,
     live_blocks: BTreeMap<usize, LiveStreamBlock>,
     dropped_rows: usize,
@@ -265,6 +280,7 @@ impl Default for TranscriptProjection {
             rows: Vec::new(),
             budget: TranscriptMemoryBudget::default(),
             seen_sequences: HashSet::new(),
+            turn_starts: BTreeMap::new(),
             live_attempt_id: None,
             live_blocks: BTreeMap::new(),
             dropped_rows: 0,
@@ -283,6 +299,7 @@ impl TranscriptProjection {
             } => {
                 self.rows.clear();
                 self.seen_sequences.clear();
+                self.turn_starts.clear();
                 self.live_attempt_id = None;
                 self.live_blocks.clear();
                 for record in records {
@@ -304,9 +321,39 @@ impl TranscriptProjection {
         if self.live_committed_by(event) {
             self.clear_live();
         }
+        if event.event_type == "turn/start"
+            && let Some(turn) = event.data.get("turn").and_then(Value::as_u64)
+        {
+            self.turn_starts.insert(turn, event.time);
+        }
+        if event.event_type == "turn/end" {
+            self.complete_turn_stats(event);
+        }
         let rows = project_event(event);
         self.append_projected_rows(rows);
         self.enforce_memory_budget();
+    }
+
+    fn complete_turn_stats(&mut self, event: &SessionWireEvent) {
+        let Some(turn) = event.data.get("turn").and_then(Value::as_u64) else {
+            return;
+        };
+        let Some(start) = self.turn_starts.get(&turn).copied() else {
+            return;
+        };
+        let duration_ms = event
+            .time
+            .saturating_sub(start)
+            .max(1000)
+            .try_into()
+            .unwrap_or(u64::MAX);
+        for row in &mut self.rows {
+            if let Some(stats) = &mut row.stats
+                && stats.turn == turn
+            {
+                stats.duration_ms = Some(duration_ms);
+            }
+        }
     }
 
     /// Current deterministic render-cache accounting. `bytes` includes row keys,
@@ -580,6 +627,7 @@ impl TranscriptProjection {
                 kind,
                 content,
                 detail: Some(TranscriptRowDetail::Streaming),
+                stats: None,
                 seq: None,
                 streaming: true,
             });
@@ -889,6 +937,26 @@ pub fn project_event(event: &SessionWireEvent) -> Vec<TranscriptRow> {
     }
 }
 
+fn assistant_turn_stats(data: &Value) -> Option<TranscriptTurnStats> {
+    let usage = data.get("usage")?;
+    Some(TranscriptTurnStats {
+        turn: data.get("turn").and_then(Value::as_u64).unwrap_or(1),
+        input_tokens: usage
+            .get("inputTokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        output_tokens: usage
+            .get("outputTokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        total_tokens: usage
+            .get("totalTokens")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
+        duration_ms: None,
+    })
+}
+
 fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
     let mut rows = Vec::new();
     let blocks = event
@@ -896,20 +964,27 @@ fn project_assistant_message(event: &SessionWireEvent) -> Vec<TranscriptRow> {
         .pointer("/message/content")
         .and_then(Value::as_array);
     let Some(blocks) = blocks else { return rows };
+    let mut turn_stats = assistant_turn_stats(&event.data);
     for (ordinal, block) in blocks.iter().enumerate() {
         match block.get("type").and_then(Value::as_str) {
-            Some("text") => rows.push(TranscriptRow::durable(
-                TranscriptRowKind::Assistant,
-                event.seq,
-                ordinal,
-                TranscriptRowContent::Raw(
-                    block
-                        .get("text")
-                        .and_then(Value::as_str)
-                        .unwrap_or_default()
-                        .into(),
-                ),
-            )),
+            Some("text") => {
+                let mut row = TranscriptRow::durable(
+                    TranscriptRowKind::Assistant,
+                    event.seq,
+                    ordinal,
+                    TranscriptRowContent::Raw(
+                        block
+                            .get("text")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .into(),
+                    ),
+                );
+                if row.stats.is_none() {
+                    row.stats = turn_stats.take();
+                }
+                rows.push(row);
+            }
             Some("reasoning") => rows.push(TranscriptRow::durable(
                 TranscriptRowKind::Reasoning,
                 event.seq,
@@ -1023,6 +1098,43 @@ mod tests {
         });
         assert_eq!(projection.rows.len(), 1);
         assert_eq!(projection.rows[0].content.raw_text(), Some("new"));
+    }
+
+    #[test]
+    fn assistant_usage_stats_complete_at_turn_end() {
+        let mut projection = TranscriptProjection::default();
+        for (event_type, seq, time, data) in [
+            ("turn/start", 1, 1_000, json!({"turn":1})),
+            (
+                "assistant/message",
+                2,
+                2_500,
+                json!({
+                    "turn":1,
+                    "step":1,
+                    "message":{"content":[{"type":"text","text":"answer"}]},
+                    "usage":{"inputTokens":3,"outputTokens":5,"totalTokens":8}
+                }),
+            ),
+            ("turn/end", 3, 4_500, json!({"turn":1})),
+        ] {
+            projection.append_event(&SessionWireEvent {
+                event_type: event_type.into(),
+                seq,
+                time,
+                data,
+                ignorable: None,
+            });
+        }
+        let stats = projection
+            .rows
+            .iter()
+            .find_map(|row| row.stats.as_ref())
+            .expect("assistant usage stats");
+        assert_eq!(stats.input_tokens, 3);
+        assert_eq!(stats.output_tokens, 5);
+        assert_eq!(stats.total_tokens, 8);
+        assert_eq!(stats.duration_ms, Some(3_500));
     }
 
     #[test]
