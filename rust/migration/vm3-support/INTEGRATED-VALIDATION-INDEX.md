@@ -1,0 +1,42 @@
+# VM3 integrated validation index
+
+Baseline for current integrated validation: `gpui-rust-rewrite` at `57a22bc1c9`.
+Output branch: `devin/vm3-support-output`.
+
+## Highest-value integrated-head artifacts
+
+| Artifact | Use |
+|---|---|
+| `integrated-production-placeholder-scan/README.md` | Global production placeholder/stub scan: 222 empty generated production placeholders covering 310,418/691,152 oracle LOC (44.91%). |
+| `conversion-quality-integrated-delta/README.md` | Separates durable TS2RUST pipeline findings from stale pre-integration implementation findings and lists revalidation priorities. |
+| `parity-settings-more-integrated-refresh/README.md` | Integrated Settings/More + General parity matrix: 138 rows, 25 defects, no product-composed Settings/More surfaces. |
+| `parity-agent-presets-builtin-plugins/README.md` | Agent preset and built-in plugin parity: 230 oracle surfaces mapped, 190 present-static, 40 partial, 122 defects. |
+| `parity-model-provider-settings/README.md` | Model/provider parity: oracle 42 providers/1,614 models vs Rust hardcoded partial metadata; 28 defects. |
+| `rust-web-ui/README.md` | Implementation-ready Rust browser UI architecture: Leptos+WASM CSR on Axum, `ui-core` extraction boundary, first lanes. |
+
+## TS2RUST pipeline audits
+
+| Artifact | Primary evidence |
+|---|---|
+| `pipeline-bootstrap-resolution/README.md` | Invocation/dependency resolution and baseline fix validation. |
+| `pipeline-type-mapping-semantics/README.md` | Type conversion corpus: 8/41 pass, 27/41 fail, 6/41 partial; invalid/corrupt Rust cases. |
+| `pipeline-jsx-ui-fidelity/README.md` | JSX extraction fidelity: 1,154/1,154 outer roots captured, but 2,873/5,834 JSX syntax nodes hidden inside opaque expressions/attributes. |
+| `pipeline-function-class-coverage/README.md` | Function/class/callable extraction and skeleton omissions. |
+| `pipeline-import-export-graph/README.md` | Import/export/re-export/dependency graph coverage. |
+| `pipeline-ir-construct-coverage/README.md` | AST construct inventory and unhandled-construct matrix. |
+| `pipeline-test-fixture-extraction/README.md` | Oracle fixture extraction, nondeterminism, and missing fixture-validation stage evidence. |
+
+## Per-original-lane conversion-quality reports
+
+- `pipeline-conversion-api-model/`
+- `pipeline-conversion-core-runtime/`
+- `pipeline-conversion-experimental-a/`
+- `pipeline-conversion-experimental-b/`
+- `pipeline-conversion-plugin-apps-shell/`
+- `pipeline-conversion-ui-conversation-tools/`
+- `pipeline-conversion-ui-foundation/`
+- `pipeline-conversion-ui-settings-workspace/`
+
+## Original validation/support lanes
+
+The earlier 50 validation/support lane directories remain in this namespace. Treat implementation-dependent findings in pre-integration artifacts as historical unless the integrated delta report marks them still valid.
