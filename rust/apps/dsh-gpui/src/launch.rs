@@ -34,6 +34,7 @@ pub enum Startup {
 pub struct Launch {
     runtime: tokio::runtime::Runtime,
     backend: Option<Arc<BackendController<ProcessBackend>>>,
+    backend_error: Option<String>,
     activations: mpsc::UnboundedSender<Activation>,
     pending: Option<mpsc::UnboundedReceiver<Activation>>,
     backend_states: Option<mpsc::UnboundedReceiver<BackendState>>,
@@ -64,19 +65,27 @@ impl Launch {
             .build()
             .expect("desktop launch runtime");
         let (states, backend_states) = mpsc::unbounded_channel();
-        let backend = host_launch(&instance_directory()).map(|launch| {
-            BackendController::new(
-                move |generation, on_failure| {
-                    ProcessBackend::new(launch.clone(), generation, on_failure)
-                },
-                move |state: &BackendState| {
-                    let _ = states.send(state.clone());
-                },
-            )
-        });
+        let (backend, backend_error) = match host_launch(&instance_directory()) {
+            Ok(launch) => (
+                Some(BackendController::new(
+                    move |generation, on_failure| {
+                        ProcessBackend::new(launch.clone(), generation, on_failure)
+                    },
+                    move |state: &BackendState| {
+                        let _ = states.send(state.clone());
+                    },
+                )),
+                None,
+            ),
+            Err(error) => {
+                tracing_error(&error);
+                (None, Some(error))
+            }
+        };
         Startup::Owner(Self {
             runtime,
             backend,
+            backend_error,
             activations,
             pending: Some(pending),
             backend_states: Some(backend_states),
@@ -112,6 +121,11 @@ impl Launch {
         self.backend.clone()
     }
 
+    /// Exact launch-time reason no backend child can exist in this process.
+    pub fn backend_error(&self) -> Option<String> {
+        self.backend_error.clone()
+    }
+
     /// Host-capable runtime used by verified native services whose public APIs
     /// are async tokio operations (notably open-in-app resolution/launching).
     pub fn runtime_handle(&self) -> tokio::runtime::Handle {
@@ -143,26 +157,29 @@ impl Launch {
 }
 
 /// `DSH_DESKTOP_HOST` names the Host executable; otherwise a sibling `dsh`
-/// binary is used. Without either the shell runs without a backend.
-fn host_launch(instance_dir: &std::path::Path) -> Option<HostLaunch> {
+/// binary is used. The exact absence reason stays user-visible because a shell
+/// without this child cannot compose sessions, terminal controllers, or settings.
+fn host_launch(instance_dir: &std::path::Path) -> Result<HostLaunch, String> {
     let program = std::env::var_os("DSH_DESKTOP_HOST")
         .map(PathBuf::from)
         .or_else(|| {
             let sibling = std::env::current_exe().ok()?.with_file_name("dsh");
             sibling.is_file().then_some(sibling)
+        })
+        .ok_or_else(|| {
+            "desktop backend executable is unavailable: set DSH_DESKTOP_HOST or place a dsh binary beside dsh-gpui".to_owned()
         })?;
     let layout = desktop_runtime::layout(instance_dir);
     if let Err(error) = desktop_runtime::ensure_project_profile(&layout.project_dir) {
-        tracing_error(&format!(
+        return Err(format!(
             "desktop project profile initialization failed at {}: {error}",
             layout.project_dir.display()
         ));
-        return None;
     }
     let primary_runtime = std::env::var_os("DSH_PRIMARY_RUNTIME")
         .map(PathBuf::from)
         .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
-    Some(HostLaunch {
+    Ok(HostLaunch {
         program,
         args: vec![
             "desktop-host".into(),
