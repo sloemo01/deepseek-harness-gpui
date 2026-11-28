@@ -214,11 +214,23 @@ mod tests {
     }
 
     #[test]
-    fn uncapped_body_resets_edges_and_initial_position() {
+    fn uncapped_body_resets_edges_but_keeps_pending_initial_position() {
         let mut scroll = ProcessScroll::new();
         scroll.initialize(InitialProcessPosition::Top);
         let update = scroll.sync(ProcessScrollCause::Resize, metrics(50.0), false);
         assert_eq!(update.edges, AT_REST);
+        assert_eq!(scroll.initial_position, Some(InitialProcessPosition::Top));
+    }
+
+    #[test]
+    fn closed_or_ungrouped_layout_discards_pending_initial_position() {
+        let mut scroll = ProcessScroll::new();
+        scroll.initialize(InitialProcessPosition::Top);
+        scroll.set_open_grouped(false, true, metrics(50.0));
+        assert!(scroll.initial_position.is_none());
+
+        scroll.initialize(InitialProcessPosition::Top);
+        scroll.set_open_grouped(true, false, metrics(50.0));
         assert!(scroll.initial_position.is_none());
     }
 

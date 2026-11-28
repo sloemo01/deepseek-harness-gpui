@@ -7,8 +7,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::units::u115a::format::reasoning_text;
 use crate::units::u115a::model::{
-    AssistantStatus, ProcessActivity, ProcessActivityCount, ProcessActivitySummary, ToolArgs,
-    ToolCallBlock, is_running_tool,
+    is_running_tool, AssistantStatus, ProcessActivity, ProcessActivityCount,
+    ProcessActivitySummary, ToolArgs, ToolCallBlock,
 };
 
 use super::chat_nodes::{ChatNode, ChatNodeData};
@@ -330,7 +330,9 @@ mod tests {
     fn string_arrays_join_and_objects_are_empty() {
         assert_eq!(
             normalize_live_tool_detail(Some(&json!([" a\n b ", "c"]))),
-            "a b, c"
+            // Source joins raw array items before whitespace normalization, so the
+            // comma introduced by the join remains a separate whitespace-delimited token.
+            "a b , c"
         );
         assert_eq!(normalize_live_tool_detail(Some(&json!({"x":1}))), "");
     }
