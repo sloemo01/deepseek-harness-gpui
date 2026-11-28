@@ -509,6 +509,7 @@ struct ChatRuntime {
     session: Option<std::sync::Arc<api::Session>>,
     sessions: Option<std::sync::Arc<ClientSessions>>,
     session_client: Option<remote::HostUnaryClient>,
+    host_runtime: Option<tokio::runtime::Handle>,
     workspaces: Option<Arc<ClientWorkspaceModel>>,
     workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
     session_control: Option<remote::NativeSessionControlControl>,
@@ -630,12 +631,27 @@ impl ChatRuntime {
             self.error = Some("Host session is not connected".into());
             return;
         };
-        session.begin_submission(BeginSubmissionInput {
+        let submission = session.begin_submission(BeginSubmissionInput {
             mode: PromptMode::Queue,
-            text,
+            text: text.clone(),
             attachments: Vec::new(),
             on_accept: None,
             on_retire: None,
+        });
+        let Some(runtime) = self.host_runtime.clone() else {
+            submission.abandon();
+            self.error = Some("Host session runtime is unavailable".into());
+            return;
+        };
+        runtime.spawn(async move {
+            let _ = session
+                .prompt(
+                    vec![api::PromptContentPart::Text { text }],
+                    PromptMode::Queue,
+                    None,
+                    Some(submission.request_id),
+                )
+                .await;
         });
     }
 }
@@ -13166,6 +13182,7 @@ fn main() {
                                             terminals,
                                             client,
                                             hint,
+                                            tokio::runtime::Handle::current(),
                                         ))
                                     }
                                     .await;
@@ -13191,6 +13208,7 @@ fn main() {
                                     terminals,
                                     client,
                                     hint,
+                                    host_runtime,
                                 )) => {
                                     let mut workspace_invalidations = workspaces.invalidations();
                                     let (session_list_tx, mut session_list_invalidations) =
@@ -13208,6 +13226,7 @@ fn main() {
                                         runtime.session_control = Some(session_control);
                                         runtime.workspace_subscription = Some(workspace_subscription);
                                         runtime.session_client = Some(client);
+                                        runtime.host_runtime = Some(host_runtime);
                                         runtime.sessions = Some(sessions_for_runtime);
                                         runtime.terminals = Some(terminals_for_runtime);
                                         runtime.session_list_subscription = Some(session_list_subscription);
