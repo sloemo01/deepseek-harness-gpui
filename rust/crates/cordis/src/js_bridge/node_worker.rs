@@ -160,7 +160,6 @@ impl NodeJsBridge {
                 message: "node worker stdout pipe unavailable".to_owned(),
             })?;
 
-        let stdin = Arc::new(Mutex::new(stdin));
         let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
         let reader_pending = pending.clone();
         let stdin = Arc::new(Mutex::new(stdin));
