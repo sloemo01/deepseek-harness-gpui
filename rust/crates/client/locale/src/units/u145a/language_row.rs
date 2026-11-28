@@ -75,7 +75,7 @@ impl Render for LanguageRow {
                 .gap(px(12.0))
                 .h(px(36.0))
                 .px(px(14.0))
-                .rounded(px(8.0))
+                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
                 .bg(palette.alias_bg_module_platform)
                 .hover(|style| style.bg(palette.alias_interactive_bg_hover))
                 .cursor_pointer()
@@ -90,7 +90,7 @@ impl Render for LanguageRow {
                 .child(
                     icon("chevron-down-outline")
                         .size(16.0)
-                        .color(palette.alias_label_secondary),
+                        .color(palette.alias_label_primary),
                 ),
         );
         if self.open {
@@ -101,9 +101,9 @@ impl Render for LanguageRow {
                     .right(px(0.0))
                     .min_w(px(144.0))
                     .p(px(4.0))
-                    .rounded(px(16.0))
-                    .bg(palette.alias_bg_layer_3)
-                    .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
+                    .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+                    .bg(palette.menu_surface_fill)
+                    .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
                     .flex()
                     .flex_col()
                     .children(self.snapshot.locales.iter().map(|option| {
@@ -116,11 +116,11 @@ impl Render for LanguageRow {
                             )))
                             .flex()
                             .items_center()
-                            .justify_between()
-                            .gap(px(16.0))
-                            .h(px(34.0))
+                            .gap(px(6.0))
+                            .min_h(px(34.0))
+                            .py(px(6.0))
                             .px(px(8.0))
-                            .rounded(px(12.0))
+                            .rounded(px(dsh_ui_prelude::metrics::radius::MD))
                             .cursor_pointer()
                             .text_size(px(13.0))
                             .line_height(px(20.0))
@@ -129,14 +129,14 @@ impl Render for LanguageRow {
                             .on_click(
                                 cx.listener(move |this, _, _, cx| this.choose(id.clone(), cx)),
                             )
-                            .child(option.label.clone())
-                            .child(div().w(px(16.0)).when(selected, |check| {
+                            .child(div().flex_1().min_w_0().child(option.label.clone()))
+                            .when(selected, |check| {
                                 check.child(
                                     icon("check-outline")
-                                        .size(16.0)
-                                        .color(palette.alias_label_secondary),
+                                        .size(14.0)
+                                        .color(palette.alias_label_primary),
                                 )
-                            }))
+                            })
                     })),
             );
         }

@@ -1,6 +1,6 @@
 use dsh_ui_prelude::Locale;
 /// Exact `locales.ts` dictionary lookup in `Locale::ALL` order.
-pub(super) fn message(locale: Locale, key: &str) -> &'static str {
+pub fn message(locale: Locale, key: &str) -> &'static str {
     let row = match key {
         "edit-label" => [
             "Edit shortcut for {command}",

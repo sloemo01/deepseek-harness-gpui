@@ -1,0 +1,85 @@
+{
+  "source": {
+    "oracleRoot": "/Users/devin/repos/deepseek-harness/packages",
+    "rustRoot": "rust/crates/client/web/src"
+  },
+  "settingsWelcome": {
+    "namespace": "ui-settings-general",
+    "field": "welcomeNoticeVersion",
+    "version": "2026-09-28.1",
+    "writeOperation": {
+      "op": "set",
+      "path": ["welcomeNoticeVersion"],
+      "value": "2026-09-28.1"
+    },
+    "readbackRule": "dismiss only when result.value.value.welcomeNoticeVersion is exactly 2026-09-28.1",
+    "oracleEvidence": [
+      "client/ui-settings-models/src/client/welcome-store.ts:68-85",
+      "client/ui-settings-models/src/client/WelcomeNotice.tsx:52-75"
+    ],
+    "rustEvidence": [
+      "browser_settings.rs:8-61",
+      "browser_app.rs:632-656"
+    ]
+  },
+  "modalGeometry": {
+    "width": "min(600px, 100%)",
+    "contentPaddingPx": 28,
+    "mobileBreakpointPx": 560,
+    "mobileContentPaddingPx": 24,
+    "titleFontPx": 20,
+    "titleLineHeightPx": 28,
+    "bodyFontPx": 14,
+    "bodyLineHeightPx": 24,
+    "errorFontPx": 14,
+    "errorLineHeightPx": 22,
+    "primaryHeightPx": 36,
+    "oracleEvidence": [
+      "client/ui-settings-models/src/client/OnboardingModal.module.css:1-33",
+      "client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75"
+    ],
+    "rustEvidence": [
+      "browser_shell.css:5715-5807",
+      "shell_copy.json:settings.onboarding"
+    ]
+  },
+  "frameGeometry": {
+    "centerMinPx": 400,
+    "sidebarMinPx": 264,
+    "sidebarMaxPx": 420,
+    "sidebarDefaultPx": 280,
+    "sidebarCollapsedPx": 56,
+    "sidebarDrawerBreakpointPx": 768,
+    "sidebarAutoCollapsePx": 1024,
+    "rightbarMinPx": 300,
+    "rightbarMaxRatio": 0.7,
+    "rightbarDefaultRatio": 0.45,
+    "rightbarTrackRule": "if viewport - sidebar - 400 < 300 then rightbar track is zero, otherwise min(available, clamp(requested,300,viewport*0.7))",
+    "oracleEvidence": [
+      "client/ui-layout/src/client/columns.ts:11-63",
+      "client/ui-layout/src/client/stores.ts:103-135"
+    ],
+    "rustEvidence": [
+      "browser_app.rs:148-156",
+      "browser_geometry.rs:17-43",
+      "browser_geometry.rs:45-52 plus browser_app.rs narrow_expanded/sidebar_closed wiring"
+    ]
+  },
+  "terminalPanel": {
+    "endpoint": "terminal/shells",
+    "argumentKey": "agentId",
+    "errorCapChars": 512,
+    "failureContainment": "terminal pane local Failed state; no global disconnected banner",
+    "oracleEvidence": [
+      "api/terminal-controller/lib/typert.remote-client.d.ts"
+    ],
+    "rustEvidence": [
+      "browser_app.rs:564-586",
+      "browser_app.rs:680-700"
+    ]
+  },
+  "liveCapture": {
+    "captured": false,
+    "reason": "backend composition incomplete in this lane; terminal/shells was already observed as 404 centrally and settings persistence failure must be proven with a live composed backend before ownership can be assigned"
+  }
+}

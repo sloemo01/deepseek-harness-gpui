@@ -11,7 +11,7 @@ use dsh_ui_prelude::gpui::{
     AnyElement, App, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
     Styled, div, px,
 };
-use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale};
 
 fn first_lower(text: &str) -> String {
     let mut chars = text.chars();
@@ -348,49 +348,54 @@ pub fn render_turn_process_footer(
                 .child(part_text),
         );
     }
+    let delta = cx.theme().typography.delta();
     let mut row = div()
         .flex()
         .flex_row()
         .items_center()
         .h_full()
-        .gap(px(6.0))
-        .text_size(px(14.0))
-        .line_height(px(24.0))
+        .text_size(px(cx.theme().typography.content_font_size))
+        .line_height(px(24.0 + delta))
         .text_color(p.alias_label_tertiary)
         .child(label);
     if content.can_collapse {
-        row = row.child(
-            icon(if open {
-                "chevron-up-outline"
-            } else {
-                "chevron-down-outline"
-            })
-            .size(14.0),
-        );
+        // The oracle keeps one chevron-down asset and rotates it 180° while open.
+        let chevron = dsh_ui_prelude::gpui::svg()
+            .path(dsh_ui_prelude::icons::icon_asset_path(
+                "chevron-down-outline",
+                dsh_ui_prelude::icons::IconWeight::Regular,
+            ))
+            .size(px(14.0))
+            .text_color(p.alias_label_tertiary)
+            .with_transformation(dsh_ui_prelude::gpui::Transformation::rotate(
+                dsh_ui_prelude::gpui::radians(if open { std::f32::consts::PI } else { 0.0 }),
+            ));
+        row = row.child(div().flex_none().ml(px(4.0)).child(chevron));
     }
     let row: AnyElement = if content.can_collapse {
         if let Some(action) = on_toggle {
             let click_action = action.clone();
             let key_action = action.clone();
-            row.id(dsh_ui_prelude::gpui::ElementId::Name(
-                format!(
-                    "turn-process-footer-{}-{}",
-                    input.data.turn,
-                    input.data.answer_step.unwrap_or(0)
-                )
-                .into(),
-            ))
-            .cursor_pointer()
-            .focusable()
-            .tab_index(0)
-            .on_click(move |_, window, cx| click_action(window, cx))
-            .on_key_down(move |event, window, cx| {
-                if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    cx.stop_propagation();
-                    key_action(window, cx);
-                }
-            })
-            .into_any_element()
+            row.hover(move |style| style.text_color(p.alias_label_secondary))
+                .id(dsh_ui_prelude::gpui::ElementId::Name(
+                    format!(
+                        "turn-process-footer-{}-{}",
+                        input.data.turn,
+                        input.data.answer_step.unwrap_or(0)
+                    )
+                    .into(),
+                ))
+                .cursor_pointer()
+                .focusable()
+                .tab_index(0)
+                .on_click(move |_, window, cx| click_action(window, cx))
+                .on_key_down(move |event, window, cx| {
+                    if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        key_action(window, cx);
+                    }
+                })
+                .into_any_element()
         } else {
             row.into_any_element()
         }
@@ -399,7 +404,7 @@ pub fn render_turn_process_footer(
     };
     div()
         .w_full()
-        .h(px(33.0))
+        .h(px(33.0 + delta))
         .pb(px(8.0))
         .border_b(px(0.5))
         .border_color(p.alias_border_l2)

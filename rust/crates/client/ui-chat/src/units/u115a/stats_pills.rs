@@ -7,6 +7,8 @@ use std::rc::Rc;
 use dsh_client_ui_conversation::units::u117a::records::{
     ConversationNode, ToolPhase as ConversationToolPhase,
 };
+use dsh_client_ui_conversation::units::u117c::popover::{self, PopoverViewport};
+use dsh_client_ui_conversation::units::u119c::{InputBarSlot, InputBarSlotRenderer};
 use dsh_llm_token_meter::units::u090b::{TokenUsageProjection, TokenUsageProjectionDefinition};
 use dsh_session_session_stats::units::u028c::{
     SESSION_STATS_PROJECTION_KEY, SessionStatsProjection,
@@ -613,7 +615,12 @@ fn pill_label(model: &StatPillModel) -> AnyElement {
     row.into_any_element()
 }
 
-fn stat_dialog(model: &StatPillModel, dispatch: &StatsPillDispatch, cx: &App) -> AnyElement {
+fn stat_dialog(
+    model: &StatPillModel,
+    dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
+    cx: &App,
+) -> AnyElement {
     let p = cx.theme().palette;
     let close = dispatch.clone();
     let stat = model.stat;
@@ -665,18 +672,33 @@ fn stat_dialog(model: &StatPillModel, dispatch: &StatsPillDispatch, cx: &App) ->
         .absolute()
         .bottom(relative(1.0))
         .left_0()
-        .mb(px(8.0))
-        .min_w(px(300.0))
-        .max_w(px(440.0))
+        .mb(px(10.0))
+        .min_w(px(popover::clamped_width_bounds(
+            300.0,
+            440.0,
+            viewport.width,
+        )
+        .0))
+        .max_w(px(popover::clamped_width_bounds(
+            300.0,
+            440.0,
+            viewport.width,
+        )
+        .1))
+        .max_h(px(popover::max_height(viewport)))
+        .overflow_x_hidden()
+        .overflow_y_scroll()
         .p(px(16.0))
-        .rounded(px(12.0))
+        .rounded(px(16.0))
+        .border(px(0.5))
+        .border_color(p.alias_border_l2)
         .bg(p.specific_menu)
         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
         .text_size(px(12.0))
         .line_height(px(18.0))
         .text_color(p.alias_label_secondary)
         .child(title)
-        .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l2))
+        .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
         .child(div().flex().flex_col().children(rows))
         .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
         .into_any_element();
@@ -718,6 +740,7 @@ pub fn render_stat_pill(
     model: &StatPillModel,
     open: bool,
     dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> AnyElement {
     let p = cx.theme().palette;
@@ -779,7 +802,7 @@ pub fn render_stat_pill(
     };
     let mut root = div().relative().flex().flex_none().min_w_0().child(pill);
     if open && model.interactive {
-        root = root.child(stat_dialog(model, dispatch, cx));
+        root = root.child(stat_dialog(model, dispatch, viewport, cx));
     } else if open {
         root = root.child(pinned_stat_tooltip(&model.text, stat, dispatch, cx));
     }
@@ -794,16 +817,56 @@ pub fn render_stats_pills(
     usage: Option<&StatPillModel>,
     open: ComposerStatsOpen,
     dispatch: &StatsPillDispatch,
+    viewport: PopoverViewport,
     cx: &App,
 ) -> Vec<AnyElement> {
     let mut entries = Vec::new();
     if let Some(activity) = activity {
-        entries.push(render_stat_pill(activity, open.activity, dispatch, cx));
+        entries.push(render_stat_pill(
+            activity,
+            open.activity,
+            dispatch,
+            viewport,
+            cx,
+        ));
     }
     if let Some(usage) = usage {
-        entries.push(render_stat_pill(usage, open.usage, dispatch, cx));
+        entries.push(render_stat_pill(usage, open.usage, dispatch, viewport, cx));
     }
     entries
+}
+
+/// Native replacement for the two ordered `conversation.composer.dock` list
+/// entries. The bridge owns cloned fixed-size pill projections; live updates
+/// still replace the InputBar props rather than retaining a growing cache.
+pub fn stats_pills_dock_slot_renderer(
+    activity: Option<StatPillModel>,
+    usage: Option<StatPillModel>,
+    open: ComposerStatsOpen,
+    dispatch: StatsPillDispatch,
+) -> InputBarSlotRenderer {
+    Box::new(move |slot, _locked, viewport, cx| {
+        if slot != InputBarSlot::Dock {
+            return None;
+        }
+        let entries = render_stats_pills(
+            activity.as_ref(),
+            usage.as_ref(),
+            open,
+            &dispatch,
+            viewport,
+            cx,
+        );
+        (!entries.is_empty()).then(|| {
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(12.0))
+                .children(entries)
+                .into_any_element()
+        })
+    })
 }
 
 #[cfg(test)]
@@ -1042,5 +1105,21 @@ mod tests {
         );
         assert_eq!(activity.expect("activity").segments[0], "8 turns 13 steps");
         assert_eq!(usage_model.expect("usage").segments[0], "105 tok");
+    }
+
+    #[test]
+    fn detailed_dialog_width_and_height_clamp_to_the_oracle_viewport() {
+        assert_eq!(
+            popover::clamped_width_bounds(300.0, 440.0, 800.0),
+            (300.0, 440.0)
+        );
+        assert_eq!(
+            popover::clamped_width_bounds(300.0, 440.0, 320.0),
+            (296.0, 296.0)
+        );
+        assert_eq!(
+            popover::max_height(PopoverViewport::new(320.0, 480.0)),
+            456.0
+        );
     }
 }

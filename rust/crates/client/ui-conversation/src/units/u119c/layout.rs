@@ -72,13 +72,11 @@ pub fn conversation_width_axis(
         };
     }
     let side_clearance = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE;
-    let fallback = (column_width * dsh_ui_prelude::metrics::conversation::CHAT_CONTENT_RATIO)
-        .clamp(
-            dsh_ui_prelude::metrics::conversation::CHAT_CONTENT_MIN,
-            dsh_ui_prelude::metrics::conversation::CHAT_CONTENT_MAX,
-        )
-        .min((column_width - 2.0 * side_clearance).max(0.0));
-    let content_width = user_width.unwrap_or(fallback).max(0.0);
+    // `ConversationWidthControls.resolveContentWidth`: adaptive width is
+    // clamp(680px, column * 0.64, 880px); an explicit preference has a 640px
+    // floor and a column - 176px ceiling. Neither is additionally clamped by
+    // the composer side clearance.
+    let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);
     ConversationWidthAxis {
         content_width,
         composer_card_max_width: content_width + 32.0,
@@ -156,21 +154,6 @@ pub fn hero_composer_geometry(axis: ConversationWidthAxis) -> HeroComposerGeomet
     }
 }
 
-/// Drag one side handle to a pointer x inside the transcript column and return
-/// the user width to publish. The width is centered, so moving either edge by
-/// `dx` changes total width by `2dx`.
-pub fn dragged_chat_width(column_width: f32, pointer_x: f32, right_edge: bool) -> f32 {
-    let center = column_width / 2.0;
-    let half = if right_edge {
-        pointer_x - center
-    } else {
-        center - pointer_x
-    };
-    (half * 2.0)
-        .max(0.0)
-        .min((column_width - 2.0 * dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE).max(0.0))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,17 +176,27 @@ mod tests {
     }
 
     #[test]
-    fn embedded_axis_uses_twelve_px_clearance() {
+    fn embedded_axis_uses_eight_px_clearance() {
         assert_eq!(
             conversation_width_axis(1_000.0, None, true).side_clearance,
-            12.0
+            8.0
         );
     }
 
     #[test]
-    fn drag_width_is_centered_and_bounded() {
-        assert_eq!(dragged_chat_width(1_000.0, 600.0, true), 200.0);
-        assert_eq!(dragged_chat_width(1_000.0, -100.0, true), 968.0);
+    fn explicit_width_uses_oracle_floor_and_edge_budget() {
+        assert_eq!(
+            conversation_width_axis(900.0, Some(930.0), false).content_width,
+            724.0
+        );
+        assert_eq!(
+            conversation_width_axis(500.0, Some(10.0), false).content_width,
+            640.0
+        );
+        assert_eq!(
+            conversation_width_axis(500.0, None, false).content_width,
+            680.0
+        );
     }
 
     #[test]

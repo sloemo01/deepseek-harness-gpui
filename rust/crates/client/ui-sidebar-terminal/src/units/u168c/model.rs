@@ -281,6 +281,26 @@ impl TerminalScrollFollow {
     }
 }
 
+/// Fixed-height row window for virtualized terminal rendering. The emulator may
+/// retain bounded scrollback, but a frame materializes only overscan rows around
+/// the measured viewport, matching xterm's painted-row memory behavior.
+pub fn terminal_row_window(
+    row_count: usize,
+    scroll_top: f32,
+    viewport_height: f32,
+    row_height: f32,
+    overscan: usize,
+) -> (usize, usize) {
+    if row_count == 0 || row_height <= 0.0 || viewport_height <= 0.0 {
+        return (0, 0);
+    }
+    let first = (scroll_top.max(0.0) / row_height).floor() as usize;
+    let start = first.saturating_sub(overscan).min(row_count);
+    let visible = (viewport_height / row_height).ceil() as usize + 1;
+    let end = (first + visible + overscan).min(row_count).max(start);
+    (start, end)
+}
+
 /// Rename editor semantics: Enter commits, Escape cancels, blank/unchanged is ignored.
 pub fn rename_commit(input: &str, current: &str) -> Option<String> {
     let next = input.trim();
@@ -321,5 +341,16 @@ mod tests {
         follow.observe(164.0, 180.0);
         assert!(follow.following);
         assert_eq!(follow.target_top(164.0, 220.0), 220.0);
+    }
+
+    #[test]
+    fn row_window_materializes_only_viewport_plus_overscan() {
+        assert_eq!(terminal_row_window(1_000, 0.0, 180.0, 18.0, 4), (0, 15));
+        assert_eq!(
+            terminal_row_window(1_000, 1_800.0, 180.0, 18.0, 4),
+            (96, 115)
+        );
+        assert_eq!(terminal_row_window(10, 0.0, 180.0, 18.0, 4), (0, 10));
+        assert_eq!(terminal_row_window(10, 0.0, 0.0, 18.0, 4), (0, 0));
     }
 }

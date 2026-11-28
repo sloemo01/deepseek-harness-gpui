@@ -79,12 +79,14 @@ pub enum Row {
         key: String,
         text: String,
         streaming: bool,
+        language: String,
     },
     Process {
         seq: u64,
         title: String,
         running: Option<String>,
         calls: usize,
+        activity: ProcessActivity,
     },
     /// Oracle-style collapsible process range reconstructed from browser rows.
     ProcessGroup {
@@ -239,13 +241,23 @@ impl<'a> Group<'a> {
             title: process_title(&summary, lang),
             running: running_title(&summary, lang),
             calls: self.calls.len(),
+            activity: summary
+                .running
+                .or_else(|| summary.counts.first().map(|count| count.kind))
+                .unwrap_or(ProcessActivity::Tools),
         });
         self.calls.clear();
         self.contexts = 0;
     }
 }
 
-fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streaming: bool) {
+fn push_blocks(
+    rows: &mut Vec<Row>,
+    seq: u64,
+    blocks: &[AssistantBlock],
+    streaming: bool,
+    lang: &str,
+) {
     for (block_index, b) in blocks.iter().enumerate() {
         match b {
             AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
@@ -253,6 +265,7 @@ fn push_blocks(rows: &mut Vec<Row>, seq: u64, blocks: &[AssistantBlock], streami
                 key: format!("legacy:{seq}:{block_index}"),
                 text: r.clone(),
                 streaming,
+                language: lang.to_owned(),
             }),
             AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
                 seq,
@@ -286,7 +299,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
                 if has_prose {
                     group.flush(&mut out, lang);
                 }
-                push_blocks(&mut out, seq, blocks, false);
+                push_blocks(&mut out, seq, blocks, false, lang);
             }
             other => {
                 group.flush(&mut out, lang);
@@ -389,7 +402,7 @@ pub fn rows(snapshot: &ConversationSnapshot, lang: &str) -> Vec<Row> {
     }
     group.flush(&mut out, lang);
     if let Some(p) = &snapshot.streaming {
-        push_blocks(&mut out, u64::MAX, &p.blocks, true);
+        push_blocks(&mut out, u64::MAX, &p.blocks, true, lang);
     }
     out
 }
@@ -692,6 +705,7 @@ fn push_browser_row(
                             key: format!("{}:{block_index}", row.key),
                             text: text.clone(),
                             streaming: row.status == "running",
+                            language: lang.to_owned(),
                         });
                     }
                     // Assistant usage/timing/request/provider facts stay in the
@@ -730,6 +744,31 @@ fn push_browser_row(
                         t(lang, "message.contextRecall", &[])
                     } else {
                         t(lang, "message.contextInjection", &[])
+                    };
+                    out(Row::Notice {
+                        seq,
+                        text: if body.is_empty() {
+                            title
+                        } else {
+                            format!("{title} {body}")
+                        },
+                    });
+                }
+                "system-prompt" => {
+                    let body = surface_content_text(row)
+                        .split_whitespace()
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    let update = row
+                        .data
+                        .as_ref()
+                        .and_then(|data| data.get("update"))
+                        .and_then(serde_json::Value::as_bool)
+                        .unwrap_or(false);
+                    let title = if update {
+                        t(lang, "message.systemPromptUpdate", &[])
+                    } else {
+                        t(lang, "message.systemPrompt", &[])
                     };
                     out(Row::Notice {
                         seq,
@@ -1677,9 +1716,8 @@ pub fn row_resident_bytes(row: &Row) -> usize {
                     .sum::<usize>()
         }
         Row::Assistant { text, .. } => text.len(),
-        Row::Reasoning { text, .. } | Row::Notice { text, .. } | Row::Error { text, .. } => {
-            text.len()
-        }
+        Row::Reasoning { text, language, .. } => text.len() + language.len(),
+        Row::Notice { text, .. } | Row::Error { text, .. } => text.len(),
         Row::Process { title, running, .. } => {
             title.len() + running.as_ref().map_or(0, String::len)
         }
@@ -1993,6 +2031,7 @@ fn render_legacy_reasoning_row(
     key: &str,
     text: &str,
     streaming: bool,
+    language: &str,
     cx: &App,
 ) -> gpui::AnyElement {
     // The native shell default is Standard work-details mode, whose oracle
@@ -2006,7 +2045,8 @@ fn render_legacy_reasoning_row(
     let toggle: RowCallback = Rc::new(move |window, _cx| {
         toggle_legacy_row(toggle_key.clone(), window);
     });
-    render_reasoning_row(key, &model, false, None, toggle, render_locale(cx), cx)
+    let locale = Locale::from_tag(language).unwrap_or_else(|| render_locale(cx));
+    render_reasoning_row(key, &model, false, None, toggle, locale, cx)
 }
 
 fn render_locale(cx: &App) -> Locale {
@@ -2515,7 +2555,29 @@ fn render_browser_process_group_row(
     root.into_any_element()
 }
 
-fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) -> gpui::AnyElement {
+fn process_icon(activity_kind: ProcessActivity) -> &'static str {
+    match activity_kind {
+        ProcessActivity::Read | ProcessActivity::ReadImage | ProcessActivity::WebFetch => {
+            "browse-outline"
+        }
+        ProcessActivity::Search => "search-outline",
+        ProcessActivity::Write | ProcessActivity::Edit => "edit-outline",
+        ProcessActivity::Commands => "api-outline",
+        ProcessActivity::Code => "code-outline",
+        ProcessActivity::WebSearch => "globe-outline",
+        ProcessActivity::Subagents => "agent-preset-outline",
+        ProcessActivity::Plan => "plan-outline",
+        ProcessActivity::Questions => "question-outline",
+        ProcessActivity::Context => "context-injection-outline",
+        ProcessActivity::Tools => "sparkle",
+    }
+}
+
+pub fn render_row(
+    row: &Row,
+    interaction: Option<&TurnTailInteraction>,
+    cx: &App,
+) -> gpui::AnyElement {
     let c = cx.theme().palette;
     match row {
         Row::TurnTail { data, .. } => {
@@ -2550,8 +2612,11 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
         Row::Assistant { text, .. } => div()
             .flex()
             .flex_col()
-            .gap(px(4.))
+            .gap(px(16.0))
+            .min_w_0()
             .text_color(c.alias_label_primary)
+            .text_size(px(14.0))
+            .line_height(px(24.0))
             .child(markdown_document(
                 text,
                 Some(&transcript_link_handler()),
@@ -2562,8 +2627,9 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
             key,
             text,
             streaming,
+            language,
             ..
-        } => render_legacy_reasoning_row(key, text, *streaming, cx),
+        } => render_legacy_reasoning_row(key, text, *streaming, language, cx),
         Row::TurnProcess { row: turn, .. } => render_browser_turn_process_row(turn, cx),
         Row::ProcessGroup {
             key,
@@ -2587,10 +2653,33 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
             interaction,
             cx,
         ),
-        Row::Process { title, running, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
-            .child(running.clone().unwrap_or_else(|| title.clone()))
+        Row::Process {
+            title,
+            running,
+            activity: process_activity,
+            ..
+        } => div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
+            .h(px(24.0))
+            .text_size(px(14.0))
+            .line_height(px(24.0))
+            .text_color(if running.is_some() {
+                c.alias_label_deep_diving
+            } else {
+                c.alias_label_tertiary
+            })
+            .child(icon(process_icon(*process_activity)).size(14.0))
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(running.clone().unwrap_or_else(|| title.clone())),
+            )
             .into_any_element(),
         Row::Tool {
             depth,
@@ -2632,8 +2721,10 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
         } => render_command_status_row(title, summary, state, body.as_deref(), cx),
         Row::Compaction { .. } => render_compaction_row(row, None, cx),
         Row::Notice { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_label_secondary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_label_tertiary)
             .child(text.clone())
             .into_any_element(),
         Row::RunningStatus {
@@ -2644,9 +2735,15 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
         Row::TurnStatus {
             label, duration, ..
         } => {
+            let delta = cx.theme().typography.delta();
+            let mut duration_font =
+                dsh_ui_prelude::gpui::font(cx.theme().typography.code_family.clone());
+            duration_font.features =
+                dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
             let mut content = div()
                 .flex()
                 .flex_row()
+                .items_center()
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
@@ -2655,27 +2752,28 @@ fn render_row(row: &Row, interaction: Option<&TurnTailInteraction>, cx: &App) ->
             for part in duration {
                 let fragment = div().child(part.text.clone());
                 content = content.child(if part.numeric {
-                    fragment
-                        .font_family("ui-monospace, SFMono-Regular, Menlo, Consolas, monospace")
-                        .into_any_element()
+                    fragment.font(duration_font.clone()).into_any_element()
                 } else {
                     fragment.into_any_element()
                 });
             }
             div()
-                .h(px(33.))
+                .w_full()
+                .h(px(33. + delta))
                 .pb(px(8.))
                 .border_b(px(0.5))
                 .border_color(c.alias_border_l2)
-                .text_size(px(13.))
-                .line_height(px(24.))
+                .text_size(px(cx.theme().typography.content_font_size))
+                .line_height(px(24. + delta))
                 .text_color(c.alias_label_tertiary)
                 .child(content)
                 .into_any_element()
         }
         Row::Error { text, .. } => div()
-            .text_size(px(13.))
-            .text_color(c.alias_state_warn_primary)
+            .py(px(2.0))
+            .text_size(px(13.0))
+            .line_height(px(20.0))
+            .text_color(c.alias_state_error_primary)
             .child(text.clone())
             .into_any_element(),
     }
@@ -2721,6 +2819,21 @@ mod tests {
             }),
             has_later_chat_node: false,
         }
+    }
+
+    fn flatten_rows<'a>(rows: &'a [Row], out: &mut Vec<&'a Row>) {
+        for row in rows {
+            out.push(row);
+            if let Row::ProcessGroup { members, .. } = row {
+                flatten_rows(members, out);
+            }
+        }
+    }
+
+    fn flattened_rows(rows: &[Row]) -> Vec<&Row> {
+        let mut out = Vec::new();
+        flatten_rows(rows, &mut out);
+        out
     }
 
     fn browser_result_call(
@@ -3067,6 +3180,7 @@ mod tests {
             running: false,
             revision: 4096,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let before = rss_mib().expect("ps RSS unavailable");
         let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 256, usize::MAX);
@@ -3113,6 +3227,20 @@ mod tests {
         assert!(matches!(&r[0], Row::User { content, .. } if content.text == "hi"));
         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
+    }
+
+    #[test]
+    fn reasoning_rows_retain_the_projection_language_for_rendered_chrome() {
+        let assembled = ConversationAssembler::load([ev(
+            1,
+            "assistant/message",
+            json!({"turn": 1, "step": 1, "message": {"id": "a1", "content": [{"type": "reasoning", "text": "思考"}]}}),
+        )]);
+        let projected = rows(&assembled.snapshot(), "zh");
+        assert!(
+            matches!(&projected[0], Row::Reasoning { language, .. } if language == "zh"),
+            "reasoning row did not retain zh: {projected:?}"
+        );
     }
 
     #[test]
@@ -3198,41 +3326,43 @@ mod tests {
             running: false,
             revision: 4,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
 
         let rows = browser_rows(&snapshot, "en");
+        let flat_rows = flattened_rows(&rows);
         assert!(
-            rows.iter().any(|row| matches!(
+            flat_rows.iter().any(|row| matches!(
                 row,
-                Row::User { text, .. } if text == "visible user text"
+                Row::User { content, .. } if content.text == "visible user text"
             )),
             "typed user rows must remain: {rows:?}"
         );
         assert!(
-            rows.iter().any(|row| matches!(
+            flat_rows.iter().any(|row| matches!(
                 row,
                 Row::Assistant { text, .. } if text == "visible assistant answer"
             )),
             "typed assistant rows must remain: {rows:?}"
         );
         assert!(
-            rows.iter().any(|row| matches!(
+            flat_rows.iter().any(|row| matches!(
                 row,
                 Row::Tool { name, result_text, .. } if name == "read" && result_text == "tool result text"
             )),
             "typed tool rows must remain: {rows:?}"
         );
         assert!(
-            !rows
+            !flat_rows
                 .iter()
                 .any(|row| matches!(row, Row::Assistant { text, .. } if text.is_empty())),
             "metadata-only assistant rows are not user content: {rows:?}"
         );
-        let transcript_text = rows
+        let transcript_text = flat_rows
             .iter()
             .filter_map(|row| match row {
-                Row::User { text, .. }
-                | Row::Assistant { text, .. }
+                Row::User { content, .. } => Some(content.text.as_str()),
+                Row::Assistant { text, .. }
                 | Row::Notice { text, .. }
                 | Row::Error { text, .. } => Some(text.as_str()),
                 _ => None,
@@ -3261,8 +3391,8 @@ mod tests {
         let snapshot = BrowserTranscriptSnapshot {
             rows: vec![
                 BrowserTranscriptRow::Surface(BrowserSurfaceRow {
-                    key: "unknown:system/message:1".into(),
-                    kind: "system/message".into(),
+                    key: "unknown:extension/message:1".into(),
+                    kind: "extension/message".into(),
                     seq: 1.0,
                     time: 10.0,
                     message_id: None,
@@ -3300,17 +3430,18 @@ mod tests {
             running: false,
             revision: 2,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows(&snapshot, "en");
         assert!(
             rows.iter().any(|row| matches!(
                 row,
-                Row::Notice { text, .. } if text == "Unknown surface event: system/message"
+                Row::Notice { text, .. } if text == "Unknown surface event: extension/message"
             )),
             "unknown append surface must use the localized type-only oracle row: {rows:?}"
         );
         assert!(
-            rows.iter().any(|row| matches!(
+            flattened_rows(&rows).iter().any(|row| matches!(
                 row,
                 Row::Notice { text, .. } if text == "Context injection typed context body"
             )),
@@ -3323,7 +3454,7 @@ mod tests {
             )),
             "turn errors must project their typed message: {rows:?}"
         );
-        let visible = rows
+        let visible = flattened_rows(&rows)
             .iter()
             .filter_map(|row| match row {
                 Row::Notice { text, .. } | Row::Error { text, .. } => Some(text.as_str()),
@@ -3333,6 +3464,47 @@ mod tests {
             .join("\n");
         assert!(!visible.contains("secretShape"));
         assert!(!visible.contains("\"code\":\"llm\""));
+    }
+
+    #[test]
+    fn typed_system_prompt_surface_is_localized_content_not_unknown_or_json() {
+        let snapshot = BrowserTranscriptSnapshot {
+            rows: vec![BrowserTranscriptRow::Surface(BrowserSurfaceRow {
+                key: "system-prompt:1".into(),
+                kind: "system-prompt".into(),
+                seq: 1.0,
+                time: 10.0,
+                message_id: None,
+                content: vec![json!({"type":"text","text":"typed system body"})],
+                attachments: Vec::new(),
+                source: None,
+                data: Some(json!({"update":false})),
+                unknown_append_surface: false,
+            })],
+            running: false,
+            revision: 1,
+            diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
+        };
+        let rows = browser_rows(&snapshot, "en");
+        assert!(
+            rows.iter().any(|row| matches!(
+                row,
+                Row::Notice { text, .. } if text == "System prompt typed system body"
+            )),
+            "system prompt must use localized typed content: {rows:?}"
+        );
+        let visible = rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Notice { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!visible.contains("Unknown surface event"));
+        assert!(!visible.contains("\"update\""));
+        assert!(!visible.contains("system/message"));
     }
 
     fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {
@@ -3370,6 +3542,7 @@ mod tests {
             running: false,
             revision: 1,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         assert!(browser_rows(&snapshot, "en").is_empty());
     }
@@ -3387,17 +3560,17 @@ mod tests {
             json!({"type":"mutation","payload":{"op":"replace"}}),
         ];
         surface.data = Some(json!({"requestId":"must-not-leak"}));
-        let content = match browser_rows(
+        let rows = browser_rows(
             &BrowserTranscriptSnapshot {
                 rows: vec![row],
                 running: false,
                 revision: 1,
                 diagnostics: Vec::new(),
+                turn_facts: Vec::new(),
             },
             "en",
-        )
-        .as_slice()
-        {
+        );
+        let content = match rows.as_slice() {
             [Row::User { content, .. }] => content,
             other => panic!("unexpected rows: {other:?}"),
         };
@@ -3489,23 +3662,33 @@ mod tests {
             running: false,
             revision: 1,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows(&snapshot, "en");
+        let flat_rows = flattened_rows(&rows);
         assert_eq!(
-            rows.iter()
+            flat_rows
+                .iter()
                 .filter(|row| matches!(row, Row::Tool { .. }))
                 .count(),
             1
         );
-        assert!(matches!(
-            rows.as_slice(),
-            [Row::Tool {
-                seq,
-                depth: 0,
-                call,
-                ..
-            }] if *seq == browser_seq(3.0) && call.sub_calls.len() == 1
-        ));
+        let tool_rows = flat_rows
+            .iter()
+            .filter_map(|row| match row {
+                Row::Tool {
+                    seq, depth, call, ..
+                } => Some((seq, depth, call)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            matches!(tool_rows.as_slice(), [(seq, depth, call)] if **seq == browser_seq(3.0) && **depth == 0 && call.sub_calls.len() == 1)
+        );
+        assert!(
+            rows.iter()
+                .any(|row| matches!(row, Row::ProcessGroup { .. }))
+        );
     }
 
     #[test]
@@ -3526,6 +3709,7 @@ mod tests {
             running: true,
             revision: 1,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let pending_inputs = browser_ask_question_inputs(&pending_snapshot);
         assert!(
@@ -3547,6 +3731,7 @@ mod tests {
             running: true,
             revision: 2,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let settled_inputs = browser_ask_question_inputs(&settled_snapshot);
         let input = settled_inputs.get("call").expect("settled ask input");
@@ -3594,6 +3779,7 @@ mod tests {
             running: false,
             revision: 1,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows(&snapshot, "en");
         let group = rows
@@ -3638,6 +3824,7 @@ mod tests {
             running: true,
             revision: 1,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows(&snapshot, "en");
         assert!(matches!(
@@ -3683,6 +3870,7 @@ mod tests {
             running: false,
             revision: 32,
             diagnostics: Vec::new(),
+            turn_facts: Vec::new(),
         };
         let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 5, usize::MAX);
         let texts: Vec<&str> = rows
