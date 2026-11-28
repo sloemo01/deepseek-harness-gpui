@@ -359,7 +359,7 @@ impl SessionManager {
 
     /// Stop catalog activity and dispose every resident Session.
     pub async fn dispose(self: &Arc<Self>) {
-        let sessions = {
+        let (sessions, subscriptions) = {
             let mut state = self.lock();
             state.disposed = true;
             state.list_mutations = None;
@@ -369,13 +369,24 @@ impl SessionManager {
                 token.cancel();
             }
             state.projection_cancel.clear();
+            state.projection_loads.clear();
             state.addresses.clear();
-            state
+            state.projection_stores.clear();
+            let subscriptions = state
+                .projection_subscriptions
+                .drain()
+                .map(|(_, unsubscribe)| unsubscribe)
+                .collect::<Vec<_>>();
+            let sessions = state
                 .sessions
                 .drain()
                 .map(|(_, session)| session)
-                .collect::<Vec<_>>()
+                .collect::<Vec<_>>();
+            (sessions, subscriptions)
         };
+        for unsubscribe in subscriptions {
+            unsubscribe();
+        }
         futures::future::join_all(
             sessions
                 .into_iter()
@@ -392,21 +403,27 @@ impl SessionManager {
         let store = ProjectionValueStore::new();
         let weak = Arc::downgrade(self);
         let watched = session_id.clone();
-        let projections = store.clone();
         let subscription = store.subscribe_any(Arc::new(move || {
             let Some(manager) = weak.upgrade() else {
                 return;
             };
-            let blank_false = projections
-                .values()
-                .get("sessionListMetadata")
-                .and_then(|metadata| metadata.get("blank"))
-                .and_then(Value::as_bool)
-                == Some(false);
-            if blank_false {
-                if let Some(session) = manager.lock().sessions.get(&watched).cloned() {
-                    session.handle_blank(false);
-                }
+            let session = {
+                let state = manager.lock();
+                let Some(store) = state.projection_stores.get(&watched) else {
+                    return;
+                };
+                let blank_false = store
+                    .values()
+                    .get("sessionListMetadata")
+                    .and_then(|metadata| metadata.get("blank"))
+                    .and_then(Value::as_bool)
+                    == Some(false);
+                blank_false
+                    .then(|| state.sessions.get(&watched).cloned())
+                    .flatten()
+            };
+            if let Some(session) = session {
+                session.handle_blank(false);
             }
             manager.mark_dirty();
         }));
@@ -831,7 +848,9 @@ impl SessionManager {
             .unwrap_or(true);
         if !durable_subagent && catalog_empty {
             state.projection_stores.remove(session_id);
-            state.projection_subscriptions.remove(session_id);
+            if let Some(unsubscribe) = state.projection_subscriptions.remove(session_id) {
+                unsubscribe();
+            }
         }
         let retained = retained_ids(&state);
         if !retained.contains(session_id) {
@@ -1223,4 +1242,156 @@ fn workspace_attach_session_id(error: &RemoteFailure) -> Option<SessionId> {
         .get("sessionId")
         .and_then(Value::as_str)
         .map(SessionId::new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::units::u003::remote::{
+        CommandsNamespace, JournalListener, SessionEventStream, SessionEventStreamFactory,
+        SessionNamespace, StreamFailureListener, SubagentPromptRequest, SubagentsNamespace,
+    };
+
+    struct UnusedSessionNamespace;
+
+    #[async_trait::async_trait]
+    impl SessionNamespace for UnusedSessionNamespace {
+        async fn prompt(
+            &self,
+            _request: SessionPromptRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<SessionPromptValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn attachment(
+            &self,
+            _request: SessionAttachmentRequest,
+        ) -> RemoteResult<SessionAttachmentValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn update_queue(
+            &self,
+            _request: SessionUpdateQueueRequest,
+        ) -> RemoteResult<SessionUpdateQueueValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn cancel(&self, _request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn rename(&self, _request: SessionRenameRequest) -> RemoteResult<SessionRenameValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn list(&self, _request: SessionListRequest) -> RemoteResult<SessionListValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn search(
+            &self,
+            _request: SessionSearchRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<SessionSearchValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn create(&self, _request: SessionCreateRequest) -> RemoteResult<SessionCreateValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn fork(&self, _request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn projections(
+            &self,
+            _request: SessionProjectionsRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<Option<SessionProjectionsValue>> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+    }
+
+    struct UnusedSubagentsNamespace;
+
+    #[async_trait::async_trait]
+    impl SubagentsNamespace for UnusedSubagentsNamespace {
+        async fn prompt(
+            &self,
+            _request: SubagentPromptRequest,
+            _signal: Option<CancelToken>,
+        ) -> RemoteResult<()> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+
+        async fn interrupt_by_user(&self, _child_session_id: SessionId) -> RemoteResult<()> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+    }
+
+    struct UnusedCommandsNamespace;
+
+    #[async_trait::async_trait]
+    impl CommandsNamespace for UnusedCommandsNamespace {
+        async fn execute(
+            &self,
+            _session_id: SessionId,
+            _line: String,
+            _args: Vec<Value>,
+        ) -> RemoteResult<Option<Value>> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+    }
+
+    struct UnusedStreamFactory;
+
+    impl SessionEventStreamFactory for UnusedStreamFactory {
+        fn create(
+            &self,
+            _address: SessionAddress,
+            _publish: JournalListener,
+            _failed: StreamFailureListener,
+        ) -> Arc<dyn SessionEventStream> {
+            unimplemented!("projection lifecycle test does not use remotes")
+        }
+    }
+
+    fn manager() -> Arc<SessionManager> {
+        SessionManager::new(SessionRemotes {
+            session: Arc::new(UnusedSessionNamespace),
+            subagents: Arc::new(UnusedSubagentsNamespace),
+            commands: Arc::new(UnusedCommandsNamespace),
+            event_streams: Arc::new(UnusedStreamFactory),
+        })
+    }
+
+    #[test]
+    fn projection_listener_does_not_retain_store_after_removal() {
+        let manager = manager();
+        let session_id = SessionId::new("projection-memory");
+        let store = manager.projection_store(&session_id);
+        let probe = store.clone();
+        assert_eq!(probe.any_listener_count(), 1);
+        drop(store);
+
+        manager.handle_session_removed(&session_id);
+
+        assert_eq!(probe.any_listener_count(), 0);
+        assert_eq!(probe.strong_count(), 1);
+    }
+
+    #[tokio::test]
+    async fn dispose_unsubscribes_projection_stores() {
+        let manager = manager();
+        let session_id = SessionId::new("projection-dispose-memory");
+        let store = manager.projection_store(&session_id);
+
+        manager.dispose().await;
+
+        assert_eq!(store.any_listener_count(), 0);
+        assert_eq!(store.strong_count(), 1);
+    }
 }
