@@ -5,7 +5,7 @@
 //! launch metadata, retention wiring, roster publication, rename/close ownership and agent access.
 
 use super::agent::{AgentTerminalHandle, AgentTerminalRequest};
-use super::retention::RetentionFuture;
+use super::retention::{RetentionFuture, TerminalRetention};
 use super::shells::{TerminalShellRuntime, discover_shells, find_shell, resolve_shell};
 use super::signal::CancelToken;
 use super::terminal::{BrowserTerminal, BrowserTerminalProcess, TerminalInputLimits};
@@ -164,12 +164,17 @@ impl PendingCreation {
     }
 }
 
+struct TerminalAllocation {
+    info: WebTerminalInfo,
+    cleanup: Arc<TerminalRetention>,
+}
+
 struct OwnedSession {
     lifetime: CancelToken,
     closed_ids: Mutex<HashSet<WebTerminalId>>,
     terminals: Mutex<HashMap<WebTerminalId, Arc<BrowserTerminal>>>,
     pending: Mutex<HashMap<WebTerminalId, Arc<PendingCreation>>>,
-    allocations: Mutex<HashMap<WebTerminalId, WebTerminalInfo>>,
+    allocations: Mutex<HashMap<WebTerminalId, TerminalAllocation>>,
     agent_pending: Mutex<HashSet<WebTerminalId>>,
 }
 
@@ -191,6 +196,58 @@ struct TerminalLaunch {
     env: BTreeMap<String, String>,
     info: WebTerminalInfo,
     release: Option<super::terminal::ReleaseCallback>,
+}
+
+struct CancelOnDrop(CancelToken);
+
+impl Drop for CancelOnDrop {
+    fn drop(&mut self) {
+        self.0.abort("Terminal allocation settled");
+    }
+}
+
+/// Abort allocation work when the caller, controller, or owning Session ends. The returned completion token is
+/// owned by the allocation scope so the fan-in task cannot outlive a settled allocation.
+fn allocation_cancellation(
+    request: &CancelToken,
+    controller: &CancelToken,
+    owner: &CancelToken,
+) -> (CancelToken, CancelOnDrop) {
+    let combined = CancelToken::new();
+    if let Some(reason) = request
+        .reason()
+        .or_else(|| controller.reason())
+        .or_else(|| owner.reason())
+    {
+        combined.abort(reason);
+    }
+    let completion = CancelToken::new();
+    let task_request = request.clone();
+    let task_controller = controller.clone();
+    let task_owner = owner.clone();
+    let task_combined = combined.clone();
+    let task_completion = completion.clone();
+    dsh_prelude::tokio::spawn(async move {
+        dsh_prelude::tokio::select! {
+            _ = task_request.cancelled() => {
+                if let Some(reason) = task_request.reason() {
+                    task_combined.abort(reason);
+                }
+            }
+            _ = task_controller.cancelled() => {
+                if let Some(reason) = task_controller.reason() {
+                    task_combined.abort(reason);
+                }
+            }
+            _ = task_owner.cancelled() => {
+                if let Some(reason) = task_owner.reason() {
+                    task_combined.abort(reason);
+                }
+            }
+            _ = task_completion.cancelled() => {}
+        }
+    });
+    (combined, CancelOnDrop(completion))
 }
 
 /// Validate a terminal display title.
@@ -381,6 +438,20 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 controlled.insert(info.id);
             }
         }
+        for info in owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .values()
+            .map(|allocation| allocation.info.clone())
+        {
+            if info.origin == TerminalParty::Agent
+                && info.control == TerminalParty::Agent
+                && info.state == TerminalProcessState::Running
+            {
+                controlled.insert(info.id);
+            }
+        }
         if controlled.len() >= self.config.max_agent_terminals {
             return Err(TerminalControllerError::Remote(
                 RemoteError::terminal_limit_reached(self.config.max_agent_terminals),
@@ -536,15 +607,24 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 .expect("terminal session terminals poisoned")
                 .remove(id);
         } else {
-            let had_allocation = owner
+            let allocation = owner
                 .allocations
                 .lock()
                 .expect("terminal allocations poisoned")
-                .remove(id)
-                .is_some();
-            if !had_allocation {
+                .get(id)
+                .map(|allocation| Arc::clone(&allocation.cleanup));
+            let Some(cleanup) = allocation else {
                 return Ok(());
-            }
+            };
+            cleanup
+                .close()
+                .await
+                .map_err(TerminalControllerError::Execution)?;
+            owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned")
+                .remove(id);
         }
         self.changed(session);
         Ok(())
@@ -649,15 +729,33 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             .owners
             .lock()
             .expect("terminal controller owners poisoned")
-            .remove(session);
+            .get(session)
+            .cloned();
         let Some(owner) = owner else { return Ok(()) };
         owner.lifetime.abort("Terminal Session owner disposed");
+        let pending: Vec<_> = owner
+            .pending
+            .lock()
+            .expect("terminal pending poisoned")
+            .values()
+            .cloned()
+            .collect();
+        for creation in pending {
+            let _ = creation.wait().await;
+        }
         let terminals: Vec<_> = owner
             .terminals
             .lock()
             .expect("terminal session terminals poisoned")
-            .drain()
-            .map(|(_, terminal)| terminal)
+            .values()
+            .cloned()
+            .collect();
+        let allocations: Vec<_> = owner
+            .allocations
+            .lock()
+            .expect("terminal allocations poisoned")
+            .values()
+            .map(|allocation| Arc::clone(&allocation.cleanup))
             .collect();
         let mut errors = Vec::new();
         for terminal in terminals {
@@ -665,11 +763,33 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
                 errors.push(error);
             }
         }
-        owner
-            .allocations
-            .lock()
-            .expect("terminal allocations poisoned")
-            .clear();
+        for cleanup in allocations {
+            if let Err(error) = cleanup.dispose().await {
+                errors.push(error);
+            }
+        }
+        if errors.is_empty() {
+            owner
+                .terminals
+                .lock()
+                .expect("terminal session terminals poisoned")
+                .clear();
+            owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned")
+                .clear();
+            let mut owners = self
+                .owners
+                .lock()
+                .expect("terminal controller owners poisoned");
+            if owners
+                .get(session)
+                .is_some_and(|current| Arc::ptr_eq(current, &owner))
+            {
+                owners.remove(session);
+            }
+        }
         self.changed(session);
         if errors.is_empty() {
             Ok(())
@@ -771,14 +891,93 @@ impl<R: TerminalHostRuntime + 'static> TerminalController<R> {
             shell_activity: true,
             grace_ms: self.config.dispose_grace_ms,
         };
+        let (allocation_signal, _allocation_settled) =
+            allocation_cancellation(cancellation, &self.lifetime, &owner.lifetime);
         let handle = self
             .runtime
-            .spawn_terminal(spec, cancellation)
+            .spawn_terminal(spec, &allocation_signal)
             .await
             .map_err(TerminalControllerError::Execution)?;
-        cancellation
+        let allocation_error = allocation_signal
             .throw_if_aborted()
-            .map_err(|error| TerminalControllerError::Cancelled(error.0))?;
+            .err()
+            .or_else(|| cancellation.throw_if_aborted().err())
+            .or_else(|| self.lifetime.throw_if_aborted().err())
+            .or_else(|| owner.lifetime.throw_if_aborted().err());
+        if let Some(error) = allocation_error {
+            let reason = error.0;
+            let inspect_handle = Arc::clone(&handle);
+            let inspect: super::retention::InspectCallback = Arc::new(move || {
+                let inspect_handle = Arc::clone(&inspect_handle);
+                Box::pin(async move { inspect_handle.inspect_activity().await })
+            });
+            let terminate_owner = Arc::clone(&owner);
+            let terminate_id = id.clone();
+            let terminate_session = session.clone();
+            let terminate_controller = Arc::clone(self);
+            let terminate_handle = Arc::clone(&handle);
+            let release = launch.release.clone();
+            let terminate: super::retention::TerminateCallback = Arc::new(move || {
+                let terminate_owner = Arc::clone(&terminate_owner);
+                let terminate_id = terminate_id.clone();
+                let terminate_session = terminate_session.clone();
+                let terminate_controller = Arc::clone(&terminate_controller);
+                let terminate_handle = Arc::clone(&terminate_handle);
+                let release = release.clone();
+                Box::pin(async move {
+                    terminate_owner
+                        .closed_ids
+                        .lock()
+                        .expect("terminal closed ids poisoned")
+                        .insert(terminate_id.clone());
+                    terminate_handle.terminate().await?;
+                    if let Some(release) = release {
+                        release().await;
+                    }
+                    terminate_owner
+                        .allocations
+                        .lock()
+                        .expect("terminal allocations poisoned")
+                        .remove(&terminate_id);
+                    terminate_controller.changed(&terminate_session);
+                    Ok(())
+                })
+            });
+            let failed: super::retention::FailureCallback = Arc::new(|error| {
+                dsh_prelude::tracing::error!(error = %error, "Browser terminal allocation cleanup failed");
+            });
+            let cleanup = TerminalRetention::start(
+                super::retention::TerminalRetentionPolicy {
+                    unattended_timeout_ms: self.config.unattended_timeout_ms,
+                    activity_poll_interval_ms: self.config.activity_poll_interval_ms,
+                    cleanup_retry_ms: self.config.cleanup_retry_ms,
+                },
+                inspect,
+                terminate,
+                failed,
+            );
+            let mut info = launch.info.clone();
+            info.state = TerminalProcessState::Failed;
+            info.error = Some(reason.clone());
+            owner
+                .allocations
+                .lock()
+                .expect("terminal allocations poisoned")
+                .insert(
+                    id.clone(),
+                    TerminalAllocation {
+                        info,
+                        cleanup: Arc::clone(&cleanup),
+                    },
+                );
+            self.changed(session);
+            return match cleanup.close().await {
+                Ok(()) => Err(TerminalControllerError::Cancelled(reason)),
+                Err(cleanup_error) => Err(TerminalControllerError::execution(format!(
+                    "Terminal allocation cleanup failed: {cleanup_error}; allocation error: {reason}"
+                ))),
+            };
+        }
         let terminal = BrowserTerminal::start(
             handle,
             launch.info,
@@ -1093,7 +1292,7 @@ fn list_from_owners(
             .lock()
             .expect("terminal allocations poisoned")
             .values()
-            .cloned(),
+            .map(|allocation| allocation.info.clone()),
     );
     terminals
 }
@@ -1105,18 +1304,26 @@ mod tests {
         SubprocessOutcome, SubprocessPlatform, SubprocessTerminalActivity,
         SubprocessTerminalEnvironment, SubprocessTerminalForeground, SubprocessTerminalSignal,
     };
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     struct MockProcess {
         terminated: AtomicBool,
         notify: Notify,
+        terminate_attempts: AtomicUsize,
+        remaining_terminate_failures: AtomicUsize,
     }
 
     impl MockProcess {
         fn new() -> Self {
+            Self::with_terminate_failures(0)
+        }
+
+        fn with_terminate_failures(failures: usize) -> Self {
             Self {
                 terminated: AtomicBool::new(false),
                 notify: Notify::new(),
+                terminate_attempts: AtomicUsize::new(0),
+                remaining_terminate_failures: AtomicUsize::new(failures),
             }
         }
     }
@@ -1171,6 +1378,16 @@ mod tests {
         }
 
         async fn terminate(&self) -> Result<(), String> {
+            self.terminate_attempts.fetch_add(1, Ordering::SeqCst);
+            if self
+                .remaining_terminate_failures
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |remaining| {
+                    remaining.checked_sub(1)
+                })
+                .is_ok()
+            {
+                return Err("cleanup failed".into());
+            }
             self.terminated.store(true, Ordering::SeqCst);
             self.notify.notify_waiters();
             Ok(())
@@ -1306,6 +1523,86 @@ mod tests {
         }
 
         async fn remove_file(&self, path: &str, grace_ms: u64) -> Result<(), String> {
+            self.inner.remove_file(path, grace_ms).await
+        }
+    }
+
+    struct SpawnCancellingRuntime {
+        inner: MockRuntime,
+        process: Arc<MockProcess>,
+        removed_files: Mutex<Vec<String>>,
+    }
+
+    impl SpawnCancellingRuntime {
+        fn new(process: Arc<MockProcess>) -> Self {
+            Self {
+                inner: MockRuntime,
+                process,
+                removed_files: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for SpawnCancellingRuntime {
+        async fn terminal_environment(
+            &self,
+            cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, crate::units::u004b::shells::ShellResolutionError>
+        {
+            self.inner.terminal_environment(cancellation).await
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            cancellation: &CancelToken,
+        ) -> Result<Option<String>, crate::units::u004b::shells::ShellResolutionError> {
+            self.inner
+                .resolve_executable(executable, cancellation)
+                .await
+        }
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalHostRuntime for SpawnCancellingRuntime {
+        fn working_directory(&self, session: &SessionId) -> String {
+            self.inner.working_directory(session)
+        }
+
+        async fn ensure_working_directory(
+            &self,
+            session: &SessionId,
+            cancellation: &CancelToken,
+        ) -> Result<String, String> {
+            self.inner
+                .ensure_working_directory(session, cancellation)
+                .await
+        }
+
+        async fn spawn_terminal(
+            &self,
+            _spec: TerminalSpawnSpec,
+            cancellation: &CancelToken,
+        ) -> Result<Arc<dyn BrowserTerminalProcess>, String> {
+            cancellation.abort("request disconnected");
+            Ok(Arc::clone(&self.process) as Arc<dyn BrowserTerminalProcess>)
+        }
+
+        async fn confine(
+            &self,
+            argv: Vec<String>,
+            policy: SandboxExecutionPolicy,
+            cancellation: &CancelToken,
+        ) -> Result<Option<Vec<String>>, String> {
+            self.inner.confine(argv, policy, cancellation).await
+        }
+
+        async fn remove_file(&self, path: &str, grace_ms: u64) -> Result<(), String> {
+            self.removed_files
+                .lock()
+                .expect("removed files poisoned")
+                .push(path.to_owned());
             self.inner.remove_file(path, grace_ms).await
         }
     }
@@ -1470,22 +1767,39 @@ mod tests {
             .dispose_owner(&session)
             .await
             .expect("dispose owner");
-        let removed =
-            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
-                .await
-                .expect("disposal roster timed out")
-                .expect("disposal roster missing");
+        let mut removed = Vec::new();
+        for _ in 0..8 {
+            let roster =
+                dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                    .await
+                    .expect("disposal roster timed out")
+                    .expect("disposal roster missing");
+            removed = roster;
+            if removed.is_empty() {
+                break;
+            }
+        }
         assert!(removed.is_empty());
+        while watch.try_recv().is_ok() {}
 
         controller
             .create(&session, create_request("terminal-b"), &CancelToken::new())
             .await
             .expect("create reconnected terminal");
-        let reconnected =
-            dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
-                .await
-                .expect("reconnected roster timed out")
-                .expect("reconnected roster missing");
+        let mut reconnected = Vec::new();
+        for _ in 0..8 {
+            reconnected =
+                dsh_prelude::tokio::time::timeout(std::time::Duration::from_secs(1), watch.recv())
+                    .await
+                    .expect("reconnected roster timed out")
+                    .expect("reconnected roster missing");
+            if reconnected
+                .iter()
+                .any(|terminal| terminal.id == "terminal-b")
+            {
+                break;
+            }
+        }
         assert_eq!(
             reconnected
                 .iter()
@@ -1552,6 +1866,153 @@ mod tests {
             .expect("close task joined")
             .expect("close terminal");
         assert!(controller.list(&session).is_empty());
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn post_spawn_cancellation_terminates_committed_process_before_rejecting() {
+        let process = Arc::new(MockProcess::new());
+        let runtime = Arc::new(SpawnCancellingRuntime::new(Arc::clone(&process)));
+        let controller =
+            TerminalController::new(Arc::clone(&runtime), TerminalControllerConfig::default());
+        let session = "session-a".to_owned();
+        let result = controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await;
+        assert!(
+            matches!(result, Err(TerminalControllerError::Cancelled(ref reason)) if reason == "request disconnected"),
+            "post-spawn cancellation did not preserve the caller reason: {result:?}"
+        );
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 1);
+        assert!(controller.list(&session).is_empty());
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn failed_allocation_remains_published_until_close_retries_cleanup() {
+        let process = Arc::new(MockProcess::with_terminate_failures(1));
+        let runtime = Arc::new(SpawnCancellingRuntime::new(Arc::clone(&process)));
+        let controller =
+            TerminalController::new(Arc::clone(&runtime), TerminalControllerConfig::default());
+        let session = "session-a".to_owned();
+        let result = controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await;
+        assert!(
+            matches!(result, Err(TerminalControllerError::Execution(ref error)) if error.contains("cleanup failed")),
+            "failed allocation cleanup did not fail the create: {result:?}"
+        );
+        let listed = controller.list(&session);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].id, "terminal-a");
+        assert_eq!(listed[0].state, TerminalProcessState::Failed);
+        assert_eq!(listed[0].error.as_deref(), Some("request disconnected"));
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 1);
+
+        controller
+            .close(&session, &"terminal-a".to_owned())
+            .await
+            .expect("close retries allocation cleanup");
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 2);
+        assert!(controller.list(&session).is_empty());
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn failed_allocation_survives_failed_session_disposal_for_retry() {
+        let process = Arc::new(MockProcess::with_terminate_failures(2));
+        let runtime = Arc::new(SpawnCancellingRuntime::new(Arc::clone(&process)));
+        let controller =
+            TerminalController::new(Arc::clone(&runtime), TerminalControllerConfig::default());
+        let session = "session-a".to_owned();
+        let result = controller
+            .create(&session, create_request("terminal-a"), &CancelToken::new())
+            .await;
+        assert!(
+            matches!(result, Err(TerminalControllerError::Execution(ref error)) if error.contains("cleanup failed")),
+            "failed allocation cleanup did not fail the create: {result:?}"
+        );
+
+        let disposal = controller.dispose_owner(&session).await;
+        assert!(
+            matches!(disposal, Err(TerminalControllerError::Execution(ref error)) if error.contains("cleanup failed")),
+            "failed allocation cleanup did not fail owner disposal: {disposal:?}"
+        );
+        let listed = controller.list(&session);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].state, TerminalProcessState::Failed);
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 2);
+
+        controller
+            .close(&session, &"terminal-a".to_owned())
+            .await
+            .expect("close retries allocation cleanup after failed disposal");
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 3);
+        assert!(controller.list(&session).is_empty());
+        controller.dispose().await.expect("dispose controller");
+    }
+
+    #[tokio::test]
+    async fn failed_agent_allocation_releases_launch_resources_after_retry() {
+        let process = Arc::new(MockProcess::with_terminate_failures(1));
+        let runtime = Arc::new(SpawnCancellingRuntime::new(Arc::clone(&process)));
+        let controller =
+            TerminalController::new(Arc::clone(&runtime), TerminalControllerConfig::default());
+        let session = "session-a".to_owned();
+        let result = controller
+            .open_for_agent(
+                &session,
+                AgentTerminalRequest {
+                    title: "agent terminal".into(),
+                    cwd: None,
+                    cols: 80,
+                    rows: 24,
+                    policy: SandboxExecutionPolicy {
+                        mode: TerminalSandboxMode::WorkspaceWrite,
+                        workspace_root: "/tmp".into(),
+                        additional_writable_roots: None,
+                        session_id: Some(session.clone()),
+                    },
+                    preferred_shells: Vec::new(),
+                    env: None,
+                },
+                &CancelToken::new(),
+            )
+            .await;
+        let error = result
+            .err()
+            .expect("failed agent allocation cleanup did not fail open");
+        assert!(
+            matches!(&error, TerminalControllerError::Execution(message) if message.contains("cleanup failed")),
+            "failed agent allocation cleanup did not fail open: {error:?}"
+        );
+        let listed = controller.list(&session);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].state, TerminalProcessState::Failed);
+        assert_eq!(listed[0].error.as_deref(), Some("request disconnected"));
+        assert!(
+            runtime
+                .removed_files
+                .lock()
+                .expect("removed files poisoned")
+                .is_empty(),
+            "release ran although termination failed"
+        );
+
+        controller
+            .close(&session, &listed[0].id)
+            .await
+            .expect("close retries agent allocation cleanup");
+        assert_eq!(process.terminate_attempts.load(Ordering::SeqCst), 2);
+        assert!(controller.list(&session).is_empty());
+        assert_eq!(
+            runtime
+                .removed_files
+                .lock()
+                .expect("removed files poisoned")
+                .as_slice(),
+            &[format!("/tmp/dsh-agent-history-{}", listed[0].id)]
+        );
         controller.dispose().await.expect("dispose controller");
     }
 

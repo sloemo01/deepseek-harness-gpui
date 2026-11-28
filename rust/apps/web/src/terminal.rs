@@ -229,7 +229,8 @@ struct PortablePtyProcess {
     outcome: watch::Receiver<Option<SharedOutcome>>,
     killer: Mutex<Box<dyn portable_pty::ChildKiller + Send + Sync>>,
     grace_ms: u64,
-    terminate_started: AtomicBool,
+    terminate_lock: tokio::sync::Mutex<()>,
+    terminate_succeeded: AtomicBool,
     activity_revision: AtomicU64,
 }
 
@@ -299,7 +300,8 @@ impl PortablePtyProcess {
             outcome,
             killer: Mutex::new(killer),
             grace_ms: spec.grace_ms,
-            terminate_started: AtomicBool::new(false),
+            terminate_lock: tokio::sync::Mutex::new(()),
+            terminate_succeeded: AtomicBool::new(false),
             activity_revision: AtomicU64::new(0),
         })
     }
@@ -505,7 +507,8 @@ impl BrowserTerminalProcess for PortablePtyProcess {
     }
 
     async fn terminate(&self) -> Result<(), String> {
-        if self.terminate_started.swap(true, Ordering::SeqCst) {
+        let _termination = self.terminate_lock.lock().await;
+        if self.terminate_succeeded.load(Ordering::SeqCst) {
             return Ok(());
         }
         #[cfg(unix)]
@@ -522,6 +525,7 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .wait_outcome_for(std::time::Duration::from_millis(self.grace_ms))
             .await
         {
+            self.terminate_succeeded.store(true, Ordering::SeqCst);
             return Ok(());
         }
         #[cfg(unix)]
@@ -531,6 +535,8 @@ impl BrowserTerminalProcess for PortablePtyProcess {
             .expect("terminal killer poisoned")
             .kill()
             .map_err(|error| error.to_string())?;
+        self.wait_done().await?;
+        self.terminate_succeeded.store(true, Ordering::SeqCst);
         Ok(())
     }
 }
