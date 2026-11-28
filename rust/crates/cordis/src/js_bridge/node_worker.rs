@@ -13,7 +13,8 @@
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
     JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
-    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome,
+    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebRouteRequest,
+    JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -449,6 +450,8 @@ struct ActivateWireResult {
     tool_captures: Vec<crate::js_bridge::JsToolCapture>,
     #[serde(default)]
     prompt_section_captures: Vec<crate::js_bridge::JsPromptSectionCapture>,
+    #[serde(default)]
+    web_route_captures: Vec<crate::js_bridge::JsWebRouteCapture>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -628,6 +631,7 @@ impl JsBridge for NodeJsBridge {
             logs: convert_logs(parsed.logs),
             tool_captures: parsed.tool_captures,
             prompt_section_captures: parsed.prompt_section_captures,
+            web_route_captures: parsed.web_route_captures,
         })
     }
 
@@ -742,6 +746,46 @@ impl JsBridge for NodeJsBridge {
             )
             .await;
         Ok(())
+    }
+
+    async fn invoke_web_route(
+        &self,
+        callback_id: &str,
+        request: JsWebRouteRequest,
+    ) -> Result<JsWebRouteResponse, JsBridgeError> {
+        // Route bodies are buffered in the migration host facade, so one
+        // invocation sizes like a tool execution rather than a control-plane
+        // call: slow plugin logic must not trip the control-plane timeout,
+        // while a route that never settles still fails instead of hanging the
+        // socket exchange forever.
+        let response = self
+            .call_worker_with_timeout(
+                "invokeWebRoute",
+                json!({
+                    "callbackId": callback_id,
+                    "request": request,
+                }),
+                Duration::from_secs(300),
+            )
+            .await?;
+
+        if !response.ok {
+            let err = response.error.unwrap_or(WorkerError {
+                kind: "invokeWebRoute".to_owned(),
+                message: "unknown web route invocation failure".to_owned(),
+                stack: None,
+                specifier: None,
+            });
+            return Err(JsBridgeError::RuntimeTransport {
+                message: format!("web route invocation failed: {}", err.message),
+            });
+        }
+
+        serde_json::from_value::<JsWebRouteResponse>(response.result).map_err(|err| {
+            JsBridgeError::RuntimeTransport {
+                message: format!("malformed invokeWebRoute response: {err}"),
+            }
+        })
     }
 
     async fn render_tool(
@@ -1096,6 +1140,7 @@ function resolveServiceCall(frame) {
 
 const toolCallbacks = new Map();
 const promptCallbacks = new Map();
+const webRouteCallbacks = new Map();
 let nextCallbackId = 1;
 let currentActivation = null;
 const invocationContext = new AsyncLocalStorage();
@@ -1262,6 +1307,32 @@ function makeWorkingDirectoryProjection(scope) {
   };
 }
 
+function captureWebRoute(kind, path, route, resourceStyle, auth) {
+  const callbackId = `web-route-cb-${nextCallbackId++}`;
+  webRouteCallbacks.set(callbackId, route);
+  // Oracle authPolicy: a missing rule defaults to 'required'. A function
+  // selector cannot cross the bridge synchronously at admission time; the
+  // conservative projection is 'required' so admission never widens beyond
+  // what the selector could have decided.
+  const capturedAuth = typeof auth === 'string' ? auth : 'required';
+  const activation = currentActivation;
+  if (activation) {
+    activation.webRouteCaptures.push({
+      callbackId,
+      kind,
+      path,
+      auth: capturedAuth,
+      resourceStyle,
+    });
+    activation.disposers.push(() => {
+      webRouteCallbacks.delete(callbackId);
+    });
+  }
+  return () => {
+    webRouteCallbacks.delete(callbackId);
+  };
+}
+
 function makeWebServerProjection(scope) {
   const startup = scope?.services?.webStartup ?? {};
   const configuredPort = typeof startup.port === 'number' ? startup.port : 3080;
@@ -1277,6 +1348,50 @@ function makeWebServerProjection(scope) {
       if (listenedPort === undefined) throw new Error('webserver: origin read before the listener bound a port');
       const urlHost = host.includes(':') && !host.startsWith('[') ? `[${host}]` : host;
       return `${protocol}//${urlHost}:${listenedPort}`;
+    },
+    register(route) {
+      // Mirrors packages/host/webserver/src/index.ts register(): the route
+      // shape is validated by the composition contract, duplicate paths throw.
+      if (!route || typeof route !== 'object') {
+        throw new TypeError('webServer.register expects a route object');
+      }
+      if (route.kind !== 'exact' && route.kind !== 'prefix') {
+        throw new TypeError(`webserver: route kind must be "exact" or "prefix", got ${JSON.stringify(route.kind)}`);
+      }
+      if (typeof route.path !== 'string' || route.path.length === 0) {
+        throw new TypeError('webserver: route requires an absolute pathname');
+      }
+      if (typeof route.resource !== 'function' && typeof route.handler !== 'function') {
+        throw new TypeError('webserver: route requires a resource or handler');
+      }
+      for (const [existingId, existing] of webRouteCallbacks) {
+        if (existing.__bridgeKind === route.kind && existing.__bridgePath === route.path) {
+          throw new Error(`webserver: duplicate ${route.kind} route ${JSON.stringify(route.path)}`);
+        }
+      }
+      route.__bridgeKind = route.kind;
+      route.__bridgePath = route.path;
+      return captureWebRoute(route.kind, route.path, route, typeof route.resource === 'function', route.auth);
+    },
+    registerFallback(fallback) {
+      // Oracle: the fallback seat takes a bare handler function or an object
+      // declaring `handler` or `resource` plus auth; one owner only.
+      if (fallback === undefined || fallback === null) {
+        throw new TypeError('webServer.registerFallback expects a handler or fallback object');
+      }
+      for (const existing of webRouteCallbacks.values()) {
+        if (existing.__bridgeKind === 'fallback') {
+          throw new Error('webserver: fallback already registered');
+        }
+      }
+      const isBareHandler = typeof fallback === 'function';
+      const seat = isBareHandler ? { handler: fallback } : fallback;
+      if (typeof seat.resource !== 'function' && typeof seat.handler !== 'function') {
+        throw new TypeError('webserver: fallback requires a resource or handler');
+      }
+      seat.__bridgeKind = 'fallback';
+      seat.__bridgePath = '';
+      return captureWebRoute('fallback', '', seat, typeof seat.resource === 'function', seat.auth);
     },
   };
 }
@@ -1580,6 +1695,7 @@ async function handleActivate(params) {
     active: true,
     toolCaptures: [],
     promptSectionCaptures: [],
+    webRouteCaptures: [],
   };
   const pendingEffects = [];
 
@@ -1619,6 +1735,10 @@ async function handleActivate(params) {
   };
   const loggerService = Object.assign((name) => makeNamedLogger(name), makeNamedLogger());
 
+  // Late-bound to the service-resolving proxy once constructed: oracle
+  // inject callbacks receive the same context object apply received, so
+  // `host.webServer` style property access resolves live worker services.
+  let serviceHostCtx = null;
   const pluginCtx = Object.assign(ctxObj, {
     provide(key, value) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
@@ -1655,16 +1775,17 @@ async function handleActivate(params) {
     inject(deps, callback) {
       if (!activation.active) throw new Error('INACTIVE_EFFECT');
       const list = Array.isArray(deps) ? deps : Object.keys(deps ?? {});
+      const hostCtx = serviceHostCtx ?? pluginCtx;
       if (list.every((dep) => servicePresent(dep, services, serviceNames))) {
         const previous = currentActivation;
         currentActivation = activation;
         try {
-          callback(pluginCtx);
+          callback(hostCtx);
         } finally {
           currentActivation = previous;
         }
       } else {
-        pendingInjects.push({ deps: list, callback, activationId, ctx: pluginCtx, scopeServices: services, serviceNames });
+        pendingInjects.push({ deps: list, callback, activationId, ctx: hostCtx, scopeServices: services, serviceNames });
       }
       return () => {};
     },
@@ -1752,6 +1873,7 @@ async function handleActivate(params) {
       return value;
     },
   });
+  serviceHostCtx = proxiedCtx;
 
   // Oracle loader semantics (`vendor/loader/src/config/tree.ts`): the
   // plugin's declared schemastery `Config` schema validates and defaults the
@@ -1820,6 +1942,7 @@ async function handleActivate(params) {
     logs: activation.logs.splice(0),
     toolCaptures: activation.toolCaptures,
     promptSectionCaptures: activation.promptSectionCaptures,
+    webRouteCaptures: activation.webRouteCaptures,
   };
 }
 
@@ -1909,6 +2032,224 @@ async function handleInvoke(params) {
   return await invocationContext.run({ invocationId, exec: execShim }, invokeBody);
 }
 
+// ---------------------------------------------------------------------------
+// Web route invocation (Rust -> JS direction).
+//
+// Mirrors the oracle's serveResource exchange: the request becomes a Fetch
+// `Request` whose URL is the request target resolved against a placeholder
+// origin, and the resource's Fetch `Response` is serialized back. Raw handler
+// routes run against a synthetic node request/response pair whose buffered
+// completion is the exchange outcome; streaming responses never finish and
+// therefore cannot cross the bridge, exactly the migration host facade's
+// buffered-response shape.
+// ---------------------------------------------------------------------------
+
+async function serializeWebRouteResponse(response) {
+  const headers = [];
+  if (response.headers && typeof response.headers.forEach === 'function') {
+    response.headers.forEach((value, name) => {
+      // Fetch Headers join set-cookie; the oracle keeps each line separate.
+      if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+      headers.push([name, value]);
+    });
+    if (typeof response.headers.getSetCookie === 'function') {
+      for (const cookie of response.headers.getSetCookie()) {
+        headers.push(['set-cookie', cookie]);
+      }
+    }
+  }
+  let bodyBase64;
+  if (response.body !== null && response.body !== undefined) {
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+  }
+  return {
+    status: response.status ?? 200,
+    statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+    headers,
+    bodyBase64,
+  };
+}
+
+function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
+  // Minimal node:http IncomingMessage/ServerResponse pair. Handler routes in
+  // the oracle own the raw exchange; across the bridge the exchange is
+  // buffered, so the synthetic response collects written bytes and settles
+  // the invocation when the handler ends it.
+  const headerObject = Object.create(null);
+  for (const [name, value] of headerList) {
+    const key = name.toLowerCase();
+    if (headerObject[key] === undefined) headerObject[key] = value;
+    else if (Array.isArray(headerObject[key])) headerObject[key].push(value);
+    else headerObject[key] = [headerObject[key], value];
+  }
+  const listeners = new Map();
+  const req = {
+    method,
+    url: target,
+    headers: headerObject,
+    socket: { destroyed: false },
+    on(event, listener) { return req; },
+    once(event, listener) { return req; },
+    off(event, listener) { return req; },
+    removeListener(event, listener) { return req; },
+    // Handlers read the request body as a stream in the oracle; the buffered
+    // exchange yields it as one chunk.
+    async *[Symbol.asyncIterator]() {
+      if (bodyBytes !== undefined && bodyBytes.length > 0) yield bodyBytes;
+    },
+  };
+  let resolveSettled;
+  const settled = new Promise((resolve) => { resolveSettled = resolve; });
+  const state = {
+    status: 200,
+    headers: [],
+    headerIndex: new Map(),
+    chunks: [],
+    ended: false,
+    headersSent: false,
+  };
+  const res = {
+    get statusCode() { return state.status; },
+    set statusCode(value) { state.status = value; },
+    get headersSent() { return state.headersSent; },
+    get writableEnded() { return state.ended; },
+    setHeader(name, value) {
+      const key = name.toLowerCase();
+      const values = Array.isArray(value) ? value.map(String) : [String(value)];
+      const existing = state.headerIndex.get(key);
+      if (existing !== undefined) {
+        state.headers[existing] = [key, values.join(', ')];
+      } else {
+        state.headerIndex.set(key, state.headers.length);
+        for (const item of values) state.headers.push([key, item]);
+      }
+    },
+    getHeader(name) {
+      const at = state.headerIndex.get(name.toLowerCase());
+      return at === undefined ? undefined : state.headers[at][1];
+    },
+    removeHeader(name) {
+      const key = name.toLowerCase();
+      const at = state.headerIndex.get(key);
+      if (at !== undefined) {
+        state.headers.splice(at, 1);
+        state.headerIndex.delete(key);
+        state.headerIndex.clear();
+        state.headers.forEach(([n], index) => state.headerIndex.set(n, index));
+      }
+    },
+    writeHead(status, headers) {
+      state.status = status;
+      state.headersSent = true;
+      if (headers && typeof headers === 'object') {
+        for (const [name, value] of Object.entries(headers)) {
+          res.setHeader(name, value);
+        }
+      }
+      return res;
+    },
+    flushHeaders() {
+      state.headersSent = true;
+    },
+    write(chunk) {
+      if (chunk === undefined || chunk === null) return true;
+      state.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+      return true;
+    },
+    end(chunk) {
+      if (chunk !== undefined && chunk !== null) res.write(chunk);
+      if (!state.ended) {
+        state.ended = true;
+        resolveSettled();
+      }
+      return res;
+    },
+    destroy() {
+      if (!state.ended) {
+        state.ended = true;
+        resolveSettled();
+      }
+    },
+    on(event, listener) {
+      if (!listeners.has(event)) listeners.set(event, []);
+      listeners.get(event).push(listener);
+      return res;
+    },
+    once(event, listener) { return res.on(event, listener); },
+    off() { return res; },
+    removeListener() { return res; },
+  };
+  return { req, res, state, settled };
+}
+
+async function handleInvokeWebRoute(params) {
+  const { callbackId, request: facts } = params;
+  const route = webRouteCallbacks.get(callbackId);
+  if (!route) {
+    throw new Error(`unknown web route callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  }
+  const method = typeof facts?.method === 'string' && facts.method.length > 0 ? facts.method : 'GET';
+  const url = typeof facts?.url === 'string' ? facts.url : '/';
+  const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
+  const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+  if (typeof route.resource === 'function') {
+    const headers = new Headers();
+    for (const [name, value] of headerList) {
+      try {
+        headers.append(name, value);
+      } catch {
+        // Headers rejects malformed names the socket layer already admitted.
+      }
+    }
+    const init = { method, headers };
+    if (method !== 'GET' && method !== 'HEAD' && bodyBytes !== undefined) {
+      init.body = bodyBytes;
+    }
+    const request = new Request(url, init);
+    const response = await route.resource(request, undefined);
+    return await serializeWebRouteResponse(response);
+  }
+  if (typeof route.handler === 'function') {
+    const target = (() => {
+      try {
+        const parsed = new URL(url);
+        return `${parsed.pathname}${parsed.search}`;
+      } catch {
+        return url;
+      }
+    })();
+    const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes);
+    let thrown;
+    try {
+      await route.handler(req, res, undefined);
+    } catch (error) {
+      thrown = error;
+    }
+    if (thrown !== undefined) {
+      if (!state.ended) {
+        // Oracle: a handler failure before headers are written is a 400
+        // last-resort response; the listener-level guard owns that mapping.
+        return {
+          status: 400,
+          statusText: undefined,
+          headers: [],
+          bodyBase64: undefined,
+        };
+      }
+    }
+    await settled;
+    const body = Buffer.concat(state.chunks);
+    return {
+      status: state.status,
+      statusText: undefined,
+      headers: state.headers,
+      bodyBase64: body.length > 0 ? body.toString('base64') : undefined,
+    };
+  }
+  throw new Error(`web route callback ${callbackId} has neither a resource nor a handler`);
+}
+
 async function handleAbortInvoke(params) {
   const { invocationId, reason } = params;
   const controller = activeInvocations.get(invocationId);
@@ -1967,6 +2308,8 @@ rl.on('line', async (line) => {
       result = await handleDispose(params);
     } else if (method === 'invoke') {
       result = await handleInvoke(params);
+    } else if (method === 'invokeWebRoute') {
+      result = await handleInvokeWebRoute(params);
     } else if (method === 'abortInvoke') {
       result = await handleAbortInvoke(params);
     } else if (method === 'shutdown') {
