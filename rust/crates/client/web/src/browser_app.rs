@@ -9,6 +9,10 @@
 
 #![cfg(target_arch = "wasm32")]
 
+use dsh_client_ui_core::layout::{RightbarPresentation, ShellLayout, ShellPlatform};
+use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
+use dsh_client_ui_leptos::shell::AppFrame as OracleAppFrame;
+use futures::channel::mpsc;
 use gloo_net::http::Request;
 use leptos::prelude::*;
 use serde_json::{Value, json};
@@ -58,6 +62,63 @@ fn more_icon(size: u32) -> impl IntoView {
 }
 fn chevron_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
+}
+fn settings_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><circle cx="8" cy="8" r="2.1"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg> }
+}
+fn eye_icon(size: u32, off: bool) -> impl IntoView {
+    if off {
+        view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"/><circle cx="8" cy="8" r="1.8"/></svg> }.into_any()
+    } else {
+        view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M2 8s2.2-4 6-4c1 0 1.9.3 2.7.8M14 8s-2.2 4-6 4c-1 0-1.9-.3-2.7-.8M3 13 13 3"/></svg> }.into_any()
+    }
+}
+fn compass_icon(size: u32, class: &'static str) -> impl IntoView {
+    view! { <svg class=class width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 14C11.3137 14 14 11.3137 14 8C14 4.68629 11.3137 2 8 2C4.68629 2 2 4.68629 2 8C2 11.3137 4.68629 14 8 14Z" stroke="currentColor"/><path d="M10.6101 5.39014L8.99014 8.99014L5.39014 10.6101L7.01014 7.01014L10.6101 5.39014Z" fill="currentColor"/></svg> }
+}
+fn guide_files_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M10.7603 27.922H24.6817C26.3441 27.922 27.1753 27.922 27.8102 27.5984C28.3687 27.3139 28.8228 26.8598 29.1074 26.3012C29.4309 25.6663 29.4309 24.8351 29.4309 23.1727V15.4936" stroke="#FFCD78" stroke-width="1.97886"/><path d="M13.1597 8.07812C13.4182 8.07818 13.6727 8.14336 13.8989 8.26855L16.7554 9.84961C16.9817 9.97485 17.2369 10.041 17.4956 10.041H26.106C26.9492 10.0412 27.6323 10.7251 27.6323 11.5684V24.5371C27.6323 25.3805 26.9483 26.0645 26.105 26.0645H8.09619C7.25281 26.0645 6.56884 25.3805 6.56885 24.5371V9.60449C6.56909 8.76133 7.25297 8.07812 8.09619 8.07812H13.1597ZM9.81592 14.5508V16.5293H24.3999V14.5508H9.81592Z" fill="#FFBC4D"/></svg> }
+}
+fn guide_terminal_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M10 11L16.606 17.606C16.6841 17.6841 16.6841 17.8107 16.606 17.8888L10 24.4948" stroke="#679EFE" stroke-width="3.5"/><path d="M20.1211 24.4946H26.8685" stroke="#679EFE" stroke-width="3.5"/></svg> }
+}
+fn guide_browser_artwork(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M17.9995 28.1465C23.6034 28.1465 28.1461 23.6038 28.1461 18C28.1461 12.3963 23.6034 7.85352 17.9995 7.85352C12.3958 7.85352 7.85303 12.3963 7.85303 18C7.85303 23.6038 12.3958 28.1465 17.9995 28.1465Z" stroke="#539CFA" stroke-width="2"/><path d="M8.57764 18H27.4211" stroke="#539CFA" stroke-width="2" stroke-linecap="square"/><path d="M17.999 28.1467C20.0576 28.1467 21.6228 23.6039 21.6228 18C21.6228 12.3963 20.0576 7.85352 17.999 7.85352" stroke="#539CFA" stroke-width="2"/><path d="M17.9992 28.1467C15.9407 28.1467 14.3755 23.6039 14.3755 18C14.3755 12.3963 15.9407 7.85352 17.9992 7.85352" stroke="#539CFA" stroke-width="2"/></svg> }
+}
+fn guide_more_icon() -> impl IntoView {
+    view! { <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#A6B2C7" stroke-width="1.38181" aria-hidden="true"><path d="M5.45873 5.04102H7.90157C8.57615 5.04102 9.123 5.58787 9.123 6.26244V8.70528C9.123 9.37986 8.57615 9.92671 7.90157 9.92671H5.45873C4.78415 9.92671 4.2373 9.37986 4.2373 8.70528V6.26244C4.2373 5.58787 4.78415 5.04102 5.45873 5.04102Z"/><path d="M5.45873 12.9805H7.90157C8.57615 12.9805 9.123 13.5273 9.123 14.2019V16.6447C9.123 17.3193 8.57615 17.8662 7.90157 17.8662H5.45873C4.78415 17.8662 4.2373 17.3193 4.2373 16.6447V14.2019C4.2373 13.5273 4.78415 12.9805 5.45873 12.9805Z"/><path d="M13.3992 12.9805H15.842C16.5166 12.9805 17.0634 13.5273 17.0634 14.2019V16.6447C17.0634 17.3193 16.5166 17.8662 15.842 17.8662H13.3992C12.7246 17.8662 12.1777 17.3193 12.1777 16.6447V14.2019C12.1777 13.5273 12.7246 12.9805 13.3992 12.9805Z"/><path d="M15.0692 3.86523V6.91879M15.0692 6.91879V9.97235M15.0692 6.91879H12.0156M15.0692 6.91879H18.1227"/></svg> }
+}
+fn chevron_left_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M10 12 6 8l4-4"/></svg> }
+}
+fn chevron_right_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="m6 12 4-4-4-4"/></svg> }
+}
+fn refresh_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.8 4.4 2.2"/><path vector-effect="non-scaling-stroke" d="M12.7 1.8v3h-3"/></svg> }
+}
+fn external_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6 3h7v7M13 3 7 9M4 6v7h7"/></svg> }
+}
+fn link_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.5 9.5a3 3 0 0 0 4.2.2l2-2a3 3 0 1 0-4.2-4.2l-1 1M9.5 6.5a3 3 0 0 0-4.2-.2l-2 2a3 3 0 1 0 4.2 4.2l1-1"/></svg> }
+}
+fn sandbox_icon(size: u32, enabled: bool) -> impl IntoView {
+    let mark = if enabled {
+        "M12.1654 5.7552L8.9447 9.41475C8.73044 9.65816 8.53628 9.8804 8.35774 10.0423C8.1713 10.2114 7.94235 10.3717 7.64016 10.4254C7.48207 10.4535 7.32 10.4552 7.16151 10.4294C6.85843 10.3801 6.62728 10.2223 6.43836 10.0559C6.25752 9.89653 6.06037 9.67732 5.84264 9.43705L4.72925 8.20897L5.63557 7.38707L6.74897 8.61594C6.98603 8.87755 7.12974 9.03533 7.24673 9.13839C7.31033 9.19443 7.34485 9.21476 7.35823 9.22122C7.38068 9.22484 7.40352 9.22515 7.42593 9.22122C7.40522 9.22502 7.42893 9.23294 7.53583 9.136C7.65132 9.03126 7.79316 8.87139 8.02643 8.60638L11.2479 4.94763L12.1654 5.7552Z"
+    } else {
+        "M10.6074 4.40278L8.00975 6.99973L10.6074 9.59739L9.59736 10.6074L6.9997 8.00978L4.40274 10.6074L3.3927 9.59739L5.98966 6.99973L3.3927 4.40278L4.40274 3.39273L6.9997 5.98969L9.59736 3.39273L10.6074 4.40278Z"
+    };
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6.80132 2.14853C7.70663 1.80917 8.70422 1.80919 9.60952 2.14859L14.1296 3.84317V7.11961C14.1296 11.6089 10.7615 13.5975 8.20543 14.5779C5.64931 13.5975 2.28052 11.6089 2.28052 7.11961V3.84317L6.80132 2.14853Z" stroke="currentColor" stroke-linejoin="round"/><path d=mark fill="currentColor" transform=if enabled { "" } else { "translate(1.2 0.8)" }/></svg> }
+}
+fn fullscreen_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2.33203 10.4054V13.1681C2.33229 13.444 2.55605 13.6681 2.83203 13.6681H5.49512V14.6681H2.83203C2.00376 14.6681 1.33229 13.9963 1.33203 13.1681V10.4054H2.33203ZM14.6689 13.1681C14.6687 13.996 13.9968 14.6676 13.1689 14.6681H10.4951V13.6681H13.1689C13.4445 13.6676 13.6687 13.4437 13.6689 13.1681V10.4054H14.6689V13.1681ZM13.1689 1.33118C13.9969 1.33163 14.6688 2.00315 14.6689 2.83118V5.4054H13.6689V2.83118C13.6688 2.55544 13.4446 2.33162 13.1689 2.33118H10.4951V1.33118H13.1689ZM5.49512 2.33118H2.83203C2.55598 2.33118 2.33218 2.55516 2.33203 2.83118V5.4054H1.33203V2.83118C1.33218 2.00288 2.00369 1.33118 2.83203 1.33118H5.49512V2.33118Z" fill="currentColor"/></svg> }
+}
+fn close_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg> }
+}
+fn file_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M4 1.8H9.2L12.2 4.8V14.2H4V1.8Z"/><path d="M9 2V5H12"/></svg> }
 }
 fn state_dot(state: &'static str) -> impl IntoView {
     if state == "ongoing" {
@@ -210,6 +271,77 @@ struct DirectoryListing {
     truncated: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarFileEntry {
+    name: String,
+    kind: String,
+    /// Slash-joined workspace-relative path. Root children have no parent prefix.
+    path: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarFilesState {
+    /// Root listing state: loading, ready, or error.
+    status: String,
+    /// Workspace-relative root path. The files page root is empty.
+    path: String,
+    /// Every listed workspace entry, flattened; hierarchy is derived from paths.
+    entries: Vec<SidebarFileEntry>,
+    error: Option<String>,
+    query: String,
+    show_hidden: bool,
+    truncated: bool,
+    expanded: Vec<String>,
+    loaded: Vec<String>,
+    loading: Vec<String>,
+    directory_errors: Vec<(String, String)>,
+    search_bar_open: bool,
+    settings_open: bool,
+    search_pending: bool,
+    search_results: Vec<SidebarFileEntry>,
+    search_error: Option<String>,
+    search_truncated: bool,
+    search_incomplete: bool,
+    search_generation: u64,
+    respect_gitignore: bool,
+    rules: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarTerminalState {
+    status: String,
+    terminal_id: Option<String>,
+    title: String,
+    screen: String,
+    error: Option<String>,
+    writable: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct SidebarBrowserState {
+    address: String,
+    sandboxed: bool,
+    committed_url: Option<String>,
+    status: String,
+    error: Option<String>,
+    history: Vec<String>,
+    history_index: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct RightSidebarTab {
+    id: String,
+    kind: String,
+    title: String,
+    files: Option<SidebarFilesState>,
+    terminal: Option<SidebarTerminalState>,
+    browser: Option<SidebarBrowserState>,
+}
+
+const MAX_SIDEBAR_TABS: usize = 16;
+const MAX_SIDEBAR_FILE_ENTRIES: usize = 512;
+const MAX_TERMINAL_SCREEN_CHARS: usize = 32_768;
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -229,6 +361,13 @@ struct ShellState {
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
     locale: RwSignal<String>,
+    rightbar_expanded: RwSignal<bool>,
+    rightbar_fullscreen: RwSignal<bool>,
+    rightbar_split: RwSignal<bool>,
+    rightbar_tabs: RwSignal<Vec<RightSidebarTab>>,
+    rightbar_active: RwSignal<Option<String>>,
+    rightbar_more_open: RwSignal<bool>,
+    layout: RwSignal<ShellLayout>,
 }
 
 fn copy_value(locale: &str, key: &str) -> String {
@@ -963,7 +1102,7 @@ fn DirectoryBrowserDialog(
 }
 
 #[component]
-fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
+fn Sidebar(collapsed: Signal<bool>, on_toggle: Callback<()>, state: ShellState) -> impl IntoView {
     let locale = state.locale;
     view! {
       <div class=move || if collapsed.get() { "sb-root sb-collapsed" } else { "sb-root sb-wide" }>
@@ -971,7 +1110,7 @@ fn Sidebar(collapsed: RwSignal<bool>, state: ShellState) -> impl IntoView {
           <button type="button" class="sb-brand" aria-label=move || copy_value(&locale.get(), "sidebar:session.new.label")>
             <span class="sb-brandIdentity"><span class="sb-brandMark"><span class="sb-copyVersion" data-copy-version>{fish(24, "")}</span></span><span class="sb-brandName"><span class="sb-localBuildBrand sb-copyVersion" data-copy-version><span class="sb-localBuildTitle">"DSH Local Build"</span><span class="sb-buildVersion">"0.2.3-alpha.2-4b399c3"</span></span></span></span>
           </button>
-          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| collapsed.update(|value| *value = !*value)>
+          <button type="button" class="sb-iconButton toggle" aria-label=move || copy_value(&locale.get(), if collapsed.get() { "sidebar:toggle.open" } else { "sidebar:toggle.collapse" }) on:click=move |_| on_toggle.run(())>
             <span class="sb-panelIcon">{panel_icon(16)}</span><span class="sb-railMark">{fish(20, "")}</span>
           </button>
         </div>
@@ -1204,6 +1343,900 @@ fn Composer(state: ShellState) -> impl IntoView {
     }
 }
 
+fn guide_sidebar_tab(locale: &str) -> RightSidebarTab {
+    RightSidebarTab {
+        id: format!("guide-{}", Uuid::new_v4()),
+        kind: "guide".to_owned(),
+        title: copy_value(locale, "sidebarRight:tab.guide.title"),
+        files: None,
+        terminal: None,
+        browser: None,
+    }
+}
+
+fn seed_rightbar_if_empty(state: ShellState) {
+    if state.rightbar_tabs.get_untracked().is_empty() {
+        let tab = guide_sidebar_tab(&state.locale.get_untracked());
+        let id = tab.id.clone();
+        state.rightbar_tabs.set(vec![tab]);
+        state.rightbar_active.set(Some(id));
+    }
+}
+
+fn expand_rightbar(state: ShellState) {
+    state.rightbar_expanded.set(true);
+    seed_rightbar_if_empty(state);
+}
+
+fn add_or_focus_guide(state: ShellState) {
+    if let Some(existing) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.kind == "guide")
+    {
+        state.rightbar_active.set(Some(existing.id));
+        return;
+    }
+    let tab = guide_sidebar_tab(&state.locale.get_untracked());
+    let id = tab.id.clone();
+    state.rightbar_tabs.update(|tabs| {
+        if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab);
+        }
+    });
+    state.rightbar_active.set(Some(id));
+}
+
+fn update_rightbar_tab(state: ShellState, tab_id: &str, mutate: impl FnOnce(&mut RightSidebarTab)) {
+    state.rightbar_tabs.update(|tabs| {
+        if let Some(tab) = tabs.iter_mut().find(|tab| tab.id == tab_id) {
+            mutate(tab);
+        }
+    });
+}
+
+fn active_rightbar_tab_id(state: ShellState) -> String {
+    state.rightbar_active.get_untracked().unwrap_or_default()
+}
+
+fn close_rightbar_tab(state: ShellState, tab_id: String) {
+    let was_active = state.rightbar_active.get_untracked().as_deref() == Some(tab_id.as_str());
+    state.rightbar_tabs.update(|tabs| {
+        let sole_guide = tabs.len() == 1
+            && tabs
+                .first()
+                .is_some_and(|tab| tab.id == tab_id && tab.kind == "guide");
+        if !sole_guide {
+            tabs.retain(|tab| tab.id != tab_id);
+        }
+    });
+    let remaining = state.rightbar_tabs.get_untracked();
+    if remaining.is_empty() {
+        seed_rightbar_if_empty(state);
+    } else if was_active {
+        state
+            .rightbar_active
+            .set(remaining.first().map(|tab| tab.id.clone()));
+    }
+}
+
+fn join_sidebar_file_path(parent: &str, name: &str) -> String {
+    if parent.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{parent}/{name}")
+    }
+}
+
+fn sidebar_parent_path(path: &str) -> &str {
+    path.rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .unwrap_or("")
+}
+
+fn sidebar_path_hidden(path: &str) -> bool {
+    path.split('/').any(|part| part.starts_with('.'))
+}
+
+fn sidebar_file_entries(value: &Value, parent: &str) -> (Vec<SidebarFileEntry>, bool) {
+    let entries = value
+        .get("entries")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(MAX_SIDEBAR_FILE_ENTRIES)
+        .filter_map(|entry| {
+            let name = entry.get("name")?.as_str()?.to_owned();
+            Some(SidebarFileEntry {
+                path: join_sidebar_file_path(parent, &name),
+                name,
+                kind: entry
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("other")
+                    .to_owned(),
+            })
+        })
+        .collect::<Vec<_>>();
+    (
+        entries,
+        value
+            .get("truncated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    )
+}
+
+fn replace_sidebar_level(
+    files: &mut SidebarFilesState,
+    parent: &str,
+    entries: Vec<SidebarFileEntry>,
+) {
+    let prefix = if parent.is_empty() {
+        String::new()
+    } else {
+        format!("{parent}/")
+    };
+    files.entries.retain(|entry| {
+        if parent.is_empty() {
+            false
+        } else {
+            !entry.path.starts_with(&prefix)
+        }
+    });
+    files.entries.extend(entries);
+}
+
+async fn load_sidebar_files(state: ShellState, tab_id: String, path: String) {
+    let root = path.is_empty();
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if root {
+                files.status = "loading".to_owned();
+                files.error = None;
+            } else if !files.loading.contains(&path) {
+                files.loading.push(path.clone());
+            }
+            files
+                .directory_errors
+                .retain(|(candidate, _)| candidate != &path);
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(files) = &mut tab.files {
+                files.loading.retain(|candidate| candidate != &path);
+                let message = copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarFiles:shortcut.noSession",
+                );
+                if root {
+                    files.status = "error".to_owned();
+                    files.error = Some(message);
+                } else {
+                    files.directory_errors.push((path.clone(), message));
+                }
+            }
+        });
+        return;
+    };
+    let result = unary_call(
+        "workspaceFiles/list",
+        json!({"workspaceFileScope": session_id, "path": path}),
+    )
+    .await;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            files.loading.retain(|candidate| candidate != &path);
+            match result {
+                Ok(ref value) => {
+                    let (entries, truncated) = sidebar_file_entries(value, &path);
+                    replace_sidebar_level(files, &path, entries);
+                    if !files.loaded.contains(&path) {
+                        files.loaded.push(path.clone());
+                    }
+                    files.truncated |= truncated;
+                    files
+                        .directory_errors
+                        .retain(|(candidate, _)| candidate != &path);
+                    if root {
+                        files.status = "ready".to_owned();
+                        files.error = None;
+                        files.truncated = truncated;
+                        if let Some(listed) = value.get("path").and_then(Value::as_str) {
+                            files.path = listed.to_owned();
+                        }
+                    }
+                }
+                Err(ref error) => {
+                    if root {
+                        files.entries.clear();
+                        files.status = "error".to_owned();
+                        files.error = Some(error.clone());
+                    } else {
+                        files.directory_errors.push((path.clone(), error.clone()));
+                    }
+                }
+            }
+        }
+    });
+}
+
+fn toggle_sidebar_directory(state: ShellState, tab_id: String, path: String) {
+    let mut should_load = false;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if let Some(index) = files
+                .expanded
+                .iter()
+                .position(|candidate| candidate == &path)
+            {
+                files.expanded.remove(index);
+            } else {
+                files.expanded.push(path.clone());
+                should_load = !files.loaded.contains(&path) && !files.loading.contains(&path);
+            }
+        }
+    });
+    if should_load {
+        wasm_bindgen_futures::spawn_local(load_sidebar_files(state, tab_id, path));
+    }
+}
+
+fn parse_sidebar_search_matches(value: &Value) -> Vec<SidebarFileEntry> {
+    value
+        .get("matches")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .take(MAX_SIDEBAR_FILE_ENTRIES)
+        .filter_map(|entry| {
+            let path = entry.get("path")?.as_str()?.to_owned();
+            let name = path.rsplit('/').next()?.to_owned();
+            Some(SidebarFileEntry {
+                name,
+                path,
+                kind: entry
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .unwrap_or("other")
+                    .to_owned(),
+            })
+        })
+        .collect()
+}
+
+async fn search_sidebar_files(state: ShellState, tab_id: String, generation: u64) {
+    gloo_timers::future::TimeoutFuture::new(120).await;
+    let Some((query, show_hidden, respect_gitignore, rules)) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+        .and_then(|tab| tab.files)
+        .map(|files| {
+            (
+                files.query.trim().to_owned(),
+                files.show_hidden,
+                files.respect_gitignore,
+                files.rules.clone(),
+            )
+        })
+    else {
+        return;
+    };
+    if query.is_empty() {
+        return;
+    }
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    let result = unary_call(
+        "workspaceFiles/search",
+        json!({
+            "workspaceFileScope": session_id,
+            "request": {
+                "query": query,
+                "excludedPaths": rules,
+                "includeHidden": show_hidden,
+                "respectGitignore": respect_gitignore,
+            },
+        }),
+    )
+    .await;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            if files.search_generation != generation {
+                return;
+            }
+            files.search_pending = false;
+            match result {
+                Ok(ref value) => {
+                    files.search_results = parse_sidebar_search_matches(value);
+                    files.search_error = None;
+                    files.search_truncated = value
+                        .get("truncated")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                    files.search_incomplete = value
+                        .get("incomplete")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false);
+                }
+                Err(ref error) => {
+                    files.search_results.clear();
+                    files.search_error = Some(error.clone());
+                    files.search_truncated = false;
+                    files.search_incomplete = false;
+                }
+            }
+        }
+    });
+}
+
+fn queue_sidebar_search(state: ShellState, tab_id: String, value: String) {
+    let mut generation = 0;
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(files) = &mut tab.files {
+            files.query = value;
+            files.search_generation = files.search_generation.saturating_add(1);
+            generation = files.search_generation;
+            files.search_pending = !files.query.trim().is_empty();
+            if !files.search_pending {
+                files.search_results.clear();
+                files.search_error = None;
+                files.search_truncated = false;
+                files.search_incomplete = false;
+            }
+        }
+    });
+    if generation != 0 {
+        wasm_bindgen_futures::spawn_local(search_sidebar_files(state, tab_id, generation));
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SidebarFileRow {
+    entry: SidebarFileEntry,
+    depth: usize,
+    expanded: bool,
+    hidden: bool,
+}
+
+fn sidebar_tree_rows(
+    entries: &[SidebarFileEntry],
+    expanded: &[String],
+    show_hidden: bool,
+) -> Vec<SidebarFileRow> {
+    fn children<'a>(entries: &'a [SidebarFileEntry], parent: &str) -> Vec<&'a SidebarFileEntry> {
+        let mut rows = entries
+            .iter()
+            .filter(|entry| sidebar_parent_path(&entry.path) == parent)
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| {
+            let directory =
+                (right.kind == "directory") as usize - (left.kind == "directory") as usize;
+            if directory != 0 {
+                return directory.cmp(&0).reverse();
+            }
+            left.name
+                .to_ascii_lowercase()
+                .cmp(&right.name.to_ascii_lowercase())
+                .then_with(|| left.name.cmp(&right.name))
+        });
+        rows
+    }
+    fn visit(
+        entries: &[SidebarFileEntry],
+        expanded: &[String],
+        show_hidden: bool,
+        parent: &str,
+        depth: usize,
+        rows: &mut Vec<SidebarFileRow>,
+    ) {
+        for entry in children(entries, parent) {
+            let hidden = sidebar_path_hidden(&entry.path);
+            if hidden && !show_hidden {
+                continue;
+            }
+            let is_expanded = expanded.iter().any(|candidate| candidate == &entry.path);
+            rows.push(SidebarFileRow {
+                entry: entry.clone(),
+                depth,
+                expanded: is_expanded,
+                hidden,
+            });
+            if entry.kind == "directory" && is_expanded {
+                visit(entries, expanded, show_hidden, &entry.path, depth + 1, rows);
+            }
+        }
+    }
+    let mut rows = Vec::new();
+    visit(entries, expanded, show_hidden, "", 0, &mut rows);
+    rows
+}
+
+async fn create_sidebar_terminal(state: ShellState, tab_id: String) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "loading".to_owned();
+            terminal.error = None;
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:shortcut.noSession",
+                ));
+            }
+        });
+        return;
+    };
+    if unary_call("terminal/environment", json!({"agentId": session_id}))
+        .await
+        .is_err()
+    {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:unavailable",
+                ));
+            }
+        });
+        return;
+    }
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "creating".to_owned();
+        }
+    });
+    let terminal_id = format!("web-terminal-{}", Uuid::new_v4());
+    let request = json!({
+        "agentId": session_id,
+        "request": {"id": terminal_id, "cols": 80, "rows": 24},
+    });
+    match unary_call("terminal/create", request).await {
+        Ok(value) => {
+            let title = value
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or("Terminal")
+                .to_owned();
+            let id = value
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            update_rightbar_tab(state, &tab_id, |tab| {
+                tab.title = title.clone();
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.status = "connecting".to_owned();
+                    terminal.terminal_id = Some(id);
+                    terminal.title = title;
+                    terminal.screen = "\n".to_owned();
+                    terminal.writable = true;
+                    terminal.error = None;
+                }
+            });
+        }
+        Err(error) => update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(error);
+            }
+        }),
+    }
+}
+
+fn open_sidebar_kind(state: ShellState, kind: &'static str) {
+    expand_rightbar(state);
+    if kind == "files" {
+        if let Some(existing) = state
+            .rightbar_tabs
+            .get_untracked()
+            .into_iter()
+            .find(|tab| tab.kind == "files")
+        {
+            state.rightbar_active.set(Some(existing.id));
+            return;
+        }
+    }
+    let locale = state.locale.get_untracked();
+    let id = format!("{kind}-{}", Uuid::new_v4());
+    let title = match kind {
+        "files" => copy_value(&locale, "sidebarFiles:type.label"),
+        "terminal" => copy_value(&locale, "sidebarTerminal:title"),
+        "browser" => copy_value(&locale, "sidebarBrowser:type.label"),
+        _ => copy_value(&locale, "sidebarRight:tab.guide.title"),
+    };
+    let tab = RightSidebarTab {
+        id: id.clone(),
+        kind: kind.to_owned(),
+        title,
+        files: (kind == "files").then(|| SidebarFilesState {
+            status: "loading".to_owned(),
+            ..SidebarFilesState::default()
+        }),
+        terminal: (kind == "terminal").then(|| SidebarTerminalState {
+            status: "loading".to_owned(),
+            title: copy_value(&locale, "sidebarTerminal:title"),
+            ..SidebarTerminalState::default()
+        }),
+        browser: (kind == "browser").then(|| SidebarBrowserState {
+            status: "start".to_owned(),
+            sandboxed: true,
+            ..SidebarBrowserState::default()
+        }),
+    };
+    let active = state.rightbar_active.get_untracked();
+    state.rightbar_tabs.update(|tabs| {
+        let replacement = active.as_ref().and_then(|active_id| {
+            tabs.iter()
+                .position(|tab| tab.id == *active_id && tab.kind == "guide")
+        });
+        if let Some(index) = replacement {
+            tabs[index] = tab.clone();
+        } else if tabs.len() < MAX_SIDEBAR_TABS {
+            tabs.push(tab.clone());
+        }
+    });
+    state.rightbar_active.set(Some(id.clone()));
+    match kind {
+        "files" => wasm_bindgen_futures::spawn_local(load_sidebar_files(state, id, String::new())),
+        "terminal" => wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, id)),
+        _ => {}
+    }
+}
+
+fn strip_terminal_ansi(input: &str) -> String {
+    let mut output = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '\u{1b}' {
+            output.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('[') => {
+                for next in chars.by_ref() {
+                    if ('@'..='~').contains(&next) {
+                        break;
+                    }
+                }
+            }
+            Some(']') => {
+                let mut previous = '\0';
+                for next in chars.by_ref() {
+                    if next == '\u{7}' || (previous == '\u{1b}' && next == '\\') {
+                        break;
+                    }
+                    previous = next;
+                }
+            }
+            Some(_) => {}
+            None => break,
+        }
+    }
+    output
+}
+
+fn append_terminal_output(screen: &mut String, data: &str) {
+    screen.push_str(&strip_terminal_ansi(data));
+    if screen.chars().count() > MAX_TERMINAL_SCREEN_CHARS {
+        let excess = screen.chars().count() - MAX_TERMINAL_SCREEN_CHARS;
+        *screen = screen.chars().skip(excess).collect();
+    }
+}
+
+fn apply_terminal_frame(state: ShellState, tab_id: &str, frame: &Value) {
+    let kind = frame
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    update_rightbar_tab(state, tab_id, |tab| {
+        let Some(terminal) = &mut tab.terminal else {
+            return;
+        };
+        match kind {
+            "snapshot" => {
+                terminal.status = "ready".to_owned();
+                terminal.screen = frame
+                    .get("screen")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .chars()
+                    .take(MAX_TERMINAL_SCREEN_CHARS)
+                    .collect();
+                terminal.writable = frame
+                    .get("writable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
+                    terminal.title = title.to_owned();
+                    tab.title = title.to_owned();
+                }
+                terminal.error = None;
+            }
+            "output" => {
+                if let Some(data) = frame.get("data").and_then(Value::as_str) {
+                    append_terminal_output(&mut terminal.screen, data);
+                }
+            }
+            "state" => {
+                terminal.writable = frame
+                    .get("writable")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(terminal.writable);
+                if let Some(title) = frame.pointer("/info/title").and_then(Value::as_str) {
+                    terminal.title = title.to_owned();
+                    tab.title = title.to_owned();
+                }
+                if let Some(error) = frame.pointer("/info/error").and_then(Value::as_str) {
+                    terminal.error = Some(error.to_owned());
+                }
+            }
+            "ack" => {
+                if frame.get("refusal").and_then(Value::as_str) == Some("read-only") {
+                    terminal.writable = false;
+                }
+            }
+            _ => {}
+        }
+    });
+}
+
+async fn attach_sidebar_terminal(
+    state: ShellState,
+    tab_id: String,
+    terminal_id: String,
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    input_acknowledged: RwSignal<u64>,
+) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        if let Some(terminal) = &mut tab.terminal {
+            terminal.status = "connecting".to_owned();
+            terminal.error = None;
+        }
+    });
+    let Some(session_id) = state.session_id.get_untracked() else {
+        update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(terminal) = &mut tab.terminal {
+                terminal.status = "error".to_owned();
+                terminal.error = Some(copy_value(
+                    &state.locale.get_untracked(),
+                    "sidebarTerminal:shortcut.noSession",
+                ));
+            }
+        });
+        return;
+    };
+    let result = async {
+        let mux =
+            crate::webclient::transport::websocket::BrowserWebSocketMux::current_origin(true)?;
+        mux.open(
+            "terminal/attach",
+            json!({"args": {"agentId": session_id, "id": terminal_id}}),
+        )
+        .await
+    }
+    .await;
+    let mut stream = match result {
+        Ok(stream) => stream,
+        Err(error) => {
+            update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(terminal) = &mut tab.terminal {
+                    terminal.status = "error".to_owned();
+                    terminal.error = Some(error.to_string());
+                }
+            });
+            sender_signal.set(None);
+            return;
+        }
+    };
+    let (sender, mut receiver) = mpsc::unbounded::<Value>();
+    sender_signal.set(Some(sender));
+    'outer: loop {
+        while let Ok(command) = receiver.try_recv() {
+            if let Err(error) = stream.push_uplink(Some(command)) {
+                update_rightbar_tab(state, &tab_id, |tab| {
+                    if let Some(terminal) = &mut tab.terminal {
+                        terminal.error = Some(error.to_string());
+                    }
+                });
+                break 'outer;
+            }
+        }
+        let frame = {
+            let frame = stream.next();
+            futures::pin_mut!(frame);
+            let timeout = gloo_timers::future::TimeoutFuture::new(20);
+            futures::pin_mut!(timeout);
+            match futures::future::select(frame, timeout).await {
+                futures::future::Either::Left((frame, _timeout)) => Some(frame),
+                futures::future::Either::Right(((), _frame)) => None,
+            }
+        };
+        let Some(frame) = frame else { continue };
+        match frame {
+            Ok(Some(Some(value))) => {
+                if value.get("type").and_then(Value::as_str) == Some("ack") {
+                    if let Some(sequence) = value.get("sequence").and_then(Value::as_u64) {
+                        input_acknowledged.set(sequence);
+                    }
+                }
+                apply_terminal_frame(state, &tab_id, &value);
+            }
+            Ok(Some(None)) => {}
+            Ok(None) => break,
+            Err(error) => {
+                update_rightbar_tab(state, &tab_id, |tab| {
+                    if let Some(terminal) = &mut tab.terminal {
+                        terminal.error = Some(error.to_string());
+                    }
+                });
+                break;
+            }
+        }
+    }
+    sender_signal.set(None);
+}
+
+fn send_terminal_input(
+    sender_signal: RwSignal<Option<mpsc::UnboundedSender<Value>>>,
+    sequence_signal: RwSignal<u64>,
+    acknowledged_signal: RwSignal<u64>,
+    data: String,
+) {
+    if data.is_empty() {
+        return;
+    }
+    if sequence_signal
+        .get_untracked()
+        .saturating_sub(acknowledged_signal.get_untracked())
+        >= 64
+    {
+        return;
+    }
+    let data = data.chars().take(1024).collect::<String>();
+    let Some(sender) = sender_signal.get_untracked() else {
+        return;
+    };
+    let sequence = sequence_signal.get_untracked() + 1;
+    let command = json!({"type": "write", "sequence": sequence, "data": data, "typed": true});
+    if sender.unbounded_send(command).is_ok() {
+        sequence_signal.set(sequence);
+    }
+}
+
+fn terminal_key_data(event: &web_sys::KeyboardEvent) -> Option<String> {
+    let key = event.key();
+    if event.ctrl_key() && !event.alt_key() && !event.meta_key() && key.len() == 1 {
+        let ch = key.chars().next()?;
+        if ch.is_ascii_alphabetic() {
+            return Some(char::from_u32((ch.to_ascii_lowercase() as u32) & 0x1f)?.to_string());
+        }
+    }
+    if key.len() == 1 && !event.ctrl_key() && !event.meta_key() {
+        return Some(key);
+    }
+    match key.as_str() {
+        "Enter" => Some("\r".to_owned()),
+        "Backspace" => Some("\u{7f}".to_owned()),
+        "Tab" => Some("\t".to_owned()),
+        "ArrowUp" => Some("\u{1b}[A".to_owned()),
+        "ArrowDown" => Some("\u{1b}[B".to_owned()),
+        "ArrowRight" => Some("\u{1b}[C".to_owned()),
+        "ArrowLeft" => Some("\u{1b}[D".to_owned()),
+        "Home" => Some("\u{1b}[H".to_owned()),
+        "End" => Some("\u{1b}[F".to_owned()),
+        "Delete" => Some("\u{1b}[3~".to_owned()),
+        "PageUp" => Some("\u{1b}[5~".to_owned()),
+        "PageDown" => Some("\u{1b}[6~".to_owned()),
+        _ => None,
+    }
+}
+
+fn validate_browser_address(input: &str) -> Result<String, &'static str> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("sidebarBrowser:error.empty");
+    }
+    if trimmed.len() > 16 * 1024 {
+        return Err("sidebarBrowser:error.invalid");
+    }
+    let explicit_scheme = trimmed
+        .find(':')
+        .map(|index| {
+            index > 0
+                && trimmed[..index].chars().enumerate().all(|(position, ch)| {
+                    if position == 0 {
+                        ch.is_ascii_alphabetic()
+                    } else {
+                        ch.is_ascii_alphanumeric() || matches!(ch, '+' | '.' | '-')
+                    }
+                })
+                && trimmed[index + 1..]
+                    .chars()
+                    .take_while(|ch| ch.is_ascii_digit())
+                    .collect::<String>()
+                    .is_empty()
+        })
+        .unwrap_or(false);
+    let candidate = if explicit_scheme {
+        trimmed.to_owned()
+    } else {
+        format!("https://{trimmed}")
+    };
+    let Ok(parsed) = url::Url::parse(&candidate) else {
+        return Err("sidebarBrowser:error.invalid");
+    };
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("sidebarBrowser:error.protocol");
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("sidebarBrowser:error.credentials");
+    }
+    if let Some(origin) = web_sys::window().and_then(|window| window.location().origin().ok()) {
+        if url::Url::parse(&origin)
+            .ok()
+            .map(|application| application.origin())
+            == Some(parsed.origin())
+        {
+            return Err("sidebarBrowser:error.application-origin");
+        }
+    }
+    Ok(parsed.to_string())
+}
+
+fn commit_browser_address(state: ShellState, tab_id: String) {
+    let Some(tab) = state
+        .rightbar_tabs
+        .get_untracked()
+        .into_iter()
+        .find(|tab| tab.id == tab_id)
+    else {
+        return;
+    };
+    let Some(browser) = tab.browser else {
+        return;
+    };
+    match validate_browser_address(&browser.address) {
+        Ok(url) => update_rightbar_tab(state, &tab_id, |tab| {
+            if let Some(browser) = &mut tab.browser {
+                browser.committed_url = Some(url.clone());
+                browser.address = url.clone();
+                browser.status = "loading".to_owned();
+                browser.error = None;
+                browser.history.truncate(browser.history_index + 1);
+                if browser.history.last() != Some(&url) {
+                    browser.history.push(url);
+                    if browser.history.len() > 128 {
+                        browser.history.remove(0);
+                    }
+                    browser.history_index = browser.history.len() - 1;
+                } else {
+                    browser.history_index = browser.history.len().saturating_sub(1);
+                }
+            }
+        }),
+        Err(key) => {
+            let message = copy_value(&state.locale.get_untracked(), key);
+            update_rightbar_tab(state, &tab_id, |tab| {
+                if let Some(browser) = &mut tab.browser {
+                    browser.status = "error".to_owned();
+                    browser.error = Some(message);
+                }
+            });
+        }
+    }
+}
+
 #[component]
 fn Hero(state: ShellState) -> impl IntoView {
     let browse = RwSignal::new(None::<DirectoryListing>);
@@ -1269,31 +2302,476 @@ fn Hero(state: ShellState) -> impl IntoView {
 }
 
 #[component]
+fn RightbarGuide(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="rs-guide" data-sidebar-right-guide>
+        <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" on:click=move |_| open_sidebar_kind(state, "files")>
+          <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
+        </button></div>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="terminal" on:click=move |_| open_sidebar_kind(state, "terminal")>
+          <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
+        </button></div>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, "browser")>
+          <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+        </button></div>
+        <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
+          <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
+          <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
+        </button>
+        <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "files"); }><span>{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "terminal"); }><span>{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span></button>
+          <button type="button" role="menuitemcheckbox" aria-checked="true" on:click=move |_| { state.rightbar_more_open.set(false); open_sidebar_kind(state, "browser"); }><span>{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span></button>
+        </div></Show>
+        </div>
+      </div>
+    }
+}
+
+#[component]
+fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    let new_rule = RwSignal::new(String::new());
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(files) = tab.files else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let query = files.query.trim().to_owned();
+        let searching = !query.is_empty();
+        let current_path = files.path.clone();
+        let retry_path = String::new();
+        let tree_source = if searching { files.search_results.as_slice() } else { files.entries.as_slice() };
+        let expanded_source = if searching {
+          tree_source.iter().filter(|entry| entry.kind == "directory").map(|entry| entry.path.clone()).collect::<Vec<_>>()
+        } else {
+          files.expanded.clone()
+        };
+        let rows = sidebar_tree_rows(tree_source, &expanded_source, files.show_hidden || searching);
+        let search_bar_open = files.search_bar_open;
+        let settings_open = files.settings_open;
+        let query_nonempty = !files.query.is_empty();
+        let show_hidden = files.show_hidden;
+        let respect_gitignore = files.respect_gitignore;
+        let status_text = if searching {
+          if files.search_pending {
+            copy_value(&locale.get(), "sidebarFiles:loading")
+          } else if files.search_error.is_some() {
+            copy_value(&locale.get(), "sidebarFiles:search.failed")
+          } else {
+            copy_value(&locale.get(), "sidebarFiles:search.results")
+          }
+        } else {
+          String::new()
+        };
+        view! {
+          <div class="rs-filesPage" on:keydown=move |event: web_sys::KeyboardEvent| {
+            if event.default_prevented() || event.is_composing() || event.alt_key() || event.ctrl_key() || event.meta_key() || event.shift_key() { return; }
+            if event.key() != "ArrowDown" && event.key() != "ArrowUp" { return; }
+            let Some(current) = event.current_target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+            let Ok(stops) = current.query_selector_all("[data-files-search], [data-files-body] [data-files-row] button") else { return };
+            let Some(target) = event.target().and_then(|target| target.dyn_into::<web_sys::HtmlElement>().ok()) else { return };
+            let mut at = None;
+            for index in 0..stops.length() {
+              if let Some(node) = stops.item(index) {
+                if node.is_same_node(Some(&target)) { at = Some(index as i32); break; }
+              }
+            }
+            let Some(at) = at else { return };
+            let next = at + if event.key() == "ArrowDown" { 1 } else { -1 };
+            if next < 0 || next >= stops.length() as i32 { return; }
+            if let Some(node) = stops.item(next as u32).and_then(|node| node.dyn_into::<web_sys::HtmlElement>().ok()) {
+              event.prevent_default();
+              let _ = node.focus();
+            }
+          }>
+            <div class="rs-filesHeader">
+              <span class="rs-filesPath" data-files-path title=if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }>{if current_path.is_empty() { "/".to_owned() } else { format!("/{current_path}") }}</span>
+              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:reload") data-files-reload on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), String::new()))>{search_icon(15)}</button>
+              <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-expanded=search_bar_open.to_string() data-files-search-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                if let Some(files) = &mut tab.files { files.search_bar_open = !files.search_bar_open; }
+              })>{search_icon(15)}</button>
+              <div class="rs-filesExternalActions" aria-hidden="true"></div>
+            </div>
+            <div class="rs-filesContent" data-files-navigator-row>
+              <aside class="rs-filesNavigator" aria-label=copy_value(&locale.get(), "sidebarFiles:type.label")>
+                <Show when=move || search_bar_open>
+                  <div class="rs-filesSearchBar">
+                    <div class="rs-filesSearchField">
+                      <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.settings") aria-expanded=settings_open.to_string() data-files-search-settings-toggle on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { files.settings_open = !files.settings_open; }
+                      })>{settings_icon(14)}</button>
+                      <input type="search" data-files-search prop:value=files.query.clone() placeholder=copy_value(&locale.get(), "sidebarFiles:search.placeholder") aria-label=copy_value(&locale.get(), "sidebarFiles:search.placeholder") on:input=move |event| queue_sidebar_search(state, active_rightbar_tab_id(state), event_target_value(&event))/>
+                      <button type="button" class="rs-iconButton" aria-pressed=show_hidden.to_string() aria-label=copy_value(&locale.get(), "sidebarFiles:search.showHidden") data-files-hidden-toggle on:click=move |_| {
+                        update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                          if let Some(files) = &mut tab.files { files.show_hidden = !files.show_hidden; }
+                        });
+                        let current = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.id == active_rightbar_tab_id(state)).and_then(|tab| tab.files).map(|files| files.query).unwrap_or_default();
+                        queue_sidebar_search(state, active_rightbar_tab_id(state), current);
+                      }>{eye_icon(14, show_hidden)}</button>
+                      <Show when=move || query_nonempty>
+                        <button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:search.clear") data-files-search-clear on:click=move |_| queue_sidebar_search(state, active_rightbar_tab_id(state), String::new())>{close_icon(14)}</button>
+                      </Show>
+                    </div>
+                  </div>
+                </Show>
+                <div class="rs-filesSearchStatus" role="status" aria-live="polite">{status_text}</div>
+                <div class="rs-filesBody" data-files-body>
+                  {if searching && files.search_error.is_some() {
+                    let retry_generation = files.search_generation;
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{copy_value(&locale.get(), "sidebarFiles:search.failed")}</p><p class="rs-filesStatusDetail">{files.search_error.clone().unwrap_or_default()}</p><button type="button" class="rs-textAction" data-files-search-retry on:click=move |_| wasm_bindgen_futures::spawn_local(search_sidebar_files(state, active_rightbar_tab_id(state), retry_generation))>{copy_value(&locale.get(), "sidebarFiles:search.retry")}</button></div> }.into_any()
+                  } else if !searching && files.status == "loading" {
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{copy_value(&locale.get(), "sidebarFiles:loading")}</p></div> }.into_any()
+                  } else if !searching && files.status == "error" {
+                    let message = files.error.clone().unwrap_or_else(|| copy_value(&locale.get(), "sidebarFiles:error.unavailable"));
+                    view! { <div class="rs-filesStatus"><p class="rs-filesStatusLine">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(load_sidebar_files(state, active_rightbar_tab_id(state), retry_path.clone()))>{copy_value(&locale.get(), "sidebarFiles:search.retry")}</button></div> }.into_any()
+                  } else if rows.is_empty() {
+                    view! { <p class="rs-filesNote">{if searching { copy_value(&locale.get(), "sidebarFiles:search.empty") } else { copy_value(&locale.get(), "sidebarFiles:empty") }}</p> }.into_any()
+                  } else {
+                    view! { <ul class="rs-fileLevel">{rows.into_iter().map(|row| {
+                      let directory = row.entry.kind == "directory";
+                      let row_path = row.entry.path.clone();
+                      let depth_class = format!("rs-fileDepth{}", row.depth.min(12));
+                      let loading = files.loading.iter().any(|candidate| candidate == &row_path);
+                      let error = files.directory_errors.iter().find(|(candidate, _)| candidate == &row_path).map(|(_, message)| message.clone());
+                      view! { <li class="rs-fileItem" data-files-row=if directory { "directory" } else { "file" }>
+                        <div class=format!("rs-fileRow {depth_class}") data-hidden=row.hidden.to_string()>
+                          <button type="button" class="rs-fileAction" data-entry-kind=row.entry.kind.clone() aria-expanded=directory.then(|| row.expanded.to_string()) on:click=move |_| {
+                            if directory { toggle_sidebar_directory(state, active_rightbar_tab_id(state), row_path.clone()); }
+                          }>
+                            <span class="rs-fileChevron">{if directory { chevron_icon(12).into_any() } else { view!{<span></span>}.into_any() }}</span>
+                            <span class="rs-fileIcon">{if directory { folder_icon(16).into_any() } else { file_icon(16).into_any() }}</span>
+                            <span class="rs-fileName">{row.entry.name.clone()}</span>
+                          </button>
+                        </div>
+                        {loading.then(|| view! { <p class="rs-fileNestedNote">{copy_value(&locale.get(), "sidebarFiles:loading")}</p> })}
+                        {error.map(|message| view! { <p class="rs-fileNestedError" role="alert">{message}</p> })}
+                      </li> }
+                    }).collect_view()}</ul> }.into_any()
+                  }}
+                </div>
+                {if searching {
+                  view! { <div class="rs-filesSearchNotes">
+                    {files.search_truncated.then(|| view! { <p class="rs-filesNote" data-files-row="search-truncated">{copy_value(&locale.get(), "sidebarFiles:search.truncated")}</p> })}
+                    {files.search_incomplete.then(|| view! { <p class="rs-filesNote" data-files-row="search-incomplete">{copy_value(&locale.get(), "sidebarFiles:search.incomplete")}</p> })}
+                  </div> }.into_any()
+                } else if files.truncated {
+                  view! { <p class="rs-filesLimit">{copy_value(&locale.get(), "sidebarFiles:truncated")}</p> }.into_any()
+                } else {
+                  view! { <span hidden></span> }.into_any()
+                }}
+                <Show when=move || settings_open>
+                  <div class="rs-filesSettings" role="dialog" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.title")>
+                    <div class="rs-filesSettingsHeader"><strong>{copy_value(&locale.get(), "sidebarFiles:settings.title")}</strong><button type="button" class="rs-iconButton" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.close") on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                      if let Some(files) = &mut tab.files { files.settings_open = false; }
+                    })>{close_icon(14)}</button></div>
+                    <p>{copy_value(&locale.get(), "sidebarFiles:settings.description")}</p>
+                    <label><input type="checkbox" prop:checked=respect_gitignore on:change=move |event| {
+                      let checked = event_target_checked(&event);
+                      update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { files.respect_gitignore = checked; }
+                      });
+                    }/><span>{copy_value(&locale.get(), "sidebarFiles:settings.respectGitignore")}</span></label>
+                    <ul>{files.rules.iter().cloned().enumerate().map(|(index, rule)| {
+                      let remove_index = index;
+                      view! { <li><span>{rule}</span><button type="button" aria-label=copy_value(&locale.get(), "sidebarFiles:settings.remove") on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                        if let Some(files) = &mut tab.files { if remove_index < files.rules.len() { files.rules.remove(remove_index); } }
+                      })>{close_icon(12)}</button></li> }
+                    }).collect_view()}</ul>
+                    <div class="rs-filesSettingsAdd"><input bind:value=new_rule placeholder=copy_value(&locale.get(), "sidebarFiles:settings.add")/><button type="button" on:click=move |_| {
+                      let value = new_rule.get().trim().to_owned();
+                      if !value.is_empty() && !value.starts_with('/') && !value.contains("..") && !value.contains('\0') {
+                        update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                          if let Some(files) = &mut tab.files { if files.rules.len() < 64 && !files.rules.contains(&value) { files.rules.push(value.clone()); } }
+                        });
+                        new_rule.set(String::new());
+                      }
+                    }>{copy_value(&locale.get(), "sidebarFiles:settings.add")}</button></div>
+                    <button type="button" class="rs-textAction" on:click=move |_| update_rightbar_tab(state, &active_rightbar_tab_id(state), |tab| {
+                      if let Some(files) = &mut tab.files { files.rules.clear(); files.respect_gitignore = true; }
+                    })>{copy_value(&locale.get(), "sidebarFiles:settings.restore")}</button>
+                  </div>
+                </Show>
+              </aside>
+            </div>
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+#[component]
+fn RightbarTerminal(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    let sender_signal = RwSignal::new(None::<mpsc::UnboundedSender<Value>>);
+    let input_sequence = RwSignal::new(0u64);
+    let input_acknowledged = RwSignal::new(0u64);
+    let attach_generation = RwSignal::new(None::<String>);
+    let effect_tab_id = tab_id.clone();
+    Effect::new(move |_| {
+        let terminal = state
+            .rightbar_tabs
+            .get()
+            .into_iter()
+            .find(|tab| tab.id == effect_tab_id)
+            .and_then(|tab| tab.terminal);
+        let Some(id) = terminal.and_then(|terminal| {
+            (terminal.status != "error")
+                .then_some(terminal.terminal_id)
+                .flatten()
+        }) else {
+            return;
+        };
+        if attach_generation.get_untracked().as_deref() == Some(id.as_str()) {
+            return;
+        }
+        attach_generation.set(Some(id.clone()));
+        input_sequence.set(0);
+        input_acknowledged.set(0);
+        wasm_bindgen_futures::spawn_local(attach_sidebar_terminal(
+            state,
+            effect_tab_id.clone(),
+            id,
+            sender_signal,
+            input_acknowledged,
+        ));
+    });
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(terminal) = tab.terminal else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        view! {
+          <div class="rs-terminalRoot">
+            {if terminal.status == "error" {
+              let retry_tab_id = tab_id.clone();
+              let message = terminal.error.clone().unwrap_or_else(|| copy_value(&locale.get(), "sidebarTerminal:unavailable"));
+              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{message}</p><button type="button" class="rs-textAction" on:click=move |_| wasm_bindgen_futures::spawn_local(create_sidebar_terminal(state, retry_tab_id.clone()))><span class="rs-actionIcon">{plus_icon(14)}</span>{copy_value(&locale.get(), "sidebarTerminal:retry")}</button></div> }.into_any()
+            } else if terminal.status != "ready" {
+              let key = match terminal.status.as_str() {
+                "creating" => "sidebarTerminal:creating",
+                "connecting" => "sidebarTerminal:connecting",
+                _ => "sidebarTerminal:loading",
+              };
+              view! { <div class="rs-terminalEmpty"><p class="rs-terminalEmptyMessage">{copy_value(&locale.get(), key)}</p></div> }.into_any()
+            } else {
+              view! { <div class="rs-terminalScreen" tabindex="0" data-terminal-screen role="application" aria-label=copy_value(&locale.get(), "sidebarTerminal:title") on:keydown=move |event| {
+                if let Some(data) = terminal_key_data(&event) {
+                  event.prevent_default();
+                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, data);
+                }
+              } on:paste=move |event: web_sys::ClipboardEvent| {
+                event.prevent_default();
+                if let Some(text) = event.clipboard_data().and_then(|data| data.get_data("text").ok()) {
+                  send_terminal_input(sender_signal, input_sequence, input_acknowledged, text);
+                }
+              }><pre>{terminal.screen.clone()}</pre></div> }.into_any()
+            }}
+            {(!terminal.writable && terminal.status == "ready").then(|| view! { <div class="rs-terminalStatus"><span>{copy_value(&locale.get(), "sidebarTerminal:readonly")}</span><button type="button" class="rs-textAction">{copy_value(&locale.get(), "sidebarTerminal:control")}</button></div> })}
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+fn browser_history(state: ShellState, tab_id: String, delta: isize) {
+    update_rightbar_tab(state, &tab_id, |tab| {
+        let Some(browser) = &mut tab.browser else {
+            return;
+        };
+        let next = if delta < 0 {
+            browser.history_index.saturating_sub(delta.unsigned_abs())
+        } else {
+            (browser.history_index + delta as usize).min(browser.history.len().saturating_sub(1))
+        };
+        if next == browser.history_index || browser.history.is_empty() {
+            return;
+        }
+        browser.history_index = next;
+        let url = browser.history[next].clone();
+        browser.committed_url = Some(url.clone());
+        browser.address = url;
+        browser.status = "loading".to_owned();
+        browser.error = None;
+    });
+}
+
+#[component]
+fn RightbarBrowser(state: ShellState, tab_id: String) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || {
+        let Some(tab) = state.rightbar_tabs.get().into_iter().find(|tab| tab.id == tab_id) else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let Some(browser) = tab.browser else {
+          return view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any();
+        };
+        let url = browser.committed_url.clone();
+        let submit_tab_id = tab_id.clone();
+        let input_tab_id = tab_id.clone();
+        let load_tab_id = tab_id.clone();
+        let back_tab_id = tab_id.clone();
+        let forward_tab_id = tab_id.clone();
+        let can_back = browser.history_index > 0;
+        let can_forward = browser.history_index + 1 < browser.history.len();
+        view! {
+          <div class="rs-browserRoot">
+            <form class="rs-browserToolbar" on:submit=move |event| {
+              event.prevent_default();
+              commit_browser_address(state, submit_tab_id.clone());
+            }>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:back") disabled=!can_back on:click=move |_| browser_history(state, back_tab_id.clone(), -1)>{chevron_left_icon(15)}</button>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:forward") disabled=!can_forward on:click=move |_| browser_history(state, forward_tab_id.clone(), 1)>{chevron_right_icon(15)}</button>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:reload") disabled=browser.committed_url.is_none() on:click=move |_| commit_browser_address(state, active_rightbar_tab_id(state))>{refresh_icon(15)}</button>
+              <span class="rs-browserAddressBox"><input class="rs-browserAddress" type="url" prop:value=browser.address.clone() placeholder=copy_value(&locale.get(), "sidebarBrowser:address.placeholder") aria-label=copy_value(&locale.get(), "sidebarBrowser:address.placeholder") on:input=move |event| {
+                let value = event_target_value(&event);
+                update_rightbar_tab(state, &input_tab_id, |tab| {
+                  if let Some(browser) = &mut tab.browser { browser.address = value; }
+                });
+              }/><button type="submit" class="rs-browserTool rs-browserGo" aria-label=copy_value(&locale.get(), "sidebarBrowser:go")>{link_icon(15)}</button></span>
+              <button type="button" class="rs-browserTool" aria-label=copy_value(&locale.get(), "sidebarBrowser:external") disabled=browser.committed_url.is_none() on:click=move |_| {
+                if let (Some(window), Some(url)) = (web_sys::window(), url.clone()) { let _ = window.open_with_url_and_target(&url, "_blank"); }
+              }>{external_icon(14)}</button>
+              <button type="button" class=if browser.sandboxed { "rs-browserTool" } else { "rs-browserTool rs-browserSandboxOff" } aria-label=copy_value(&locale.get(), if browser.sandboxed { "sidebarBrowser:sandbox.disable" } else { "sidebarBrowser:sandbox.enable" }) aria-pressed=(!browser.sandboxed).to_string() on:click=move |_| {
+                let id = active_rightbar_tab_id(state);
+                update_rightbar_tab(state, &id, |tab| {
+                  if let Some(browser) = &mut tab.browser { browser.sandboxed = !browser.sandboxed; }
+                });
+              }>{sandbox_icon(15, browser.sandboxed)}</button>
+            </form>
+            {(!browser.sandboxed).then(|| view! { <div class="rs-browserWarning" role="status">{copy_value(&locale.get(), "sidebarBrowser:sandbox.warning")}</div> })}
+            {browser.error.clone().map(|error| view! { <div class="rs-browserFailure" role="alert">{error}</div> })}
+            <div class="rs-browserContent">
+              {if let Some(url) = browser.committed_url.clone() {
+                view! {
+                  <div class="rs-browserViewport">
+                    <iframe class="rs-browserFrame" src=url.clone() sandbox=browser.sandboxed.then_some("allow-scripts allow-same-origin allow-forms allow-popups") on:load=move |_| update_rightbar_tab(state, &load_tab_id, |tab| {
+                      if let Some(browser) = &mut tab.browser { browser.status = "ready".to_owned(); }
+                    })></iframe>
+                    {(browser.status == "loading").then(|| view! { <div class="rs-browserPlaceholder"><div class="rs-browserStart">{copy_value(&locale.get(), "sidebarBrowser:loading")}</div></div> })}
+                  </div>
+                }.into_any()
+              } else {
+                view! { <div class="rs-browserStart">{copy_value(&locale.get(), "sidebarBrowser:start")}</div> }.into_any()
+              }}
+            </div>
+          </div>
+        }.into_any()
+      }}
+    }
+}
+
+#[component]
+fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoView {
+    let locale = state.locale;
+    let focus_id = tab.id.clone();
+    let close_id = tab.id.clone();
+    let active_id = tab.id.clone();
+    let sole_guide = tab.kind == "guide";
+    view! {
+      <div class=move || if state.rightbar_active.get().as_deref() == Some(active_id.as_str()) { "rs-tab rs-tabActive" } else { "rs-tab" } data-sidebar-right-tab=tab.id.clone() on:click=move |_| state.rightbar_active.set(Some(focus_id.clone()))>
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{if tab.kind == "guide" { compass_icon(15, "rs-tabCompass").into_any() } else if tab.kind == "files" { folder_icon(15).into_any() } else if tab.kind == "terminal" { guide_terminal_artwork(15).into_any() } else { guide_browser_artwork(15).into_any() }}</span><span>{tab.title.clone()}</span></div>
+        <button type="button" class=move || if sole_guide && state.rightbar_tabs.get().len() == 1 { "rs-tabClose rs-tabCloseHidden" } else { "rs-tabClose" } disabled=move || sole_guide && state.rightbar_tabs.get().len() == 1 aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |event| {
+          event.stop_propagation();
+          close_rightbar_tab(state, close_id.clone());
+        }>{close_icon(14)}</button>
+      </div>
+    }
+}
+
+#[component]
+fn RightSidebar(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="rs-panel" data-sidebar-right-open=move || state.rightbar_expanded.get().then_some("") data-sidebar-right-panel=move || if state.rightbar_fullscreen.get() { "fullscreen" } else { "push" } aria-hidden=move || (!state.rightbar_expanded.get()).to_string()>
+        <div class="rs-panelBody"><div class="rs-dockSurface" data-split=move || state.rightbar_split.get().then_some("")>
+          <div class="rs-pane" data-dockkit-pane data-dockkit-column="0">
+            <div class="rs-tabStrip" data-dockkit-strip>
+              <div class="rs-stripTabs">
+                {move || state.rightbar_tabs.get().into_iter().map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
+              </div>
+              <div class="rs-stripFill"></div>
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state)>{external_icon(14)}</button>
+              <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") disabled=move || state.rightbar_split.get() on:click=move |_| state.rightbar_split.set(true)>{external_icon(14)}</button>
+              <div class="rs-stripChrome">
+                <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), if state.rightbar_fullscreen.get() { "sidebarRight:chrome.exitFullscreen" } else { "sidebarRight:chrome.toFullscreen" }) on:click=move |_| {
+                  if state.layout.with_untracked(|layout| layout.viewport() < 768.0) {
+                    state.rightbar_expanded.set(false);
+                  } else {
+                    state.rightbar_fullscreen.update(|value| *value = !*value);
+                  }
+                }>{fullscreen_icon(15)}</button>
+                <button type="button" class="rs-iconButton rs-collapseGlyph" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.collapseAria") on:click=move |_| state.rightbar_expanded.set(false)>{panel_icon(15)}</button>
+              </div>
+            </div>
+            <div class="rs-paneBody">
+              {move || {
+                let tabs = state.rightbar_tabs.get();
+                let active = state.rightbar_active.get();
+                let Some(tab) = tabs.iter().find(|tab| Some(&tab.id) == active.as_ref()).or_else(|| tabs.first()).cloned() else {
+                  return view! { <p class="rs-emptyPane">{copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p> }.into_any();
+                };
+                match tab.kind.as_str() {
+                  "guide" => view! { <RightbarGuide state=state/> }.into_any(),
+                  "files" => view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any(),
+                  "terminal" => view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any(),
+                  "browser" => view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any(),
+                  _ => view! { <p class="rs-unavailable">{copy_value(&locale.get(), "sidebarRight:tab.unavailable")}</p> }.into_any(),
+                }
+              }}
+            </div>
+          </div>
+          <Show when=move || state.rightbar_split.get()>
+            <div class="rs-divider" aria-hidden="true"></div>
+            <div class="rs-pane rs-paneSecondary" data-dockkit-pane data-dockkit-column="1">
+              <div class="rs-tabStrip"><div class="rs-stripTabs"></div><div class="rs-stripFill"></div><button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| state.rightbar_split.set(false)>{close_icon(15)}</button></div>
+              <div class="rs-paneBody"><p class="rs-emptyPane">{move || copy_value(&locale.get(), "sidebarRight:dock.emptyPane")}</p></div>
+            </div>
+          </Show>
+        </div></div>
+      </div>
+    }
+}
+fn chrome_copy_for(locale: &str) -> BrowserChromeCopy {
+    let locale = Locale::from_tag(locale).unwrap_or_default();
+    BrowserChromeCopy::resolve(&MessageCatalog::new(locale))
+}
+
+fn report_rightbar_layout(state: ShellState, layout: RwSignal<ShellLayout>) {
+    let viewport = layout.with_untracked(|layout| layout.viewport());
+    let expanded = state.rightbar_expanded.get_untracked();
+    let auto_fullscreen = viewport < 768.0;
+    let presentation = if !expanded {
+        RightbarPresentation::Closed
+    } else if auto_fullscreen || state.rightbar_fullscreen.get_untracked() {
+        RightbarPresentation::Fullscreen {
+            track: !auto_fullscreen,
+        }
+    } else {
+        RightbarPresentation::Body { track: true }
+    };
+    layout.update(|layout| layout.report_rightbar(presentation));
+}
+
+#[component]
 fn BrowserApp() -> impl IntoView {
     let initial_width = web_sys::window()
         .and_then(|window| window.inner_width().ok())
         .and_then(|width| width.as_f64())
         .unwrap_or(1440.0);
-    let viewport_width = RwSignal::new(initial_width);
-    let collapsed = RwSignal::new(initial_width < 1024.0);
-    if let Some(window) = web_sys::window() {
-        let resize_window = window.clone();
-        let listener = Closure::<dyn FnMut()>::new(move || {
-            let width = resize_window
-                .inner_width()
-                .ok()
-                .and_then(|value| value.as_f64())
-                .unwrap_or_else(|| viewport_width.get_untracked());
-            let previous = viewport_width.get_untracked();
-            if (previous < 1024.0) != (width < 1024.0) || (previous < 768.0) != (width < 768.0) {
-                collapsed.set(width < 1024.0);
-            }
-            viewport_width.set(width);
-        });
-        let _ =
-            window.add_event_listener_with_callback("resize", listener.as_ref().unchecked_ref());
-        listener.forget();
-    }
+    let layout = RwSignal::new(ShellLayout::new(ShellPlatform::Linux, initial_width as f32));
     let locale = RwSignal::new(detect_locale());
     if let Some(document) = web_sys::window().and_then(|window| window.document()) {
         if let Some(element) = document.document_element() {
@@ -1318,6 +2796,13 @@ fn BrowserApp() -> impl IntoView {
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
         locale,
+        rightbar_expanded: RwSignal::new(false),
+        rightbar_fullscreen: RwSignal::new(false),
+        rightbar_split: RwSignal::new(false),
+        rightbar_tabs: RwSignal::new(Vec::new()),
+        rightbar_active: RwSignal::new(None),
+        rightbar_more_open: RwSignal::new(false),
+        layout,
     };
     install_menu_lifecycle(state);
     wasm_bindgen_futures::spawn_local(async move {
@@ -1411,15 +2896,29 @@ fn BrowserApp() -> impl IntoView {
             state.presets.set(rows);
         }
     });
+    let chrome_copy = Signal::derive(move || chrome_copy_for(&state.locale.get()));
+    let sidebar_collapsed =
+        Signal::derive(move || layout.with(|layout| layout.frame().sidebar_collapsed));
+    let sidebar_toggle = Callback::new(move |_| layout.update(|layout| layout.toggle_sidebar()));
+    Effect::new(move |_| {
+        state.rightbar_expanded.get();
+        state.rightbar_fullscreen.get();
+        let viewport = layout.with(|layout| layout.viewport());
+        let available = layout.with(|layout| layout.frame().available_rightbar);
+        if state.rightbar_expanded.get_untracked() && viewport >= 768.0 && available <= 0.0 {
+            state.rightbar_expanded.set(false);
+        }
+        report_rightbar_layout(state, state.layout);
+    });
     view! {
       <div class="dsh-wasm-root">
-        <div class="af-frame" data-sidebar-drawer=move || (viewport_width.get() < 768.0).then_some("") data-sidebar-collapsed=move || collapsed.get().then_some("")>
-          <div class="af-sidebarCol"><Sidebar collapsed=collapsed state=state/></div>
-          <div class="af-drawerMask" on:click=move |_| collapsed.set(true)></div>
-          <Show when=move || collapsed.get()><div class="af-leadingSeat"><button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| collapsed.set(false)>{panel_icon(16)}</button></div></Show>
-          <div class="af-centerCol"><div class="af-mainPanel">
+        <OracleAppFrame
+          layout=layout
+          copy=chrome_copy
+          sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
+          main=std::sync::Arc::new(move || view! {
             <div class="cr-root" data-phase=move || if state.sending.get() || !state.transcript.get().is_empty() { "active" } else { "hero" }>
-              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"></div></div></div>
+              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"><Show when=move || !state.rightbar_expanded.get()><button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&state.locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button></Show></div></div></div>
               <div class="cr-body"><div class="cr-scrollBody">
                 {move || (!state.transcript.get().is_empty()).then(|| view! {
                   <div class="cr-viewArea"><div class="tm-column">
@@ -1440,10 +2939,12 @@ fn BrowserApp() -> impl IntoView {
                 <div class="cr-composerSeat">{move || if state.sending.get() || !state.transcript.get().is_empty() { view! { <Composer state=state/> }.into_any() } else { view! { <Hero state=state/> }.into_any() }}</div>
               </div></div>
             </div>
-          </div></div>
-          <div class="af-rightbarCol"></div>
-          <div class="af-bottomRow"></div><div class="af-overlayLayer"></div>
-        </div>
+          }.into_any())
+          rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
+          leading=std::sync::Arc::new(move || view! {
+            <button type="button" class="sb-iconButton" aria-label=move || copy_value(&state.locale.get(), "sidebar:toggle.open") on:click=move |_| layout.update(|layout| layout.toggle_sidebar())>{panel_icon(16)}</button>
+          }.into_any())
+        />
         {move || state.connection_error.get().map(|error| view! { <div class="dsh-connection-banner" role="status">{format!("Host connection is unavailable: {error}")}</div> })}
         {move || state.notice.get().map(|notice| view! { <div class="dsh-connection-banner dsh-connection-bannerNotice" role="status">{notice}</div> })}
       </div>

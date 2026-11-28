@@ -1,0 +1,17 @@
+Observed against the already-running local web shell at http://127.0.0.1:47892 on 2026-11-28.
+This server belongs to the existing local development environment; no process or backend was altered for this evidence.
+
+GET /:
+HTTP/1.1 502 Bad Gateway
+content-type: text/plain
+Error: ENOENT: no such file or directory, open '/Users/devin/repos/dsh-vm5-visual-worktrees/VP-001-web-first-run-shell/rust/migration/ts2rust/VP-001-web-first-run-shell/browser-dist/index.html'
+
+POST /api/session/prompt with the exact client envelope below:
+{"type":"client-request","rpcId":"evidence-v5-prompt","method":"session/prompt","payload":{"args":{"request":{"requestId":"evidence-v5-prompt","sessionId":"missing","mode":"queue","content":[{"type":"text","text":"evidence"}]}}}}
+
+Response:
+HTTP/1.1 502 Bad Gateway
+content-type: text/plain
+TypeError: fetch failed
+
+Interpretation: the browser client never reaches a composed Host agent backend in this environment. This is transport/backend-composition evidence, not evidence of a malformed session/prompt client request. It is consistent with the P0 report that production agent-loop/model adapter composition remains absent; it does not prove or use an NVIDIA NIM credential.
