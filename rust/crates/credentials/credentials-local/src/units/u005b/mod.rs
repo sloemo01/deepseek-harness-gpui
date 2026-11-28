@@ -641,7 +641,11 @@ async fn take_over_exited_lock(path: &Path) -> LocalResult<bool> {
     let claim = format!(
         "{}.takeover-{}",
         path.display(),
-        digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>()[..16].to_owned()
+        digest
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()[..16]
+            .to_owned()
     );
     let claim = PathBuf::from(claim);
     let claimed = match tokio::fs::OpenOptions::new()
