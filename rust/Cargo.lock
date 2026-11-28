@@ -2237,6 +2237,7 @@ dependencies = [
  "dsh-client-modules",
  "dsh-cordis",
  "dsh-core-agent",
+ "dsh-core-agent-default-model",
  "dsh-core-agent-loop",
  "dsh-core-session",
  "dsh-core-system-prompt",
@@ -2383,12 +2384,23 @@ dependencies = [
 name = "dsh-bundle-headless"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
+ "dsh-api-session-controller",
  "dsh-boot-cmdline",
  "dsh-cordis",
+ "dsh-core",
+ "dsh-core-agent",
+ "dsh-core-agent-default-model",
+ "dsh-core-agent-loop",
+ "dsh-core-session",
+ "dsh-core-system-prompt",
+ "dsh-core-tools",
  "dsh-prelude",
+ "dsh-session-session-persistence",
  "dsh-vendor-loader",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
