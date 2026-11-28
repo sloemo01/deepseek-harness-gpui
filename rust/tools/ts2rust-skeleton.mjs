@@ -318,10 +318,26 @@ function functionParts(decl) {
 function renderClass(decl) {
   const name = rustTypeIdent(decl.name || 'Anonymous')
   const properties = []
+  const staticProperties = []
   const methods = []
+  const propertyNames = new Set((decl.members ?? [])
+    .filter(member => member.kind === 'PropertyDeclaration' && member.name && !(member.modifiers ?? []).includes('StaticKeyword'))
+    .map(member => member.name))
+  for (const member of decl.members ?? []) {
+    if (member.kind !== 'Constructor') continue
+    for (const param of member.params ?? []) {
+      if (!param.parameterProperty || propertyNames.has(param.name)) continue
+      propertyNames.add(param.name)
+      properties.push(`    pub ${rustIdent(param.name)}: ${rustType(param.type, `${decl.name}.${param.name}`)},`)
+    }
+  }
   for (const [index, member] of (decl.members ?? []).entries()) {
     if (member.kind === 'PropertyDeclaration' && member.name) {
-      properties.push(`    pub ${rustIdent(member.name)}: ${rustType(member.type, `${decl.name}.${member.name}`)},`)
+      if ((member.modifiers ?? []).includes('StaticKeyword')) {
+        staticProperties.push(`// static property ${member.name}: port as associated metadata, not instance state`)
+      } else {
+        properties.push(`    pub ${rustIdent(member.name)}: ${rustType(member.type, `${decl.name}.${member.name}`)},`)
+      }
     }
     if (['Constructor', 'MethodDeclaration', 'GetAccessor', 'SetAccessor'].includes(member.kind)) {
       const methodName = member.kind === 'Constructor' ? 'new' : (member.name || `method_${index}`)
@@ -334,7 +350,7 @@ function renderClass(decl) {
     }
   }
   return {
-    type: `#[derive(Clone, Debug, Default)]\npub struct ${name}${renderTypeParameters(decl)} {\n${properties.join('\n')}\n}\n`,
+    type: `#[derive(Clone, Debug, Default)]\npub struct ${name}${renderTypeParameters(decl)} {\n${properties.join('\n')}\n}\n${staticProperties.length ? `\n${staticProperties.join('\n')}\n` : ''}`,
     functions: `impl${renderTypeParameters(decl)} ${name}${renderTypeParameters(decl)} {\n${methods.join('\n')}\n}\n`,
   }
 }

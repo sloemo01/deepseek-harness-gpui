@@ -45,7 +45,11 @@ function importClause(node, sf) {
     default: clause.name?.text ?? null,
     namespace: clause.namedBindings && ts.isNamespaceImport(clause.namedBindings) ? clause.namedBindings.name.text : null,
     named: clause.namedBindings && ts.isNamedImports(clause.namedBindings)
-      ? clause.namedBindings.elements.map(x => ({ imported: x.propertyName?.text ?? x.name.text, local: x.name.text }))
+      ? clause.namedBindings.elements.map(x => ({
+        imported: x.propertyName?.text ?? x.name.text,
+        local: x.name.text,
+        typeOnly: Boolean(x.isTypeOnly),
+      }))
       : [],
   }
 }
@@ -134,13 +138,21 @@ function findJsx(node, sf, found) {
 }
 
 function params(node, sf) {
-  return node.parameters.map(param => ({
-    name: text(param.name, sf),
-    type: typeText(param, sf),
-    optional: Boolean(param.questionToken),
-    variadic: Boolean(param.dotDotDotToken),
-    default: param.initializer ? text(param.initializer, sf) : null,
-  }))
+  return node.parameters.map(param => {
+    const parameterModifiers = modifiers(param)
+    return {
+      name: text(param.name, sf),
+      type: typeText(param, sf),
+      optional: Boolean(param.questionToken),
+      variadic: Boolean(param.dotDotDotToken),
+      default: param.initializer ? text(param.initializer, sf) : null,
+      modifiers: parameterModifiers,
+      decorators: decorators(param, sf),
+      parameterProperty: parameterModifiers.some(x => [
+        'PublicKeyword', 'PrivateKeyword', 'ProtectedKeyword', 'ReadonlyKeyword',
+      ].includes(x)),
+    }
+  })
 }
 
 function functionLikeInfo(node, sf) {
@@ -231,13 +243,37 @@ function parseDiagnostics(sf) {
 
 function exportDetails(statement, declaration, exported, sf) {
   if (!exported) return []
+  if (ts.isExportDeclaration(statement)) {
+    const module = statement.moduleSpecifier ? statement.moduleSpecifier.text : null
+    const typeOnly = Boolean(statement.isTypeOnly)
+    if (!statement.exportClause) {
+      return [{ name: '*', kind: 'ExportAllDeclaration', default: false, module, typeOnly }]
+    }
+    if (ts.isNamespaceExport(statement.exportClause)) {
+      return [{ name: statement.exportClause.name.text, kind: 'NamespaceExport', default: false, module, typeOnly }]
+    }
+    return statement.exportClause.elements.map(element => ({
+      name: element.name.text,
+      kind: 'ExportSpecifier',
+      default: false,
+      local: element.propertyName?.text ?? element.name.text,
+      module,
+      typeOnly: Boolean(statement.isTypeOnly || element.isTypeOnly),
+    }))
+  }
   if (declaration.variables) {
     return declaration.variables.map(variable => ({ name: variable.name, kind: 'VariableDeclaration', default: false }))
   }
   if (ts.isExportAssignment(statement)) {
-    return [{ name: text(statement.expression, sf), kind: 'ExportAssignment', default: true }]
+    return [{ name: statement.isExportEquals ? text(statement.expression, sf) : 'default', local: text(statement.expression, sf), kind: 'ExportAssignment', default: !statement.isExportEquals }]
   }
-  return [{ name: declaration.name ?? declaration.kind, kind: declaration.kind, default: modifiers(statement).includes('DefaultKeyword') }]
+  const isDefault = modifiers(statement).includes('DefaultKeyword')
+  return [{
+    name: isDefault ? 'default' : declaration.name ?? declaration.kind,
+    local: declaration.name ?? null,
+    kind: declaration.kind,
+    default: isDefault,
+  }]
 }
 
 function extractFile(relative) {
@@ -261,7 +297,10 @@ function extractFile(relative) {
       file.imports.push({ module: statement.moduleSpecifier.text, clause: importClause(statement, sf), typeOnly: Boolean(statement.importClause?.isTypeOnly) })
       continue
     }
-    const exported = modifiers(statement).includes('ExportKeyword') || Boolean(statement.modifiers?.some?.(x => x.kind === ts.SyntaxKind.ExportKeyword))
+    const exported = modifiers(statement).includes('ExportKeyword')
+      || Boolean(statement.modifiers?.some?.(x => x.kind === ts.SyntaxKind.ExportKeyword))
+      || ts.isExportDeclaration(statement)
+      || ts.isExportAssignment(statement)
     const declaration = {
       kind: declarationKind(statement),
       name: nameText(statement, sf),
@@ -293,6 +332,16 @@ function extractFile(relative) {
         module: statement.moduleSpecifier ? statement.moduleSpecifier.text : null,
         typeOnly: Boolean(statement.isTypeOnly),
         exportClause: statement.exportClause ? text(statement.exportClause, sf) : null,
+        namedExports: statement.exportClause && ts.isNamedExports(statement.exportClause)
+          ? statement.exportClause.elements.map(element => ({
+            exported: element.name.text,
+            local: element.propertyName?.text ?? element.name.text,
+            typeOnly: Boolean(statement.isTypeOnly || element.isTypeOnly),
+          }))
+          : null,
+        namespaceExport: statement.exportClause && ts.isNamespaceExport(statement.exportClause)
+          ? statement.exportClause.name.text
+          : null,
       })
     } else if (ts.isExportAssignment(statement)) {
       Object.assign(declaration, { expression: text(statement.expression, sf) })
