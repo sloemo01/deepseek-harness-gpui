@@ -910,6 +910,15 @@ fn stop_trace(message: impl AsRef<str>) {
     }
 }
 
+/// Validated Host `shortcuts.stopSequenceMs`, with the schema default while the
+/// synced namespace is absent. This mirrors the browser service's volatile read.
+fn stop_sequence_interval_ms(value: Option<&Value>) -> u64 {
+    value
+        .and_then(Value::as_u64)
+        .filter(|value| (1..=2_147_483_646).contains(value))
+        .unwrap_or(500)
+}
+
 impl ChatRuntime {
     fn owns_session_generation(&self, generation: u64) -> bool {
         self.session_runtime
@@ -3193,6 +3202,7 @@ struct HarnessShell {
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
     stop_sequence: stop_sequence::StopSequence,
+    stop_sequence_ms: Arc<AtomicU64>,
     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
     command_catalog_loading: BTreeSet<String>,
     command_menu_candidates: Rc<
@@ -4414,6 +4424,8 @@ impl HarnessShell {
         };
         let mut terminal_sidebar = SidebarRightController::new("gpui-local");
         terminal_sidebar.hide();
+        let stop_sequence_ms = Arc::new(AtomicU64::new(500));
+        let stop_sequence_interval = Arc::clone(&stop_sequence_ms);
         let mut this = Self {
             agent_presets: None,
             sidebar_open,
@@ -4542,7 +4554,11 @@ impl HarnessShell {
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
-            stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
+            stop_sequence: stop_sequence::StopSequence::new(
+                Arc::new(move || stop_sequence_interval.load(Ordering::Acquire)),
+                Arc::new(|| {}),
+            ),
+            stop_sequence_ms,
             command_catalog: BTreeMap::new(),
             command_catalog_loading: BTreeSet::new(),
             command_menu_candidates: Rc::new(RefCell::new(Vec::new())),
@@ -4941,6 +4957,7 @@ impl HarnessShell {
             return;
         }
         self.settings_values.insert(ns, value.clone());
+        self.sync_stop_sequence_interval();
         self.plugin_manager_surface.update(cx, |surface, cx| {
             surface.accept_settings_namespace(&value, cx);
         });
@@ -5586,6 +5603,7 @@ impl HarnessShell {
         let plugin_manager_namespaces: Vec<Value> = namespaces_retained.values().cloned().collect();
         let plugin_manager_writable = self.settings_writable;
         self.settings_values = namespaces_retained;
+        self.sync_stop_sequence_interval();
         self.plugin_manager_surface.update(cx, |surface, cx| {
             surface.apply_settings_directory(
                 &plugin_manager_namespaces,
@@ -5774,6 +5792,13 @@ impl HarnessShell {
 
     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
         self.settings_values.get(ns)?.get("value")?.get(key)
+    }
+
+    fn sync_stop_sequence_interval(&self) {
+        self.stop_sequence_ms.store(
+            stop_sequence_interval_ms(self.setting("shortcuts", "stopSequenceMs")),
+            Ordering::Release,
+        );
     }
 
     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
@@ -7526,6 +7551,15 @@ impl HarnessShell {
         }
     }
 
+    fn escape_close_surface_open(&self, window: &Window) -> bool {
+        self.terminal_shell_menu_open
+            || self.settings_state.open
+            || self.sidebar_state.more_open
+            || (SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+                == SidebarPresentation::Drawer
+                && self.sidebar_open)
+    }
+
     fn escape_key_down(
         &mut self,
         event: &KeyDownEvent,
@@ -7541,14 +7575,34 @@ impl HarnessShell {
             event.is_held, identity.composition
         ));
         let modifiers = event.keystroke.modifiers;
+        let plain = !event.is_held
+            && !identity.composition
+            && !modifiers.control
+            && !modifiers.alt
+            && !modifiers.shift
+            && !modifiers.platform;
+        // Browser menu/dialog handlers run before fixed window input and mark
+        // Escape default-prevented. Preserve that ownership explicitly so an
+        // open shell surface is closed rather than arming turn cancellation.
+        if plain && self.escape_close_surface_open(window) {
+            self.stop_sequence.reset();
+            self.close_drawer_surface(window, cx);
+            cx.stop_propagation();
+            return;
+        }
+        let region = self.shortcut_region(window, cx);
+        if region == ShortcutRegion::Terminal {
+            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+            self.stop_sequence.reset();
+            return;
+        }
         let filtered = event.is_held
             || identity.composition
             || modifiers.control
             || modifiers.alt
             || modifiers.shift
             || modifiers.platform
-            || self.shortcut_modal(cx).is_some()
-            || self.shortcut_region(window, cx) == ShortcutRegion::Terminal;
+            || self.shortcut_modal(cx).is_some();
         if filtered {
             stop_trace(format!(
                 "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
@@ -7559,7 +7613,7 @@ impl HarnessShell {
                 modifiers.shift,
                 modifiers.platform,
                 self.shortcut_modal(cx).is_some(),
-                self.shortcut_region(window, cx)
+                region
             ));
             self.stop_sequence.reset();
             self.close_drawer_surface(window, cx);
@@ -16822,6 +16876,22 @@ fn focus_primary_window(
     cx.activate(true);
 }
 
+/// Startup keymap. Escape is deliberately absent: matching gpui actions are
+/// dispatched before key-event listeners, so a CloseDrawer binding consumes the
+/// fixed Conversation stop sequence before capture routing can observe it.
+fn initial_shell_key_bindings() -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new("secondary-b", ToggleSidebar, None),
+        KeyBinding::new("secondary-n", NewSession, None),
+        KeyBinding::new("tab", FocusNext, None),
+        KeyBinding::new("shift-tab", FocusPrevious, None),
+        KeyBinding::new("secondary-j", ToggleTerminal, None),
+        KeyBinding::new("ctrl-`", NewTerminal, None),
+        KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+        KeyBinding::new("cmd-q", Quit, None),
+    ]
+}
+
 fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
     let mut bindings = Vec::new();
     if command_keys {
@@ -16886,17 +16956,7 @@ fn main() {
         *runtime_slot.borrow_mut() = Some(runtime.clone());
         let system = appearance_from_window(cx.window_appearance());
         dsh_ui_prelude::init(cx, system, Locale::detect());
-        cx.bind_keys([
-            KeyBinding::new("secondary-b", ToggleSidebar, None),
-            KeyBinding::new("secondary-n", NewSession, None),
-            KeyBinding::new("tab", FocusNext, None),
-            KeyBinding::new("shift-tab", FocusPrevious, None),
-            KeyBinding::new("escape", CloseDrawer, None),
-            KeyBinding::new("secondary-j", ToggleTerminal, None),
-            KeyBinding::new("ctrl-`", NewTerminal, None),
-            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
-            KeyBinding::new("cmd-q", Quit, None),
-        ]);
+        cx.bind_keys(initial_shell_key_bindings());
         cx.bind_keys(shell_key_bindings(true));
         {
             let launch = launch.clone();
@@ -18346,6 +18406,38 @@ mod composer_placeholder_tests {
                 false,
             ),
             ComposerPlaceholderMode::Session
+        );
+    }
+}
+
+#[cfg(test)]
+mod stop_sequence_configuration_tests {
+    use super::*;
+
+    #[test]
+    fn stop_interval_reads_the_host_schema_value_or_falls_back_to_default() {
+        assert_eq!(stop_sequence_interval_ms(Some(&json!(1250))), 1250);
+        assert_eq!(stop_sequence_interval_ms(Some(&json!(1))), 1);
+        assert_eq!(
+            stop_sequence_interval_ms(Some(&json!(2_147_483_646_u64))),
+            2_147_483_646
+        );
+        assert_eq!(stop_sequence_interval_ms(None), 500);
+        assert_eq!(stop_sequence_interval_ms(Some(&json!(0))), 500);
+        assert_eq!(
+            stop_sequence_interval_ms(Some(&json!(2_147_483_647_u64))),
+            500
+        );
+        assert_eq!(stop_sequence_interval_ms(Some(&json!("1250"))), 500);
+    }
+
+    #[test]
+    fn startup_keymap_does_not_bind_escape_as_an_action() {
+        assert!(
+            initial_shell_key_bindings()
+                .iter()
+                .all(|binding| !format!("{binding:?}").contains("escape")),
+            "Escape must reach capture key routing instead of a preempting keymap action"
         );
     }
 }
