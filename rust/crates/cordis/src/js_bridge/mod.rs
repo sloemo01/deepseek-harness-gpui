@@ -1235,7 +1235,9 @@ export const name = 'needs-profile';
 export const inject = ['profileContext'];
 export function apply(ctx, config) {
   console.log('noisy plugin stdout that must not corrupt bridge framing');
+  const namedLogger = typeof ctx.logger === 'function' ? ctx.logger('needs-profile') : undefined;
   ctx.provide('profileSeen', Boolean(ctx.get('profileContext')));
+  ctx.provide('loggerShape', [typeof ctx.logger, typeof namedLogger?.info, typeof ctx.logger.info]);
   ctx.provide('greeting', config.greeting);
 }
 "#,
@@ -1318,6 +1320,10 @@ export default class DemoService {
         assert_eq!(
             runtime.get_str::<JsServiceValue>("profileSeen").unwrap().0,
             json!(true)
+        );
+        assert_eq!(
+            runtime.get_str::<JsServiceValue>("loggerShape").unwrap().0,
+            json!(["function", "function", "function"])
         );
         assert_eq!(
             runtime.get_str::<JsServiceValue>("greeting").unwrap().0,
