@@ -1,0 +1,35 @@
+{
+  "generated_at": "2026-11-28T19:39:21.135291+00:00",
+  "workflow": "wfr-3d5715de01f8427d944ecb3c9ea1f50a",
+  "baseline": "a5143da926563b02f332975611f800f330b06f11",
+  "central_at_launch": "26987798c",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "a5143da926563b02f332975611f800f330b06f11",
+  "wave19_artifacts_commit": "a898aa2e0",
+  "orchestrator_message_status": "direct devin_session_interact remains HTTP 403; pushed artifacts are coordination channel",
+  "lanes": [
+    "central269-merge-validation",
+    "session-running-state-contract",
+    "native-shell-runtime-defects",
+    "settings-permission-endpoint-contract",
+    "memory-under-150-live",
+    "composer-machine-conversion-components",
+    "wave20-integration-validation",
+    "runtime-live-acceptance-269"
+  ],
+  "runtime_critical_inputs": [
+    "RTA79-001 square Stop never visible during active streaming",
+    "RTA79-002 double-Escape never cancels; snapshot.running suspected false",
+    "RTA79-004 raw searchPlaceholder",
+    "RTA79-005 memory 166.4/184.7/212.7 MiB",
+    "RTA79-006 stale floating prompt overlay",
+    "RTA79-007 settings permissionPresets/catalog HTTP 404"
+  ],
+  "constraints": [
+    "shared/free only",
+    "no PR",
+    "no force-push",
+    "no central direct edits",
+    "do not duplicate vm4/vm5/central-owned scopes"
+  ]
+}
