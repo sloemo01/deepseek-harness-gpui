@@ -37,13 +37,14 @@ use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelS
 use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
 use dsh_api_session_controller::units::u003::wire::{
-    AssistantStreamOutcome, LlmAttemptId, SessionAddress, SessionAssistantStreamFrame,
+    AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+    SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
-    SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSummary,
-    SessionWireEvent, SessionWireHeader,
+    SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
+    SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
@@ -1162,6 +1163,62 @@ pub struct BrowserBackend {
     credentials: CredentialsBackend,
     home: String,
     cwd: String,
+}
+
+fn truncate_code_points(text: &str, limit: usize) -> String {
+    text.chars().take(limit).collect()
+}
+
+fn event_content_text(data: &Value) -> String {
+    data.get("content")
+        .or_else(|| {
+            data.get("message")
+                .and_then(|message| message.get("content"))
+        })
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|part| {
+            (part.get("type").and_then(Value::as_str) == Some("text"))
+                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn search_snippet(text: &str, needle: &str) -> Option<String> {
+    let folded = text.to_lowercase();
+    let index = folded.find(needle)?;
+    let byte_index = folded[..index].chars().count();
+    let before = byte_index.saturating_sub(80);
+    let snippet = text
+        .chars()
+        .skip(before)
+        .take(SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS)
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(if before == 0 {
+        snippet
+    } else {
+        format!("…{snippet}")
+    })
+}
+
+fn session_event_search_text(event: &EventEnvelope) -> Option<String> {
+    match event.kind.as_str() {
+        "session/title" => event
+            .data
+            .get("title")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        "user/message" | "assistant/message" => {
+            let text = event_content_text(&event.data);
+            (!text.trim().is_empty()).then_some(text)
+        }
+        _ => None,
+    }
 }
 
 impl Drop for BrowserBackend {
@@ -2331,6 +2388,65 @@ impl BrowserBackend {
         encode(SessionListValue { items })
     }
 
+    async fn workspace_state(&self) -> Result<Value, RemoteFailure> {
+        encode(self.baseline())
+    }
+
+    async fn session_search(&self, request: SessionSearchRequest) -> Result<Value, RemoteFailure> {
+        let normalized = request.query.trim();
+        if normalized.is_empty() {
+            return Err(bad_request("session search query must not be empty"));
+        }
+        if normalized.encode_utf16().count() > 500 {
+            return Err(bad_request(
+                "session search query must contain at most 500 UTF-16 code units",
+            ));
+        }
+        if normalized.contains('\0') {
+            return Err(bad_request("session search query must not contain NUL"));
+        }
+        let needle = normalized.to_lowercase();
+        let snapshots = self
+            .persistence
+            .list()
+            .await
+            .map_err(|error| failure("session/list-failed", error.to_string()))?;
+        let mut items = Vec::new();
+        let mut has_more = false;
+        for snapshot in snapshots {
+            if snapshot.header.cwd.is_none() {
+                continue;
+            }
+            let Ok((_header, events)) = self.read_session(snapshot.header.id.as_str()).await else {
+                continue;
+            };
+            let mut found = None;
+            for event in &events {
+                let Some(text) = session_event_search_text(event) else {
+                    continue;
+                };
+                if let Some(snippet) = search_snippet(&text, &needle) {
+                    found = Some(truncate_code_points(
+                        &snippet,
+                        SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS,
+                    ));
+                    break;
+                }
+            }
+            if let Some(snippet) = found {
+                if items.len() == SESSION_SEARCH_RESULT_LIMIT {
+                    has_more = true;
+                    break;
+                }
+                items.push(SessionSearchItem {
+                    session_id: snapshot.header.id.as_str().into(),
+                    snippet,
+                });
+            }
+        }
+        encode(SessionSearchValue { items, has_more })
+    }
+
     async fn resolve_session_create(
         &self,
         requested: Option<&str>,
@@ -3085,6 +3201,13 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(&mut dispatcher, "workspace", "state", vec![], {
+        let backend = backend.clone();
+        Arc::new(move |_args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move { backend.workspace_state().await })
+        })
+    });
     register_unary(&mut dispatcher, "workspace", "create", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -3264,6 +3387,16 @@ pub fn compose_dispatcher_with_backend_and_llm(
         Arc::new(move |_args, _invocation| {
             let backend = backend.clone();
             Box::pin(async move { backend.session_list().await })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let request = decode(&args, 0, "session/search request")?;
+                backend.session_search(request).await
+            })
         })
     });
     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
@@ -3895,6 +4028,9 @@ mod tests {
     use std::collections::HashSet;
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
+    use dsh_api_session_controller::units::u002::agent::{
+        AgentCompositionRequest, AgentHostFacade,
+    };
 
     fn test_root() -> PathBuf {
         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
@@ -4525,17 +4661,20 @@ mod tests {
             .expect("frame ok");
         assert_eq!(first.expect("snapshot value")["type"], json!("snapshot"));
         backend
-            .session_prompt(SessionPromptRequest {
-                request_id: "request-cold-follow".into(),
-                session_id: session_id.as_str().into(),
-                mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
-                content: vec![
-                    dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
-                        text: "hello".to_owned(),
-                    },
-                ],
-                client_time_zone: None,
-            })
+            .session_prompt(
+                SessionPromptRequest {
+                    request_id: "request-cold-follow".into(),
+                    session_id: session_id.as_str().into(),
+                    mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+                    content: vec![
+                        dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                            text: "hello".to_owned(),
+                        },
+                    ],
+                    client_time_zone: None,
+                },
+                None,
+            )
             .await
             .expect("prompt accepted");
         let live = tokio::time::timeout(std::time::Duration::from_secs(1), async {
@@ -4886,7 +5025,9 @@ mod tests {
             )
             .await?;
         match result {
-            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value(value) => Ok(value),
+            dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Value { value, .. } => {
+                Ok(value)
+            }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
     }

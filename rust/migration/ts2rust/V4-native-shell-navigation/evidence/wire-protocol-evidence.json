@@ -1,0 +1,30 @@
+{
+  "gatewayContract": {
+    "oracle": "/Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts:1257",
+    "rust": "rust/crates/api/gateway/src/unary.rs parse_remote_call",
+    "rule": "payload.args must be exactly one plain object"
+  },
+  "settingsMutateSignature": {
+    "oracle": "/Users/devin/repos/deepseek-harness/packages/api/settings-controller/src/index.ts:152",
+    "wireObject": {
+      "ns": "ui-settings-general",
+      "ops": [
+        {
+          "op": "set",
+          "path": ["welcomeNoticeVersion"],
+          "value": "2026-09-28.1"
+        }
+      ],
+      "expectedRevision": "optional number"
+    }
+  },
+  "beforeDefect": "rust host_rpc_typed encoded positional arguments as a JSON array, so settings/describe sent [] and settings/mutate sent [ns, ops]; both violate the plain-object gateway contract",
+  "afterProjection": "rust/apps/dsh-gpui/src/main.rs positional_rpc_args maps positional calls to exact Typert named objects and rejects unmapped non-empty positional calls before transport",
+  "welcomeAcknowledgement": {
+    "namespace": "ui-settings-general",
+    "field": "welcomeNoticeVersion",
+    "version": "2026-09-28.1",
+    "oracleConstants": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/onboarding-copy.ts:5,11",
+    "readbackFix": "successful mutation result is republished through HostEvent settings/mutate so shell settings_values/projection readback observes the acknowledged namespace view"
+  }
+}

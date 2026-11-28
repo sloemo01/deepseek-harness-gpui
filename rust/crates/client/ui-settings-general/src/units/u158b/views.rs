@@ -178,41 +178,67 @@ pub fn render_desktop_update_indicator(
         .is_some_and(|state| state.phase == DesktopUpdatePhase::Downloading);
     let disabled = view.opening || (updating && !downloading);
     let click = dispatch.clone();
+    // Oracle `.indicator` (`DesktopUpdateIndicator.module.css`): brand-blue
+    // fill/border/text in every phase — the error state is the 6px dot glyph,
+    // never a recolor. Border is the brand color at 20% alpha, fill at 8%.
+    let brand = p.alias_brand_primary_new_colorprimary_new_color;
+    let mut brand_border = brand;
+    brand_border.a *= 0.2;
+    let mut brand_fill = brand;
+    brand_fill.a *= 0.08;
     let mut control = div()
         .id("desktop-update-indicator")
         .flex()
         .items_center()
         .gap(px(4.0))
-        .max_w(px(128.0))
-        .px(px(6.0))
-        .py(px(3.0))
-        .rounded(px(radius::PILL))
-        .bg(p.alias_interactive_bg_hover)
+        .h(px(28.0))
+        .px(px(8.0))
+        .border(px(1.0))
+        .border_color(brand_border)
+        .rounded(px(radius::SM))
+        .bg(brand_fill)
         .text_size(px(12.0))
-        .line_height(px(16.0))
-        .text_color(if error {
-            p.alias_state_error_primary
-        } else {
-            p.alias_brand_primary
-        })
-        .child(if error {
-            icon("warning-outline")
-                .size(12.0)
-                .color(p.alias_state_error_primary)
-        } else if busy {
-            icon("loading-outline")
-                .size(12.0)
-                .color(p.alias_brand_primary)
-        } else {
-            icon("download-outline")
-                .size(12.0)
-                .color(p.alias_brand_primary)
-        })
-        .child(components::truncated(label))
+        .line_height(px(18.0))
+        .font_weight(FontWeight::MEDIUM)
+        .whitespace_nowrap()
+        .text_color(brand)
+        .child(
+            div()
+                .size(px(14.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(if error {
+                    div()
+                        .size(px(6.0))
+                        .rounded(px(radius::PILL))
+                        .bg(brand)
+                        .into_any_element()
+                } else if busy {
+                    icon("loading-outline")
+                        .size(14.0)
+                        .color(brand)
+                        .into_any_element()
+                } else {
+                    icon("download-outline")
+                        .size(14.0)
+                        .color(brand)
+                        .into_any_element()
+                }),
+        )
+        .child(label)
         .tooltip(move |_window, cx| {
             cx.new(|_| crate::units::u158b::views::TextTooltip(detail.clone()))
                 .into()
         });
+    if downloading {
+        // Oracle `.progress`: tabular figures keep the percent width stable.
+        let mut progress_font =
+            dsh_ui_prelude::gpui::font(cx.theme().typography.text_family.clone());
+        progress_font.features =
+            dsh_ui_prelude::gpui::FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]));
+        control = control.font(progress_font);
+    }
     if disabled {
         control = control.cursor_default();
     } else {
@@ -253,18 +279,9 @@ pub fn render_desktop_update_badge(
             .top(px(2.0))
             .size(px(6.0))
             .rounded(px(radius::PILL))
-            .bg(
-                if view.failed
-                    || view.presentation.as_ref().is_some_and(|state| {
-                        state.phase == DesktopUpdatePhase::Error
-                            || state.configuration_error.is_some()
-                    })
-                {
-                    p.alias_state_error_primary
-                } else {
-                    p.alias_brand_primary
-                },
-            )
+            // Oracle `.badge`: the collapsed-sidebar dot is brand blue in
+            // every phase, including failure.
+            .bg(p.alias_brand_primary_new_colorprimary_new_color)
             .tooltip(move |_window, cx| {
                 cx.new(|_| TextTooltip(format!("{label}: {detail}"))).into()
             }),
@@ -306,30 +323,31 @@ pub fn render_desktop_channel_row(
             style.opacity(0.55)
         })
         .when(!(busy || snapshot.state.is_none()), |style| {
-            style.cursor_pointer().on_click(move |_, window, cx| {
-                toggle(Gesture::ToggleDesktopChannelMenu, window, cx)
-            })
+            style
+                .cursor_pointer()
+                .hover(|hover| hover.bg(p.alias_interactive_bg_hover))
+                .on_click(move |_, window, cx| {
+                    toggle(Gesture::ToggleDesktopChannelMenu, window, cx)
+                })
         })
         .child(selected_label)
         .child(if busy {
-            icon("loading-outline").size(13.0)
+            icon("loading-outline").size(16.0)
         } else {
-            icon("chevron-down-outline").size(13.0)
+            icon("chevron-down-outline").size(16.0)
         });
     if menu_open && !busy && snapshot.state.is_some() {
         let mut menu = div()
             .absolute()
             .right_0()
-            .top(px(36.0))
+            .top(px(40.0))
             .flex()
             .flex_col()
-            .min_w(px(140.0))
-            .rounded(px(radius::MD))
-            .border_1()
-            .border_color(p.alias_border_l1)
-            .bg(p.alias_bg_layer_2)
-            .shadow(cx.theme().elevation_soft(p.alias_border_l1))
-            .py(px(4.0));
+            .min_w(px(144.0))
+            .rounded(px(radius::LG))
+            .bg(p.menu_surface_fill)
+            .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+            .p(px(4.0));
         for (index, item, label) in [
             (
                 0usize,
@@ -347,22 +365,29 @@ pub fn render_desktop_channel_row(
             menu = menu.child(
                 div()
                     .id(("desktop-channel-choice", index))
-                    .h(px(30.0))
-                    .px(px(10.0))
+                    .min_h(px(34.0))
+                    .py(px(6.0))
+                    .px(px(8.0))
+                    .rounded(px(radius::MD))
                     .flex()
                     .items_center()
                     .gap(px(6.0))
                     .cursor_pointer()
-                    .text_color(if selected {
-                        p.alias_brand_primary
-                    } else {
-                        p.alias_label_primary
-                    })
+                    .text_size(px(13.0))
+                    .line_height(px(20.0))
+                    .text_color(p.alias_label_primary)
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
                     .on_click(move |_, window, cx| {
                         choose(Gesture::SelectDesktopChannel(item), window, cx)
                     })
-                    .child(label),
+                    .child(div().flex_1().min_w_0().child(label))
+                    .when(selected, |row| {
+                        row.child(
+                            icon("check-outline")
+                                .size(14.0)
+                                .color(p.alias_label_primary),
+                        )
+                    }),
             );
         }
         selector = selector.child(menu);
@@ -488,10 +513,10 @@ pub fn render_desktop_channel_toast(
 /// the caller when compiled build metadata is unavailable.
 pub fn render_current_version_row(version: &str, locale: Locale, cx: &App) -> Div {
     let p = cx.theme().palette;
+    // Oracle `CurrentVersionRow.module.css`: padding 16px 0, 14/22 primary,
+    // and no separator of its own — the row never draws a border.
     div()
-        .py(px(14.0))
-        .border_b(px(0.5))
-        .border_color(p.alias_border_l2)
+        .py(px(16.0))
         .text_size(px(14.0))
         .line_height(px(22.0))
         .text_color(p.alias_label_primary)

@@ -2,6 +2,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use dsh_prelude::async_trait;
+use dsh_prelude::futures::FutureExt;
+use dsh_prelude::futures::future::{BoxFuture, Shared as SharedFuture};
 use dsh_prelude::tokio::sync::Mutex;
 
 use super::types::*;
@@ -77,6 +79,13 @@ struct Shared {
 }
 
 type WeakListener = std::sync::Weak<dyn Fn() + Send + Sync>;
+type SharedLoad = SharedFuture<BoxFuture<'static, MessageFeedbackActionResult>>;
+
+#[derive(Default)]
+struct LoadGeneration {
+    next: u64,
+    active: Option<(u64, SharedLoad)>,
+}
 
 /// Per-session feedback object layer. Mutations serialize behind prior
 /// mutations, so compare-and-set always uses the latest committed version.
@@ -85,7 +94,7 @@ pub struct MessageFeedbackController<R> {
     session_id: SessionId,
     shared: Arc<StdMutex<Shared>>,
     operation_tail: Arc<Mutex<()>>,
-    load_tail: Arc<Mutex<()>>,
+    load_generation: Arc<StdMutex<LoadGeneration>>,
 }
 
 impl<R> Clone for MessageFeedbackController<R> {
@@ -95,12 +104,12 @@ impl<R> Clone for MessageFeedbackController<R> {
             session_id: self.session_id.clone(),
             shared: Arc::clone(&self.shared),
             operation_tail: Arc::clone(&self.operation_tail),
-            load_tail: Arc::clone(&self.load_tail),
+            load_generation: Arc::clone(&self.load_generation),
         }
     }
 }
 
-impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
+impl<R: MessageFeedbackRemote + 'static> MessageFeedbackController<R> {
     pub fn new(remote: Arc<R>, session_id: impl Into<SessionId>) -> Self {
         Self {
             remote,
@@ -111,7 +120,7 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
                 disposed: false,
             })),
             operation_tail: Arc::new(Mutex::new(())),
-            load_tail: Arc::new(Mutex::new(())),
+            load_generation: Arc::new(StdMutex::new(LoadGeneration::default())),
         }
     }
 
@@ -151,14 +160,47 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         self.refresh().await
     }
 
-    /// Re-read the authoritative list. The load mutex collapses concurrent
-    /// callers onto one wire read generation.
+    /// Re-read the authoritative list, collapsing concurrent callers onto one
+    /// shared in-flight read generation exactly like the browser promise.
     pub async fn refresh(&self) -> MessageFeedbackActionResult {
-        let _guard = self.load_tail.lock().await;
-        self.publish_with(|view| {
-            view.status = MessageFeedbackStatus::Loading;
-            view.error = None;
+        self.load_future().await
+    }
+
+    fn load_future(&self) -> SharedLoad {
+        let mut generation = self
+            .load_generation
+            .lock()
+            .expect("feedback load lock poisoned");
+        if let Some((_, active)) = &generation.active {
+            return active.clone();
+        }
+        generation.next += 1;
+        let id = generation.next;
+        let worker = self.clone();
+        let load = async move {
+            worker.publish_with(|view| {
+                view.status = MessageFeedbackStatus::Loading;
+                view.error = None;
+            });
+            let result = worker.load_wire().await;
+            worker.finish_load_generation(id);
+            result
+        }
+        .boxed()
+        .shared();
+        generation.active = Some((id, load.clone()));
+        drop(generation);
+        // Browser promises keep settling after their caller stops observing
+        // them. Drive the shared future independently so a dropped Rust caller
+        // cannot strand every waiter behind a half-polled wire read.
+        let driven = load.clone();
+        dsh_prelude::tokio::spawn(async move {
+            let _ = driven.await;
         });
+        load
+    }
+
+    async fn load_wire(&self) -> MessageFeedbackActionResult {
         match self.remote.list(&self.session_id).await {
             Ok(items) => {
                 if self.disposed() {
@@ -186,6 +228,20 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         }
     }
 
+    fn finish_load_generation(&self, id: u64) {
+        let mut generation = self
+            .load_generation
+            .lock()
+            .expect("feedback load lock poisoned");
+        if generation
+            .active
+            .as_ref()
+            .is_some_and(|(active, _)| *active == id)
+        {
+            generation.active = None;
+        }
+    }
+
     /// Re-read behind this session's queued mutations so a reconnect cannot
     /// resurrect a version an in-flight mutation already replaced.
     pub async fn resync(&self) -> MessageFeedbackActionResult {
@@ -201,6 +257,10 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         rating: MessageFeedbackRating,
         entry: FeedbackRecord,
     ) -> MessageFeedbackActionResult {
+        let _operation = self.operation_tail.lock().await;
+        if self.disposed() {
+            return Err(disposed_error());
+        }
         let loaded = self.ensure().await;
         if let Err(error) = loaded {
             return Err(error);
@@ -208,7 +268,6 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         if self.disposed() {
             return Err(disposed_error());
         }
-        let _operation = self.operation_tail.lock().await;
         let observed = self.snapshot().items.get(message_id).cloned();
         match self
             .remote
@@ -241,6 +300,10 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         message_id: &str,
         rating: MessageFeedbackRating,
     ) -> MessageFeedbackActionResult {
+        let _operation = self.operation_tail.lock().await;
+        if self.disposed() {
+            return Err(disposed_error());
+        }
         let loaded = self.ensure().await;
         if let Err(error) = loaded {
             return Err(error);
@@ -248,7 +311,6 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
         if self.disposed() {
             return Err(disposed_error());
         }
-        let _operation = self.operation_tail.lock().await;
         let Some(observed) = self.snapshot().items.get(message_id).cloned() else {
             return Ok(());
         };
@@ -309,9 +371,6 @@ impl<R: MessageFeedbackRemote> MessageFeedbackController<R> {
     fn publish_with(&self, update: impl FnOnce(&mut MessageFeedbackView)) {
         let listeners = {
             let mut shared = self.shared.lock().expect("feedback view lock poisoned");
-            if shared.disposed {
-                return;
-            }
             update(&mut shared.view);
             shared
                 .listeners
@@ -338,5 +397,242 @@ impl WithoutCurrent for MessageFeedbackError {
     fn without_current(mut self) -> Self {
         self.current = None;
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_prelude::tokio::sync::{Notify, Semaphore};
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+
+    struct RemoteState {
+        puts: Vec<Option<MessageFeedbackVersion>>,
+        next_version: u64,
+    }
+
+    struct GatedRemote {
+        state: StdMutex<RemoteState>,
+        list_calls: AtomicUsize,
+        put_calls: AtomicUsize,
+        list_started: Notify,
+        put_started: Notify,
+        list_permits: Semaphore,
+        put_permits: Semaphore,
+    }
+
+    impl GatedRemote {
+        fn new() -> Self {
+            Self {
+                state: StdMutex::new(RemoteState {
+                    puts: Vec::new(),
+                    next_version: 0,
+                }),
+                list_calls: AtomicUsize::new(0),
+                put_calls: AtomicUsize::new(0),
+                list_started: Notify::new(),
+                put_started: Notify::new(),
+                list_permits: Semaphore::new(0),
+                put_permits: Semaphore::new(0),
+            }
+        }
+
+        fn put_versions(&self) -> Vec<Option<MessageFeedbackVersion>> {
+            self.state.lock().expect("remote poisoned").puts.clone()
+        }
+    }
+
+    #[async_trait]
+    impl MessageFeedbackRemote for GatedRemote {
+        async fn list(
+            &self,
+            _session_id: &SessionId,
+        ) -> Result<Vec<MessageFeedbackItem>, MessageFeedbackError> {
+            self.list_calls.fetch_add(1, AtomicOrdering::SeqCst);
+            self.list_started.notify_one();
+            self.list_permits
+                .acquire()
+                .await
+                .expect("list semaphore open")
+                .forget();
+            Ok(Vec::new())
+        }
+
+        async fn put(
+            &self,
+            _session_id: &SessionId,
+            message_id: &MessageId,
+            rating: MessageFeedbackRating,
+            entry: FeedbackRecord,
+            if_version: Option<MessageFeedbackVersion>,
+        ) -> Result<MessageFeedbackItem, MessageFeedbackError> {
+            self.put_calls.fetch_add(1, AtomicOrdering::SeqCst);
+            self.put_started.notify_one();
+            let version = {
+                let mut state = self.state.lock().expect("remote poisoned");
+                state.puts.push(if_version);
+                state.next_version += 1;
+                format!("v{}", state.next_version)
+            };
+            self.put_permits
+                .acquire()
+                .await
+                .expect("put semaphore open")
+                .forget();
+            Ok(MessageFeedbackItem {
+                message_id: message_id.clone(),
+                rating,
+                note: entry.text,
+                category: entry.category,
+                version,
+                created_at: 1,
+                updated_at: 1,
+            })
+        }
+
+        async fn delete(
+            &self,
+            _session_id: &SessionId,
+            _message_id: &MessageId,
+            _if_version: MessageFeedbackVersion,
+        ) -> Result<(), MessageFeedbackError> {
+            Ok(())
+        }
+    }
+
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_refresh_calls_share_one_wire_generation() {
+        let remote = Arc::new(GatedRemote::new());
+        let controller = MessageFeedbackController::new(remote.clone(), "session");
+        let first = dsh_prelude::tokio::spawn({
+            let controller = controller.clone();
+            async move { controller.refresh().await }
+        });
+        remote.list_started.notified().await;
+        let second = dsh_prelude::tokio::spawn({
+            let controller = controller.clone();
+            async move { controller.refresh().await }
+        });
+        for _ in 0..8 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        assert_eq!(remote.list_calls.load(AtomicOrdering::SeqCst), 1);
+        remote.list_permits.add_permits(1);
+        first.await.expect("first task").expect("first refresh");
+        second.await.expect("second task").expect("second refresh");
+        assert_eq!(remote.list_calls.load(AtomicOrdering::SeqCst), 1);
+    }
+
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_cold_mutations_share_one_seed_and_serialize_versions() {
+        let remote = Arc::new(GatedRemote::new());
+        let controller = MessageFeedbackController::new(remote.clone(), "session");
+        remote.put_permits.add_permits(2);
+
+        let first = controller.clone();
+        let first_task = dsh_prelude::tokio::spawn(async move {
+            first
+                .rate(
+                    "message",
+                    MessageFeedbackRating::Positive,
+                    FeedbackRecord::default(),
+                )
+                .await
+        });
+        remote.list_started.notified().await;
+        let second_started = Arc::new(Notify::new());
+        let second_started_signal = second_started.clone();
+        let second = controller.clone();
+        let second_task = dsh_prelude::tokio::spawn(async move {
+            second_started_signal.notify_one();
+            second
+                .rate(
+                    "message",
+                    MessageFeedbackRating::Positive,
+                    FeedbackRecord::default(),
+                )
+                .await
+        });
+        second_started.notified().await;
+        for _ in 0..8 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+
+        // The first seed is still the only list on the wire. Release it; an
+        // implementation that merely serializes list calls (rather than sharing
+        // the in-flight generation) now starts a second wire read.
+        remote.list_permits.add_permits(1);
+        for _ in 0..16 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            remote.list_calls.load(AtomicOrdering::SeqCst),
+            1,
+            "concurrent cold callers must share one seed generation"
+        );
+        // Cleanup for the mismatching implementation this assertion rejects.
+        remote.list_permits.add_permits(1);
+
+        first_task.await.expect("first task").expect("first rate");
+        second_task
+            .await
+            .expect("second task")
+            .expect("second rate");
+        assert_eq!(
+            remote.put_versions(),
+            vec![None, Some("v1".to_owned())],
+            "the second mutation must compare against the version committed by the first"
+        );
+    }
+
+    #[dsh_prelude::tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn disposal_while_a_mutation_is_queued_refuses_that_mutation_before_the_wire() {
+        let remote = Arc::new(GatedRemote::new());
+        let controller = MessageFeedbackController::new(remote.clone(), "session");
+        remote.list_permits.add_permits(1);
+
+        let first = controller.clone();
+        let first_task = dsh_prelude::tokio::spawn(async move {
+            first
+                .rate(
+                    "message",
+                    MessageFeedbackRating::Positive,
+                    FeedbackRecord::default(),
+                )
+                .await
+        });
+        remote.put_started.notified().await;
+        let second_started = Arc::new(Notify::new());
+        let second_started_signal = second_started.clone();
+        let second = controller.clone();
+        let second_task = dsh_prelude::tokio::spawn(async move {
+            second_started_signal.notify_one();
+            second
+                .rate(
+                    "message",
+                    MessageFeedbackRating::Positive,
+                    FeedbackRecord::default(),
+                )
+                .await
+        });
+        second_started.notified().await;
+        for _ in 0..8 {
+            dsh_prelude::tokio::task::yield_now().await;
+        }
+        controller.dispose();
+        remote.put_permits.add_permits(1);
+
+        first_task.await.expect("first task").expect("first rate");
+        assert!(
+            controller.snapshot().items.contains_key("message"),
+            "an already-admitted wire mutation still commits its authoritative view after disposal"
+        );
+        let second_result = second_task.await.expect("second task");
+        assert_eq!(
+            second_result.err().map(|error| error.code),
+            Some("disposed".to_owned())
+        );
+        dsh_prelude::tokio::task::yield_now().await;
+        assert_eq!(remote.put_calls.load(AtomicOrdering::SeqCst), 1);
     }
 }

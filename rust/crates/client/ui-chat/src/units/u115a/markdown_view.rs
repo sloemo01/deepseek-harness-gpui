@@ -402,6 +402,18 @@ mod tests {
     use dsh_ui_prelude::theme::{Appearance, Platform, Theme, ThemePreference};
 
     #[test]
+    fn exact_assistant_bold_sentence_is_strong_without_literal_asterisks() {
+        let theme = Theme::new(ThemePreference::Light, Appearance::Light, Platform::MacOs);
+        let parsed = parse("**I am a large language model.**");
+        let inline = inline_markdown(&parsed[0].children, &theme.palette);
+        assert_eq!(inline.text, "I am a large language model.");
+        assert!(!inline.text.contains('*'));
+        assert_eq!(inline.highlights.len(), 1, "{inline:?}");
+        assert_eq!(inline.highlights[0].0, 0..inline.text.len());
+        assert_eq!(inline.highlights[0].1.font_weight, Some(FontWeight::BOLD));
+    }
+
+    #[test]
     fn inline_markdown_preserves_nested_style_and_link_ranges() {
         let theme = Theme::new(ThemePreference::Light, Appearance::Light, Platform::MacOs);
         let parsed = parse("plain **bold [link](https://example.com)** `code`");

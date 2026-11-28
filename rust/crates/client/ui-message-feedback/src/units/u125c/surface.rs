@@ -23,7 +23,7 @@ struct Router<R, S> {
 }
 
 #[async_trait]
-impl<R: MessageFeedbackRemote, S: SessionFeedbackRemote> FeedbackSubmit for Router<R, S> {
+impl<R: MessageFeedbackRemote + 'static, S: SessionFeedbackRemote> FeedbackSubmit for Router<R, S> {
     async fn submit(
         &self,
         target: FeedbackDialogTarget,

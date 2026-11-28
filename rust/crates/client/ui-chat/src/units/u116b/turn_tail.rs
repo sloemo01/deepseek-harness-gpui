@@ -147,6 +147,7 @@ pub fn render_turn_tail_node(
 ) -> AnyElement {
     let palette = cx.theme().palette;
     let mut root = div()
+        .group("turn-tail")
         .flex()
         .flex_col()
         .min_w_0()
@@ -196,7 +197,17 @@ pub fn render_turn_tail_node(
         // Chat inserts it before any later chain content while preserving copy-first order.
         extra_actions.insert(0, render_chat_feedback_entry(entry, locale, cx));
     }
-    root = root.child(div().mt(px(4.0)).child(render_message_icon_actions(
+    let mut action_row = div().mt(px(4.0));
+    if !model.ends_with_response {
+        // Oracle: data-actions-reveal="hover" hides the row at rest and
+        // reveals it from transcript-row hover. `focus` keeps keyboard focus
+        // visible once the action itself receives focus.
+        action_row = action_row
+            .opacity(0.0)
+            .group_hover("turn-tail", |style| style.opacity(1.0))
+            .focus(|style| style.opacity(1.0));
+    }
+    root = root.child(action_row.child(render_message_icon_actions(
         key,
         &actions,
         copy_action,

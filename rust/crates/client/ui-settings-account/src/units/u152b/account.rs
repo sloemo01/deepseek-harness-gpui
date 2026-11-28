@@ -515,19 +515,30 @@ impl AccountUi {
                 .gap(px(2.0))
                 .child(self.t("accountInfo"))
                 .child(icon("right-up-outline").size(12.0));
+            let focus = self.focus_handle("account-information", cx).tab_stop(true);
+            let click_url = url.clone();
+            let key_url = url.clone();
             identity = identity.child(
-                self.control(
-                    "account-information",
-                    label,
-                    Treatment::Ghost,
-                    false,
-                    move |_, _, cx| {
-                        cx.emit(Command::OpenExternal(url.clone()));
-                    },
-                    cx,
-                )
-                .px_0()
-                .text_size(px(13.0)),
+                row()
+                    .id("account-information")
+                    .track_focus(&focus)
+                    .focus_ring(cx)
+                    .flex_none()
+                    .gap(px(2.0))
+                    .text_size(px(13.0))
+                    .line_height(px(22.0))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |_, _, window, cx| {
+                        focus.focus(window);
+                        cx.emit(Command::OpenExternal(click_url.clone()));
+                    }))
+                    .on_key_down(cx.listener(move |_, event: &gpui::KeyDownEvent, _, cx| {
+                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            cx.stop_propagation();
+                            cx.emit(Command::OpenExternal(key_url.clone()));
+                        }
+                    }))
+                    .child(label),
             );
         }
         let mut section = column()

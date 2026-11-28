@@ -5,11 +5,13 @@
 //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
 //! and exact InputBar/ConversationRoot geometry.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
 use dsh_ui_prelude::gpui::{
-    Animation, AnimationExt, AnyElement, Context, Div, EventEmitter, Focusable, Render,
+    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, Focusable, Render,
     SharedString, Stateful, Subscription, Transformation, Window, div, prelude::*, px, radians,
     svg,
 };
@@ -22,6 +24,10 @@ use super::super::u117a::input_machine::{
 };
 use super::super::u117a::l10n;
 use super::layout::{ConversationPresentation, conversation_width_axis};
+use crate::units::u117c::PopoverViewport;
+use crate::units::u117c::context_meter::{
+    ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+};
 
 /// Composer bar presentation variant.
 pub type InputBarVariant = ConversationPresentation;
@@ -45,6 +51,9 @@ pub struct InputBarFacts {
     pub removed: bool,
     pub running: bool,
     pub retryable_failure: bool,
+    /// Whether the owner can execute the retry continuation. The oracle tests
+    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    pub retry_available: bool,
     pub pending_human_input: bool,
     pub history_open: bool,
     pub submission_pending: bool,
@@ -53,13 +62,22 @@ pub struct InputBarFacts {
     pub plan_active: bool,
     pub has_goal: bool,
     pub command_menu_open: bool,
+    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    pub enter_claimed: bool,
     pub busy_enter: InputSubmitMode,
     pub workspace_trigger_available: bool,
     pub workspace_picker_open: bool,
     pub prompt_denied: bool,
     pub cancel_denied: bool,
     pub upload_denied: bool,
+    /// Whether the owner has an add-files operation. The oracle includes
+    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    /// not enough to accept files.
+    pub file_intake_available: bool,
     pub uploads_pending: bool,
+    /// Exact localized explanation shown when Enter is held by pending uploads.
+    pub uploads_held_text: SharedString,
     pub notice: Option<(NoticeKind, SharedString, u64)>,
     pub toast: Option<(SharedString, u64)>,
     pub owner_placeholder: Option<SharedString>,
@@ -67,7 +85,10 @@ pub struct InputBarFacts {
     pub column_width: f32,
     pub user_width: Option<f32>,
     pub activity_expanded: bool,
-    pub context_used_percent: Option<f32>,
+    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
 }
 
 /// Notice level of the input machine.
@@ -156,6 +177,7 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
         && !facts.subagent
         && empty
         && facts.retryable_failure
+        && facts.retry_available
         && !facts.pending_human_input
         && facts.history_open
         && !facts.submission_pending
@@ -218,6 +240,7 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
             facts.prompt_denied
         }),
         can_accept_drop: !facts.upload_denied
+            && facts.file_intake_available
             && (!facts.subagent || facts.continuable_subagent)
             && !locked
             && !machine_busy,
@@ -391,6 +414,46 @@ pub fn attachment_error_text(
     }
 }
 
+/// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
+/// Menu/IME claiming happens earlier inside the editor and therefore is not a
+/// variant here.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EnterSubmissionEffect {
+    Ignore,
+    SteerQueue,
+    UploadsHeld,
+    Submit { mode: InputSubmitMode },
+}
+
+/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+/// the input machine, whose frozen-slot rules reject them; the view must not
+/// pre-decide that machine concern.
+pub fn enter_submission_effect(
+    facts: &InputBarFacts,
+    decision: &InputBarDecision,
+    accelerated: bool,
+) -> EnterSubmissionEffect {
+    if !decision.editable {
+        return EnterSubmissionEffect::Ignore;
+    }
+    if accelerated && decision.can_steer_queue {
+        return EnterSubmissionEffect::SteerQueue;
+    }
+    if facts.uploads_pending {
+        return EnterSubmissionEffect::UploadsHeld;
+    }
+    EnterSubmissionEffect::Submit {
+        mode: resolve_submit_mode(
+            facts.busy_enter,
+            facts.running,
+            accelerated,
+            decision.steering_available,
+        ),
+    }
+}
+
 /// Slot positions declared by the composer contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InputBarSlot {
@@ -407,7 +470,8 @@ pub enum InputBarSlot {
 
 /// Renderer bridge supplied by the slot integration layer. It is called during
 /// render with the slot and whether that seat is locked.
-pub type InputBarSlotRenderer = Box<dyn Fn(InputBarSlot, bool) -> Option<AnyElement>>;
+pub type InputBarSlotRenderer =
+    Box<dyn Fn(InputBarSlot, bool, PopoverViewport, &App) -> Option<AnyElement>>;
 
 /// User-visible events emitted by the native composer.
 #[derive(Clone, Debug, PartialEq)]
@@ -418,6 +482,10 @@ pub enum InputBarEvent {
         mode: InputSubmitMode,
         source: SubmissionSource,
     },
+    /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+    SteerQueue,
+    /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+    UploadsHeld(SharedString),
     Stop,
     RetryContinuation,
     ToggleCommandMenu,
@@ -439,6 +507,9 @@ pub struct InputBar {
     editor: EntityInput,
     subscription: Subscription,
     applied_draft_rev: u64,
+    context_meter: ContextMeterState,
+    can_submit: Rc<Cell<bool>>,
+    enter_claimed: Rc<Cell<bool>>,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -450,8 +521,16 @@ impl InputBar {
         let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
         let placeholder = input_placeholder(&language, &props.facts, &decision);
-        let editor =
-            cx.new(|cx| ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx));
+        let can_submit = Rc::new(Cell::new(decision.editable));
+        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+        let editor = cx.new(|cx| {
+            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+            let submit_gate = Rc::clone(&can_submit);
+            input.set_can_submit(move |_| submit_gate.get());
+            let enter_gate = Rc::clone(&enter_claimed);
+            input.set_enter_arbitration(move |_| enter_gate.get());
+            input
+        });
         let subscription =
             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
                 ComposerInputEvent::DraftChanged => {
@@ -461,29 +540,34 @@ impl InputBar {
                 }
                 ComposerInputEvent::Submit { modified } => {
                     let decision = derive_input_bar(&this.props.facts);
-                    if decision.primary_disabled || !decision.editable {
-                        return;
+                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+                        EnterSubmissionEffect::Ignore => {}
+                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+                            this.props.facts.uploads_held_text.clone(),
+                        )),
+                        EnterSubmissionEffect::Submit { mode } => {
+                            let draft = editor.read(cx).draft().text().to_owned();
+                            cx.emit(InputBarEvent::Submit {
+                                draft,
+                                mode,
+                                source: SubmissionSource::Enter,
+                            });
+                        }
                     }
-                    let mode = resolve_submit_mode(
-                        this.props.facts.busy_enter,
-                        this.props.facts.running,
-                        *modified,
-                        decision.steering_available,
-                    );
-                    let draft = editor.read(cx).draft().text().to_owned();
-                    cx.emit(InputBarEvent::Submit {
-                        draft,
-                        mode,
-                        source: SubmissionSource::Enter,
-                    });
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
+        let mut context_meter = ContextMeterState::default();
+        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
         Self {
             props,
             editor,
             subscription,
             applied_draft_rev,
+            context_meter,
+            can_submit,
+            enter_claimed,
         }
     }
 
@@ -498,6 +582,8 @@ impl InputBar {
             && props.facts.draft != self.editor.read(cx).draft().text();
         let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
+        self.can_submit.set(decision.editable);
+        self.enter_claimed.set(props.facts.enter_claimed);
         let placeholder = input_placeholder(&language, &props.facts, &decision);
         self.editor.update(cx, |editor, cx| {
             editor.set_placeholder(placeholder, cx);
@@ -506,6 +592,8 @@ impl InputBar {
             }
         });
         self.applied_draft_rev = props.facts.draft_rev;
+        self.context_meter
+            .update(props.facts.context_pressure, props.facts.context_breakdown);
         self.props = props;
         cx.notify();
     }
@@ -533,6 +621,7 @@ impl InputBar {
         id: &'static str,
         label: String,
         disabled: bool,
+        primary: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let palette = cx.theme().palette;
@@ -545,31 +634,49 @@ impl InputBar {
             .items_center()
             .justify_center()
             .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
-            .bg(if disabled {
-                palette.alias_button_primary_dimmed
+            .bg(if primary {
+                if disabled {
+                    palette.alias_button_primary_dimmed
+                } else {
+                    palette.alias_button_primary_fill
+                }
             } else {
-                palette.alias_button_primary_fill
+                palette.specific_selector
             })
-            .text_color(palette.alias_label_on_color)
+            .text_color(if primary {
+                palette.alias_label_on_color
+            } else {
+                palette.alias_label_primary
+            })
             .when(disabled, |button| button.opacity(0.55))
             .when(!disabled, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(palette.alias_button_primary_hover))
+                button.cursor_pointer().hover(move |style| {
+                    style.bg(if primary {
+                        palette.alias_button_primary_hover
+                    } else {
+                        palette.alias_interactive_bg_hover_solid
+                    })
+                })
             })
             .child(div().hidden().child(label))
     }
 
-    fn render_slot(&self, slot: InputBarSlot, locked: bool) -> Option<AnyElement> {
+    fn render_slot(
+        &self,
+        slot: InputBarSlot,
+        locked: bool,
+        viewport: PopoverViewport,
+        cx: &App,
+    ) -> Option<AnyElement> {
         self.props
             .render_slot
             .as_ref()
-            .and_then(|render| render(slot, locked))
+            .and_then(|render| render(slot, locked, viewport, cx))
     }
 }
 
 impl Render for InputBar {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let facts = &self.props.facts;
         let decision = derive_input_bar(facts);
         let language = self.props.language.to_string();
@@ -580,6 +687,10 @@ impl Render for InputBar {
             self.props.variant == ConversationPresentation::Embedded,
         );
         let hero = self.props.variant == ConversationPresentation::Hero;
+        let popover_viewport = PopoverViewport::new(
+            f32::from(window.viewport_size().width),
+            f32::from(window.viewport_size().height),
+        );
         let placeholder = input_placeholder(&language, facts, &decision);
         let hint = claim_hint(&language, facts);
         let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
@@ -634,9 +745,15 @@ impl Render for InputBar {
             );
         }
 
-        let overlay = self.render_slot(InputBarSlot::Overlay, decision.locked);
+        let overlay =
+            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx);
         let accessory: Option<AnyElement> = None;
-        let attachments = self.render_slot(InputBarSlot::Attachments, decision.locked);
+        let attachments = self.render_slot(
+            InputBarSlot::Attachments,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
         let mut input_surface = div()
             .w_full()
@@ -678,9 +795,9 @@ impl Render for InputBar {
             .gap(px(composer_metrics::CARD_GAP))
             .pt(px(composer_metrics::CARD_PADDING_TOP))
             .rounded(px(composer_metrics::CARD_RADIUS))
-            .border_1()
+            .border(px(0.5))
             .border_color(palette.alias_border_l2)
-            .bg(palette.alias_bg_layer_1)
+            .bg(palette.specific_input_major)
             .shadow(cx.theme().elevation_panel(palette.alias_border_l2))
             .when(decision.workspace_trigger, |card| card.cursor_pointer())
             .when(!decision.workspace_trigger, |card| {
@@ -709,15 +826,31 @@ impl Render for InputBar {
         }
         card = card.child(input_surface);
 
-        let permission = self.render_slot(InputBarSlot::Permission, decision.locked);
-        let plan = self.render_slot(InputBarSlot::Plan, decision.locked);
-        let left = self.render_slot(InputBarSlot::Left, decision.locked);
-        let right = self.render_slot(InputBarSlot::Right, decision.locked);
-        let model = self.render_slot(InputBarSlot::Model, decision.model_seat_locked);
-        let activity = self.render_slot(InputBarSlot::Activity, decision.locked);
+        let permission = self.render_slot(
+            InputBarSlot::Permission,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
+        let plan = self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx);
+        let left = self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx);
+        let right = self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx);
+        let model = self.render_slot(
+            InputBarSlot::Model,
+            decision.model_seat_locked,
+            popover_viewport,
+            cx,
+        );
+        let activity = self.render_slot(
+            InputBarSlot::Activity,
+            decision.locked,
+            popover_viewport,
+            cx,
+        );
 
-        let mut add = Self::circular_button("composer-add", command_label, decision.locked, cx)
-            .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+        let mut add =
+            Self::circular_button("composer-add", command_label, decision.locked, false, cx)
+                .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
         if !decision.locked {
             add = add.on_click(cx.listener(|_, _, _, cx| {
                 cx.emit(InputBarEvent::ToggleCommandMenu);
@@ -741,7 +874,12 @@ impl Render for InputBar {
             tools = tools.child(left);
         }
 
-        let mut trailing = div().flex().items_center().gap(px(8.0));
+        let mut trailing = div()
+            .flex()
+            .flex_none()
+            .ml_auto()
+            .items_center()
+            .gap(px(12.0));
         if let Some(right) = right {
             trailing = trailing.child(right);
         }
@@ -753,9 +891,14 @@ impl Render for InputBar {
         }
 
         if decision.interruptible && !facts.cancel_denied {
-            let mut stop =
-                Self::circular_button("composer-independent-stop", stop_label.clone(), false, cx)
-                    .child(icon("stop-fill").size(14.0));
+            let mut stop = Self::circular_button(
+                "composer-independent-stop",
+                stop_label.clone(),
+                false,
+                true,
+                cx,
+            )
+            .child(icon("stop-fill").size(14.0));
             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
             trailing = trailing.child(stop);
         }
@@ -786,6 +929,7 @@ impl Render for InputBar {
                 "composer-primary",
                 primary_label,
                 decision.primary_disabled,
+                true,
                 cx,
             )
             .child(icon_element);
@@ -809,7 +953,7 @@ impl Render for InputBar {
         root = root.child(card);
 
         let dock = if self.props.variant == ConversationPresentation::Docked {
-            self.render_slot(InputBarSlot::Dock, decision.locked)
+            self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
         } else {
             None
         };
@@ -817,30 +961,35 @@ impl Render for InputBar {
             .w_full()
             .max_w(px(axis.content_width))
             .mx_auto()
-            .pt(px(0.0))
-            .pb(px(4.0))
+            .pt(px(4.0))
             .flex()
             .items_center()
-            .justify_end()
-            .min_h(px(20.0));
+            .justify_center()
+            .gap(px(12.0))
+            .min_h(px(22.0));
         if let Some(dock) = dock {
             dock_row = dock_row.child(dock);
         }
-        if let Some(percent) = facts.context_used_percent
-            && !facts.activity_expanded
-        {
-            dock_row = dock_row.child(
-                div()
-                    .ml(px(8.0))
-                    .text_size(px(11.0))
-                    .line_height(px(16.0))
-                    .text_color(palette.alias_label_tertiary)
-                    .child(l10n::t(
-                        &language,
-                        "context.aria",
-                        &[("percent", &format!("{percent:.0}%"))],
-                    )),
-            );
+        if !facts.activity_expanded {
+            let entity = cx.entity();
+            let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+                let _ = entity.update(cx, |this, cx| {
+                    match gesture {
+                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+                        ContextMeterGesture::Close => this.context_meter.close(),
+                    }
+                    cx.notify();
+                });
+            });
+            if let Some(meter) = render_context_meter(
+                &self.context_meter,
+                &language,
+                &dispatch,
+                popover_viewport,
+                cx,
+            ) {
+                dock_row = dock_row.child(meter);
+            }
         }
         root.child(dock_row)
     }
@@ -906,6 +1055,48 @@ mod tests {
     fn image_size_format_matches_ts() {
         assert_eq!(image_size_text(10 * 1024 * 1024), "10MB");
         assert_eq!(image_size_text(10 * 1024 * 1024 + 512 * 1024), "10.5MB");
+    }
+
+    #[test]
+    fn enter_effect_orders_steering_uploads_and_submission_like_oracle() {
+        let mut f = facts();
+        f.draft = "hello".into();
+        f.running = true;
+        f.busy_enter = InputSubmitMode::Queue;
+        let d = derive_input_bar(&f);
+        assert_eq!(
+            enter_submission_effect(&f, &d, false),
+            EnterSubmissionEffect::Submit {
+                mode: InputSubmitMode::Queue
+            }
+        );
+        f.uploads_pending = true;
+        assert_eq!(
+            enter_submission_effect(&f, &d, false),
+            EnterSubmissionEffect::UploadsHeld
+        );
+        f.uploads_pending = false;
+        f.draft.clear();
+        f.queue_len = 2;
+        let d = derive_input_bar(&f);
+        assert_eq!(
+            enter_submission_effect(&f, &d, true),
+            EnterSubmissionEffect::SteerQueue
+        );
+    }
+
+    #[test]
+    fn retry_and_drop_require_their_owner_capabilities() {
+        let mut f = facts();
+        f.retryable_failure = true;
+        f.history_open = true;
+        assert!(!derive_input_bar(&f).primary_retries);
+        f.retry_available = true;
+        assert!(derive_input_bar(&f).primary_retries);
+
+        assert!(!derive_input_bar(&f).can_accept_drop);
+        f.file_intake_available = true;
+        assert!(derive_input_bar(&f).can_accept_drop);
     }
 
     #[test]
