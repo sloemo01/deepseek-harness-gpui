@@ -247,41 +247,28 @@ pub fn render_settings_modal(
     let close_mask = dispatch.clone();
     let close_esc = dispatch.clone();
 
-    let mut nav_list = div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .px(px(12.0))
-        .pb(px(16.0));
+    let mut nav_list = div().flex().flex_col().gap(px(4.0));
     for (idx, row) in rows.iter().enumerate() {
         let is_active = active == Some(row.id.as_str());
         let cell = div()
             .flex()
             .items_center()
             .gap(px(8.0))
-            .h(px(36.0))
-            .px(px(10.0))
-            .rounded(px(radius::SM))
+            .h(px(40.0))
+            .pl(px(12.0))
+            .pr(px(16.0))
+            .py(px(9.0))
+            .rounded(px(radius::MD))
             .text_size(px(14.0))
-            .line_height(px(20.0))
-            .text_color(if is_active {
-                p.alias_label_primary
-            } else {
-                p.alias_label_secondary
-            })
-            .when(is_active, |d| {
-                d.bg(p.alias_interactive_bg_hover)
-                    .font_weight(FontWeight::MEDIUM)
-            })
+            .line_height(px(22.0))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(p.alias_label_primary)
+            .when(is_active, |d| d.bg(p.specific_sidebar_nav_item_active))
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(
                 icon(nav_icon_glyph(&row.id))
                     .size(16.0)
-                    .color(if is_active {
-                        p.alias_label_primary
-                    } else {
-                        p.alias_label_secondary
-                    }),
+                    .color(p.alias_label_primary),
             )
             .child(components::truncated(row.label.clone()));
 
@@ -298,13 +285,16 @@ pub fn render_settings_modal(
     if let Some(doc) = document {
         if doc.status == SettingsDocumentStatus::Ready {
             let doc_btn = div()
+                .flex()
+                .items_center()
+                .h(px(28.0))
                 .px(px(10.0))
-                .py(px(4.0))
                 .rounded(px(radius::SM))
                 .border_1()
                 .border_color(p.alias_border_l1)
                 .text_size(px(12.0))
-                .text_color(p.alias_label_secondary)
+                .line_height(px(18.0))
+                .text_color(p.alias_label_primary)
                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                 .child(copy(locale, "openDocument"));
             header_actions = header_actions.child(interactive_row(
@@ -325,7 +315,7 @@ pub fn render_settings_modal(
             .justify_center()
             .size(px(28.0))
             .rounded(px(radius::SM))
-            .text_color(p.alias_label_secondary)
+            .text_color(p.alias_label_primary)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .child(icon("close-outline").size(14.0)),
         Gesture::Close,
@@ -333,33 +323,35 @@ pub fn render_settings_modal(
         cx,
     );
 
-    let left_column = div()
-        .flex()
-        .flex_col()
-        .flex_none()
-        .w(px(NAV_RAIL_WIDTH))
-        .h_full()
-        .border_r(px(0.5))
-        .border_color(p.alias_border_l2)
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .h(px(56.0))
-                .px(px(20.0))
-                .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(p.alias_label_primary)
-                .child(copy(locale, "title")),
-        )
-        .child(div().flex_1().min_h_0().child(components::scroll_area(
-            "settings-nav-scroll",
-            nav_scroll,
-            Elevation::L2,
-            nav_list,
-            cx,
-        )));
+    let left_column =
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(NAV_RAIL_WIDTH))
+            .h_full()
+            .child(
+                div()
+                    .flex_none()
+                    .pt(px(22.0))
+                    .pb(px(8.0))
+                    .pl(px(24.0))
+                    .pr(px(12.0))
+                    .text_size(px(16.0))
+                    .line_height(px(24.0))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_primary)
+                    .child(copy(locale, "title")),
+            )
+            .child(div().flex_1().min_h_0().pt(px(10.0)).px(px(12.0)).child(
+                components::scroll_area(
+                    "settings-nav-scroll",
+                    nav_scroll,
+                    Elevation::L2,
+                    nav_list,
+                    cx,
+                ),
+            ));
 
     let right_column =
         div()
@@ -372,11 +364,14 @@ pub fn render_settings_modal(
                 div()
                     .flex()
                     .flex_none()
-                    .items_center()
+                    .items_start()
                     .justify_end()
                     .gap(px(8.0))
-                    .h(px(56.0))
-                    .px(px(20.0))
+                    .h(px(54.0))
+                    .pt(px(20.0))
+                    .pb(px(8.0))
+                    .pl(px(10.0))
+                    .pr(px(14.0))
                     .child(header_actions)
                     .child(close_btn),
             )
@@ -586,13 +581,10 @@ pub fn render_general_section(
                     .text_size(px(14.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(p.alias_label_primary)
-                    .child(copy(locale, "version.label")),
-            )
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(current_version.to_string()),
+                    .child(
+                        copy(locale, "general.currentVersion")
+                            .replace("{version}", current_version),
+                    ),
             ),
     );
 

@@ -1,9 +1,12 @@
 //! Native GPUI shell for DeepSeek Harness: AppFrame columns, sidebar, conversation and composer.
 
 mod launch;
+mod models_settings;
+mod plugin_manager;
 mod remote;
 mod resilience;
 mod settings_integrations;
+mod shortcuts;
 mod terminal;
 mod workspace_files;
 
@@ -41,12 +44,18 @@ use dsh_client_ui_agent_preset::units::u154b::{
 use dsh_client_ui_chat::browser::{
     BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
 };
+use dsh_client_ui_chat::units::u115a::settings::{
+    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+};
 use dsh_client_ui_chat::units::u115a::transcript::{Row, browser_rows_within, render_row};
+use dsh_client_ui_chat::units::u116d::{TranscriptPreferenceSelection, TranscriptViewRowView};
+use dsh_client_ui_conversation::units::u117a::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117c::{HeroGesture, render_workspace_chip};
+use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
 use dsh_client_ui_open_in_app::units::u169a::{
     applications::app_label_key,
@@ -77,6 +86,7 @@ use dsh_client_ui_settings_general::units::u158a::{
 use dsh_client_ui_settings_models::units::u155b::ModelsCopy;
 use dsh_client_ui_settings_models::units::u155c::{ModelsSettingsStore, ModelsStatus};
 use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
+use dsh_client_ui_shortcuts::units::u142c::{self as shortcut_ui, ReferenceView};
 use dsh_client_ui_sidebar::units::u168a::{
     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
 };
@@ -141,6 +151,8 @@ use dsh_ui_prelude::{
     Locale, Localize, Platform, Theme, WindowDragRegion, icon,
 };
 use futures::future::{FutureExt, LocalBoxFuture};
+use models_settings::NativeModelsSection;
+use plugin_manager::PluginManagerSurface;
 use resilience::ResidencyLimits;
 use serde_json::{Value, json};
 use settings_integrations::{
@@ -654,6 +666,30 @@ impl HostRpcError {
     }
 }
 
+pub(crate) struct RpcFailure {
+    pub code: String,
+    pub message: String,
+}
+
+impl RpcFailure {
+    pub(crate) fn new(code: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            code: code.into(),
+            message: message.into(),
+        }
+    }
+}
+
+pub(crate) async fn host_rpc_full(
+    backend: &Arc<BackendController<ProcessBackend>>,
+    method: &'static str,
+    args: Vec<Value>,
+) -> Result<Value, RpcFailure> {
+    host_rpc_typed(backend, method, args)
+        .await
+        .map_err(|error| RpcFailure::new(error.code, error.message))
+}
+
 #[derive(Debug)]
 struct HostEvent {
     method: &'static str,
@@ -673,6 +709,10 @@ impl HostBridge {
             let result = host_rpc(&backend, method, args).await;
             let _ = events.send(HostEvent { method, result });
         });
+    }
+
+    fn spawn_rpc_object(&self, method: &'static str, args: Value, events: mpsc::Sender<HostEvent>) {
+        self.spawn_rpc(method, vec![args], events);
     }
 
     /// Positional generated-Remote call bridged from the Host Tokio runtime
@@ -950,7 +990,16 @@ struct HarnessShell {
     settings_loading: bool,
     settings_writable: bool,
     settings_error: Option<String>,
+    font_settings_open: bool,
+    transcript_settings: Entity<TranscriptViewRowView>,
+    enter_behavior_row: Entity<EnterBehaviorRow>,
+    shortcut_system: shortcuts::ShortcutSystem,
+    shortcut_reference: Entity<ReferenceView>,
+    shortcut_pending_write: Option<shortcut_ui::Write>,
+    shortcut_pending_result: Option<(shortcut_ui::Write, shortcut_ui::SaveResult)>,
+    shortcut_snapshot_dirty: bool,
     models_store: Arc<ModelsSettingsStore>,
+    models_section: Entity<NativeModelsSection>,
     browser_settings_report: BrowserActivationReport,
     account_ui: Entity<AccountUi>,
     account_state: Option<Value>,
@@ -975,6 +1024,7 @@ struct HarnessShell {
     _agent_preset_section_observation:
         dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
     plugin_bundles: Option<Value>,
+    plugin_manager: Entity<PluginManagerSurface>,
     connection_indicator: Option<ConnectionIndicatorState>,
     developer_tools: bool,
     session_log_upload: bool,
@@ -1252,6 +1302,7 @@ impl HarnessShell {
             NativeSettingsSchema::new(),
         );
         let browser_settings_report = activate_static_settings_manifest();
+        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
 
         let (workspace, workspace_error) = match WorkspaceBackend::current() {
             Ok(workspace) => (Some(workspace), None),
@@ -1331,6 +1382,87 @@ impl HarnessShell {
         sidebar_state.collapsed = !sidebar_open;
         sidebar_state.width = layout::SIDEBAR_DEFAULT;
         let (host_events, host_rx) = mpsc::channel();
+        let plugin_manager = cx.new(|cx| {
+            PluginManagerSurface::new(host_bridge.clone(), host_events.clone(), window, cx)
+        });
+        let (shortcut_registry, shortcut_copy) =
+            shortcuts::create_registry(locale, host_events.clone());
+        let shortcut_persistence =
+            shortcuts::create_persistence(shortcut_registry.clone(), host_events.clone());
+        let shortcut_system = shortcuts::ShortcutSystem {
+            registry: shortcut_registry.clone(),
+            persistence: shortcut_persistence.clone(),
+            copy: shortcut_copy,
+        };
+        let shortcut_validate_registry = shortcut_registry.clone();
+        let shortcut_describe_platform = shortcut_registry.platform;
+        let shortcut_reference = cx.new(|cx| {
+            ReferenceView::new(
+                locale,
+                shortcuts::ui_platform(shortcut_registry.platform),
+                Rc::new(shortcut_ui::gpui_key_identity),
+                Rc::new(move |chord| shortcuts::describe_chord(chord, shortcut_describe_platform)),
+                Rc::new(move |_id, chord| {
+                    shortcuts::validate_chord(&shortcut_validate_registry, chord)
+                }),
+                cx,
+            )
+        });
+        shortcut_reference.update(cx, |view, cx| {
+            view.project(shortcuts::snapshot(&shortcut_registry), locale, window, cx);
+        });
+        let startup_persistence = shortcut_persistence.clone();
+        host_bridge.runtime.spawn(async move {
+            startup_persistence.read_current().await;
+        });
+        let shortcut_events = cx.subscribe(&shortcut_reference, |this, _, event, cx| {
+            this.save_shortcut_write(event.write.clone(), cx);
+        });
+        let transcript_bridge = host_bridge.clone();
+        let transcript_events = host_events.clone();
+        let transcript_settings = cx.new(|_| {
+            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+                let (key, value) = match selection {
+                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                        ("collapseTiming", timing.as_str())
+                    }
+                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                        ("foldedReplies", replies.as_str())
+                    }
+                };
+                transcript_bridge.spawn_rpc(
+                    "settings/mutate",
+                    vec![
+                        json!("ui-chat"),
+                        json!([{ "op": "set", "path": [key], "value": value }]),
+                    ],
+                    transcript_events.clone(),
+                );
+            }))
+        });
+        let enter_bridge = host_bridge.clone();
+        let enter_events = host_events.clone();
+        let enter_behavior_row = cx.new(|cx| {
+            EnterBehaviorRow::new(
+                InputSubmitMode::Queue,
+                move |behavior| {
+                    let value = match behavior {
+                        InputSubmitMode::Queue => "queue",
+                        InputSubmitMode::Steer => "steer",
+                    };
+                    enter_bridge.spawn_rpc(
+                        "settings/mutate",
+                        vec![
+                            json!("ui-conversation"),
+                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+                        ],
+                        enter_events.clone(),
+                    );
+                },
+                cx,
+            )
+        });
         let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
         let mut this = Self {
             sidebar_open,
@@ -1349,7 +1481,16 @@ impl HarnessShell {
             settings_loading: false,
             settings_writable: false,
             settings_error: None,
+            font_settings_open: false,
+            transcript_settings,
+            enter_behavior_row,
+            shortcut_system,
+            shortcut_reference,
+            shortcut_pending_write: None,
+            shortcut_pending_result: None,
+            shortcut_snapshot_dirty: false,
             models_store,
+            models_section,
             browser_settings_report,
             account_ui,
             account_state: None,
@@ -1373,6 +1514,7 @@ impl HarnessShell {
             composer_catalogs_requested: false,
             _agent_preset_section_observation: agent_preset_section_observation,
             plugin_bundles: None,
+            plugin_manager,
             connection_indicator: Some(ConnectionIndicatorState::Connecting),
             developer_tools: false,
             session_log_upload: false,
@@ -1462,6 +1604,7 @@ impl HarnessShell {
                 files_events,
                 document_events,
                 permission_events,
+                shortcut_events,
             ],
         };
         this.refresh_workspace(cx);
@@ -1656,7 +1799,46 @@ impl HarnessShell {
         cx.notify();
     }
 
+    fn save_shortcut_write(&mut self, write: shortcut_ui::Write, cx: &mut Context<Self>) {
+        let revision = match &write {
+            shortcut_ui::Write::Set { revision, .. }
+            | shortcut_ui::Write::Reset { revision, .. }
+            | shortcut_ui::Write::ResetAll { revision } => *revision,
+        };
+        let edit = shortcuts::edit_for_write(&write);
+        let persistence = self.shortcut_system.persistence.clone();
+        let events = self.host_events.clone();
+        self.shortcut_pending_write = Some(write);
+        self.host_bridge.runtime.spawn(async move {
+            let result = persistence.edit(edit, &revision.to_string()).await;
+            let result = shortcuts::save_result(result);
+            let payload = match result {
+                shortcut_ui::SaveResult::Saved => json!({ "status": "saved" }),
+                shortcut_ui::SaveResult::Stale => json!({ "status": "stale" }),
+                shortcut_ui::SaveResult::Unreadable(_) => json!({ "status": "unreadable" }),
+                shortcut_ui::SaveResult::WriteFailed => json!({ "status": "write-failed" }),
+                shortcut_ui::SaveResult::NotReady => json!({ "status": "not-ready" }),
+                shortcut_ui::SaveResult::Conflict { issue, conflicts } => json!({
+                    "status": "conflict",
+                    "issue": issue,
+                    "conflicts": conflicts,
+                }),
+            };
+            let _ = events.send(HostEvent {
+                method: "shortcuts/write",
+                result: Ok(payload),
+            });
+        });
+        cx.notify();
+    }
+
     fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+        if event.method.starts_with("plugin") {
+            let result = event.result.clone();
+            self.plugin_manager.update(cx, |view, cx| {
+                view.handle_rpc(event.method, result, cx);
+            });
+        }
         match event.method {
             "settings/describe" => {
                 self.settings_loading = false;
@@ -1738,6 +1920,59 @@ impl HarnessShell {
                     }),
                     cx,
                 );
+            }
+            "shortcuts/config" => {
+                if let Ok(value) = event.result
+                    && let Ok(snapshot) = serde_json::from_value::<
+                        dsh_client_shortcuts::units::u144a::ShortcutConfigSnapshot,
+                    >(value)
+                {
+                    self.shortcut_system.registry.configure(snapshot);
+                    self.shortcut_snapshot_dirty = true;
+                }
+            }
+            "shortcuts/write" => {
+                if let (Some(write), Ok(payload)) =
+                    (self.shortcut_pending_write.take(), event.result)
+                {
+                    let status = payload.get("status").and_then(Value::as_str);
+                    let result = match status {
+                        Some("saved") => Some(shortcut_ui::SaveResult::Saved),
+                        Some("stale") => Some(shortcut_ui::SaveResult::Stale),
+                        Some("unreadable") => Some(shortcut_ui::SaveResult::Unreadable(
+                            shortcuts::config_state(&self.shortcut_system.registry.config()),
+                        )),
+                        Some("write-failed") => Some(shortcut_ui::SaveResult::WriteFailed),
+                        Some("not-ready") => Some(shortcut_ui::SaveResult::NotReady),
+                        Some("conflict") => Some(shortcut_ui::SaveResult::Conflict {
+                            issue: payload.get("issue").and_then(Value::as_str).map(|issue| {
+                                match issue {
+                                    "reserved" => "reserved",
+                                    "unsupported-browser" => "unsupported-browser",
+                                    "modifier-required" => "modifier-required",
+                                    _ => "unsupported-key",
+                                }
+                            }),
+                            conflicts: payload
+                                .get("conflicts")
+                                .and_then(Value::as_array)
+                                .map(|rows| {
+                                    rows.iter()
+                                        .filter_map(Value::as_str)
+                                        .map(str::to_owned)
+                                        .collect()
+                                })
+                                .unwrap_or_default(),
+                        }),
+                        _ => None,
+                    };
+                    if let Some(result) = result {
+                        self.shortcut_pending_result = Some((write, result));
+                    }
+                }
+            }
+            "shortcuts/open" => {
+                self.shortcut_snapshot_dirty = true;
             }
             "permissionPresets/catalog" => {
                 self.permission_catalog_requested = false;
@@ -1831,6 +2066,42 @@ impl HarnessShell {
             .and_then(Value::as_bool)
         {
             self.session_log_upload = enabled;
+        }
+        let transcript_mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::Standard,
+        );
+        let collapse_timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let folded_replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        self.transcript_settings.update(cx, |view, cx| {
+            view.mode = transcript_mode;
+            view.collapse_timing = collapse_timing;
+            view.folded_replies = folded_replies;
+            cx.notify();
+        });
+        if let Some(behavior) = self
+            .setting("ui-conversation", "busyEnter")
+            .and_then(Value::as_str)
+        {
+            let behavior = match behavior {
+                "steer" => Some(InputSubmitMode::Steer),
+                "queue" => Some(InputSubmitMode::Queue),
+                _ => None,
+            };
+            if let Some(behavior) = behavior {
+                self.enter_behavior_row.update(cx, |row, cx| {
+                    row.sync(behavior, cx);
+                });
+            }
         }
         let revision = self
             .settings_values
@@ -2228,13 +2499,23 @@ impl HarnessShell {
                 self.settings_state.close()
             }
             G::SelectSection(id) => {
-                if self.settings_state.active_id.as_deref() == Some("agent-presets")
-                    && id != "agent-presets"
-                {
-                    self.unmount_agent_preset_section(window, cx);
+                if id == "plugins" {
+                    // The oracle entry is a navigation link: selecting it closes Settings
+                    // and opens the Plugins panel rather than mounting an in-dialog page.
+                    self.settings_state.close();
+                    self.sidebar_open = true;
+                    self.sidebar_state.collapsed = false;
+                    self.sidebar_state.select_panel("plugins".to_owned());
+                    self.request_section_data("plugins", cx);
+                } else {
+                    if self.settings_state.active_id.as_deref() == Some("agent-presets")
+                        && id != "agent-presets"
+                    {
+                        self.unmount_agent_preset_section(window, cx);
+                    }
+                    self.settings_state.select(id.clone());
+                    self.request_section_data(&id, cx);
                 }
-                self.settings_state.select(id.clone());
-                self.request_section_data(&id, cx);
             }
             G::OpenSection(id) => {
                 self.settings_state.open();
@@ -4309,6 +4590,12 @@ impl HarnessShell {
             } else {
                 logo_row = logo_row.child(self.sidebar_toggle(true, cx));
             }
+            let panel_body: gpui::AnyElement =
+                if self.sidebar_state.active_panel_id.as_deref() == Some("plugins") {
+                    self.plugin_manager.clone().into_any_element()
+                } else {
+                    self.workspace_browser.clone().into_any_element()
+                };
             column
                 .child(logo_row)
                 .child(
@@ -4336,7 +4623,7 @@ impl HarnessShell {
                                 .flex_1()
                                 .min_h_0()
                                 .w(px((width - 22.0).max(0.0)))
-                                .child(self.workspace_browser.clone()),
+                                .child(panel_body),
                         ),
                 )
                 .child(self.settings_trigger(true, cx))
@@ -4888,8 +5175,11 @@ impl HarnessShell {
         cx.notify();
     }
 
-    fn cycle_appearance(&mut self, cx: &mut Context<Self>) {
-        let preference = cx.theme().preference.next();
+    fn set_appearance(
+        &mut self,
+        preference: dsh_ui_prelude::ThemePreference,
+        cx: &mut Context<Self>,
+    ) {
         cx.update_global::<Theme, _>(|theme, _| {
             theme.set_preference(preference);
         });
@@ -4917,6 +5207,22 @@ impl HarnessShell {
                 else {
                     continue;
                 };
+                if section.id == "account" {
+                    // The oracle registers Account only after its credential is stored.
+                    let credential_stored = self
+                        .account_state
+                        .as_ref()
+                        .and_then(|state| {
+                            state
+                                .get("status")
+                                .or_else(|| state.pointer("/view/status"))
+                        })
+                        .and_then(Value::as_str)
+                        == Some("credential-stored");
+                    if !credential_stored {
+                        continue;
+                    }
+                }
                 let label = match section.id.as_str() {
                     "account" => account_copy(locale, "nav").unwrap_or("Account").into(),
                     "general" => settings_shell::copy(locale, "general.nav").into(),
@@ -4932,6 +5238,11 @@ impl HarnessShell {
                 });
             }
         }
+        rows.sort_by(|left, right| {
+            left.order
+                .cmp(&right.order)
+                .then_with(|| left.id.cmp(&right.id))
+        });
         rows
     }
 
@@ -4948,13 +5259,16 @@ impl HarnessShell {
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(3.0))
-            .pr(px(24.0))
+            .gap(px(4.0))
+            .pr(px(48.0))
             .child(
-                truncated(title.into())
+                div()
+                    .w_full()
                     .text_size(px(14.0))
                     .line_height(px(22.0))
-                    .text_color(p.alias_label_primary),
+                    .font_weight(FontWeight::NORMAL)
+                    .text_color(p.alias_label_primary)
+                    .child(title.into()),
             );
         if let Some(description) = description {
             text = text.child(
@@ -4969,8 +5283,8 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
-            .py(px(14.0))
+            .gap(px(24.0))
+            .py(px(16.0))
             .border_b(px(0.5))
             .border_color(p.alias_border_l2)
             .child(text);
@@ -4993,16 +5307,18 @@ impl HarnessShell {
             .flex()
             .items_center()
             .justify_center()
-            .min_w(px(88.0))
-            .h(px(34.0))
-            .px(px(12.0))
+            .gap(px(12.0))
+            .h(px(36.0))
+            .px(px(14.0))
             .rounded(px(radius::MD))
             .bg(p.alias_bg_module_platform)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .cursor_pointer()
-            .text_size(px(13.0))
+            .text_size(px(14.0))
+            .line_height(px(22.0))
             .text_color(p.alias_label_primary)
             .child(label)
+            .child(icon("chevron-down-outline").size(16.0))
             .on_click(cx.listener(move |this, _, window, cx| on_click(this, window, cx)))
             .into_any_element()
     }
@@ -5011,7 +5327,51 @@ impl HarnessShell {
         let locale = cx.global::<Catalog>().locale();
         let language = locale.code();
         let p = cx.theme().palette;
+        let chat_t = |key: &str| dsh_client_ui_chat::units::u115a::locale::t(locale, key);
         let mut col = div().flex().flex_col().w_full();
+
+        if self.settings_loading {
+            col = col.child(
+                div()
+                    .py(px(8.0))
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_secondary)
+                    .child(cx.t(ns::COMMON, "loading")),
+            );
+        }
+        if self.settings_error.is_some() {
+            col = col.child(
+                div()
+                    .py(px(8.0))
+                    .text_size(px(13.0))
+                    .text_color(p.alias_state_error_primary)
+                    .child(cx.t(ns::COMMON, "load.failed")),
+            );
+        }
+
+        col = col.child(
+            self.settings_row(
+                permission_copy::settings(locale, "title"),
+                Some(permission_copy::settings(locale, "description").into()),
+                Some(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .h(px(36.0))
+                        .px(px(14.0))
+                        .rounded(px(radius::MD))
+                        .bg(p.alias_bg_module_platform)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_primary)
+                        .child(permission_copy::settings(locale, "preset.workspaceWrite"))
+                        .child(icon("chevron-down-outline").size(16.0))
+                        .into_any_element(),
+                ),
+                cx,
+            ),
+        );
 
         let language_label = match locale {
             Locale::Zh => "中文",
@@ -5033,25 +5393,6 @@ impl HarnessShell {
             Locale::Pt => "Idioma",
             Locale::En => "Language",
         };
-        if self.settings_loading {
-            col = col.child(
-                div()
-                    .py(px(8.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_label_secondary)
-                    .child(cx.t(ns::COMMON, "loading")),
-            );
-        }
-        if self.settings_error.is_some() {
-            col = col.child(
-                div()
-                    .py(px(8.0))
-                    .text_size(px(13.0))
-                    .text_color(p.alias_state_error_primary)
-                    .child(cx.t(ns::COMMON, "load.failed")),
-            );
-        }
-
         col = col.child(self.settings_row(
             language_title,
             None,
@@ -5068,34 +5409,199 @@ impl HarnessShell {
             cx,
         ));
 
-        let appearance = match cx.theme().preference {
-            dsh_ui_prelude::ThemePreference::System => theme_copy(language, "appearance.system"),
-            dsh_ui_prelude::ThemePreference::Light => theme_copy(language, "appearance.light"),
-            dsh_ui_prelude::ThemePreference::Dark => theme_copy(language, "appearance.dark"),
+        let current_preference = cx.theme().preference;
+        let mut appearance_cubes = Vec::new();
+        for (preference, label_key, glyph) in [
+            (
+                dsh_ui_prelude::ThemePreference::Light,
+                "appearance.light",
+                "light-outline",
+            ),
+            (
+                dsh_ui_prelude::ThemePreference::Dark,
+                "appearance.dark",
+                "dark-outline",
+            ),
+            (
+                dsh_ui_prelude::ThemePreference::System,
+                "appearance.system",
+                "followsystem-outline",
+            ),
+        ] {
+            let selected = current_preference == preference;
+            appearance_cubes.push(
+                div()
+                    .id(gpui::SharedString::from(format!(
+                        "settings-appearance-{}",
+                        preference.as_str()
+                    )))
+                    .flex()
+                    .flex_1()
+                    .min_w(px(180.0))
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(4.0))
+                    .px(px(32.0))
+                    .py(px(20.0))
+                    .rounded(px(radius::XL))
+                    .border(px(0.5))
+                    .border_color(if selected {
+                        p.alias_border_selected
+                    } else {
+                        p.alias_border_l4
+                    })
+                    .when(selected, |d| d.bg(p.alias_bg_module_platform))
+                    .when(!selected, |d| {
+                        d.hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    })
+                    .cursor_pointer()
+                    .text_size(px(14.0))
+                    .line_height(px(22.0))
+                    .text_color(p.alias_label_primary)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.settings_writable {
+                            this.set_appearance(preference, cx);
+                        }
+                    }))
+                    .child(icon(glyph).medium().size(20.0).color(p.alias_label_primary))
+                    .child(theme_copy(language, label_key)),
+            );
+        }
+        col = col.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .py(px(16.0))
+                .border_b(px(0.5))
+                .border_color(p.alias_border_l2)
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(p.alias_label_primary)
+                        .child(theme_copy(language, "appearance.title")),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(8.0))
+                        .children(appearance_cubes),
+                ),
+        );
+
+        let font_roles: &[(&str, &str, &str, &str, u64, u64, u64)] = if self.font_settings_open {
+            &[
+                (
+                    "text",
+                    "fontSize.text.title",
+                    "fontSize.text.description",
+                    "fontSize",
+                    10,
+                    22,
+                    14,
+                ),
+                (
+                    "code",
+                    "fontSize.code.title",
+                    "fontSize.code.description",
+                    "codeFontSize",
+                    10,
+                    16,
+                    11,
+                ),
+                (
+                    "terminal",
+                    "fontSize.terminal.title",
+                    "fontSize.terminal.description",
+                    "terminalFontSize",
+                    10,
+                    20,
+                    13,
+                ),
+            ]
+        } else {
+            &[(
+                "text",
+                "fontSize.text.title",
+                "fontSize.text.description",
+                "fontSize",
+                10,
+                22,
+                14,
+            )]
         };
-        col = col.child(self.settings_row(
-            theme_copy(language, "appearance.title"),
-            None,
-            Some(self.settings_button(
-                "settings-appearance",
-                appearance.into(),
-                |this, _, cx| {
-                    if this.settings_writable {
-                        this.cycle_appearance(cx);
-                    }
-                },
+        for (role, title_key, description_key, field, _min, _max, default) in font_roles {
+            let current = self
+                .setting("ui-theme", field)
+                .and_then(Value::as_u64)
+                .unwrap_or(*default);
+            let mut control = div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .h(px(36.0))
+                        .min_w(px(72.0))
+                        .rounded(px(radius::MD))
+                        .bg(p.alias_bg_module_platform)
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_primary)
+                        .child(current.to_string()),
+                )
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .line_height(px(22.0))
+                        .text_color(p.alias_label_secondary)
+                        .child(theme_copy(language, "fontSize.unit")),
+                );
+            if *role == "text" {
+                control = control.child(
+                    div()
+                        .id("settings-font-expanded-toggle")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.font_settings_open = !this.font_settings_open;
+                            cx.notify();
+                        }))
+                        .child(
+                            icon(if self.font_settings_open {
+                                "chevron-up-outline"
+                            } else {
+                                "chevron-down-outline"
+                            })
+                            .size(16.0),
+                        ),
+                );
+            }
+            col = col.child(self.settings_row(
+                theme_copy(language, title_key),
+                Some(theme_copy(language, description_key).into()),
+                Some(control.into_any_element()),
                 cx,
-            )),
-            cx,
-        ));
+            ));
+        }
+
+        col = col.child(self.transcript_settings.clone());
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
-        let toggle_label = if self.developer_tools {
-            cx.t(ns::COMMON, "close")
-        } else {
-            cx.t(ns::COMMON, "ok")
-        };
         let enabled = self.developer_tools;
         col = col.child(
             self.settings_row(
@@ -5126,6 +5632,11 @@ impl HarnessShell {
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.developer_tools = !this.developer_tools;
+                            this.persist_setting(
+                                "ui-settings",
+                                "enabled",
+                                json!(this.developer_tools),
+                            );
                             cx.notify();
                         }))
                         .into_any_element(),
@@ -5133,22 +5644,92 @@ impl HarnessShell {
                 cx,
             ),
         );
-        let _ = toggle_label;
 
-        col = col.child(
-            self.settings_row(
-                permission_copy::settings(locale, "title"),
-                Some(permission_copy::settings(locale, "description").into()),
-                Some(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(permission_copy::settings(locale, "preset.workspaceWrite"))
-                        .into_any_element(),
-                ),
+        col = col.child(self.settings_row(
+            dsh_client_ui_shortcuts::units::u142c::copy_message(locale, "settings"),
+            Some(dsh_client_ui_shortcuts::units::u142c::copy_message(locale, "description").into()),
+            Some(self.settings_button(
+                "settings-keyboard-shortcuts",
+                dsh_client_ui_shortcuts::units::u142c::copy_message(locale, "view").into(),
+                |this, window, cx| {
+                    let entity = this.shortcut_reference.clone();
+                    entity.update(cx, |view, cx| {
+                        view.show(window, cx);
+                    });
+                    cx.notify();
+                },
                 cx,
-            ),
-        );
+            )),
+            cx,
+        ));
+
+        let link_opening = self
+            .setting("ui-chat", "linkOpening")
+            .and_then(Value::as_str)
+            .and_then(LinkOpening::parse)
+            .unwrap_or_default();
+        let link_label = chat_t(match link_opening {
+            LinkOpening::Sidebar => "settings.links.sidebar",
+            LinkOpening::NewTab => "settings.links.newTab",
+        });
+        col = col.child(self.settings_row(
+            chat_t("settings.links.title"),
+            Some(chat_t("settings.links.description").into()),
+            Some(self.settings_button(
+                "settings-link-opening",
+                link_label.into(),
+                |this, _, cx| {
+                    let current = this
+                        .setting("ui-chat", "linkOpening")
+                        .and_then(Value::as_str)
+                        .and_then(LinkOpening::parse)
+                        .unwrap_or_default();
+                    let next = match current {
+                        LinkOpening::Sidebar => LinkOpening::NewTab,
+                        LinkOpening::NewTab => LinkOpening::Sidebar,
+                    };
+                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+                    cx.notify();
+                },
+                cx,
+            )),
+            cx,
+        ));
+
+        col = col.child(self.enter_behavior_row.clone());
+
+        let performance = self
+            .setting("ui-chat", "performanceUsage")
+            .and_then(Value::as_str)
+            .and_then(PerformanceUsageMode::parse)
+            .unwrap_or_default();
+        let performance_label = chat_t(match performance {
+            PerformanceUsageMode::Compact => "settings.performance.compact",
+            PerformanceUsageMode::Detailed => "settings.performance.detailed",
+        });
+        col = col.child(self.settings_row(
+            chat_t("settings.performance.title"),
+            Some(chat_t("settings.performance.description").into()),
+            Some(self.settings_button(
+                "settings-performance-usage",
+                performance_label.into(),
+                |this, _, cx| {
+                    let current = this
+                        .setting("ui-chat", "performanceUsage")
+                        .and_then(Value::as_str)
+                        .and_then(PerformanceUsageMode::parse)
+                        .unwrap_or_default();
+                    let next = match current {
+                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+                    };
+                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+                    cx.notify();
+                },
+                cx,
+            )),
+            cx,
+        ));
 
         col = col.child(
             self.settings_row(
@@ -5179,6 +5760,11 @@ impl HarnessShell {
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.session_log_upload = !this.session_log_upload;
+                            this.persist_setting(
+                                "session-log-deepseek",
+                                "enabled",
+                                json!(this.session_log_upload),
+                            );
                             cx.notify();
                         }))
                         .into_any_element(),
@@ -5189,15 +5775,10 @@ impl HarnessShell {
 
         col.child(
             self.settings_row(
-                settings_shell::copy(locale, "version.label"),
+                settings_shell::copy(locale, "general.currentVersion")
+                    .replace("{version}", env!("CARGO_PKG_VERSION")),
                 None,
-                Some(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(p.alias_label_secondary)
-                        .child(env!("CARGO_PKG_VERSION"))
-                        .into_any_element(),
-                ),
+                None,
                 cx,
             ),
         )
@@ -5557,7 +6138,7 @@ impl HarnessShell {
     ) -> gpui::AnyElement {
         match active.unwrap_or("general") {
             "general" => self.general_settings_body(cx).into_any_element(),
-            "models" => self.models_settings_body(cx).into_any_element(),
+            "models" => self.models_section.clone().into_any_element(),
             "account" => self
                 .account_ui
                 .update(cx, |ui, cx| ui.render_section(window, cx)),
@@ -6737,6 +7318,20 @@ impl Render for HarnessShell {
                 cx,
             ));
         }
+        if self.shortcut_snapshot_dirty {
+            self.shortcut_snapshot_dirty = false;
+            let locale = cx.global::<Catalog>().locale();
+            let snapshot = shortcuts::snapshot(&self.shortcut_system.registry);
+            self.shortcut_reference.update(cx, |view, cx| {
+                view.project(snapshot, locale, window, cx);
+            });
+        }
+        if let Some((write, result)) = self.shortcut_pending_result.take() {
+            self.shortcut_reference.update(cx, |view, cx| {
+                view.settle(&write, result, window, cx);
+            });
+        }
+        root = root.child(self.shortcut_reference.clone());
         if drawer && self.sidebar_open {
             let width = layout::SIDEBAR_DEFAULT.min(viewport);
             root = root
