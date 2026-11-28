@@ -2312,6 +2312,8 @@ dependencies = [
  "dsh-host-product-telemetry-otel",
  "dsh-host-webserver",
  "dsh-interaction-user-approval",
+ "dsh-jobs-jobs-local",
+ "dsh-jobs-tool-jobs",
  "dsh-llm-llm",
  "dsh-llm-llm-deepseek",
  "dsh-llm-llm-deepseek-account",
