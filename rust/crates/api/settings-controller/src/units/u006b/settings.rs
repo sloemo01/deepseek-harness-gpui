@@ -160,6 +160,7 @@ impl SettingsController {
             has_document: true,
             namespaces: settings
                 .describe_redacted()
+                .map_err(RemoteFailure::internal)?
                 .iter()
                 .map(namespace_view)
                 .collect(),
@@ -171,7 +172,7 @@ impl SettingsController {
         &self,
         ns: String,
         patch: serde_json::Map<String, Value>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> RemoteResult<SettingsNamespaceView> {
         self.write(
             ns,
@@ -187,7 +188,7 @@ impl SettingsController {
         &self,
         ns: String,
         section: serde_json::Map<String, Value>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> RemoteResult<SettingsNamespaceView> {
         self.write(
             ns,
@@ -205,7 +206,7 @@ impl SettingsController {
         &self,
         ns: String,
         ops: Vec<SettingsPathOpView>,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> RemoteResult<SettingsNamespaceView> {
         self.write(
             ns,
@@ -271,7 +272,7 @@ impl SettingsController {
         ns: String,
         mode: WriteMode,
         input: SettingsWriteInput,
-        expected_revision: Option<i64>,
+        expected_revision: Option<u64>,
     ) -> RemoteResult<SettingsNamespaceView> {
         if let Err(issues) = validation::validate_settings_namespace(&ns) {
             return Err(RemoteFailure::bad_request(
@@ -294,6 +295,7 @@ impl SettingsController {
         }
         let descriptor = settings
             .describe_redacted()
+            .map_err(RemoteFailure::internal)?
             .into_iter()
             .find(|candidate| candidate.ns == ns);
         match descriptor {
@@ -336,7 +338,7 @@ mod tests {
     /// semantics closely enough to exercise the controller's classification.
     struct MemorySettings {
         writable: bool,
-        revision: Mutex<i64>,
+        revision: Mutex<u64>,
         section: Mutex<serde_json::Map<String, Value>>,
         removed_after_write: Mutex<bool>,
     }
@@ -351,7 +353,7 @@ mod tests {
             }
         }
 
-        fn descriptor(&self, revision: i64) -> SettingsDescriptor {
+        fn descriptor(&self, revision: u64) -> SettingsDescriptor {
             let user = self.section.lock().unwrap().clone();
             SettingsDescriptor {
                 ns: "default-model".to_owned(),
@@ -366,7 +368,7 @@ mod tests {
             }
         }
 
-        fn check_revision(&self, expected_revision: Option<i64>) -> Result<(), SettingsWriteError> {
+        fn check_revision(&self, expected_revision: Option<u64>) -> Result<(), SettingsWriteError> {
             let actual = *self.revision.lock().unwrap();
             if let Some(expected) = expected_revision
                 && expected != actual
@@ -393,18 +395,18 @@ mod tests {
             self.writable
         }
 
-        fn describe_redacted(&self) -> Vec<SettingsDescriptor> {
+        fn describe_redacted(&self) -> Result<Vec<SettingsDescriptor>, String> {
             if *self.removed_after_write.lock().unwrap() {
-                return Vec::new();
+                return Ok(Vec::new());
             }
-            vec![self.descriptor(*self.revision.lock().unwrap())]
+            Ok(vec![self.descriptor(*self.revision.lock().unwrap())])
         }
 
         async fn update(
             &self,
             ns: &str,
             patch: serde_json::Map<String, Value>,
-            expected_revision: Option<i64>,
+            expected_revision: Option<u64>,
         ) -> Result<(), SettingsWriteError> {
             if ns != "default-model" {
                 return Err(SettingsWriteError::Rejected(format!(
@@ -423,7 +425,7 @@ mod tests {
             &self,
             ns: &str,
             section: serde_json::Map<String, Value>,
-            expected_revision: Option<i64>,
+            expected_revision: Option<u64>,
         ) -> Result<(), SettingsWriteError> {
             if ns != "default-model" {
                 return Err(SettingsWriteError::Rejected(format!(
@@ -440,7 +442,7 @@ mod tests {
             &self,
             ns: &str,
             ops: Vec<SettingsPathOpView>,
-            expected_revision: Option<i64>,
+            expected_revision: Option<u64>,
         ) -> Result<(), SettingsWriteError> {
             if ns != "default-model" {
                 return Err(SettingsWriteError::Rejected(format!(
@@ -704,14 +706,14 @@ mod tests {
             fn writable(&self) -> bool {
                 true
             }
-            fn describe_redacted(&self) -> Vec<SettingsDescriptor> {
-                Vec::new()
+            fn describe_redacted(&self) -> Result<Vec<SettingsDescriptor>, String> {
+                Ok(Vec::new())
             }
             async fn update(
                 &self,
                 _ns: &str,
                 _patch: serde_json::Map<String, Value>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
@@ -719,7 +721,7 @@ mod tests {
                 &self,
                 _ns: &str,
                 _section: serde_json::Map<String, Value>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
@@ -727,7 +729,7 @@ mod tests {
                 &self,
                 _ns: &str,
                 _ops: Vec<SettingsPathOpView>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
@@ -761,14 +763,14 @@ mod tests {
             fn writable(&self) -> bool {
                 true
             }
-            fn describe_redacted(&self) -> Vec<SettingsDescriptor> {
-                Vec::new()
+            fn describe_redacted(&self) -> Result<Vec<SettingsDescriptor>, String> {
+                Ok(Vec::new())
             }
             async fn update(
                 &self,
                 _ns: &str,
                 _patch: serde_json::Map<String, Value>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
@@ -776,7 +778,7 @@ mod tests {
                 &self,
                 _ns: &str,
                 _section: serde_json::Map<String, Value>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
@@ -784,7 +786,7 @@ mod tests {
                 &self,
                 _ns: &str,
                 _ops: Vec<SettingsPathOpView>,
-                _expected_revision: Option<i64>,
+                _expected_revision: Option<u64>,
             ) -> Result<(), SettingsWriteError> {
                 unreachable!()
             }
