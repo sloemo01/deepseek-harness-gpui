@@ -123,6 +123,8 @@ use dsh_client_ui_open_in_app::units::u169a::{
     },
 };
 use dsh_client_ui_permission_presets::units::u147b::copy as permission_copy;
+use dsh_client_ui_plan::units::u146b::plugin::ExitPlanMode;
+use dsh_client_ui_plan::units::u146b::{PlanChipView, PlanProjection};
 use dsh_client_ui_permission_presets::units::u147b::{
     self as permission_domain, Directory as PermissionDirectory, Mutation as PermissionMutation,
     Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
@@ -329,6 +331,8 @@ struct ComposerProjectionValues {
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
+    permission_current: Option<String>,
+    plan: Option<(bool, bool)>,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
@@ -346,6 +350,16 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
+        permission_current: projections
+            .get("permissions")
+            .and_then(|value| value.get("currentValue").and_then(Value::as_str))
+            .map(str::to_owned),
+        plan: projections.get("plan").and_then(|value| {
+            Some((
+                value.get("active").and_then(Value::as_bool)?,
+                value.get("pending").and_then(Value::as_bool)?,
+            ))
+        }),
     }
 }
 
@@ -2337,6 +2351,7 @@ struct HarnessShell {
     permission_directory: PermissionDirectory<String>,
     permission_connection_generation: u64,
     permission_picker: Entity<PermissionPicker>,
+    permission_session_picker: Entity<PermissionPicker>,
     permission_error: Option<String>,
     permission_descriptor_error: Option<String>,
     permission_refresh_after_pending: bool,
@@ -2396,6 +2411,8 @@ struct HarnessShell {
     sidebar_drag: Option<(f32, f32)>,
     last_viewport: f32,
     composer: Entity<ComposerInput>,
+    plan_chip: Option<Entity<PlanChipView>>,
+    plan_chip_session: Option<api::SessionId>,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -3365,6 +3382,20 @@ impl HarnessShell {
         let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
             this.select_permission_preset(mutation.clone(), cx);
         });
+        let permission_session_picker = cx.new(|cx| {
+            PermissionPicker::new(
+                PermissionSurface::Session {
+                    current: "read-only".into(),
+                    locked: true,
+                    compact: false,
+                },
+                locale,
+                cx,
+            )
+        });
+        let permission_session_events = cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+            this.select_permission_session_preset(mutation.clone(), cx);
+        });
 
         let desktop_channel_path = launch::instance_directory().join("desktop/settings.json");
         let desktop_channel_bridge = Rc::new(DesktopChannelFileBridge::new(
@@ -3469,6 +3500,7 @@ impl HarnessShell {
             permission_directory: PermissionDirectory::default(),
             permission_connection_generation: 1,
             permission_picker,
+            permission_session_picker,
             permission_error: None,
             permission_descriptor_error: None,
             permission_refresh_after_pending: false,
@@ -3524,6 +3556,8 @@ impl HarnessShell {
             sidebar_drag: None,
             last_viewport: f32::from(window.viewport_size().width),
             composer,
+            plan_chip: None,
+            plan_chip_session: None,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -3647,6 +3681,7 @@ impl HarnessShell {
                 font_events,
                 shortcut_write_events,
                 permission_events,
+                permission_session_events,
             ],
         };
         this.request_permission_catalog(cx);
@@ -3975,6 +4010,37 @@ impl HarnessShell {
                         this.permission_error =
                             Some(HarnessShell::bounded_text(&error.message, 4 * 1024));
                     }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Session composer permission selection follows the oracle's `/permission <preset>`
+    /// command path. It shares the process catalog with the settings picker but
+    /// never writes the deployment default.
+    fn select_permission_session_preset(&mut self, mutation: PermissionMutation, cx: &mut Context<Self>) {
+        let session = self.runtime.read(cx).session.clone();
+        let Some(session) = session else {
+            self.permission_session_picker.update(cx, |picker, cx| {
+                picker.settle(&mutation, cx);
+            });
+            return;
+        };
+        cx.spawn(async move |entity, cx| {
+            let result = session
+                .command(format!("/permission {}", mutation.preset))
+                .await;
+            let _ = entity.update(cx, |this, cx| {
+                this.permission_session_picker.update(cx, |picker, cx| {
+                    picker.settle(&mutation, cx);
+                });
+                if let Err(error) = result {
+                    this.runtime.update(cx, |runtime, cx| {
+                        runtime.error = Some(format!("{} ({})", error.message, error.code));
+                        cx.notify();
+                    });
                 }
                 cx.notify();
             });
@@ -11516,6 +11582,34 @@ impl HarnessShell {
             )
     }
 
+    fn plan_chip_for(
+        &mut self,
+        session: Arc<api::Session>,
+        session_id: api::SessionId,
+        locale: Locale,
+        cx: &mut Context<Self>,
+    ) -> Entity<PlanChipView> {
+        if self.plan_chip_session.as_ref() != Some(&session_id) || self.plan_chip.is_none() {
+            let exit_session = session.clone();
+            let exit_plan_mode: ExitPlanMode = Rc::new(move || {
+                let session = exit_session.clone();
+                async move {
+                    match session.command("/plan off").await {
+                        Ok(true) => Ok(None),
+                        Ok(false) => Ok(Some("unknown command: /plan off".to_owned())),
+                        Err(error) => Ok(Some(format!("{} ({})", error.message, error.code))),
+                    }
+                }
+                .boxed_local()
+            });
+            self.plan_chip = Some(cx.new(|_| PlanChipView::new(locale, exit_plan_mode)));
+            self.plan_chip_session = Some(session_id);
+        }
+        self.plan_chip
+            .clone()
+            .expect("plan chip is created before use")
+    }
+
     fn composer(
         &mut self,
         hero: bool,
@@ -11578,6 +11672,42 @@ impl HarnessShell {
             self.composer_stats_mode = performance_mode;
             self.composer_stats_open = ComposerStatsOpen::default();
         }
+        let locale = cx.global::<Catalog>().locale();
+        let (permission_current, plan_projection, session_for_controls, active_session_id) = {
+            let runtime = self.runtime.read(cx);
+            (
+                runtime.composer_projections.permission_current.clone(),
+                runtime.composer_projections.plan,
+                runtime.session.clone(),
+                runtime.active_session_id.clone(),
+            )
+        };
+        if let Some(current) = permission_current {
+            self.permission_session_picker.update(cx, |picker, cx| {
+                picker.project(
+                    self.permission_directory.value().cloned(),
+                    PermissionSurface::Session {
+                        current,
+                        locked: session_for_controls.is_none(),
+                        compact: false,
+                    },
+                    locale,
+                    cx,
+                );
+            });
+        }
+        let session_for_controls_is_some = session_for_controls.is_some();
+        let plan_chip = session_for_controls.zip(active_session_id).map(|(session, session_id)| {
+            let chip = self.plan_chip_for(session, session_id, locale, cx);
+            chip.update(cx, |chip, cx| {
+                chip.update_projection(
+                    plan_projection.map(|(active, pending)| PlanProjection { active, pending }),
+                    false,
+                    cx,
+                );
+            });
+            chip
+        });
         let card = div()
             .id("composer-card")
             .flex()
@@ -11609,19 +11739,44 @@ impl HarnessShell {
                     .pt(px(cm::ROW_PADDING.0))
                     .px(px(cm::ROW_PADDING.1))
                     .pb(px(cm::ROW_PADDING.2))
-                    .child(round(
-                        "composer-add",
-                        "plus-outline",
-                        p.specific_selector,
-                        p.alias_label_primary,
-                    ))
-                    .child(send),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .min_w_0()
+                            .gap(px(12.0))
+                            .child(round(
+                                "composer-add",
+                                "plus-outline",
+                                p.specific_selector,
+                                p.alias_label_primary,
+                            ))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .min_w_0()
+                                    .gap(px(12.0))
+                                    .when(session_for_controls_is_some, |modes| {
+                                        modes.child(self.permission_session_picker.clone())
+                                    })
+                                    .when_some(plan_chip, |modes, chip| modes.child(chip)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .flex_none()
+                            .ml_auto()
+                            .gap(px(12.0))
+                            .child(send),
+                    ),
             );
         let (projections, session_connected) = {
             let runtime = self.runtime.read(cx);
             (runtime.composer_projections, runtime.session.is_some())
         };
-        let locale = cx.global::<Catalog>().locale();
         let stats: WindowStats = projections
             .session_stats
             .map(Into::into)
@@ -11945,13 +12100,13 @@ impl HarnessShell {
                                 .pl(px(20.0))
                                 .pr(px(16.0))
                                 .child(workspace_chip)
+                                .child(self.agent_preset_seat.clone())
                                 .when_some(self.workspace_picker.clone(), |row, picker| {
                                     row.child(
                                         div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
                                     )
                                 }),
                         )
-                        .child(self.agent_preset_seat.clone())
                         .child(self.composer(true, column, &snapshot, window, cx)),
                 )
                 .into_any_element()

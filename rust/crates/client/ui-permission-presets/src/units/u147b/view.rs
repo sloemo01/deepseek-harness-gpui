@@ -8,7 +8,9 @@ use dsh_ui_prelude::{
     icon,
 };
 
-use super::{AUTO_REVIEW, Catalog, Choice, Choices, Gate, Mutation, Preset, copy};
+use dsh_client_ui_primitives::units::u130a::{PermissionIconKind, permission_icon};
+
+use super::{AUTO_REVIEW, FULL_ACCESS, Catalog, Choice, Choices, Gate, Mutation, Preset, copy};
 
 #[derive(Clone, Debug)]
 pub enum Surface {
@@ -303,10 +305,13 @@ impl Render for Picker {
             .iter()
             .find(|preset| preset.value == selected)
             .unwrap_or(&initial);
-        let builtin = matches!(
-            current.value.as_str(),
-            "read-only" | "workspace-write" | super::FULL_ACCESS | AUTO_REVIEW
-        );
+        let glyph = match current.value.as_str() {
+            "read-only" => Some(PermissionIconKind::ReadOnly),
+            "workspace-write" => Some(PermissionIconKind::WorkspaceWrite),
+            FULL_ACCESS => Some(PermissionIconKind::FullAccess),
+            AUTO_REVIEW => Some(PermissionIconKind::AutoReview),
+            _ => None,
+        };
         let compact = matches!(self.surface, Surface::Session { compact: true, .. });
         let chevron = icon(if self.open {
             "chevron-up-outline"
@@ -346,8 +351,8 @@ impl Render for Picker {
                 .line_height(px(20.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.alias_label_secondary)
-                .when(builtin, |row| row.child(icon("shield-outline").size(16.)))
-                .when(!builtin || !compact, |row| {
+                .when_some(glyph, |row, kind| row.child(permission_icon(kind, 16., true)))
+                .when(glyph.is_none() || !compact, |row| {
                     row.child(truncated(self.label(current)))
                 })
                 .child(div().text_color(p.alias_label_caption).child(chevron))
@@ -429,6 +434,13 @@ impl Render for Picker {
                         .when(index == self.highlighted, |row| {
                             row.bg(p.alias_interactive_bg_hover)
                         })
+                        .when_some(match preset.value.as_str() {
+                            "read-only" => Some(PermissionIconKind::ReadOnly),
+                            "workspace-write" => Some(PermissionIconKind::WorkspaceWrite),
+                            FULL_ACCESS => Some(PermissionIconKind::FullAccess),
+                            AUTO_REVIEW => Some(PermissionIconKind::AutoReview),
+                            _ => None,
+                        }, |row, kind| row.child(permission_icon(kind, 16., false)))
                         .child(
                             div()
                                 .min_w_0()
