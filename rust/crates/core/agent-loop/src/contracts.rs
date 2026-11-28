@@ -440,6 +440,12 @@ pub enum StreamChunk {
 #[serde(transparent)]
 pub struct AttemptId(pub(crate) String);
 
+impl AttemptId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
