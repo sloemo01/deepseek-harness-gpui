@@ -113,6 +113,7 @@ fn interactive_row(
 pub fn render_trigger(
     wide: bool,
     open: bool,
+    launcher: Option<AnyElement>,
     connection_indicator: Option<ConnectionIndicatorState>,
     desktop_update: &DesktopUpdateView,
     locale: Locale,
@@ -185,8 +186,12 @@ pub fn render_trigger(
         .when(wide, |d| d.w_full().my(px(4.0)))
         .when(!wide, |d| {
             d.w(px(TRIGGER_SIZE_RAIL)).mt(px(8.0)).mb(px(10.0))
-        })
-        .child(trigger_el);
+        });
+    if let Some(launcher) = launcher {
+        row = row.child(launcher);
+    } else {
+        row = row.child(trigger_el);
+    }
 
     if wide {
         if let Some(conn) = connection_indicator {

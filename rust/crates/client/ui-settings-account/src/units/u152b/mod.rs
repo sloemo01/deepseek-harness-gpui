@@ -525,7 +525,12 @@ impl AccountUi {
         }
         let request = self.next_id();
         let command = match op {
-            Pending::Start => Command::Start { request },
+            Pending::Start => {
+                self.snapshot.login_visible = true;
+                self.snapshot.login_failed = false;
+                cx.emit(Command::SetLoginVisible(true));
+                Command::Start { request }
+            }
             Pending::SignOut => Command::SignOut { request },
             Pending::CheckRunning => Command::CheckRunning { request },
             _ => {
