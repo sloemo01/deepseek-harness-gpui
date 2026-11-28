@@ -15,6 +15,6 @@ pub use card::{
 };
 pub use locales::{ApprovalCopy, ApprovalKey, copy_for_locale};
 pub use pending::{
-    ApprovalDecision, ApprovalPresentationRequest, PendingApproval, PendingApprovalError,
-    PendingApprovalResult,
+    ApprovalAbortRegistration, ApprovalAbortSignal, ApprovalDecision, ApprovalPresentationRequest,
+    PendingApproval, PendingApprovalError, PendingApprovalResult,
 };
