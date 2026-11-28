@@ -145,6 +145,7 @@ impl FileSides {
 }
 
 /// Outcome of highlighting one side of a run with its context.
+#[derive(Debug)]
 pub enum ContextSpans {
     /// Tokens by line number.
     Spans(LineSpans),
