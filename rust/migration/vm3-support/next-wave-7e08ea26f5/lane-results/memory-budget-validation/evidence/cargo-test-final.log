@@ -1,0 +1,1087 @@
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:608:8
+    |
+487 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+608 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `stripped` is never read
+   --> crates/util/text-search/src/units/u078a/mod.rs:137:5
+    |
+136 | struct Term<'a> {
+    |        ---- field in this struct
+137 |     stripped: &'a str,
+    |     ^^^^^^^^
+    |
+    = note: `Term` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `other`
+   --> crates/client/modules/src/units/u137c/manifest.rs:323:13
+    |
+323 |             other => {
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_other`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `replaced_had_entries` is never read
+    --> crates/client/modules/src/units/u137c/system.rs:1124:40
+     |
+1124 |         let mut replaced_had_entries = false;
+     |                                        ^^^^^ this value is reassigned later and never used
+...
+1169 |             replaced_had_entries = state.replaced.remove(&normalized).is_some();
+     |             ------------------------------------------------------------------- `replaced_had_entries` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `part` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:71:4
+   |
+71 | fn part<'a>(node: &'a SchemaNode, key: &str) -> Result<SchemaNodePart<'a>, String> {
+   |    ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `SchemaNodePart` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:92:6
+   |
+92 | enum SchemaNodePart<'a> {
+   |      ^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+warning: `dsh-util-text-search` (lib) generated 1 warning
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+warning: unused variable: `pending`
+   --> crates/client/ui-user-questions/src/units/u123b/view.rs:873:5
+    |
+873 |     pending: &PendingQuestion,
+    |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `TerminalFrame`
+  --> crates/api/terminal-controller/src/units/u004b/controller.rs:14:82
+   |
+14 |     SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+   |                                                                                  ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:849:13
+    |
+849 |         let mut state = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `origin` is never read
+  --> crates/api/terminal-controller/src/units/u004b/screen.rs:94:5
+   |
+90 | pub struct TerminalBuffer<'a> {
+   |            -------------- field in this struct
+...
+94 |     origin: usize,
+   |     ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:751:15
+    |
+751 |     Cancelled(Cancelled),
+    |     --------- ^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+751 -     Cancelled(Cancelled),
+751 +     Cancelled(()),
+    |
+
+warning: `dsh-client-ui-user-questions` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-user-questions` to apply 1 suggestion)
+warning: `dsh-api-terminal-controller` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-api-terminal-controller` to apply 2 suggestions)
+warning: unused import: `ActiveTheme`
+ --> crates/client/ui-workspace/src/units/u163c/rename.rs:9:5
+  |
+9 |     ActiveTheme, div,
+  |     ^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+  --> crates/client/ui-workspace/src/units/u163c/toast.rs:11:34
+   |
+11 |         Animation, AnimationExt, App, Context, EventEmitter, IntoElement, Render, SharedString,
+   |                                  ^^^
+
+warning: unused import: `abbreviate_home_path`
+  --> crates/client/ui-workspace/src/units/u165b/view.rs:23:49
+   |
+23 |     DropHalf, SESSION_DRAG_TYPE, StateDotState, abbreviate_home_path, created_label, display_title,
+   |                                                 ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `generation`
+   --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:440:13
+    |
+440 |         let generation = {
+    |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_generation`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `current`
+    --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:1316:35
+     |
+1316 |         let (address, tree, root, current) = {
+     |                                   ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_current`
+
+warning: unused variable: `panes`
+    --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:1441:17
+     |
+1441 |             let panes = self.panes.lock().expect("files panes poisoned");
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_panes`
+
+warning: variable does not need to be mutable
+  --> crates/client/ui-sidebar-files/src/units/u162c/search_tree.rs:50:9
+   |
+50 |     let mut ensure_directory =
+   |         ----^^^^^^^^^^^^^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:307:9
+    |
+307 | /         face.store.subscribe(Box::new(move || {
+308 | |             if let Some(face) = weak.upgrade() {
+309 | |                 if !face.batching.load(Ordering::SeqCst) {
+310 | |                     dsh_prelude::tokio::spawn(async move {
+...   |
+316 | |         }));
+    | |___________^
+    |
+    = note: closures are lazy and do nothing unless called
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-workspace` (lib) generated 3 warnings (run `cargo fix --lib -p dsh-client-ui-workspace` to apply 3 suggestions)
+warning: `dsh-client-ui-sidebar-files` (lib) generated 5 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-files` to apply 4 suggestions)
+warning: unused import: `Div`
+  --> crates/client/ui-conversation/src/units/u117b/render.rs:11:22
+   |
+11 |     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+   |                      ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `StatefulInteractiveElement`
+   --> crates/client/ui-conversation/src/units/u117c/width.rs:301:5
+    |
+301 |     StatefulInteractiveElement, Styled, Window, div, px,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `HashSet`
+ --> crates/client/ui-conversation/src/units/u121b/hub.rs:9:33
+  |
+9 | use std::collections::{HashMap, HashSet};
+  |                                 ^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21
+    |
+139 |                 let mut strip = div()
+    |                     ----^^^^^
+    |                     |
+    |                     help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `len`
+   --> crates/client/ui-conversation/src/units/u121b/runtime.rs:372:13
+    |
+372 |         let len = utf16_len(text);
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_len`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `Dependency` is more private than the item `u118b::ConversationContextReader::dependencies`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1160:5
+     |
+1160 |     pub(crate) dependencies: Rc<RefCell<HashMap<String, Dependency>>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `u118b::ConversationContextReader::dependencies` is reachable at visibility `pub(crate)`
+     |
+note: but type `Dependency` is only usable at visibility `pub(self)`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1345:1
+     |
+1345 | struct Dependency {
+     | ^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: field `target` is never read
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1393:5
+     |
+1392 | struct ViewState {
+     |        --------- field in this struct
+1393 |     target: String,
+     |     ^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `subscription` is never read
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:440:5
+    |
+437 | pub struct InputBar {
+    |            -------- field in this struct
+...
+440 |     subscription: Subscription,
+    |     ^^^^^^^^^^^^
+
+warning: methods `replace_entries` and `entries` are never used
+   --> crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:122:19
+    |
+104 | impl ConversationLocationDataStore {
+    | ---------------------------------- methods in this implementation
+...
+122 |     pub(crate) fn replace_entries(&self, entries: HashMap<String, Value>) {
+    |                   ^^^^^^^^^^^^^^^
+...
+126 |     pub(crate) fn entries(&self) -> Arc<HashMap<String, Value>> {
+    |                   ^^^^^^^
+
+warning: field `scheduler` is never read
+   --> crates/client/ui-conversation/src/units/u121b/assembly.rs:129:5
+    |
+116 | struct BoundConversationInner<E: ConversationAssemblerEngine> {
+    |        ---------------------- field in this struct
+...
+129 |     scheduler: Arc<dyn FrameScheduler>,
+    |     ^^^^^^^^^
+
+warning: function `byte_index_at_utf16` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:28:4
+   |
+28 | fn byte_index_at_utf16(text: &str, offset: usize) -> Option<usize> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `replace_utf16_range` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:45:4
+   |
+45 | fn replace_utf16_range(text: &str, start: usize, end: usize, replacement: &str) -> Option<String> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `LocalAtInput`
+ --> crates/client/ui-schedule/src/units/u148a/editor_timing.rs:8:37
+  |
+8 |     AtInput, CronInput, DailyInput, LocalAtInput, ScheduleCatalogEntry, ScheduleRecord,
+  |                                     ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `MIN_FOUR_DIGIT_YEAR_MS`
+  --> crates/client/ui-schedule/src/units/u148a/rrule.rs:16:29
+   |
+16 |     MAX_FOUR_DIGIT_YEAR_MS, MIN_FOUR_DIGIT_YEAR_MS, canonicalize_time_zone,
+   |                             ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `dsh_ui_prelude::metrics::radius`
+ --> crates/client/ui-schedule/src/units/u160b/pickers.rs:6:5
+  |
+6 | use dsh_ui_prelude::metrics::radius;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `TextCallback`
+  --> crates/client/ui-schedule/src/units/u160b/pickers.rs:11:34
+   |
+11 | use crate::units::u160b::views::{TextCallback, WEEKDAY_LABEL_KEYS};
+   |                                  ^^^^^^^^^^^^
+
+warning: unused import: `std::rc::Rc`
+ --> crates/client/ui-schedule/src/units/u160b/task_tab.rs:3:5
+  |
+3 | use std::rc::Rc;
+  |     ^^^^^^^^^^^
+
+warning: unused import: `std::collections::BTreeMap`
+ --> crates/client/ui-schedule/src/units/u160b/views.rs:9:5
+  |
+9 | use std::collections::BTreeMap;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::units::u148a::copy::ScheduleCopy`
+  --> crates/client/ui-schedule/src/units/u160b/views.rs:19:5
+   |
+19 | use crate::units::u148a::copy::ScheduleCopy;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `weekday`
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:751:9
+    |
+751 |     let weekday = weekday_index(date);
+    |         ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_weekday`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `datetime` is never used
+  --> crates/client/ui-schedule/src/units/u148a/cron.rs:80:8
+   |
+79 | impl LocalCalendarTime {
+   | ---------------------- method in this implementation
+80 |     fn datetime(self) -> Option<DateTime> {
+   |        ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `basic` is never used
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:620:4
+    |
+620 | fn basic(epoch: i64) -> String {
+    |    ^^^^^
+
+warning: function `jiff_weekday` is never used
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:700:4
+    |
+700 | fn jiff_weekday(index: i32) -> Weekday {
+    |    ^^^^^^^^^^^^
+
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:5:19
+  |
+5 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:9:19
+  |
+9 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+
+warning: unused import: `TabRecord`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:12:43
+   |
+12 |     LayoutState, PaneHost, PaneId, TabId, TabRecord, find_tab_pane,
+   |                                           ^^^^^^^^^
+
+warning: unused import: `SidebarRightTabOpenResourceOptions`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:19:5
+   |
+19 |     SidebarRightTabOpenResourceOptions, SidebarRightTabPlacement,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `in_more`
+    --> crates/client/ui-plugin-manager/src/units/u151b/view.rs:1048:5
+     |
+1048 |     in_more: bool,
+     |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_in_more`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-conversation` (lib) generated 12 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 5 suggestions)
+warning: `dsh-client-ui-schedule` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-client-ui-schedule` to apply 8 suggestions)
+warning: `dsh-client-ui-sidebar-right` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-right` to apply 4 suggestions)
+warning: `dsh-client-ui-plugin-manager` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-plugin-manager` to apply 1 suggestion)
+warning: unused import: `TurnNavigationItem`
+  --> crates/client/ui-chat/src/units/u115a/view.rs:26:49
+   |
+26 |     ChatProjection, GroupSnapshot, RenderEntry, TurnNavigationItem,
+   |                                                 ^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: ambiguous glob re-exports
+  --> crates/client/ui-chat/src/units/u115a/mod.rs:29:9
+   |
+29 | pub use compaction::*;
+   |         ^^^^^^^^^^^^^ the name `compaction_summary_text` in the value namespace is first re-exported here
+30 | pub use format::*;
+   |         --------- but the name `compaction_summary_text` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: unused import: `t`
+  --> crates/client/ui-chat/src/units/u116b/chrome.rs:11:35
+   |
+11 | use crate::units::u115a::locale::{t, t_with};
+   |                                   ^
+
+warning: unused import: `ToolCallBlock`
+ --> crates/client/ui-chat/src/units/u116c/chat_nodes.rs:8:52
+  |
+8 |     ManualCompactionChatData, SteeringMessageNode, ToolCallBlock, ToolChatData, TurnErrorNode,
+  |                                                    ^^^^^^^^^^^^^
+
+warning: unused import: `AssistantStatus`
+ --> crates/client/ui-chat/src/units/u116c/turn_max_tokens.rs:3:34
+  |
+3 | use crate::units::u115a::model::{AssistantStatus, ChatGroupTree, TurnMaxTokensNode};
+  |                                  ^^^^^^^^^^^^^^^
+
+warning: unused imports: `ChatLocationNodeIndex` and `ChatNodeStore`
+  --> crates/client/ui-chat/src/units/u116c/turn_tail.rs:10:25
+   |
+10 | use super::chat_nodes::{ChatLocationNodeIndex, ChatNode, ChatNodeData, ChatNodeStore};
+   |                         ^^^^^^^^^^^^^^^^^^^^^                          ^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/client/ui-chat/src/units/u116c/mod.rs:25:9
+   |
+25 | pub use compaction::*;
+   |         ^^^^^^^^^^^^^ the name `fallback_state` in the value namespace is first re-exported here
+...
+34 | pub use turn_error::*;
+   |         ------------- but the name `fallback_state` in the value namespace is also re-exported here
+
+warning: unused import: `ConversationLocation`
+  --> crates/client/ui-chat/src/units/u120d/tool.rs:11:5
+   |
+11 |     ConversationLocation, ConversationMatch, ConversationMatchResult, ConversationNodeContext,
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `LocationStatus`, `empty_assistant_block`, and `is_token_delta`
+  --> crates/client/ui-chat/src/units/u120d/turn_process.rs:12:56
+   |
+12 |     ConversationNodeRegistry, ConversationPublication, LocationStatus, LocationValue, StreamChunk,
+   |                                                        ^^^^^^^^^^^^^^
+13 |     TurnLocation, chat_node, context_location, empty_assistant_block, is_token_delta,
+   |                                                ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u115a/compaction_preview.rs:13:35
+   |
+13 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u116b/context_injection.rs:11:35
+   |
+11 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-chat/src/units/u116b/context_injection.rs:342:9
+    |
+342 |     let mut build = |rendered_form: Option<KnownContextForm>,
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `changed_index` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:165:29
+    |
+165 |     let mut changed_index = usize::MAX;
+    |                             ^^^^^^^^^^ this value is reassigned later and never used
+...
+171 |             changed_index = *index;
+    |             ---------------------- `changed_index` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `previous_visible` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:166:32
+    |
+166 |     let mut previous_visible = false;
+    |                                ^^^^^ this value is reassigned later and never used
+...
+173 |             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+    |             ------------------------------------------------------------------------------- `previous_visible` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> crates/client/ui-chat/src/units/u122b/viewport.rs:1166:13
+     |
+1166 |         let mut add = |row: S::Row, rect: Rect, anchors: &mut Vec<ShrinkAnchor<Row>>| {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: method `is_append_surface` is never used
+   --> crates/client/ui-chat/src/browser.rs:102:8
+    |
+ 58 | impl BrowserEvent {
+    | ----------------- method in this implementation
+...
+102 |     fn is_append_surface(&self) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `render_compaction_item` is never used
+   --> crates/client/ui-chat/src/units/u115a/compaction_preview.rs:304:8
+    |
+304 | pub fn render_compaction_item(
+    |        ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `gpui_transparent` is never used
+    --> crates/client/ui-chat/src/units/u115a/view.rs:1743:4
+     |
+1743 | fn gpui_transparent() -> dsh_ui_prelude::gpui::Rgba {
+     |    ^^^^^^^^^^^^^^^^
+
+warning: function `rounded_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:71:4
+   |
+71 | fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `display_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:93:4
+   |
+93 | fn display_percent_units(units: u64, decimal_places: u8) -> String {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `closing` is never read
+  --> crates/client/ui-chat/src/units/u122b/fold_driver.rs:34:5
+   |
+20 | pub struct FoldDriver<Row> {
+   |            ---------- field in this struct
+...
+34 |     closing: Vec<InputFoldBox<Row>>,
+   |     ^^^^^^^
+
+warning: struct `Observation` is never constructed
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:168:8
+    |
+168 | struct Observation {
+    |        ^^^^^^^^^^^
+
+warning: field `settled_content` is never read
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:190:5
+    |
+185 | pub struct ChatViewport<Row> {
+    |            ------------ field in this struct
+...
+190 |     settled_content: f64,
+    |     ^^^^^^^^^^^^^^^
+
+warning: unused import: `Selection`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:10:5
+   |
+10 |     Selection, Sheet, SheetConfig, format_cell, initial_selection, ordered_features,
+   |     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `SharedString`
+ --> crates/client/ui-sidebar-documentpreview/src/units/u164b/office.rs:7:51
+  |
+7 |     Context, EventEmitter, ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
+  |                                                   ^^^^^^^^^^^^
+
+warning: unused import: `PdfProbe`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:17:38
+   |
+17 | use crate::units::u164a::documents::{PdfProbe, probe_pdf};
+   |                                      ^^^^^^^^
+
+warning: unused import: `ZoomLabels`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:19:33
+   |
+19 | use crate::units::u164c::zoom::{ZoomLabels, ZoomPreference, fit_width_zoom};
+   |                                 ^^^^^^^^^^
+
+warning: variable does not need to be mutable
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:49:9
+   |
+49 |     let mut archive = XlsxPreviewArchive::new(bytes)
+   |         ----^^^^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `BorderStyleSet` is more private than the item `border_info`
+    --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:1190:1
+     |
+1190 | / pub fn border_info(
+1191 | |     row: usize,
+1192 | |     column: usize,
+1193 | |     border: &BorderStyleSet,
+1194 | |     themes: &[Option<String>],
+1195 | | ) -> Option<BorderInfo> {
+     | |_______________________^ function `border_info` is reachable at visibility `pub`
+     |
+note: but type `BorderStyleSet` is only usable at visibility `pub(self)`
+    --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:389:1
+     |
+ 389 | struct BorderStyleSet {
+     | ^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: constant `FAT_SECTOR` is never used
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:20:7
+   |
+20 | const FAT_SECTOR: u32 = 0xffff_fffd;
+   |       ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `DIFAT_SECTOR` is never used
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:21:7
+   |
+21 | const DIFAT_SECTOR: u32 = 0xffff_fffc;
+   |       ^^^^^^^^^^^^
+
+warning: field `border_id` is never read
+   --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:401:5
+    |
+397 | struct XfStyle {
+    |        ------- field in this struct
+...
+401 |     border_id: usize,
+    |     ^^^^^^^^^
+    |
+    = note: `XfStyle` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: method `invalidate` is never used
+   --> crates/api/workspace-controller/src/units/u005a/model.rs:155:8
+    |
+131 | impl ClientWorkspaceModel {
+    | ------------------------- method in this implementation
+...
+155 |     fn invalidate(&self) {
+    |        ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `argv` is never used
+   --> crates/host/open-in-app/src/units/u007b/mod.rs:111:4
+    |
+111 | fn argv(command: impl Into<String>, args: &[&str]) -> OpenInAppLaunch {
+    |    ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-chat` (lib) generated 23 warnings (run `cargo fix --lib -p dsh-client-ui-chat` to apply 9 suggestions)
+warning: `dsh-client-ui-sidebar-documentpreview` (lib) generated 9 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-documentpreview` to apply 5 suggestions)
+warning: `dsh-api-workspace-controller` (lib) generated 1 warning
+warning: `dsh-host-open-in-app` (lib) generated 1 warning
+warning: unused imports: `ConversationAssembler`, `ConversationSnapshot`, and `Event`
+  --> apps/dsh-gpui/src/main.rs:46:5
+   |
+46 |     ConversationAssembler, ConversationSnapshot, Event,
+   |     ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `ConversationNode`
+  --> apps/dsh-gpui/src/main.rs:48:57
+   |
+48 | use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+   |                                                         ^^^^^^^^^^^^^^^^
+
+warning: unused import: `Appearance`
+   --> apps/dsh-gpui/src/main.rs:136:18
+    |
+136 |     ActiveTheme, Appearance, Catalog, DshAssets, Elevation, FishLogo, FocusRing, InputModality,
+    |                  ^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5961:23
+     |
+5961 |         let app: id = msg_send![class!(NSApplication), sharedApplication];
+     |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: `#[warn(unexpected_cfgs)]` on by default
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5961:33
+     |
+5961 |         let app: id = msg_send![class!(NSApplication), sharedApplication];
+     |                                 ^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `class` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `class` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5962:27
+     |
+5962 |         let windows: id = msg_send![app, windows];
+     |                           ^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5963:35
+     |
+5963 |         let window_count: usize = msg_send![windows, count];
+     |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5965:30
+     |
+5965 |             let window: id = msg_send![windows, objectAtIndex: window_index];
+     |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5970:32
+     |
+5970 |             let subviews: id = msg_send![content, subviews];
+     |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5971:37
+     |
+5971 |             let view_count: usize = msg_send![subviews, count];
+     |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5973:32
+     |
+5973 |                 let view: id = msg_send![subviews, objectAtIndex: view_index];
+     |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5975:21
+     |
+5975 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+     |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+    --> apps/dsh-gpui/src/main.rs:5975:52
+     |
+5975 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+     |                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: no expected values for `feature`
+     = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+     = help: try referring to `class` crate for guidance on how handle this unexpected cfg
+     = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+     = note: this warning originates in the macro `class` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: variable does not need to be mutable
+   --> apps/dsh-gpui/src/remote.rs:740:9
+    |
+740 |         mut stop: watch::Receiver<bool>,
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `window`
+    --> apps/dsh-gpui/src/main.rs:5197:9
+     |
+5197 |         window: &mut Window,
+     |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_window`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `workspaces` is never read
+   --> apps/dsh-gpui/src/main.rs:463:5
+    |
+459 | struct WorkspaceBrowserProjection {
+    |        -------------------------- field in this struct
+...
+463 |     workspaces: Vec<ui_workspace_model::WorkspaceView>,
+    |     ^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `sidebar_scroll` is never read
+   --> apps/dsh-gpui/src/main.rs:908:5
+    |
+842 | struct HarnessShell {
+    |        ------------ field in this struct
+...
+908 |     sidebar_scroll: ScrollHandle,
+    |     ^^^^^^^^^^^^^^
+
+warning: associated items `apply_session_events`, `open_reference`, and `file_mentions` are never used
+    --> apps/dsh-gpui/src/main.rs:1976:12
+     |
+ 947 | impl HarnessShell {
+     | ----------------- associated items in this implementation
+...
+1976 |     pub fn apply_session_events(
+     |            ^^^^^^^^^^^^^^^^^^^^
+...
+2709 |     fn open_reference(&mut self, path: &str, cx: &mut Context<Self>) {
+     |        ^^^^^^^^^^^^^^
+...
+2722 |     fn file_mentions(text: &str) -> Vec<(String, String)> {
+     |        ^^^^^^^^^^^^^
+
+warning: struct `CommandRequest` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:309:16
+    |
+309 |         struct CommandRequest {
+    |                ^^^^^^^^^^^^^^
+
+warning: struct `Positional` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:317:16
+    |
+317 |         struct Positional {
+    |                ^^^^^^^^^^
+
+warning: variant `Stopped` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:545:5
+    |
+542 | enum WorkspaceFollowOutcome {
+    |      ---------------------- variant in this enum
+...
+545 |     Stopped,
+    |     ^^^^^^^
+
+warning: field `failed` is never read
+   --> apps/dsh-gpui/src/remote.rs:673:5
+    |
+669 | pub struct NativeSessionEventStream {
+    |            ------------------------ field in this struct
+...
+673 |     failed: StreamFailureListener,
+    |     ^^^^^^
+
+warning: method `websocket_url` is never used
+   --> apps/dsh-gpui/src/remote.rs:698:8
+    |
+679 | impl NativeSessionEventStream {
+    | ----------------------------- method in this implementation
+...
+698 |     fn websocket_url(&self) -> String {
+    |        ^^^^^^^^^^^^^
+
+warning: methods `clear`, `is_empty`, and `max_item_bytes` are never used
+   --> apps/dsh-gpui/src/resilience.rs:91:12
+    |
+ 53 | impl<T> BoundedResidentHistory<T> {
+    | --------------------------------- methods in this implementation
+...
+ 91 |     pub fn clear(&mut self) {
+    |            ^^^^^
+...
+ 97 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+...
+113 |     pub fn max_item_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+
+warning: constant `MAX_COLS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:28:11
+   |
+28 | pub const MAX_COLS: u16 = 256;
+   |           ^^^^^^^^
+
+warning: constant `MAX_ROWS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:30:11
+   |
+30 | pub const MAX_ROWS: u16 = 128;
+   |           ^^^^^^^^
+
+warning: methods `workspace_relative` and `exists` are never used
+   --> apps/dsh-gpui/src/workspace_files.rs:167:12
+    |
+ 62 | impl WorkspaceBackend {
+    | --------------------- methods in this implementation
+...
+167 |     pub fn workspace_relative(&self, path: &str) -> Option<String> {
+    |            ^^^^^^^^^^^^^^^^^^
+...
+401 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+
+warning: `dsh-gpui` (bin "dsh-gpui" test) generated 27 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui --tests` to apply 5 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 0.91s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+     Running unittests src/main.rs (/tmp/dsh2-memory-budget-validation-target/debug/deps/dsh_gpui-a10fc0a74fc96e4a)
+
+running 5 tests
+test resilience::tests::history_evicts_oldest_items_under_count_and_byte_budgets ... ok
+test resilience::tests::limited_input_never_splits_utf8 ... ok
+test settings_integrations::tests::remote_error_preserves_code_message_and_details ... ok
+test tests::newer_session_install_supersedes_prior_generation_even_for_same_session ... ok
+test terminal::tests::file_storage_round_trips_shell_preference_records ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

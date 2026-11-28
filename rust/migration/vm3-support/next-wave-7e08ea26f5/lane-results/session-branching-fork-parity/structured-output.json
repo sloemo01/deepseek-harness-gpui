@@ -1,0 +1,29 @@
+{
+  "summary": "WTB-001 was still present at clean central 7e08ea26f5: production GPUI never derived or rendered actionable completed-turn tail rows and never invoked the existing session/fork transport. Implemented and locally committed an isolated native fix that derives durable tail rows, merges them into bounded browser transcript rows, renders copy/branch/clock tail actions through the migrated rich renderer, invokes ClientSessions::fork with increase_title=true and the exact unscaled durable boundary, surfaces failures without leaving the source session, and installs/selects the child on success. Host seed copying, parent lineage, boundary validation, migration refusal, and title collision behavior were already present and were verified rather than duplicated.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/session-branching-fork-parity",
+  "status": "fix-committed",
+  "defects_confirmed": [
+    "WTB-001: rust/apps/dsh-gpui/src/main.rs at central 7e08ea26f5 rendered only browser_rows_within/render_row output; Row::TurnTail in rust/crates/client/ui-chat/src/units/u115a/transcript.rs was static text, and remote.rs session/fork had no production transcript caller."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: convert durable runtime events including surface_op into u116c tail events and cache transcript_tail_rows when entries change.",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs: add merge_browser_tail_rows, scaling only display anchors while preserving the unscaled durable TurnTailChatData.seq fork boundary.",
+    "rust/apps/dsh-gpui/src/main.rs: render Row::TurnTail with render_turn_tail_node and wire clipboard copy plus branch activation.",
+    "rust/apps/dsh-gpui/src/main.rs: fork the active session through ClientSessions::fork(at_seq, increase_title=true), propagate errors into the transcript error row, install the child runtime, and select/publish the child workspace session on success.",
+    "rust/apps/dsh-gpui/src/main.rs: include tail closing text in transcript residency accounting."
+  ],
+  "branch": "vm3rem2/session-branching-fork-parity",
+  "commit": "1a8243451059c35b0bd7993a6e1eedcc588e5e73",
+  "validation": [
+    "rustfmt --edition 2024 apps/dsh-gpui/src/main.rs crates/client/ui-chat/src/units/u115a/transcript.rs — passed",
+    "CARGO_TARGET_DIR=/tmp/dsh2-session-branching-fork-parity-target cargo check -p dsh-gpui — passed (see check-final.log)",
+    "CARGO_TARGET_DIR=/tmp/dsh2-session-branching-fork-parity-target cargo check -p dsh-client-ui-chat --tests — passed (see testcheck2.log); this typechecks the new merge unit test",
+    "CARGO_TARGET_DIR=/tmp/dsh2-session-branching-fork-parity-target cargo test -p dsh-core-session --lib fork -- --nocapture — passed, 1 test passed (see core-test.log)",
+    "git diff --check and git diff --check HEAD^ HEAD — passed",
+    "/tmp/dsh2-session-branching-fork-parity-target removed and verified absent"
+  ],
+  "blockers": [
+    "The new dsh-client-ui-chat merge unit test was typechecked but not executed because linking the native ui-chat test binary requires the large GPUI dependency graph and the shared VM repeatedly reached zero free disk.",
+    "Oracle-exact useAccess('session/fork') hiding and branch_session_click analytics require centrally owned remote-access and fail-closed product-analytics seams absent from the baseline GPUI shell; they were not duplicated with parallel local architecture."
+  ]
+}

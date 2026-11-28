@@ -1,0 +1,14 @@
+{
+  "summary": {
+    "oracle_icon_entries": 106,
+    "rust_icon_entries": 106,
+    "coverage_ratio": 1.0,
+    "exact_entries": 106,
+    "exact_ratio": 1.0,
+    "missing": [],
+    "extra": [],
+    "mismatch_count": 0,
+    "mismatches": []
+  },
+  "mismatches": []
+}

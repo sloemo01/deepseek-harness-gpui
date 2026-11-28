@@ -1,0 +1,127 @@
+{
+  "artifacts": {
+    "jsonl": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/evidence/desktop-launch-oracle.jsonl",
+    "stderr": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/evidence/desktop-launch-oracle.stderr.log",
+    "stdout": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/evidence/desktop-launch-oracle.stdout.log"
+  },
+  "binary": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+  "duration_ms": 20000,
+  "exit_code": -15,
+  "host_binary": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/bin/dsh-baseline-debug",
+  "interval_ms": 100,
+  "os": "Darwin ip-172-16-4-2.us-west-2.compute.internal 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:16:43 PDT 2026; root:xnu-12377.161.14~5/RELEASE_ARM64_VMAPPLE",
+  "platform": "darwin-arm64",
+  "rss_mib": {
+    "backend_first_seen": null,
+    "final_before_sigterm": {
+      "elapsed_ms": 20034.027,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+          "pgid": 37953,
+          "pid": 37953,
+          "ppid": 37951,
+          "rss_mib": 93.938
+        }
+      ],
+      "total_rss_mib": 93.938,
+      "type": "sample"
+    },
+    "first_sample": {
+      "elapsed_ms": 67.554,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+          "pgid": 37953,
+          "pid": 37953,
+          "ppid": 37951,
+          "rss_mib": 0.547
+        }
+      ],
+      "total_rss_mib": 0.547,
+      "type": "sample"
+    },
+    "idle_10s": {
+      "elapsed_ms": 9980.964,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+          "pgid": 37953,
+          "pid": 37953,
+          "ppid": 37951,
+          "rss_mib": 93.984
+        }
+      ],
+      "total_rss_mib": 93.984,
+      "type": "sample"
+    },
+    "launch_2s": {
+      "elapsed_ms": 1940.615,
+      "process_count": 1,
+      "process_names": [
+        "dsh-gpui"
+      ],
+      "processes": [
+        {
+          "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+          "pgid": 37953,
+          "pid": 37953,
+          "ppid": 37951,
+          "rss_mib": 58.0
+        }
+      ],
+      "total_rss_mib": 58.0,
+      "type": "sample"
+    },
+    "node_bridge_first_seen": {
+      "elapsed_ms": 1588.776,
+      "process_count": 3,
+      "process_names": [
+        "dsh-gpui",
+        "dsh-baseline-debug",
+        "node"
+      ],
+      "processes": [
+        {
+          "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+          "pgid": 37953,
+          "pid": 37953,
+          "ppid": 37951,
+          "rss_mib": 49.547
+        },
+        {
+          "comm": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/bin/dsh-baseline-debug",
+          "pgid": 37979,
+          "pid": 37979,
+          "ppid": 37953,
+          "rss_mib": 18.734
+        },
+        {
+          "comm": "node",
+          "pgid": 37979,
+          "pid": 37988,
+          "ppid": 37979,
+          "rss_mib": 0.391
+        }
+      ],
+      "total_rss_mib": 68.672,
+      "type": "sample"
+    },
+    "peak": 94.062
+  },
+  "runtime_root": "/Users/devin/repos/deepseek-harness",
+  "schema": "dsh-desktop-rss-summary/v1",
+  "state_root_removed": true
+}

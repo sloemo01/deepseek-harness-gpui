@@ -109,5 +109,39 @@
       "branch": "vm3rem2/session-branching-fork-parity",
       "artifactDir": "lane-results/session-branching-fork-parity/"
     }
-  ]
+  ],
+  "conversionLossWorkflowRun": "wfr-f88b03c6655e430eb3b737620e975ab0",
+  "conversionLossLanes": [
+    {
+      "lane": "ts2rust-jsx-structure-loss",
+      "branch": "vm3rem2/ts2rust-jsx-structure-loss",
+      "artifactDir": "lane-results/ts2rust-jsx-structure-loss/",
+      "objective": "JSX structure/control-flow mechanical conversion fidelity"
+    },
+    {
+      "lane": "ts2rust-style-token-loss",
+      "branch": "vm3rem2/ts2rust-style-token-loss",
+      "artifactDir": "lane-results/ts2rust-style-token-loss/",
+      "objective": "style/design-token visual conversion fidelity"
+    },
+    {
+      "lane": "ts2rust-asset-icon-font-loss",
+      "branch": "vm3rem2/ts2rust-asset-icon-font-loss",
+      "artifactDir": "lane-results/ts2rust-asset-icon-font-loss/",
+      "objective": "asset/icon/font conversion fidelity"
+    },
+    {
+      "lane": "ts2rust-locale-copy-loss",
+      "branch": "vm3rem2/ts2rust-locale-copy-loss",
+      "artifactDir": "lane-results/ts2rust-locale-copy-loss/",
+      "objective": "locale/copy conversion fidelity"
+    },
+    {
+      "lane": "ts2rust-component-state-loss",
+      "branch": "vm3rem2/ts2rust-component-state-loss",
+      "artifactDir": "lane-results/ts2rust-component-state-loss/",
+      "objective": "component state/hooks/behavior conversion fidelity"
+    }
+  ],
+  "conversionLossRequirement": "Nehal reaffirmed TS-to-Rust conversion as the required path for visual sameness; hand-approximated production UI is a parity defect when a TS/React oracle exists."
 }

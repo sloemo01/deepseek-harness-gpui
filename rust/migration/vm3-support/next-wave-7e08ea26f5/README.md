@@ -16,3 +16,7 @@ Eight shared/free verify-and-fix lanes are running. Production fixes are isolate
 | `session-branching-fork-parity` | `WTB-001` | session branching/fork parity |
 
 Machine-readable routing: `wave2-routing.json`. Lane outputs will land under `lane-results/`.
+
+## TS2RUST conversion-loss lanes
+
+Workflow `wfr-f88b03c6655e430eb3b737620e975ab0` adds five conversion-fidelity lanes: JSX structure, style/tokens, assets/icons/fonts, locale/copy, and component state/hooks. Hand-approximated production UI is treated as a parity defect when a TS/React oracle exists.

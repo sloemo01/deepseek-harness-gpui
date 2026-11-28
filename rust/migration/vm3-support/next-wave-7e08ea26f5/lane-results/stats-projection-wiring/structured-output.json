@@ -1,0 +1,28 @@
+{
+  "summary": "Implemented GPUI session-control projection transport, composer StatsPills/ContextMeter consumption, and token-meter registration adapter; validation partially blocked by shared VM disk exhaustion.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/stats-projection-wiring",
+  "status": "partial",
+  "defects_confirmed": [
+    "SP-001 production composer StatsPills wiring absent",
+    "SP-002 production ContextMeter wiring absent",
+    "SP-003/PS-004 token-meter registration/control-stream production seam absent",
+    "Rust Web backend projection publication empty/absent"
+  ],
+  "fixes_made": [
+    "NativeSessionControl reconnecting session/control transport in rust/apps/dsh-gpui/src/remote.rs",
+    "Projection-value state polling and composer StatsPills/ContextMeter wiring in rust/apps/dsh-gpui/src/main.rs",
+    "register_token_meter_projections composition adapter in rust/crates/llm/token-meter/src/lib.rs"
+  ],
+  "branch": "vm3rem2/stats-projection-wiring",
+  "commit": "99ae1184728fd78692029e2625771856c7535d5e",
+  "validation": [
+    "git diff --check passed",
+    "rustfmt --edition 2024 parsed/formatted touched files",
+    "cargo check attempts failed due No space left on device before crate typecheck",
+    "temporary cargo target removed"
+  ],
+  "blockers": [
+    "shared VM disk exhaustion prevented focused cargo typecheck/tests",
+    "Web backend host projection runtime composition remains centrally owned residual seam"
+  ]
+}

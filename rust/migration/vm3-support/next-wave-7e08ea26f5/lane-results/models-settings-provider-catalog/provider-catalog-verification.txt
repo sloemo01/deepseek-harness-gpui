@@ -1,0 +1,9 @@
+oracle configurable providers: 42
+rust catalog providers: 42
+order equal: True
+nvidia name: NVIDIA
+nvidia baseUrl: https://integrate.api.nvidia.com/v1
+nvidia chat model count: 20
+providers with no chat models: ['typesafe']
+first five ids: ['amazon-bedrock', 'ant-ling', 'anthropic', 'azure', 'baseten']
+last five ids: ['xiaomi-token-plan-ams', 'xiaomi-token-plan-cn', 'xiaomi-token-plan-sgp', 'zai', 'zai-coding-cn']

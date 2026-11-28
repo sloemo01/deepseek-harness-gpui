@@ -1,0 +1,30 @@
+{
+  "summary": "WTB-002 confirmed in current central baseline and fixed in isolated lane branch by generation-token cancellation/supersession of desktop session transcript installers and 100ms pollers. PS-001 confirmed statically and dynamically: the Rust Host composition still activates product rows through the legacy Node/TypeScript bridge. RSS harness produced exact launch/idle process-tree evidence, but session-open and long-transcript acceptance could not be measured because available source/oracle runtimes lack built TypeScript plugin lib/index.js entrypoints and required backend entries fail before readiness. Dev/unoptimized shell-only idle stabilized at 93.984 MiB RSS; backend-ready memory acceptance under 150 MiB remains unresolved.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation",
+  "status": "partial",
+  "defects_confirmed": [
+    "WTB-002: baseline rust/apps/dsh-gpui/src/main.rs:263-330 installed a detached 100ms transcript polling loop for every session selection with no generation/session currency check; stale initial entries, later entries, and readiness errors could apply after supersession.",
+    "PS-001: rust/apps/dsh/src/runtime_boot.rs:225-280 defines the legacy resolver for unmigrated rows, lines 437-490 install only native plugin-manager factories and pass NodeJsBridge into boot; runtime process evidence observed node spawned by the Host."
+  ],
+  "fixes_made": [
+    "Committed fdfb1e567d4703237e85c2130ea70b6d258cb8fb on vm3rem2/memory-budget-validation: rust/apps/dsh-gpui/src/main.rs now increments session_install_generation for every install, drops superseded initial installation, exits superseded polling loops even without new revisions, and prevents stale transcript/error application.",
+    "Added focused regression newer_session_install_supersedes_prior_generation_even_for_same_session covering reselecting the same session.",
+    "Created measure_desktop_rss.py, an isolated-state external process-tree RSS sampler with JSONL and summary artifacts."
+  ],
+  "branch": "vm3rem2/memory-budget-validation",
+  "commit": "fdfb1e567d4703237e85c2130ea70b6d258cb8fb",
+  "validation": [
+    "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs: passed",
+    "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh2-memory-budget-validation-target cargo build -p dsh-gpui: passed; evidence/cargo-build-final.log",
+    "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh2-memory-budget-validation-target cargo test -p dsh-gpui --bin dsh-gpui: passed, 5 passed and 0 failed; evidence/cargo-test-final.log",
+    "Desktop RSS harness on darwin-arm64/macOS 26.6.2 with dev-unoptimized stripped-debuginfo build: first sample 0.547 MiB; launch_2s 58.000 MiB; node_bridge_first_seen at 1588.776ms total 68.672 MiB (dsh-gpui 49.547 + host 18.734 + node 0.391); idle_10s 93.984 MiB; final_before_sigterm 93.938 MiB; peak 94.062 MiB; evidence/desktop-launch-oracle.summary.json",
+    "Direct Host boot with oracle runtime peaked at 61.719 MiB before failure and explicitly included node 42.5 MiB plus host 19.21875 MiB at 7863.868ms; evidence/host-web-boot-oracle-rss.jsonl",
+    "Lane target directory /tmp/dsh2-memory-budget-validation-target removed after validation; oversized copied host binary and __pycache__ removed from artifact directory."
+  ],
+  "blockers": [
+    "Session-open and long-transcript RSS could not be measured: backend boot failed before readiness because required TypeScript plugin lib/index.js entrypoints are absent in the available source/oracle checkout; see evidence/desktop-launch-oracle.stderr.log and host-web-boot stderr files.",
+    "PS-001 requires centrally owned native product plugin factory/composition migration and was not implemented in this lane.",
+    "No release-build RSS evidence exists because shared VM disk pressure made broad full/release builds unsafe; exact numbers are dev/unoptimized observations, not acceptance evidence.",
+    "Long-transcript active-session eviction/paging semantics remain a centrally owned session-controller/projection seam; native remote.rs currently discards buffered older entries because pages can be reread."
+  ]
+}

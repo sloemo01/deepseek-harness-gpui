@@ -1,0 +1,330 @@
+commit 1a8243451059c35b0bd7993a6e1eedcc588e5e73
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 01:24:26 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 01:24:26 2026 -0800
+
+    Wire native completed-turn session branching
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/apps/dsh-gpui/src/main.rs                     | 161 ++++++++++++++++++++-
+ .../client/ui-chat/src/units/u115a/transcript.rs   |  67 +++++++++
+ 2 files changed, 220 insertions(+), 8 deletions(-)
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 88a8fc66..c28216cf 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -41,7 +41,17 @@ use dsh_client_ui_agent_preset::units::u154b::{
+ use dsh_client_ui_chat::browser::{
+     BrowserEvent, BrowserTranscriptAssembler, BrowserTranscriptRow, BrowserTranscriptSnapshot,
+ };
+-use dsh_client_ui_chat::units::u115a::transcript::{Row, browser_rows_within, render_row};
++use dsh_client_ui_chat::units::u115a::transcript::{
++    Row, browser_rows_within, merge_browser_tail_rows, render_row,
++};
++use dsh_client_ui_chat::units::u116b::controls::RowCallback;
++use dsh_client_ui_chat::units::u116b::turn_tail::{
++    TurnTailViewModel, assistant_text, render_turn_tail_node,
++};
++use dsh_client_ui_chat::units::u116c::framework::{
++    SessionEventLike as TailSessionEventLike, SurfaceOp as TailSurfaceOp,
++};
++use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+ use dsh_client_ui_conversation::units::u117a::assembler::{
+     ConversationAssembler, ConversationSnapshot, Event,
+ };
+@@ -178,6 +188,7 @@ struct ChatRuntime {
+     terminals: Option<Arc<ClientTerminals>>,
+     error: Option<String>,
+     revision: u64,
++    tail_rows: Vec<Row>,
+ }
+ 
+ fn runtime_event(entry: &api::SessionEventLikeEntry) -> BrowserEvent {
+@@ -206,6 +217,36 @@ fn runtime_event(entry: &api::SessionEventLikeEntry) -> BrowserEvent {
+     }
+ }
+ 
++fn tail_surface_op(value: &Value) -> Option<TailSurfaceOp> {
++    if value.as_str() == Some("append") {
++        return Some(TailSurfaceOp::Append);
++    }
++    if value.get("op").and_then(Value::as_str) == Some("replace") {
++        let start_seq = value.get("startSeq").and_then(Value::as_u64)?;
++        let end_seq = value.get("endSeq").and_then(Value::as_u64)?;
++        return Some(TailSurfaceOp::Replace { start_seq, end_seq });
++    }
++    None
++}
++
++fn runtime_tail_event(entry: &api::SessionEventLikeEntry) -> Option<TailSessionEventLike> {
++    let api::SessionEventLikeEntry::Event(event) = entry else {
++        return None;
++    };
++    Some(TailSessionEventLike {
++        event_type: event.event_type.clone(),
++        seq: u64::try_from(event.seq).ok()?,
++        time: u64::try_from(event.time).unwrap_or(0),
++        data: event.data.clone(),
++        surface_op: event.surface_op.as_ref().and_then(tail_surface_op),
++    })
++}
++
++fn runtime_tail_rows(entries: &[api::SessionEventLikeEntry]) -> Vec<Row> {
++    let events: Vec<_> = entries.iter().filter_map(runtime_tail_event).collect();
++    transcript_tail_rows(&events)
++}
++
+ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
+     let event = runtime_event(entry);
+     CentralEvent {
+@@ -236,6 +277,7 @@ impl ChatRuntime {
+     }
+ 
+     fn replace_entries(&mut self, entries: Vec<api::SessionEventLikeEntry>) {
++        self.tail_rows = runtime_tail_rows(&entries);
+         self.entries = entries;
+         self.rebuild();
+         self.revision = self.revision.saturating_add(1);
+@@ -622,7 +664,10 @@ fn row_resident_bytes(row: &Row) -> usize {
+             metadata,
+             ..
+         } => args_raw.len() + result_text.len() + metadata.as_ref().map_or(0, String::len),
+-        _ => 0,
++        Row::TurnTail { data, .. } => data
++            .closing
++            .as_ref()
++            .map_or(0, |closing| assistant_text(&closing.blocks).len()),
+     };
+     std::mem::size_of::<Row>() + text_bytes
+ }
+@@ -3003,6 +3048,57 @@ impl HarnessShell {
+         .detach();
+     }
+ 
++    fn fork_active_session_at(&mut self, at_seq: u64, cx: &mut Context<Self>) {
++        let (sessions, source_session_id, terminals) = {
++            let runtime = self.runtime.read(cx);
++            (
++                runtime.sessions.clone(),
++                runtime.active_session_id.clone(),
++                runtime.terminals.clone(),
++            )
++        };
++        let (Some(sessions), Some(source_session_id), Some(terminals)) =
++            (sessions, source_session_id, terminals)
++        else {
++            self.runtime.update(cx, |runtime, cx| {
++                runtime.error = Some("Host session is not connected".into());
++                cx.notify();
++            });
++            return;
++        };
++        let runtime_entity = self.runtime.clone();
++        let shell_entity = cx.entity();
++        cx.spawn(async move |_, cx| {
++            let result = sessions
++                .fork(source_session_id, Some(at_seq as i64), true, None, None)
++                .await;
++            match result {
++                Ok(child_id) => {
++                    let _ = cx.update(|cx| {
++                        install_session_runtime(
++                            runtime_entity,
++                            sessions,
++                            terminals,
++                            child_id.clone(),
++                            cx,
++                        );
++                        let _ = shell_entity.update(cx, |this, cx| {
++                            this.workspace_snapshot.selected_session = Some(child_id.to_string());
++                            this.publish_workspace_snapshot(cx);
++                        });
++                    });
++                }
++                Err(error) => {
++                    let _ = runtime_entity.update(cx, |runtime, cx| {
++                        runtime.error = Some(error.to_string());
++                        cx.notify();
++                    });
++                }
++            }
++        })
++        .detach();
++    }
++
+     fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+         self.reset_session(cx);
+         let focus = self.composer.read(cx).focus_handle(cx);
+@@ -5500,6 +5596,8 @@ impl HarnessShell {
+         let runtime_state = self.runtime.read(cx);
+         let snapshot = runtime_state.snapshot();
+         let runtime_error = runtime_state.error.clone();
++        let tail_rows = runtime_state.tail_rows.clone();
++        let fork_service_available = runtime_state.sessions.is_some();
+         let workflow_nodes = self.central_engine.view_nodes("chat");
+         let blank =
+             snapshot.rows.is_empty() && workflow_nodes.is_empty() && runtime_error.is_none();
+@@ -5632,14 +5730,13 @@ impl HarnessShell {
+             let width = conv::chat_content_width(column);
+             let mut transcript_rows = Vec::new();
+             let mut resident_bytes = 0usize;
+-            for row in browser_rows_within(
++            let mut projected_rows = browser_rows_within(
+                 &snapshot,
+                 chat_language,
+                 self.transcript_limits.max_item_bytes,
+-            )
+-            .into_iter()
+-            .rev()
+-            {
++            );
++            merge_browser_tail_rows(&mut projected_rows, tail_rows);
++            for row in projected_rows.into_iter().rev() {
+                 let row_bytes = row_resident_bytes(&row);
+                 if transcript_rows.len() >= self.transcript_limits.max_items
+                     || resident_bytes + row_bytes > self.transcript_limits.max_bytes
+@@ -5665,9 +5762,57 @@ impl HarnessShell {
+             if self.transcript_list.item_count() != row_count {
+                 self.transcript_list.reset(row_count);
+             }
++            let chat_locale = Locale::from_tag(chat_language).unwrap_or_default();
++            let shell_entity = cx.entity();
+             let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+                 let row = if index < chat_row_count {
+-                    render_row(&transcript_rows[index], cx)
++                    match &transcript_rows[index] {
++                        Row::TurnTail {
++                            data,
++                            has_later_chat_node,
++                            ..
++                        } => {
++                            let copy_text = data
++                                .closing
++                                .as_ref()
++                                .map(|closing| assistant_text(&closing.blocks))
++                                .unwrap_or_default();
++                            let copy_action: RowCallback = Rc::new(move |_, cx| {
++                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
++                            });
++                            let branch_entity = shell_entity.clone();
++                            let at_seq = data.seq;
++                            let branch_action: RowCallback = Rc::new(move |_, cx| {
++                                let _ = branch_entity
++                                    .update(cx, |this, cx| this.fork_active_session_at(at_seq, cx));
++                            });
++                            let usage_toggle: RowCallback = Rc::new(|_, _| {});
++                            let now_ms = std::time::SystemTime::now()
++                                .duration_since(std::time::UNIX_EPOCH)
++                                .map(|duration| duration.as_millis() as i64)
++                                .unwrap_or(0);
++                            let model = TurnTailViewModel {
++                                fork_allowed: fork_service_available,
++                                has_later_chat_node: *has_later_chat_node,
++                                now_ms,
++                                ..TurnTailViewModel::default()
++                            };
++                            render_turn_tail_node(
++                                &format!("browser-turn-tail-{}", data.turn),
++                                data,
++                                &model,
++                                None,
++                                Vec::new(),
++                                None,
++                                copy_action,
++                                branch_action,
++                                usage_toggle,
++                                chat_locale,
++                                cx,
++                            )
++                        }
++                        row => render_row(row, cx),
++                    }
+                 } else {
+                     div()
+                         .flex()
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index 27f805eb..e2702798 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -172,6 +172,36 @@ fn browser_seq(seq: f64) -> u64 {
+     (seq.max(0.0) * 1024.0).round() as u64
+ }
+ 
++fn browser_row_order_key(row: &Row) -> (u64, u8) {
++    let seq = match row {
++        Row::User { seq, .. }
++        | Row::Assistant { seq, .. }
++        | Row::Reasoning { seq, .. }
++        | Row::Process { seq, .. }
++        | Row::Tool { seq, .. }
++        | Row::Notice { seq, .. }
++        | Row::Error { seq, .. }
++        | Row::TurnTail { seq, .. } => *seq,
++    };
++    (seq, u8::from(matches!(row, Row::TurnTail { .. })))
++}
++
++/// Merge completed-turn footer rows into browser-projected rows.
++///
++/// Browser rows use the scaled fractional-transcript coordinate system while
++/// the durable tail bridge keeps raw Session sequence numbers. Scale only the
++/// row anchor here; `TurnTailChatData.seq` remains the exact durable boundary
++/// sent back to the Host when the branch action is invoked.
++pub fn merge_browser_tail_rows(rows: &mut Vec<Row>, tail_rows: Vec<Row>) {
++    for mut row in tail_rows {
++        if let Row::TurnTail { seq, data, .. } = &mut row {
++            *seq = browser_seq(data.seq as f64);
++        }
++        rows.push(row);
++    }
++    rows.sort_by_key(browser_row_order_key);
++}
++
+ fn compact_json(value: &serde_json::Value) -> String {
+     serde_json::to_string(value).unwrap_or_else(|_| "{}".into())
+ }
+@@ -583,4 +613,41 @@ mod tests {
+         assert!(matches!(&r[1], Row::Process { calls: 1, .. }));
+         assert!(matches!(&r[2], Row::Assistant { text, .. } if text == "done"));
+     }
++
++    #[test]
++    fn merged_tail_uses_browser_anchor_but_keeps_durable_fork_boundary() {
++        let mut rows = vec![
++            Row::Assistant {
++                seq: browser_seq(3.0),
++                text: "answer".into(),
++                streaming: false,
++                metadata: None,
++            },
++            Row::Notice {
++                seq: browser_seq(5.0),
++                text: "later".into(),
++            },
++        ];
++        merge_browser_tail_rows(
++            &mut rows,
++            vec![Row::TurnTail {
++                seq: 4,
++                data: Box::new(TurnTailChatData {
++                    turn: 1,
++                    seq: 4,
++                    time: 4,
++                    closing: None,
++                    branch_unavailable: false,
++                    token_usage: None,
++                }),
++                has_later_chat_node: false,
++            }],
++        );
++        assert_eq!(rows.len(), 3);
++        let Row::TurnTail { seq, data, .. } = &rows[1] else {
++            panic!("tail must sort between the closing row and later browser row");
++        };
++        assert_eq!(*seq, browser_seq(4.0));
++        assert_eq!(data.seq, 4);
++    }
+ }

@@ -1,0 +1,184 @@
+{
+  "files": 8,
+  "ast": {
+    "elements": 211,
+    "fragments": 5,
+    "expressions": 627,
+    "attributes": 586,
+    "spreads": 18,
+    "eventAttributes": 65,
+    "conditionalExpressions": 45,
+    "logicalAndOrJsx": 16,
+    "mapCallJsx": 7,
+    "whitespaceSensitiveText": 0,
+    "textNodes": 0
+  },
+  "extracted": {
+    "elements": 211,
+    "fragments": 5,
+    "expressions": 143,
+    "attributes": 586,
+    "spreads": 18,
+    "eventAttributes": 65,
+    "nestedJsx": 0
+  },
+  "expressionKinds": {
+    "PropertyAccessExpression": 141,
+    "Identifier": 155,
+    "FalseKeyword": 1,
+    "BinaryExpression": 44,
+    "ConditionalExpression": 45,
+    "CallExpression": 100,
+    "PrefixUnaryExpression": 4,
+    "FirstLiteralToken": 6,
+    "ArrowFunction": 48,
+    "ParenthesizedExpression": 3,
+    "NullKeyword": 1,
+    "ObjectLiteralExpression": 4,
+    "ElementAccessExpression": 54,
+    "TemplateExpression": 14,
+    "ArrayLiteralExpression": 1,
+    "AsExpression": 4,
+    "JsxElement": 2
+  },
+  "examples": {
+    "whitespaceSensitiveText": [],
+    "conditionalExpressions": [
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "247:58",
+        "text": "scroll.followingTail ? '' : undefined"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "250:30",
+        "text": "deferCompletedTurns && scroll.initialized\n              && (running || motionTail || pendingInputs.length > 0) ? '' : undefined"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "274:33",
+        "text": "state === current ? undefined : css.historyHidden"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "141:46",
+        "text": "node.code === 'ACCOUNT_SIGNED_OUT' || node.code === 'INTERRUPTED' ? t('message.taskStopped') : t('message.turnError')"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "225:32",
+        "text": "batchStart ? 'start' : undefined"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "388:50",
+        "text": "error === undefined ? 'ok' : 'error'"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "389:12",
+        "text": "error?.includes('\\n') ? error : null"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "391:53",
+        "text": "available ? openCompaction : undefined"
+      }
+    ],
+    "logicalAndOrJsx": [
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "237:7",
+        "operator": "AmpersandAmpersandToken",
+        "text": "scroll.initialized && (\n        <TurnNavigator\n          items={railItems}\n          activeTurn={scroll.activeTurn}\n          busyTurn={scroll.busyTurn}\n          onNavigate={scrol"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "252:13",
+        "operator": "AmpersandAmpersandToken",
+        "text": "openState === 'loading' && <div className={css.hint}>{t('chat.loadingHistory')}</div>"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "253:13",
+        "operator": "AmpersandAmpersandToken",
+        "text": "openState === 'error' && openError !== null && (\n              <div className={css.openError}>\n                {t('chat.loadError', { message: openError.message, code: openError.co"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "258:13",
+        "operator": "AmpersandAmpersandToken",
+        "text": "(hasMore || historyWasPartial) && (\n              <div className={css.older} ref={scroll.historyEdgeRef} data-chat-history={historyLoadStatus}>\n                <button type=\"button"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "306:7",
+        "operator": "AmpersandAmpersandToken",
+        "text": "!scroll.followingTail && (\n        <div className={css.toBottomSlot}>\n          <button\n            type=\"button\"\n            className={css.toBottom}\n            aria-label={t('ch"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "318:7",
+        "operator": "AmpersandAmpersandToken",
+        "text": "fileOpenError !== null && (\n        <FileOpenErrorDialog\n          message={fileOpenError.message}\n          busy={fileOpenBusy}\n          onClose={closeFileOpenError}\n          on"
+      },
+      {
+        "file": "packages/client/ui-chat/src/client/chat/MessageItem.tsx",
+        "at": "144:7",
+        "operator": "AmpersandAmpersandToken",
+        "text": "node.code !== undefined && node.code !== 'INTERRUPTED' && <code className={css.turnErrorCode}>{node.code}</code>"
+      },
+      {
+        "file": "packages/client/ui-settings-account/src/client/DesktopOnboarding.tsx",
+        "at": "107:9",
+        "operator": "AmpersandAmpersandToken",
+        "text": "step === 'welcome' && <OnboardingWelcomeStep t={t} locale={locale} heading={heading} busy={busy} onStart={() => { click('next'); go('credit') }} />"
+      }
+    ],
+    "mapCallJsx": [
+      {
+        "file": "packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "at": "262:19",
+        "text": "([\n                    ['more', t('chat.loadOlder')],\n                    ['loading', t('chat.loadingOlder')],\n                    ['processing', t('chat.processingOlder')],\n      "
+      },
+      {
+        "file": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "at": "428:9",
+        "text": "configured.map((row) => {\n          const target = targetOf(row)\n          const namespace = state.namespaces.get(target.settingsNs)\n          /* v8 ignore next -- the join marks a"
+      },
+      {
+        "file": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+        "at": "635:25",
+        "text": "addable.map(({ row }) => (\n                          <option key={row.entry.provider} value={row.entry.provider}>{row.entry.displayName}</option>\n                        ))"
+      },
+      {
+        "file": "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+        "at": "350:9",
+        "text": "rowState.rows.map(({ model, key, expanded, order }, index) => (\n          <ModelRow\n            key={key}\n            rowKey={key}\n            order={order}\n            model={mode"
+      },
+      {
+        "file": "packages/client/ui-settings-models/src/client/ModelListEditor.tsx",
+        "at": "438:15",
+        "text": "visibleCandidates.map(candidate => (\n                <li key={candidate.id} className={styles['candidate']}>\n                  <label className={styles['candidateLabel']}>\n        "
+      },
+      {
+        "file": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+        "at": "107:5",
+        "text": "([true, false] as const).map((builtIn) => {\n      const rows = state.rows.filter(row => isBuiltInPreset(row) === builtIn\n        && (developerTools || !requiresCodingTools(row)))\n "
+      },
+      {
+        "file": "packages/client/ui-agent-preset/src/client/AgentPresetSection.tsx",
+        "at": "115:11",
+        "text": "rows.map((row) => {\n            const display = presetDisplayText(row, t)\n            const help = presetGuide(row.id, builtIn ? 'system' : 'user')\n            const selectionActio"
+      }
+    ]
+  },
+  "coverage": {
+    "elements": "211/211",
+    "fragments": "5/5",
+    "expressions": "143/627",
+    "attributes": "586/586",
+    "spreads": "18/18",
+    "eventAttributes": "65/65"
+  }
+}

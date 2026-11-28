@@ -1,0 +1,110 @@
+{
+  "backend_first_seen": null,
+  "final_before_sigterm": {
+    "elapsed_ms": 20034.027,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+        "pgid": 37953,
+        "pid": 37953,
+        "ppid": 37951,
+        "rss_mib": 93.938
+      }
+    ],
+    "total_rss_mib": 93.938,
+    "type": "sample"
+  },
+  "first_sample": {
+    "elapsed_ms": 67.554,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+        "pgid": 37953,
+        "pid": 37953,
+        "ppid": 37951,
+        "rss_mib": 0.547
+      }
+    ],
+    "total_rss_mib": 0.547,
+    "type": "sample"
+  },
+  "idle_10s": {
+    "elapsed_ms": 9980.964,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+        "pgid": 37953,
+        "pid": 37953,
+        "ppid": 37951,
+        "rss_mib": 93.984
+      }
+    ],
+    "total_rss_mib": 93.984,
+    "type": "sample"
+  },
+  "launch_2s": {
+    "elapsed_ms": 1940.615,
+    "process_count": 1,
+    "process_names": [
+      "dsh-gpui"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+        "pgid": 37953,
+        "pid": 37953,
+        "ppid": 37951,
+        "rss_mib": 58.0
+      }
+    ],
+    "total_rss_mib": 58.0,
+    "type": "sample"
+  },
+  "node_bridge_first_seen": {
+    "elapsed_ms": 1588.776,
+    "process_count": 3,
+    "process_names": [
+      "dsh-gpui",
+      "dsh-baseline-debug",
+      "node"
+    ],
+    "processes": [
+      {
+        "comm": "/private/tmp/dsh2-memory-budget-validation-target/debug/dsh-gpui",
+        "pgid": 37953,
+        "pid": 37953,
+        "ppid": 37951,
+        "rss_mib": 49.547
+      },
+      {
+        "comm": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/memory-budget-validation/bin/dsh-baseline-debug",
+        "pgid": 37979,
+        "pid": 37979,
+        "ppid": 37953,
+        "rss_mib": 18.734
+      },
+      {
+        "comm": "node",
+        "pgid": 37979,
+        "pid": 37988,
+        "ppid": 37979,
+        "rss_mib": 0.391
+      }
+    ],
+    "total_rss_mib": 68.672,
+    "type": "sample"
+  },
+  "peak": 94.062
+}

@@ -1,0 +1,25 @@
+{
+  "summary": "Verified oracle parity for the shortcuts editor and committed an isolated GPUI editor retry-state fix. The Rust editor previously discarded failed/stale captured bindings even though the oracle preserves them and offers retry-save. Added retry state preservation/clearing and a localized retry-save control in ui-shortcuts view.rs. Broader GPUI shell integration remains an exact centrally owned seam: apps/dsh-gpui/src/shortcuts.rs exists but main.rs never declares/uses it and still hardcodes keybindings.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-7e08ea26f5/lane-results/shortcuts-editor-parity",
+  "status": "partial",
+  "defects_confirmed": [
+    "Rust GPUI shortcut editor lost failed or stale captured bindings and did not render the oracle's localized retry-save action; fixed in rust/crates/client/ui-shortcuts/src/units/u142c/view.rs.",
+    "GPUI shell shortcut surface is not integrated: rust/apps/dsh-gpui/src/shortcuts.rs contains the integration helpers, but rust/apps/dsh-gpui/src/main.rs does not declare mod shortcuts, has no ShortcutSystem/settings row wiring, and still registers direct keybindings near lines 6020-6029. Left as centrally owned shell seam per lane constraints."
+  ],
+  "fixes_made": [
+    "Committed 5868dfbf9bedafbd40499b712b61f0733d61aa61: added Edit.retry state; preserved failed Write::Set and stale captured bindings; cleared retry on new capture/preview/submission; rendered localized retry-save when revision is current and the editor is writable."
+  ],
+  "branch": "vm3rem2/shortcuts-editor-parity",
+  "commit": "5868dfbf9bedafbd40499b712b61f0733d61aa61",
+  "validation": [
+    "rustfmt --edition 2024 /Users/devin/dsh2-lane-shortcuts-editor-parity/rust/crates/client/ui-shortcuts/src/units/u142c/view.rs passed.",
+    "git diff --check passed before commit.",
+    "CARGO_TARGET_DIR=/tmp/dsh2-shortcuts-editor-parity-target cargo check -p dsh-client-ui-shortcuts passed: Finished dev profile in 1m 50s; only upstream future-incompatibility warnings for block and proc-macro-error2.",
+    "CARGO_TARGET_DIR=/tmp/dsh2-shortcuts-editor-parity-target cargo test -p dsh-client-ui-shortcuts --lib attempted twice but could not reach crate tests because the shared VM ran out of disk during dependency compilation/linking; no test failure was observed.",
+    "/tmp/dsh2-shortcuts-editor-parity-target removed before finishing."
+  ],
+  "blockers": [
+    "Shared VM disk exhaustion prevented completion of cargo test -p dsh-client-ui-shortcuts --lib; compile-only cargo check passed after space became available.",
+    "Complete GPUI configurable-shortcut surface integration requires centrally owned shell composition/lifecycle/keybinding migration and was intentionally not implemented in this isolated lane."
+  ]
+}

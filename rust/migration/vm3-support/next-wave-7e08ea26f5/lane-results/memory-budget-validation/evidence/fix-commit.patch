@@ -1,0 +1,157 @@
+commit fdfb1e567d4703237e85c2130ea70b6d258cb8fb
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 01:25:15 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 01:25:15 2026 -0800
+
+    Cancel superseded desktop session transcript pollers
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ rust/apps/dsh-gpui/src/main.rs | 87 ++++++++++++++++++++++++++++++++++--------
+ 1 file changed, 72 insertions(+), 15 deletions(-)
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 88a8fc66..8ac1b3c5 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -174,6 +174,7 @@ struct ChatRuntime {
+     workspaces: Option<Arc<ClientWorkspaceModel>>,
+     workspace_follow: Option<remote::NativeWorkspaceFollowControl>,
+     active_session_id: Option<api::SessionId>,
++    session_install_generation: u64,
+     reference: Option<SessionReference>,
+     terminals: Option<Arc<ClientTerminals>>,
+     error: Option<String>,
+@@ -226,6 +227,16 @@ fn runtime_central_event(entry: &api::SessionEventLikeEntry) -> CentralEvent {
+ }
+ 
+ impl ChatRuntime {
++    fn begin_session_install(&mut self, session_id: api::SessionId) -> u64 {
++        self.session_install_generation = self.session_install_generation.wrapping_add(1);
++        self.active_session_id = Some(session_id);
++        self.session_install_generation
++    }
++
++    fn is_current_session_install(&self, generation: u64) -> bool {
++        self.session_install_generation == generation
++    }
++
+     fn snapshot(&self) -> BrowserTranscriptSnapshot {
+         self.assembler.snapshot()
+     }
+@@ -281,40 +292,62 @@ fn install_session_runtime(
+         return;
+     };
+     let entity = runtime_entity.clone();
+-    let _ = entity.update(cx, |runtime, cx| {
+-        runtime.active_session_id = Some(session_id.clone());
++    let install_generation = entity.update(cx, |runtime, cx| {
++        let generation = runtime.begin_session_install(session_id.clone());
+         cx.notify();
++        generation
+     });
+     cx.spawn(async move |cx| match reference.ready().await {
+         Ok(binding) => {
+             let source = binding.event_source.clone();
+             let initial = source.snapshot().entries.clone();
+-            let _ = entity.update(cx, |runtime, cx| {
+-                runtime.reference = Some(reference);
+-                runtime.session = Some(binding.session.clone());
+-                runtime.sessions = Some(sessions.clone());
+-                runtime.terminals = Some(terminals.clone());
+-                runtime.replace_entries(initial);
+-                cx.notify();
+-            });
++            let installed = entity
++                .update(cx, |runtime, cx| {
++                    if !runtime.is_current_session_install(install_generation) {
++                        return false;
++                    }
++                    runtime.reference = Some(reference);
++                    runtime.session = Some(binding.session.clone());
++                    runtime.sessions = Some(sessions.clone());
++                    runtime.terminals = Some(terminals.clone());
++                    runtime.replace_entries(initial);
++                    cx.notify();
++                    true
++                })
++                .unwrap_or(false);
++            if !installed {
++                return;
++            }
+             let source = binding.event_source.clone();
+             cx.spawn(async move |cx| {
+                 let mut revision = 0;
+                 loop {
+                     gpui::Timer::after(std::time::Duration::from_millis(100)).await;
++                    let active = entity
++                        .update(cx, |runtime, _| {
++                            runtime.is_current_session_install(install_generation)
++                        })
++                        .unwrap_or(false);
++                    if !active {
++                        break;
++                    }
+                     let window = source.snapshot();
+                     if window.revision == revision {
+                         continue;
+                     }
+                     revision = window.revision;
+                     let entries = window.entries.clone();
+-                    if entity
++                    let applied = entity
+                         .update(cx, |runtime, cx| {
++                            if !runtime.is_current_session_install(install_generation) {
++                                return false;
++                            }
+                             runtime.replace_entries(entries);
+                             cx.notify();
++                            true
+                         })
+-                        .is_err()
+-                    {
++                        .unwrap_or(false);
++                    if !applied {
+                         break;
+                     }
+                 }
+@@ -323,8 +356,10 @@ fn install_session_runtime(
+         }
+         Err(error) => {
+             let _ = entity.update(cx, |runtime, cx| {
+-                runtime.error = Some(error);
+-                cx.notify();
++                if runtime.is_current_session_install(install_generation) {
++                    runtime.error = Some(error);
++                    cx.notify();
++                }
+             });
+         }
+     })
+@@ -6151,3 +6186,25 @@ fn main() {
+         cx.activate(true);
+     });
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn newer_session_install_supersedes_prior_generation_even_for_same_session() {
++        let mut runtime = ChatRuntime::default();
++        let first = runtime.begin_session_install(api::SessionId::new("session-a"));
++        assert!(runtime.is_current_session_install(first));
++        let second = runtime.begin_session_install(api::SessionId::new("session-b"));
++        assert!(!runtime.is_current_session_install(first));
++        assert!(runtime.is_current_session_install(second));
++        let reselected = runtime.begin_session_install(api::SessionId::new("session-b"));
++        assert!(!runtime.is_current_session_install(second));
++        assert!(runtime.is_current_session_install(reselected));
++        assert_eq!(
++            runtime.active_session_id,
++            Some(api::SessionId::new("session-b"))
++        );
++    }
++}

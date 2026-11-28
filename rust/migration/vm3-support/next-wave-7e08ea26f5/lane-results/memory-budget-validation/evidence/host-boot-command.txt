@@ -1,0 +1,3 @@
+state=/tmp/dsh-boot-memory-state-EIB6
+HOME=<isolated> DSH_HOME=<isolated> DSH_RUNTIME_DIR=/Users/devin/dsh2-lane-memory-budget-validation python3 memory_sampler.py -- bin/dsh-baseline-debug web --no-open --host 127.0.0.1 --port 0
+sampler-code=1
