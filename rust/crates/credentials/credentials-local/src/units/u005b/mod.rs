@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -18,8 +19,10 @@ use dsh_credentials_credentials::units::u007a::{
 use dsh_prelude::async_trait;
 use dsh_prelude::serde::{Deserialize, Serialize};
 use dsh_prelude::serde_json::{Map, Value};
+use rowan::ast::AstNode as _;
 use tokio::sync::{Mutex, broadcast};
-use yaml_rust2::{Yaml, YamlEmitter, YamlLoader};
+use yaml_edit::{Mapping, ScalarValue, YamlFile};
+use yaml_rust2::{Yaml, YamlLoader};
 
 pub const CREDENTIALS_FILENAME: &str = ".credentials.yaml";
 pub const DOCUMENT_VERSION: u64 = 1;
@@ -157,34 +160,6 @@ fn yaml_to_json(value: &Yaml, where_: &str) -> LocalResult<Value> {
     }
 }
 
-fn json_to_yaml(value: &Value) -> Yaml {
-    match value {
-        Value::Null => Yaml::Null,
-        Value::Bool(value) => Yaml::Boolean(*value),
-        Value::Number(number) => {
-            if let Some(value) = number.as_i64() {
-                Yaml::Integer(value)
-            } else if let Some(value) = number.as_u64() {
-                if let Ok(value) = i64::try_from(value) {
-                    Yaml::Integer(value)
-                } else {
-                    Yaml::Real(value.to_string())
-                }
-            } else {
-                Yaml::Real(number.as_f64().unwrap_or(0.0).to_string())
-            }
-        }
-        Value::String(value) => Yaml::String(value.clone()),
-        Value::Array(values) => Yaml::Array(values.iter().map(json_to_yaml).collect()),
-        Value::Object(object) => Yaml::Hash(
-            object
-                .iter()
-                .map(|(key, value)| (Yaml::String(key.clone()), json_to_yaml(value)))
-                .collect(),
-        ),
-    }
-}
-
 fn hash_to_json_map(
     yaml: &Yaml,
     filename: &str,
@@ -232,24 +207,6 @@ fn parse_refs(section: Option<&Yaml>, filename: &str) -> LocalResult<BTreeMap<St
         refs.insert(key, value);
     }
     Ok(refs)
-}
-
-fn validate_json_payload(value: &Value, where_: &str) -> LocalResult<()> {
-    match value {
-        Value::Null | Value::String(_) | Value::Bool(_) | Value::Number(_) => Ok(()),
-        Value::Array(values) => {
-            for value in values {
-                validate_json_payload(value, where_)?;
-            }
-            Ok(())
-        }
-        Value::Object(object) => {
-            for value in object.values() {
-                validate_json_payload(value, where_)?;
-            }
-            Ok(())
-        }
-    }
 }
 
 fn parse_record(key: &str, value: Value, filename: &str) -> LocalResult<CredentialRecord> {
@@ -321,7 +278,8 @@ fn parse_record(key: &str, value: Value, filename: &str) -> LocalResult<Credenti
                     "credentials-local: record \"{key}\" in {filename} has no payload"
                 ))
             })?;
-            validate_json_payload(&payload, &format!("record \"{key}\" payload in {filename}"))?;
+            // serde_json values are already finite and acyclic, so the
+            // oracle's JSON-round-trip payload validation is inherent here.
             Ok(CredentialRecord::Grant { payload })
         }
         None => Err(error(format!(
@@ -391,7 +349,7 @@ pub fn parse_credentials_document(text: &str, filename: &str) -> LocalResult<Cre
         )));
     }
     let version = yaml_to_json(&top["version"], "version")?;
-    if version != Value::from(DOCUMENT_VERSION) {
+    if version != DOCUMENT_VERSION {
         return Err(error(format!(
             "credentials-local: {filename} declares version {}; this build reads version {DOCUMENT_VERSION}",
             dsh_prelude::serde_json::to_string(&version).unwrap_or_default(),
@@ -488,58 +446,502 @@ pub fn mask_credential(value: &str) -> String {
     }
 }
 
-fn record_to_value(record: &CredentialRecord) -> Value {
-    dsh_prelude::serde_json::to_value(record).expect("credential records serialize")
+/// One credential-owned edit rendered into the otherwise untouched YAML text.
+#[derive(Debug, Clone)]
+enum DocumentEdit {
+    SetRef(String, String),
+    RemoveRef(String),
+    SetRecord(String, CredentialRecord),
+    RemoveRecord(String),
 }
 
-fn render_document(document: &CredentialsDocument) -> String {
-    let mut root = yaml_rust2::yaml::Hash::new();
-    root.insert(
-        Yaml::String("version".into()),
-        Yaml::Integer(DOCUMENT_VERSION as i64),
-    );
-    if !document.refs.is_empty() {
-        root.insert(
-            Yaml::String("refs".into()),
-            Yaml::Hash(
-                document
-                    .refs
-                    .iter()
-                    .map(|(key, value)| (Yaml::String(key.clone()), Yaml::String(value.clone())))
-                    .collect(),
-            ),
-        );
+fn line_spans(text: &str) -> Vec<(usize, usize)> {
+    let mut spans = Vec::new();
+    let mut start = 0;
+    for (index, byte) in text.bytes().enumerate() {
+        if byte == b'\n' {
+            spans.push((start, index + 1));
+            start = index + 1;
+        }
     }
-    if !document.records.is_empty() {
-        root.insert(
-            Yaml::String("records".into()),
-            Yaml::Hash(
-                document
-                    .records
-                    .iter()
-                    .map(|(key, value)| {
-                        (
-                            Yaml::String(key.clone()),
-                            json_to_yaml(&record_to_value(value)),
-                        )
-                    })
-                    .collect(),
-            ),
-        );
+    if start < text.len() {
+        spans.push((start, text.len()));
     }
-    for (key, value) in &document.foreign {
-        root.insert(Yaml::String(key.clone()), json_to_yaml(value));
+    spans
+}
+
+fn line_content(text: &str, span: (usize, usize)) -> &str {
+    text[span.0..span.1].trim_end_matches(&['\r', '\n'][..])
+}
+
+fn comment_or_blank(line: &str) -> bool {
+    let trimmed = line.trim_start_matches([' ', '\t']);
+    trimmed.is_empty() || trimmed.starts_with('#')
+}
+
+/// Remove the blank/comment region owned by an entry before reparsing for the
+/// CST removal. The oracle attaches leading blanks before a section's first
+/// entry to the section layout, while a later entry owns its whole contiguous
+/// preceding blank/comment region.
+fn strip_entry_annotation(text: &str, entry_start: usize, first_entry: bool) -> Option<String> {
+    let spans = line_spans(text);
+    let entry_line = spans
+        .iter()
+        .position(|(start, end)| entry_start >= *start && entry_start < *end)?;
+    let mut region_start = entry_line;
+    while region_start > 0 {
+        let previous = region_start - 1;
+        if !comment_or_blank(line_content(text, spans[previous])) {
+            break;
+        }
+        region_start = previous;
     }
-    let mut output = String::new();
-    let mut emitter = YamlEmitter::new(&mut output);
-    emitter.compact(false);
-    emitter
-        .dump(&Yaml::Hash(root))
-        .expect("writing to a string cannot fail");
-    if !output.ends_with('\n') {
-        output.push('\n');
+    let remove_start_line = if first_entry {
+        // The oracle puts leading blank lines before a section's first entry
+        // in the section layout rather than in `commentBefore`; clearing that
+        // comment removes every following comment/blank line but leaves the
+        // leading blanks in place.
+        (region_start..entry_line).find(|line| {
+            line_content(text, spans[*line])
+                .trim_start_matches([' ', '\t'])
+                .starts_with('#')
+        })?
+    } else {
+        // A later pair owns its whole contiguous preceding blank/comment
+        // region in the oracle's CST, including blank lines before the first
+        // comment. Deleting the pair removes that entire region.
+        if region_start == entry_line {
+            return None;
+        }
+        region_start
+    };
+    let remove_start = spans[remove_start_line].0;
+    let remove_end = spans[entry_line].0;
+    Some(format!("{}{}", &text[..remove_start], &text[remove_end..]))
+}
+
+fn strip_delete_annotation(text: &str, section: &str, key: &str) -> Option<String> {
+    let file = YamlFile::from_str(text).ok()?;
+    let root = file.document()?.as_mapping()?;
+    let section = root.get_mapping(section)?;
+    let entry = section.find_entry_by_key(key)?;
+    let entry_start: usize = entry.syntax().text_range().start().into();
+    let first_entry = section
+        .entries()
+        .next()
+        .is_some_and(|first| first.syntax().text_range() == entry.syntax().text_range());
+    strip_entry_annotation(text, entry_start, first_entry)
+}
+
+/// Normalize a document that has comments but no YAML content the way the
+/// oracle's parser does: leading whitespace-only lines and comment indentation
+/// are stream layout rather than content, and the first mapping that a write
+/// creates starts one blank line after the final comment.
+fn comment_only_layout(text: &str) -> Option<String> {
+    if text.is_empty() {
+        return None;
     }
-    output
+    let lines: Vec<&str> = text.lines().collect();
+    if !lines.iter().all(|line| comment_or_blank(line)) {
+        return None;
+    }
+    if !lines
+        .iter()
+        .any(|line| line.trim_start_matches([' ', '\t']).starts_with('#'))
+    {
+        return Some(String::new());
+    }
+    let mut normalized = Vec::new();
+    for line in lines.iter().skip_while(|line| line.trim().is_empty()) {
+        let trimmed = line.trim_start_matches([' ', '\t']);
+        if let Some(comment) = trimmed.strip_prefix('#') {
+            normalized.push(format!("#{comment}"));
+        } else {
+            normalized.push(String::new());
+        }
+    }
+    while normalized.last().is_some_and(|line| line.is_empty()) {
+        normalized.pop();
+    }
+    Some(format!("{}\n\n", normalized.join("\n")))
+}
+
+fn editable_document(text: &str) -> LocalResult<(YamlFile, yaml_edit::Document)> {
+    let file = YamlFile::from_str(text)
+        .map_err(|_| error("credentials-local: cannot edit the credentials document losslessly"))?;
+    let document = file.ensure_document();
+    if !document.set("version", DOCUMENT_VERSION) {
+        return Err(error(
+            "credentials-local: cannot edit a non-mapping credentials document",
+        ));
+    }
+    Ok((file, document))
+}
+
+fn editable_section(root: &Mapping, section: &str) -> LocalResult<Mapping> {
+    if let Some(mapping) = root.get_mapping(section) {
+        return Ok(mapping);
+    }
+    root.set(section, Mapping::new_pending_block());
+    root.get_mapping(section)
+        .ok_or_else(|| error("credentials-local: cannot edit the credentials document losslessly"))
+}
+
+/// Whether a block-context plain scalar reads back as exactly this string.
+/// Interior indicator characters such as `!` are valid YAML here; the oracle's
+/// emitter leaves them plain, so its visible spelling is matched rather than
+/// yaml-edit's more conservative quoting heuristic.
+fn oracle_plain_safe(value: &str) -> bool {
+    if value.is_empty()
+        || value != value.trim()
+        || value.contains(['\n', '\r'])
+        || value.starts_with("---")
+        || value.starts_with("...")
+    {
+        return false;
+    }
+    if value.chars().any(|ch| {
+        !matches!(ch, '\t' | '\x20'..='\x7e' | '\u{a0}'..='\u{fffd}' | '\u{10000}'..)
+            || matches!(ch, '\u{2028}' | '\u{2029}' | '\u{feff}')
+    }) {
+        return false;
+    }
+    let mut chars = value.chars().peekable();
+    let first = chars.next().expect("non-empty");
+    if matches!(
+        first,
+        ',' | '['
+            | ']'
+            | '{'
+            | '}'
+            | '#'
+            | '&'
+            | '*'
+            | '!'
+            | '|'
+            | '>'
+            | '\''
+            | '"'
+            | '%'
+            | '@'
+            | '`'
+    ) || (matches!(first, '-' | '?' | ':') && chars.peek().is_none_or(|ch| ch.is_whitespace()))
+    {
+        return false;
+    }
+    let mut previous = first;
+    for (index, ch) in value.char_indices().skip(1) {
+        if ch == '#' && previous.is_whitespace() {
+            return false;
+        }
+        if ch == ':' {
+            let next = value[index + ch.len_utf8()..].chars().next();
+            if next.is_none_or(|next| next.is_whitespace()) {
+                return false;
+            }
+        }
+        previous = ch;
+    }
+    if matches!(
+        value,
+        "null"
+            | "Null"
+            | "NULL"
+            | "~"
+            | "true"
+            | "True"
+            | "TRUE"
+            | "false"
+            | "False"
+            | "FALSE"
+            | ".nan"
+            | ".NaN"
+            | ".NAN"
+    ) {
+        return false;
+    }
+    let unsigned = value
+        .strip_prefix('+')
+        .or_else(|| value.strip_prefix('-'))
+        .unwrap_or(value);
+    if matches!(unsigned, ".inf" | ".Inf" | ".INF") {
+        return false;
+    }
+    if value.parse::<f64>().is_ok()
+        || value.strip_prefix("0x").is_some_and(|digits| {
+            !digits.is_empty() && digits.chars().all(|ch| ch.is_ascii_hexdigit())
+        })
+        || value.strip_prefix("0o").is_some_and(|digits| {
+            !digits.is_empty() && digits.chars().all(|ch| matches!(ch, '0'..='7'))
+        })
+    {
+        return false;
+    }
+    true
+}
+
+/// Parse one already-spelled scalar into a node that can be copied into the
+/// lossless document tree.
+fn scalar_from_rendered_text(scalar_text: &str) -> LocalResult<yaml_edit::Scalar> {
+    let rendered = format!("value: {scalar_text}\n");
+    let document = yaml_edit::Document::from_str(&rendered)
+        .map_err(|_| error("credentials-local: cannot render a credential value"))?;
+    document
+        .as_mapping()
+        .and_then(|mapping| mapping.get("value"))
+        .and_then(|node| node.as_scalar().cloned())
+        .ok_or_else(|| error("credentials-local: cannot render a credential value"))
+}
+
+fn yaml_double_quoted(value: &str) -> String {
+    let mut rendered = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '\0' => rendered.push_str("\\0"),
+            '\u{7}' => rendered.push_str("\\a"),
+            '\u{8}' => rendered.push_str("\\b"),
+            '\t' => rendered.push_str("\\t"),
+            '\n' => rendered.push_str("\\n"),
+            '\u{b}' => rendered.push_str("\\v"),
+            '\u{c}' => rendered.push_str("\\f"),
+            '\r' => rendered.push_str("\\r"),
+            '\u{1b}' => rendered.push_str("\\e"),
+            '"' => rendered.push_str("\\\""),
+            '\\' => rendered.push_str("\\\\"),
+            ch if ch < ' ' || ch == '\u{7f}' => {
+                rendered.push_str(&format!("\\x{:02X}", ch as u32));
+            }
+            ch if matches!(
+                ch,
+                '\u{80}'..='\u{9f}' | '\u{2028}' | '\u{2029}' | '\u{feff}'
+            ) =>
+            {
+                rendered.push_str(&format!("\\u{:04X}", ch as u32));
+            }
+            ch => rendered.push(ch),
+        }
+    }
+    rendered.push('"');
+    rendered
+}
+
+/// Render a string the way the oracle's YAML emitter does for the common
+/// scalar shapes credential values and payload fields take: plain where it
+/// reads back unchanged, a literal block for ordinary multiline text, and a
+/// quoted scalar otherwise. `parent_column` is the column of the owning key
+/// or dash, which determines the block scalar body's indentation.
+fn oracle_string_yaml(value: &str, parent_column: usize) -> String {
+    if oracle_plain_safe(value) {
+        return value.to_owned();
+    }
+    if value.contains('\n') && !value.contains('\r') {
+        let rendered = ScalarValue::string(value).to_yaml_string_with_indent(parent_column, 2);
+        if rendered.starts_with(['|', '>']) {
+            return rendered;
+        }
+    }
+    if value.contains('"') && !value.contains('\'') {
+        return format!("'{}'", value.replace('\'', "''"));
+    }
+    yaml_double_quoted(value)
+}
+
+fn oracle_key_yaml(key: &str) -> String {
+    if oracle_plain_safe(key) && !key.contains(['\n', '\r']) {
+        return key.to_owned();
+    }
+    if key.contains('"') && !key.contains('\'') && !key.contains(['\n', '\r']) {
+        return format!("'{}'", key.replace('\'', "''"));
+    }
+    yaml_double_quoted(key)
+}
+
+fn json_scalar_yaml(value: &Value, parent_column: usize) -> String {
+    match value {
+        Value::Null => "null".to_owned(),
+        Value::Bool(value) => value.to_string(),
+        Value::Number(value) => value.to_string(),
+        Value::String(value) => oracle_string_yaml(value, parent_column),
+        Value::Array(_) | Value::Object(_) => {
+            unreachable!("collections are rendered by the caller")
+        }
+    }
+}
+
+fn write_json_object_entries(
+    output: &mut String,
+    object: &Map<String, Value>,
+    key_indent: usize,
+    mut first_prefix: Option<&str>,
+) {
+    for (key, value) in object {
+        if let Some(prefix) = first_prefix.take() {
+            output.push_str(prefix);
+        } else {
+            output.push_str(&" ".repeat(key_indent));
+        }
+        output.push_str(&oracle_key_yaml(key));
+        output.push(':');
+        write_json_value_after_key(output, value, key_indent);
+    }
+}
+
+fn write_json_sequence_entries(
+    output: &mut String,
+    values: &[Value],
+    dash_indent: usize,
+    mut first_prefix: Option<&str>,
+) {
+    for value in values {
+        if let Some(prefix) = first_prefix.take() {
+            output.push_str(prefix);
+        } else {
+            output.push_str(&" ".repeat(dash_indent));
+        }
+        output.push('-');
+        write_json_value_after_dash(output, value, dash_indent);
+    }
+}
+
+fn write_json_value_after_key(output: &mut String, value: &Value, key_indent: usize) {
+    match value {
+        Value::Object(object) if object.is_empty() => output.push_str(" {}\n"),
+        Value::Array(values) if values.is_empty() => output.push_str(" []\n"),
+        Value::Object(object) => {
+            output.push('\n');
+            write_json_object_entries(output, object, key_indent + 2, None);
+        }
+        Value::Array(values) => {
+            output.push('\n');
+            write_json_sequence_entries(output, values, key_indent + 2, None);
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+            output.push(' ');
+            output.push_str(&json_scalar_yaml(value, key_indent));
+            output.push('\n');
+        }
+    }
+}
+
+fn write_json_value_after_dash(output: &mut String, value: &Value, dash_indent: usize) {
+    match value {
+        Value::Object(object) if object.is_empty() => output.push_str(" {}\n"),
+        Value::Array(values) if values.is_empty() => output.push_str(" []\n"),
+        Value::Object(object) => {
+            output.push(' ');
+            write_json_object_entries(output, object, dash_indent + 2, Some(""));
+        }
+        Value::Array(values) => {
+            output.push(' ');
+            write_json_sequence_entries(output, values, dash_indent + 2, Some(""));
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {
+            output.push(' ');
+            output.push_str(&json_scalar_yaml(value, dash_indent));
+            output.push('\n');
+        }
+    }
+}
+
+fn generated_ref_scalar(value: &str) -> LocalResult<yaml_edit::Scalar> {
+    let scalar = scalar_from_rendered_text(&oracle_string_yaml(value, 0))?;
+    if scalar.as_string() != value {
+        return Err(error(
+            "credentials-local: cannot render a credential value losslessly",
+        ));
+    }
+    Ok(scalar)
+}
+
+fn generated_record_mapping(record: &CredentialRecord) -> LocalResult<Mapping> {
+    let mut rendered = String::new();
+    rendered.push_str("kind: ");
+    rendered.push_str(record.kind());
+    rendered.push('\n');
+    match record {
+        CredentialRecord::ApiKey { key, env } => {
+            if let Some(key) = key {
+                rendered.push_str("key: ");
+                rendered.push_str(&oracle_string_yaml(key, 0));
+                rendered.push('\n');
+            }
+            if let Some(env) = env {
+                let object = Value::Object(
+                    env.iter()
+                        .map(|(name, value)| (name.clone(), Value::String(value.clone())))
+                        .collect(),
+                );
+                rendered.push_str("env:");
+                write_json_value_after_key(&mut rendered, &object, 0);
+            }
+        }
+        CredentialRecord::Grant { payload } => {
+            rendered.push_str("payload:");
+            write_json_value_after_key(&mut rendered, payload, 0);
+        }
+    }
+    let document = yaml_edit::Document::from_str(&rendered)
+        .map_err(|_| error("credentials-local: cannot render a credential record"))?;
+    document
+        .as_mapping()
+        .ok_or_else(|| error("credentials-local: cannot render a credential record"))
+}
+
+/// Render one write through a lossless YAML tree so comments and the spelling
+/// of every untouched node survive byte for byte. Only the credential-owned
+/// entry and a missing section/container are rebuilt.
+fn render_edit(text: Option<&str>, edit: &DocumentEdit) -> LocalResult<String> {
+    let source = text.unwrap_or("");
+    let stripped;
+    let source = match edit {
+        DocumentEdit::RemoveRef(key) => match strip_delete_annotation(source, "refs", key) {
+            Some(text) => {
+                stripped = text;
+                stripped.as_str()
+            }
+            None => source,
+        },
+        DocumentEdit::RemoveRecord(key) => match strip_delete_annotation(source, "records", key) {
+            Some(text) => {
+                stripped = text;
+                stripped.as_str()
+            }
+            None => source,
+        },
+        DocumentEdit::SetRef(_, _) | DocumentEdit::SetRecord(_, _) => source,
+    };
+    let comment_only;
+    let source = match comment_only_layout(source) {
+        Some(layout) => {
+            comment_only = layout;
+            comment_only.as_str()
+        }
+        None => source,
+    };
+    let (file, document) = editable_document(source)?;
+    let root = document.as_mapping().ok_or_else(|| {
+        error("credentials-local: cannot edit a non-mapping credentials document")
+    })?;
+    match edit {
+        DocumentEdit::SetRef(key, value) => {
+            editable_section(&root, "refs")?.set(key.as_str(), generated_ref_scalar(value)?);
+        }
+        DocumentEdit::RemoveRef(key) => {
+            if let Some(refs) = root.get_mapping("refs") {
+                refs.remove(key.as_str());
+            }
+        }
+        DocumentEdit::SetRecord(key, record) => {
+            editable_section(&root, "records")?
+                .set(key.as_str(), generated_record_mapping(record)?);
+        }
+        DocumentEdit::RemoveRecord(key) => {
+            if let Some(records) = root.get_mapping("records") {
+                records.remove(key.as_str());
+            }
+        }
+    }
+    Ok(file.to_string())
 }
 
 async fn assert_owner_only(filename: &Path) -> LocalResult<()> {
@@ -897,13 +1299,12 @@ impl LocalCredentialProvider {
             (&self.project_env_path, "project-env"),
             (&self.user_env_path, "user-env"),
         ] {
-            if let Ok(text) = tokio::fs::read_to_string(path).await {
-                if let Some(value) = parse_dotenv(&text)
+            if let Ok(text) = tokio::fs::read_to_string(path).await
+                && let Some(value) = parse_dotenv(&text)
                     .get(reference.as_str())
                     .filter(|value| !value.is_empty())
-                {
-                    return Some((value.clone(), source));
-                }
+            {
+                return Some((value.clone(), source));
             }
         }
         None
@@ -912,7 +1313,10 @@ impl LocalCredentialProvider {
     async fn mutate_document<T>(
         &self,
         closed_verb: &str,
-        mutate: impl FnOnce(&mut CredentialsDocument) -> LocalResult<(T, Option<CredentialStoreEvent>)>,
+        mutate: impl FnOnce(
+            &mut CredentialsDocument,
+        )
+            -> LocalResult<(T, Option<CredentialStoreEvent>, Option<DocumentEdit>)>,
     ) -> LocalResult<T> {
         let state = self.state.lock().await;
         if state.closed {
@@ -934,8 +1338,11 @@ impl LocalCredentialProvider {
             )));
         }
         let mut document = state.document.clone();
-        let (result, event) = mutate(&mut document)?;
-        let next_text = render_document(&document);
+        let (result, event, edit) = mutate(&mut document)?;
+        let Some(edit) = edit else {
+            return Ok(result);
+        };
+        let next_text = render_edit(state.text.as_deref(), &edit)?;
         write_file_atomic(&self.spec.filename, &next_text).await?;
         state.text = Some(next_text);
         state.document = document;
@@ -958,10 +1365,10 @@ fn changed_events(
         .chain(next.refs.keys())
         .collect::<std::collections::BTreeSet<_>>()
     {
-        if previous.refs.get(key) != next.refs.get(key) {
-            if let Ok(reference) = credential_ref(key) {
-                events.push(CredentialStoreEvent::ReferenceUpdated(reference));
-            }
+        if previous.refs.get(key) != next.refs.get(key)
+            && let Ok(reference) = credential_ref(key)
+        {
+            events.push(CredentialStoreEvent::ReferenceUpdated(reference));
         }
     }
     for key in previous
@@ -970,10 +1377,10 @@ fn changed_events(
         .chain(next.records.keys())
         .collect::<std::collections::BTreeSet<_>>()
     {
-        if previous.records.get(key) != next.records.get(key) {
-            if let Ok(key) = parse_credential_key(key) {
-                events.push(CredentialStoreEvent::RecordUpdated(key));
-            }
+        if previous.records.get(key) != next.records.get(key)
+            && let Ok(key) = parse_credential_key(key)
+        {
+            events.push(CredentialStoreEvent::RecordUpdated(key));
         }
     }
     events
@@ -1082,8 +1489,13 @@ impl CredentialProvider for LocalCredentialProvider {
         let reference = reference.clone();
         let value = value.to_owned();
         self.mutate_document("set", move |document| {
-            document.refs.insert(reference.to_string(), value);
-            Ok(((), Some(CredentialStoreEvent::ReferenceUpdated(reference))))
+            let key = reference.to_string();
+            document.refs.insert(key.clone(), value.clone());
+            Ok((
+                (),
+                Some(CredentialStoreEvent::ReferenceUpdated(reference)),
+                Some(DocumentEdit::SetRef(key, value)),
+            ))
         })
         .await
         .map_err(store_error)
@@ -1095,10 +1507,15 @@ impl CredentialProvider for LocalCredentialProvider {
     ) -> Result<(), dsh_credentials_credentials::units::u007a::CredentialStoreError> {
         let reference = reference.clone();
         self.mutate_document("unset", move |document| {
-            if document.refs.remove(reference.as_str()).is_none() {
-                return Ok(((), None));
+            let key = reference.to_string();
+            if document.refs.remove(&key).is_none() {
+                return Ok(((), None, None));
             }
-            Ok(((), Some(CredentialStoreEvent::ReferenceUpdated(reference))))
+            Ok((
+                (),
+                Some(CredentialStoreEvent::ReferenceUpdated(reference)),
+                Some(DocumentEdit::RemoveRef(key)),
+            ))
         })
         .await
         .map_err(store_error)
@@ -1181,8 +1598,7 @@ impl CredentialProvider for LocalCredentialProvider {
         dsh_credentials_credentials::units::u007a::CredentialStoreError,
     > {
         let key = key.clone();
-        self.modify_record_exclusive(&key, move |current| mutate(current))
-            .await
+        self.modify_record_exclusive(&key, mutate).await
     }
 
     async fn delete_record(
@@ -1191,10 +1607,15 @@ impl CredentialProvider for LocalCredentialProvider {
     ) -> Result<(), dsh_credentials_credentials::units::u007a::CredentialStoreError> {
         let key = key.clone();
         self.mutate_document("delete", move |document| {
-            if document.records.remove(key.as_str()).is_none() {
-                return Ok(((), None));
+            let record_key = key.as_str().to_owned();
+            if document.records.remove(&record_key).is_none() {
+                return Ok(((), None, None));
             }
-            Ok(((), Some(CredentialStoreEvent::RecordUpdated(key))))
+            Ok((
+                (),
+                Some(CredentialStoreEvent::RecordUpdated(key)),
+                Some(DocumentEdit::RemoveRecord(record_key)),
+            ))
         })
         .await
         .map_err(store_error)
@@ -1312,7 +1733,11 @@ impl LocalCredentialProvider {
         document
             .records
             .insert(key.as_str().to_owned(), next.clone());
-        let next_text = render_document(&document);
+        let next_text = render_edit(
+            state.text.as_deref(),
+            &DocumentEdit::SetRecord(key.as_str().to_owned(), next.clone()),
+        )
+        .map_err(store_error)?;
         write_file_atomic(&self.spec.filename, &next_text)
             .await
             .map_err(store_error)?;
@@ -1351,6 +1776,210 @@ mod tests {
     fn recognizes_flat_migration() {
         let migrated = render_flat_layout_migration("A: b\n").unwrap();
         assert_eq!(migrated, "version: 1\nrefs:\n  A: b\n");
+    }
+
+    #[test]
+    fn renders_oracles_new_document_and_empty_refs_shape() {
+        let written = render_edit(
+            None,
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "sk-fresh".into()),
+        )
+        .unwrap();
+        assert_eq!(written, "version: 1\nrefs:\n  DSH_CRED_TEST: sk-fresh\n");
+
+        let removed = render_edit(
+            Some("version: 1\nrefs:\n  DSH_CRED_TEST: only\n"),
+            &DocumentEdit::RemoveRef("DSH_CRED_TEST".into()),
+        )
+        .unwrap();
+        assert_eq!(removed, "version: 1\nrefs: {}\n");
+    }
+
+    #[test]
+    fn reference_values_round_trip_through_generated_yaml() {
+        for value in [
+            "line one\nline two",
+            "both ' and \"",
+            "12345",
+            "new value!",
+            "contains: colon",
+            "contains # hash",
+        ] {
+            let written = render_edit(
+                None,
+                &DocumentEdit::SetRef("DSH_CRED_TEST".into(), value.into()),
+            )
+            .unwrap();
+            let parsed = parse_credentials_document(&written, "test").unwrap();
+            assert_eq!(parsed.refs["DSH_CRED_TEST"], value);
+        }
+        let plain = render_edit(
+            None,
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "new value!".into()),
+        )
+        .unwrap();
+        assert!(plain.contains("DSH_CRED_TEST: new value!\n"));
+
+        let multiline = render_edit(
+            None,
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "line one\nline two".into()),
+        )
+        .unwrap();
+        assert_eq!(
+            multiline,
+            "version: 1\nrefs:\n  DSH_CRED_TEST: |-\n    line one\n    line two\n"
+        );
+        let typed = render_edit(
+            None,
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "12345".into()),
+        )
+        .unwrap();
+        assert_eq!(typed, "version: 1\nrefs:\n  DSH_CRED_TEST: \"12345\"\n");
+    }
+
+    #[test]
+    fn generated_records_use_the_oracles_field_order() {
+        let api_key = render_edit(
+            None,
+            &DocumentEdit::SetRecord(
+                "llm-pi-ai/testbed".into(),
+                CredentialRecord::ApiKey {
+                    key: Some("sk-test".into()),
+                    env: Some(BTreeMap::from([("DSH_CRED_TEST".into(), "env".into())])),
+                },
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            api_key,
+            "version: 1\nrecords:\n  llm-pi-ai/testbed:\n    kind: api-key\n    key: sk-test\n    env:\n      DSH_CRED_TEST: env\n"
+        );
+
+        let grant = render_edit(
+            None,
+            &DocumentEdit::SetRecord(
+                "llm-pi-ai/testbed".into(),
+                CredentialRecord::Grant {
+                    payload: Value::Object(Map::from_iter([(
+                        "refresh".into(),
+                        Value::String("rt".into()),
+                    )])),
+                },
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            grant,
+            "version: 1\nrecords:\n  llm-pi-ai/testbed:\n    kind: grant\n    payload:\n      refresh: rt\n"
+        );
+    }
+
+    #[test]
+    fn generated_nested_payloads_match_the_oracles_block_layout() {
+        let payload = serde_json::json!({
+            "scopes": ["a", "b"],
+            "items": [{"a": 1, "b": 2}, {"c": []}],
+            "empty": {},
+        });
+        let written = render_edit(
+            None,
+            &DocumentEdit::SetRecord(
+                "llm-pi-ai/testbed".into(),
+                CredentialRecord::Grant { payload },
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            written,
+            concat!(
+                "version: 1\nrecords:\n  llm-pi-ai/testbed:\n",
+                "    kind: grant\n    payload:\n",
+                "      scopes:\n        - a\n        - b\n",
+                "      items:\n        - a: 1\n          b: 2\n        - c: []\n",
+                "      empty: {}\n",
+            )
+        );
+    }
+
+    #[test]
+    fn reference_then_record_write_matches_the_oracles_document_layout() {
+        let refs_first = render_edit(
+            None,
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "sk-live".into()),
+        )
+        .unwrap();
+        let written = render_edit(
+            Some(&refs_first),
+            &DocumentEdit::SetRecord(
+                "llm-pi-ai/testbed".into(),
+                CredentialRecord::Grant {
+                    payload: Value::Object(Map::from_iter([(
+                        "token".into(),
+                        Value::String("t".into()),
+                    )])),
+                },
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            written,
+            "version: 1\nrefs:\n  DSH_CRED_TEST: sk-live\nrecords:\n  llm-pi-ai/testbed:\n    kind: grant\n    payload:\n      token: t\n"
+        );
+    }
+
+    #[test]
+    fn entry_delete_annotation_ownership_matches_the_oracle() {
+        for (source, expected) in [
+            (
+                "version: 1\nrefs:\n  B: y\n\n  # doomed\n  DSH_CRED_TEST: x\n  C: z\n",
+                "version: 1\nrefs:\n  B: y\n  C: z\n",
+            ),
+            (
+                "version: 1\nrefs:\n  B: y\n\n  DSH_CRED_TEST: x\n  C: z\n",
+                "version: 1\nrefs:\n  B: y\n  C: z\n",
+            ),
+            (
+                "version: 1\nrefs:\n  # one\n\n  # two\n  DSH_CRED_TEST: x\n",
+                "version: 1\nrefs: {}\n",
+            ),
+            (
+                "version: 1\nrefs:\n  B: y\n  # doomed\n  DSH_CRED_TEST: x\n",
+                "version: 1\nrefs:\n  B: y\n",
+            ),
+        ] {
+            let written = render_edit(
+                Some(source),
+                &DocumentEdit::RemoveRef("DSH_CRED_TEST".into()),
+            )
+            .unwrap();
+            assert_eq!(written, expected);
+        }
+
+        let source = "version: 1\nrecords:\n  # the one to keep\n  llm-pi-ai/first:\n    kind: grant\n    payload: 1\n  llm-pi-ai/doomed:\n    kind: api-key\n";
+        let written = render_edit(
+            Some(source),
+            &DocumentEdit::RemoveRecord("llm-pi-ai/doomed".into()),
+        )
+        .unwrap();
+        assert_eq!(
+            written,
+            "version: 1\nrecords:\n  # the one to keep\n  llm-pi-ai/first:\n    kind: grant\n    payload: 1\n"
+        );
+    }
+
+    #[test]
+    fn store_in_comment_only_document_keeps_the_comment() {
+        let written = render_edit(
+            Some("# deployment note\n"),
+            &DocumentEdit::SetRef("DSH_CRED_TEST".into(), "sk-fresh".into()),
+        )
+        .unwrap();
+        assert_eq!(
+            written,
+            "# deployment note\n\nversion: 1\nrefs:\n  DSH_CRED_TEST: sk-fresh\n"
+        );
+        let parsed = parse_credentials_document(&written, "test").unwrap();
+        assert_eq!(parsed.refs["DSH_CRED_TEST"], "sk-fresh");
     }
 
     #[test]

@@ -3818,11 +3818,13 @@ dependencies = [
  "dsh-prelude",
  "futures",
  "libc",
+ "rowan",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
+ "yaml-edit",
  "yaml-rust2",
 ]
 
