@@ -17,6 +17,7 @@ use crate::units::u084a::adapter::{
 };
 use crate::units::u084a::compose::{CanonicalPiAiAdapter, adapter_profiles_from_config};
 use crate::units::u084a::model::PiAiModel;
+use crate::units::u084c::auth::PiAiAuthResolver;
 use crate::units::u084c::pi::PiMessage;
 use crate::units::u084c::prefix_binding::PrefixBoundContext;
 
@@ -113,15 +114,23 @@ fn finish_reason(reason: dsh_llm_llm::chat_completions::FinishReason) -> FinishR
 }
 
 /// OpenAI-compatible provider I/O behind the pi-ai adapter runtime seam.
-pub struct OpenAiCompletionsPiAiRuntime;
+pub struct OpenAiCompletionsPiAiRuntime {
+    auth: PiAiAuthResolver,
+}
+
+impl OpenAiCompletionsPiAiRuntime {
+    pub fn new(auth: PiAiAuthResolver) -> Self {
+        Self { auth }
+    }
+}
 
 #[async_trait]
 impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
     async fn stream_simple(
         &self,
-        model: PiAiModel,
+        mut model: PiAiModel,
         context: PrefixBoundContext,
-        stream_options: PiAiStreamOptions,
+        mut stream_options: PiAiStreamOptions,
     ) -> Result<BoxStream<'static, StreamChunk>, LlmError> {
         if model.api != "openai-completions" {
             return Err(LlmError::new(
@@ -132,6 +141,30 @@ impl PiAiRuntime for OpenAiCompletionsPiAiRuntime {
                 "UNSUPPORTED_PROTOCOL",
             ));
         }
+        let resolution = self
+            .auth
+            .resolve(
+                &model,
+                stream_options.api_key.as_deref(),
+                stream_options.signal.as_ref(),
+            )
+            .await?;
+        let Some(auth) = resolution else {
+            return Err(LlmError::new(
+                format!("Provider is not configured: {}", model.provider),
+                "MISSING_CREDENTIAL",
+            ));
+        };
+        if let Some(base_url) = auth.base_url {
+            model.base_url = Some(base_url);
+        }
+        stream_options.api_key = auth.api_key.or_else(|| {
+            auth.headers.iter().find_map(|(name, value)| {
+                (name.eq_ignore_ascii_case("authorization")
+                    || name.eq_ignore_ascii_case("cf-aig-authorization"))
+                .then(|| value.strip_prefix("Bearer ").unwrap_or(value).to_owned())
+            })
+        });
         let Some(base_url) = model.base_url.clone().filter(|value| !value.is_empty()) else {
             return Err(LlmError::new(
                 format!("pi-ai model \"{}\" has no baseURL", model.id),
@@ -279,16 +312,42 @@ impl dsh_cordis::Plugin for PiAiPlugin {
                 .providers
                 .clone(),
         );
+        let credential_store = crate::units::u084a::auth::credential_store_from(ctx);
+        let auth_context = crate::units::u084a::auth::auth_context_from(ctx);
+        let request_auth = PiAiAuthResolver::new(credential_store, auth_context.clone());
         let configured_for_adapter = configured.clone();
         let resolve_api_key: Box<crate::units::u084a::adapter::ResolveApiKeyFn> = Box::new(
             move |provider, _profile| -> BoxFuture<'_, Result<Option<String>, LlmError>> {
                 let reference = configured_for_adapter
                     .get(provider)
                     .and_then(|profile| profile.api_key_env.clone());
+                let auth_context = auth_context.clone();
                 Box::pin(async move {
-                    Ok(reference.and_then(|name| {
-                        std::env::var(name).ok().filter(|value| !value.is_empty())
-                    }))
+                    let Some(name) = reference else {
+                        return Ok(None);
+                    };
+                    let value = auth_context
+                        .env(&name)
+                        .await
+                        .map_err(|error| LlmError::new(error.to_string(), "CREDENTIAL_STORE"))?;
+                    if let Some(value) = value.filter(|value| !value.is_empty()) {
+                        return dsh_credentials_credentials::units::u007a::normalize_api_key(&value)
+                            .map(Some)
+                            .map_err(|rejection| {
+                                LlmError::new(
+                                    format!(
+                                        "pi-ai provider {provider}: credential reference {name} is invalid ({rejection:?})"
+                                    ),
+                                    "INVALID_CREDENTIAL",
+                                )
+                            });
+                    }
+                    Err(LlmError::new(
+                        format!(
+                            "pi-ai provider {provider}: credential reference {name} is not configured"
+                        ),
+                        "MISSING_CREDENTIAL",
+                    ))
                 })
             },
         );
@@ -296,7 +355,7 @@ impl dsh_cordis::Plugin for PiAiPlugin {
             configurable_providers: Vec::new(),
             profiles,
             resolve_api_key,
-            runtime: Arc::new(OpenAiCompletionsPiAiRuntime),
+            runtime: Arc::new(OpenAiCompletionsPiAiRuntime::new(request_auth)),
             prepare_headers: None,
             resolve_attachments: None,
             resolve_image_access: None,
