@@ -1,0 +1,4 @@
+{"type": "session", "version": 4, "id": "session-1b9bdd23-b2bf-46fb-8087-b0a5c4716d2b", "createdAt": 1795902888594, "isSeeded": false, "delegationDepth": 0, "cwd": "/Users/devin/Documents/deepseek-harness/default-workspace"}
+{"type": "permission/preset", "seq": 0, "time": 1795902888594, "data": {"preset": "workspace-write"}}
+{"type": "sandbox/mode", "seq": 1, "time": 1795902888595, "data": {"mode": "workspace-write"}}
+{"type": "approval/policy", "seq": 2, "time": 1795902888595, "data": {"policy": "ask"}}

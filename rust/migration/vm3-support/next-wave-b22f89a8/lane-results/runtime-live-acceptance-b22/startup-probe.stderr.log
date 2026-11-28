@@ -1,0 +1,101 @@
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+
+thread 'main' (7386923) panicked at /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/element.rs:485:18:
+must call prepaint before paint
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: <gpui::element::Drawable<gpui::elements::svg::Svg>>::paint
+   3: <gpui::element::Drawable<gpui::elements::svg::Svg> as gpui::element::ElementObject>::paint
+   4: <gpui::element::AnyElement>::paint
+   5: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}
+   6: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}
+   7: <gpui::window::Window>::with_tab_group::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}>
+   8: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}
+   9: <gpui::window::Window>::with_content_mask::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}>
+  10: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}
+  11: <gpui::window::Window>::with_text_style::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}, ()>
+  12: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}
+  13: <gpui::style::Style>::paint::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}>
+  14: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}
+  15: <gpui::window::Window>::with_element_opacity::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}>
+  16: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}
+  17: <gpui::window::Window>::with_optional_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>
+  18: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>
+  19: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}
+  20: <gpui::window::Window>::with_image_cache::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}, ()>
+  21: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}
+  22: stacksafe::internal::with_protected::<(), <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}>::{closure#0}
+  23: <gpui::elements::div::Div as gpui::element::Element>::paint
+  24: <gpui::element::Drawable<gpui::elements::div::Div>>::paint
+  25: <gpui::element::Drawable<gpui::elements::div::Div> as gpui::element::ElementObject>::paint
+  26: <gpui::element::AnyElement>::paint
+  27: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}
+  28: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}
+  29: <gpui::window::Window>::with_tab_group::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}>
+  30: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}
+  31: <gpui::window::Window>::with_content_mask::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}>
+  32: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}
+  33: <gpui::window::Window>::with_text_style::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}, ()>
+  34: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}
+  35: <gpui::style::Style>::paint::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}>
+  36: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}
+  37: <gpui::window::Window>::with_element_opacity::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}>
+  38: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}
+  39: <gpui::window::Window>::with_optional_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>
+  40: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>
+  41: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}
+  42: <gpui::window::Window>::with_image_cache::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}, ()>
+  43: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}
+  44: stacksafe::internal::with_protected::<(), <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}>::{closure#0}
+  45: <gpui::elements::div::Div as gpui::element::Element>::paint
+  46: <gpui::element::Drawable<gpui::elements::div::Div>>::paint
+  47: <gpui::element::Drawable<gpui::elements::div::Div> as gpui::element::ElementObject>::paint
+  48: <gpui::element::AnyElement>::paint
+  49: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}
+  50: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}
+  51: <gpui::window::Window>::with_tab_group::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}>
+  52: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}
+  53: <gpui::window::Window>::with_content_mask::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}>
+  54: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}
+  55: <gpui::window::Window>::with_text_style::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}, ()>
+  56: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}
+  57: <gpui::style::Style>::paint::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}>
+  58: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}
+  59: <gpui::window::Window>::with_element_opacity::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}>
+  60: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}
+  61: <gpui::window::Window>::with_optional_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>::{closure#0}
+  62: <gpui::window::Window>::with_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::window::Window>::with_optional_element_state<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>::{closure#0}>
+  63: <gpui::window::Window>::with_optional_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>
+  64: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>
+  65: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}
+  66: <gpui::window::Window>::with_image_cache::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}, ()>
+  67: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}
+  68: stacksafe::internal::with_protected::<(), <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}>::{closure#0}
+  69: <gpui::elements::div::Div as gpui::element::Element>::paint
+  70: <gpui::elements::div::Stateful<gpui::elements::div::Div> as gpui::element::Element>::paint
+  71: <gpui::element::Drawable<gpui::elements::div::Stateful<gpui::elements::div::Div>>>::paint
+  72: <gpui::element::Drawable<gpui::elements::div::Stateful<gpui::elements::div::Div>> as gpui::element::ElementObject>::paint
+  73: <gpui::element::AnyElement>::paint
+  74: <gpui::element::AnyElement as gpui::element::Element>::paint
+  75: <gpui::element::Drawable<gpui::element::AnyElement>>::paint
+  76: <gpui::element::Drawable<gpui::element::AnyElement> as gpui::element::ElementObject>::paint
+  77: <gpui::element::AnyElement>::paint
+  78: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}
+  79: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}
+  80: <gpui::window::Window>::with_tab_group::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}::{closure#0}>
+  81: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}
+  82: <gpui::window::Window>::with_content_mask::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}::{closure#0}>
+  83: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}
+  84: <gpui::window::Window>::with_text_style::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}::{closure#0}, ()>
+  85: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}
+  86: <gpui::style::Style>::paint::<<gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}::{closure#0}>
+  87: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}
+  88: <gpui::window::Window>::with_element_opacity::<(), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}::{closure#1}>
+  89: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}
+  90: <gpui::window::Window>::with_optional_element_state::<gpui::elements::div::InteractiveElementState, (), <gpui::elements::div::Interactivity>::paint<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>::{closure#1}>
+  91: <gpui::elements::div::Interactivity>::paint::<<gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}::{closure#0}>
+  92: <gpui::elements::div::Div as gpui::element::Element>::paint::{closure#0}::{closure#1}
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+fatal runtime error: failed to initiate panic, error 3, aborting

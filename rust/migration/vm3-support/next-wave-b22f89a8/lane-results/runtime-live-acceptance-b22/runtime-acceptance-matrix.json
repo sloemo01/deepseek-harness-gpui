@@ -1,0 +1,496 @@
+{
+  "acceptance": [
+    {
+      "evidence": [
+        "build.log",
+        "relink.log",
+        "built-binary-sha256.txt",
+        "built-dsh-sha256.txt"
+      ],
+      "notes": "Targeted low-debug cargo build of dsh-gpui plus required sibling dsh completed. Final dsh link required a harness-only relink after ramdisk capacity caused the first strip output to truncate; final Mach-O dsh hash recorded. No production source edit.",
+      "row": "build-integrated-candidate",
+      "status": "pass"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "startup-crash-1.png",
+        "01-initial-startup.png",
+        "02-ready-hero-or-session.png"
+      ],
+      "notes": "Three consecutive launches (fresh isolated home, relaunch of initialized home, sampled probe) reached backend Ready then aborted with `must call prepaint before paint`; top application frame is gpui Drawable<svg::Svg>::paint. Exit was -6 before any controlled interaction.",
+      "row": "no-prepaint-paint-abort-startup-relaunch",
+      "status": "fail_product"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "notes": "The shell never survived long enough to click the workspace search control; no fresh localized-search UI evidence could be produced.",
+      "row": "workspace-search-no-abort-and-localized",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "notes": "No prompt could be submitted because startup abort precedes interaction.",
+      "row": "exact-square-stop-during-active-streaming",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "session-summary.json"
+      ],
+      "notes": "No active turn could be created. The only auto-created durable session has four bootstrap events, no request header, no turn events, and no cancellation evidence; double-Escape runtime closure remains unproven.",
+      "row": "double-escape-cancel-event-and-stopped-state",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "session-summary.json"
+      ],
+      "notes": "No running stream or Stop button was reachable.",
+      "row": "stop-button-click-cancellation",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "02-ready-hero-or-session.png"
+      ],
+      "notes": "The window closed before a session surface/header was interactively or visually validated.",
+      "row": "non-uuid-user-facing-session-title",
+      "status": "blocked_product_crash"
+    },
+    {
+      "after_first_mib": null,
+      "base_mib": null,
+      "evidence": [
+        "memory-startup-probe.json",
+        "memory-base.json"
+      ],
+      "final_mib": null,
+      "notes": "Startup process-tree peak before abort was 158.516 MiB (samples at 0.076/0.233/0.371/0.554s). Controlled base, after-first-turn, and final measurements are unavailable because the process exited before metrics/interaction/shutdown.",
+      "row": "memory-rss-base-after-first-final",
+      "startup_probe_peak_mib": 158.516,
+      "status": "blocked_product_crash_partial_probe"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "session-summary.json"
+      ],
+      "notes": "No model request or stream chunks occurred.",
+      "row": "streaming-reasoning-auto-scroll",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "notes": "No completed/running turn surface survived to exercise StatsPills or TurnUsagePanel.",
+      "row": "stats-pills-turn-usage-panel",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "session-summary.json"
+      ],
+      "notes": "Settings could not be opened. A durable permission/preset bootstrap event exists in the auto-created session log, but this is not evidence that the settings permission catalog UI/RPC avoids 404.",
+      "row": "settings-permission-catalog-no-404",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "notes": "Terminal shortcut/lifecycle could not be exercised.",
+      "row": "terminal-lifecycle",
+      "status": "blocked_product_crash"
+    },
+    {
+      "evidence": [
+        "session-summary.json"
+      ],
+      "notes": "vm4 general host/tool composition is explicitly outside this lane; zero tool events occurred in the bootstrap-only log, so no composition-backed rows were expected or validated.",
+      "row": "tool-process-rows-if-composition-present",
+      "status": "not_applicable_unproven"
+    }
+  ],
+  "build": {
+    "commands": [
+      "CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false CARGO_PROFILE_DEV_SPLIT_DEBUGINFO=off CARGO_TARGET_DIR=/tmp/dsh21rtab22-mnt/target cargo build -j2 -p dsh-gpui",
+      "same environment cargo build -j2 -p dsh",
+      "same environment cargo build -j1 -p dsh (relink after harness disk-capacity truncation)"
+    ],
+    "dsh_gpui_sha256": "dbfacf43358710c2e3793d51b79422fee5b9476a12cd741fb0b23b21a8b687e7",
+    "dsh_sha256": "b8dc2e6b98e2fddf34ae3686a9e2d5fe1f76f5ae8ce523c3482fc7eb974d324f",
+    "low_debug": true,
+    "result": "pass_with_harness_relink_note",
+    "target": "/tmp/dsh21rtab22-mnt/target",
+    "target_cleanup": {
+      "detach_returncode": 0,
+      "detach_stderr": "",
+      "detach_stdout": "\"disk12\" ejected.\n",
+      "df_tmp_after": "/dev/disk4s5   123Gi   101Gi   1.9Gi    99%    4.1M   20M   17%   /System/Volumes/Data",
+      "finished": 1795903077.35068,
+      "mount": "/tmp/dsh21rtab22-mnt",
+      "mount_exists_after": false,
+      "post_delete_exists": false,
+      "pre_delete_exists": true,
+      "ramdisk": "/dev/disk12",
+      "started": 1795903076.530452,
+      "target": "/tmp/dsh21rtab22-mnt/target",
+      "umount_returncode": 0,
+      "umount_stderr": ""
+    },
+    "target_peak_observed": "3.6GiB of 3.7GiB ramdisk"
+  },
+  "candidate": {
+    "baseline": "650228eb95a0af3318f3943f56c1802e342291e8",
+    "branch": "vm3rem21/runtime-live-acceptance-b22",
+    "central_is_ancestor": true,
+    "central_verified": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+    "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+    "production_commits": [],
+    "wave20_candidate_11ca3429_is_ancestor": true,
+    "worktree": "/Users/devin/dsh21-lane-runtime-live-acceptance-b22",
+    "worktree_clean": true
+  },
+  "cleanup": {
+    "detach_returncode": 0,
+    "detach_stderr": "",
+    "detach_stdout": "\"disk12\" ejected.\n",
+    "df_tmp_after": "/dev/disk4s5   123Gi   101Gi   1.9Gi    99%    4.1M   20M   17%   /System/Volumes/Data",
+    "finished": 1795903077.35068,
+    "mount": "/tmp/dsh21rtab22-mnt",
+    "mount_exists_after": false,
+    "post_delete_exists": false,
+    "pre_delete_exists": true,
+    "ramdisk": "/dev/disk12",
+    "started": 1795903076.530452,
+    "target": "/tmp/dsh21rtab22-mnt/target",
+    "umount_returncode": 0,
+    "umount_stderr": ""
+  },
+  "files": {
+    "01-initial-startup.png": {
+      "bytes": 2052546,
+      "file": "01-initial-startup.png",
+      "sha256": "7fc594997fea81ba91cf0de046e5d4cb9b8b0c082a04bd5bbd1465660fc4e4da"
+    },
+    "02-ready-hero-or-session.png": {
+      "bytes": 2052994,
+      "file": "02-ready-hero-or-session.png",
+      "sha256": "0185dff59f855f243f49a6dd189459508b736b2d666e0211e08eba1125c2f63d"
+    },
+    "build.log": {
+      "bytes": 147711,
+      "file": "build.log",
+      "sha256": "e71e4e81fc977860561d0574a29188c0aacdf45faa021f9eab4a5c152aa290f5"
+    },
+    "built-binary-sha256.txt": {
+      "bytes": 109,
+      "file": "built-binary-sha256.txt",
+      "sha256": "bc4960ed9610911d422cacb8d0f1ccc63f9b9f3057dd95246015400c3ddd2ef2"
+    },
+    "built-dsh-sha256.txt": {
+      "bytes": 104,
+      "file": "built-dsh-sha256.txt",
+      "sha256": "18246a8b6b85923a1e451440cc4e7f2b3124636f3b3fca845d759ab7dce2c6cf"
+    },
+    "dsh-gpui.stderr.log": {
+      "bytes": 15763,
+      "file": "dsh-gpui.stderr.log",
+      "sha256": "823c226086aa9b88fdcc6336315cf3a79d5445fbf6105b0c48139961d8c91ac0"
+    },
+    "dsh-gpui.stdout.log": {
+      "bytes": 0,
+      "file": "dsh-gpui.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "macgui.py": {
+      "bytes": 3218,
+      "file": "macgui.py",
+      "sha256": "2f6bae1ab572abaee87ac586400c0cf56088c78fd25d3e0e7b4999d5acb6ec95"
+    },
+    "memory-base.json": {
+      "bytes": 252,
+      "file": "memory-base.json",
+      "sha256": "51e631e94e127849797b94e404e2b80a0d8e14815b8e18bbe7585931bdd9aa7a"
+    },
+    "memory-startup-probe.json": {
+      "bytes": 1069,
+      "file": "memory-startup-probe.json",
+      "sha256": "0ae42077475cd751ca0a823a1f15d1301e13105b19b991cf9839e6c8db8faac7"
+    },
+    "ramdisk-create.log": {
+      "bytes": 68,
+      "file": "ramdisk-create.log",
+      "sha256": "a023511e1f7df12bf598bd00007869340771a4765fa767e1c6b4e5b9b4e41dc8"
+    },
+    "ramdisk-device.txt": {
+      "bytes": 54,
+      "file": "ramdisk-device.txt",
+      "sha256": "558dee44ee7936279d6983b07df4adf0d2b7e52e092bb08318cfa31974d4f41f"
+    },
+    "relaunch-crash-2.stderr.log": {
+      "bytes": 15763,
+      "file": "relaunch-crash-2.stderr.log",
+      "sha256": "823c226086aa9b88fdcc6336315cf3a79d5445fbf6105b0c48139961d8c91ac0"
+    },
+    "relink.log": {
+      "bytes": 55453,
+      "file": "relink.log",
+      "sha256": "3c1f1161cf7c28e820c0d2cb4ee9c276b1431c685a2216d590c6f96c114a22cd"
+    },
+    "runtime-state.json": {
+      "bytes": 113,
+      "file": "runtime-state.json",
+      "sha256": "fd866a16ee0643a099c4524d1d7852815ce9566ddabf30542b766d3c5d5ad12f"
+    },
+    "runtime_driver.py": {
+      "bytes": 9784,
+      "file": "runtime_driver.py",
+      "sha256": "3fd3d5d7c816d82e013a6e209b8d7e2c1ccc4a9711d16e7e5b91f35bf5e86ffe"
+    },
+    "seed-settings.json": {
+      "bytes": 1646,
+      "file": "seed-settings.json",
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    },
+    "session-summary.json": {
+      "bytes": 691,
+      "file": "session-summary.json",
+      "sha256": "ba246283f08bfb5dcc0add3f3f2ac06e5655eb5b6b81373d7e5477932704fc9a"
+    },
+    "startup-crash-1.png": {
+      "bytes": 2053197,
+      "file": "startup-crash-1.png",
+      "sha256": "f33b8884b3651f47bbaa47de199a15d1d54cc3ce8f1ac0acc07f1ffc124b0d35"
+    },
+    "startup-crash-1.stderr.log": {
+      "bytes": 15763,
+      "file": "startup-crash-1.stderr.log",
+      "sha256": "a5913fe3c7edcf527e482a4e010ef954b3138d536cfda7a3e08450dee5bb9779"
+    },
+    "startup-probe.stderr.log": {
+      "bytes": 15763,
+      "file": "startup-probe.stderr.log",
+      "sha256": "e31a9d155d06f39d23c3f413823cda618d8e1d409ce513a289a846996195039a"
+    },
+    "startup-probe.stdout.log": {
+      "bytes": 0,
+      "file": "startup-probe.stdout.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "summarize_session.py": {
+      "bytes": 3181,
+      "file": "summarize_session.py",
+      "sha256": "67fd2dbc009c3e1969f8b97c9b0f8e8805a741033d06eac1c5f9c0fa0b573332"
+    },
+    "target-cleanup.json": {
+      "bytes": 513,
+      "file": "target-cleanup.json",
+      "sha256": "3e340a74594f23853f8ea6b0e15c809ad6ddbdc461d25e51fe573eba58a5e162"
+    }
+  },
+  "generated_at": 1795903153.9401999,
+  "harness_notes": [
+    "The first launch attempt before building sibling dsh correctly reported `desktop backend executable is unavailable`; that harness setup defect was corrected by a targeted `cargo build -p dsh`, and the resulting logs were not used as product evidence.",
+    "Ramdisk capacity truncated the first dsh strip output despite cargo exit 0. The invalid 3 KiB binary was discarded; a controlled temporary rmeta overflow plus targeted relink produced a valid 136 MiB Mach-O dsh. Overflow and target were deleted. No source or product behavior was changed.",
+    "Because the GPUI process aborts before window metrics are stable, screenshots show the desktop/underlying windows rather than a usable app surface; the stderr backtraces are the primary crash evidence."
+  ],
+  "lane": "runtime-live-acceptance-b22",
+  "product_defects": [
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log",
+        "memory-startup-probe.json"
+      ],
+      "id": "RTA-B22-D1",
+      "oracle_impact": "Shell cannot start, so no oracle-derived interaction can run.",
+      "severity": "critical",
+      "summary": "Integrated wave21 candidate still aborts deterministically at startup/relaunch with gpui `must call prepaint before paint`; the first application frame is SVG paint. This blocks all interactive acceptance rows."
+    },
+    {
+      "evidence": [
+        "session-summary.json",
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "id": "RTA-B22-D2",
+      "severity": "major/unproven residual",
+      "summary": "Double-Escape and Stop-button cancellation implementations remain runtime-unproven; no cancel-capable turn could be started."
+    },
+    {
+      "evidence": [
+        "startup-crash-1.stderr.log",
+        "relaunch-crash-2.stderr.log",
+        "startup-probe.stderr.log"
+      ],
+      "id": "RTA-B22-D3",
+      "severity": "major/unproven residual",
+      "summary": "Conversation title, workspace search localization, settings permission catalog, terminal lifecycle, StatsPills/TurnUsagePanel, streaming/reasoning/auto-scroll, and post-turn memory remain runtime-unproven due RTA-B22-D1."
+    },
+    {
+      "evidence": [
+        "session-summary.json"
+      ],
+      "id": "RTA-B22-D4",
+      "severity": "major/residual",
+      "summary": "vm4 general host/tool composition remains absent/outside this lane; bootstrap log has zero tool events."
+    }
+  ],
+  "runtime": {
+    "crash_confirmation": [
+      {
+        "backend_ready": true,
+        "fatal_abort": true,
+        "file": "startup-crash-1.stderr.log",
+        "prepaint_panic": true,
+        "svg_paint_frame": true
+      },
+      {
+        "backend_ready": true,
+        "fatal_abort": true,
+        "file": "relaunch-crash-2.stderr.log",
+        "prepaint_panic": true,
+        "svg_paint_frame": true
+      },
+      {
+        "backend_ready": true,
+        "fatal_abort": true,
+        "file": "startup-probe.stderr.log",
+        "prepaint_panic": true,
+        "svg_paint_frame": true
+      }
+    ],
+    "event_summary": {
+      "assistant_text_lengths": [],
+      "assistant_text_tail": [],
+      "assistant_usage": [],
+      "cancel_events": [],
+      "cancel_events_present": false,
+      "decompressed_copy": "session.v4.jsonl",
+      "event_count": 4,
+      "event_counts": {
+        "approval/policy": 1,
+        "permission/preset": 1,
+        "sandbox/mode": 1,
+        "session": 1
+      },
+      "reasoning_count": 0,
+      "reasoning_texts": [],
+      "request_headers": [],
+      "source": "profiles/desktop/desktop-backend/sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-1b9bdd23-b2bf-46fb-8087-b0a5c4716d2b/session.v4.jsonl.zstd",
+      "stream_chunk_event_count": 0,
+      "tool_event_count": 0,
+      "tool_events": [],
+      "turn_end_reasons": []
+    },
+    "exit_codes": [
+      -6,
+      -6,
+      -6
+    ],
+    "isolated_home": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/runtime-live-acceptance-b22/isolated-home",
+    "launch_count": 3,
+    "memory_startup_probe": {
+      "crash_before_interaction": true,
+      "exit": -6,
+      "peak_rss_kib": 162320,
+      "peak_rss_mib": 158.516,
+      "pid": 37373,
+      "samples": [
+        {
+          "processes": [
+            [
+              37373,
+              "/tmp/dsh21rtab22",
+              6912
+            ]
+          ],
+          "t": 0.076,
+          "total_rss_kib": 6912
+        },
+        {
+          "processes": [
+            [
+              37373,
+              "/tmp/dsh21rtab22",
+              66560
+            ],
+            [
+              37375,
+              "/tmp/dsh21rtab22",
+              35120
+            ]
+          ],
+          "t": 0.233,
+          "total_rss_kib": 101680
+        },
+        {
+          "processes": [
+            [
+              37373,
+              "/tmp/dsh21rtab22",
+              99648
+            ],
+            [
+              37375,
+              "/tmp/dsh21rtab22",
+              58624
+            ]
+          ],
+          "t": 0.371,
+          "total_rss_kib": 158272
+        },
+        {
+          "processes": [
+            [
+              37373,
+              "(dsh-gpui)",
+              101840
+            ],
+            [
+              37375,
+              "(dsh)",
+              60480
+            ]
+          ],
+          "t": 0.554,
+          "total_rss_kib": 162320
+        }
+      ]
+    },
+    "model": "not reached"
+  }
+}

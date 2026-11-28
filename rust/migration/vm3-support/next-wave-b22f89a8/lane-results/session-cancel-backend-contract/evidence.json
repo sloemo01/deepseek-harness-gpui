@@ -1,0 +1,190 @@
+{
+  "lane": "session-cancel-backend-contract",
+  "status": "completed",
+  "branch": "vm3rem21/session-cancel-backend-contract",
+  "base": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+  "head": "ba894cd42986a071719453868f915a9cab738d65",
+  "commits": [
+    {
+      "sha": "26ee077a99258a1d439756cad4bd4d741078eca7",
+      "subject": "Prove active session cancellation settles as user abort",
+      "files": [
+        "rust/crates/api/session-controller/src/units/u002/composition.rs"
+      ]
+    },
+    {
+      "sha": "ba894cd42986a071719453868f915a9cab738d65",
+      "subject": "Rotate native session stream cancellation generations",
+      "files": [
+        "rust/apps/dsh-gpui/src/remote.rs"
+      ]
+    }
+  ],
+  "oracle_contract": {
+    "api_cancel": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+      "lines": "528-542",
+      "behavior": "missing live agent -> session/not-found; subagent-owned ordinary session rejected; otherwise agent.cancel({ kind: 'user' }, { keepInbox: true }) and return { accepted: true }"
+    },
+    "agent_cancel": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/core/agent-loop/src/agent.ts",
+      "lines": "189-199",
+      "behavior": "keepInbox preserves queued input; non-idle phase receives the user abort cause"
+    },
+    "mid_stream_evidence": {
+      "file": "/Users/devin/repos/deepseek-harness/packages/core/agent-loop/tests/loop.spec.ts",
+      "lines": "1400-1424",
+      "expected_turn_end_reason": {
+        "kind": "aborted",
+        "reason": {
+          "kind": "user"
+        }
+      },
+      "expected_stream_settlement": "assistant stream ends with committed assistant/message for the visible prefix"
+    }
+  },
+  "rust_trace": [
+    {
+      "layer": "client object",
+      "file": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "lines": "609-637",
+      "behavior": "ordinary sessions call remote.session.cancel; addressed subagents call subagents.interrupt_by_user"
+    },
+    {
+      "layer": "native host unary client",
+      "file": "rust/apps/dsh-gpui/src/remote.rs",
+      "lines": "103-164,217-219",
+      "behavior": "client-request envelope posts method session/cancel to /api/session/cancel with payload.args.request"
+    },
+    {
+      "layer": "web unary endpoint",
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": "2789-2812,3479",
+      "behavior": "registered session/cancel unary decodes request and routes through production command serving, with direct live-agent fallback"
+    },
+    {
+      "layer": "command controller",
+      "file": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "lines": "838-860",
+      "behavior": "matches oracle not-found/subagent-owner checks then cancel_user_keep_inbox and accepted=true"
+    },
+    {
+      "layer": "live agent facade",
+      "file": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "lines": "260-264",
+      "behavior": "CancelCause::User with keep_inbox=true"
+    },
+    {
+      "layer": "core agent phase",
+      "file": "rust/crates/core/agent/src/live.rs",
+      "lines": "983-1008",
+      "behavior": "running/maintenance phase cancellation source receives first user cause without clearing inbox"
+    },
+    {
+      "layer": "loop linkage",
+      "file": "rust/crates/core/agent-loop/src/lifecycle.rs",
+      "lines": "105-113",
+      "behavior": "loop-owned cancellation is linked with the external agent-phase cancellation"
+    },
+    {
+      "layer": "stream interruption and durable evidence",
+      "file": "rust/crates/core/agent-loop/src/driver.rs",
+      "lines": "23-58,429-453",
+      "behavior": "stream select observes cancellation, interrupted visible prefix settles, and turn/end reason becomes Aborted(user)"
+    },
+    {
+      "layer": "follow stream publication",
+      "file": "rust/apps/dsh-gpui/src/remote.rs",
+      "lines": "738-854",
+      "behavior": "session/follow snapshot replaces the journal, event frames append committed events such as turn/end, assistant frames update the live stream"
+    }
+  ],
+  "focused_test": {
+    "file": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+    "lines": "521-565,690-777",
+    "name": "cancel_during_active_stream_commits_user_aborted_turn_end",
+    "mechanism": "real composed host command port + controlled model stream that emits one partial text delta then remains pending; cancellation is invoked only after the stream-open notification",
+    "assertions": [
+      "session/cancel command returns accepted=true while active",
+      "turn/start exists",
+      "turn/end reason exactly equals { kind: 'aborted', reason: { kind: 'user' } }",
+      "turn/end reason is not completed",
+      "assistant/message exists before turn/end with interrupted=true and text partial"
+    ]
+  },
+  "production_fix": {
+    "file": "rust/apps/dsh-gpui/src/remote.rs",
+    "lines": "678-705,896-938",
+    "defect": "NativeSessionEventStream::restart previously marked the one permanent stop watch true and then subscribed the replacement generation to that same already-stopped watch; the fresh follow generation could immediately terminate. Restart is reachable from invalidated older-history recovery and assistant-stream rebaseline.",
+    "fix": "the stream now owns a replaceable stop sender behind a mutex, aborts the old task, rotates in a fresh unstopped watch channel for the replacement generation, and dispose still stops the current generation"
+  },
+  "validation": [
+    {
+      "command": "rustfmt --edition 2024 rust/crates/api/session-controller/src/units/u002/composition.rs",
+      "status": "passed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-api-session-controller cancel_during_active_stream_commits_user_aborted_turn_end --lib -- --nocapture",
+      "status": "passed",
+      "result": "1 passed, 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-api-session-controller --lib",
+      "status": "passed",
+      "result": "51 passed, 0 failed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-core-agent-loop cancellation_commits_the_visible_prefix_and_balances_the_turn --test lifecycle -- --nocapture",
+      "status": "passed",
+      "result": "1 passed, 0 failed"
+    },
+    {
+      "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/remote.rs",
+      "status": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "status": "passed",
+      "result": "no whitespace errors before each commit"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+      "status": "passed",
+      "result": "finished dev profile check in 41.27s; existing warning noise only, including pre-existing dead-code warning for remote.rs failed field"
+    }
+  ],
+  "validation_environment": {
+    "temporary_targets_deleted": [
+      "/tmp/dsh21-session-cancel-target",
+      "/tmp/dsh21-session-cancel-check"
+    ],
+    "disk_constraint": "initial default-debug attempt hit no-space-on-device; validation was rerun with debuginfo disabled and incremental compilation disabled, then temporary targets were deleted immediately",
+    "warnings": "pre-existing warnings in llm/timeline/UI/app crates remain; no new error or test failure"
+  },
+  "wave20_fake_host_event_contract": {
+    "correct_for": "local shell RPC completion and global $events/plugin-manager style host notifications",
+    "correct_for_session_cancellation_or_journal": false,
+    "verdict": "not correct as proof of production session cancellation/streaming behavior",
+    "evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:1534 defines HostEvent as only method plus Result<Value,String>",
+      "rust/apps/dsh-gpui/src/main.rs:4838-4869 handles $events plugin/settings/account-style host events and then RPC completion methods; no session/cancel or session journal branch exists",
+      "rust/apps/dsh-gpui/src/main.rs:883-1014 installs ClientSessions object bindings and reads binding.event_source/projections instead",
+      "rust/apps/dsh-gpui/src/remote.rs:738-854 maps real session/follow frames into SessionJournalChange Replace/Append/AssistantStream"
+    ],
+    "implication": "wave20 evidence that injected or faked HostEvent values to demonstrate cancellation/stream completion did not exercise the production session cancellation or journal contract"
+  },
+  "runtime_defect_assessment": {
+    "backend_cancellation_contract": "no backend cancellation defect remains in the traced active-stream path; the focused real-composition test passes with oracle-shaped aborted/user evidence",
+    "double_escape": {
+      "lane_confirmation": "rust/apps/dsh-gpui/src/main.rs:7045-7055 handles Escape only by close_drawer_surface and stop_propagation; no session cancel call exists",
+      "classification": "UI input-routing defect outside this lane because main.rs/UI edits were forbidden"
+    },
+    "streaming_rebaseline_restart": "fixed in ba894cd42; cargo check -p dsh-gpui passes"
+  },
+  "residuals": [
+    "No runtime double-Escape or paint-crash validation was performed in this backend lane.",
+    "remote.rs still has a pre-existing unused failed StreamFailureListener/websocket_url dead-code warnings; full reconnect failure notification semantics remain outside the narrow restart-generation fix.",
+    "The new cancellation test proves the command-port composition and exact durable evidence. It does not launch the full web server/browser or GPUI runtime.",
+    "Subagent cancellation routing is traced but not runtime-tested here; vm4/tool-composition scope was not duplicated."
+  ]
+}

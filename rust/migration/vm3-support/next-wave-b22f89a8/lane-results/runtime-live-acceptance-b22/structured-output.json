@@ -1,0 +1,16 @@
+{
+  "lane": "runtime-live-acceptance-b22",
+  "status": "blocked_by_critical_product_crash",
+  "branch": "vm3rem21/runtime-live-acceptance-b22",
+  "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "commits": [],
+  "validation": "Verified worktree HEAD equals baseline/wave21 integrated candidate 650228eb95a0af3318f3943f56c1802e342291e8; central b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 and wave20 candidate 11ca342901807113f8d15eb43c915057a2103fc9 are ancestors; worktree clean and no production commits/edits. Targeted low-debug build passed for dsh-gpui and sibling dsh (sha256 dbfacf43358710c2e3793d51b79422fee5b9476a12cd741fb0b23b21a8b687e7 and b8dc2e6b98e2fddf34ae3686a9e2d5fe1f76f5ae8ce523c3482fc7eb974d324f). Three consecutive live launches (fresh isolated home, relaunch initialized home, sampled startup probe) reached backend Ready then exited -6 with gpui `must call prepaint before paint`; all three backtraces put Drawable<gpui::elements::svg::Svg>::paint at the top application frame. Because the abort occurs before interaction, square Stop, double-Escape, Stop click, workspace search, non-UUID title, streaming/reasoning/auto-scroll, StatsPills/TurnUsagePanel, settings permission catalog, and terminal lifecycle are blocked/unproven rather than passed. Startup process-tree peak before abort was 158.516 MiB; controlled base/after-first/final RSS are unavailable. Session bootstrap log has 4 events, zero request/turn/cancel/tool events. Target cleanup verified: target, temporary rmeta overflow, mount, and ramdisk are absent/detached; /tmp free 1.9Gi.",
+  "defects": [
+    "RTA-B22-D1 critical: deterministic GPUI startup/relaunch abort `must call prepaint before paint` at gpui element.rs:485, first application frame SVG paint, after backend Ready; blocks every interactive acceptance row.",
+    "RTA-B22-D2 major/unproven residual: double-Escape and Stop-button cancellation remain runtime-unproven because no turn can be started; no cancel evidence exists in the bootstrap-only log.",
+    "RTA-B22-D3 major/unproven residual: workspace search localization, non-UUID session title, streaming/reasoning/auto-scroll, StatsPills/TurnUsagePanel, settings permission catalog/no-404, terminal lifecycle, and post-turn memory are unvalidated due the startup crash.",
+    "RTA-B22-D4 major/residual: vm4 general host/tool composition remains absent/outside this lane; zero tool events occurred.",
+    "Harness note, not a product defect: initial backend-unavailable launch was caused by missing sibling dsh and corrected with targeted dsh build; first dsh link stripped into a 3 KiB invalid file because the controlled ramdisk filled, then a temporary overflow/relink produced the valid binary. No production source changed."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/runtime-live-acceptance-b22/runtime-acceptance-matrix.json"
+}

@@ -1,0 +1,16 @@
+{
+  "root_pid": 37003,
+  "total_rss_kib": 0,
+  "total_rss_mib": 0.0,
+  "processes": [
+    {
+      "pid": 37003,
+      "ppid": 36996,
+      "rss_kib": 0,
+      "vsz": 0,
+      "stat": "Z",
+      "comm": "<defunct>",
+      "args": "<defunct>"
+    }
+  ]
+}

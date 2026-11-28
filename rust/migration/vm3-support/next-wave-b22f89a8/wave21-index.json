@@ -1,0 +1,220 @@
+{
+  "generated_at": "2026-11-28T22:05:04.109160+00:00",
+  "workflow": "wfr-994eb5d5d0fd4553a4547d4783ea1126",
+  "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "central_at_launch": "b22f89a87",
+  "integration_branch": "vm3rem21/wave21-integration-validation",
+  "integration_head": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "lanes": {
+    "centralb22-merge-validation": {
+      "lane": "centralb22-merge-validation",
+      "status": "pass-noop-merge",
+      "branch": "vm3rem21/centralb22-merge-validation",
+      "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+      "validation": {
+        "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh21-lane-mv-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+        "exit_code": 0,
+        "errors": 0,
+        "duration": "1m08s",
+        "warnings": "71 dead-code warnings in dsh-gpui bin (pre-existing); future-incompat notes for block v0.1.6 and proc-macro-error2 v2.0.1 (pre-existing deps)",
+        "packages_confirmed": [
+          "dsh-gpui",
+          "dsh",
+          "dsh-app-web"
+        ],
+        "temp_target_deleted": true,
+        "disk_after_cleanup": "2.8Gi free"
+      }
+    },
+    "memory-growth-deep-dive": {
+      "lane": "memory-growth-deep-dive",
+      "validation": [
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh21-memory-check cargo check -p dsh-api-session-controller -q",
+          "result": "pass",
+          "notes": "Only pre-existing warnings in llm runtime/u085a; target directory grew to 220 MiB and was deleted immediately."
+        },
+        {
+          "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh21-memory-test-target cargo test -p dsh-api-session-controller --lib -q",
+          "result": "pass",
+          "output": "61 passed; 0 failed; includes new Arc event-window tests and inactive lock-pruning test",
+          "notes": "Target directory grew to 594 MiB and was deleted immediately."
+        },
+        {
+          "command": "rustfmt --edition 2024 on all changed Rust files",
+          "result": "pass"
+        },
+        {
+          "command": "git diff --check",
+          "result": "pass"
+        }
+      ]
+    },
+    "native-shell-critical-defects": {
+      "lane": "native-shell-critical-defects",
+      "status": "implemented_statically_runtime_unproven",
+      "branch": "vm3rem21/native-shell-critical-defects",
+      "head": "c1029445feb92b7a7467168ed1055907f0cfbb0b",
+      "validation": "PASS cargo check -p dsh-gpui (exit 0, warnings only) with temporary target deleted; PASS rustc --edition=2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs (3/3); cargo test -p dsh-gpui stop_sequence could not complete because dev-dependency compilation exhausted shared disk in libgit2-sys, not because of a product test failure. No live runtime/backtrace validation: no binary existed and full debug link was unsafe within about 1-2.8 GiB free disk.",
+      "defects": [
+        "Paint-panic runtime closure remains unproven; no RUST_BACKTRACE=1 binary could be produced within disk budget.",
+        "Double-Escape backend acceptance remains runtime-unproven; backend session crates untouched. DSH_TRACE_STOP instrumentation now identifies target/press/host/cancel stages.",
+        "Oracle pending-interaction suppression/invalidation watchers and true DOM region object identity are not fully reproduced; shell-native region is logged as stable composer/chat identity."
+      ]
+    },
+    "no-missing-ui-postcentral-inventory": {
+      "lane": "no-missing-ui-postcentral-inventory",
+      "branch": "vm3rem21/no-missing-ui-postcentral-inventory",
+      "validation": {
+        "commands": [
+          {
+            "cmd": "python3 -m json.tool no-missing-ui-postcentral-inventory.json >/dev/null",
+            "result": "PASS"
+          },
+          {
+            "cmd": "python3 -m json.tool inventory-index.json >/dev/null",
+            "result": "PASS"
+          },
+          {
+            "cmd": "python3 /tmp/validate_postcentral_refs.py",
+            "result": "PASS: 0 errors across 59 items and 313 refs; checks file existence and in-range line number for every ref"
+          },
+          {
+            "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory rev-parse HEAD && git merge-base --is-ancestor b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 HEAD",
+            "result": "PASS: HEAD is 11ca342901807113f8d15eb43c915057a2103fc9 and central b22f89a87 is an ancestor"
+          },
+          {
+            "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory status --short --untracked-files=no",
+            "result": "PASS: no tracked in-worktree modifications; artifacts were written outside the worktree"
+          }
+        ],
+        "limitations": [
+          "No broad build or runtime launch under shared-disk constraint.",
+          "No fresh screenshots: evidence-only inventory lane; existing wave20 runtime facts are referenced, not re-measured.",
+          "Line references are exact current-file positions unless the note explicitly describes a negative/absence probe."
+        ]
+      }
+    },
+    "runtime-live-acceptance-b22": {
+      "lane": "runtime-live-acceptance-b22",
+      "status": "blocked_by_critical_product_crash",
+      "branch": "vm3rem21/runtime-live-acceptance-b22",
+      "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+      "validation": "Verified worktree HEAD equals baseline/wave21 integrated candidate 650228eb95a0af3318f3943f56c1802e342291e8; central b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 and wave20 candidate 11ca342901807113f8d15eb43c915057a2103fc9 are ancestors; worktree clean and no production commits/edits. Targeted low-debug build passed for dsh-gpui and sibling dsh (sha256 dbfacf43358710c2e3793d51b79422fee5b9476a12cd741fb0b23b21a8b687e7 and b8dc2e6b98e2fddf34ae3686a9e2d5fe1f76f5ae8ce523c3482fc7eb974d324f). Three consecutive live launches (fresh isolated home, relaunch initialized home, sampled startup probe) reached backend Ready then exited -6 with gpui `must call prepaint before paint`; all three backtraces put Drawable<gpui::elements::svg::Svg>::paint at the top application frame. Because the abort occurs before interaction, square Stop, double-Escape, Stop click, workspace search, non-UUID title, streaming/reasoning/auto-scroll, StatsPills/TurnUsagePanel, settings permission catalog, and terminal lifecycle are blocked/unproven rather than passed. Startup process-tree peak before abort was 158.516 MiB; controlled base/after-first/final RSS are unavailable. Session bootstrap log has 4 events, zero request/turn/cancel/tool events. Target cleanup verified: target, temporary rmeta overflow, mount, and ramdisk are absent/detached; /tmp free 1.9Gi.",
+      "defects": [
+        "RTA-B22-D1 critical: deterministic GPUI startup/relaunch abort `must call prepaint before paint` at gpui element.rs:485, first application frame SVG paint, after backend Ready; blocks every interactive acceptance row.",
+        "RTA-B22-D2 major/unproven residual: double-Escape and Stop-button cancellation remain runtime-unproven because no turn can be started; no cancel evidence exists in the bootstrap-only log.",
+        "RTA-B22-D3 major/unproven residual: workspace search localization, non-UUID session title, streaming/reasoning/auto-scroll, StatsPills/TurnUsagePanel, settings permission catalog/no-404, terminal lifecycle, and post-turn memory are unvalidated due the startup crash.",
+        "RTA-B22-D4 major/residual: vm4 general host/tool composition remains absent/outside this lane; zero tool events occurred.",
+        "Harness note, not a product defect: initial backend-unavailable launch was caused by missing sibling dsh and corrected with targeted dsh build; first dsh link stripped into a 3 KiB invalid file because the controlled ramdisk filled, then a temporary overflow/relink produced the valid binary. No production source changed."
+      ]
+    },
+    "session-cancel-backend-contract": {
+      "lane": "session-cancel-backend-contract",
+      "status": "completed",
+      "branch": "vm3rem21/session-cancel-backend-contract",
+      "head": "ba894cd42986a071719453868f915a9cab738d65",
+      "validation": [
+        {
+          "command": "rustfmt --edition 2024 rust/crates/api/session-controller/src/units/u002/composition.rs",
+          "status": "passed"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-api-session-controller cancel_during_active_stream_commits_user_aborted_turn_end --lib -- --nocapture",
+          "status": "passed",
+          "result": "1 passed, 0 failed"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-api-session-controller --lib",
+          "status": "passed",
+          "result": "51 passed, 0 failed"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-core-agent-loop cancellation_commits_the_visible_prefix_and_balances_the_turn --test lifecycle -- --nocapture",
+          "status": "passed",
+          "result": "1 passed, 0 failed"
+        },
+        {
+          "command": "rustfmt --edition 2024 rust/apps/dsh-gpui/src/remote.rs",
+          "status": "passed"
+        },
+        {
+          "command": "git diff --check",
+          "status": "passed",
+          "result": "no whitespace errors before each commit"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/tmp/dsh21-session-cancel-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+          "status": "passed",
+          "result": "finished dev profile check in 41.27s; existing warning noise only, including pre-existing dead-code warning for remote.rs failed field"
+        }
+      ]
+    },
+    "wave21-integration-validation": {
+      "lane": "wave21-integration-validation",
+      "status": "integrated-validated-pushed",
+      "branch": "vm3rem21/wave21-integration-validation",
+      "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+      "validation": [
+        {
+          "command": "cargo fmt --check --all",
+          "initialResult": "failed before remediation because merged native-shell files needed rustfmt line wrapping",
+          "remediation": "ran cargo fmt --all; only rust/apps/dsh-gpui/src/main.rs and rust/crates/client/ui-workspace/src/units/u165c/view.rs changed; committed as 650228eb95a0af3318f3943f56c1802e342291e8",
+          "finalResult": "pass",
+          "finalObservedOutput": "FMT_PASS_FINAL"
+        },
+        {
+          "command": "git diff --check",
+          "finalResult": "pass",
+          "finalObservedOutput": "DIFF_CHECK_PASS_FINAL"
+        },
+        {
+          "command": "CARGO_TARGET_DIR=/Users/devin/dsh21-lane-wave21-integration-validation/rust/target-wave21-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+          "workingDirectory": "/Users/devin/dsh21-lane-wave21-integration-validation/rust",
+          "exitCode": 0,
+          "errors": 0,
+          "result": "pass",
+          "finishLine": "Finished `dev` profile [unoptimized] target(s) in 46.62s",
+          "warnings": "warnings only; dsh-gpui bin reported 72 warnings, dsh-app-web lib 14 warnings, and future-incompatibility notes for block v0.1.6/proc-macro-error2 v2.0.1",
+          "temporaryTarget": {
+            "path": "/Users/devin/dsh21-lane-wave21-integration-validation/rust/target-wave21-check",
+            "observedSizeBeforeDeletion": "2.3G",
+            "deleted": true,
+            "postDeleteCheck": "target-absent"
+          },
+          "diskAfterCleanup": "/dev/disk4s5 123Gi total, 100Gi used, 2.4Gi available, 98% capacity"
+        },
+        {
+          "command": "git merge-base --is-ancestor for b22f89a87, 11ca34290, 2072e5dbd, c1029445f, ba894cd42 against HEAD",
+          "result": "pass; every input head is an ancestor of the final integrated head"
+        },
+        {
+          "command": "grep -R conflict markers in rust/apps/dsh-gpui/src rust/crates/api/session-controller/src rust/crates/client/ui-workspace/src",
+          "result": "pass; no conflict markers printed"
+        },
+        {
+          "command": "git status --porcelain",
+          "result": "pass; clean before push and after push"
+        }
+      ]
+    }
+  },
+  "runtime_final": {
+    "build": "pass targeted low-debug dsh-gpui+dsh",
+    "failed_critical": "deterministic startup/relaunch abort must call prepaint before paint; first application frame Drawable<gpui::elements::svg::Svg>::paint",
+    "blocked": [
+      "double-Escape/stop click runtime proof",
+      "workspace search localization",
+      "non-UUID title",
+      "streaming/reasoning/autoscroll",
+      "StatsPills/TurnUsagePanel",
+      "settings permission catalog",
+      "terminal lifecycle",
+      "post-turn memory"
+    ],
+    "startup_peak_mib": 158.516
+  },
+  "root_cause_hypothesis": "hover/group_hover dynamic display:none can skip child prepaint then paint after hitbox/hover state changes; direct svg triangle/folder rows are prime suspects",
+  "new_central_after_run": "check-required"
+}

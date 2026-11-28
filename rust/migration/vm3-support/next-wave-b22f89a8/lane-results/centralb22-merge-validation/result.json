@@ -1,0 +1,13 @@
+{
+  "lane": "centralb22-merge-validation",
+  "status": "pass-noop-merge",
+  "branch": "vm3rem21/centralb22-merge-validation",
+  "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "commits": [],
+  "validation": "cargo check -p dsh-gpui -p dsh -p dsh-app-web exit 0, zero errors, 1m08s with CARGO_PROFILE_DEV_DEBUG=0; temp target /tmp/dsh21-lane-mv-target deleted immediately (2.8Gi free post-cleanup). Merge was a no-op: central origin/gpui-rust-rewrite is exactly b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 (central has NOT advanced), and git merge-base --is-ancestor confirms b22f89a87 is already an ancestor of baseline 11ca34290, so V13 browser transcript controls/sidebar parity and wave20 runtime fixes were already integrated; no conflicts, no merge commit needed. Branch pushed to origin as new branch.",
+  "defects": [
+    "no new defects introduced (merge was no-op)",
+    "carried-forward pre-existing defects unchanged: double-Escape does not cancel streaming; gpui prepaint-before-paint abort on workspace search click/startup; raw session UUID in conversation header; RSS 167-192MB; vm4 tool composition absent (zero tool events); settings permission endpoint runtime-unproven"
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/centralb22-merge-validation/evidence.json"
+}

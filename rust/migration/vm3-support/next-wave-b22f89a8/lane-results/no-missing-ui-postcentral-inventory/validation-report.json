@@ -1,0 +1,44 @@
+{
+  "generated_at": "2026-11-28T21:08:06.071930+00:00",
+  "artifacts": {
+    "inventory": "no-missing-ui-postcentral-inventory.json",
+    "index": "inventory-index.json",
+    "validation_report": "validation-report.json"
+  },
+  "commands": [
+    {
+      "cmd": "python3 -m json.tool no-missing-ui-postcentral-inventory.json >/dev/null",
+      "result": "PASS"
+    },
+    {
+      "cmd": "python3 -m json.tool inventory-index.json >/dev/null",
+      "result": "PASS"
+    },
+    {
+      "cmd": "python3 /tmp/validate_postcentral_refs.py",
+      "result": "PASS: 0 errors across 59 items and 313 refs; checks file existence and in-range line number for every ref"
+    },
+    {
+      "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory rev-parse HEAD && git merge-base --is-ancestor b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 HEAD",
+      "result": "PASS: HEAD is 11ca342901807113f8d15eb43c915057a2103fc9 and central b22f89a87 is an ancestor"
+    },
+    {
+      "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory status --short --untracked-files=no",
+      "result": "PASS: no tracked in-worktree modifications; artifacts were written outside the worktree"
+    }
+  ],
+  "limitations": [
+    "No broad build or runtime launch under shared-disk constraint.",
+    "No fresh screenshots: evidence-only inventory lane; existing wave20 runtime facts are referenced, not re-measured.",
+    "Line references are exact current-file positions unless the note explicitly describes a negative/absence probe."
+  ],
+  "reference_audit": {
+    "items": 59,
+    "references": 313,
+    "errors": 0
+  },
+  "screenshots": {
+    "captured": false,
+    "reason": "evidence-only static inventory; no runtime launches or broad builds under shared-disk constraint"
+  }
+}

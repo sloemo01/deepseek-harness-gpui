@@ -1,0 +1,16 @@
+{
+  "lane": "native-shell-critical-defects",
+  "status": "implemented_statically_runtime_unproven",
+  "branch": "vm3rem21/native-shell-critical-defects",
+  "head": "c1029445feb92b7a7467168ed1055907f0cfbb0b",
+  "commits": [
+    "c1029445feb92b7a7467168ed1055907f0cfbb0b"
+  ],
+  "validation": "PASS cargo check -p dsh-gpui (exit 0, warnings only) with temporary target deleted; PASS rustc --edition=2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs (3/3); cargo test -p dsh-gpui stop_sequence could not complete because dev-dependency compilation exhausted shared disk in libgit2-sys, not because of a product test failure. No live runtime/backtrace validation: no binary existed and full debug link was unsafe within about 1-2.8 GiB free disk.",
+  "defects": [
+    "Paint-panic runtime closure remains unproven; no RUST_BACKTRACE=1 binary could be produced within disk budget.",
+    "Double-Escape backend acceptance remains runtime-unproven; backend session crates untouched. DSH_TRACE_STOP instrumentation now identifies target/press/host/cancel stages.",
+    "Oracle pending-interaction suppression/invalidation watchers and true DOM region object identity are not fully reproduced; shell-native region is logged as stable composer/chat identity."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/native-shell-critical-defects/native-shell-critical-defects-evidence.json plus cargo-check-final.log and stop-sequence-rustc-test.log in the same directory"
+}

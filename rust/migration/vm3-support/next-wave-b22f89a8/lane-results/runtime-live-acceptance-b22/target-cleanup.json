@@ -1,0 +1,16 @@
+{
+  "target": "/tmp/dsh21rtab22-mnt/target",
+  "ramdisk": "/dev/disk12",
+  "mount": "/tmp/dsh21rtab22-mnt",
+  "started": 1795903076.530452,
+  "pre_delete_exists": true,
+  "post_delete_exists": false,
+  "umount_returncode": 0,
+  "umount_stderr": "",
+  "detach_returncode": 0,
+  "detach_stdout": "\"disk12\" ejected.\n",
+  "detach_stderr": "",
+  "mount_exists_after": false,
+  "df_tmp_after": "/dev/disk4s5   123Gi   101Gi   1.9Gi    99%    4.1M   20M   17%   /System/Volumes/Data",
+  "finished": 1795903077.35068
+}

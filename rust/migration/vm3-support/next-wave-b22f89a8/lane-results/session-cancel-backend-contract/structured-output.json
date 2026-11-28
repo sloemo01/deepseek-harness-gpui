@@ -1,0 +1,17 @@
+{
+  "lane": "session-cancel-backend-contract",
+  "status": "completed",
+  "branch": "vm3rem21/session-cancel-backend-contract",
+  "head": "ba894cd42986a071719453868f915a9cab738d65",
+  "commits": [
+    "26ee077a99258a1d439756cad4bd4d741078eca7 Prove active session cancellation settles as user abort",
+    "ba894cd42986a071719453868f915a9cab738d65 Rotate native session stream cancellation generations"
+  ],
+  "validation": "PASS rustfmt on both edited Rust files; PASS git diff --check before commits; PASS focused cargo test -p dsh-api-session-controller cancel_during_active_stream_commits_user_aborted_turn_end --lib (1/1); PASS cargo test -p dsh-api-session-controller --lib (51/51); PASS cargo test -p dsh-core-agent-loop cancellation_commits_the_visible_prefix_and_balances_the_turn --test lifecycle (1/1); PASS cargo check -p dsh-gpui with debuginfo=0/incremental=0; evidence.json parsed with python3 -m json.tool. Temporary target dirs /tmp/dsh21-session-cancel-target and /tmp/dsh21-session-cancel-check were deleted.",
+  "defects": [
+    "FIXED: NativeSessionEventStream::restart subscribed replacement session/follow generations to the already-stopped permanent watch channel; fixed by rotating a fresh unstopped cancellation generation and aborting the old task in ba894cd42.",
+    "CONFIRMED OUTSIDE LANE: double-Escape cannot cancel because rust/apps/dsh-gpui/src/main.rs:7045-7055 only closes drawer surfaces and never invokes session.cancel; main.rs/UI edits were forbidden.",
+    "Wave20 fake HostEvent contract is incorrect as session cancellation/journal evidence: HostEvent is a local RPC/global-$events completion channel, while production session updates use ClientSessions object event sources fed by session/follow."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/session-cancel-backend-contract/evidence.json"
+}

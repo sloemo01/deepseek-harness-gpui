@@ -1,0 +1,529 @@
+{
+  "schema": "no-missing-ui-postcentral-inventory/v1",
+  "lane": "no-missing-ui-postcentral-inventory",
+  "generated_at": "2026-11-28T21:07:18.917054+00:00",
+  "baseline": {
+    "integrated_head": "11ca342901807113f8d15eb43c915057a2103fc9",
+    "integrated_short": "11ca34290",
+    "central_head": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+    "central_short": "b22f89a87",
+    "central_is_ancestor_of_integrated": true,
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "central_b22_delta": {
+    "commits": [
+      "b22f89a87 Merge V13 browser transcript controls and sidebar parity",
+      "d684707a3 Complete browser transcript interaction controls",
+      "719ff780a Implement browser interactive transcript controls",
+      "6f24cca0e Fix native sidebar account launcher parity",
+      "26b560609 Implement native system prompt disclosure parity"
+    ],
+    "files": [
+      "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+      "rust/crates/client/ui-core/src/interaction.rs",
+      "rust/crates/client/web/src/browser_app.rs",
+      "rust/crates/client/web/src/browser_shell.css",
+      "rust/crates/client/web/src/webclient/transport/websocket.rs",
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "rust/crates/client/ui-chat/src/units/u126a/system_prompt.rs"
+    ],
+    "observed_effects": [
+      "browser typed tool/reasoning/turn projection",
+      "browser approval/plan/user-question cards",
+      "browser usage panel and running shimmer DOM",
+      "browser workspace search/session rows/context actions",
+      "browser right-sidebar files/terminal/browser tabs",
+      "browser settings modal rows including busyEnter"
+    ]
+  },
+  "summary": {
+    "item_count": 59,
+    "classification_counts": {
+      "still-missing": 20,
+      "fixed": 11,
+      "central-owned": 15,
+      "vm4-owned": 4,
+      "vm5-owned": 9
+    },
+    "fixed_count": 11,
+    "still_missing_count": 20,
+    "central_owned_count": 15,
+    "vm4_owned_count": 4,
+    "vm5_owned_count": 9
+  },
+  "items": [
+    {
+      "id": "CTRL-DOUBLE-ESCAPE-CANCEL",
+      "surface": "stop/cancel keyboard parity",
+      "classification": "still-missing",
+      "severity": "critical",
+      "priority_rank": 1,
+      "residual_gap": "Wave20 runtime still produced no cancel events and turn/end completed despite the source port. GPUI also uses a fixed 500ms clock and lacks the oracle DOM-target/defaultPrevented/pending-human-input chain; browser uses 700ms rather than the configured stop sequence. Mouse stop exists, but keyboard parity is not proven and currently fails."
+    },
+    {
+      "id": "RUNTIME-PAINT-PREPAINT-CRASH",
+      "surface": "blank/error/loading shell availability",
+      "classification": "still-missing",
+      "severity": "critical",
+      "priority_rank": 2,
+      "residual_gap": "GPUI aborts `must call prepaint before paint` on workspace-search click and sometimes fresh startup/relaunch. Until fixed, several present surfaces are effectively missing at runtime and settings/permission validation is blocked."
+    },
+    {
+      "id": "CTRL-ATTACHMENTS",
+      "surface": "composer attachments/uploads/drop/paste",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 3,
+      "residual_gap": "The rich converted ui-attachment component is orphaned. Neither production shell can pick/paste/drop files, render file/image chips, show progress/retry/remove/refusal, hold send for uploads, or submit attachment blocks."
+    },
+    {
+      "id": "CTRL-COMMANDS-SLASH",
+      "surface": "slash commands/command menu/claims",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 4,
+      "residual_gap": "No production command-list popover, slash adjudication, claim chip, blocked-command face, lexicon completion, command keyboard workflow, or plus-menu opening exists even though decision machinery is converted."
+    },
+    {
+      "id": "CTRL-INPUT-MACHINE",
+      "surface": "composer input lifecycle/editor machine",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 5,
+      "residual_gap": "Both production composers remain hand-composed approximations. Missing or incomplete: inert/adjudicating/submitting/sending phases, notices/toasts, restoration/history browsing, references/quotes/chips, blocked state, exact keymap composition, upload gates, and prompt-error repetition semantics."
+    },
+    {
+      "id": "CTRL-COMPOSER-ACCESS-MODEL",
+      "surface": "composer permission/model/plan/accessory slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 6,
+      "residual_gap": "Browser now exposes permission and model menus; GPUI still has no permission, model, plan, left/right extension, accessory, or locked-model seat in its production composer. Agent-preset hero seat is not the oracle input slot family."
+    },
+    {
+      "id": "CTRL-PLAN-GOAL-BLOCKS",
+      "surface": "composer plan/goal/blocked/hints",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 7,
+      "residual_gap": "Plan placeholder is partially wired in GPUI, but plan-mode chip, active-goal command hint, conversation-block reason/live model seat, blocked command face, and per-command hints are absent."
+    },
+    {
+      "id": "CTRL-QUEUE-BROWSER",
+      "surface": "queue rows/actions in browser composer",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 8,
+      "residual_gap": "GPUI now implements a substantive queue dock, but browser has no visible queued rows, per-row edit/remove/steer, collapsed count, attachment thumbnails, or accelerated empty-Enter whole-queue steering."
+    },
+    {
+      "id": "CTRL-QUEUE-GPUI",
+      "surface": "queue rows/actions in native composer",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Native GPUI source now includes the queue dock and its primary row actions. Attachment thumbnail fidelity and runtime validation remain part of the broader attachment/input-machine residuals, but the previously missing queue surface itself is present."
+    },
+    {
+      "id": "FEAT-VOICE-INPUT",
+      "surface": "composer voice input",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 9,
+      "residual_gap": "No production microphone button, platform capture, transcription state, or voice-input error/permission surface exists in either shell."
+    },
+    {
+      "id": "FEAT-CONTEXT-METER",
+      "surface": "composer context meter/activity extension",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 10,
+      "residual_gap": "GPUI has a context-meter render path, but browser has no context meter or expanded activity slot composition; exact activity control-row behavior is unproven."
+    },
+    {
+      "id": "FEAT-MESSAGE-IMAGES",
+      "surface": "message attachments/images/files in transcript",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 11,
+      "residual_gap": "Because intake is absent and browser user rows render only text, user image/file rendering, previews, retry, and historical image behavior remain missing or unproven."
+    },
+    {
+      "id": "TRX-TURN-NAVIGATOR",
+      "surface": "transcript turn navigation rail",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 12,
+      "residual_gap": "A converted virtualized turn navigator exists, but neither production shell mounts a rail with focus/keyboard/navigation semantics."
+    },
+    {
+      "id": "TRX-RUNNING-SHIMMER",
+      "surface": "running/loading shimmer and motion",
+      "classification": "still-missing",
+      "severity": "visual",
+      "priority_rank": 13,
+      "residual_gap": "Browser now has a shimmer-like DOM and GPUI uses the whale asset, but exact TextShimmer mask/APNG/reduced-motion/hold semantics are not mechanically proven end-to-end."
+    },
+    {
+      "id": "SHELL-HERO-FISH-ANIMATION",
+      "surface": "empty hero artwork/motion",
+      "classification": "still-missing",
+      "severity": "visual",
+      "priority_rank": 14,
+      "residual_gap": "Both shells show brand/fish artwork, but oracle hover hitbox, SMIL path morph swim animation, reduced-motion gate, and exact hero motion are not reproduced."
+    },
+    {
+      "id": "POP-MENUS-TOOLTIPS",
+      "surface": "popover/menu/tooltip behavioral parity",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 15,
+      "residual_gap": "Primitive logic is substantially converted, but production coverage remains uneven: command menu absent, browser menus are hand-composed, portal placement/focus loop/typeahead/submenu/tooltip delay/open-on-click semantics are not uniformly consumed."
+    },
+    {
+      "id": "STATE-EMPTY",
+      "surface": "blank/empty states",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 16,
+      "residual_gap": "Some empty states exist, but oracle inert/no-workspace posture, empty editor guidance, sidebar/plugin/panel empty slots, and extension-owned empty states remain incomplete. Paint crash also destroys runtime blank reliability."
+    },
+    {
+      "id": "STATE-LOADING",
+      "surface": "loading/skeleton states",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 17,
+      "residual_gap": "Loading indications exist, but exact minimum-visible timing, workspace/session/model/settings skeleton coverage, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated."
+    },
+    {
+      "id": "STATE-ERROR",
+      "surface": "error states/toasts/retry recovery",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 18,
+      "residual_gap": "Errors are visible in places, but mostly as plain text. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, structured localized retry/recovery actions remain incomplete."
+    },
+    {
+      "id": "XPLAT-PATHS",
+      "surface": "path/file URL icon/geometry correctness",
+      "classification": "still-missing",
+      "severity": "correctness",
+      "priority_rank": 19,
+      "residual_gap": "Prior audit findings remain plausible: backslash normalization before Windows drive/UNC recognition and a literal no-op percent replacement in file URL normalization. Requires focused correction because it affects links/icons/file previews."
+    },
+    {
+      "id": "SETTINGS-PERMISSION-RUNTIME",
+      "surface": "settings permission endpoint/runtime validation",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 20,
+      "residual_gap": "Permission endpoint fix is compile-integrated but runtime-unproven because the GPUI paint crash blocks validation; permission menu behavior and denied/confirmation states cannot be accepted as fixed."
+    },
+    {
+      "id": "TRX-TYPED-REASONING",
+      "surface": "thinking/reasoning rows",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Typed reasoning exists and raw JSON is gone, but browser fidelity is simplified details/summary rather than the full oracle reasoning row interaction/search/markdown surface."
+    },
+    {
+      "id": "TRX-TOOL-CARD-FIDELITY",
+      "surface": "tool cards/process rows",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Browser now sees typed tool rows, but rendering is generic arguments/result pre text rather than oracle per-tool card/action/presentation fidelity."
+    },
+    {
+      "id": "TRX-TOOL-COMPOSITION-FEED",
+      "surface": "tool event feed into UI",
+      "classification": "vm4-owned",
+      "severity": "critical",
+      "priority_rank": null,
+      "residual_gap": "Wave20 runtime still emitted zero tool events because vm4 general host/tool composition is absent; UI renderers cannot be validated with real tool traffic."
+    },
+    {
+      "id": "TRX-TURN-STATUS-USAGE",
+      "surface": "turn footer/status/TurnUsagePanel states",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Usage panels exist in both shells, but browser lacks complete turn-tail action grouping/compact-vs-detailed exactness and oracle process disclosure behavior."
+    },
+    {
+      "id": "TRX-STATS-PILLS",
+      "surface": "StatsPills states",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI mounts activity/usage pills; browser implements only the activity pill and lacks whole-log token usage/cache dialog pill and exact compact/detail state matrix."
+    },
+    {
+      "id": "TRX-MESSAGE-ACTIONS",
+      "surface": "copy/branch/feedback/request-inspection actions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI has copy/branch/usage toggles but no message-feedback extension; browser transcript rows have no message copy, branch, feedback, or request-inspection controls."
+    },
+    {
+      "id": "TRX-COMPACTION",
+      "surface": "compaction rows/interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI has typed compaction rows/interactions; browser projection/render path does not expose oracle compaction cards/previews/cancellation semantics."
+    },
+    {
+      "id": "TRX-WORKFLOW-APPROVALS",
+      "surface": "workflow/approval/question interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Browser now implements substantive approval/question cards; residual exact workflow slot composition, plan-review edge states, focus/countdown semantics, and native/web parity require central transcript validation."
+    },
+    {
+      "id": "TRX-MARKDOWN-FIDELITY",
+      "surface": "assistant markdown/icons/alignment/geometry",
+      "classification": "central-owned",
+      "severity": "visual",
+      "priority_rank": null,
+      "residual_gap": "Native markdown is increasingly rich, but browser assistant/user text is not the oracle markdown component tree; syntax highlighting, math, images, file links, code toolbar, diff, selection and exact geometry remain incomplete."
+    },
+    {
+      "id": "SHELL-WORKSPACE-HOVER-MARQUEE",
+      "surface": "workspace/session row hover cards/marquee/access slots",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Browser rows now exist with actions/search but do not reproduce hover cards, long-title marquee, exact reveal/scrollIntoView, full keyboard modality/focus restoration, ARIA tree semantics, or slot composition."
+    },
+    {
+      "id": "SHELL-WORKSPACE-CONTEXT-TRIGGER",
+      "surface": "workspace context menus/access slots",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Session context menu exists, but workspace-row context trigger/factory and oracle leading/trailing/quick-action/hover-content access slots remain absent or hardcoded."
+    },
+    {
+      "id": "SHELL-DRAG-DROP",
+      "surface": "workspace/session drag-and-drop",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Native pointer-driven drag exists, but browser has no equivalent HTML5 drag/drop; external file drop and exact effect/preview semantics remain incomplete."
+    },
+    {
+      "id": "SHELL-MORE-PLUGINS-PANELS",
+      "surface": "sidebar panels/More menu/account launcher entries",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Central browser sidebar now has rows, but plugins/automation/more entries remain inert and overflow/badges/panel routing are incomplete."
+    },
+    {
+      "id": "FEAT-SEARCH",
+      "surface": "sidebar/session/workspace search",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Interactive search now exists in both shells. Residual exact keyboard modality, focus restoration, result pagination, content hit presentation, and tree ARIA remain central browser-sidebar parity work."
+    },
+    {
+      "id": "HOST-CSP-ASSET-PARITY",
+      "surface": "strict CSP/icons/fonts/assets",
+      "classification": "central-owned",
+      "severity": "visual",
+      "priority_rank": null,
+      "residual_gap": "Strict-CSP replacements exist, but asset parity is incomplete: browser icons are hand-assembled inline SVGs, onboarding/brand assets are not mechanically asset-by-asset verified, and runtime CSP visual regression evidence is absent."
+    },
+    {
+      "id": "HOST-WELCOME-WINDOW",
+      "surface": "native host welcome/window lifecycle",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Separate pre-workspace native Welcome window and hidden initial-window lifecycle remain absent."
+    },
+    {
+      "id": "HOST-MENUS-TRAY-UPDATER",
+      "surface": "native menus/tray/updater/window chrome",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Windows tray/background notice, native/caption menus, cancellable quit confirmation, updater coordination, deep-link/single-instance completeness, packaging/signing and platform chrome remain host-composition gaps."
+    },
+    {
+      "id": "HOST-COMPOSITION-SLOTS",
+      "surface": "general host/browser slot composition",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Production shells still hand-compose most features instead of consuming oracle slot composition; feature-specific consequences are itemized separately."
+    },
+    {
+      "id": "SET-GENERAL-ROWS",
+      "surface": "settings General rows affecting chat",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Enter behavior and major chat-affecting rows now exist in both shells. Remaining exact visual/order/focus/copy validation belongs to settings/right-sidebar visual ownership."
+    },
+    {
+      "id": "SET-RIGHT-SIDEBAR",
+      "surface": "right sidebar implementation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Both shells now have right-sidebar implementations. Detailed xterm parity, visual geometry, tabs, selection, scrollback, resize, links and exact layout remain vm5-owned visual/behavioral residuals."
+    },
+    {
+      "id": "SET-SCHEMA-VALIDATION",
+      "surface": "settings schema/write validation",
+      "classification": "vm5-owned",
+      "severity": "correctness",
+      "priority_rank": null,
+      "residual_gap": "Browser/client payloads are bounded and mutations exist, but backend settings/mutate still lacks proven oracle schemastery type/enum/range enforcement against exposed schema."
+    },
+    {
+      "id": "POP-SHORTCUTS-EDITOR",
+      "surface": "keyboard shortcuts editor",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI mounts a shortcut reference/editor; browser lacks it. Oracle capture retry/stale/failed semantics, fixed response.stop registry integration, and configurable stop interval remain incomplete."
+    },
+    {
+      "id": "POP-ONBOARDING-ACCOUNT",
+      "surface": "account/onboarding launcher overlays",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Welcome onboarding exists, but browser account launcher/sign-in/credit/purpose/resume sequencing is skeletal and detailed account overlay parity is unproven."
+    },
+    {
+      "id": "FEAT-PLUGIN-MANAGER",
+      "surface": "plugin manager/settings detail",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI has plugin manager module/section, but browser plugins row is inert and marketplace/install/source/enable/error/detail parity is missing."
+    },
+    {
+      "id": "FEAT-MODELS-SETTINGS",
+      "surface": "models settings/providers/credentials",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI uses native Models settings; browser has no Models settings section, only composer picker. Provider card/footer/credential/onboarding behavior remains incomplete."
+    },
+    {
+      "id": "FEAT-REMOTE-PAIRING",
+      "surface": "remote connection pairing/QR/trust UI",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "GPUI has remote pairing/QR/trust components; browser only bootstraps token query and lacks pairing management UI. Exact state/focus/error presentation remains open."
+    },
+    {
+      "id": "STATE-OFFLINE-DISCONNECTED",
+      "surface": "offline/disconnected/reconnect states",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Connection indicators exist, especially settings; exact passive banner vs reconnect, minimum-visible connecting hold, recovery fade, host-release prompt and shell placement remain vm5 visual/settings residual."
+    },
+    {
+      "id": "CTRL-STOP-SQUARE-MOUSE",
+      "surface": "stop/cancel mouse and exact square icon",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "The exact filled-square visual and mouse stop controls are now present in source for active streaming in both shells. Keyboard cancellation remains separately broken."
+    },
+    {
+      "id": "CTRL-ENTER-BEHAVIOR",
+      "surface": "settings busy Enter behavior",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Busy Enter preference is exposed in settings and consumed by prompt submission in both shells."
+    },
+    {
+      "id": "TRX-RAW-JSON-REMOVED",
+      "surface": "raw transcript JSON regression",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Prior raw metadata/attachment dump paths remain absent; transcript rows are typed rather than raw JSON."
+    },
+    {
+      "id": "SHELL-HERO-COMPOSITION",
+      "surface": "empty hero/workspace/mode composition",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Workspace chip/picker and agent-preset seat are present in both shells. Fine animation residuals are itemized separately."
+    },
+    {
+      "id": "SHELL-WORKSPACE-ROWS",
+      "surface": "workspace/session sidebar row structure",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Row structure, grouping, session context menu, rename/archive/pin actions, trailing status and search now exist in both shells. Fine interaction residuals are itemized separately."
+    },
+    {
+      "id": "SET-SETTINGS-MUTATIONS",
+      "surface": "settings backend mutation/live update",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Live mutation persistence, revision conflict, and document-updated plumbing are present; browser and GPUI rows invoke mutations. Schema validation strictness remains separate."
+    },
+    {
+      "id": "FEAT-AGENT-PRESETS",
+      "surface": "agent preset seat/settings",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "Both shells expose an agent-preset seat/menu in the hero, and GPUI integrates creator/settings sections. Detailed form validation remains residual but the missing mode-seat blocker is fixed."
+    },
+    {
+      "id": "HOST-WASM-DEPENDENCY-ISOLATION",
+      "surface": "WASM dependency isolation invariant",
+      "classification": "fixed",
+      "severity": "invariant",
+      "priority_rank": null,
+      "residual_gap": "No production edits were made; source audit found the wasm browser path intact. No cargo-tree validation was run because broad builds are forbidden."
+    },
+    {
+      "id": "HOST-STREAMING-MEMORY-INVARIANTS",
+      "surface": "streaming/cancellation/memory bounds invariants",
+      "classification": "fixed",
+      "severity": "invariant",
+      "priority_rank": null,
+      "residual_gap": "Baseline retains bounded transcript/memory mechanisms and streaming/cancellation plumbing. Runtime RSS remains elevated (167.4 base/190.2 after first/191.5 during cancel test), so memory deserves continued watch but was not regressed by this evidence-only lane."
+    },
+    {
+      "id": "POP-MODALS-DIALOGS",
+      "surface": "modals/dialogs",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "A substantive modal family now exists in browser and native shells. Exact modality/focus/inert sequencing is covered under menu/popover and settings residuals rather than the whole modal family being absent."
+    },
+    {
+      "id": "FILES-WORKSPACE-FILES",
+      "surface": "workspace files/document preview/open-in-app",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "residual_gap": "File navigator/document preview surfaces now exist, but exact tree actions/drop/preview/open-in-app parity is unproven; browser sidebar behavioral residual is central-owned and visual polish is vm5 subcontracted."
+    }
+  ]
+}

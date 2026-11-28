@@ -1,0 +1,116 @@
+{
+  "lane": "native-shell-critical-defects",
+  "generated_at_epoch": 1795901276,
+  "worktree": "/Users/devin/dsh21-lane-native-shell-critical-defects",
+  "branch": "vm3rem21/native-shell-critical-defects",
+  "head": "c1029445feb92b7a7467168ed1055907f0cfbb0b",
+  "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "central_verified": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+  "changes": [
+    {
+      "defect": "gpui-prepaint-before-paint",
+      "status": "statically_corrected_runtime_unproven",
+      "findings": [
+        "gpui-0.2.2 src/elements/div.rs:1809 returns early for Visibility::Hidden during paint after normal layout/prepaint traversal, so shell-owned input/deferred descendants must not be placed under visibility-hidden seats.",
+        "Workspace search contradicted its own mounted-but-invisible contract by conditionally removing the ComposerInput entity when collapsed.",
+        "MeasuredElement, ExactHoverAnchored, and ExactTooltipAnchored were audited; their child request_layout/prepaint/paint ordering follows the same ownership shape as stock gpui Anchored and no conditional paint-only path was found."
+      ],
+      "fixes": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "16201-16209",
+          "summary": "Settling composer now remains in the normal paint path with opacity 0 instead of Visibility::Hidden."
+        },
+        {
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "lines": "967-980",
+          "summary": "Workspace search ComposerInput is mounted in one stable tree position in both states; collapsed state is zero-size/transparent/overflow-hidden rather than unmounted."
+        }
+      ]
+    },
+    {
+      "defect": "double-escape-cancellation",
+      "status": "routing_corrected_runtime_unproven",
+      "findings": [
+        "Escape was previously a bubble-phase root listener, diverging from oracle fixed window input and allowing editable/search surfaces to consume or reshape the first press before stop sequencing.",
+        "Bounded transcript windows can begin after turn/start; scalar active-turn identity was recomputed solely from the current window and could disappear while the turn was still running.",
+        "Prior session evidence had turn/start events, so target extraction was not proven as the sole failure; capture routing and press identity are therefore instrumented rather than asserted as fully root-caused."
+      ],
+      "fixes": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "7343-7350",
+          "summary": "Escape is routed in capture phase through fixed shortcut input before editable children can consume it; separate bubble listener removed."
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "1062-1081",
+          "summary": "Active turn id/start are preserved across bounded windows until turn/end and reset on session installation."
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "7583-7649",
+          "summary": "DSH_TRACE_STOP logs target resolution, region/session/turn/generation press identity, double-press match, and host enqueue result."
+        },
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "9965-10004",
+          "summary": "Cancellation invocation, stale-generation rejection, backend acceptance, and failure are traced."
+        }
+      ]
+    },
+    {
+      "defect": "conversation-title-uuid",
+      "status": "corrected_statically",
+      "fixes": [
+        {
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "lines": "617-639 and 15673-15699",
+          "summary": "Header title now mechanically follows oracle displayTitleOf: durable title, cwd basename, workspace-hint basename while Host list converges, then raw id."
+        },
+        {
+          "path": "rust/apps/dsh-gpui/Cargo.toml",
+          "lines": "47",
+          "summary": "Uses dsh-util-workspace-path workspace_title_of instead of shell-local path approximation."
+        }
+      ]
+    },
+    {
+      "defect": "raw-search-placeholder",
+      "status": "already_correct_in_baseline_verified",
+      "evidence": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs uses files_copy(cx, \"search.placeholder\", &[]); ui-workspace search uses copy.t(\"search.placeholder\")."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh21-check-final2 cargo check -p dsh-gpui",
+      "exit": 0,
+      "log": "cargo-check-final.log",
+      "note": "temporary target deleted immediately; warnings only"
+    },
+    {
+      "command": "rustc --edition=2024 --test rust/apps/dsh-gpui/src/stop_sequence.rs && ./stopseq-test",
+      "exit": 0,
+      "log": "stop-sequence-rustc-test.log",
+      "note": "3 passed"
+    },
+    {
+      "command": "cargo test -p dsh-gpui stop_sequence",
+      "exit": 101,
+      "log": "cargo-test-stop-sequence-attempt.log",
+      "note": "not a product failure: dev-dependency build exhausted disk in libgit2-sys; target deleted"
+    }
+  ],
+  "runtime_validation": {
+    "performed": false,
+    "reason": "No pre-existing dsh-gpui binary was present and shared disk dropped to about 1 GiB during check/test builds; a full debug link was not safe under the lane disk constraint.",
+    "backtrace": "No new RUST_BACKTRACE=1 reproduction obtained. Existing wave20 logs only contain the panic line at gpui-0.2.2/src/element.rs:485 and fatal abort.",
+    "required_next_runtime_probe": "Run with DSH_TRACE_STOP=1 RUST_BACKTRACE=1; expected cancel sequence lines are escape target resolution, two stop press entries with identical session/turn/generation/region, double escape matched delivered=true, host cancel request delivered, invoking session.cancel, session.cancel accepted."
+  },
+  "residuals": [
+    "Paint panic runtime closure is unproven because no instrumented binary could be linked within disk budget.",
+    "Double-Escape backend acceptance is unproven at runtime; backend session crates were not edited, per lane constraint.",
+    "Exact region remains a shell-native composer/chat integer rather than a DOM object identity because GPUI has no oracle DOM region object; stability is now logged.",
+    "Pending-interaction suppression/invalidation watchers from the oracle stop shortcut are not fully reproduced in the shell routing."
+  ]
+}

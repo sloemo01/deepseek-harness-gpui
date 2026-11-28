@@ -1,0 +1,2935 @@
+{
+  "schema": "no-missing-ui-postcentral-inventory/v1",
+  "lane": "no-missing-ui-postcentral-inventory",
+  "generated_at": "2026-11-28T21:07:18.917054+00:00",
+  "baseline": {
+    "integrated_head": "11ca342901807113f8d15eb43c915057a2103fc9",
+    "integrated_short": "11ca34290",
+    "central_head": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+    "central_short": "b22f89a87",
+    "central_is_ancestor_of_integrated": true,
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "central_b22_delta": {
+    "commits": [
+      "b22f89a87 Merge V13 browser transcript controls and sidebar parity",
+      "d684707a3 Complete browser transcript interaction controls",
+      "719ff780a Implement browser interactive transcript controls",
+      "6f24cca0e Fix native sidebar account launcher parity",
+      "26b560609 Implement native system prompt disclosure parity"
+    ],
+    "files": [
+      "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+      "rust/crates/client/ui-core/src/interaction.rs",
+      "rust/crates/client/web/src/browser_app.rs",
+      "rust/crates/client/web/src/browser_shell.css",
+      "rust/crates/client/web/src/webclient/transport/websocket.rs",
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "rust/crates/client/ui-chat/src/units/u126a/system_prompt.rs"
+    ],
+    "observed_effects": [
+      "browser typed tool/reasoning/turn projection",
+      "browser approval/plan/user-question cards",
+      "browser usage panel and running shimmer DOM",
+      "browser workspace search/session rows/context actions",
+      "browser right-sidebar files/terminal/browser tabs",
+      "browser settings modal rows including busyEnter"
+    ]
+  },
+  "worktree": "/Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory",
+  "branch": "vm3rem21/no-missing-ui-postcentral-inventory",
+  "method": "Evidence-only static mechanical audit of integrated baseline 11ca34290 (which contains central b22f89a87) against the TypeScript/React oracle. No production files edited. Claims are source-backed; wave20 runtime facts are carried only where explicitly marked. Central-owned means browser transcript/sidebar/CSP scope; vm4/vm5 ownership follows task boundaries.",
+  "validation": {
+    "commands": [
+      {
+        "cmd": "python3 -m json.tool no-missing-ui-postcentral-inventory.json >/dev/null",
+        "result": "PASS"
+      },
+      {
+        "cmd": "python3 -m json.tool inventory-index.json >/dev/null",
+        "result": "PASS"
+      },
+      {
+        "cmd": "python3 /tmp/validate_postcentral_refs.py",
+        "result": "PASS: 0 errors across 59 items and 313 refs; checks file existence and in-range line number for every ref"
+      },
+      {
+        "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory rev-parse HEAD && git merge-base --is-ancestor b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 HEAD",
+        "result": "PASS: HEAD is 11ca342901807113f8d15eb43c915057a2103fc9 and central b22f89a87 is an ancestor"
+      },
+      {
+        "cmd": "git -C /Users/devin/dsh21-lane-no-missing-ui-postcentral-inventory status --short --untracked-files=no",
+        "result": "PASS: no tracked in-worktree modifications; artifacts were written outside the worktree"
+      }
+    ],
+    "limitations": [
+      "No broad build or runtime launch under shared-disk constraint.",
+      "No fresh screenshots: evidence-only inventory lane; existing wave20 runtime facts are referenced, not re-measured.",
+      "Line references are exact current-file positions unless the note explicitly describes a negative/absence probe."
+    ]
+  },
+  "summary": {
+    "item_count": 59,
+    "classification_counts": {
+      "still-missing": 20,
+      "fixed": 11,
+      "central-owned": 15,
+      "vm4-owned": 4,
+      "vm5-owned": 9
+    },
+    "fixed_count": 11,
+    "still_missing_count": 20,
+    "central_owned_count": 15,
+    "vm4_owned_count": 4,
+    "vm5_owned_count": 9
+  },
+  "top20_residuals": [
+    {
+      "rank": 1,
+      "id": "CTRL-DOUBLE-ESCAPE-CANCEL",
+      "classification": "still-missing",
+      "severity": "critical",
+      "why_first": "Wave20 runtime still produced no cancel events and turn/end completed despite the source port. GPUI also uses a fixed 500ms clock and lacks the oracle DOM-target/defaultPrevented/pending-human-input chain; browser uses 700ms rather than the configured stop sequence. Mouse stop exists, but keyboard parity is not proven and currently fails."
+    },
+    {
+      "rank": 2,
+      "id": "RUNTIME-PAINT-PREPAINT-CRASH",
+      "classification": "still-missing",
+      "severity": "critical",
+      "why_first": "GPUI aborts `must call prepaint before paint` on workspace-search click and sometimes fresh startup/relaunch. Until fixed, several present surfaces are effectively missing at runtime and settings/permission validation is blocked."
+    },
+    {
+      "rank": 3,
+      "id": "CTRL-ATTACHMENTS",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "The rich converted ui-attachment component is orphaned. Neither production shell can pick/paste/drop files, render file/image chips, show progress/retry/remove/refusal, hold send for uploads, or submit attachment blocks."
+    },
+    {
+      "rank": 4,
+      "id": "CTRL-COMMANDS-SLASH",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "No production command-list popover, slash adjudication, claim chip, blocked-command face, lexicon completion, command keyboard workflow, or plus-menu opening exists even though decision machinery is converted."
+    },
+    {
+      "rank": 5,
+      "id": "CTRL-INPUT-MACHINE",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Both production composers remain hand-composed approximations. Missing or incomplete: inert/adjudicating/submitting/sending phases, notices/toasts, restoration/history browsing, references/quotes/chips, blocked state, exact keymap composition, upload gates, and prompt-error repetition semantics."
+    },
+    {
+      "rank": 6,
+      "id": "CTRL-COMPOSER-ACCESS-MODEL",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Browser now exposes permission and model menus; GPUI still has no permission, model, plan, left/right extension, accessory, or locked-model seat in its production composer. Agent-preset hero seat is not the oracle input slot family."
+    },
+    {
+      "rank": 7,
+      "id": "CTRL-PLAN-GOAL-BLOCKS",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Plan placeholder is partially wired in GPUI, but plan-mode chip, active-goal command hint, conversation-block reason/live model seat, blocked command face, and per-command hints are absent."
+    },
+    {
+      "rank": 8,
+      "id": "CTRL-QUEUE-BROWSER",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "GPUI now implements a substantive queue dock, but browser has no visible queued rows, per-row edit/remove/steer, collapsed count, attachment thumbnails, or accelerated empty-Enter whole-queue steering."
+    },
+    {
+      "rank": 9,
+      "id": "FEAT-VOICE-INPUT",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "No production microphone button, platform capture, transcription state, or voice-input error/permission surface exists in either shell."
+    },
+    {
+      "rank": 10,
+      "id": "FEAT-CONTEXT-METER",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "GPUI has a context-meter render path, but browser has no context meter or expanded activity slot composition; exact activity control-row behavior is unproven."
+    },
+    {
+      "rank": 11,
+      "id": "FEAT-MESSAGE-IMAGES",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Because intake is absent and browser user rows render only text, user image/file rendering, previews, retry, and historical image behavior remain missing or unproven."
+    },
+    {
+      "rank": 12,
+      "id": "TRX-TURN-NAVIGATOR",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "A converted virtualized turn navigator exists, but neither production shell mounts a rail with focus/keyboard/navigation semantics."
+    },
+    {
+      "rank": 13,
+      "id": "TRX-RUNNING-SHIMMER",
+      "classification": "still-missing",
+      "severity": "visual",
+      "why_first": "Browser now has a shimmer-like DOM and GPUI uses the whale asset, but exact TextShimmer mask/APNG/reduced-motion/hold semantics are not mechanically proven end-to-end."
+    },
+    {
+      "rank": 14,
+      "id": "SHELL-HERO-FISH-ANIMATION",
+      "classification": "still-missing",
+      "severity": "visual",
+      "why_first": "Both shells show brand/fish artwork, but oracle hover hitbox, SMIL path morph swim animation, reduced-motion gate, and exact hero motion are not reproduced."
+    },
+    {
+      "rank": 15,
+      "id": "POP-MENUS-TOOLTIPS",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Primitive logic is substantially converted, but production coverage remains uneven: command menu absent, browser menus are hand-composed, portal placement/focus loop/typeahead/submenu/tooltip delay/open-on-click semantics are not uniformly consumed."
+    },
+    {
+      "rank": 16,
+      "id": "STATE-EMPTY",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Some empty states exist, but oracle inert/no-workspace posture, empty editor guidance, sidebar/plugin/panel empty slots, and extension-owned empty states remain incomplete. Paint crash also destroys runtime blank reliability."
+    },
+    {
+      "rank": 17,
+      "id": "STATE-LOADING",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Loading indications exist, but exact minimum-visible timing, workspace/session/model/settings skeleton coverage, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated."
+    },
+    {
+      "rank": 18,
+      "id": "STATE-ERROR",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Errors are visible in places, but mostly as plain text. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, structured localized retry/recovery actions remain incomplete."
+    },
+    {
+      "rank": 19,
+      "id": "XPLAT-PATHS",
+      "classification": "still-missing",
+      "severity": "correctness",
+      "why_first": "Prior audit findings remain plausible: backslash normalization before Windows drive/UNC recognition and a literal no-op percent replacement in file URL normalization. Requires focused correction because it affects links/icons/file previews."
+    },
+    {
+      "rank": 20,
+      "id": "SETTINGS-PERMISSION-RUNTIME",
+      "classification": "still-missing",
+      "severity": "major",
+      "why_first": "Permission endpoint fix is compile-integrated but runtime-unproven because the GPUI paint crash blocks validation; permission menu behavior and denied/confirmation states cannot be accepted as fixed."
+    }
+  ],
+  "items": [
+    {
+      "id": "CTRL-DOUBLE-ESCAPE-CANCEL",
+      "surface": "stop/cancel keyboard parity",
+      "classification": "still-missing",
+      "severity": "critical",
+      "priority_rank": 1,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 59,
+          "note": "oracle stop shortcut keys feed stop tooltips"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/stop-sequence.ts",
+          "line": 1,
+          "note": "oracle double-Escape sequencing"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/stop_sequence.rs",
+          "line": 1,
+          "note": "mechanical port exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7537,
+          "note": "press() is called with session/turn/generation/region"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3741,
+          "note": "browser document-level Escape listener; 700ms double press"
+        }
+      ],
+      "residual_gap": "Wave20 runtime still produced no cancel events and turn/end completed despite the source port. GPUI also uses a fixed 500ms clock and lacks the oracle DOM-target/defaultPrevented/pending-human-input chain; browser uses 700ms rather than the configured stop sequence. Mouse stop exists, but keyboard parity is not proven and currently fails.",
+      "ownership_reason": "unowned lane-relevant because it is stop/cancel parity rather than browser transcript/sidebar",
+      "runtime_status": "runtime defect reproducible in wave20; source present but behavior failing"
+    },
+    {
+      "id": "RUNTIME-PAINT-PREPAINT-CRASH",
+      "surface": "blank/error/loading shell availability",
+      "classification": "still-missing",
+      "severity": "critical",
+      "priority_rank": 2,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx",
+          "line": 1,
+          "note": "oracle conversation root remains present through loading and error states"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1,
+          "note": "GPUI shell monolith"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 1,
+          "note": "workspace search click path implicated"
+        }
+      ],
+      "residual_gap": "GPUI aborts `must call prepaint before paint` on workspace-search click and sometimes fresh startup/relaunch. Until fixed, several present surfaces are effectively missing at runtime and settings/permission validation is blocked.",
+      "ownership_reason": "runtime shell defect, not central browser transcript/sidebar or vm5 visual polish",
+      "runtime_status": "runtime blocker"
+    },
+    {
+      "id": "CTRL-ATTACHMENTS",
+      "surface": "composer attachments/uploads/drop/paste",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 3,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "line": 34,
+          "note": "ComposerAttachments owns draft image previews, pending-file cards, drop target, original-image preview"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "line": 70,
+          "note": "uploading/ready/error state selection"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "line": 116,
+          "note": "failed upload retry affordance"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 471,
+          "note": "InputBar attachment slot receives attachments/uploads/add/remove/retry/failure text"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/file-intake.ts",
+          "line": 2,
+          "note": "document-level paste routing"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+          "line": 24,
+          "note": "converted Rust upload states exist"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+          "line": 617,
+          "note": "converted progress rendering exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+          "line": 690,
+          "note": "converted remove control exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1059,
+          "note": "production submission hard-codes attachments: Vec::new()"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15225,
+          "note": "production GPUI composer card contains only input plus row controls; no attachment rail mount"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5083,
+          "note": "browser composer hand-written contenteditable surface"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5108,
+          "note": "browser plus button has no click handler or attachment UI"
+        }
+      ],
+      "residual_gap": "The rich converted ui-attachment component is orphaned. Neither production shell can pick/paste/drop files, render file/image chips, show progress/retry/remove/refusal, hold send for uploads, or submit attachment blocks.",
+      "ownership_reason": "not vm4/vm5/central-browser transcript scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-COMMANDS-SLASH",
+      "surface": "slash commands/command menu/claims",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 4,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-commands/src/client/service.ts",
+          "line": 77,
+          "note": "oracle command surface: directory, slash source, contribution registry, popups"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 508,
+          "note": "InputBar plus button toggles command menu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 420,
+          "note": "per-command claim hint localization"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-commands/src/units/u144b/decision.rs",
+          "line": 262,
+          "note": "Rust decision table exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-commands/src/units/u144b/decision.rs",
+          "line": 302,
+          "note": "space adjudication/claim blocking exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15257,
+          "note": "GPUI plus is rendered without on_click"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5108,
+          "note": "browser plus is aria-haspopup=listbox but has no on_click"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 851,
+          "note": "converted InputBar emits ToggleCommandMenu, but production shells do not mount it"
+        }
+      ],
+      "residual_gap": "No production command-list popover, slash adjudication, claim chip, blocked-command face, lexicon completion, command keyboard workflow, or plus-menu opening exists even though decision machinery is converted.",
+      "ownership_reason": "not one of the excluded owned scopes",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-INPUT-MACHINE",
+      "surface": "composer input lifecycle/editor machine",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 5,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 105,
+          "note": "transient prompt/machine error Toast identity"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 173,
+          "note": "canSteerQueue oracle derivation"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 336,
+          "note": "overlay pointerdown exemption"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 428,
+          "note": "placeholder precedence"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/input/machine.ts",
+          "line": 1,
+          "note": "oracle input machine"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 134,
+          "note": "converted derive_input_bar decision logic"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 710,
+          "note": "converted notice rendering"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 748,
+          "note": "converted overlay slot"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 9819,
+          "note": "GPUI manually constructs InputBarFacts"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15072,
+          "note": "production uses a hand-composed input div instead of mounting InputBar"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5086,
+          "note": "browser uses contenteditable plus local draft string"
+        }
+      ],
+      "residual_gap": "Both production composers remain hand-composed approximations. Missing or incomplete: inert/adjudicating/submitting/sending phases, notices/toasts, restoration/history browsing, references/quotes/chips, blocked state, exact keymap composition, upload gates, and prompt-error repetition semantics.",
+      "ownership_reason": "not vm4 general composition; composer behavior surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-COMPOSER-ACCESS-MODEL",
+      "surface": "composer permission/model/plan/accessory slots",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 6,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 531,
+          "note": "permission slot"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 532,
+          "note": "plan slot"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 543,
+          "note": "model slot"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 545,
+          "note": "activity slot"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5108,
+          "note": "browser has permission menu"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5125,
+          "note": "browser has model menu"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15248,
+          "note": "GPUI production row only renders add/stop/primary"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 829,
+          "note": "converted InputBar has permission/plan/left/right/model/activity slots but is unmounted"
+        }
+      ],
+      "residual_gap": "Browser now exposes permission and model menus; GPUI still has no permission, model, plan, left/right extension, accessory, or locked-model seat in its production composer. Agent-preset hero seat is not the oracle input slot family.",
+      "ownership_reason": "native composer gap remains lane-relevant; browser composer is outside central transcript/sidebar ownership",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-PLAN-GOAL-BLOCKS",
+      "surface": "composer plan/goal/blocked/hints",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 7,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 83,
+          "note": "plan projection changes placeholder"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 420,
+          "note": "goal active hint key"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 376,
+          "note": "blocked state participates in primary stop"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 9853,
+          "note": "plan_active and has_goal are projected into facts"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15106,
+          "note": "only placeholder key is consumed in production"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5087,
+          "note": "browser always uses hero placeholder copy"
+        }
+      ],
+      "residual_gap": "Plan placeholder is partially wired in GPUI, but plan-mode chip, active-goal command hint, conversation-block reason/live model seat, blocked command face, and per-command hints are absent.",
+      "ownership_reason": "composer surface, not central-owned",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-QUEUE-BROWSER",
+      "surface": "queue rows/actions in browser composer",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 8,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 103,
+          "note": "empty queue renders nothing; local queued submissions show sending"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 170,
+          "note": "dock root"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 238,
+          "note": "row actions"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 301,
+          "note": "steer action"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10058,
+          "note": "native queue_dock_panel exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10212,
+          "note": "native row edit/remove/steer exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15314,
+          "note": "queue panel mounted below native composer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5083,
+          "note": "browser composer has no QueueDock element"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5155,
+          "note": "browser activity seat remains an empty display-contents div"
+        }
+      ],
+      "residual_gap": "GPUI now implements a substantive queue dock, but browser has no visible queued rows, per-row edit/remove/steer, collapsed count, attachment thumbnails, or accelerated empty-Enter whole-queue steering.",
+      "ownership_reason": "browser composer queue is not central transcript/sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-QUEUE-GPUI",
+      "surface": "queue rows/actions in native composer",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 127,
+          "note": "editing state"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 139,
+          "note": "interaction-active expansion"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 268,
+          "note": "edit control"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 284,
+          "note": "remove control"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 301,
+          "note": "steer control"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10058,
+          "note": "native queue dock panel"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10096,
+          "note": "interaction-active expansion"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10212,
+          "note": "row renderer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10292,
+          "note": "edit/remove/steer actions"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15314,
+          "note": "production mount below composer"
+        }
+      ],
+      "residual_gap": "Native GPUI source now includes the queue dock and its primary row actions. Attachment thumbnail fidelity and runtime validation remain part of the broader attachment/input-machine residuals, but the previously missing queue surface itself is present.",
+      "ownership_reason": "fixed at source level in integrated baseline",
+      "runtime_status": "source-level fixed; runtime blocked by paint crash"
+    },
+    {
+      "id": "FEAT-VOICE-INPUT",
+      "surface": "composer voice input",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 9,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 47,
+          "note": "oracle input inject face can compose feature slots"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/contract/slots.ts",
+          "line": 1,
+          "note": "composer extension slots"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15248,
+          "note": "native row has no microphone control"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5107,
+          "note": "browser row has no microphone control"
+        }
+      ],
+      "residual_gap": "No production microphone button, platform capture, transcription state, or voice-input error/permission surface exists in either shell.",
+      "ownership_reason": "no owner in excluded scopes",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-CONTEXT-METER",
+      "surface": "composer context meter/activity extension",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 10,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 602,
+          "note": "ContextMeter rendered when activity not expanded"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx",
+          "line": 1,
+          "note": "oracle ContextMeter"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15290,
+          "note": "native context meter render call exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5155,
+          "note": "browser activity seat is empty display-contents"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5084,
+          "note": "browser dock only mounts ActivityStatsPill"
+        }
+      ],
+      "residual_gap": "GPUI has a context-meter render path, but browser has no context meter or expanded activity slot composition; exact activity control-row behavior is unproven.",
+      "ownership_reason": "not central transcript/sidebar; composer chrome",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-MESSAGE-IMAGES",
+      "surface": "message attachments/images/files in transcript",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 11,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/contract/slots.ts",
+          "line": 259,
+          "note": "oracle user content attachments"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+          "line": 159,
+          "note": "original-image preview"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1059,
+          "note": "submission attachments fixed empty"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3947,
+          "note": "browser user row renders text only"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3969,
+          "note": "browser assistant row renders text only"
+        }
+      ],
+      "residual_gap": "Because intake is absent and browser user rows render only text, user image/file rendering, previews, retry, and historical image behavior remain missing or unproven.",
+      "ownership_reason": "cross-target composer/transcript data surface; central transcript only owns part, but root cause is missing composer attachment seam",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-TURN-NAVIGATOR",
+      "surface": "transcript turn navigation rail",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 12,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line": 81,
+          "note": "TurnNavigatorRail"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line": 270,
+          "note": "tooltip"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx",
+          "line": 295,
+          "note": "exported memoized navigator"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/turn_navigator.rs",
+          "line": 240,
+          "note": "converted controller trait exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+          "line": 1612,
+          "note": "converted render_turn_navigator exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1,
+          "note": "no production reference found in main.rs"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1,
+          "note": "no production reference found in browser_app.rs"
+        }
+      ],
+      "residual_gap": "A converted virtualized turn navigator exists, but neither production shell mounts a rail with focus/keyboard/navigation semantics.",
+      "ownership_reason": "not specifically browser central V13 control; native production mount absent too",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-RUNNING-SHIMMER",
+      "surface": "running/loading shimmer and motion",
+      "classification": "still-missing",
+      "severity": "visual",
+      "priority_rank": 13,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+          "line": 1,
+          "note": "oracle running status"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/RunningWhaleTail.tsx",
+          "line": 1,
+          "note": "oracle running whale/reduced-motion surface"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u126a/running.rs",
+          "line": 27,
+          "note": "GPUI renders original APNG asset directly"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4077,
+          "note": "browser running status DOM"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4083,
+          "note": "browser shimmer root/decoration"
+        }
+      ],
+      "residual_gap": "Browser now has a shimmer-like DOM and GPUI uses the whale asset, but exact TextShimmer mask/APNG/reduced-motion/hold semantics are not mechanically proven end-to-end.",
+      "ownership_reason": "visual residual across shells",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-HERO-FISH-ANIMATION",
+      "surface": "empty hero artwork/motion",
+      "classification": "still-missing",
+      "severity": "visual",
+      "priority_rank": 14,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 1,
+          "note": "oracle EmptyHero"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css",
+          "line": 1,
+          "note": "oracle hero geometry/motion"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15400,
+          "note": "native hero composition area"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6845,
+          "note": "browser Hero component"
+        }
+      ],
+      "residual_gap": "Both shells show brand/fish artwork, but oracle hover hitbox, SMIL path morph swim animation, reduced-motion gate, and exact hero motion are not reproduced.",
+      "ownership_reason": "visual surface not vm5 right-sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "POP-MENUS-TOOLTIPS",
+      "surface": "popover/menu/tooltip behavioral parity",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 15,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Menu.tsx",
+          "line": 1,
+          "note": "oracle Menu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Tooltip.tsx",
+          "line": 1,
+          "note": "oracle Tooltip"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-primitives/src/units/u133a/menu.rs",
+          "line": 188,
+          "note": "converted keyboard model"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-primitives/src/units/u129b/tooltip.rs",
+          "line": 82,
+          "note": "converted placement"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3717,
+          "note": "browser install_menu_lifecycle is hand-installed document click/Escape handling"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4355,
+          "note": "some browser menus use Portal, others remain hand-composed"
+        }
+      ],
+      "residual_gap": "Primitive logic is substantially converted, but production coverage remains uneven: command menu absent, browser menus are hand-composed, portal placement/focus loop/typeahead/submenu/tooltip delay/open-on-click semantics are not uniformly consumed.",
+      "ownership_reason": "primitive consumption/composition gap",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "STATE-EMPTY",
+      "surface": "blank/empty states",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 16,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+          "line": 1,
+          "note": "oracle conversation empty/loading composition"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 889,
+          "note": "oracle search noMatches empty state"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6817,
+          "note": "browser trajectory empty exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5153,
+          "note": "browser model empty exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 482,
+          "note": "native shell loading/blank phase logic"
+        }
+      ],
+      "residual_gap": "Some empty states exist, but oracle inert/no-workspace posture, empty editor guidance, sidebar/plugin/panel empty slots, and extension-owned empty states remain incomplete. Paint crash also destroys runtime blank reliability.",
+      "ownership_reason": "cross-shell edge-state inventory residual",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "STATE-LOADING",
+      "surface": "loading/skeleton states",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 17,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 876,
+          "note": "oracle search pending skeleton"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+          "line": 1,
+          "note": "oracle session loading composition"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3511,
+          "note": "browser search skeleton exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 482,
+          "note": "native loading phase exists"
+        }
+      ],
+      "residual_gap": "Loading indications exist, but exact minimum-visible timing, workspace/session/model/settings skeleton coverage, busy spinner placement/ARIA, and feature-level loading fallbacks are incomplete or hand-approximated.",
+      "ownership_reason": "cross-shell edge-state residual",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "STATE-ERROR",
+      "surface": "error states/toasts/retry recovery",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 18,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 105,
+          "note": "oracle composer Toast seq identity"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 135,
+          "note": "session-in-use prompt error"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/queue/QueueDock.tsx",
+          "line": 165,
+          "note": "queue action failure copy"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4323,
+          "note": "browser settings write failure becomes plain notice"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3804,
+          "note": "browser tool error row"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 10483,
+          "note": "composer admission failure string handling"
+        }
+      ],
+      "residual_gap": "Errors are visible in places, but mostly as plain text. Oracle prompt-error codes, attachment reason mapping, writer-held recovery copy, toast hold/fade/retrigger identity, structured localized retry/recovery actions remain incomplete.",
+      "ownership_reason": "cross-shell edge-state residual",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "XPLAT-PATHS",
+      "surface": "path/file URL icon/geometry correctness",
+      "classification": "still-missing",
+      "severity": "correctness",
+      "priority_rank": 19,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/markdown/windows-path-destinations.ts",
+          "line": 1,
+          "note": "oracle Windows path destination handling"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/markdown/file-link.ts",
+          "line": 1,
+          "note": "oracle file links"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-primitives/src/units/u133c/uri.rs",
+          "line": 129,
+          "note": "URI sanitizer exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+          "line": 1,
+          "note": "workspace file path handling"
+        }
+      ],
+      "residual_gap": "Prior audit findings remain plausible: backslash normalization before Windows drive/UNC recognition and a literal no-op percent replacement in file URL normalization. Requires focused correction because it affects links/icons/file previews.",
+      "ownership_reason": "correctness defect, not visual ownership",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SETTINGS-PERMISSION-RUNTIME",
+      "surface": "settings permission endpoint/runtime validation",
+      "classification": "still-missing",
+      "severity": "major",
+      "priority_rank": 20,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.tsx",
+          "line": 1,
+          "note": "oracle permission settings/composer surfaces"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1947,
+          "note": "native permission catalog parsing"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5108,
+          "note": "browser permission menu"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3783,
+          "note": "browser permissionPresets/set call"
+        }
+      ],
+      "residual_gap": "Permission endpoint fix is compile-integrated but runtime-unproven because the GPUI paint crash blocks validation; permission menu behavior and denied/confirmation states cannot be accepted as fixed.",
+      "ownership_reason": "runtime validation residual; implementation ownership depends on endpoint lane but inventory marks unresolved",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-TYPED-REASONING",
+      "surface": "thinking/reasoning rows",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx",
+          "line": 1,
+          "note": "oracle reasoning row"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/ReasoningContent.tsx",
+          "line": 1,
+          "note": "oracle reasoning content"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 2040,
+          "note": "native legacy reasoning uses shared ReasoningRow model"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3955,
+          "note": "browser uses simple details/summary reasoning"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+          "line": 305,
+          "note": "browser projection separates reasoning text"
+        }
+      ],
+      "residual_gap": "Typed reasoning exists and raw JSON is gone, but browser fidelity is simplified details/summary rather than the full oracle reasoning row interaction/search/markdown surface.",
+      "ownership_reason": "explicitly central-owned browser transcript scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-TOOL-CARD-FIDELITY",
+      "surface": "tool cards/process rows",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx",
+          "line": 41,
+          "note": "oracle process row metadata"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx",
+          "line": 1,
+          "note": "oracle tool cards"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 2348,
+          "note": "native browser tool tree uses ui-tool assembly"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3792,
+          "note": "browser tool_call_view is generic details/pre rendering"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+          "line": 511,
+          "note": "browser projection handles tool/call"
+        }
+      ],
+      "residual_gap": "Browser now sees typed tool rows, but rendering is generic arguments/result pre text rather than oracle per-tool card/action/presentation fidelity.",
+      "ownership_reason": "explicitly central-owned browser transcript scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-TOOL-COMPOSITION-FEED",
+      "surface": "tool event feed into UI",
+      "classification": "vm4-owned",
+      "severity": "critical",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx",
+          "line": 1,
+          "note": "oracle tool event presentation requires tool events"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 736,
+          "note": "native converter can project browser tools"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3792,
+          "note": "browser can render typed tools when present"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+          "line": 1,
+          "note": "host composition area"
+        }
+      ],
+      "residual_gap": "Wave20 runtime still emitted zero tool events because vm4 general host/tool composition is absent; UI renderers cannot be validated with real tool traffic.",
+      "ownership_reason": "explicitly vm4 general host/tool composition scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-TURN-STATUS-USAGE",
+      "surface": "turn footer/status/TurnUsagePanel states",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "line": 64,
+          "note": "MessageIconActions in turn tail"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+          "line": 31,
+          "note": "TurnUsagePanel trigger/dialog"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnUsagePanel.tsx",
+          "line": 34,
+          "note": "cache hit calculation"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 57,
+          "note": "native TurnTailInteraction owner state"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15964,
+          "note": "native copy action binding"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3817,
+          "note": "browser BrowserUsagePanel"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3971,
+          "note": "browser usage only when detailed_usage"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3994,
+          "note": "browser turn status row"
+        }
+      ],
+      "residual_gap": "Usage panels exist in both shells, but browser lacks complete turn-tail action grouping/compact-vs-detailed exactness and oracle process disclosure behavior.",
+      "ownership_reason": "browser transcript central scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-STATS-PILLS",
+      "surface": "StatsPills states",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line": 249,
+          "note": "activity dialog vs compact behavior"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line": 296,
+          "note": "whole-log token usage pill"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+          "line": 325,
+          "note": "usage details dialog"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15278,
+          "note": "native render_stats_pills mounted"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6774,
+          "note": "browser ActivityStatsPill"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6786,
+          "note": "browser only activity data-composer-stat pill"
+        }
+      ],
+      "residual_gap": "GPUI mounts activity/usage pills; browser implements only the activity pill and lacks whole-log token usage/cache dialog pill and exact compact/detail state matrix.",
+      "ownership_reason": "browser transcript/composer statistics central transcript scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-MESSAGE-ACTIONS",
+      "surface": "copy/branch/feedback/request-inspection actions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/MessageIconActions.tsx",
+          "line": 45,
+          "note": "copy/branch icon actions"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "line": 64,
+          "note": "turn-tail copy/branch/usage composition"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/TurnTailNodeView.tsx",
+          "line": 73,
+          "note": "assistant-actions extension slot"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15964,
+          "note": "native copy action"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 16009,
+          "note": "native branch action"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3971,
+          "note": "browser assistant row mounts only usage action"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 2961,
+          "note": "browser clipboard use is session-id copy, not transcript message copy"
+        }
+      ],
+      "residual_gap": "GPUI has copy/branch/usage toggles but no message-feedback extension; browser transcript rows have no message copy, branch, feedback, or request-inspection controls.",
+      "ownership_reason": "browser transcript interaction controls are central-owned; native feedback extension remains noted in same residual",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-COMPACTION",
+      "surface": "compaction rows/interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/CompactionItem.tsx",
+          "line": 1,
+          "note": "oracle compaction item"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/CompactionCommandCard.tsx",
+          "line": 1,
+          "note": "oracle compaction command card"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 2121,
+          "note": "native compaction row renderer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4788,
+          "note": "native compaction cancellation"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+          "line": 211,
+          "note": "browser row enum has no compaction variant visible in projection API"
+        }
+      ],
+      "residual_gap": "GPUI has typed compaction rows/interactions; browser projection/render path does not expose oracle compaction cards/previews/cancellation semantics.",
+      "ownership_reason": "browser transcript central scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-WORKFLOW-APPROVALS",
+      "surface": "workflow/approval/question interactions",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-approval/src/client/ApprovalCard.tsx",
+          "line": 1,
+          "note": "oracle approval UI"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-user-questions/src/client/QuestionComposer.tsx",
+          "line": 1,
+          "note": "oracle user questions UI"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-core/src/interaction.rs",
+          "line": 216,
+          "note": "browser approval keyboard decision logic"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4695,
+          "note": "browser approval card"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4854,
+          "note": "browser question card"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7575,
+          "note": "native central workflow event folding comment"
+        }
+      ],
+      "residual_gap": "Browser now implements substantive approval/question cards; residual exact workflow slot composition, plan-review edge states, focus/countdown semantics, and native/web parity require central transcript validation.",
+      "ownership_reason": "browser interaction transcript central scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-MARKDOWN-FIDELITY",
+      "surface": "assistant markdown/icons/alignment/geometry",
+      "classification": "central-owned",
+      "severity": "visual",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/markdown/render.tsx",
+          "line": 1,
+          "note": "oracle markdown renderer"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/markdown/CodeBlock.tsx",
+          "line": 1,
+          "note": "oracle code block"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/markdown/katex.tsx",
+          "line": 1,
+          "note": "oracle math"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+          "line": 220,
+          "note": "native markdown block renderer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-primitives/src/units/u133c/uri.rs",
+          "line": 129,
+          "note": "URI sanitizer"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3969,
+          "note": "browser assistant text is plain text, not full markdown renderer"
+        }
+      ],
+      "residual_gap": "Native markdown is increasingly rich, but browser assistant/user text is not the oracle markdown component tree; syntax highlighting, math, images, file links, code toolbar, diff, selection and exact geometry remain incomplete.",
+      "ownership_reason": "browser transcript central scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-WORKSPACE-HOVER-MARQUEE",
+      "surface": "workspace/session row hover cards/marquee/access slots",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 1,
+          "note": "oracle workspace browser row composition"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 120,
+          "note": "oracle drag/document handling"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 858,
+          "note": "oracle tree body/search semantics"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 378,
+          "note": "native hover enter logic"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 428,
+          "note": "native hover disabled logic"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3174,
+          "note": "browser session row"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3230,
+          "note": "browser row actions"
+        }
+      ],
+      "residual_gap": "Browser rows now exist with actions/search but do not reproduce hover cards, long-title marquee, exact reveal/scrollIntoView, full keyboard modality/focus restoration, ARIA tree semantics, or slot composition.",
+      "ownership_reason": "explicitly central-owned browser sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-WORKSPACE-CONTEXT-TRIGGER",
+      "surface": "workspace context menus/access slots",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 141,
+          "note": "oracle view options menu"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 906,
+          "note": "oracle WorkspaceBrowser composition"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 232,
+          "note": "native workspace context target logic"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3025,
+          "note": "browser session context menu"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3120,
+          "note": "browser workspace row has empty rowActions span"
+        }
+      ],
+      "residual_gap": "Session context menu exists, but workspace-row context trigger/factory and oracle leading/trailing/quick-action/hover-content access slots remain absent or hardcoded.",
+      "ownership_reason": "central browser sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-DRAG-DROP",
+      "surface": "workspace/session drag-and-drop",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 120,
+          "note": "oracle document drag acceptance"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 46,
+          "note": "rail-search/focus timing context"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 653,
+          "note": "native session drag commit"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 692,
+          "note": "native workspace drag commit"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3115,
+          "note": "browser workspace section lacks drag/drop handlers"
+        }
+      ],
+      "residual_gap": "Native pointer-driven drag exists, but browser has no equivalent HTML5 drag/drop; external file drop and exact effect/preview semantics remain incomplete.",
+      "ownership_reason": "central browser sidebar scope plus native residual noted",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-MORE-PLUGINS-PANELS",
+      "surface": "sidebar panels/More menu/account launcher entries",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar/src/client/SidebarRoot.tsx",
+          "line": 1,
+          "note": "oracle sidebar panels"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 906,
+          "note": "oracle workspace region"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3465,
+          "note": "browser plugins row is a button with no click handler"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3466,
+          "note": "browser automation row is a button with no click handler"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3467,
+          "note": "browser more row is aria-haspopup but no click handler"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3552,
+          "note": "browser settings/account footer"
+        }
+      ],
+      "residual_gap": "Central browser sidebar now has rows, but plugins/automation/more entries remain inert and overflow/badges/panel routing are incomplete.",
+      "ownership_reason": "explicitly central-owned browser sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-SEARCH",
+      "surface": "sidebar/session/workspace search",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 860,
+          "note": "oracle search tree"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 876,
+          "note": "oracle pending skeleton"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 892,
+          "note": "oracle hasMore status"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 627,
+          "note": "native remote search debounce"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3470,
+          "note": "browser search expansion"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3504,
+          "note": "browser search tree"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3524,
+          "note": "browser search result rows"
+        }
+      ],
+      "residual_gap": "Interactive search now exists in both shells. Residual exact keyboard modality, focus restoration, result pagination, content hit presentation, and tree ARIA remain central browser-sidebar parity work.",
+      "ownership_reason": "central browser sidebar scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "HOST-CSP-ASSET-PARITY",
+      "surface": "strict CSP/icons/fonts/assets",
+      "classification": "central-owned",
+      "severity": "visual",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/Modal.module.css",
+          "line": 1,
+          "note": "oracle icon/font/asset usage"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/web/src/webhost/assets.rs",
+          "line": 973,
+          "note": "CSP comment"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_shell.css",
+          "line": 6427,
+          "note": "strict-CSP replacements"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 70,
+          "note": "browser hand-inlined SVG icons"
+        }
+      ],
+      "residual_gap": "Strict-CSP replacements exist, but asset parity is incomplete: browser icons are hand-assembled inline SVGs, onboarding/brand assets are not mechanically asset-by-asset verified, and runtime CSP visual regression evidence is absent.",
+      "ownership_reason": "explicitly central-owned CSP scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "HOST-WELCOME-WINDOW",
+      "surface": "native host welcome/window lifecycle",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 2,
+          "note": "oracle settings shell root"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 3420,
+          "note": "browser/native onboarding surfaces exist in application composition"
+        }
+      ],
+      "residual_gap": "Separate pre-workspace native Welcome window and hidden initial-window lifecycle remain absent.",
+      "ownership_reason": "vm4 general host composition",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "HOST-MENUS-TRAY-UPDATER",
+      "surface": "native menus/tray/updater/window chrome",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "apps/desktop-host/src/index.ts",
+          "line": 1,
+          "note": "oracle desktop host behavior"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 16711,
+          "note": "native launch/single-instance area"
+        }
+      ],
+      "residual_gap": "Windows tray/background notice, native/caption menus, cancellable quit confirmation, updater coordination, deep-link/single-instance completeness, packaging/signing and platform chrome remain host-composition gaps.",
+      "ownership_reason": "vm4 general host composition",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "HOST-COMPOSITION-SLOTS",
+      "surface": "general host/browser slot composition",
+      "classification": "vm4-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "docs/subsystems/slots.md",
+          "line": 1,
+          "note": "oracle slot composition contract"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5076,
+          "note": "browser Composer is hand-composed"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15055,
+          "note": "native composer is hand-composed"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+          "line": 748,
+          "note": "converted InputBar slots exist but production does not consume the component"
+        }
+      ],
+      "residual_gap": "Production shells still hand-compose most features instead of consuming oracle slot composition; feature-specific consequences are itemized separately.",
+      "ownership_reason": "explicit vm4 general host composition",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SET-GENERAL-ROWS",
+      "surface": "settings General rows affecting chat",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 59,
+          "note": "oracle SettingsPanel"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line": 39,
+          "note": "oracle EnterBehaviorRow"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4323,
+          "note": "native EnterBehaviorRow constructed"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 14536,
+          "note": "native row mounted"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4522,
+          "note": "browser GeneralSettingsSection"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4527,
+          "note": "browser language/appearance/transcript/collapse/folded/performance/enter rows"
+        }
+      ],
+      "residual_gap": "Enter behavior and major chat-affecting rows now exist in both shells. Remaining exact visual/order/focus/copy validation belongs to settings/right-sidebar visual ownership.",
+      "ownership_reason": "vm5 visual/settings surface ownership",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SET-RIGHT-SIDEBAR",
+      "surface": "right sidebar implementation",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-terminal/src/client/LazyTerminalBody.tsx",
+          "line": 1,
+          "note": "oracle terminal sidebar"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/PreviewFrame.tsx",
+          "line": 1,
+          "note": "oracle document preview sidebar"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6476,
+          "note": "browser RightSidebar"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6118,
+          "note": "browser files tab"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6293,
+          "note": "browser terminal tab"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6392,
+          "note": "browser browser tab"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15350,
+          "note": "native terminal header button"
+        }
+      ],
+      "residual_gap": "Both shells now have right-sidebar implementations. Detailed xterm parity, visual geometry, tabs, selection, scrollback, resize, links and exact layout remain vm5-owned visual/behavioral residuals.",
+      "ownership_reason": "explicitly vm5 right-sidebar visual scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SET-SCHEMA-VALIDATION",
+      "surface": "settings schema/write validation",
+      "classification": "vm5-owned",
+      "severity": "correctness",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/settings-document-store.ts",
+          "line": 1,
+          "note": "oracle settings document validation"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4302,
+          "note": "browser mutate_general_setting"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/web/src/backend.rs",
+          "line": 1,
+          "note": "backend settings endpoints"
+        }
+      ],
+      "residual_gap": "Browser/client payloads are bounded and mutations exist, but backend settings/mutate still lacks proven oracle schemastery type/enum/range enforcement against exposed schema.",
+      "ownership_reason": "settings backend/behavior vm5 scope",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "POP-SHORTCUTS-EDITOR",
+      "surface": "keyboard shortcuts editor",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+          "line": 1,
+          "note": "oracle settings shortcuts editor"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 7479,
+          "note": "native shortcut modal filtering"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1,
+          "note": "no browser shortcut editor evidence"
+        }
+      ],
+      "residual_gap": "GPUI mounts a shortcut reference/editor; browser lacks it. Oracle capture retry/stale/failed semantics, fixed response.stop registry integration, and configurable stop interval remain incomplete.",
+      "ownership_reason": "settings surface vm5-owned",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "POP-ONBOARDING-ACCOUNT",
+      "surface": "account/onboarding launcher overlays",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-account/src/client/AccountOnboarding.tsx",
+          "line": 1,
+          "note": "oracle account settings/onboarding"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3420,
+          "note": "browser WelcomeNotice exists"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3552,
+          "note": "browser account trigger is signed-out static menu"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 5756,
+          "note": "native account phase handling"
+        }
+      ],
+      "residual_gap": "Welcome onboarding exists, but browser account launcher/sign-in/credit/purpose/resume sequencing is skeletal and detailed account overlay parity is unproven.",
+      "ownership_reason": "settings/account vm5 surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-PLUGIN-MANAGER",
+      "surface": "plugin manager/settings detail",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-plugin-manager/src/client/PluginManagerPage.tsx",
+          "line": 1,
+          "note": "oracle plugin manager"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+          "line": 1,
+          "note": "native plugin manager module"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3465,
+          "note": "browser plugins sidebar row inert"
+        }
+      ],
+      "residual_gap": "GPUI has plugin manager module/section, but browser plugins row is inert and marketplace/install/source/enable/error/detail parity is missing.",
+      "ownership_reason": "settings/panel vm5 surface with central sidebar dependency",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-MODELS-SETTINGS",
+      "surface": "models settings/providers/credentials",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-models/src/client/ModelsSection.tsx",
+          "line": 1,
+          "note": "oracle models settings"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/models_settings.rs",
+          "line": 1,
+          "note": "native models settings module"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5125,
+          "note": "browser composer model picker only"
+        }
+      ],
+      "residual_gap": "GPUI uses native Models settings; browser has no Models settings section, only composer picker. Provider card/footer/credential/onboarding behavior remains incomplete.",
+      "ownership_reason": "settings vm5 surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-REMOTE-PAIRING",
+      "surface": "remote connection pairing/QR/trust UI",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-account/src/client/AccountOnboarding.tsx",
+          "line": 1,
+          "note": "oracle remote/account settings"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/remote.rs",
+          "line": 1,
+          "note": "native remote module"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 12717,
+          "note": "native QR cancel rendering"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1,
+          "note": "browser lacks pairing management UI evidence"
+        }
+      ],
+      "residual_gap": "GPUI has remote pairing/QR/trust components; browser only bootstraps token query and lacks pairing management UI. Exact state/focus/error presentation remains open.",
+      "ownership_reason": "settings vm5 surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "STATE-OFFLINE-DISCONNECTED",
+      "surface": "offline/disconnected/reconnect states",
+      "classification": "vm5-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-primitives/src/ConnectionIndicator.tsx",
+          "line": 1,
+          "note": "oracle connection indicator"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4568,
+          "note": "browser SettingsConnectionIndicator"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 976,
+          "note": "browser settle settings connection"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 1,
+          "note": "native connection status handling"
+        }
+      ],
+      "residual_gap": "Connection indicators exist, especially settings; exact passive banner vs reconnect, minimum-visible connecting hold, recovery fade, host-release prompt and shell placement remain vm5 visual/settings residual.",
+      "ownership_reason": "vm5 shell visual/settings surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "CTRL-STOP-SQUARE-MOUSE",
+      "surface": "stop/cancel mouse and exact square icon",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 559,
+          "note": "oracle 3/10/3 square stop glyph"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+          "line": 565,
+          "note": "oracle primary stop tooltip"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15120,
+          "note": "native exact 16px box with 3px offset 10px r3 square"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15152,
+          "note": "native stop click cancellation"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5156,
+          "note": "browser independent stop while sending/running"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5159,
+          "note": "browser primary stop state"
+        }
+      ],
+      "residual_gap": "The exact filled-square visual and mouse stop controls are now present in source for active streaming in both shells. Keyboard cancellation remains separately broken.",
+      "ownership_reason": "fixed mouse/visual subset",
+      "runtime_status": "source and wave20 visual evidence; keyboard excluded"
+    },
+    {
+      "id": "CTRL-ENTER-BEHAVIOR",
+      "surface": "settings busy Enter behavior",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+          "line": 39,
+          "note": "oracle EnterBehaviorRow"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4323,
+          "note": "native EnterBehaviorRow constructed"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 14536,
+          "note": "native row mounted"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4199,
+          "note": "browser busyEnter setting spec"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4535,
+          "note": "browser row mounted"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 2814,
+          "note": "browser submit uses resolve_submit_mode with busy_enter"
+        }
+      ],
+      "residual_gap": "Busy Enter preference is exposed in settings and consumed by prompt submission in both shells.",
+      "ownership_reason": "fixed at source level",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "TRX-RAW-JSON-REMOVED",
+      "surface": "raw transcript JSON regression",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-chat/src/client/chat/AssistantNodeView.tsx",
+          "line": 1,
+          "note": "oracle typed assistant rows"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 699,
+          "note": "comment: typed statistics/turn-tail surfaces rather than transcript text"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3945,
+          "note": "browser typed row renderer"
+        }
+      ],
+      "residual_gap": "Prior raw metadata/attachment dump paths remain absent; transcript rows are typed rather than raw JSON.",
+      "ownership_reason": "fixed",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-HERO-COMPOSITION",
+      "surface": "empty hero/workspace/mode composition",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx",
+          "line": 1,
+          "note": "oracle EmptyHero"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 15400,
+          "note": "native hero composition"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6845,
+          "note": "browser Hero"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6858,
+          "note": "browser workspace chip"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6880,
+          "note": "browser preset menu seat"
+        }
+      ],
+      "residual_gap": "Workspace chip/picker and agent-preset seat are present in both shells. Fine animation residuals are itemized separately.",
+      "ownership_reason": "fixed structural composition",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SHELL-WORKSPACE-ROWS",
+      "surface": "workspace/session sidebar row structure",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx",
+          "line": 906,
+          "note": "oracle WorkspaceBrowser"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+          "line": 291,
+          "note": "native workspace browser search input/controller"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3115,
+          "note": "browser WorkspaceSection"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3174,
+          "note": "browser session rows"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3230,
+          "note": "browser row actions"
+        }
+      ],
+      "residual_gap": "Row structure, grouping, session context menu, rename/archive/pin actions, trailing status and search now exist in both shells. Fine interaction residuals are itemized separately.",
+      "ownership_reason": "fixed structural rows",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "SET-SETTINGS-MUTATIONS",
+      "surface": "settings backend mutation/live update",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/settings-document-store.ts",
+          "line": 1,
+          "note": "oracle settings document store"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4302,
+          "note": "browser mutation path"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4315,
+          "note": "conflict/refusal recovery describe adopted"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 4335,
+          "note": "native settings mutation JSON payload"
+        }
+      ],
+      "residual_gap": "Live mutation persistence, revision conflict, and document-updated plumbing are present; browser and GPUI rows invoke mutations. Schema validation strictness remains separate.",
+      "ownership_reason": "fixed baseline mutation blocker",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FEAT-AGENT-PRESETS",
+      "surface": "agent preset seat/settings",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-agent-preset/src/client/AgentPresetSeat.tsx",
+          "line": 1,
+          "note": "oracle agent preset UI"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/agent_presets.rs",
+          "line": 1,
+          "note": "native agent preset module"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6880,
+          "note": "browser preset menu seat"
+        }
+      ],
+      "residual_gap": "Both shells expose an agent-preset seat/menu in the hero, and GPUI integrates creator/settings sections. Detailed form validation remains residual but the missing mode-seat blocker is fixed.",
+      "ownership_reason": "fixed structural surface",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "HOST-WASM-DEPENDENCY-ISOLATION",
+      "surface": "WASM dependency isolation invariant",
+      "classification": "fixed",
+      "severity": "invariant",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "docs/architecture.md",
+          "line": 1,
+          "note": "architecture invariant"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/web/Cargo.toml",
+          "line": 1,
+          "note": "wasm/browser app manifest"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 1,
+          "note": "browser WASM app"
+        }
+      ],
+      "residual_gap": "No production edits were made; source audit found the wasm browser path intact. No cargo-tree validation was run because broad builds are forbidden.",
+      "ownership_reason": "preserved invariant",
+      "runtime_status": "not rerun"
+    },
+    {
+      "id": "HOST-STREAMING-MEMORY-INVARIANTS",
+      "surface": "streaming/cancellation/memory bounds invariants",
+      "classification": "fixed",
+      "severity": "invariant",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "docs/architecture.md",
+          "line": 1,
+          "note": "architecture invariant"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+          "line": 19,
+          "note": "browser transcript budget"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+          "line": 1502,
+          "note": "native clip/budget helpers"
+        },
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/main.rs",
+          "line": 719,
+          "note": "running clock bridge"
+        }
+      ],
+      "residual_gap": "Baseline retains bounded transcript/memory mechanisms and streaming/cancellation plumbing. Runtime RSS remains elevated (167.4 base/190.2 after first/191.5 during cancel test), so memory deserves continued watch but was not regressed by this evidence-only lane.",
+      "ownership_reason": "preserved invariant with runtime watch",
+      "runtime_status": "runtime measurements inherited from wave20; not rerun"
+    },
+    {
+      "id": "POP-MODALS-DIALOGS",
+      "surface": "modals/dialogs",
+      "classification": "fixed",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-settings-general/src/client/SettingsRoot.tsx",
+          "line": 59,
+          "note": "oracle settings panel"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx",
+          "line": 1,
+          "note": "oracle directory picker"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3078,
+          "note": "browser rename dialog"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3264,
+          "note": "browser directory browser dialog"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 3420,
+          "note": "browser welcome dialog"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 4601,
+          "note": "browser settings modal"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5170,
+          "note": "browser risk confirmation"
+        }
+      ],
+      "residual_gap": "A substantive modal family now exists in browser and native shells. Exact modality/focus/inert sequencing is covered under menu/popover and settings residuals rather than the whole modal family being absent.",
+      "ownership_reason": "structural fixed; detailed residuals separate",
+      "runtime_status": "source-audit only"
+    },
+    {
+      "id": "FILES-WORKSPACE-FILES",
+      "surface": "workspace files/document preview/open-in-app",
+      "classification": "central-owned",
+      "severity": "major",
+      "priority_rank": null,
+      "oracle_refs": [
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx",
+          "line": 1,
+          "note": "oracle files sidebar"
+        },
+        {
+          "root": "oracle",
+          "path": "packages/client/ui-sidebar-documentpreview/src/client/PreviewFrame.tsx",
+          "line": 1,
+          "note": "oracle document preview"
+        }
+      ],
+      "rust_refs": [
+        {
+          "root": "rust",
+          "path": "rust/apps/dsh-gpui/src/workspace_files.rs",
+          "line": 1,
+          "note": "native workspace files module"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 6118,
+          "note": "browser RightbarFiles"
+        },
+        {
+          "root": "rust",
+          "path": "rust/crates/client/web/src/browser_app.rs",
+          "line": 5287,
+          "note": "browser sidebar file entry parsing"
+        }
+      ],
+      "residual_gap": "File navigator/document preview surfaces now exist, but exact tree actions/drop/preview/open-in-app parity is unproven; browser sidebar behavioral residual is central-owned and visual polish is vm5 subcontracted.",
+      "ownership_reason": "central browser sidebar scope; vm5 owns visual polish only",
+      "runtime_status": "source-audit only"
+    }
+  ]
+}

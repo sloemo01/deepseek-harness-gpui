@@ -1,0 +1,160 @@
+{
+  "lane": "wave21-integration-validation",
+  "status": "integrated-validated-pushed",
+  "repository": "/Users/devin/repos/deepseek-harness-gpui",
+  "worktree": "/Users/devin/dsh21-lane-wave21-integration-validation",
+  "branch": "vm3rem21/wave21-integration-validation",
+  "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "centralVerified": {
+    "requested": "b22f89a87",
+    "full": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+    "subject": "Merge V13 browser transcript controls and sidebar parity",
+    "ancestorOfBaseline": true,
+    "ancestorOfHead": true
+  },
+  "inputsIntegrated": [
+    {
+      "lane": "centralb22-merge-validation",
+      "branch": "vm3rem21/centralb22-merge-validation",
+      "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+      "integration": "already the candidate baseline; no-op merge input, central b22f89a87 is an ancestor"
+    },
+    {
+      "lane": "no-missing-ui-postcentral-inventory",
+      "branch": "vm3rem21/no-missing-ui-postcentral-inventory",
+      "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+      "integration": "same tree/commit as the validated central merge baseline; no additional diff"
+    },
+    {
+      "lane": "memory-growth-deep-dive",
+      "branch": "vm3rem21/memory-growth-deep-dive",
+      "head": "2072e5dbd813f97b03d2a27827794a405c362ab7",
+      "integration": "merged cleanly in ca12a1c02890b7dbe616cae7c0afdcf253e8b696"
+    },
+    {
+      "lane": "native-shell-critical-defects",
+      "branch": "vm3rem21/native-shell-critical-defects",
+      "head": "c1029445feb92b7a7467168ed1055907f0cfbb0b",
+      "integration": "merged in 958d48e978a306a113d2e80aa83b8135e1168355 with one conservative conflict resolution"
+    },
+    {
+      "lane": "session-cancel-backend-contract",
+      "branch": "vm3rem21/session-cancel-backend-contract",
+      "head": "ba894cd42986a071719453868f915a9cab738d65",
+      "integration": "merged in 389db4f1ea27b138268576be30e4b82c126c6cd4 with test-helper conflict resolution"
+    }
+  ],
+  "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "remoteHead": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "pushed": true,
+  "pushResult": "new branch origin/vm3rem21/wave21-integration-validation; upstream set; local and remote heads identical; ahead/behind 0/0",
+  "commitsAddedOnLane": [
+    "ca12a1c02890b7dbe616cae7c0afdcf253e8b696 Merge commit '2072e5dbd813f97b03d2a27827794a405c362ab7' into vm3rem21/wave21-integration-validation",
+    "958d48e978a306a113d2e80aa83b8135e1168355 Merge commit 'c1029445feb92b7a7467168ed1055907f0cfbb0b' into vm3rem21/wave21-integration-validation",
+    "389db4f1ea27b138268576be30e4b82c126c6cd4 Merge commit 'ba894cd42986a071719453868f915a9cab738d65' into vm3rem21/wave21-integration-validation",
+    "650228eb95a0af3318f3943f56c1802e342291e8 Format wave21 integration candidate"
+  ],
+  "conflictResolutions": [
+    {
+      "merge": "native-shell-critical-defects",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "resolution": "Kept the memory branch Arc<Vec<SessionEventLikeEntry>> replace_window call and added the native branch reset of running_turn_id/running_turn_start_ms when installing a replacement session generation. This preserves both bounded-memory ownership and cancellation-target identity hygiene."
+    },
+    {
+      "merge": "session-cancel-backend-contract",
+      "file": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+      "resolution": "Combined the existing ActiveStreamModel/running-status test helper with the cancellation branch StreamingModel helper; kept composition_with_model parameterized; retained both running_status_is_true_during_active_stream_and_false_after_cancel and cancel_during_active_stream_commits_user_aborted_turn_end tests. No production branch behavior was discarded."
+    }
+  ],
+  "centralOwnedSurfaces": {
+    "centralFilesFromB22": [
+      "rust/crates/client/ui-core/src/interaction.rs",
+      "rust/crates/client/web/src/browser_app.rs",
+      "rust/crates/client/web/src/browser_shell.css",
+      "rust/crates/client/web/src/webclient/transport/websocket.rs",
+      "rust/migration/vm3-support/next-wave-b22f89a8/evidence/oracle-comparison.md"
+    ],
+    "parallelBranchesTouchedAnyOfThoseFiles": false,
+    "conclusion": "No central-owned browser transcript/sidebar surface was overwritten or conflicted; central b22 is an ancestor of the final head."
+  },
+  "productionDiffSinceBaseline": {
+    "shortstat": "10 files changed, 514 insertions(+), 91 deletions(-)",
+    "files": [
+      "rust/Cargo.lock",
+      "rust/apps/dsh-gpui/Cargo.toml",
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/apps/dsh-gpui/src/remote.rs",
+      "rust/crates/api/session-controller/src/units/u002/agent.rs",
+      "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "rust/crates/api/session-controller/src/units/u002/composition.rs",
+      "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "rust/crates/client/ui-workspace/src/units/u165c/view.rs"
+    ]
+  },
+  "preservationChecks": {
+    "wasmIsolation": "not modified by the integrated diff",
+    "wildcardBindRejection": "not modified by the integrated diff",
+    "tlsTransport": "not modified by the integrated diff",
+    "streamingCancellation": "streaming cancel backend and GPUI routing branches integrated; compile-validated, runtime-unproven here",
+    "memoryBounds": "Arc-shared immutable event windows, bounded prompt receipt scanning keyed by session object generation, inactive lock pruning, and Arc consumer adaptation integrated",
+    "bootFixes": "not modified by the integrated diff"
+  },
+  "validation": [
+    {
+      "command": "cargo fmt --check --all",
+      "initialResult": "failed before remediation because merged native-shell files needed rustfmt line wrapping",
+      "remediation": "ran cargo fmt --all; only rust/apps/dsh-gpui/src/main.rs and rust/crates/client/ui-workspace/src/units/u165c/view.rs changed; committed as 650228eb95a0af3318f3943f56c1802e342291e8",
+      "finalResult": "pass",
+      "finalObservedOutput": "FMT_PASS_FINAL"
+    },
+    {
+      "command": "git diff --check",
+      "finalResult": "pass",
+      "finalObservedOutput": "DIFF_CHECK_PASS_FINAL"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/Users/devin/dsh21-lane-wave21-integration-validation/rust/target-wave21-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+      "workingDirectory": "/Users/devin/dsh21-lane-wave21-integration-validation/rust",
+      "exitCode": 0,
+      "errors": 0,
+      "result": "pass",
+      "finishLine": "Finished `dev` profile [unoptimized] target(s) in 46.62s",
+      "warnings": "warnings only; dsh-gpui bin reported 72 warnings, dsh-app-web lib 14 warnings, and future-incompatibility notes for block v0.1.6/proc-macro-error2 v2.0.1",
+      "temporaryTarget": {
+        "path": "/Users/devin/dsh21-lane-wave21-integration-validation/rust/target-wave21-check",
+        "observedSizeBeforeDeletion": "2.3G",
+        "deleted": true,
+        "postDeleteCheck": "target-absent"
+      },
+      "diskAfterCleanup": "/dev/disk4s5 123Gi total, 100Gi used, 2.4Gi available, 98% capacity"
+    },
+    {
+      "command": "git merge-base --is-ancestor for b22f89a87, 11ca34290, 2072e5dbd, c1029445f, ba894cd42 against HEAD",
+      "result": "pass; every input head is an ancestor of the final integrated head"
+    },
+    {
+      "command": "grep -R conflict markers in rust/apps/dsh-gpui/src rust/crates/api/session-controller/src rust/crates/client/ui-workspace/src",
+      "result": "pass; no conflict markers printed"
+    },
+    {
+      "command": "git status --porcelain",
+      "result": "pass; clean before push and after push"
+    }
+  ],
+  "notRun": [
+    "No application launch, browser automation, screenshots, RSS measurement, or live double-Escape/paint validation: this lane was an integration/compile-validation lane and shared disk remained only about 2.4 GiB free after cleanup.",
+    "No cargo test in the integrated tree: the requested check target alone consumed 2.3 GiB before mandatory deletion, and test compilation would have required another large temporary target.",
+    "No broad builds or central-owned browser transcript/sidebar revalidation; those scopes are central-owned and were not duplicated."
+  ],
+  "residuals": [
+    "GPUI prepaint/paint crash closure remains runtime-unproven in the integrated candidate even though the stable-mounted search input and opacity-based settling-composer fixes are present.",
+    "Double-Escape cancellation remains runtime-unproven end-to-end in the integrated candidate; capture-phase Escape routing, active-turn identity retention, host cancel generation delivery, backend cancellation contract, and stream restart generation rotation are present and compile-validated.",
+    "No post-integration RSS measurement; memory hardening is compile-integrated but memory growth closure is not runtime-proven.",
+    "vm4 general host/tool composition remains outside this lane; zero-tool-event composition gaps are not closed here.",
+    "cargo check warnings remain, including dead-code/unused warnings and future-incompatibility notes; none were newly treated as errors.",
+    "The integrated test-only merge conflict resolution was not rerun under cargo test in this lane because of shared-disk constraints; the source branches had independent targeted test evidence before integration.",
+    "Oracle stop-shortcut parity remains incomplete in one respect inherited from the native-shell lane: pending-interaction suppression/invalidation watchers and true DOM region object identity are not fully reproduced; the shell uses stable composer/chat region identity instead.",
+    "Conversation-header title projection now follows durable title then cwd/workspace basename then raw id, but the workspace-hint fallback is explicitly a local convergence bridge beyond the oracle displayTitleOf inputs and remains runtime-unproven."
+  ]
+}

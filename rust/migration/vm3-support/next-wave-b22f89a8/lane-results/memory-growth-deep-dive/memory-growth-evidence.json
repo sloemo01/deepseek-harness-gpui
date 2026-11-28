@@ -1,0 +1,130 @@
+{
+  "lane": "memory-growth-deep-dive",
+  "baseCommit": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "headCommit": "2072e5dbd813f97b03d2a27827794a405c362ab7",
+  "centralCommitVerified": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+  "centralIncludedInBase": true,
+  "runtimeArtifactsAnalyzed": {
+    "memoryBase": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/memory-base.json",
+    "memoryAfterFirstTurn": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/memory-after-first-turn.json",
+    "memoryAfterCancel": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/runtime-live-acceptance-269/memory-after-cancel-test.json",
+    "priorCompositionReport": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-26987798/lane-results/memory-under-150-live/memory-bounds-and-rss-evidence.json"
+  },
+  "processComposition": {
+    "base": {
+      "totalRssMiB": 167.406,
+      "dshGpuiRssMiB": 106.406,
+      "desktopHostRssMiB": 61.0
+    },
+    "afterFirstTurn": {
+      "totalRssMiB": 190.172,
+      "dshGpuiRssMiB": 124.422,
+      "desktopHostRssMiB": 65.75,
+      "growthMiB": {
+        "total": 22.766,
+        "dshGpui": 18.016,
+        "desktopHost": 4.75
+      }
+    },
+    "afterCancelTest": {
+      "totalRssMiB": 191.547,
+      "additionalGrowthMiB": {
+        "total": 1.375,
+        "dshGpui": 1.188,
+        "desktopHost": 0.187
+      }
+    },
+    "priorVmmapCorroboration": {
+      "shellPhysicalFootprintMiB": 47.8,
+      "shellPsRssMiBAtSample": 103.5,
+      "hostPhysicalFootprintMiB": 23.6,
+      "hostPsRssMiBAtSample": 58.3,
+      "interpretation": "About 55.7 MiB of the shell sample and 34.7 MiB of the host sample were shared-library/system pages counted in each ps RSS value. These were nearby but not perfectly synchronized samples, so this is compositional evidence rather than an exact gate correction."
+    }
+  },
+  "durableSessionSizeEvidence": {
+    "method": "zstd -dc over the runtime-live-acceptance isolated-home session.v4.jsonl.zstd artifacts",
+    "sessions": [
+      {
+        "session": "session-8e712fa5-ae00-46d9-8976-d810296e4853",
+        "compressedBytes": 7503,
+        "plainBytes": 22184,
+        "events": 22
+      },
+      {
+        "session": "session-426be64c-b61f-474b-8cb3-64b80727d36d",
+        "compressedBytes": 328,
+        "plainBytes": 473,
+        "events": 4
+      },
+      {
+        "session": "session-736446ad-c587-45cc-ac4a-d88a16b8a06b",
+        "compressedBytes": 329,
+        "plainBytes": 473,
+        "events": 4
+      }
+    ],
+    "conclusion": "The complete durable session log after the measured first turn was about 22 KiB uncompressed. Retained durable session rows cannot explain the 22.8 MiB first-turn RSS increase."
+  },
+  "dominantMemoryAttribution": {
+    "debugDevAndSharedBaseline": "Largest verified baseline component: GPUI/dev executable runtime plus shared system library pages. Prior vmmap indicates roughly 57% of the two-process ps RSS baseline was shared pages rather than unique product heap; static dependency composition also still links client/UI graphs into the host binary, a central/vm4-owned composition residual.",
+    "uiGpuFontAndPresentationGrowth": "Largest verified first-turn growth component by process: dsh-gpui grew 18.0 MiB versus 4.75 MiB in desktop-host. Because durable events were only about 22 KiB, most shell growth is consistent with GPUI rendering/text/layout/font/presentation allocation and shell-side projection copies. Exact font/image/GPUI cache sizing was unavailable because no live process or vmmap capture survived; UI asset retention is outside this lane.",
+    "fixableNonUiRetention": "The wave20 backend fixes were real but too small/indirect to lower the measured first-turn high-water materially. Additional fixable non-UI issues were duplicate client event-window snapshots, strong per-session claim/admission lock tables, full-log prompt-receipt clones, and process-lifetime prompt receipt cells."
+  },
+  "implementedHardening": [
+    {
+      "file": "rust/crates/api/session-controller/src/units/u003/events.rs",
+      "lines": "89-263, tests 265-304",
+      "change": "SessionEventWindow/Change entries are Arc-shared immutable vectors; replace shares one allocation with its delta, append/settlement use copy-on-write only when an older snapshot is still held, and regression tests assert sharing/snapshot stability.",
+      "oracleBasis": "packages/api/session-controller/src/client/contract/events.ts uses persistent immutable window nodes/arrays and cached snapshots rather than deep-copying the complete window on every publication."
+    },
+    {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "1012-1035, 1197-1204, consumer call sites",
+      "change": "ChatRuntime consumes the shared immutable event-window vector instead of requiring another full-vector clone solely to project rows; it still retains no duplicate raw event vector."
+    },
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "lines": "56-64, 222-239, 886-943",
+      "change": "Prompt receipt scanning now reads only the unseen event suffix, is keyed by exact LiveSession object generation, resets on generation replacement, and opportunistically evicts cells for generations no longer live.",
+      "oracleBasis": "packages/api/session-controller/src/commands.ts uses WeakMap<Session,...> and session.snapshotEvents(receipts.offset)."
+    },
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/live.rs",
+      "lines": "178-196",
+      "change": "LiveAgentFacade exposes event length, suffix reads, and exact session object identity so receipt recovery does not clone the complete log."
+    },
+    {
+      "file": "rust/crates/api/session-controller/src/units/u002/agent.rs",
+      "lines": "257-259, 363-377, 752-764, tests 855-872",
+      "change": "Inactive per-session claim and image-admission mutex cells are pruned when no operation/waiter owns them, bounding tables by live/contended claims rather than host lifetime.",
+      "oracleBasis": "packages/api/session-controller/src/agent.ts deletes settled claim-chain cells and uses WeakMap for image-admission chains."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh21-memory-check cargo check -p dsh-api-session-controller -q",
+      "result": "pass",
+      "notes": "Only pre-existing warnings in llm runtime/u085a; target directory grew to 220 MiB and was deleted immediately."
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=/tmp/dsh21-memory-test-target cargo test -p dsh-api-session-controller --lib -q",
+      "result": "pass",
+      "output": "61 passed; 0 failed; includes new Arc event-window tests and inactive lock-pruning test",
+      "notes": "Target directory grew to 594 MiB and was deleted immediately."
+    },
+    {
+      "command": "rustfmt --edition 2024 on all changed Rust files",
+      "result": "pass"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass"
+    }
+  ],
+  "notValidated": [
+    "No post-patch runtime RSS measurement: the prior binary and process were gone, and broad dsh-gpui builds were prohibited/unsafe with only about 1.4-2.8 GiB free shared disk.",
+    "dsh-gpui cargo check was not run because a fresh target was expected to exceed remaining shared disk; the session-controller API crate and all 61 library tests compile/pass. The dsh-gpui edit is a narrow Arc consumer adaptation.",
+    "No exact vmmap of the failing wave20 process exists in retained artifacts; composition percentages use the prior nearby vmmap samples explicitly marked approximate."
+  ]
+}

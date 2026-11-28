@@ -1,0 +1,32 @@
+{
+  "lane": "centralb22-merge-validation",
+  "status": "pass-noop-merge",
+  "baseline": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "central_merged": "b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7",
+  "central_exact_match": true,
+  "central_advanced_since_b22f89a87": false,
+  "merge_result": "already-up-to-date: baseline 11ca34290 already contains origin/gpui-rust-rewrite b22f89a87 as ancestor (verified via git merge-base --is-ancestor); no merge commit or conflict resolution required; V13 browser transcript controls/sidebar parity and wave20 runtime fixes already integrated in baseline",
+  "head": "11ca342901807113f8d15eb43c915057a2103fc9",
+  "worktree": "/Users/devin/dsh21-lane-centralb22-merge-validation",
+  "branch": "vm3rem21/centralb22-merge-validation",
+  "validation": {
+    "command": "cd rust && CARGO_TARGET_DIR=/tmp/dsh21-lane-mv-target CARGO_PROFILE_DEV_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+    "exit_code": 0,
+    "errors": 0,
+    "duration": "1m08s",
+    "warnings": "71 dead-code warnings in dsh-gpui bin (pre-existing); future-incompat notes for block v0.1.6 and proc-macro-error2 v2.0.1 (pre-existing deps)",
+    "packages_confirmed": ["dsh-gpui", "dsh", "dsh-app-web"],
+    "temp_target_deleted": true,
+    "disk_after_cleanup": "2.8Gi free"
+  },
+  "defects_carried_forward_not_introduced": [
+    "double-Escape does not cancel active streaming",
+    "gpui prepaint-before-paint lifecycle abort on workspace search click/startup",
+    "conversation header raw session UUID",
+    "RSS 167-192MB",
+    "vm4 tool composition absent (zero tool events)",
+    "settings permission endpoint runtime-unproven"
+  ],
+  "new_defects_introduced_by_merge": [],
+  "pushed": true, "push_result": "new branch vm3rem21/centralb22-merge-validation pushed to origin, head 11ca342901807113f8d15eb43c915057a2103fc9"
+}

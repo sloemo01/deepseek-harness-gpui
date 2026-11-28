@@ -1,0 +1,68 @@
+{
+  "pid": 37373,
+  "exit": -6,
+  "samples": [
+    {
+      "t": 0.076,
+      "total_rss_kib": 6912,
+      "processes": [
+        [
+          37373,
+          "/tmp/dsh21rtab22",
+          6912
+        ]
+      ]
+    },
+    {
+      "t": 0.233,
+      "total_rss_kib": 101680,
+      "processes": [
+        [
+          37373,
+          "/tmp/dsh21rtab22",
+          66560
+        ],
+        [
+          37375,
+          "/tmp/dsh21rtab22",
+          35120
+        ]
+      ]
+    },
+    {
+      "t": 0.371,
+      "total_rss_kib": 158272,
+      "processes": [
+        [
+          37373,
+          "/tmp/dsh21rtab22",
+          99648
+        ],
+        [
+          37375,
+          "/tmp/dsh21rtab22",
+          58624
+        ]
+      ]
+    },
+    {
+      "t": 0.554,
+      "total_rss_kib": 162320,
+      "processes": [
+        [
+          37373,
+          "(dsh-gpui)",
+          101840
+        ],
+        [
+          37375,
+          "(dsh)",
+          60480
+        ]
+      ]
+    }
+  ],
+  "peak_rss_kib": 162320,
+  "peak_rss_mib": 158.516,
+  "crash_before_interaction": true
+}

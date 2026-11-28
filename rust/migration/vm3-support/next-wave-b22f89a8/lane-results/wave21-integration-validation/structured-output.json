@@ -1,0 +1,24 @@
+{
+  "lane": "wave21-integration-validation",
+  "status": "integrated-validated-pushed-with-runtime-residuals",
+  "branch": "vm3rem21/wave21-integration-validation",
+  "head": "650228eb95a0af3318f3943f56c1802e342291e8",
+  "commits": [
+    "ca12a1c02890b7dbe616cae7c0afdcf253e8b696 Merge commit '2072e5dbd813f97b03d2a27827794a405c362ab7' into vm3rem21/wave21-integration-validation",
+    "958d48e978a306a113d2e80aa83b8135e1168355 Merge commit 'c1029445feb92b7a7467168ed1055907f0cfbb0b' into vm3rem21/wave21-integration-validation",
+    "389db4f1ea27b138268576be30e4b82c126c6cd4 Merge commit 'ba894cd42986a071719453868f915a9cab738d65' into vm3rem21/wave21-integration-validation",
+    "650228eb95a0af3318f3943f56c1802e342291e8 Format wave21 integration candidate"
+  ],
+  "validation": "PASS cargo fmt --check --all after one mechanical rustfmt remediation commit; PASS git diff --check; PASS CARGO_TARGET_DIR=/Users/devin/dsh21-lane-wave21-integration-validation/rust/target-wave21-check CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web (exit 0, 0 errors, Finished dev profile in 46.62s, warnings only). Temporary target was 2.3G and was deleted immediately; post-delete check target-absent. Verified central b22f89a87bd2d63b7ff5fc2f58e3ca7bf5d24fc7 and every input head are ancestors of final HEAD, no conflict markers remain, worktree clean, and pushed remote head equals local 650228eb95a0af3318f3943f56c1802e342291e8. Conflict resolutions: combined Arc<Vec> memory window replacement with native running-turn reset in main.rs; combined ActiveStreamModel and StreamingModel test helpers and retained both cancellation/running-status tests in composition.rs. No central-owned browser transcript/sidebar file was touched by the parallel branches or overwritten.",
+  "defects": [
+    "GPUI prepaint/paint crash closure remains runtime-unproven in the integrated candidate even though stable-mounted workspace search input and opacity-based settling-composer fixes are present.",
+    "Double-Escape cancellation remains runtime-unproven end-to-end in the integrated candidate; capture-phase Escape routing, active-turn identity retention, host cancel generation delivery, backend cancellation contract, and stream restart generation rotation are present and compile-validated.",
+    "No post-integration RSS measurement; memory hardening is compile-integrated but memory-growth closure is not runtime-proven.",
+    "vm4 general host/tool composition remains outside this lane; zero-tool-event composition gaps are not closed here.",
+    "cargo check warnings remain, including dead-code/unused warnings and future-incompatibility notes for block v0.1.6 and proc-macro-error2 v2.0.1.",
+    "The integrated test-only merge conflict resolution was not rerun under cargo test because the requested check target alone consumed 2.3G and shared disk had only about 2.4G free after cleanup; source branches had independent targeted test evidence before integration.",
+    "Oracle stop-shortcut parity remains incomplete: pending-interaction suppression/invalidation watchers and true DOM region object identity are not fully reproduced; shell-native stable composer/chat region identity is used.",
+    "Conversation-header title projection follows durable title then cwd/workspace basename then raw id, but the workspace-hint fallback is a local convergence bridge beyond oracle displayTitleOf inputs and remains runtime-unproven."
+  ],
+  "evidence": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-b22f89a8/lane-results/wave21-integration-validation/evidence.json"
+}
