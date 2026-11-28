@@ -81,6 +81,19 @@ This verifies propagation beyond the settings display, using production integrat
 
 Conclusion: appearance/font-family/font-size/language changes propagate to global theme/catalog state consumed by chat rendering. There is no separate density setting in either the inspected oracle advanced sections or the Rust production surface; density-like behavior is represented by the exact compact/narrow geometry and typography settings above.
 
+## Follow-up exactness addendum: add menu and spinner states
+
+After the first evidence pass, two further production mismatches were reproduced against the oracle and fixed in the owned plugin-manager crate:
+
+1. The toolbar had a single Add button and rendered `plugins.add.actions` contributions directly in the toolbar. The oracle instead uses a split primary/menu group: `addPlugin` opens installation directly, a 32px chevron segment toggles the menu, the menu is 320px wide/max viewport-minus-48px, rows are 72px high with 10px gaps and 6x12 padding, and slot contributions render inside that menu (`oracle-PluginManagerPage.tsx.txt` lines 80-111; `oracle-PluginManagerPage.module.css.txt` lines 616-640 and 230-248).
+   - Rust now carries reducer-owned `add_menu_open` state (`u153b/state.rs` line 348), `ToggleAddMenu`/`CloseAddMenu` actions (`u153b/effects.rs` lines 19-20), and reducer semantics that close the menu before opening install (`u153b/manager.rs` lines 157-167).
+   - The split geometry, separator, chevron, exact menu item metrics/copy, deferred menu surface, Escape/ArrowDown keyboard behavior, outside-click close, and slot placement are implemented in `u151a/page_view.rs` lines 1807-1975 and outside-click close at lines 2727-2737. The reducer ordering is tested at `u153b/tests.rs` lines 535-550.
+   - During an install task the oracle collapses this to one `installViewTask` button; Rust keeps that branch unchanged in `page_view.rs` lines 2053-2068.
+
+2. Busy/loading indicators were static filled 8px circles and the refresh icon did not change while refreshing. Oracle `StateDot` uses a 10px layout slot with centered 6px core for solid states, exact semantic colors, and a 14px default ongoing spinner whose 1.5s rotation/dash animations are phase-aligned; refresh uses that spinner at 13px (`oracle-StateDot.module.css.txt` and `oracle-StateDot.tsx.txt`; `oracle-PluginManagerPage.tsx.txt` line 1754).
+   - Rust now mechanically reproduces the native spinner painting/animation in `u151a/page_view.rs` lines 134-296: semantic idle/ongoing/done/error colors, 10px slot/6px core for solid states, 14px default ongoing ring, 1.5s process-epoch-aligned animation, breathing arc, round caps, and a 13px refresh spinner at lines 2024-2038.
+   - GPUI in this crate has no platform reduced-motion media feed analogous to `prefers-reduced-motion`; animation therefore remains always-on. That is a documented platform lossy edge, not a simplified substitution.
+
 ## Preservation review
 
 No forbidden integration files were edited. In particular there were no edits to `rust/apps/dsh-gpui/src/main.rs`, `rust/crates/client/web/**`, `rust/crates/client/ui-sidebar-right/**`, or `rust/crates/client/ui-dockkit/**`. The production evidence file above is a copy of read-only excerpts, not an edit.
