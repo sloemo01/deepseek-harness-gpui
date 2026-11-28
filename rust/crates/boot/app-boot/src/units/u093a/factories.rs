@@ -32,7 +32,10 @@ use dsh_core_system_prompt::units::u042a::{
 use dsh_core_tools::units::u022a::ToolRegistry;
 use dsh_extensions_tool_cordis::units::u101a::plugin::ToolCordisPlugin;
 use dsh_host_webserver::units::u007c::{WebServer, WebServerConfig};
-use dsh_interaction_user_approval::units::u009c::{ApprovalConfig, ApprovalPlugin};
+use dsh_interaction_user_approval::units::u009c::{
+    ApprovalConfig, ApprovalPlugin, ApprovalService as UserApprovalService,
+    ToolPipelineApprovalService,
+};
 use dsh_llm_llm::units::u085c::{LlmRuntime, LlmServicePlugin};
 use dsh_llm_llm_deepseek::units::u087b::config::DeepSeekOptions;
 use dsh_llm_llm_deepseek_account::units::u090a::DeepSeekAccountPlugin;
@@ -841,13 +844,21 @@ impl Plugin for NativeToolExecutorPlugin {
     }
 
     async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.get::<ToolRegistry>("tools")
+        let registry = ctx
+            .get::<ToolRegistry>("tools")
             .ok_or_else(|| anyhow!("native-tool-executor requires the tools service"))?;
+        if let Some(approval) = ctx.get::<UserApprovalService>("approval") {
+            registry.set_approval(Some(Arc::new(ToolPipelineApprovalService::new(approval))));
+            let registry = registry.clone();
+            ctx.effect(move || async move {
+                registry.set_approval(None);
+            })?;
+        }
         Ok(())
     }
 }
 
-struct ToolExecutorNativeFactory([String; 1]);
+struct ToolExecutorNativeFactory([String; 2]);
 
 impl NativeFactory for ToolExecutorNativeFactory {
     fn required_services(&self) -> &[String] {
@@ -1080,7 +1091,10 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-tool-executor-native",
-        Arc::new(ToolExecutorNativeFactory(["tools".into()])),
+        Arc::new(ToolExecutorNativeFactory([
+            "tools".into(),
+            "approval".into(),
+        ])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-agent-loop",
