@@ -14,16 +14,17 @@
 //! version implements with HTML5 drag events.
 
 use std::collections::{HashMap, HashSet};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::metrics::{radius, sidebar};
 use dsh_ui_prelude::{
     ActiveTheme, Catalog, FocusRing, Locale, div,
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
-        Timer, Window, prelude::*, px, relative,
+        Timer, Transformation, Visibility, Window, prelude::*, px, radians, relative, svg,
     },
     icon,
 };
@@ -202,8 +203,12 @@ const TREE_INDENT: f32 = 12.0;
 
 impl WorkspaceBrowser {
     pub fn new(snapshot: BrowserSnapshot, cx: &mut Context<Self>) -> Self {
+        let locale = cx
+            .try_global::<Catalog>()
+            .map_or(Locale::En, |catalog| catalog.locale());
+        let copy = workspace_copy(locale);
         let search_input = cx.new(|cx| {
-            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+            let mut input = ComposerInput::new(Draft::new(""), copy.t("search.placeholder"), cx);
             input.set_can_submit(|_| false);
             input.set_enter_arbitration(|_| true);
             input
@@ -640,17 +645,28 @@ impl WorkspaceBrowser {
             .flex_none()
             .items_center()
             .justify_end()
-            .gap(px(if rail { 0.0 } else { 4.0 }))
+            .gap(px(if rail || expanded { 0.0 } else { 4.0 }))
             .h(px(36.0))
-            .pl(px(if rail { 0.0 } else { sidebar::ROW_PADDING }))
+            .pl(px(if rail {
+                0.0
+            } else if expanded {
+                sidebar::PAINT_INSET + 1.0
+            } else {
+                sidebar::ROW_PADDING
+            }))
+            .pr(px(if rail {
+                0.0
+            } else if expanded {
+                sidebar::PAINT_INSET + 1.0
+            } else {
+                1.0
+            }))
+            // Collapsed wide chrome overhangs 4px right; expanded search returns flush.
+            .mr(px(if wide && !expanded { -4.0 } else { 0.0 }))
             .mb(px(if rail { 12.0 } else { 0.0 }))
             .rounded(px(radius::MD))
             .overflow_hidden()
             .text_color(p.alias_label_tertiary);
-        if wide && !expanded {
-            // `.sectionHeader:not(:has(.searchExpanded))` — 1px right padding.
-            header = header.pr(px(1.0));
-        }
         let _ = spacing_motion;
         if wide {
             // Section label: collapses away as the search expands.
@@ -662,9 +678,10 @@ impl WorkspaceBrowser {
             header = header.child(
                 div()
                     .flex_none()
-                    .max_w(if expanded { px(0.0) } else { px(f32::MAX) })
+                    .max_w(relative(if expanded { 0.0 } else { 0.45 }))
                     .min_w_0()
                     .overflow_hidden()
+                    .opacity(if expanded { 0.0 } else { 1.0 })
                     .whitespace_nowrap()
                     .line_height(px(20.0))
                     .when(expanded, |label| label.mr(px(-4.0)))
@@ -770,7 +787,16 @@ impl WorkspaceBrowser {
             .child(search_button);
         // The input is invisible (but mounted) while collapsed.
         if expanded {
-            pill = pill.child(div().flex_1().min_w_0().ml(px(-2.0)).child(input));
+            pill = pill.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .ml(px(-2.0))
+                    .text_size(px(13.0))
+                    .line_height(px(18.0))
+                    .text_color(p.alias_label_primary)
+                    .child(input),
+            );
             let clear = div()
                 .id("search-clear")
                 .flex()
@@ -958,6 +984,7 @@ impl WorkspaceBrowser {
         let p = cx.theme().palette;
         let copy = self.copy;
         let selected = current == Some(&node.id);
+        let menu_open = self.session_menu.as_deref() == Some(node.id.as_str());
         let id = node.id.clone();
         let title = if node.title.is_empty() {
             if node.blank {
@@ -969,8 +996,10 @@ impl WorkspaceBrowser {
             SharedString::from(node.title.clone())
         };
         let row_id = SharedString::from(format!("session:{}", node.id));
+        let row_group = "workspace-session-row";
         let mut row = div()
             .id(row_id)
+            .group(row_group)
             .flex()
             .flex_none()
             .relative()
@@ -979,13 +1008,13 @@ impl WorkspaceBrowser {
             .items_center()
             .min_w_0()
             .mt(px(ROW_GAP))
-            .rounded(px(radius::SM))
+            .rounded(px(radius::MD))
             .cursor_pointer()
             .pl(px(
                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
             ))
-            .pr(px(9.0))
-            .gap(px(sidebar::LABEL_GAP))
+            .pr(px(8.0))
+            .gap(px(0.0))
             .text_size(px(sidebar::FONT_SIZE))
             .line_height(px(20.0))
             .text_color(if node.archived {
@@ -993,8 +1022,10 @@ impl WorkspaceBrowser {
             } else {
                 p.alias_label_primary
             })
-            .hover(move |s| s.bg(p.alias_interactive_bg_hover));
-        if selected {
+            .hover(move |s| s.bg(p.alias_interactive_bg_hover))
+            .tab_index(0)
+            .focus_ring(cx);
+        if selected || menu_open {
             row = row.bg(p.alias_interactive_bg_hover);
         }
         // Leading slot: activity marker.
@@ -1013,36 +1044,156 @@ impl WorkspaceBrowser {
                         .flatten(),
                 ),
         );
+        let rename_id = node.id.clone();
+        let stored_title = node.title.clone();
+        let renamable = !node.blank;
         row = row.child(
             dsh_ui_prelude::components::truncated(title)
+                .id(SharedString::from(format!("session-title:{}", node.id)))
                 .flex_1()
-                .mr(px(6.0)),
+                .ml(px(sidebar::LABEL_GAP))
+                .mr(px(12.0))
+                .on_click(cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
+                    if !renamable {
+                        return;
+                    }
+                    let count = match event {
+                        gpui::ClickEvent::Mouse(mouse) => mouse.down.click_count,
+                        _ => 0,
+                    };
+                    if count > 1 {
+                        cx.stop_propagation();
+                        cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {
+                            session_id: rename_id.clone(),
+                            current_title: stored_title.clone(),
+                        });
+                    }
+                })),
         );
         if !node.blank {
-            let action_id = node.id.clone();
+            // Resting trailing strip: compact pending label or relative update
+            // time, then the non-interactive pinned marker. Hover/menu swaps the
+            // whole strip for the row-action strip exactly as Rows.module.css does.
+            let mut resting = div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(6.0))
+                .text_color(p.alias_label_tertiary)
+                .when(menu_open, |resting| resting.hidden())
+                .when(!menu_open, |resting| {
+                    resting.group_hover(row_group, |style| style.hidden())
+                })
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.0))
+                        .line_height(px(16.0))
+                        .child(session_trailing_label(node, copy)),
+                );
+            if node.pinned && !node.archived {
+                resting = resting.child(
+                    div()
+                        .id(SharedString::from(format!("pinned-indicator:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .w(px(16.0))
+                        .h(px(20.0))
+                        .items_center()
+                        .justify_center()
+                        .tooltip(Self::tooltip_text(copy.t("row.pinned")))
+                        .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
+                );
+            }
+            row = row.child(resting);
+
+            let mut actions = div()
+                .id(SharedString::from(format!("session-actions:{}", node.id)))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(12.0))
+                .ml(px(1.0))
+                .when(!menu_open, |actions| {
+                    actions.hidden().group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                })
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()));
+
+            // The shared context-menu trigger is the leading row action. In this
+            // crate it opens the same structured session menu as secondary click;
+            // shell-owned factory replacement remains the integration seam.
+            let menu_target = node.id.clone();
+            actions = actions.child(
+                div()
+                    .id(SharedString::from(format!(
+                        "session-menu-button:{}",
+                        node.id
+                    )))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(24.0))
+                    .m(px(-4.0))
+                    .rounded(px(radius::XS))
+                    .cursor_pointer()
+                    .text_color(p.alias_label_tertiary)
+                    .hover(move |s| s.text_color(p.alias_label_primary))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.session_menu =
+                            if this.session_menu.as_deref() == Some(menu_target.as_str()) {
+                                None
+                            } else {
+                                Some(menu_target.clone())
+                            };
+                        cx.notify();
+                    }))
+                    .child(icon("ellipsis-outline").size(14.0)),
+            );
+
+            let archive_id = node.id.clone();
             let archived = node.archived;
-            row = row.child(
+            let archive_tooltip = copy.t(if archived {
+                "actions.unarchive"
+            } else {
+                "actions.archive"
+            });
+            actions = actions.child(
                 div()
                     .id(SharedString::from(format!("archive:{}", node.id)))
                     .flex()
                     .flex_none()
                     .items_center()
                     .justify_center()
-                    .size(px(20.0))
+                    .size(px(24.0))
+                    .m(px(-4.0))
                     .rounded(px(radius::XS))
                     .cursor_pointer()
                     .text_color(p.alias_label_tertiary)
                     .hover(move |s| s.text_color(p.alias_label_primary))
+                    .tooltip(Self::tooltip_text(archive_tooltip))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                    )
                     .on_click(cx.listener(move |_, _, _, cx| {
                         cx.stop_propagation();
                         if archived {
-                            cx.emit(WorkspaceBrowserEvent::UnarchiveSession(action_id.clone()));
+                            cx.emit(WorkspaceBrowserEvent::UnarchiveSession(archive_id.clone()));
                         } else {
-                            cx.emit(WorkspaceBrowserEvent::ArchiveSession(action_id.clone()));
+                            cx.emit(WorkspaceBrowserEvent::ArchiveSession(archive_id.clone()));
                         }
                     }))
                     .child(
-                        icon(if node.archived {
+                        icon(if archived {
                             "unarchive-outline"
                         } else {
                             "archive-outline"
@@ -1050,68 +1201,62 @@ impl WorkspaceBrowser {
                         .size(14.0),
                     ),
             );
+
+            if !node.archived {
+                let pin_id = node.id.clone();
+                let pinned = node.pinned;
+                let pin_tooltip = copy.t(if pinned {
+                    "actions.unpin"
+                } else {
+                    "actions.pin"
+                });
+                actions = actions.child(
+                    div()
+                        .id(SharedString::from(format!("pin:{}", node.id)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .tooltip(Self::tooltip_text(pin_tooltip))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                        )
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.stop_propagation();
+                            if pinned {
+                                cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
+                            } else {
+                                cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
+                            }
+                        }))
+                        .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
+                );
+            }
+            row = row.child(actions);
         }
-        if !node.blank && !node.archived {
-            let pin_id = node.id.clone();
-            let pinned = node.pinned;
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("pin:{}", node.id)))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(20.0))
-                    .rounded(px(radius::XS))
-                    .cursor_pointer()
-                    .text_color(if pinned {
-                        p.alias_label_primary_bluish
-                    } else {
-                        p.alias_label_tertiary
-                    })
-                    .hover(move |s| s.text_color(p.alias_label_primary))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.stop_propagation();
-                        if pinned {
-                            cx.emit(WorkspaceBrowserEvent::UnpinSession(pin_id.clone()));
-                        } else {
-                            cx.emit(WorkspaceBrowserEvent::PinSession(pin_id.clone()));
-                        }
-                    }))
-                    .child(icon(if pinned { "pin-fill" } else { "pin-outline" }).size(14.0)),
-            );
-        }
-        if !node.blank && node.pinned && !node.archived {
-            row = row.child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .w(px(16.0))
-                    .h(px(20.0))
-                    .items_center()
-                    .justify_center()
-                    .child(icon("pin-fill").size(14.0).color(p.alias_label_caption)),
-            );
-        }
-        // Activation: open, with the archived guard. Double-click renames.
-        row = row.on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-            if event.is_keyboard() {
+        // Activation: open, with the archived guard. Rename stays scoped to the
+        // title's double-click handler above, as in the oracle row. Keyboard
+        // activation mirrors the row's unmodified Enter/Space handler.
+        let keyboard_id = node.id.clone();
+        row = row.on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+            if event.is_held
+                || event.keystroke.modifiers.modified()
+                || !matches!(event.keystroke.key.as_str(), "enter" | "space")
+            {
                 return;
             }
-            let double =
-                matches!(event, gpui::ClickEvent::Mouse(mouse) if mouse.down.click_count >= 2);
-            if double && !id.is_empty() {
-                let current_title = this
-                    .snapshot
-                    .list
-                    .by_id
-                    .get(&id)
-                    .and_then(|summary: &SessionSummary| summary.title.clone())
-                    .unwrap_or_default();
-                cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {
-                    session_id: id.clone(),
-                    current_title,
-                });
+            cx.stop_propagation();
+            this.guarded_open(&keyboard_id, cx);
+        }));
+        row = row.on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+            if event.is_keyboard() {
                 return;
             }
             this.guarded_open(&id, cx);
@@ -1146,7 +1291,7 @@ impl WorkspaceBrowser {
         let drag_account = group_key.to_owned();
         let drag_id = node.id.clone();
         let drag_pinned = node.pinned;
-        if !node.blank {
+        if !node.blank && !node.archived {
             row = row.on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, event: &gpui::MouseDownEvent, _, _cx| {
@@ -1284,7 +1429,19 @@ impl WorkspaceBrowser {
         let p = cx.theme().palette;
         let copy = self.copy;
         let watermark = self.watermarks.watermark_for(&group.key);
-        let baseline = SESSION_WATERMARK_BASE as f64;
+        // The oracle's collapsed comparison uses the attention-aware baseline
+        // (`max(base, requiredWatermark)`), not the raw five-row page. Without
+        // that, a group whose attention rows already raise the page still shows
+        // a spurious overflow/collapse control.
+        let baseline = SESSION_WATERMARK_BASE.max(required_watermark(
+            &group.sessions,
+            current,
+            if reveal_group == Some(group.key.as_str()) {
+                reveal
+            } else {
+                None
+            },
+        )) as f64;
         let collapsed = watermark_rows(&group.sessions, baseline);
         let visible: WatermarkedRows = watermark_rows(&group.sessions, watermark);
         let sessions_expanded = visible.sessions_expanded();
@@ -1420,20 +1577,22 @@ impl WorkspaceBrowser {
         } else {
             self.copy.t("group.ungrouped")
         };
+        let row_group = "workspace-project-row";
         let mut row = div()
             .id(SharedString::from(format!("workspace:{}", group.key)))
+            .group(row_group)
             .flex()
             .flex_none()
             .w_full()
             .h(px(ROW_HEIGHT))
             .items_center()
             .min_w_0()
-            .rounded(px(radius::SM))
+            .rounded(px(radius::MD))
             .cursor_pointer()
             .pl(px(
                 sidebar::ROW_PADDING - view_ring_inset() + TREE_INDENT * depth as f32
             ))
-            .pr(px(9.0))
+            .pr(px(8.0))
             .gap(px(sidebar::LABEL_GAP))
             .text_size(px(sidebar::FONT_SIZE))
             .line_height(px(20.0))
@@ -1461,7 +1620,8 @@ impl WorkspaceBrowser {
         } else {
             "folder-close"
         };
-        let color = if group.contains_current || contains_current_descendant {
+        let active = contains_current_descendant || (expanded && group.contains_current);
+        let color = if active {
             p.alias_state_business_primary
         } else {
             p.alias_label_tertiary
@@ -1470,29 +1630,41 @@ impl WorkspaceBrowser {
             div()
                 .flex()
                 .flex_none()
+                .relative()
                 .w(px(16.0))
                 .h(px(20.0))
                 .items_center()
                 .justify_center()
-                .child(icon(glyph).size(16.0).color(color)),
+                .child(
+                    div()
+                        .text_color(color)
+                        .group_hover(row_group, |style| style.hidden())
+                        .child(icon(glyph).size(16.0)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .hidden()
+                        .text_color(p.alias_label_caption)
+                        .group_hover(row_group, |mut style| {
+                            style.visibility = Some(Visibility::Visible);
+                            style
+                        })
+                        .child(
+                            svg()
+                                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+                                .size(px(16.0))
+                                .with_transformation(Transformation::rotate(radians(
+                                    if expanded { 90.0 } else { 0.0 },
+                                ))),
+                        ),
+                ),
         );
         row = row.child(dsh_ui_prelude::components::truncated(title).flex_1());
-        if group.session_count > 0 {
-            let count_key = if group.session_count == 1 {
-                "sessions.count.one"
-            } else {
-                "sessions.count.other"
-            };
-            row = row.child(
-                dsh_ui_prelude::components::truncated(self.copy.t_with(
-                    count_key,
-                    &[("n", group.session_count.to_string().as_str())],
-                ))
-                .text_size(px(10.0))
-                .line_height(px(16.0))
-                .text_color(p.alias_label_tertiary),
-            );
-        }
         // Workspace drag start.
         if let Some(workspace_id) = group.workspace_id.clone() {
             let compatible_drag = self
@@ -1512,32 +1684,51 @@ impl WorkspaceBrowser {
                     });
                 }),
             );
-            // New-session affordance on the workspace row.
+            // Row actions are hover-owned; the workspace context-menu trigger is
+            // a shell factory seat, while New Session is the workspace row's own
+            // access-gated action in the oracle.
             let wid = group.workspace_id.clone().unwrap_or_default();
-            let new_label = self.copy.t("session.new");
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("new-in:{}", group.key)))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(20.0))
-                    .rounded(px(radius::XS))
-                    .cursor_pointer()
-                    .text_color(p.alias_label_tertiary)
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .tooltip(Self::tooltip_text(new_label))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
-                            key: create_key.clone(),
-                            expanded: true,
-                        });
-                        cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
-                        cx.stop_propagation();
-                    }))
-                    .child(icon("plus-outline").size(12.0)),
-            );
+            let new_label = self.copy.t("actions.newSession");
+            let actions = div()
+                .flex_none()
+                .h(px(20.0))
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .hidden()
+                .group_hover(row_group, |mut style| {
+                    style.visibility = Some(Visibility::Visible);
+                    style
+                })
+                .child(
+                    div()
+                        .id(SharedString::from(format!("new-in:{}", group.key)))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.0))
+                        .m(px(-4.0))
+                        .rounded(px(radius::XS))
+                        .cursor_pointer()
+                        .text_color(p.alias_label_tertiary)
+                        .hover(move |s| s.text_color(p.alias_label_primary))
+                        .tooltip(Self::tooltip_text(new_label))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|_, _, _, cx| cx.stop_propagation()),
+                        )
+                        .on_click(cx.listener(move |_, _, _, cx| {
+                            cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
+                                key: create_key.clone(),
+                                expanded: true,
+                            });
+                            cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
+                            cx.stop_propagation();
+                        }))
+                        .child(icon("new-chat-outline").size(14.0)),
+                );
+            row = row.child(actions);
         }
         let _ = tree;
         row.into_any_element()
@@ -1877,8 +2068,9 @@ impl WorkspaceBrowser {
             list = list.child(
                 div()
                     .px(px(12.0))
-                    .py(px(16.0))
-                    .text_size(px(13.0))
+                    .py(px(10.0))
+                    .text_size(px(12.0))
+                    .line_height(px(18.0))
                     .text_color(p.alias_label_tertiary)
                     .child(copy.t("search.noMatches")),
             );
@@ -1927,22 +2119,127 @@ impl WorkspaceBrowser {
             ..SessionNode::default()
         };
         let activity = activity_of(&node_like);
-        let mut row = div()
-            .id(SharedString::from(format!("search-result:{}", result.id)))
+        let row_group = "workspace-search-result-row";
+        let title_color = if result.archived {
+            p.alias_label_caption
+        } else {
+            p.alias_label_primary
+        };
+        let meta_color = if result.archived {
+            p.alias_label_caption
+        } else {
+            p.alias_label_tertiary
+        };
+        let snippet_color = if result.archived {
+            p.alias_label_caption
+        } else {
+            p.alias_label_secondary
+        };
+        let mut heading = div()
             .flex()
-            .flex_none()
-            .w_full()
-            .min_h(px(48.0))
             .items_center()
             .min_w_0()
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .w(px(16.0))
+                    .h(px(20.0))
+                    .items_center()
+                    .justify_center()
+                    .children(
+                        (!result.archived)
+                            .then(|| activity_marker(activity, cx))
+                            .flatten(),
+                    ),
+            )
+            .child(
+                dsh_ui_prelude::components::truncated(title)
+                    .mx(px(sidebar::LABEL_GAP))
+                    .text_size(px(14.0))
+                    .line_height(px(20.0))
+                    .text_color(title_color),
+            );
+        // Search is where archived rows surface for recovery; the restore
+        // button is part of the hover-owned action strip.
+        if result.archived {
+            let restore_id = result.id.clone();
+            heading = heading.child(
+                div()
+                    .ml_auto()
+                    .flex_none()
+                    .hidden()
+                    .group_hover(row_group, |mut style| {
+                        style.visibility = Some(Visibility::Visible);
+                        style
+                    })
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("unarchive:{}", result.id)))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(24.0))
+                            .m(px(-4.0))
+                            .rounded(px(radius::XS))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_tertiary)
+                            .hover(move |s| s.text_color(p.alias_label_primary))
+                            .tooltip(Self::tooltip_text(copy.t("actions.unarchive")))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(WorkspaceBrowserEvent::UnarchiveSession(
+                                    restore_id.clone(),
+                                ));
+                                cx.stop_propagation();
+                            }))
+                            .child(icon("unarchive-outline").size(14.0)),
+                    ),
+            );
+        }
+        let workspace = if result.workspace.is_empty() {
+            copy.t("group.ungrouped")
+        } else {
+            SharedString::from(result.workspace.clone())
+        };
+        let mut meta = div()
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .min_w_0()
+            .ml(px(16.0 + sidebar::LABEL_GAP))
+            .child(
+                dsh_ui_prelude::components::truncated(workspace)
+                    .flex_none()
+                    .max_w(relative(if result.snippet.is_some() { 0.4 } else { 1.0 }))
+                    .text_size(px(12.0))
+                    .line_height(px(17.0))
+                    .text_color(meta_color),
+            );
+        if let Some(snippet) = &result.snippet {
+            meta = meta.child(
+                dsh_ui_prelude::components::truncated(snippet.clone())
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(12.0))
+                    .line_height(px(17.0))
+                    .text_color(snippet_color),
+            );
+        }
+        let mut row = div()
+            .id(SharedString::from(format!("search-result:{}", result.id)))
+            .group(row_group)
+            .flex()
+            .flex_none()
+            .flex_col()
+            .w_full()
+            .min_h(px(48.0))
+            .min_w_0()
             .mt(px(ROW_GAP))
-            .rounded(px(radius::SM))
+            .rounded(px(radius::LG))
             .cursor_pointer()
             .px(px(sidebar::ROW_PADDING))
-            .py(px(6.0))
-            .gap(px(sidebar::LABEL_GAP))
-            .text_size(px(sidebar::FONT_SIZE))
-            .line_height(px(20.0))
+            .py(px(4.0))
             .text_color(p.alias_label_primary)
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
@@ -1954,67 +2251,7 @@ impl WorkspaceBrowser {
         if selected {
             row = row.bg(p.alias_interactive_bg_hover);
         }
-        row = row.child(
-            div()
-                .flex()
-                .flex_none()
-                .w(px(16.0))
-                .h(px(20.0))
-                .items_center()
-                .justify_center()
-                .children(
-                    (!result.archived)
-                        .then(|| activity_marker(activity, cx))
-                        .flatten(),
-                ),
-        );
-        let mut text = div().flex().flex_col().flex_1().min_w_0();
-        text = text.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .child(dsh_ui_prelude::components::truncated(title).flex_1())
-                .child(
-                    dsh_ui_prelude::components::truncated(result.workspace.clone())
-                        .max_w(relative(0.4))
-                        .text_size(px(10.0))
-                        .line_height(px(16.0))
-                        .text_color(p.alias_label_tertiary),
-                ),
-        );
-        if let Some(snippet) = &result.snippet {
-            text = text.child(
-                dsh_ui_prelude::components::truncated(snippet.clone())
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_label_tertiary),
-            );
-        }
-        row = row.child(text);
-        // Archived results offer in-place restore.
-        if result.archived {
-            let restore_id = result.id.clone();
-            row = row.child(
-                div()
-                    .id(SharedString::from(format!("unarchive:{}", result.id)))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_center()
-                    .size(px(24.0))
-                    .rounded(px(radius::SM))
-                    .cursor_pointer()
-                    .text_color(p.alias_label_secondary)
-                    .hover(move |s| s.bg(p.alias_interactive_bg_hover))
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(WorkspaceBrowserEvent::UnarchiveSession(restore_id.clone()));
-                        cx.stop_propagation();
-                    }))
-                    .child(icon("unarchive-outline").size(14.0)),
-            );
-        }
-        row.into_any_element()
+        row.child(heading).child(meta).into_any_element()
     }
 }
 
@@ -2042,15 +2279,57 @@ struct TreeProjection {
     ungrouped: Vec<SessionId>,
 }
 
+/// Compact trailing row label: pending-interaction text outranks the update
+/// timestamp; otherwise the shared compact relative-time buckets localize as
+/// `now`/`5min`/`3h`/`2d`/`4mo`/`1y`.
+fn session_trailing_label(node: &SessionNode, copy: WorkspaceCopy) -> SharedString {
+    use crate::units::u163a::model::PendingInteractionKind as Pending;
+    if let Some(pending) = node.pending_interaction {
+        return copy.t(match pending {
+            Pending::Approval => "status.compact.approval",
+            Pending::PlanReview => "status.compact.planReview",
+            Pending::Question => "status.compact.answer",
+        });
+    }
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_millis() as u64);
+    let diff = now.saturating_sub(node.updated_at);
+    const MINUTE: u64 = 60_000;
+    const HOUR: u64 = 3_600_000;
+    const DAY: u64 = 86_400_000;
+    if diff < MINUTE {
+        return copy.t("time.now");
+    }
+    let (key, n) = if diff < HOUR {
+        ("time.minutes", diff / MINUTE)
+    } else if diff < DAY {
+        ("time.hours", diff / HOUR)
+    } else if diff < 30 * DAY {
+        ("time.days", diff / DAY)
+    } else if diff < 365 * DAY {
+        ("time.months", diff / (30 * DAY))
+    } else {
+        ("time.years", diff / (365 * DAY))
+    };
+    let n_text = n.to_string();
+    copy.t_with(key, &[("n", n_text.as_str())])
+}
+
 fn activity_of(node: &SessionNode) -> SessionActivityKind {
+    // Rows.tsx precedence: pending interaction first, live activity next, and
+    // completion reminders only after activity stops. `failed` recolors an
+    // unread completion rather than creating a standalone failure marker.
     if node.pending_interaction.is_some() {
         SessionActivityKind::Waiting
-    } else if node.failed {
-        SessionActivityKind::Failed
-    } else if node.completed {
-        SessionActivityKind::Unread
     } else if node.running || node.running_subagent_count > 0 {
         SessionActivityKind::Running
+    } else if node.completed {
+        if node.failed {
+            SessionActivityKind::Failed
+        } else {
+            SessionActivityKind::Unread
+        }
     } else {
         SessionActivityKind::Idle
     }
@@ -2406,6 +2685,17 @@ impl Render for WorkspaceBrowser {
             .min_h_0()
             .overflow_hidden()
             .id("workspace-list-area")
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    // Document-level outside dismissal in the oracle. The search
+                    // chrome lives in the header outside this list hit region, so
+                    // list presses cannot dismiss the gesture that opened it.
+                    let effects = this.chrome.outside_click(this.snapshot.wide);
+                    this.apply_chrome_effects(effects, window, cx);
+                    cx.notify();
+                }),
+            )
             .track_scroll(&self.scroll)
             .on_scroll_wheel(|_, window, _| window.refresh());
         if let Some(body) = body {
