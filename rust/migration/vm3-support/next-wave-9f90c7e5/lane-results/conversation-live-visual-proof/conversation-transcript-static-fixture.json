@@ -1,0 +1,129 @@
+{
+  "fixtureName": "conversation-transcript-static-proof",
+  "purpose": "Static transcript fixture covering the lane requirements: virtualized turn navigation, shimmer running elapsed label, markdown assistant rendering, structured user attachments/content, contextual row rhythm, unloaded outline anchors, and one terminal running row.",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "session": {
+    "rows": [
+      {
+        "seq": 1,
+        "kind": "user",
+        "turn": 1,
+        "text": "Inspect the migration transcript",
+        "attachments": []
+      },
+      {
+        "seq": 2,
+        "kind": "assistant",
+        "turn": 1,
+        "step": 1,
+        "markdown": "I will inspect the **current** transcript and compare it with the oracle."
+      },
+      {
+        "seq": 3,
+        "kind": "tool",
+        "turn": 1,
+        "step": 1,
+        "name": "read_file",
+        "status": "completed"
+      },
+      {
+        "seq": 4,
+        "kind": "assistant",
+        "turn": 1,
+        "step": 2,
+        "markdown": "Found rail, shimmer, row-rhythm, and renderer mismatches."
+      },
+      {
+        "seq": 5,
+        "kind": "turn-end",
+        "turn": 1
+      },
+      {
+        "seq": 6,
+        "kind": "user",
+        "turn": 2,
+        "text": "Apply focused fixes",
+        "attachments": [
+          {
+            "kind": "file",
+            "name": "oracle-notes.md",
+            "size": 482
+          }
+        ]
+      },
+      {
+        "seq": 7,
+        "kind": "assistant",
+        "turn": 2,
+        "step": 1,
+        "markdown": "Applying conversion-backed renderers and mounting the rail."
+      },
+      {
+        "seq": 8,
+        "kind": "turn-end",
+        "turn": 2
+      },
+      {
+        "seq": 9,
+        "kind": "user",
+        "turn": 3,
+        "text": "Validate the transcript",
+        "attachments": []
+      },
+      {
+        "seq": 10,
+        "kind": "assistant",
+        "turn": 3,
+        "step": 1,
+        "markdown": "Validation is running\u2026",
+        "streaming": true
+      }
+    ],
+    "running": {
+      "turn": 3,
+      "elapsedLabel": "Running for 42s",
+      "holding": false
+    },
+    "turnOutline": [
+      {
+        "turn": 1,
+        "seq": 1,
+        "prompt": "Inspect the migration transcript",
+        "response": "Found rail, shimmer, row-rhythm, and renderer mismatches."
+      },
+      {
+        "turn": 2,
+        "seq": 6,
+        "prompt": "Apply focused fixes",
+        "response": "Applying conversion-backed renderers and mounting the rail."
+      },
+      {
+        "turn": 3,
+        "seq": 9,
+        "prompt": "Validate the transcript",
+        "response": "Validation is running\u2026"
+      }
+    ]
+  },
+  "expected": {
+    "turnRailItems": 3,
+    "railVisibleAtWidth": 1280,
+    "railHiddenAtOrBelowWidth": 900,
+    "loadedAnchors": [
+      "1",
+      "2",
+      "3"
+    ],
+    "runningRows": 1,
+    "shimmerActive": true,
+    "rowRhythmPx": {
+      "default": 4,
+      "assistantAdjacent": 12,
+      "processOrTailAdjacent": 16
+    },
+    "noHardcodedTurnNotice": true
+  }
+}

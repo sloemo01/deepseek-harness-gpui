@@ -1,0 +1,30 @@
+{
+  "summary": "Verified oracle endpoint behavior for session list/search/events/fork/control, settings mutation/conflict, credentials, and model catalog. Fixed the unimplemented oracle-owned initializeDefaultModel decision flow, fixed relative workspace-path resolution against the host cwd, and repaired stale control-projection tests that were failing against the current projection-owner registrations. Committed locally as 60daf97cea23899f2e2ef8e2c3d521504ddd122c; no push or PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-9f90c7e5/lane-results/remote-server-endpoint-gaps",
+  "status": "completed_with_validation_limitation",
+  "defects_confirmed": [
+    "initialize-default-model-decision-gap: baseline rust/crates/api/session-controller/src/units/u003/host.rs delegated initialize_default_model wholesale to SessionModelPort, and no production implementation of that method existed under rust/crates; oracle logic is at packages/api/session-controller/src/index.ts:299-315.",
+    "workspace-path-relative-resolution-gap: baseline normalize_host_path did not anchor relative paths at the host cwd before filesystem verification, unlike TypeScript resolve(path) at packages/api/session-controller/src/index.ts:392-397.",
+    "control-projection-test-oracle-drift: full dsh-api-session-controller tests failed on stale six-key projection registration expectations and fixed timestamp 2000 even though LiveSession assigns commit time; this was a test fidelity defect rather than a product regression."
+  ],
+  "fixes_made": [
+    "rust/crates/api/session-controller/src/units/u003/host.rs:152-160 redefined SessionModelPort around host facts/default mutation; lines 493-521 implement the exact initializeDefaultModel decision flow, including deepseek-account first-model selection, reasoning default effort propagation, and session/provider-models-unavailable details.",
+    "rust/crates/api/session-controller/src/units/u003/host.rs:579-607 now anchors relative workspace paths with std::env::current_dir before lexical normalization, matching TypeScript path.resolve.",
+    "rust/crates/api/session-controller/src/units/u003/host.rs:630-747 adds focused tests for first-account-model initialization, provider-key short-circuiting, missing-account-model failure, and cwd anchoring.",
+    "rust/crates/api/session-controller/src/units/u002/projection_publication.rs:475-557 updates control projection tests to the nine owner-registered folds while keeping host-only tokenMeasurement out of client baseline expectations and comparing lastPromptAt with the actual committed event time."
+  ],
+  "branch": "vm3rem8/remote-server-endpoint-gaps",
+  "commit": "60daf97cea23899f2e2ef8e2c3d521504ddd122c",
+  "validation": [
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-session-controller units::u003::host::tests --no-fail-fast -> 4 passed, 0 failed (artifact cargo-test-session-host.log).",
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-settings-controller --no-fail-fast -> 25 passed, 0 failed, covering settings conflict/mutation and credentials endpoints (artifact cargo-test-settings-controller.log).",
+    "COMPILED BUT BASELINE-TEST-FAILING BEFORE TEST REPAIR: CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-session-controller --no-fail-fast -> 49 passed, 2 failed; failures were exactly the stale projection tests later repaired (artifact cargo-test-session-controller.log).",
+    "PASS: cargo fmt -p dsh-api-session-controller followed by cargo fmt --check -p dsh-api-session-controller (artifact cargo-fmt-check.log is empty).",
+    "PASS: /tmp/dsh8-remote-server-endpoint-gaps-target was deleted; df recovered about 4.6 GiB immediately after deletion.",
+    "STATIC: oracle/rust evidence and exact paths recorded in verification-report.json; committed patch in commit-60daf97c.patch."
+  ],
+  "blockers": [
+    "Shared VM disk filled during the post-repair projection test attempt (No space left on device, os error 28). The temporary target directory was deleted as required, so the post-repair test-only projection_publication edit was not recompiled; production code and the new host tests had already compiled and passed before that test-only edit.",
+    "No GPUI/Web visual artifact applies to this server-endpoint lane; no end-to-end server launch was attempted because Typert stream composition is documented as owned by separate integration units."
+  ]
+}

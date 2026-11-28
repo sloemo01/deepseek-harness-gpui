@@ -1,0 +1,52 @@
+{
+  "schema": "dsh.vm3.wave8.desktop-backend-launch-acceptance.validation.v1",
+  "branch": "vm3rem8/desktop-backend-launch-acceptance",
+  "commit": "c7c301021f1a0f3ebdc433d8779ad4c1300b53e0",
+  "worktree": "/Users/devin/dsh8-lane-desktop-backend-launch-acceptance",
+  "git_status_after_commit": [],
+  "commands": [
+    {
+      "command": "python3 collect_validation.py",
+      "exit": 0,
+      "evidence": "collect-validation.log",
+      "result": "9 static oracle/central/worktree checks passed"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs",
+      "exit": 0,
+      "evidence": "rustfmt-check.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-desktop-backend-launch-acceptance-target cargo check -p dsh-gpui --bin dsh-gpui",
+      "exit": 0,
+      "evidence": "cargo-check-dsh-gpui.log",
+      "result": "finished; 66 warnings, no errors; target directory deleted",
+      "warnings": 183
+    },
+    {
+      "command": "git diff 9f90c7e5bb1d873126bf50b86152e76fe34115c6..HEAD -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs",
+      "exit": 0,
+      "evidence": "lane-fix.diff"
+    }
+  ],
+  "runtime_end_to_end": {
+    "performed": false,
+    "reason": "production desktop backend still terminates first prompt before model execution with session/agent-unavailable; architecture is vm4-owned, so this lane produced exact launch-blocking evidence rather than a mock or parallel implementation",
+    "blocking_evidence": [
+      "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs:1129",
+      "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs:1149",
+      "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/desktop_remote.rs:86"
+    ]
+  },
+  "artifact_files": [
+    "cargo-check-dsh-gpui.log",
+    "collect-validation.log",
+    "collect_validation.py",
+    "desktop-backend-launch-acceptance.json",
+    "git-commit.log",
+    "git-status-after-commit.txt",
+    "lane-fix.diff",
+    "rustfmt-check.log",
+    "validation-report.json"
+  ]
+}

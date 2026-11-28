@@ -1,0 +1,236 @@
+{
+  "baselineCommit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "oracleCheckout": "/Users/devin/repos/deepseek-harness",
+  "centralCheckout": "/Users/devin/dsh-main-9f90",
+  "branchWorktree": "/Users/devin/dsh8-lane-conversation-live-visual-proof",
+  "branchHeadAtValidation": "abfb4fc741608193d79ec7bd62fe7c2217eca73e",
+  "fixture": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-9f90c7e5/lane-results/conversation-live-visual-proof/conversation-transcript-static-fixture.json",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "checks": [
+    {
+      "name": "turn navigator mounted from loaded rows merged with turnOutline projection",
+      "passed": true,
+      "oracle": {
+        "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx",
+        "turnNavigatorLines": [
+          238
+        ]
+      },
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+        "renderTurnNavigatorLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/apps/dsh-gpui/src/main.rs",
+        "mergeLines": [
+          12208
+        ],
+        "mountLines": [
+          12518
+        ],
+        "outlineLines": [
+          339,
+          357,
+          11844,
+          11861,
+          12207,
+          12210,
+          12505
+        ]
+      },
+      "notes": "Central had no mounted rail; branch merges conversion projection and mounts conversion-backed renderer."
+    },
+    {
+      "name": "virtualized rail geometry follows oracle width, hiding, pitch and band cap",
+      "passed": true,
+      "oracle": {
+        "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/TurnNavigator.module.css",
+        "widthLines": [
+          35
+        ],
+        "hideLines": [
+          208
+        ],
+        "pitchLines": [
+          90,
+          162,
+          167
+        ],
+        "capLines": [
+          40
+        ]
+      },
+      "central": {},
+      "branch": {
+        "main": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/apps/dsh-gpui/src/main.rs",
+        "view": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "widthHideLines": [
+          12511
+        ],
+        "leftLines": [
+          12516
+        ],
+        "bandCapLines": [
+          1660
+        ]
+      },
+      "notes": "Oracle uses width 28px, left 12px, mark pitch 10px, max-height min(band-64px,420px), and hides at max-width 900px."
+    },
+    {
+      "name": "running elapsed label uses conversion-backed shimmer while not holding",
+      "passed": true,
+      "oracle": {
+        "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/RunningStatus.tsx",
+        "shimmerLines": [
+          44
+        ]
+      },
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/crates/client/ui-chat/src/units/u126a/running.rs",
+        "shimmerLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/crates/client/ui-chat/src/units/u126a/running.rs",
+        "shimmerLines": [
+          80
+        ],
+        "elapsedLines": [
+          17,
+          49,
+          91,
+          92
+        ],
+        "holdingLines": [
+          55
+        ]
+      },
+      "notes": "Central elapsed text was plain; branch uses u131b text_shimmer with active=!holding."
+    },
+    {
+      "name": "assistant rows use conversion-backed markdown renderer",
+      "passed": true,
+      "oracle": {},
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "markdownLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "markdownLines": [
+          1293
+        ]
+      },
+      "notes": "Central used hand plain-text assistant rendering."
+    },
+    {
+      "name": "user rows use conversion-backed user content and attachments",
+      "passed": true,
+      "oracle": {},
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "renderUserContentLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "renderUserContentLines": [
+          1278
+        ],
+        "prepareLines": [
+          519
+        ]
+      },
+      "notes": "Central used hand plain text and string-only attachment data; branch preserves oracle text concatenation, ordered file/image attachments, and extra JSON blocks without an arbitrary attachment count cap."
+    },
+    {
+      "name": "hardcoded visible turn notices removed",
+      "passed": true,
+      "oracle": {},
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "turnCompletedLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+        "turnCompletedLines": []
+      },
+      "notes": "Browser Turn rows are structural process anchors, not standalone English debug rows."
+    },
+    {
+      "name": "row rhythm uses oracle contextual gaps rather than uniform 8px padding",
+      "passed": true,
+      "oracle": {
+        "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.module.css",
+        "defaultGapLines": [
+          86
+        ],
+        "responseGapLines": [
+          92,
+          97,
+          223
+        ],
+        "processGapLines": [
+          143
+        ]
+      },
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+        "uniformPaddingLines": [
+          12232
+        ]
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/apps/dsh-gpui/src/main.rs",
+        "gapFunctionLines": [
+          12315
+        ],
+        "paddingLines": [
+          12469
+        ]
+      },
+      "notes": "Oracle default sibling gap is 4px, assistant response 12px, process/tail 16px."
+    },
+    {
+      "name": "running indicator is not duplicated outside retained row window",
+      "passed": true,
+      "oracle": {},
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+        "guardLines": [
+          12092
+        ]
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/apps/dsh-gpui/src/main.rs",
+        "guardLines": [
+          12229
+        ]
+      },
+      "notes": "Central already had the terminal-row-only protection; retained."
+    },
+    {
+      "name": "unloaded outline anchors page history before navigation",
+      "passed": true,
+      "oracle": {},
+      "central": {
+        "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+        "loadThroughLines": []
+      },
+      "branch": {
+        "path": "/Users/devin/dsh8-lane-conversation-live-visual-proof/rust/apps/dsh-gpui/src/main.rs",
+        "unloadedLines": [
+          12268,
+          12492
+        ],
+        "loadThroughLines": [
+          12274
+        ]
+      },
+      "notes": "Loaded anchors reveal transcript rows; unloaded outline anchors call Session::load_through."
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

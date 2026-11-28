@@ -1,0 +1,2068 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling libc v0.2.191
+    Checking cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling autocfg v1.5.1
+    Checking memchr v2.8.3
+    Checking pin-project-lite v0.2.18
+   Compiling libm v0.2.16
+    Checking futures-core v0.3.34
+    Checking smallvec v1.16.6
+    Checking futures-io v0.3.34
+    Checking core-foundation-sys v0.8.7
+    Checking bitflags v2.13.2
+    Checking slab v0.4.12
+    Checking once_cell v1.21.4
+    Checking scopeguard v1.2.0
+    Checking bytes v1.12.2
+    Checking itoa v1.0.19
+   Compiling rustversion v1.0.23
+   Compiling parking_lot_core v0.9.12
+   Compiling num-traits v0.2.19
+    Checking lock_api v0.4.14
+   Compiling zmij v1.0.23
+    Checking futures-sink v0.3.34
+    Checking futures-task v0.3.34
+    Checking equivalent v1.0.3
+    Checking futures-channel v0.3.34
+    Checking hashbrown v0.17.2
+   Compiling thiserror v2.0.21
+   Compiling serde_json v1.0.154
+   Compiling getrandom v0.4.3
+   Compiling typeid v1.0.3
+   Compiling erased-serde v0.4.11
+   Compiling serde v1.0.229
+   Compiling anyhow v1.0.105
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+    Checking tracing-core v0.1.36
+    Checking either v1.19.0
+   Compiling encoding_rs v0.8.44
+    Checking foldhash v0.1.5
+    Checking foldhash v0.2.0
+    Checking simdutf8 v0.1.5
+    Checking hashbrown v0.15.5
+    Checking stable_deref_trait v1.2.1
+   Compiling multiversion_no_op v1.0.0
+    Checking iana-time-zone v0.1.65
+    Checking sha1_smol v1.0.1
+    Checking arraydeque v0.5.1
+    Checking writeable v0.6.4
+    Checking errno v0.3.15
+    Checking socket2 v0.6.5
+    Checking mio v1.2.5
+    Checking signal-hook-registry v1.4.8
+    Checking fastrand v2.5.0
+    Checking hashlink v0.10.0
+    Checking litemap v0.8.3
+    Checking parking_lot v0.12.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling rustix v1.1.6
+   Compiling zerocopy v0.8.66
+    Checking core-foundation v0.10.0
+    Checking indexmap v2.14.2
+    Checking serde_fmt v1.1.0
+    Checking uuid v1.29.3
+    Checking atomic-waker v1.1.2
+    Checking utf_types v1.0.0
+    Checking http v1.5.0
+   Compiling icu_properties_data v2.4.0
+    Checking percent-encoding v2.3.2
+    Checking utf8_iter v1.1.0
+    Checking value-bag-serde1 v1.14.1
+   Compiling icu_normalizer_data v2.4.0
+    Checking aho-corasick v1.1.5
+    Checking value-bag v1.14.1
+    Checking regex-syntax v0.8.12
+    Checking core-foundation v0.9.4
+    Checking yaml-rust2 v0.10.4
+   Compiling httparse v1.10.1
+    Checking log v0.4.35
+   Compiling version_check v0.9.5
+    Checking arrayvec v0.7.8
+   Compiling unicase v2.10.0
+    Checking typenum v1.20.1
+    Checking form_urlencoded v1.2.3
+    Checking zeroize v1.9.2
+   Compiling system-configuration-sys v0.6.0
+    Checking http-body v1.1.0
+    Checking security-framework-sys v2.17.0
+    Checking parking v2.2.1
+    Checking rustls-pki-types v1.16.0
+    Checking fnv v1.0.7
+    Checking tower-service v0.3.3
+    Checking security-framework v3.7.0
+    Checking try-lock v0.2.5
+   Compiling cfg_aliases v0.2.2
+    Checking want v0.3.2
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.16
+    Checking simd-adler32 v0.3.10
+    Checking system-configuration v0.7.0
+    Checking base64 v0.23.1
+   Compiling cc v1.12.0
+    Checking ryu v1.0.23
+    Checking ipnet v2.12.2
+    Checking base64 v0.22.1
+   Compiling mime_guess v2.0.5
+    Checking sync_wrapper v1.0.2
+    Checking regex-automata v0.4.19
+   Compiling heck v0.5.0
+   Compiling synstructure v0.14.0
+    Checking tower-layer v0.3.3
+    Checking adler2 v2.0.1
+    Checking http-body-util v0.1.5
+    Checking tempfile v3.27.0
+   Compiling generic-array v0.14.7
+    Checking concurrent-queue v2.5.0
+    Checking mime v0.3.18
+   Compiling crc32fast v1.5.6
+    Checking subtle v2.6.1
+    Checking futures-lite v2.6.1
+    Checking miniz_oxide v0.9.1
+    Checking event-listener v5.4.2
+    Checking event-listener-strategy v0.5.4
+   Compiling crossbeam-epoch v0.9.21
+   Compiling tracing-attributes v0.1.31
+   Compiling zerocopy-derive v0.8.66
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+    Checking tokio v1.54.1
+   Compiling displaydoc v0.2.7
+    Checking futures-util v0.3.34
+   Compiling zerovec-derive v0.11.7
+    Checking tracing v0.1.44
+    Checking regex v1.13.2
+    Checking flate2 v1.1.11
+   Compiling bytemuck_derive v1.12.1
+    Checking crypto-common v0.1.7
+    Checking block-buffer v0.10.4
+   Compiling async-io v2.6.0
+   Compiling crossbeam-deque v0.8.8
+    Checking digest v0.10.7
+    Checking zerofrom v0.1.8
+    Checking yoke v0.8.4
+    Checking polling v3.11.0
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+   Compiling rayon-core v1.13.0
+   Compiling glob v0.3.4
+    Checking async-task v4.7.1
+   Compiling objc2 v0.6.5
+   Compiling clang-sys v1.9.1
+    Checking bytemuck v1.25.2
+   Compiling ring v0.17.14
+    Checking chrono v0.4.45
+    Checking serde_urlencoded v0.7.1
+    Checking async-channel v2.5.0
+    Checking tinystr v0.8.5
+    Checking potential_utf v0.1.6
+    Checking piper v0.2.5
+    Checking icu_locale_core v2.4.0
+   Compiling hybrid-array v0.4.15
+    Checking cpufeatures v0.2.17
+    Checking icu_collections v2.4.0
+    Checking core_maths v0.1.1
+    Checking objc2-encode v4.1.0
+   Compiling prettyplease v0.2.37
+    Checking same-file v1.0.6
+   Compiling rustc-hash v2.1.3
+    Checking futures-executor v0.3.34
+    Checking walkdir v2.5.1
+    Checking blocking v1.7.0
+    Checking futures v0.3.34
+    Checking async-lock v3.5.0
+   Compiling foreign-types-macros v0.2.4
+   Compiling equator-macro v0.4.2
+   Compiling strum_macros v0.26.4
+    Checking bstr v1.14.0
+   Compiling object v0.39.1
+    Checking icu_provider v2.4.0
+   Compiling minimal-lexical v0.2.1
+   Compiling thiserror v1.0.69
+   Compiling paste v1.0.15
+    Checking icu_properties v2.4.0
+    Checking icu_normalizer v2.4.0
+    Checking foreign-types-shared v0.3.1
+    Checking globset v0.4.22
+    Checking foreign-types v0.5.0
+    Checking equator v0.4.2
+   Compiling nom v7.1.3
+   Compiling block-buffer v0.12.1
+   Compiling crypto-common v0.2.2
+   Compiling thiserror-impl v1.0.69
+   Compiling libloading v0.8.9
+    Checking num-integer v0.1.47
+    Checking getrandom v0.2.17
+   Compiling const-oid v0.10.3
+    Checking rustc-hash v1.1.0
+   Compiling bindgen v0.71.1
+    Checking bitflags v1.3.2
+    Checking untrusted v0.9.0
+    Checking siphasher v1.0.4
+   Compiling digest v0.11.3
+    Checking idna_adapter v1.2.2
+   Compiling cexpr v0.6.0
+    Checking dsh-prelude v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/prelude)
+    Checking tokio-util v0.7.20
+    Checking tower v0.5.3
+   Compiling itertools v0.13.0
+    Checking idna v1.1.0
+    Checking num-bigint v0.4.8
+    Checking half v2.7.1
+    Checking aligned-vec v0.6.4
+    Checking objc2-core-foundation v0.3.2
+    Checking url v2.5.9
+    Checking rayon v1.12.0
+    Checking h2 v0.4.21
+    Checking async-signal v0.2.14
+    Checking async-executor v1.14.1
+   Compiling pin-project-internal v1.2.0
+   Compiling cpufeatures v0.3.1
+    Checking miniz_oxide v0.8.9
+   Compiling slotmap v1.1.1
+    Checking euclid v0.22.14
+    Checking malloc_buf v0.0.6
+   Compiling semver v1.0.28
+    Checking block v0.1.6
+   Compiling shlex v1.3.0
+   Compiling rustls v0.23.46
+    Checking pin-project v1.2.0
+   Compiling rustc_version v0.4.1
+    Checking objc v0.2.7
+    Checking objc2-foundation v0.3.2
+    Checking num-rational v0.4.2
+   Compiling sha2 v0.11.2
+    Checking async-process v2.5.0
+    Checking v_frame v0.3.9
+    Checking block2 v0.6.2
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling profiling-procmacros v1.0.18
+    Checking fdeflate v0.3.7
+   Compiling nix v0.31.4
+    Checking core-graphics-types v0.2.0
+    Checking as-slice v0.2.1
+    Checking itertools v0.14.0
+    Checking tinyvec v1.13.3
+   Compiling av-scenechange v0.14.1
+    Checking compression-core v0.4.34
+   Compiling rustix v0.38.44
+    Checking float-cmp v0.9.0
+   Compiling winnow v0.7.15
+    Checking unicode-width v0.2.3
+    Checking deflate64 v0.1.12
+   Compiling syn v1.0.109
+   Compiling built v0.8.1
+   Compiling toml_write v0.1.2
+    Checking hyper v1.13.0
+   Compiling ref-cast v1.0.27
+    Checking objc2-metal v0.3.2
+   Compiling ar_archive_writer v0.5.5
+   Compiling rav1e v0.8.1
+   Compiling toml_edit v0.22.27
+    Checking compression-codecs v0.4.49
+   Compiling psm v0.1.32
+    Checking strict-num v0.1.1
+    Checking aligned v0.4.3
+    Checking profiling v1.0.18
+   Compiling rust-embed-utils v8.14.0
+    Checking lyon_geom v1.0.20
+   Compiling pathfinder_simd v0.5.7
+    Checking ttf-parser v0.25.1
+    Checking sha2 v0.10.9
+   Compiling ref-cast-impl v1.0.27
+    Checking hyper-util v0.1.21
+   Compiling arg_enum_proc_macro v0.3.4
+   Compiling serde_derive_internals v0.30.0
+   Compiling nix v0.29.0
+    Checking rustls-webpki v0.103.17
+   Compiling naga v25.0.1
+    Checking no_std_io2 v0.9.4
+    Checking nom v8.0.0
+    Checking quick-error v2.0.1
+   Compiling cbindgen v0.28.0
+    Checking y4m v0.8.0
+    Checking bit-vec v0.8.0
+   Compiling serde_json_lenient v0.2.4
+   Compiling filetime v0.2.30
+    Checking termcolor v1.4.1
+   Compiling pastey v0.1.1
+    Checking leak v0.1.2
+    Checking event-listener v2.5.3
+    Checking arrayref v0.3.9
+    Checking async-channel v1.9.0
+    Checking tiny-skia-path v0.11.4
+    Checking leaky-cow v0.1.1
+   Compiling codespan-reporting v0.12.0
+   Compiling toml v0.8.23
+   Compiling bit-set v0.8.0
+   Compiling schemars_derive v1.2.3
+    Checking bitstream-io v4.10.0
+    Checking lyon_path v1.0.19
+   Compiling rust-embed-impl v8.14.0
+    Checking async-compression v0.4.54
+    Checking maybe-rayon v0.1.1
+    Checking objc2-quartz-core v0.3.2
+    Checking core-graphics v0.24.0
+    Checking async-global-executor v2.4.1
+    Checking strum v0.26.3
+    Checking core-graphics-types v0.1.3
+    Checking async-fs v2.2.0
+    Checking async-net v2.0.0
+    Checking rgb v0.8.53
+   Compiling stacker v0.1.25
+   Compiling num-derive v0.4.2
+    Checking rustls-native-certs v0.8.5
+    Checking kurbo v0.11.3
+    Checking kv-log-macro v1.0.7
+    Checking cgl v0.3.2
+    Checking memmap2 v0.9.12
+    Checking dirs-sys v0.3.7
+   Compiling proc-macro-error-attr2 v2.0.0
+    Checking pin-utils v0.1.1
+    Checking unicode-properties v0.1.5
+    Checking av1-grain v0.2.5
+    Checking hexf-parse v0.2.1
+    Checking dyn-clone v1.0.20
+    Checking weezl v0.1.12
+    Checking unicode-bidi-mirroring v0.4.0
+   Compiling noop_proc_macro v0.3.0
+    Checking unicode-script v0.5.9
+   Compiling dtor-proc-macro v0.0.5
+    Checking option-ext v0.2.0
+    Checking zune-core v0.5.3
+   Compiling heck v0.4.1
+    Checking fastrand v1.9.0
+    Checking home v0.5.12
+    Checking new_debug_unreachable v1.0.6
+   Compiling simd_helpers v0.1.1
+    Checking unicode-ccc v0.4.0
+    Checking waker-fn v1.2.0
+    Checking imgref v1.12.3
+    Checking zune-jpeg v0.5.15
+    Checking tokio-rustls v0.26.6
+    Checking rustybuzz v0.20.1
+    Checking futures-lite v1.13.0
+    Checking which v6.0.3
+    Checking svgtypes v0.15.3
+   Compiling proc-macro-error2 v2.0.1
+    Checking loop9 v0.1.5
+    Checking hyper-rustls v0.27.10
+    Checking dtor v0.0.6
+    Checking gpui_collections v0.2.2
+    Checking dirs-sys v0.4.1
+    Checking schemars v1.2.3
+    Checking async-std v1.13.2
+    Checking dirs v4.0.0
+    Checking fontdb v0.23.0
+    Checking io-surface v0.16.1
+    Checking command-fds v0.3.3
+    Checking smol v2.0.2
+    Checking objc2-app-kit v0.3.2
+    Checking metal v0.29.0
+    Checking rust-embed v8.14.0
+    Checking async_zip v0.0.17
+   Compiling hidden-trait v0.1.2
+   Compiling gpui_media v0.2.2
+    Checking png v0.17.16
+    Checking core-graphics2 v0.4.1
+    Checking tokio-socks v0.5.3
+    Checking zune-inflate v0.2.54
+    Checking rustls-pemfile v2.2.0
+    Checking system-configuration v0.6.1
+    Checking avif-serialize v0.8.9
+    Checking simplecss v0.2.2
+    Checking xattr v0.2.3
+    Checking fax v0.2.7
+    Checking dunce v1.0.5
+    Checking take-until v0.2.0
+    Checking byteorder-lite v0.1.0
+    Checking pico-args v0.5.0
+    Checking xmlwriter v0.1.0
+    Checking mint v0.5.9
+    Checking raw-window-handle v0.6.2
+    Checking float_next_after v1.0.0
+    Checking unicode-bidi v0.3.18
+    Checking imagesize v0.13.0
+    Checking color_quant v1.1.0
+   Compiling ctor-proc-macro v0.0.6
+   Compiling zed-font-kit v0.14.1-zed
+    Checking pxfm v0.1.30
+    Checking lebe v0.5.3
+    Checking data-url v0.3.2
+   Compiling pulldown-cmark v0.13.6
+    Checking unicode-vo v0.1.0
+   Compiling convert_case v0.4.0
+    Checking roxmltree v0.20.0
+    Checking bit_field v0.10.4
+    Checking ctor v0.4.3
+    Checking gif v0.14.2
+    Checking core-video v0.4.3
+    Checking zed-async-tar v0.5.0-zed
+    Checking lyon_tessellation v1.0.23
+   Compiling derive_more v0.99.20
+    Checking exr v1.74.3
+    Checking image-webp v0.2.4
+    Checking gpui_util v0.2.2
+    Checking usvg v0.45.1
+    Checking tiff v0.11.3
+    Checking tiny-skia v0.11.4
+    Checking zed-reqwest v0.12.15-zed
+   Compiling gpui_perf v0.2.2
+    Checking pathfinder_geometry v0.5.1
+    Checking ravif v0.13.0
+    Checking dirs v5.0.1
+   Compiling stacksafe-macro v0.1.4
+    Checking core-text v21.0.0
+    Checking lyon_algorithms v1.0.22
+    Checking png v0.18.1
+    Checking cocoa-foundation v0.2.0
+    Checking moxcms v0.8.1
+    Checking blade-graphics v0.7.1
+    Checking qoi v0.4.1
+   Compiling strum_macros v0.27.2
+   Compiling gpui_derive_refineable v0.2.2
+    Checking crossbeam-queue v0.3.14
+    Checking pollster v0.2.5
+    Checking byteorder v1.5.0
+    Checking atomic v0.5.3
+    Checking grid v0.18.0
+    Checking svg_fmt v0.4.5
+    Checking static_assertions v1.1.0
+    Checking float-ord v0.3.2
+    Checking lazy_static v1.5.1
+    Checking gpui_http_client v0.2.2
+    Checking taffy v0.9.0
+    Checking etagere v0.2.15
+    Checking postage v0.5.0
+    Checking cocoa v0.26.0
+    Checking image v0.25.10
+    Checking gpui_refineable v0.2.2
+    Checking lyon v1.0.19
+    Checking stacksafe v0.1.4
+    Checking strum v0.27.2
+    Checking blade-util v0.3.0
+    Checking resvg v0.45.1
+   Compiling gpui_util_macros v0.2.2
+    Checking gpui_sum_tree v0.2.2
+    Checking gpui_semantic_version v0.2.2
+   Compiling gpui-macros v0.2.2
+   Compiling blade-macros v0.3.0
+    Checking num_cpus v1.17.0
+    Checking unicode-segmentation v1.13.3
+    Checking inventory v0.3.25
+    Checking seahash v4.1.0
+   Compiling getrandom v0.3.4
+    Checking dsh-cordis v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/cordis)
+   Compiling gpui v0.2.2
+    Checking ppv-lite86 v0.2.21
+   Compiling native-tls v0.2.18
+    Checking dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/vendor/cosmokit)
+   Compiling async-stream-impl v0.3.6
+    Checking tower-http v0.6.11
+    Checking dsh-client-ui-core v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-core)
+    Checking rand_core v0.9.5
+    Checking dsh-attachment-attachment v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/attachment/attachment)
+    Checking async-stream v0.3.6
+    Checking tokio-native-tls v0.3.1
+    Checking dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/vendor/schemastery)
+    Checking rand_chacha v0.9.0
+    Checking httpdate v1.0.3
+    Checking hyper-tls v0.6.0
+    Checking dsh-core v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core)
+    Checking rand v0.9.5
+    Checking reqwest v0.12.28
+   Compiling phf_shared v0.14.0
+   Compiling strsim v0.11.1
+   Compiling ident_case v1.0.1
+   Compiling phf_generator v0.14.0
+   Compiling darling_core v0.24.1
+   Compiling prettyplease v0.3.0
+   Compiling phf_macros v0.14.0
+    Checking dsh-core-scope v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core/scope)
+   Compiling phf_codegen v0.14.0
+    Checking sha1 v0.10.7
+   Compiling strum_macros v0.28.0
+   Compiling unicode-normalization v0.1.26
+    Checking rapidhash v4.5.1
+    Checking data-encoding v2.11.1
+   Compiling phf v0.14.0
+    Checking text-size v1.1.1
+    Checking countme v3.0.1
+    Checking eventsource-stream v0.2.3
+    Checking utf-8 v0.7.6
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling katex-rs v0.3.0
+    Checking hashbrown v0.14.5
+    Checking tungstenite v0.27.0
+    Checking dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/session/session-turn-outline)
+    Checking dsh-llm-llm v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/llm/llm)
+    Checking dsh-vendor-loader v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/vendor/loader)
+    Checking dsh-boot-cmdline v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/boot/cmdline)
+    Checking rowan v0.16.1
+    Checking tokio-tungstenite v0.27.0
+    Checking dsh-util-atomic-write v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/atomic-write)
+    Checking yaml-edit v0.3.6
+    Checking dsh-boot-hmr v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/boot/hmr)
+    Checking dsh-util-code-language v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/code-language)
+    Checking dsh-vendor-include v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/vendor/include)
+    Checking icu_locale_fallback v2.4.0
+   Compiling icu_calendar_data v2.4.0
+    Checking strum v0.28.0
+    Checking dsh-api-gateway v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/api/gateway)
+   Compiling icu_decimal_data v2.4.0
+   Compiling icu_time_data v2.4.0
+   Compiling darling_macro v0.24.1
+   Compiling icu_plurals_data v2.4.0
+    Checking dsh-util-package-manifest v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/package-manifest)
+    Checking dsh-util-workspace-path v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/workspace-path)
+   Compiling darling v0.24.1
+    Checking calendrical_calculations v0.2.4
+    Checking fixed_decimal v0.7.3
+    Checking ixdtf v0.6.7
+   Compiling icu_datetime_data v2.4.0
+   Compiling bon-macros v3.10.3
+    Checking dsh-util-values v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/values)
+    Checking dsh-boot-config-editor v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/boot/config-editor)
+    Checking icu_plurals v2.4.0
+    Checking icu_decimal v2.4.0
+    Checking icu_calendar v2.4.0
+    Checking dsh-storage-storage v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/storage/storage)
+    Checking icu_pattern v0.5.1
+    Checking jiff-core v1.0.2
+    Checking jiff-tzdb v1.0.0
+    Checking dsh-settings-settings v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/settings/settings)
+    Checking dsh-util-text-search v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/text-search)
+    Checking dsh-storage-storage-domain v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/storage/storage-domain)
+warning: field `stripped` is never read
+   --> crates/util/text-search/src/units/u078a/mod.rs:137:5
+    |
+136 | struct Term<'a> {
+    |        ---- field in this struct
+137 |     stripped: &'a str,
+    |     ^^^^^^^^
+    |
+    = note: `Term` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-util-text-search` (lib) generated 1 warning
+    Checking dsh-util-official-bundles v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/official-bundles)
+    Checking dsh-api-terminal-controller v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/api/terminal-controller)
+    Checking dsh-util-byte-queue v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/util/byte-queue)
+    Checking hmac v0.12.1
+    Checking vte v0.15.0
+    Checking serde_bytes v0.11.19
+    Checking vt100 v0.18.1
+warning: unused import: `TerminalFrame`
+  --> crates/api/terminal-controller/src/units/u004b/controller.rs:14:82
+   |
+14 |     SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+   |                                                                                  ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+    Checking dsh-api-workspace-files v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/api/workspace-files)
+    Checking dsh-host v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/host)
+    Checking dsh-api-workspace-controller v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/api/workspace-controller)
+    Checking jiff v1.0.3
+    Checking dsh-host-open-in-app v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/host/open-in-app)
+warning: function `argv` is never used
+   --> crates/host/open-in-app/src/units/u007b/mod.rs:111:4
+    |
+111 | fn argv(command: impl Into<String>, args: &[&str]) -> OpenInAppLaunch {
+    |    ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-host-open-in-app` (lib) generated 1 warning
+    Checking icu_time v2.4.0
+    Checking icu_datetime v2.4.0
+warning: variable does not need to be mutable
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:849:13
+    |
+849 |         let mut state = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `origin` is never read
+  --> crates/api/terminal-controller/src/units/u004b/screen.rs:94:5
+   |
+90 | pub struct TerminalBuffer<'a> {
+   |            -------------- field in this struct
+...
+94 |     origin: usize,
+   |     ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:751:15
+    |
+751 |     Cancelled(Cancelled),
+    |     --------- ^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+751 -     Cancelled(Cancelled),
+751 +     Cancelled(()),
+    |
+
+    Checking dsh-core-session v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core/session)
+    Checking dsh-llm-token-meter v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/llm/token-meter)
+    Checking dsh-session-session-stats v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/session/session-stats)
+    Checking dsh-fs-fs v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/fs/fs)
+    Checking bon v3.10.3
+warning: `dsh-api-terminal-controller` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-api-terminal-controller` to apply 2 suggestions)
+    Checking dsh-fs-fs-local v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/fs/fs-local)
+    Checking dsh-core-agent v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core/agent)
+    Checking dsh-session-query-session-query v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/session-query/session-query)
+    Checking dsh-core-tools v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core/tools)
+    Checking dsh-core-agent-loop v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/core/agent-loop)
+    Checking katex-native v0.1.1
+    Checking dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/todo/tool-todo)
+    Checking dsh-ui-prelude v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/ui-prelude)
+    Checking dsh-client-store v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/store)
+    Checking dsh-client-ui-primitives v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-primitives)
+    Checking dsh-client-ui-slots v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-slots)
+    Checking dsh-client-ui-message-feedback v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-message-feedback)
+    Checking dsh-client-ui-plan v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-plan)
+    Checking dsh-client-ui-dockkit v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-dockkit)
+    Checking dsh-client-ui-workflow-run v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-workflow-run)
+    Checking dsh-client-modules v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/modules)
+    Checking dsh-client-ui-settings v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-settings)
+    Checking dsh-client-ui-user-questions v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-user-questions)
+    Checking dsh-client-ui-approval v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-approval)
+    Checking dsh-client-ui-deliverables v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-deliverables)
+    Checking dsh-client-ui-tool v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-tool)
+    Checking dsh-experimental-timeline v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/experimental/timeline)
+    Checking dsh-client-connection v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/connection)
+    Checking dsh-client-remote-connection v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/remote-connection)
+    Checking dsh-client-ui-open-in-app v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-open-in-app)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+    Checking dsh-client-ui-settings-models v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-settings-models)
+    Checking dsh-client-shortcuts v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/shortcuts)
+    Checking dsh-client-central-workflows v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/central-workflows)
+    Checking dsh-client-ui-sidebar-right v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-sidebar-right)
+    Checking dsh-client-ui-file-drag v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-file-drag)
+warning: unused variable: `pending`
+   --> crates/client/ui-user-questions/src/units/u123b/view.rs:873:5
+    |
+873 |     pending: &PendingQuestion,
+    |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/session_views.rs:5:19
+  |
+5 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Weak`
+ --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:9:19
+  |
+9 | use std::rc::{Rc, Weak};
+  |                   ^^^^
+
+warning: unused import: `TabRecord`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:12:43
+   |
+12 |     LayoutState, PaneHost, PaneId, TabId, TabRecord, find_tab_pane,
+   |                                           ^^^^^^^^^
+
+warning: unused import: `SidebarRightTabOpenResourceOptions`
+  --> crates/client/ui-sidebar-right/src/units/u161b/tab_domain.rs:19:5
+   |
+19 |     SidebarRightTabOpenResourceOptions, SidebarRightTabPlacement,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+    Checking dsh-client-ui-plugin-manager v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-plugin-manager)
+    Checking dsh-client-ui-theme v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-theme)
+    Checking dsh-client-ui-settings-session-log v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-settings-session-log)
+warning: unused variable: `other`
+   --> crates/client/modules/src/units/u137c/manifest.rs:323:13
+    |
+323 |             other => {
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_other`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: `dsh-client-ui-user-questions` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-user-questions` to apply 1 suggestion)
+    Checking dsh-client-ui-directory-picker-native v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-directory-picker-native)
+warning: value assigned to `replaced_had_entries` is never read
+    --> crates/client/modules/src/units/u137c/system.rs:1124:40
+     |
+1124 |         let mut replaced_had_entries = false;
+     |                                        ^^^^^ this value is reassigned later and never used
+...
+1169 |             replaced_had_entries = state.replaced.remove(&normalized).is_some();
+     |             ------------------------------------------------------------------- `replaced_had_entries` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `part` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:71:4
+   |
+71 | fn part<'a>(node: &'a SchemaNode, key: &str) -> Result<SchemaNodePart<'a>, String> {
+   |    ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `SchemaNodePart` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:92:6
+   |
+92 | enum SchemaNodePart<'a> {
+   |      ^^^^^^^^^^^^^^
+
+    Checking dsh-client-ui-sidebar-documentpreview v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-sidebar-documentpreview)
+    Checking dsh-client-ui-action-cards v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-action-cards)
+    Checking dsh-client-ui-schedule v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-schedule)
+    Checking dsh-client-ui-shortcuts v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-shortcuts)
+    Checking dsh-client-ui-entry-customization v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-entry-customization)
+    Checking dsh-client-ui-agent-preset v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-agent-preset)
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+    Checking dsh-client-ui-settings-account v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-settings-account)
+warning: `dsh-client-ui-sidebar-right` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-right` to apply 4 suggestions)
+    Checking dsh-client-ui-permission-presets v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-permission-presets)
+    Checking dsh-client-ui-sidebar-terminal v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-sidebar-terminal)
+warning: unused import: `LocalAtInput`
+ --> crates/client/ui-schedule/src/units/u148a/editor_timing.rs:8:37
+  |
+8 |     AtInput, CronInput, DailyInput, LocalAtInput, ScheduleCatalogEntry, ScheduleRecord,
+  |                                     ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `MIN_FOUR_DIGIT_YEAR_MS`
+  --> crates/client/ui-schedule/src/units/u148a/rrule.rs:16:29
+   |
+16 |     MAX_FOUR_DIGIT_YEAR_MS, MIN_FOUR_DIGIT_YEAR_MS, canonicalize_time_zone,
+   |                             ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `dsh_ui_prelude::metrics::radius`
+ --> crates/client/ui-schedule/src/units/u160b/pickers.rs:6:5
+  |
+6 | use dsh_ui_prelude::metrics::radius;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `TextCallback`
+  --> crates/client/ui-schedule/src/units/u160b/pickers.rs:11:34
+   |
+11 | use crate::units::u160b::views::{TextCallback, WEEKDAY_LABEL_KEYS};
+   |                                  ^^^^^^^^^^^^
+
+warning: unused import: `std::rc::Rc`
+ --> crates/client/ui-schedule/src/units/u160b/task_tab.rs:3:5
+  |
+3 | use std::rc::Rc;
+  |     ^^^^^^^^^^^
+
+warning: unused import: `std::collections::BTreeMap`
+ --> crates/client/ui-schedule/src/units/u160b/views.rs:9:5
+  |
+9 | use std::collections::BTreeMap;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `crate::units::u148a::copy::ScheduleCopy`
+  --> crates/client/ui-schedule/src/units/u160b/views.rs:19:5
+   |
+19 | use crate::units::u148a::copy::ScheduleCopy;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `Selection`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:10:5
+   |
+10 |     Selection, Sheet, SheetConfig, format_cell, initial_selection, ordered_features,
+   |     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `SharedString`
+ --> crates/client/ui-sidebar-documentpreview/src/units/u164b/office.rs:7:51
+  |
+7 |     Context, EventEmitter, ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
+  |                                                   ^^^^^^^^^^^^
+
+warning: unused import: `PdfProbe`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:17:38
+   |
+17 | use crate::units::u164a::documents::{PdfProbe, probe_pdf};
+   |                                      ^^^^^^^^
+
+warning: unused import: `ZoomLabels`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:19:33
+   |
+19 | use crate::units::u164c::zoom::{ZoomLabels, ZoomPreference, fit_width_zoom};
+   |                                 ^^^^^^^^^^
+
+    Checking dsh-client-ui-sidebar v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-sidebar)
+    Checking dsh-client-ui-account-notifications v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-account-notifications)
+warning: unused variable: `in_more`
+    --> crates/client/ui-plugin-manager/src/units/u151b/view.rs:1048:5
+     |
+1048 |     in_more: bool,
+     |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_in_more`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:608:8
+    |
+487 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+608 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-primitives` (lib) generated 7 warnings (run `cargo fix --lib -p dsh-client-ui-primitives` to apply 6 suggestions)
+    Checking dsh-client-ui-conversation v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-conversation)
+    Checking dsh-client-ui-settings-general v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-settings-general)
+    Checking dsh-client-ui-reference v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-reference)
+    Checking dsh-client-ui-sidebar-files v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-sidebar-files)
+warning: unused variable: `weekday`
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:751:9
+    |
+751 |     let weekday = weekday_index(date);
+    |         ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_weekday`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-plugin-manager` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-plugin-manager` to apply 1 suggestion)
+warning: unused import: `Div`
+  --> crates/client/ui-conversation/src/units/u117b/render.rs:11:22
+   |
+11 |     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+   |                      ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `StatefulInteractiveElement`
+   --> crates/client/ui-conversation/src/units/u117c/width.rs:301:5
+    |
+301 |     StatefulInteractiveElement, Styled, Window, div, px,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `HashSet`
+ --> crates/client/ui-conversation/src/units/u121b/hub.rs:9:33
+  |
+9 | use std::collections::{HashMap, HashSet};
+  |                                 ^^^^^^^
+
+warning: field `aria` is never read
+   --> crates/client/ui-settings-general/src/units/u158a/mod.rs:119:5
+    |
+116 | struct SettingsTriggerTooltip {
+    |        ---------------------- field in this struct
+...
+119 |     aria: Option<String>,
+    |     ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `accessibility_label` is never used
+   --> crates/client/ui-settings-general/src/units/u158a/mod.rs:124:12
+    |
+122 | impl SettingsTriggerTooltip {
+    | --------------------------- method in this implementation
+123 |     /// Accessible bubble name in the same token order as the oracle Tooltip.
+124 |     pub fn accessibility_label(&self) -> String {
+    |            ^^^^^^^^^^^^^^^^^^^
+
+warning: unused variable: `generation`
+   --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:440:13
+    |
+440 |         let generation = {
+    |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_generation`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `current`
+    --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:1316:35
+     |
+1316 |         let (address, tree, root, current) = {
+     |                                   ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_current`
+
+warning: unused variable: `panes`
+    --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:1441:17
+     |
+1441 |             let panes = self.panes.lock().expect("files panes poisoned");
+     |                 ^^^^^ help: if this is intentional, prefix it with an underscore: `_panes`
+
+warning: method `datetime` is never used
+  --> crates/client/ui-schedule/src/units/u148a/cron.rs:80:8
+   |
+79 | impl LocalCalendarTime {
+   | ---------------------- method in this implementation
+80 |     fn datetime(self) -> Option<DateTime> {
+   |        ^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `basic` is never used
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:620:4
+    |
+620 | fn basic(epoch: i64) -> String {
+    |    ^^^^^
+
+warning: function `jiff_weekday` is never used
+   --> crates/client/ui-schedule/src/units/u148a/rrule.rs:700:4
+    |
+700 | fn jiff_weekday(index: i32) -> Weekday {
+    |    ^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+  --> crates/client/ui-sidebar-files/src/units/u162c/search_tree.rs:50:9
+   |
+50 |     let mut ensure_directory =
+   |         ----^^^^^^^^^^^^^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-settings-general` (lib) generated 2 warnings
+warning: variable does not need to be mutable
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:49:9
+   |
+49 |     let mut archive = XlsxPreviewArchive::new(bytes)
+   |         ----^^^^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-schedule` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-client-ui-schedule` to apply 8 suggestions)
+warning: unused boxed `Fn` trait object that must be used
+   --> crates/client/ui-sidebar-files/src/units/u162b/face.rs:307:9
+    |
+307 | /         face.store.subscribe(Box::new(move || {
+308 | |             if let Some(face) = weak.upgrade() {
+309 | |                 if !face.batching.load(Ordering::SeqCst) {
+310 | |                     dsh_prelude::tokio::spawn(async move {
+...   |
+316 | |         }));
+    | |___________^
+    |
+    = note: closures are lazy and do nothing unless called
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+
+warning: type `BorderStyleSet` is more private than the item `border_info`
+    --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:1190:1
+     |
+1190 | / pub fn border_info(
+1191 | |     row: usize,
+1192 | |     column: usize,
+1193 | |     border: &BorderStyleSet,
+1194 | |     themes: &[Option<String>],
+1195 | | ) -> Option<BorderInfo> {
+     | |_______________________^ function `border_info` is reachable at visibility `pub`
+     |
+note: but type `BorderStyleSet` is only usable at visibility `pub(self)`
+    --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:389:1
+     |
+ 389 | struct BorderStyleSet {
+     | ^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: constant `FAT_SECTOR` is never used
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:20:7
+   |
+20 | const FAT_SECTOR: u32 = 0xffff_fffd;
+   |       ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `DIFAT_SECTOR` is never used
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xls.rs:21:7
+   |
+21 | const DIFAT_SECTOR: u32 = 0xffff_fffc;
+   |       ^^^^^^^^^^^^
+
+warning: field `border_id` is never read
+   --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:401:5
+    |
+397 | struct XfStyle {
+    |        ------- field in this struct
+...
+401 |     border_id: usize,
+    |     ^^^^^^^^^
+    |
+    = note: `XfStyle` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: `dsh-client-ui-sidebar-files` (lib) generated 5 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-files` to apply 4 suggestions)
+warning: variable does not need to be mutable
+   --> crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21
+    |
+139 |                 let mut strip = div()
+    |                     ----^^^^^
+    |                     |
+    |                     help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: `dsh-client-ui-sidebar-documentpreview` (lib) generated 9 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-documentpreview` to apply 5 suggestions)
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+    Checking dsh-session-session-projection v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/session/session-projection)
+    Checking dsh-session-session-persistence v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/session/session-persistence)
+    Checking dsh-preset-agent-preset-registry v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/preset/agent-preset-registry)
+    Checking dsh-workspace-workspace v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/workspace/workspace)
+warning: unused variable: `len`
+   --> crates/client/ui-conversation/src/units/u121b/runtime.rs:372:13
+    |
+372 |         let len = utf16_len(text);
+    |             ^^^ help: if this is intentional, prefix it with an underscore: `_len`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+    Checking dsh-api-session-controller v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/api/session-controller)
+warning: type `Dependency` is more private than the item `u118b::ConversationContextReader::dependencies`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1160:5
+     |
+1160 |     pub(crate) dependencies: Rc<RefCell<HashMap<String, Dependency>>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `u118b::ConversationContextReader::dependencies` is reachable at visibility `pub(crate)`
+     |
+note: but type `Dependency` is only usable at visibility `pub(self)`
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1345:1
+     |
+1345 | struct Dependency {
+     | ^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: field `target` is never read
+    --> crates/client/ui-conversation/src/units/u118b/mod.rs:1393:5
+     |
+1392 | struct ViewState {
+     |        --------- field in this struct
+1393 |     target: String,
+     |     ^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `subscription` is never read
+   --> crates/client/ui-conversation/src/units/u119c/input_bar.rs:440:5
+    |
+437 | pub struct InputBar {
+    |            -------- field in this struct
+...
+440 |     subscription: Subscription,
+    |     ^^^^^^^^^^^^
+
+warning: methods `replace_entries` and `entries` are never used
+   --> crates/client/ui-conversation/src/units/u121a/contract_conversation.rs:122:19
+    |
+104 | impl ConversationLocationDataStore {
+    | ---------------------------------- methods in this implementation
+...
+122 |     pub(crate) fn replace_entries(&self, entries: HashMap<String, Value>) {
+    |                   ^^^^^^^^^^^^^^^
+...
+126 |     pub(crate) fn entries(&self) -> Arc<HashMap<String, Value>> {
+    |                   ^^^^^^^
+
+warning: field `scheduler` is never read
+   --> crates/client/ui-conversation/src/units/u121b/assembly.rs:129:5
+    |
+116 | struct BoundConversationInner<E: ConversationAssemblerEngine> {
+    |        ---------------------- field in this struct
+...
+129 |     scheduler: Arc<dyn FrameScheduler>,
+    |     ^^^^^^^^^
+
+warning: function `byte_index_at_utf16` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:28:4
+   |
+28 | fn byte_index_at_utf16(text: &str, offset: usize) -> Option<usize> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `replace_utf16_range` is never used
+  --> crates/client/ui-conversation/src/units/u121b/runtime.rs:45:4
+   |
+45 | fn replace_utf16_range(text: &str, start: usize, end: usize, replacement: &str) -> Option<String> {
+   |    ^^^^^^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-conversation` (lib) generated 12 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 5 suggestions)
+    Checking dsh-client-ui-chat v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-chat)
+    Checking dsh-client-ui-workspace v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/ui-workspace)
+warning: unused import: `ActiveTheme`
+ --> crates/client/ui-workspace/src/units/u163c/rename.rs:9:5
+  |
+9 |     ActiveTheme, div,
+  |     ^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+  --> crates/client/ui-workspace/src/units/u163c/toast.rs:11:34
+   |
+11 |         Animation, AnimationExt, App, Context, EventEmitter, IntoElement, Render, SharedString,
+   |                                  ^^^
+
+warning: unused import: `abbreviate_home_path`
+  --> crates/client/ui-workspace/src/units/u165b/view.rs:23:49
+   |
+23 |     DropHalf, SESSION_DRAG_TYPE, StateDotState, abbreviate_home_path, created_label, display_title,
+   |                                                 ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `ToolCallBlock`
+ --> crates/client/ui-chat/src/units/u116c/chat_nodes.rs:8:52
+  |
+8 |     ManualCompactionChatData, SteeringMessageNode, ToolCallBlock, ToolChatData, TurnErrorNode,
+  |                                                    ^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `AssistantStatus`
+ --> crates/client/ui-chat/src/units/u116c/turn_max_tokens.rs:3:34
+  |
+3 | use crate::units::u115a::model::{AssistantStatus, ChatGroupTree, TurnMaxTokensNode};
+  |                                  ^^^^^^^^^^^^^^^
+
+warning: unused imports: `ChatLocationNodeIndex` and `ChatNodeStore`
+  --> crates/client/ui-chat/src/units/u116c/turn_tail.rs:10:25
+   |
+10 | use super::chat_nodes::{ChatLocationNodeIndex, ChatNode, ChatNodeData, ChatNodeStore};
+   |                         ^^^^^^^^^^^^^^^^^^^^^                          ^^^^^^^^^^^^^
+
+warning: ambiguous glob re-exports
+  --> crates/client/ui-chat/src/units/u116c/mod.rs:28:9
+   |
+28 | pub use compaction::*;
+   |         ^^^^^^^^^^^^^ the name `fallback_state` in the value namespace is first re-exported here
+...
+37 | pub use turn_error::*;
+   |         ------------- but the name `fallback_state` in the value namespace is also re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: unused import: `ConversationLocation`
+  --> crates/client/ui-chat/src/units/u120d/tool.rs:11:5
+   |
+11 |     ConversationLocation, ConversationMatch, ConversationMatchResult, ConversationNodeContext,
+   |     ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `empty_assistant_block` and `is_token_delta`
+  --> crates/client/ui-chat/src/units/u120d/turn_process.rs:13:48
+   |
+13 |     TurnLocation, chat_node, context_location, empty_assistant_block, is_token_delta,
+   |                                                ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-workspace` (lib) generated 3 warnings (run `cargo fix --lib -p dsh-client-ui-workspace` to apply 3 suggestions)
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u115a/compaction_preview.rs:13:35
+   |
+13 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: unused import: `FluentBuilder`
+  --> crates/client/ui-chat/src/units/u116b/context_injection.rs:11:35
+   |
+11 | use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
+   |                                   ^^^^^^^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-chat/src/units/u116b/context_injection.rs:342:9
+    |
+342 |     let mut build = |rendered_form: Option<KnownContextForm>,
+    |         ----^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `changed_index` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:165:29
+    |
+165 |     let mut changed_index = usize::MAX;
+    |                             ^^^^^^^^^^ this value is reassigned later and never used
+...
+171 |             changed_index = *index;
+    |             ---------------------- `changed_index` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `previous_visible` is never read
+   --> crates/client/ui-chat/src/units/u120d/assistant.rs:166:32
+    |
+166 |     let mut previous_visible = false;
+    |                                ^^^^^ this value is reassigned later and never used
+...
+173 |             previous_visible = state.visible_by_index.get(*index).copied().unwrap_or(false);
+    |             ------------------------------------------------------------------------------- `previous_visible` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+    --> crates/client/ui-chat/src/units/u122b/viewport.rs:1166:13
+     |
+1166 |         let mut add = |row: S::Row, rect: Rect, anchors: &mut Vec<ShrinkAnchor<Row>>| {
+     |             ----^^^
+     |             |
+     |             help: remove this `mut`
+
+warning: method `is_append_surface` is never used
+   --> crates/client/ui-chat/src/browser.rs:112:8
+    |
+ 67 | impl BrowserEvent {
+    | ----------------- method in this implementation
+...
+112 |     fn is_append_surface(&self) -> bool {
+    |        ^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `gpui_transparent` is never used
+    --> crates/client/ui-chat/src/units/u115a/view.rs:1812:4
+     |
+1812 | fn gpui_transparent() -> dsh_ui_prelude::gpui::Rgba {
+     |    ^^^^^^^^^^^^^^^^
+
+warning: function `rounded_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:71:4
+   |
+71 | fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `display_percent_units` is never used
+  --> crates/client/ui-chat/src/units/u116c/token_format.rs:93:4
+   |
+93 | fn display_percent_units(units: u64, decimal_places: u8) -> String {
+   |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: field `closing` is never read
+  --> crates/client/ui-chat/src/units/u122b/fold_driver.rs:34:5
+   |
+20 | pub struct FoldDriver<Row> {
+   |            ---------- field in this struct
+...
+34 |     closing: Vec<InputFoldBox<Row>>,
+   |     ^^^^^^^
+
+warning: struct `Observation` is never constructed
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:168:8
+    |
+168 | struct Observation {
+    |        ^^^^^^^^^^^
+
+warning: field `settled_content` is never read
+   --> crates/client/ui-chat/src/units/u122b/viewport.rs:190:5
+    |
+185 | pub struct ChatViewport<Row> {
+    |            ------------ field in this struct
+...
+190 |     settled_content: f64,
+    |     ^^^^^^^^^^^^^^^
+
+warning: `dsh-client-ui-chat` (lib) generated 19 warnings (run `cargo fix --lib -p dsh-client-ui-chat` to apply 7 suggestions)
+    Checking dsh-client-web v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/crates/client/web)
+warning: unused import: `LoaderEntryState`
+  --> crates/client/web/src/boot_adapter.rs:11:82
+   |
+11 |     BootPluginRow, ClientBootAdapter, EntryStateCallback, LoaderEntryProjection, LoaderEntryState,
+   |                                                                                  ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: ambiguous glob re-exports
+  --> crates/client/web/src/lib.rs:45:9
+   |
+37 | pub use composition::*;
+   |         -------------- but the name `BrowserSlotKind` in the type namespace is also re-exported here
+...
+45 | pub use slots::*;
+   |         ^^^^^^^^ the name `BrowserSlotKind` in the type namespace is first re-exported here
+   |
+   = note: `#[warn(ambiguous_glob_reexports)]` on by default
+
+warning: ambiguous glob re-exports
+  --> crates/client/web/src/lib.rs:45:9
+   |
+37 | pub use composition::*;
+   |         -------------- but the name `BrowserSlotScope` in the type namespace is also re-exported here
+...
+45 | pub use slots::*;
+   |         ^^^^^^^^ the name `BrowserSlotScope` in the type namespace is first re-exported here
+
+warning: `dsh-client-web` (lib) generated 3 warnings (run `cargo fix --lib -p dsh-client-web` to apply 1 suggestion)
+    Checking dsh-gpui v0.0.0 (/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/apps/dsh-gpui)
+warning: unused import: `PhysicalModifier`
+ --> apps/dsh-gpui/src/shortcuts.rs:9:36
+  |
+9 |     self as service, BindingIssue, PhysicalModifier, ShortcutBinding, ShortcutCommand,
+  |                                    ^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `NotificationLifecycle`
+  --> apps/dsh-gpui/src/main.rs:54:25
+   |
+54 |     NotificationClient, NotificationLifecycle, NotificationRemote, account_ui_changed,
+   |                         ^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `StatPillModel`, `derive_stats_from_conversation_nodes`, `session_stats_projection`, and `token_usage_projection`
+  --> apps/dsh-gpui/src/main.rs:83:5
+   |
+83 |     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+   |     ^^^^^^^^^^^^^
+84 |     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+85 |     derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, render_stats_pills,
+   |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+86 |     session_stats_projection, token_usage_projection, usage_pill_model,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `builtin_composer_dock_entries` and `resolve_composer_dock_entries`
+  --> apps/dsh-gpui/src/main.rs:96:5
+   |
+96 |     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `render_running_status`
+  --> apps/dsh-gpui/src/main.rs:98:68
+   |
+98 | use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+   |                                                                    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `ConversationAssembler`, `ConversationSnapshot`, and `Event`
+   --> apps/dsh-gpui/src/main.rs:100:5
+    |
+100 |     ConversationAssembler, ConversationSnapshot, Event,
+    |     ^^^^^^^^^^^^^^^^^^^^^  ^^^^^^^^^^^^^^^^^^^^  ^^^^^
+
+warning: unused import: `ConversationNode`
+   --> apps/dsh-gpui/src/main.rs:102:57
+    |
+102 | use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+    |                                                         ^^^^^^^^^^^^^^^^
+
+warning: unused import: `dsh_client_ui_permission_presets::units::u147b::copy as permission_copy`
+   --> apps/dsh-gpui/src/main.rs:125:5
+    |
+125 | use dsh_client_ui_permission_presets::units::u147b::copy as permission_copy;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `dsh_client_ui_settings_general::units::u158b::views::render_host_release_prompt as render_host_release_change_prompt`
+   --> apps/dsh-gpui/src/main.rs:151:5
+    |
+151 | use dsh_client_ui_settings_general::units::u158b::views::render_host_release_prompt as render_host_release_change_prompt;
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `ChannelNoticeOutcome`
+   --> apps/dsh-gpui/src/main.rs:153:28
+    |
+153 |     self as desktop_shell, ChannelNoticeOutcome, DesktopChannelFileBridge, DesktopChannelSource,
+    |                            ^^^^^^^^^^^^^^^^^^^^
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12696:23
+      |
+12696 |         let app: id = msg_send![class!(NSApplication), sharedApplication];
+      |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: `#[warn(unexpected_cfgs)]` on by default
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12696:33
+      |
+12696 |         let app: id = msg_send![class!(NSApplication), sharedApplication];
+      |                                 ^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `class` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `class` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12697:27
+      |
+12697 |         let windows: id = msg_send![app, windows];
+      |                           ^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12698:35
+      |
+12698 |         let window_count: usize = msg_send![windows, count];
+      |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12700:30
+      |
+12700 |             let window: id = msg_send![windows, objectAtIndex: window_index];
+      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12705:32
+      |
+12705 |             let subviews: id = msg_send![content, subviews];
+      |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12706:37
+      |
+12706 |             let view_count: usize = msg_send![subviews, count];
+      |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12708:32
+      |
+12708 |                 let view: id = msg_send![subviews, objectAtIndex: view_index];
+      |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12710:21
+      |
+12710 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:12710:52
+      |
+12710 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+      |                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `class` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `class` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: variable does not need to be mutable
+   --> apps/dsh-gpui/src/remote.rs:744:9
+    |
+744 |         mut stop: watch::Receiver<bool>,
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `editor`
+    --> apps/dsh-gpui/src/models_settings.rs:1307:60
+     |
+1307 |             subscriptions.push(cx.subscribe(editor, |view, editor, event, cx| match event {
+     |                                                            ^^^^^^ help: if this is intentional, prefix it with an underscore: `_editor`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `cx`
+    --> apps/dsh-gpui/src/models_settings.rs:1577:48
+     |
+1577 |                 let _ = view.update(cx, |view, cx| {
+     |                                                ^^ help: if this is intentional, prefix it with an underscore: `_cx`
+
+warning: variable does not need to be mutable
+    --> apps/dsh-gpui/src/models_settings.rs:2352:9
+     |
+2352 |     let mut node = div()
+     |         ----^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: unused variable: `watched_session_id`
+   --> apps/dsh-gpui/src/main.rs:731:17
+    |
+731 |             let watched_session_id = session_id.clone();
+    |                 ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_watched_session_id`
+
+warning: variable does not need to be mutable
+    --> apps/dsh-gpui/src/main.rs:9112:21
+     |
+9112 |                 let mut panel = div()
+     |                     ----^^^^^
+     |                     |
+     |                     help: remove this `mut`
+
+warning: unused variable: `navigation`
+    --> apps/dsh-gpui/src/main.rs:9235:13
+     |
+9235 |         let navigation = cx.t(ns::SIDEBAR, "navigation.label");
+     |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_navigation`
+
+warning: unused variable: `window`
+     --> apps/dsh-gpui/src/main.rs:11310:9
+      |
+11310 |         window: &mut Window,
+      |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_window`
+
+warning: unused variable: `settings_sections`
+     --> apps/dsh-gpui/src/main.rs:12521:17
+      |
+12521 |             let settings_sections = self.settings_sections.clone();
+      |                 ^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_settings_sections`
+
+warning: field `reference` is never read
+   --> apps/dsh-gpui/src/main.rs:521:5
+    |
+496 | struct ChatRuntime {
+    |        ----------- field in this struct
+...
+521 |     reference: Option<SessionReference>,
+    |     ^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `active_browser_session_orders` is never used
+   --> apps/dsh-gpui/src/main.rs:972:4
+    |
+972 | fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String, Vec<String>> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: method `spawn_boot_probe` is never used
+    --> apps/dsh-gpui/src/main.rs:1599:8
+     |
+1426 | impl HostBridge {
+     | --------------- method in this implementation
+...
+1599 |     fn spawn_boot_probe(&self, events: mpsc::Sender<HostEvent>) {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: constant `BOOT_PROBE_BUDGET` is never used
+    --> apps/dsh-gpui/src/main.rs:1877:7
+     |
+1877 | const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
+     |       ^^^^^^^^^^^^^^^^^
+
+warning: function `host_boot_release` is never used
+    --> apps/dsh-gpui/src/main.rs:1882:10
+     |
+1882 | async fn host_boot_release(
+     |          ^^^^^^^^^^^^^^^^^
+
+warning: fields `sidebar_panel_actions`, `desktop_channel_notice_timer`, `desktop_carrier_subscriptions`, `workspace_search_cancel`, and `sidebar_scroll` are never read
+    --> apps/dsh-gpui/src/main.rs:2300:5
+     |
+2296 | struct HarnessShell {
+     |        ------------ fields in this struct
+...
+2300 |     sidebar_panel_actions: Vec<SidebarPanelActionsOccupant>,
+     |     ^^^^^^^^^^^^^^^^^^^^^
+...
+2310 |     desktop_channel_notice_timer: Option<u64>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2311 |     desktop_update_source: DesktopUpdateSource,
+2312 |     desktop_carrier_subscriptions: DesktopCarrierSubscriptions,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+2431 |     workspace_search_cancel: Option<api::CancelToken>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^
+...
+2459 |     sidebar_scroll: ScrollHandle,
+     |     ^^^^^^^^^^^^^^
+
+warning: function `remote_qr_element` is never used
+    --> apps/dsh-gpui/src/main.rs:2635:4
+     |
+2635 | fn remote_qr_element(value: &str, dark: gpui::Hsla, light: gpui::Hsla) -> gpui::AnyElement {
+     |    ^^^^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+     --> apps/dsh-gpui/src/main.rs:4486:8
+      |
+ 2688 | impl HarnessShell {
+      | ----------------- associated items in this implementation
+...
+ 4486 |     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 6126 |     fn open_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^
+...
+ 6133 |     fn close_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^
+...
+ 6149 |     pub fn apply_session_events(
+      |            ^^^^^^^^^^^^^^^^^^^^
+...
+ 6935 |     fn open_reference(&mut self, path: &str, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^
+...
+ 6948 |     fn file_mentions(text: &str) -> Vec<(String, String)> {
+      |        ^^^^^^^^^^^^^
+...
+ 7849 |     fn search_workspace_sessions(&mut self, query: &str, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 8034 |     fn set_workspace_order_by(&mut self, mode: SessionOrderBy, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+ 8041 |     fn set_workspace_session_order(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 8056 |     fn move_workspace(&mut self, workspace_id: &str, anchor: Option<&str>, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^
+...
+ 8072 |     fn rename_workspace_session(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^
+...
+ 9926 |     fn cycle_locale(&mut self, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^
+...
+ 9938 |     fn cycle_appearance(&mut self, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^
+...
+10160 |     fn settings_button(
+      |        ^^^^^^^^^^^^^^^
+...
+10187 |     fn remote_settings_button(
+      |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+10229 |     fn remote_connection_settings_body(&mut self, cx: &mut Context<Self>) -> Div {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+11279 |     fn agent_presets_settings_body(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: constant `PROBE_ROUTE` is never used
+  --> apps/dsh-gpui/src/models_settings.rs:42:7
+   |
+42 | const PROBE_ROUTE: &str = "\0probe";
+   |       ^^^^^^^^^^^
+
+warning: field `focuses` is never read
+    --> apps/dsh-gpui/src/models_settings.rs:1076:5
+     |
+1053 | struct NativeProviderEditor {
+     |        -------------------- field in this struct
+...
+1076 |     focuses: [FocusHandle; 4],
+     |     ^^^^^^^
+
+warning: field `focuses` is never read
+    --> apps/dsh-gpui/src/models_settings.rs:2081:5
+     |
+2062 | pub(crate) struct NativeModelsSection {
+     |                   ------------------- field in this struct
+...
+2081 |     focuses: [FocusHandle; 5],
+     |     ^^^^^^^
+
+warning: constant `ECC_CODEWORDS_M` is never used
+ --> apps/dsh-gpui/src/qr.rs:7:7
+  |
+7 | const ECC_CODEWORDS_M: [usize; 41] = [
+  |       ^^^^^^^^^^^^^^^
+
+warning: constant `ECC_BLOCKS_M` is never used
+  --> apps/dsh-gpui/src/qr.rs:11:7
+   |
+11 | const ECC_BLOCKS_M: [usize; 41] = [
+   |       ^^^^^^^^^^^^
+
+warning: function `raw_data_modules` is never used
+  --> apps/dsh-gpui/src/qr.rs:16:4
+   |
+16 | fn raw_data_modules(version: usize) -> usize {
+   |    ^^^^^^^^^^^^^^^^
+
+warning: function `data_codewords` is never used
+  --> apps/dsh-gpui/src/qr.rs:28:4
+   |
+28 | fn data_codewords(version: usize) -> usize {
+   |    ^^^^^^^^^^^^^^
+
+warning: function `append_bits` is never used
+  --> apps/dsh-gpui/src/qr.rs:32:4
+   |
+32 | fn append_bits(bits: &mut Vec<bool>, value: usize, len: usize) {
+   |    ^^^^^^^^^^^
+
+warning: function `rs_multiply` is never used
+  --> apps/dsh-gpui/src/qr.rs:38:4
+   |
+38 | fn rs_multiply(x: u8, y: u8) -> u8 {
+   |    ^^^^^^^^^^^
+
+warning: function `rs_divisor` is never used
+  --> apps/dsh-gpui/src/qr.rs:49:4
+   |
+49 | fn rs_divisor(degree: usize) -> Vec<u8> {
+   |    ^^^^^^^^^^
+
+warning: function `rs_remainder` is never used
+  --> apps/dsh-gpui/src/qr.rs:65:4
+   |
+65 | fn rs_remainder(data: &[u8], divisor: &[u8]) -> Vec<u8> {
+   |    ^^^^^^^^^^^^
+
+warning: struct `Matrix` is never constructed
+  --> apps/dsh-gpui/src/qr.rs:77:8
+   |
+77 | struct Matrix {
+   |        ^^^^^^
+
+warning: multiple associated items are never used
+   --> apps/dsh-gpui/src/qr.rs:84:8
+    |
+ 83 | impl Matrix {
+    | ----------- associated items in this implementation
+ 84 |     fn new(version: usize) -> Self {
+    |        ^^^
+...
+ 93 |     fn set_function(&mut self, x: usize, y: usize, dark: bool) {
+    |        ^^^^^^^^^^^^
+...
+ 98 |     fn finder(&mut self, x: usize, y: usize) {
+    |        ^^^^^^
+...
+111 |     fn alignment(&mut self, x: usize, y: usize) {
+    |        ^^^^^^^^^
+...
+123 |     fn format_bits(&mut self, mask: usize) {
+    |        ^^^^^^^^^^^
+...
+150 |     fn version_bits(&mut self, version: usize) {
+    |        ^^^^^^^^^^^^
+...
+168 |     fn function_patterns(&mut self, version: usize) {
+    |        ^^^^^^^^^^^^^^^^^
+...
+204 |     fn draw_codewords(&mut self, data: &[u8]) {
+    |        ^^^^^^^^^^^^^^
+...
+229 |     fn apply_mask(&mut self, mask: usize) {
+    |        ^^^^^^^^^^
+...
+250 |     fn finder_add_history(run_length: usize, history: &mut [usize; 7], size: usize) {
+    |        ^^^^^^^^^^^^^^^^^^
+...
+259 |     fn finder_count_patterns(history: &[usize; 7]) -> usize {
+    |        ^^^^^^^^^^^^^^^^^^^^^
+...
+267 |     fn finder_terminate_and_count(
+    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+282 |     fn penalty_score(&self) -> usize {
+    |        ^^^^^^^^^^^^^
+
+warning: function `add_ecc_and_interleave` is never used
+   --> apps/dsh-gpui/src/qr.rs:343:4
+    |
+343 | fn add_ecc_and_interleave(version: usize, data: &[u8]) -> Vec<u8> {
+    |    ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `encode_qr_modules` is never used
+   --> apps/dsh-gpui/src/qr.rs:377:15
+    |
+377 | pub(crate) fn encode_qr_modules(text: &str) -> Option<Vec<Vec<bool>>> {
+    |               ^^^^^^^^^^^^^^^^^
+
+warning: struct `CommandRequest` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:320:16
+    |
+320 |         struct CommandRequest {
+    |                ^^^^^^^^^^^^^^
+
+warning: struct `Positional` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:328:16
+    |
+328 |         struct Positional {
+    |                ^^^^^^^^^^
+
+warning: variant `Stopped` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:558:5
+    |
+555 | enum WorkspaceFollowOutcome {
+    |      ---------------------- variant in this enum
+...
+558 |     Stopped,
+    |     ^^^^^^^
+
+warning: method `websocket_url` is never used
+   --> apps/dsh-gpui/src/remote.rs:701:8
+    |
+682 | impl NativeSessionEventStream {
+    | ----------------------------- method in this implementation
+...
+701 |     fn websocket_url(&self) -> String {
+    |        ^^^^^^^^^^^^^
+
+warning: struct `Entry` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:30:8
+   |
+30 | struct Entry<T> {
+   |        ^^^^^
+
+warning: struct `EvictionStats` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:38:12
+   |
+38 | pub struct EvictionStats {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `BoundedResidentHistory` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:46:12
+   |
+46 | pub struct BoundedResidentHistory<T> {
+   |            ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+   --> apps/dsh-gpui/src/resilience.rs:54:12
+    |
+ 53 | impl<T> BoundedResidentHistory<T> {
+    | --------------------------------- associated items in this implementation
+ 54 |     pub fn new(limits: ResidencyLimits) -> Self {
+    |            ^^^
+...
+ 72 |     pub fn push(&mut self, value: T, bytes: usize) {
+    |            ^^^^
+...
+ 91 |     pub fn clear(&mut self) {
+    |            ^^^^^
+...
+ 97 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+...
+101 |     pub fn iter(&self) -> impl Iterator<Item = &T> {
+    |            ^^^^
+...
+105 |     pub fn len(&self) -> usize {
+    |            ^^^
+...
+109 |     pub fn resident_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+113 |     pub fn max_item_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+117 |     pub fn evicted(&self) -> EvictionStats {
+    |            ^^^^^^^
+
+warning: function `append_limited` is never used
+   --> apps/dsh-gpui/src/resilience.rs:124:8
+    |
+124 | pub fn append_limited(target: &mut String, input: &str, max_bytes: usize) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `binding` is never used
+   --> apps/dsh-gpui/src/shortcuts.rs:184:4
+    |
+184 | fn binding(code: &str) -> ShortcutBinding {
+    |    ^^^^^^^
+
+warning: constant `MAX_COLS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:28:11
+   |
+28 | pub const MAX_COLS: u16 = 256;
+   |           ^^^^^^^^
+
+warning: constant `MAX_ROWS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:30:11
+   |
+30 | pub const MAX_ROWS: u16 = 128;
+   |           ^^^^^^^^
+
+warning: method `cursor` is never used
+   --> apps/dsh-gpui/src/terminal.rs:395:12
+    |
+251 | impl TerminalPresentation {
+    | ------------------------- method in this implementation
+...
+395 |     pub fn cursor(&self) -> (usize, usize, bool) {
+    |            ^^^^^^
+
+warning: methods `workspace_relative` and `exists` are never used
+   --> apps/dsh-gpui/src/workspace_files.rs:167:12
+    |
+ 62 | impl WorkspaceBackend {
+    | --------------------- methods in this implementation
+...
+167 |     pub fn workspace_relative(&self, path: &str) -> Option<String> {
+    |            ^^^^^^^^^^^^^^^^^^
+...
+401 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+
+warning: `dsh-gpui` (bin "dsh-gpui") generated 66 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 19 suggestions)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 05s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

@@ -1,0 +1,33 @@
+{
+  "repo_root": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance",
+  "passed": 14,
+  "failed": 4,
+  "open_gaps": 7,
+  "checks": [
+    {"id": "chrome.main_default_size", "category": "window-chrome", "status": "fail", "summary": "mismatch (ts_ok=true, rs_ok=false): Main window default size 1280x820 matches TS oracle", "evidence": "rust/crates/ui-prelude/src/metrics.rs"},
+    {"id": "chrome.main_min_size", "category": "window-chrome", "status": "fail", "summary": "mismatch (ts_ok=true, rs_ok=false): Main window min size 520x600 matches TS oracle", "evidence": "rust/crates/ui-prelude/src/metrics.rs"},
+    {"id": "chrome.macos_traffic_lights", "category": "window-chrome", "status": "fail", "summary": "mismatch (ts_ok=true, rs_ok=false): macOS traffic light position (16, 18) matches TS oracle", "evidence": "rust/crates/ui-prelude/src/metrics.rs"},
+    {"id": "chrome.windows_titlebar_height", "category": "window-chrome", "status": "fail", "summary": "mismatch (ts_ok=true, rs_ok=false): Windows titlebar height 40px matches TS oracle", "evidence": "rust/crates/ui-prelude/src/metrics.rs"},
+    {"id": "assets.desktop_binary_and_inventory", "category": "assets", "status": "pass", "summary": "All 15 required Desktop assets exist, pass PNG/ICO header checks, and appear in asset-inventory.json", "evidence": "apps/desktop/{resources,renderer,installer/assets} + rust/migration/asset-inventory.json"},
+    {"id": "packaging.macos_entitlements", "category": "packaging", "status": "pass", "summary": "All 4 macOS entitlements keys verified", "evidence": "apps/desktop/scripts/macos-entitlements.plist"},
+    {"id": "packaging.builder_oracle_invariants", "category": "packaging", "status": "pass", "summary": "dsh protocol, 8 macOS localizations, NSMicrophoneUsageDescription, ULMO DMG, and non-elevated NSIS verified", "evidence": "apps/desktop/scripts/electron-builder-config.mjs"},
+    {"id": "packaging.windows_nsis_locales", "category": "packaging", "status": "pass", "summary": "All 8 Windows NSIS installer locale files present", "evidence": "apps/desktop/installer/locales/*.json"},
+    {"id": "packaging.linux_non_release_policy", "category": "packaging", "status": "pass", "summary": "Linux non-release policy verified in packaging README", "evidence": "apps/desktop/packaging/README.md"},
+    {"id": "lifecycle.host_protocol_v5", "category": "lifecycle-updates", "status": "pass", "summary": "Host control protocol version 5 verified", "evidence": "apps/desktop/src/host-protocol.ts"},
+    {"id": "lifecycle.quit_inspection_deadline", "category": "lifecycle-updates", "status": "pass", "summary": "Quit inspection deadline 2000ms verified", "evidence": "apps/desktop/src/host-process.ts"},
+    {"id": "lifecycle.fatal_crash_report_wait", "category": "lifecycle-updates", "status": "pass", "summary": "Fatal crash report wait 1000ms verified", "evidence": "apps/desktop/src/fatal-recovery.ts"},
+    {"id": "lifecycle.login_shell_timeout", "category": "lifecycle-updates", "status": "pass", "summary": "POSIX login-shell env probe timeout 10000ms verified", "evidence": "apps/desktop/src/login-shell-environment.ts"},
+    {"id": "updates.fullscreen_exit_timeout", "category": "lifecycle-updates", "status": "pass", "summary": "macOS update fullscreen exit timeout 5000ms verified", "evidence": "apps/desktop/src/update-window.ts"},
+    {"id": "updates.schedule_defaults", "category": "lifecycle-updates", "status": "pass", "summary": "Update check schedule default 10m verified", "evidence": "apps/desktop/src/update-schedule.ts"},
+    {"id": "deeplink.single_instance_lock", "category": "lifecycle-updates", "status": "pass", "summary": "Single-instance lock primitive verified in TS oracle", "evidence": "apps/desktop/src/single-instance.ts"},
+    {"id": "parity.main_window_starts_hidden", "category": "window-chrome", "status": "pass", "summary": "Implemented: Main window must start hidden (show: false) until openInitialWindow selects Welcome vs Workspace", "evidence": "rust/crates/ui-prelude/src/window.rs"},
+    {"id": "parity.welcome_window_600x700", "category": "window-chrome", "status": "gap", "summary": "Fixed 600x700 Welcome window (macOS menu vibrancy / Windows acrylic) not implemented", "evidence": "rust/crates/ui-prelude/src/window.rs"},
+    {"id": "parity.configurable_app_id", "category": "packaging", "status": "pass", "summary": "Implemented: app_id is hardcoded to ai.deepseek.harness instead of DSH_DESKTOP_APP_ID", "evidence": "rust/crates/ui-prelude/src/window.rs"},
+    {"id": "parity.single_instance_lock", "category": "single-instance", "status": "gap", "summary": "Single-instance lock + second-instance focus/argv forwarding not wired in dsh-gpui", "evidence": "rust/apps/dsh-gpui/src/main.rs"},
+    {"id": "parity.deep_link_dsh_open", "category": "deep-links", "status": "gap", "summary": "dsh://open deep-link handler and on_reopen activation not wired in dsh-gpui", "evidence": "rust/apps/dsh-gpui/src/main.rs"},
+    {"id": "parity.cancellable_quit_and_close_hide", "category": "lifecycle", "status": "gap", "summary": "Close-hides-window, task-aware quit confirmation, and Host teardown not wired in dsh-gpui", "evidence": "rust/apps/dsh-gpui/src/main.rs"},
+    {"id": "parity.windows_tray_and_background_notice", "category": "tray", "status": "gap", "summary": "Windows system tray (tray-windows.ico) and one-time background-close notice not implemented", "evidence": "rust/apps/dsh-gpui/src/main.rs"},
+    {"id": "parity.native_updater_and_mandatory_policy", "category": "updates", "status": "gap", "summary": "Native updater, settings.json channel override, and mandatory update policy not implemented", "evidence": "rust/apps/dsh-gpui/src/main.rs"},
+    {"id": "parity.brand_fonts_ttf_otf", "category": "assets", "status": "gap", "summary": "BRAND_FONTS embeds raw .woff2 bytes into TextSystem::add_fonts (native font loaders require TTF/OTF)", "evidence": "rust/crates/ui-prelude/src/assets.rs"}
+  ]
+}

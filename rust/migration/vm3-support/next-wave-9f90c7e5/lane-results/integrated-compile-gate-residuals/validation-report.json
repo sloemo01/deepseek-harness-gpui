@@ -1,0 +1,161 @@
+{
+  "schema": "dsh.vm3.wave8.integrated-compile-gate-residuals.v1",
+  "baseline": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "branch": "vm3rem8/integrated-compile-gate-residuals",
+  "worktree": "/Users/devin/dsh8-lane-integrated-compile-gate-residuals",
+  "commit": "c42fc42b5785bbcfe03dbd329c3691099b02a6a4",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_checkout": "/Users/devin/dsh-main-9f90",
+  "cargo_target_dir": "/tmp/dsh8-integrated-compile-gate-residuals-target",
+  "defects_confirmed": [
+    {
+      "id": "E0428-duplicate-app-boot-test-module",
+      "evidence": "central-cargo-check-app-boot-tests.log lines report rust/crates/boot/app-boot/src/units/u093a/factories.rs:932 redefines mod tests first defined at line 830; command exit 101",
+      "scope": "unit-test compile only; production lib compile was not implicated",
+      "fix": "merged both cfg(test) bodies into one tests module and unified imports, preserving web_connection_rows_boot_natively and core_service_chain_activates_with_oracle_inject_order"
+    },
+    {
+      "id": "E0063-static-shell-navigation-fixture-missing-fields",
+      "evidence": "branch-cargo-check-wave7-library-tests.log: missing WorkspaceRecord::session_ids and SidebarBaseline::{archived_session_ids,pinned_session_ids} in rust/crates/client/web/src/static_shell.rs:935-942",
+      "oracle_evidence": "oracle-workspace-baseline-snippet.txt: packages/api/workspace-controller/tests/model.client.spec.ts:32-44 workspace sessionIds and :164-170 baseline archivedSessionIds/pinnedSessionIds",
+      "fix": "populated session_ids with the rendered session id and supplied empty archived/pinned baseline vectors in the unit fixture"
+    },
+    {
+      "id": "E0369-background-notice-io-error-equality",
+      "evidence": "branch-cargo-check-wave7-additional-tests.log: rust/apps/desktop/src/units/u012d/background_notice.rs:106 compared a tuple containing io::Result; std::io::Error has no PartialEq",
+      "oracle_evidence": "oracle-background-notice-snippet.txt: apps/desktop/src/background-notice.ts:46-52 explicit non-zero response returns without acknowledgement while persistence failure does not block hiding",
+      "fix": "split the tuple assertion into hide flag and persisted.is_ok assertions without changing production behavior"
+    },
+    {
+      "id": "E0282-host-inspect-port-closure-inference",
+      "evidence": "branch-cargo-check-wave7-additional-tests.log: rust/apps/desktop/src/units/u016c/runtime.rs:253 closure parameter type could not be inferred",
+      "oracle_evidence": "oracle-host-inspect-port-snippet.txt: apps/desktop/src/main.ts:228-235 parses DSH_DESKTOP_HOST_INSPECT_PORT through Number and requires 1..65535",
+      "fix": "annotated the test closure parameter as &str"
+    },
+    {
+      "id": "workspace-member-duplicates",
+      "evidence": "static-duplicate-module-scan.json: crates/client/ui-core appeared 3 times and crates/client/ui-leptos 2 times in rust/Cargo.toml members; cargo metadata still accepted the manifest",
+      "fix": "removed three redundant entries, retaining alphabetically sorted unique memberships; package/member count remains 426"
+    }
+  ],
+  "validation": [
+    {
+      "command": "python3 scan_duplicate_modules.py /Users/devin/dsh-main-9f90/rust",
+      "exit": 0,
+      "artifact": "static-duplicate-module-scan.json",
+      "result": "central scan found the single same-scope duplicate module and the two duplicated workspace member paths"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check -p dsh-boot-app-boot --tests (central)",
+      "exit": 101,
+      "artifact": "central-cargo-check-app-boot-tests.log",
+      "result": "reproduced E0428 duplicate tests module"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check --tests -p dsh-api-session-controller -p dsh-client-ui-chat -p dsh-client-ui-settings-general -p dsh-client-ui-settings-models -p dsh-client-ui-shortcuts -p dsh-client-web (pre-fix branch)",
+      "exit": 101,
+      "artifact": "branch-cargo-check-wave7-library-tests.log",
+      "result": "reproduced client-web E0063 fixture errors"
+    },
+    {
+      "command": "same library-focused wave7 cargo check after fixture fix",
+      "exit": 0,
+      "artifact": "branch-cargo-check-wave7-library-tests-after-fix.log",
+      "result": "passed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check --tests -p dsh-client-ui-conversation -p dsh-client-ui-model-selection -p dsh-client-ui-permission-presets -p dsh-experimental-timeline -p dsh-host -p dsh-session-session-projection -p dsh-app-desktop -p dsh-api-workspace-files -p dsh-ui-prelude (pre-fix branch)",
+      "exit": 101,
+      "artifact": "branch-cargo-check-wave7-additional-tests.log",
+      "result": "reproduced dsh-app-desktop E0369 and E0282 unit-test compile errors"
+    },
+    {
+      "command": "same additional wave7 cargo check after desktop test fixes",
+      "exit": 0,
+      "artifact": "branch-cargo-check-wave7-additional-tests-after-fix.log",
+      "result": "passed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check -p dsh-boot-app-boot --tests",
+      "exit": 0,
+      "artifact": "branch-cargo-check-app-boot-tests.log",
+      "result": "passed after merging duplicate test modules"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check --tests -p dsh-app-web",
+      "exit": 0,
+      "artifact": "branch-cargo-check-app-web-tests.log",
+      "result": "passed"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-integrated-compile-gate-residuals-target cargo check --tests -p dsh-gpui",
+      "exit": 0,
+      "artifact": "branch-cargo-check-dsh-gpui-tests.log",
+      "result": "passed"
+    },
+    {
+      "command": "final comprehensive narrow wave7 cargo check --tests over 18 touched/integrated packages",
+      "exit": 0,
+      "artifact": "final-cargo-check-all-wave7-compile-gates.log",
+      "result": "passed in 23.59s after cache warm-up; warnings remain but no errors"
+    },
+    {
+      "command": "cargo metadata --no-deps --format-version 1",
+      "exit": 0,
+      "artifact": "branch-cargo-metadata.json and workspace-metadata-comparison.json",
+      "result": "passed; 426 packages and 426 workspace members; package set identical to central"
+    },
+    {
+      "command": "python3 scan_duplicate_modules.py /Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust",
+      "exit": 0,
+      "artifact": "final-static-duplicate-module-scan.json",
+      "result": "no same-scope duplicate modules, file/directory module ambiguity, or duplicate workspace members remain"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <changed Rust files>",
+      "exit": 0,
+      "artifact": "rustfmt-check.log",
+      "result": "passed"
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "artifact": "git-diff-check.log",
+      "result": "passed"
+    },
+    {
+      "command": "rm -rf /tmp/dsh8-integrated-compile-gate-residuals-target /tmp/dsh8-metadata.json /tmp/dsh8-metadata.err",
+      "exit": 0,
+      "artifact": "cargo-target-cleanup.log",
+      "result": "7.0G lane cargo target deleted; df-after-cleanup.txt records 8.9Gi available on shared data volume"
+    }
+  ],
+  "infrastructure_notes": [
+    "The first broad aggregate cargo check attempt hit transient shared-VM ENOSPC in libsqlite3-sys/libgit2-sys native build output. It was not a Rust source compile error; the retry and per-package checks passed. Logs retained as final-cargo-check-wave7-compile-gates.log and branch-cargo-check-wave7-touched-tests.log.",
+    "cargo check --tests was used as the unit-test compile gate. Unit tests were not executed because linking the GPUI/desktop dependency closure would materially expand the shared-VM target directory; this lane was scoped to compile residuals."
+  ],
+  "static_scan_final": {
+    "file_directory_module_ambiguity": [],
+    "root": "/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust",
+    "same_scope_module_duplicates": [],
+    "workspace_member_duplicates": {}
+  },
+  "workspace_metadata_comparison": {
+    "central_packages": 426,
+    "branch_packages": 426,
+    "central_workspace_members": 426,
+    "branch_workspace_members": 426,
+    "package_name_manifest_sets_equal": true,
+    "missing_in_branch": [],
+    "added_in_branch": []
+  },
+  "fix_patch": "fix.patch",
+  "visual_evidence": "not applicable: compile-gate lane; no visual/UI behavior changed",
+  "git": {
+    "commit_exit": 0,
+    "commit_log": "git-commit.log",
+    "final_status": "git-status-final.txt",
+    "pushed": false,
+    "pr_opened": false
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "generatedAtUtc": "2026-11-28T12:43:16Z",
+  "productScreenshotCaptured": false,
+  "viewportRequested": {
+    "width": 1280,
+    "height": 800
+  },
+  "blockingEvidence": [
+    {
+      "kind": "no-offline-fixture-entrypoint",
+      "command": "grep -nE 'fixture|recorded-session|offline' rust/apps/dsh-gpui/src/main.rs",
+      "matchingLines": [
+        {
+          "line": 12147,
+          "text": ".unwrap_or(\"offline\"),"
+        }
+      ],
+      "interpretation": "dsh-gpui has no keyless recorded/static transcript launch mode in this checkout, so a truthful product screenshot requires a connected host/session rather than the lane fixture alone."
+    },
+    {
+      "kind": "shared-vm-disk",
+      "command": "df -h /System/Volumes/Data",
+      "output": "Filesystem      Size    Used   Avail Capacity iused ifree %iused  Mounted on\n/dev/disk4s5   123Gi   101Gi   1.2Gi    99%    3.7M   13M   22%   /System/Volumes/Data\n",
+      "interpretation": "A full cargo build/link for a runnable GPUI binary was not attempted because concurrent shared-VM lane target directories repeatedly drove the data volume to 0-181 MiB free; the lane instruction prioritizes cargo-independent validation and forbids broad full-repo builds."
+    }
+  ],
+  "compileEvidence": {
+    "command": "CARGO_TARGET_DIR=/tmp/dsh8-conversation-live-visual-proof-target CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUSTFLAGS='-C debuginfo=0' cargo check --manifest-path rust/apps/dsh-gpui/Cargo.toml -p dsh-gpui",
+    "exitFile": "cargo-check-final.exit",
+    "logFile": "cargo-check-final.log",
+    "exitCode": 0
+  },
+  "substituteEvidence": [
+    "conversation-transcript-static-fixture.json",
+    "static-visual-proof.json",
+    "validate-static.py",
+    "validate-static.stdout"
+  ]
+}

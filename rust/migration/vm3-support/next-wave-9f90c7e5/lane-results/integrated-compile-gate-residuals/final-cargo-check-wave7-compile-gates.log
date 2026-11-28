@@ -1,0 +1,186 @@
+    Checking git2 v0.20.4
+    Checking zed-reqwest v0.12.15-zed
+   Compiling gpui v0.2.2
+    Checking image v0.25.10
+    Checking tower-http v0.6.11
+    Checking dsh-vendor-include v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/vendor/include)
+    Checking dsh-bundle-web-app v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/web-app)
+   Compiling libsqlite3-sys v0.34.0
+    Checking dsh-util-package-manifest v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/util/package-manifest)
+    Checking dsh-host-authentication-token v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/host/authentication-token)
+    Checking dsh-host-frontend-static v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/host/frontend-static)
+    Checking fallible-iterator v0.3.0
+    Checking fallible-streaming-iterator v0.1.9
+    Checking dsh-util-text-search v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/util/text-search)
+    Checking dsh-util-official-bundles v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/util/official-bundles)
+    Checking dsh-core-system-prompt v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/system-prompt)
+    Checking reqwest v0.12.28
+    Checking dsh-host v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/host)
+    Checking dsh-spill-spill v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/spill/spill)
+warning: field `stripped` is never read
+   --> crates/util/text-search/src/units/u078a/mod.rs:137:5
+    |
+136 | struct Term<'a> {
+    |        ---- field in this struct
+137 |     stripped: &'a str,
+    |     ^^^^^^^^
+    |
+    = note: `Term` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+    Checking dsh-boot-config-editor v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/boot/config-editor)
+    Checking dsh-api-terminal-controller v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/api/terminal-controller)
+warning: `dsh-util-text-search` (lib) generated 1 warning
+    Checking serde_bytes v0.11.19
+    Checking dsh-bundle-sdk-app v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/sdk-app)
+    Checking dsh-api-workspace-files v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/api/workspace-files)
+warning: unused import: `TerminalFrame`
+  --> crates/api/terminal-controller/src/units/u004b/controller.rs:14:82
+   |
+14 |     SubprocessTerminalActivityState, TerminalCreateRequest, TerminalEnvironment, TerminalFrame,
+   |                                                                                  ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error: failed to write /tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/libdsh_spill_spill-9b79293014fec8a5.rmeta: No space left on device (os error 28)
+
+error: could not compile `dsh-spill-spill` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: failed to write query cache to `/private/tmp/dsh8-integrated-compile-gate-residuals-target/debug/incremental/dsh_bundle_sdk_app-0enpk3lqu6kdi/s-hokz0jv0kf-0g7a6zz-working/query-cache.bin`: No space left on device (os error 28)
+
+error: could not compile `gpui` (build script)
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name build_script_build --edition=2024 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/build.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no --cfg 'feature="as-raw-xcb-connection"' --cfg 'feature="ashpd"' --cfg 'feature="backtrace"' --cfg 'feature="blade-graphics"' --cfg 'feature="blade-macros"' --cfg 'feature="blade-util"' --cfg 'feature="bytemuck"' --cfg 'feature="calloop-wayland-source"' --cfg 'feature="cosmic-text"' --cfg 'feature="default"' --cfg 'feature="filedescriptor"' --cfg 'feature="font-kit"' --cfg 'feature="leak-detection"' --cfg 'feature="open"' --cfg 'feature="rand"' --cfg 'feature="test-support"' --cfg 'feature="wayland"' --cfg 'feature="wayland-backend"' --cfg 'feature="wayland-client"' --cfg 'feature="wayland-cursor"' --cfg 'feature="wayland-protocols"' --cfg 'feature="wayland-protocols-plasma"' --cfg 'feature="windows-manifest"' --cfg 'feature="x11"' --cfg 'feature="x11-clipboard"' --cfg 'feature="x11rb"' --cfg 'feature="xim"' --cfg 'feature="xkbcommon"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("as-raw-xcb-connection", "ashpd", "backtrace", "blade-graphics", "blade-macros", "blade-util", "bytemuck", "calloop-wayland-source", "cosmic-text", "default", "filedescriptor", "font-kit", "inspector", "leak-detection", "macos-blade", "objc2", "objc2-metal", "open", "rand", "runtime_shaders", "scap", "screen-capture", "test-support", "wayland", "wayland-backend", "wayland-client", "wayland-cursor", "wayland-protocols", "wayland-protocols-plasma", "windows-manifest", "x11", "x11-clipboard", "x11rb", "xim", "xkbcommon"))' -C metadata=9c71f11ff0fc589c -C extra-filename=-027c06b970ef7c63 --out-dir /tmp/dsh8-integrated-compile-gate-residuals-target/debug/build/gpui-027c06b970ef7c63 -L dependency=/tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps --extern bindgen=/tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/libbindgen-60ea6054a91a2fc8.rlib --extern cbindgen=/tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/libcbindgen-a288f904b19ab3d0.rlib --extern naga=/tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/libnaga-c3e4d4f4d8c02187.rlib --cap-lints allow` (exit status: 101)
+error: failed to write /tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/libdsh_boot_config_editor-b7b4183e898d3670.rmeta: No space left on device (os error 28)
+
+error: could not compile `dsh-bundle-sdk-app` (lib) due to 1 previous error
+error: could not compile `dsh-boot-config-editor` (lib) due to 1 previous error
+error: failed to create file encoder: No space left on device (os error 28)
+
+error: could not compile `reqwest` (lib) due to 1 previous error
+error: failed to write to `/tmp/dsh8-integrated-compile-gate-residuals-target/debug/deps/rmeta5kAW94/full.rmeta`: No space left on device (os error 28)
+
+warning: libsqlite3-sys@0.34.0: error: unable to open output file '/tmp/dsh8-integrated-compile-gate-residuals-target/debug/build/libsqlite3-sys-cd741baf2c1e1fa8/out/8017ddc1302f104c-sqlite3.o': 'No space left on device'
+warning: libsqlite3-sys@0.34.0: 1 error generated.
+error: failed to run custom build command for `libsqlite3-sys v0.34.0`
+
+Caused by:
+  process didn't exit successfully: `/tmp/dsh8-integrated-compile-gate-residuals-target/debug/build/libsqlite3-sys-9472f34c63797f58/build-script-build` (exit status: 1)
+  --- stdout
+  cargo:rerun-if-env-changed=LIBSQLITE3_SYS_USE_PKG_CONFIG
+  cargo:include=/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libsqlite3-sys-0.34.0/sqlite3
+  cargo:rerun-if-changed=sqlite3/sqlite3.c
+  cargo:rerun-if-changed=sqlite3/wasm32-wasi-vfs.c
+  cargo:rerun-if-env-changed=SQLITE_MAX_VARIABLE_NUMBER
+  cargo:rerun-if-env-changed=SQLITE_MAX_EXPR_DEPTH
+  cargo:rerun-if-env-changed=SQLITE_MAX_COLUMN
+  cargo:rerun-if-env-changed=LIBSQLITE3_FLAGS
+  cargo:rerun-if-env-changed=CC_FORCE_DISABLE
+  CC_FORCE_DISABLE = None
+  cargo:rerun-if-env-changed=CC_aarch64-apple-darwin
+  CC_aarch64-apple-darwin = None
+  cargo:rerun-if-env-changed=CC_aarch64_apple_darwin
+  CC_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=HOST_CC
+  HOST_CC = None
+  cargo:rerun-if-env-changed=CC
+  CC = None
+  cargo:rerun-if-env-changed=CC_ENABLE_DEBUG_OUTPUT
+  cargo:rerun-if-env-changed=CPATH
+  cargo:rerun-if-env-changed=C_INCLUDE_PATH
+  cargo:rerun-if-env-changed=CPLUS_INCLUDE_PATH
+  cargo:rerun-if-env-changed=OBJC_INCLUDE_PATH
+  cargo:rerun-if-env-changed=OBJCPLUS_INCLUDE_PATH
+  cargo:rerun-if-env-changed=COMPILER_PATH
+  cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
+  cargo:rerun-if-env-changed=CCC_OVERRIDE_OPTIONS
+  cargo:rerun-if-env-changed=CLANG_NO_DEFAULT_CONFIG
+  cargo:rerun-if-env-changed=DEVELOPER_DIR
+  cargo:rerun-if-env-changed=TOOLCHAINS
+  cargo:rerun-if-env-changed=SDKROOT
+  cargo:rerun-if-env-changed=RC_DEBUG_OPTIONS
+  cargo:rerun-if-env-changed=RC_DEBUG_PREFIX_MAP
+  cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET
+  cargo:rerun-if-env-changed=CRATE_CC_NO_DEFAULTS
+  CRATE_CC_NO_DEFAULTS = None
+  CRATE_CC_NO_DEFAULTS = None
+  MACOSX_DEPLOYMENT_TARGET = None
+  cargo:rerun-if-env-changed=CC_ENABLE_DEBUG_OUTPUT
+  cargo:rerun-if-env-changed=CPPFLAGS
+  CPPFLAGS = None
+  cargo:rerun-if-env-changed=HOST_CPPFLAGS
+  HOST_CPPFLAGS = None
+  cargo:rerun-if-env-changed=CPPFLAGS_aarch64_apple_darwin
+  CPPFLAGS_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=CPPFLAGS_aarch64-apple-darwin
+  CPPFLAGS_aarch64-apple-darwin = None
+  cargo:rerun-if-env-changed=CFLAGS
+  CFLAGS = None
+  cargo:rerun-if-env-changed=HOST_CFLAGS
+  HOST_CFLAGS = None
+  cargo:rerun-if-env-changed=CFLAGS_aarch64_apple_darwin
+  CFLAGS_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=CFLAGS_aarch64-apple-darwin
+  CFLAGS_aarch64-apple-darwin = None
+  CPPFLAGS = None
+  HOST_CPPFLAGS = None
+  CPPFLAGS_aarch64_apple_darwin = None
+  CPPFLAGS_aarch64-apple-darwin = None
+  CFLAGS = None
+  HOST_CFLAGS = None
+  CFLAGS_aarch64_apple_darwin = None
+  CFLAGS_aarch64-apple-darwin = None
+  cargo:warning=error: unable to open output file '/tmp/dsh8-integrated-compile-gate-residuals-target/debug/build/libsqlite3-sys-cd741baf2c1e1fa8/out/8017ddc1302f104c-sqlite3.o': 'No space left on device'
+  cargo:warning=1 error generated.
+
+  --- stderr
+
+
+  error occurred in cc-rs: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-w" "-DSQLITE_CORE" "-DSQLITE_DEFAULT_FOREIGN_KEYS=1" "-DSQLITE_ENABLE_API_ARMOR" "-DSQLITE_ENABLE_COLUMN_METADATA" "-DSQLITE_ENABLE_DBSTAT_VTAB" "-DSQLITE_ENABLE_FTS3" "-DSQLITE_ENABLE_FTS3_PARENTHESIS" "-DSQLITE_ENABLE_FTS5" "-DSQLITE_ENABLE_JSON1" "-DSQLITE_ENABLE_LOAD_EXTENSION=1" "-DSQLITE_ENABLE_MEMORY_MANAGEMENT" "-DSQLITE_ENABLE_RTREE" "-DSQLITE_ENABLE_STAT4" "-DSQLITE_SOUNDEX" "-DSQLITE_THREADSAFE=1" "-DSQLITE_USE_URI" "-DHAVE_USLEEP=1" "-DHAVE_ISNAN" "-D_POSIX_THREAD_SAFE_FUNCTIONS" "-DHAVE_LOCALTIME_R" "-o" "/tmp/dsh8-integrated-compile-gate-residuals-target/debug/build/libsqlite3-sys-cd741baf2c1e1fa8/out/8017ddc1302f104c-sqlite3.o" "-c" "sqlite3/sqlite3.c"
+
+
+error: could not compile `dsh-core-system-prompt` (lib) due to 1 previous error
+error: failed to write file /private/tmp/dsh8-integrated-compile-gate-residuals-target/debug/incremental/dsh_host-0hyfhg1tcnl6i/s-hokz0jtsbz-1mzdc9e-working/dep-graph.part.bin: No space left on device (os error 28)
+
+error: could not compile `dsh-host` (lib) due to 1 previous error
+warning: variable does not need to be mutable
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:849:13
+    |
+849 |         let mut state = self
+    |             ----^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `origin` is never read
+  --> crates/api/terminal-controller/src/units/u004b/screen.rs:94:5
+   |
+90 | pub struct TerminalBuffer<'a> {
+   |            -------------- field in this struct
+...
+94 |     origin: usize,
+   |     ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+   --> crates/api/terminal-controller/src/units/u004b/terminal.rs:751:15
+    |
+751 |     Cancelled(Cancelled),
+    |     --------- ^^^^^^^^^
+    |     |
+    |     field in this variant
+    |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+    |
+751 -     Cancelled(Cancelled),
+751 +     Cancelled(()),
+    |
+
+error: failed to write file /private/tmp/dsh8-integrated-compile-gate-residuals-target/debug/incremental/dsh_api_terminal_controller-0s7piz2a3x3xh/s-hokz0jutf0-0zcyife-working/dep-graph.part.bin: No space left on device (os error 28)
+
+warning: `dsh-api-terminal-controller` (lib) generated 4 warnings
+error: could not compile `dsh-api-terminal-controller` (lib) due to 1 previous error; 4 warnings emitted

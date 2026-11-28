@@ -1,0 +1,59 @@
+{
+  "lane": "settings-general-completion",
+  "status": "fixed_local_commit_static_validated",
+  "branch": "vm3rem8/settings-general-completion",
+  "base_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "commit": "1525bc61b635a35f4127257f263990e04838bb36",
+  "timestamp": "2026-11-28T04:36:54-0800",
+  "changed_files": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh-gpui/src/models_settings.rs",
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs"
+  ],
+  "fix_evidence": {
+    "transcript_entity_created": "rust/apps/dsh-gpui/src/main.rs:3369",
+    "transcript_entity_mounted": "rust/apps/dsh-gpui/src/main.rs:11132",
+    "enter_entity_created": "rust/apps/dsh-gpui/src/main.rs:3392",
+    "enter_entity_mounted": "rust/apps/dsh-gpui/src/main.rs:11261",
+    "settings_mirror_sync": "rust/apps/dsh-gpui/src/main.rs:4582",
+    "exact_link_performance_row_helper": "rust/apps/dsh-gpui/src/main.rs:10278",
+    "link_opening_mount": "rust/apps/dsh-gpui/src/main.rs:11249",
+    "performance_usage_mount": "rust/apps/dsh-gpui/src/main.rs:11329",
+    "enter_narrow_media_measurement": "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:103",
+    "models_invalidations_forwarded": "rust/apps/dsh-gpui/src/main.rs:1794-1801",
+    "models_invalidations_consumed": "rust/apps/dsh-gpui/src/main.rs:4234-4241",
+    "models_refresh_if_loaded": "rust/apps/dsh-gpui/src/models_settings.rs:2121",
+    "retry_mode_injection_verified_existing": "rust/apps/dsh-gpui/src/models_settings.rs:1116"
+  },
+  "validation": [
+    {
+      "command": "cargo fmt --manifest-path rust/apps/dsh-gpui/Cargo.toml -- --check",
+      "result": "passed before commit"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed before commit"
+    },
+    {
+      "command": "static oracle/code evidence extraction",
+      "result": "passed; see static-verification.json"
+    },
+    {
+      "command": "cargo check",
+      "result": "not run; fresh isolated target would need full GPUI dependency closure while shared disk is constrained",
+      "disk": "/dev/disk4s5   123Gi    97Gi   5.4Gi    95%    3.7M   56M    6%   /System/Volumes/Data"
+    }
+  ],
+  "visual_or_launch_evidence": {
+    "oracle_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/general-settings-oracle-diff/oracle-settings-general-1440x900.png",
+    "rust_screenshot": "unavailable; native binary was not rebuilt because cargo validation was intentionally avoided under shared-VM disk constraints",
+    "viewport": "1440x900 oracle reference; exact row CSS breakpoint width <=767 px represented in Rust entities",
+    "launch_blocking_evidence": "/dev/disk4s5   123Gi    97Gi   5.4Gi    95%    3.7M   56M    6%   /System/Volumes/Data"
+  },
+  "residual_notes": [
+    "No push or PR performed.",
+    "Remote surface did not yield a concrete additional isolated defect within this lane timebox.",
+    "Searchable two-pane model reasoning effort controls were statically present in the integrated reusable catalog/editor units; no extra patch was made.",
+    "connection/reset refresh has no observable HostBridge event in the current shell event mapper; pushed settings/credential/reference/adapter invalidations are wired."
+  ]
+}

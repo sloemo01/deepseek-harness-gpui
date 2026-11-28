@@ -1,0 +1,33 @@
+{
+  "lane":"composer-input-completion",
+  "baseCommit":"9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "oracle":"/Users/devin/repos/deepseek-harness",
+  "rustWorktree":"/Users/devin/dsh8-lane-composer-input-completion",
+  "viewport":"static inspection; no runnable viewport because disk saturation blocked compilation",
+  "oracleEvidence":[
+    "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx heroWorkspaceRow contains WorkspaceChip plus conversation.hero.agentPreset slot",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 506-596 render tools/modes/trailing seats including permission, plan, model and right slots",
+    "packages/client/ui-permission-presets/src/client/index.ts submits /permission <preset>",
+    "packages/client/ui-plan/src/client/index.ts exits through /plan off",
+    "packages/client/ui-model-selection/src/client/ModelSelect.tsx lines 547-704 expose model search plus root Model/Effort drilldown"
+  ],
+  "rustChanges":[
+    "rust/apps/dsh-gpui/src/main.rs lines 329-359 decode permissions.currentValue and plan active/pending projections",
+    "rust/apps/dsh-gpui/src/main.rs lines 4023-4055 submit session permission mutations through /permission <preset>",
+    "rust/apps/dsh-gpui/src/main.rs lines 11585-11612 create a session-scoped plan chip whose exit adapter submits /plan off",
+    "rust/apps/dsh-gpui/src/main.rs lines 11676-11713 update and inject session permission and plan controls",
+    "rust/apps/dsh-gpui/src/main.rs lines 11744-11775 group composer tools/modes/trailing controls to match InputBar",
+    "rust/apps/dsh-gpui/src/main.rs line 12103 moves the agent preset seat into the hero workspace row",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs lines 309-354 and 438-443 use exact permission glyph kinds rather than a generic shield"
+  ],
+  "confirmedRemainingDefects":[
+    "conversation.input.model is still absent from native GPUI: ui-model-selection has headless filtering/menu state but no GPUI selector implementation or session/selectModel adapter",
+    "voice input production adapter remains unintegrated; only experimental presentation/runtime crate exists and native microphone capture was not proven",
+    "right/left plugin extensibility slots are not mechanically reproduced in native GPUI"
+  ],
+  "validation":[
+    "static oracle/Rust path comparison completed",
+    "cargo check -p dsh-gpui attempted with mandated target; blocked by shared VM disk exhaustion before crate diagnostics (No space left on device)",
+    "cargo check -p dsh-client-ui-plan -p dsh-client-ui-permission-presets started after cleanup but had not reached target crate diagnostics within lane timeout; target deleted as required"
+  ]
+}

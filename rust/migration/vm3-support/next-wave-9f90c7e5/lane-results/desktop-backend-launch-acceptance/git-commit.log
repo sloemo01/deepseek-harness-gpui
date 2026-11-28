@@ -1,0 +1,2 @@
+[vm3rem8/desktop-backend-launch-acceptance c7c30102] Fix desktop first prompt and session stream lifecycle
+ 2 files changed, 22 insertions(+), 10 deletions(-)

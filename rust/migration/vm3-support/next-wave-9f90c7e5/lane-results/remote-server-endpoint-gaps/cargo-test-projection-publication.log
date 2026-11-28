@@ -1,0 +1,75 @@
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+   Compiling dsh-api-session-controller v0.0.0 (/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/api/session-controller)
+error: failed to write query cache to `/private/tmp/dsh8-remote-server-endpoint-gaps-target/debug/incremental/dsh_api_session_controller-3lf3g6otehd6u/s-hokyspzmrp-032l00s-working/query-cache.bin`: No space left on device (os error 28)
+
+error: could not compile `dsh-api-session-controller` (lib) due to 1 previous error

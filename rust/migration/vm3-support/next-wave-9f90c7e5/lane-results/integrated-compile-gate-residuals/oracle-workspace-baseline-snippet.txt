@@ -1,0 +1,29 @@
+    30	const wid = (id: string): WorkspaceId => id as WorkspaceId
+    31	
+    32	function workspace(
+    33	  id: string,
+    34	  sessionIds: readonly SessionId[] = [],
+    35	  updatedAt = '2026-01-01T00:00:00.000Z',
+    36	): WorkspaceView {
+    37	  return {
+    38	    workspaceId: wid(id),
+    39	    path: `/w/${id}`,
+    40	    title: id,
+    41	    sessionIds,
+    42	    createdAt: '2026-01-01T00:00:00.000Z',
+    43	    updatedAt,
+    44	  }
+    45	}
+   160	function modelFor(remote = new FakeWorkspaceRemote()): ClientWorkspaceModel {
+   161	  return new ClientWorkspaceModel(remote)
+   162	}
+   163	
+   164	function baseline(
+   165	  model: ClientWorkspaceModel,
+   166	  items: readonly WorkspaceView[] = [],
+   167	  archivedSessionIds: readonly SessionId[] = [],
+   168	  pinnedSessionIds: readonly SessionId[] = [],
+   169	): void {
+   170	  model.replaceBaseline({ items, archivedSessionIds, pinnedSessionIds })
+   171	}
+   172	

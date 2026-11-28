@@ -1,0 +1,134 @@
+{
+  "lane": "memory-process-tree-acceptance",
+  "status": "fixed-with-rss-acceptance-blocked",
+  "baseline": {
+    "central_checkout": "/Users/devin/dsh-main-9f90",
+    "central_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+    "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+    "canonical_checkout": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "branch": "vm3rem8/memory-process-tree-acceptance",
+  "worktree": "/Users/devin/dsh8-lane-memory-process-tree-acceptance",
+  "commit": "235a4f52fa2277a4debe27e2e2ac6b5d6d331e23",
+  "commit_parent": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "pushed": false,
+  "pr_opened": false,
+  "defects_confirmed": [
+    {
+      "id": "MEM-HOST-CHILD-ABANDONMENT",
+      "evidence": "Baseline rust/crates/host/src/supervisor.rs sets kill_on_drop(true) at line 201, but moves the Child into the exit-monitor task at lines 248-268; dropping the HostProcess owner did not drop that Child or signal the process group. Baseline had no Drop for HostProcess before line 468.",
+      "fix": "rust/crates/host/src/supervisor.rs lines 468-478 add Drop forwarding a hard kill through the supervisor; lines 1144-1210 add a Unix regression covering both root and grandchild in the owned process group."
+    },
+    {
+      "id": "MEM-CONTROL-STREAM-RETENTION",
+      "evidence": "Baseline SessionControlController::control returned a bare UnboundedReceiver and retained its sender in streams until a later broadcast happened to prune a closed receiver.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/control.rs lines 31-65 add SessionControlStream/StreamRegistration; lines 84-102 return it; lines 169-195 test immediate unregister and close_streams behavior."
+    },
+    {
+      "id": "MEM-LISTENER-BUFFER-ABANDONMENT",
+      "evidence": "Baseline ListenerBufferInput retained BufferCore after the consumer-side ListenerBuffer was dropped, so producer registrations and queued inputs could survive stream cancellation; ListenerBuffer had no Drop impl.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/listeners.rs lines 306-313 dispose on Drop; lines 406-445 test cleanup exactly once and rejection of post-drop input."
+    },
+    {
+      "id": "MEM-PROJECTION-STORE-CYCLE",
+      "evidence": "Baseline rust/crates/api/session-controller/src/units/u003/manager.rs captured projections = store.clone() inside the store's own any-listener, while ProjectionValueStore stores that listener in the same inner Arc (projections.rs lines 115-129), creating an Arc cycle. dispose did not drain projection stores or subscriptions.",
+      "fix": "manager.rs lines 361-395 drain stores/subscriptions/load state and unsubscribe during dispose; lines 406-428 resolve the current store through manager state instead of capturing it; lines 850-853 unsubscribe when a catalog projection is removed."
+    },
+    {
+      "id": "MEM-BACKEND-GPUI-DEPENDENCY",
+      "evidence": "Baseline cargo tree --locked -p dsh-session-session-projection -e normal contained 15 gpui-package lines through unconditional timeline UI dependencies.",
+      "fix": "rust/crates/experimental/timeline/Cargo.toml lines 8-22 add a default ui feature and optional UI dependencies; timeline unit modules gate GPUI units; rust/crates/session/session-projection/Cargo.toml line 13 uses default-features=false. Fixed cargo tree count is 0."
+    },
+    {
+      "id": "MEM-FILES-FACE-SUBSCRIPTION",
+      "evidence": "Baseline rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs dropped the unsubscribe closure returned by face.store.subscribe immediately; cargo check emitted 'unused boxed Fn trait object'. A store cloned outside the face could retain the dead listener after face teardown.",
+      "fix": "face.rs lines 275-280 and 336-346 own and invoke the unsubscribe closure from Drop; lines 319-329 store it at construction."
+    }
+  ],
+  "files_changed": [
+    "rust/crates/host/src/supervisor.rs",
+    "rust/crates/api/session-controller/src/units/u002/control.rs",
+    "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+    "rust/crates/api/session-controller/src/units/u003/manager.rs",
+    "rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs",
+    "rust/crates/experimental/timeline/Cargo.toml",
+    "rust/crates/experimental/timeline/src/units/mod.rs",
+    "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+    "rust/crates/session/session-projection/Cargo.toml"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-host --no-default-features",
+      "exit": 0,
+      "evidence": "20 passed, 0 failed; includes supervisor::tests::dropping_host_process_kills_unstopped_process_group ... ok"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-api-session-controller",
+      "exit": 101,
+      "evidence": "48 passed, 2 failed. New tests dropping_control_stream_unregisters_without_waiting_for_broadcast, close_streams_still_closes_live_receivers, and dropping_buffer_closes_inputs_and_runs_cleanup_once passed. Failures were projection_publication::tests::shipped_composition_registers_all_publication_folds (implementation emits tokenMeasurement/contextPressure/contextBreakdown keys absent from stale expectation) and control_baseline_and_frames_publish_registered_projection_values (lastPromptAt current timestamp instead of fixture 2000). rust/crates/api/session-controller/src/units/u002/projection_publication.rs is unchanged in this lane, so these are baseline integration mismatches, not introduced by the memory fixes."
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-client-ui-sidebar-files",
+      "exit": 0,
+      "evidence": "Finished dev profile in 32.27s. The prior 'unused boxed Fn trait object' warning at face.rs store.subscribe is gone; only unrelated pre-existing warnings remain."
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-experimental-timeline",
+      "exit": 0,
+      "evidence": "Default ui feature build finished in 5.15s with pre-existing unused warnings only."
+    },
+    {
+      "command": "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-experimental-timeline --no-default-features",
+      "exit": 0,
+      "evidence": "Backend/no-UI feature build finished in 15.80s."
+    },
+    {
+      "command": "cargo tree --locked -p dsh-session-session-projection -e normal | grep -c gpui",
+      "baseline_output": "15",
+      "fixed_output": "gpui-count=0",
+      "evidence": "Backend session-projection graph no longer includes GPUI."
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "evidence": "No whitespace errors."
+    },
+    {
+      "command": "test ! -e /tmp/dsh8-memory-process-tree-acceptance-target",
+      "exit": 0,
+      "evidence": "cargo-target-absent; temporary target directory was deleted before completion."
+    }
+  ],
+  "process_tree_rss_acceptance": {
+    "target_mib": 150,
+    "measured": false,
+    "accepted": false,
+    "scope": "base/light-use dsh-gpui plus supervised dsh desktop-host process tree",
+    "blocker": "No launchable process tree could be produced on the shared VM. A focused debug cargo build of only '-p dsh -p dsh-gpui' first failed with os error 28 (No space left on device) after the temporary target reached 6.2 GiB. After deleting 2.2 GiB of incremental state and retrying with CARGO_INCREMENTAL=0, the target reached 8.1 GiB while the shared filesystem had only 296 MiB free; the build was terminated before either debug binary linked. The target directory was deleted as required. No /tmp/dsh8-memory-process-tree-acceptance-target/debug/dsh or dsh-gpui binary existed, so launching and summing process-tree RSS would have been fabricated. A debug build would also not be a production-like final-memory proof even if it had linked.",
+    "commands_attempted": [
+      "CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo build -p dsh -p dsh-gpui",
+      "CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo build -p dsh -p dsh-gpui"
+    ],
+    "disk_evidence": [
+      "before cleanup: /tmp/dsh8-memory-process-tree-acceptance-target 6.2G, filesystem 1.8Gi available",
+      "retry growth: target 8.1G, filesystem 296Mi available",
+      "after required deletion: cargo-target-absent"
+    ],
+    "required_next_step": "Run the acceptance on a runner with enough disk for a release or intentionally provisioned debug build, then launch dsh-gpui with the real sibling dsh desktop-host, sample each pid's RSS from the owned process tree at base idle and after light use, and report UI and Host separately as required by rust/migration/fusion/oom-and-operational-issue-research.md lines 7 and 99."
+  },
+  "static_integration_verification": [
+    "rust/apps/dsh-gpui/src/launch.rs lines 127-136 route confirmed quit through BackendController::close under a 21s bound.",
+    "rust/crates/host/src/supervisor.rs lines 866-887 serialize backend stop/cancel, and lines 427-458 retain the graceful/SIGTERM/SIGKILL stop ladder.",
+    "rust/apps/dsh-gpui/src/main.rs line 2121 drops desktop carrier subscriptions; line 2674 drops shell settings/update resources.",
+    "rust/apps/dsh-gpui/src/remote.rs lines 548 and 1697 stop/abort workspace-follow and session-control tasks when their owners drop.",
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs lines 601-639 delegate close through retention or directly to provider terminate.",
+    "rust/crates/shell/bash-local/src/units/u110b/process.rs lines 288, 468, and 501-521 place local shell children in their own process group and escalate process-group termination."
+  ],
+  "visual_or_ui_behavior_lane": false,
+  "screenshots_required": false,
+  "notes": [
+    "No vm3rem/* or vm3rem2/* branch was merged, cherry-picked, checked out, or reused as a branch input; the worktree was created directly from 9f90c7e5.",
+    "Central and oracle checkouts were not edited.",
+    "No commit was pushed and no PR was opened."
+  ]
+}

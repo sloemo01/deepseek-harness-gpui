@@ -1,0 +1,36 @@
+   930	    }
+   931	
+   932	    #[test]
+   933	    fn sidebar_renderer_escapes_titles_and_preserves_rows() {
+   934	        let mut controller = NavigationController::new();
+   935	        controller.replace_baseline(SidebarBaseline {
+   936	            workspaces: vec![WorkspaceRecord {
+   937	                id: "w".into(),
+   938	                title: "<bad>".into(),
+   939	                path: None,
+   940	                created_at: 1,
+   941	                updated_at: 1,
+   942	            }],
+   943	            workspace_order: vec!["w".into()],
+   944	            sessions: vec![SessionRecord {
+   945	                id: "s".into(),
+   946	                title: "Session".into(),
+   947	                workspace_id: Some("w".into()),
+   948	                cwd: None,
+   949	                created_at: 1,
+   950	                updated_at: 1,
+   951	                activity_at: 1,
+   952	                archived: false,
+   953	                pinned: false,
+   954	                unread: false,
+   955	                running: false,
+   956	                continuation_of: None,
+   957	            }],
+   958	        });
+   959	        let input = BrowserRendererInput {
+   960	            slot: "shell.sidebar".into(),
+   961	            contribution: "workspace-navigation".into(),
+   962	            session_id: None,
+   963	            data: serde_json::to_value(controller.projection()).unwrap(),
+   964	        };
+   965	        let html = render_navigation_sidebar(&input).unwrap();

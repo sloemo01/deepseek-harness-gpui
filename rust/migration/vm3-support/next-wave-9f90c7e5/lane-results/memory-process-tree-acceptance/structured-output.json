@@ -1,0 +1,37 @@
+{
+  "summary": "Verified memory Drop/topology/supervision integration from 9f90c7e5, confirmed six isolated memory/process-tree defects, fixed them locally in vm3rem8/memory-process-tree-acceptance commit 235a4f52fa2277a4debe27e2e2ac6b5d6d331e23, and produced machine-readable artifacts. Honest base/light-use process-tree RSS acceptance is not claimed: the focused dsh+dsh-gpui build could not link on the shared VM because its temporary target exceeded 8.1 GiB and the filesystem reached 296 MiB free before binaries existed. The temporary target was deleted.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-9f90c7e5/lane-results/memory-process-tree-acceptance",
+  "status": "fixed-with-rss-acceptance-blocked",
+  "defects_confirmed": [
+    "MEM-HOST-CHILD-ABANDONMENT: baseline rust/crates/host/src/supervisor.rs set kill_on_drop at line 201 but moved Child into the monitor task at lines 248-268; dropping HostProcess did not terminate the process group.",
+    "MEM-CONTROL-STREAM-RETENTION: baseline rust/crates/api/session-controller/src/units/u002/control.rs retained server senders for dropped control receivers until a later broadcast pruned them.",
+    "MEM-LISTENER-BUFFER-ABANDONMENT: baseline rust/crates/api/session-controller/src/units/u002/listeners.rs had no ListenerBuffer Drop, so producer inputs/cleanup could survive consumer stream cancellation.",
+    "MEM-PROJECTION-STORE-CYCLE: baseline rust/crates/api/session-controller/src/units/u003/manager.rs captured the projection store inside its own listener, while dispose did not drain stores/subscriptions.",
+    "MEM-BACKEND-GPUI-DEPENDENCY: baseline session-projection cargo graph contained 15 gpui package lines through unconditional timeline UI dependencies.",
+    "MEM-FILES-FACE-SUBSCRIPTION: baseline rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs dropped the unsubscribe closure returned by store.subscribe, leaving a dead listener when the store outlived the face."
+  ],
+  "fixes_made": [
+    "rust/crates/host/src/supervisor.rs lines 468-478: HostProcess Drop now forwards a hard kill through the supervisor; lines 1144-1210 add a Unix root+grandchild process-group regression test.",
+    "rust/crates/api/session-controller/src/units/u002/control.rs lines 31-65 and 84-102: SessionControlStream unregisters immediately on drop; lines 169-195 add tests.",
+    "rust/crates/api/session-controller/src/units/u002/listeners.rs lines 306-313: ListenerBuffer Drop disposes shared inputs/cleanup; lines 406-445 add tests.",
+    "rust/crates/api/session-controller/src/units/u003/manager.rs lines 361-395, 406-428, and 850-853: dispose/removal drains and unsubscribes projection state and listeners no longer capture their own store.",
+    "rust/crates/experimental/timeline/Cargo.toml lines 8-22 plus timeline module gates and rust/crates/session/session-projection/Cargo.toml line 13: timeline UI is behind default feature ui and backend session-projection uses default-features=false.",
+    "rust/crates/client/ui-sidebar-files/src/units/u162b/face.rs lines 275-280, 319-329, and 336-346: FilesFace owns and invokes its store unsubscribe closure from Drop."
+  ],
+  "branch": "vm3rem8/memory-process-tree-acceptance",
+  "commit": "235a4f52fa2277a4debe27e2e2ac6b5d6d331e23",
+  "validation": [
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-host --no-default-features — 20 passed, 0 failed, including dropping_host_process_kills_unstopped_process_group.",
+    "PARTIAL/PRE-EXISTING FAILURES: cargo test -p dsh-api-session-controller — 48 passed, 2 failed; all three new memory tests passed. Failures were in unchanged projection_publication.rs tests: stale projection-key expectation and lastPromptAt timestamp mismatch.",
+    "PASS: cargo check -p dsh-client-ui-sidebar-files — finished; former unused boxed subscription warning gone.",
+    "PASS: cargo check -p dsh-experimental-timeline — default ui feature compile finished.",
+    "PASS: cargo check -p dsh-experimental-timeline --no-default-features — backend/no-UI compile finished.",
+    "PASS: cargo tree topology proof — baseline gpui count 15, fixed gpui-count=0 for dsh-session-session-projection.",
+    "PASS: git diff --check — no whitespace errors.",
+    "PASS: temporary cargo target deleted; test ! -e /tmp/dsh8-memory-process-tree-acceptance-target emitted cargo-target-absent."
+  ],
+  "blockers": [
+    "sub-150MiB base/light-use process-tree RSS acceptance remains unmeasured: focused cargo build -p dsh -p dsh-gpui first failed with No space left on device after target reached 6.2 GiB; retry with CARGO_INCREMENTAL=0 reached 8.1 GiB while only 296 MiB remained, was terminated before debug binaries linked, and no real process tree could be launched.",
+    "A clean full dsh-api-session-controller test run is blocked by two baseline projection-publication expectation mismatches in unchanged code; these are outside the isolated memory fixes and were not expanded into this lane."
+  ]
+}

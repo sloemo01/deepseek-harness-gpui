@@ -1,0 +1,356 @@
+{
+  "schema": "dsh.vm3.wave8.desktop-backend-launch-acceptance.v1",
+  "central": {
+    "path": "/Users/devin/dsh-main-9f90",
+    "commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6"
+  },
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "worktree": {
+    "path": "/Users/devin/dsh8-lane-desktop-backend-launch-acceptance",
+    "branch": "vm3rem8/desktop-backend-launch-acceptance",
+    "head_before_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6"
+  },
+  "viewport": null,
+  "visual_evidence": "not applicable: backend launch/client-wire lane; no UI screenshot oracle was runnable without a compiled desktop binary",
+  "checks": [
+    {
+      "id": "startup-executor-native-factory-present",
+      "passed": true,
+      "detail": "The former missing TypeScript startup executor artifact is no longer the launch blocker: tool-executor-native is a required startup entry and has a Rust NativeFactory.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/boot.rs",
+          "line": 18,
+          "needle": "\"tool-executor-native\"",
+          "present": true,
+          "note": "required startup entry"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 558,
+          "needle": "struct ToolExecutorNativeFactory",
+          "present": true,
+          "note": "native factory implementation"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 773,
+          "needle": "\"@deepseek-ai/dsh-tool-executor-native\"",
+          "present": true,
+          "note": "factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/runtime_boot.rs",
+          "line": 497,
+          "needle": "app_boot::register_builtin_factories(&mut registry);",
+          "present": true,
+          "note": "production boot registers builtin native factories"
+        }
+      ]
+    },
+    {
+      "id": "profile-service-composition-present",
+      "passed": true,
+      "detail": "Core factories exist for the required service names and desktop boot goes through the loader; the desktop transport also writes its bound port back into the webServer service.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 755,
+          "needle": "\"@deepseek-ai/dsh-session\"",
+          "present": true,
+          "note": "sessions factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 757,
+          "needle": "\"@deepseek-ai/dsh-session-projection\"",
+          "present": true,
+          "note": "sessionProjections factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 761,
+          "needle": "\"@deepseek-ai/dsh-agent\"",
+          "present": true,
+          "note": "agents factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 765,
+          "needle": "\"@deepseek-ai/dsh-system-prompt\"",
+          "present": true,
+          "note": "systemPrompt factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 769,
+          "needle": "\"@deepseek-ai/dsh-tools\"",
+          "present": true,
+          "note": "tools factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 812,
+          "needle": "\"@deepseek-ai/dsh-host-webserver\"",
+          "present": true,
+          "note": "webServer factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 816,
+          "needle": "\"@deepseek-ai/dsh-web-app\"",
+          "present": true,
+          "note": "webRuntime factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 820,
+          "needle": "\"@deepseek-ai/dsh-client-modules\"",
+          "present": true,
+          "note": "clientModules factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+          "line": 824,
+          "needle": "\"@deepseek-ai/dsh-client-connection\"",
+          "present": true,
+          "note": "connection factory registration"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/runtime_boot.rs",
+          "line": 525,
+          "needle": "required_startup_entry_ids()",
+          "present": true,
+          "note": "required startup policy used"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/desktop.rs",
+          "line": 196,
+          "needle": ".get::<dsh_host_webserver::units::u007c::WebServer>(\"webServer\")",
+          "present": true,
+          "note": "desktop host reads loader webServer service"
+        }
+      ]
+    },
+    {
+      "id": "desktop-remote-parallel-browserbackend-confirmed",
+      "passed": true,
+      "detail": "install_desktop_remote still constructs a separate BrowserBackend from a state root instead of consuming the booted agents/sessions/tools/systemPrompt/sessionProjections/loader composition.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/desktop_remote.rs",
+          "line": 86,
+          "needle": "BrowserBackend::open(state_root)",
+          "present": true,
+          "note": "parallel backend construction"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs",
+          "line": 452,
+          "needle": "persistence: JsonlSessionPersistence",
+          "present": true,
+          "note": "duplicate session persistence ownership"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs",
+          "line": 458,
+          "needle": "projections: Arc<SessionProjectionRuntime>",
+          "present": true,
+          "note": "duplicate projection runtime ownership"
+        }
+      ]
+    },
+    {
+      "id": "native-session-composition-not-used-in-production",
+      "passed": true,
+      "detail": "NativeSessionComposition remains confined to its defining crate/tests; production desktop remote does not compose it.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/api/session-controller/src/units/u002/composition.rs",
+          "line": 232,
+          "needle": "pub struct NativeSessionComposition",
+          "present": true,
+          "note": "definition"
+        },
+        {
+          "grep_reference_count": 4,
+          "references_outside_defining_crate": []
+        }
+      ]
+    },
+    {
+      "id": "browserbackend-first-prompt-unconditionally-rejected",
+      "passed": true,
+      "detail": "BrowserBackend session/prompt reads the durable session and then returns session/agent-unavailable before any model request or turn event.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs",
+          "line": 1129,
+          "needle": "async fn session_prompt",
+          "present": true,
+          "note": "prompt method"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs",
+          "line": 1149,
+          "needle": "\"session/agent-unavailable\"",
+          "present": true,
+          "note": "unconditional rejection"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/web/src/backend.rs",
+          "line": 1150,
+          "needle": "no production agent-loop/model adapter is composed",
+          "present": true,
+          "note": "explicit implementation admission"
+        }
+      ]
+    },
+    {
+      "id": "websocket-handshake-and-reactor-guards-present",
+      "passed": true,
+      "detail": "The client mux handshake uses IntoClientRequest (therefore sec-websocket-key and upgrade headers are generated), and the GPUI main thread enters the launch Tokio runtime before client services spawn tasks.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 1029,
+          "needle": "IntoClientRequest",
+          "present": true,
+          "note": "handshake constructor"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 1031,
+          "needle": "mux_url(base_url).into_client_request()?",
+          "present": true,
+          "note": "request preserves generated websocket headers"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 1033,
+          "needle": "(\"cookie\", cookie)",
+          "present": true,
+          "note": "authenticated handshake"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+          "line": 12825,
+          "needle": "let _runtime_context = host_bridge.runtime.enter();",
+          "present": true,
+          "note": "reactor entered on GPUI main thread"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh/src/desktop_remote.rs",
+          "line": 210,
+          "needle": "desktop_remote_accepts_remote_mux_websocket_upgrade",
+          "present": true,
+          "note": "focused host mux test exists"
+        }
+      ]
+    },
+    {
+      "id": "client-first-prompt-submission-defect-and-fix",
+      "passed": true,
+      "detail": "Oracle sendSession pairs beginSubmission with session.prompt using the same requestId. Central only registered the echo; the branch now sends the exact text prompt with the same requestId.",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "line": 288,
+          "needle": "const submission = session.beginSubmission",
+          "present": true,
+          "note": "oracle echo registration"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts",
+          "line": 314,
+          "needle": "session.prompt(content, mode, signal, submission.requestId)",
+          "present": true,
+          "note": "oracle exact prompt/requestId pairing"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs",
+          "line": 633,
+          "needle": "session.begin_submission",
+          "present": true,
+          "note": "central echo registration without prompt"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/apps/dsh-gpui/src/main.rs",
+          "line": 644,
+          "needle": ".prompt(content, PromptMode::Queue, None, Some(request_id))",
+          "present": true,
+          "note": "fixed prompt send"
+        }
+      ]
+    },
+    {
+      "id": "client-session-follow-restart-defect-and-fix",
+      "passed": true,
+      "detail": "Central restart marked the shared lifetime stop true and then subscribed the replacement to the same already-stopped token. The branch aborts only the prior generation task and leaves the lifetime token untouched.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 889,
+          "needle": "fn restart(&self)",
+          "present": true,
+          "note": "central restart implementation"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 892,
+          "needle": "self.stop.send_replace(true);",
+          "present": true,
+          "note": "central poisoned lifetime token"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 900,
+          "needle": "task.abort();",
+          "present": true,
+          "note": "fixed generation replacement"
+        },
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/crates/api/session-controller/src/units/u003/session.rs",
+          "line": 811,
+          "needle": "stream.restart();",
+          "present": true,
+          "note": "object layer depends on restart"
+        }
+      ]
+    },
+    {
+      "id": "client-session-follow-failure-publication-fix",
+      "passed": true,
+      "detail": "Central stored StreamFailureListener but never invoked it, so post-open terminal stream failures never reached Session.open_error. The branch publishes failures only after the opening snapshot.",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 676,
+          "needle": "failed: StreamFailureListener",
+          "present": true,
+          "note": "listener stored but unused in central"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-desktop-backend-launch-acceptance/rust/apps/dsh-gpui/src/remote.rs",
+          "line": 856,
+          "needle": "failed(error.clone());",
+          "present": true,
+          "note": "fixed post-open failure publication"
+        }
+      ]
+    }
+  ],
+  "defects_confirmed": [
+    "CLIENT-FIRST-PROMPT-NOT-SENT",
+    "CLIENT-SESSION-FOLLOW-RESTART-DEAD",
+    "CLIENT-SESSION-FOLLOW-FAILURE-DROPPED",
+    "BACKEND-PARALLEL-BROWSERBACKEND-NO-AGENT"
+  ],
+  "vm4_owned_blockers": [
+    "install_desktop_remote constructs a parallel BrowserBackend instead of consuming booted production composition",
+    "BrowserBackend session/prompt unconditionally returns session/agent-unavailable before model execution"
+  ]
+}

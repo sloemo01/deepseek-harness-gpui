@@ -1,0 +1,37 @@
+    24	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+    25	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+    26	pub struct WorkspaceRecord {
+    27	    pub id: WorkspaceId,
+    28	    pub title: String,
+    29	    #[serde(default, skip_serializing_if = "Option::is_none")]
+    30	    pub path: Option<String>,
+    31	    /// Accounted Sessions in the Host Workspace's manual order. This
+    32	    /// membership list is authoritative; Session `workspace_id` is retained
+    33	    /// only as a compatibility hint for adapters that predate workspace
+    34	    /// membership frames.
+    35	    #[serde(default)]
+    36	    pub session_ids: Vec<SessionId>,
+    37	    #[serde(default)]
+    38	    pub created_at: i64,
+    39	    #[serde(default)]
+    40	    pub updated_at: i64,
+    41	}
+    42	
+   109	#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+   110	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   111	pub struct SidebarBaseline {
+   112	    #[serde(default)]
+   113	    pub workspaces: Vec<WorkspaceRecord>,
+   114	    #[serde(default)]
+   115	    pub workspace_order: Vec<WorkspaceId>,
+   116	    #[serde(default)]
+   117	    pub sessions: Vec<SessionRecord>,
+   118	    /// Complete archived set from the Workspace follow baseline.
+   119	    #[serde(default)]
+   120	    pub archived_session_ids: Vec<SessionId>,
+   121	    /// Complete pin set from the Workspace follow baseline, most recently
+   122	    /// pinned first.
+   123	    #[serde(default)]
+   124	    pub pinned_session_ids: Vec<SessionId>,
+   125	}
+   126	

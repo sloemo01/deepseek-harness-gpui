@@ -1,0 +1,56 @@
+     1	/** One-time Windows confirmation before hiding the application in the tray. */
+     2	
+     3	import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+     4	import { dirname } from 'node:path'
+     5	import type { MessageBoxOptions, MessageBoxReturnValue } from 'electron'
+     6	import type { DesktopLocale } from './locale.ts'
+     7	
+     8	/** Persistent acknowledgement and the shared shell dialog. */
+     9	export interface DesktopBackgroundNoticeOptions {
+    10	  /** Acknowledgement under Electron userData; updates retain it and uninstall removes it. */
+    11	  readonly markerPath: string
+    12	  readonly locale: () => DesktopLocale
+    13	  readonly show: (options: MessageBoxOptions) => Promise<MessageBoxReturnValue>
+    14	  readonly focus: () => void
+    15	}
+    16	
+    17	/** Only an explicit acknowledgement permits the first hide; cancelled prompts remain eligible. */
+    18	export class DesktopBackgroundNotice {
+    19	  private acknowledged = false
+    20	  private pending = false
+    21	  private disposed = false
+    22	
+    23	  /** @param options - Marker path, localized copy, and shell dialog actions. */
+    24	  constructor(private readonly options: DesktopBackgroundNoticeOptions) {}
+    25	
+    26	  /**
+    27	   * Request a window hide, prompting until acknowledged and coalescing repeated requests.
+    28	   * @param hide - Hide the still-owned window after acknowledgement, or immediately when already recorded.
+    29	   */
+    30	  close(hide: () => void): void {
+    31	    if (this.disposed) return
+    32	    if (this.pending) { this.options.focus(); return }
+    33	    if (this.acknowledged || existsSync(this.options.markerPath)) { hide(); return }
+    34	    this.pending = true
+    35	    void this.confirm(hide)
+    36	  }
+    37	
+    38	  /** Ignore late dialog responses after application shutdown begins. */
+    39	  dispose(): void { this.disposed = true }
+    40	
+    41	  private async confirm(hide: () => void): Promise<void> {
+    42	    try {
+    43	      const { messages } = this.options.locale()
+    44	      const result = await this.options.show({ type: 'info', title: messages.aboutProduct,
+    45	        message: messages.backgroundNoticeBody, buttons: [messages.backgroundNoticeConfirm], defaultId: 0, cancelId: -1 })
+    46	      if (this.disposed || result.response !== 0) return
+    47	      this.acknowledged = true
+    48	      try {
+    49	        mkdirSync(dirname(this.options.markerPath), { recursive: true })
+    50	        writeFileSync(this.options.markerPath, '')
+    51	      } catch (error) { console.warn('desktop tray: could not record background confirmation', error) }
+    52	      hide()
+    53	    } catch (error) { console.warn('desktop tray: background confirmation unavailable', error) }
+    54	    finally { this.pending = false }
+    55	  }
+    56	}

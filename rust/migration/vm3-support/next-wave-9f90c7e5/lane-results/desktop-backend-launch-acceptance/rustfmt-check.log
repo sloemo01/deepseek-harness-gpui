@@ -1,0 +1,2 @@
+command: rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/remote.rs
+exit: 0

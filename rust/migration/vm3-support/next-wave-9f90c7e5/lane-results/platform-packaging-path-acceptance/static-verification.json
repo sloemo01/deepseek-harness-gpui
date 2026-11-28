@@ -1,0 +1,293 @@
+{
+  "schema": "dsh.vm3.platform-packaging-path-acceptance.static-verification.v1",
+  "base_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "branch": "vm3rem8/platform-packaging-path-acceptance",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_readonly": "/Users/devin/dsh-main-9f90",
+  "branch_worktree": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance",
+  "viewport": "not_applicable_exact_launch_blocking_static_evidence",
+  "checks": [
+    {
+      "id": "oracle.main-window-hidden",
+      "status": "pass",
+      "summary": "TypeScript oracle creates the main BrowserWindow hidden by default",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts",
+          "line": 264,
+          "text": "function createWindow(preload: string, show = false, primary = false): BrowserWindow {"
+        }
+      ]
+    },
+    {
+      "id": "rust.main-window-hidden-focus-appid",
+      "status": "pass",
+      "summary": "Rust main window now starts hidden/unfocused and receives an explicit app id",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/ui-prelude/src/window.rs",
+          "line": 39,
+          "text": "focus: false,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/ui-prelude/src/window.rs",
+          "line": 40,
+          "text": "show: false,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/ui-prelude/src/window.rs",
+          "line": 38,
+          "text": "app_id: Some(app_id.into()),"
+        }
+      ]
+    },
+    {
+      "id": "rust.initial-surface-gate",
+      "status": "pass",
+      "summary": "Rust startup activation is gated until the first surface/error is selected",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs",
+          "line": 527,
+          "text": "initial_surface_ready: bool,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs",
+          "line": 12808,
+          "text": "fn reveal_initial_surface(runtime: Entity<ChatRuntime>, cx: &mut App) {"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs",
+          "line": 12831,
+          "text": "if !runtime.read(cx).initial_surface_ready {"
+        }
+      ]
+    },
+    {
+      "id": "oracle.welcome-window-contract",
+      "status": "pass",
+      "summary": "TypeScript oracle fixes Welcome at 600x700, initially hidden, macOS menu vibrancy, Windows acrylic",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts",
+          "line": 18,
+          "text": "width: 600,"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts",
+          "line": 19,
+          "text": "height: 700,"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts",
+          "line": 25,
+          "text": "show: false,"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts",
+          "line": 31,
+          "text": "vibrancy: 'menu',"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts",
+          "line": 37,
+          "text": "backgroundMaterial: 'acrylic',"
+        }
+      ]
+    },
+    {
+      "id": "rust.welcome-conversion-unit",
+      "status": "pass",
+      "summary": "Converted Rust welcome decision unit preserves the oracle dimensions/materials",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs",
+          "line": 82,
+          "text": "width: 600,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs",
+          "line": 83,
+          "text": "height: 700,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs",
+          "line": 89,
+          "text": "show: false,"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs",
+          "line": 98,
+          "text": "vibrancy: mac.then_some(\"menu\"),"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs",
+          "line": 105,
+          "text": "background_material: windows.then_some(\"acrylic\"),"
+        }
+      ]
+    },
+    {
+      "id": "rust.welcome-integration",
+      "status": "gap",
+      "summary": "dsh-gpui still does not instantiate the converted welcome window or account-flow startup selection; broad integration remains outside this isolated lane",
+      "evidence": {
+        "grep_welcome_window_options_in_dsh_gpui": 0,
+        "conversion_unit": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u013d/welcome_window.rs"
+      }
+    },
+    {
+      "id": "oracle.windows-fully-qualified-before-normalization",
+      "status": "pass",
+      "summary": "TypeScript oracle classifies fully qualified native Windows paths before any workspace-relative interpretation",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/workspace/workspace/src/paths.ts",
+          "line": 16,
+          "text": "export function fullyQualifiedWorkspacePath("
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/workspace/workspace/src/paths.ts",
+          "line": 22,
+          "text": "return win32.isAbsolute(path) && root !== '\\\\' && root !== '/'"
+        }
+      ]
+    },
+    {
+      "id": "rust.windows-path-classification-order",
+      "status": "pass",
+      "summary": "Rust workspace_relative now classifies native absolute paths before replacing backslashes",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/workspace_files.rs",
+          "line": 171,
+          "text": "if fully_qualified_workspace_path_on_host(path)"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/workspace_files.rs",
+          "line": 176,
+          "text": "let path = path.replace('\\\\', \"/\");"
+        }
+      ]
+    },
+    {
+      "id": "oracle.file-url-segment-decoding",
+      "status": "pass",
+      "summary": "TypeScript oracle parses file URLs and decodeURIComponents each path segment",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts",
+          "line": 198,
+          "text": "function workspacePathOf(rootUrl: string, targetUrl: string): string {"
+        },
+        {
+          "path": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts",
+          "line": 202,
+          "text": "return target.slice(root.length + 1).split('/').map(decodeURIComponent).join('/')"
+        }
+      ]
+    },
+    {
+      "id": "rust.file-url-segment-decoding",
+      "status": "pass",
+      "summary": "Rust workspace_path_of now parses URLs and percent-decodes each segment once, with regression coverage",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+          "line": 287,
+          "text": "url::Url::parse(value)"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+          "line": 301,
+          "text": "percent_encoding::percent_decode_str(segment)"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+          "line": 502,
+          "text": "fn workspace_paths_decode_file_url_path_segments_once() {"
+        }
+      ]
+    },
+    {
+      "id": "oracle.update-settings-diagnostic-private-flush",
+      "status": "pass",
+      "summary": "TypeScript oracle writes update settings save diagnostics with private mode and flush",
+      "evidence": [
+        {
+          "path": "/Users/devin/repos/deepseek-harness/apps/desktop/src/update-settings.ts",
+          "line": 46,
+          "text": "try { appendFileSync(`${this.path}.save.jsonl`, `${JSON.stringify(entry)}\\n`, { mode: 0o600, flush: true }) } catch (logError) {"
+        }
+      ]
+    },
+    {
+      "id": "rust.update-settings-diagnostic-private-flush",
+      "status": "pass",
+      "summary": "Rust update settings diagnostic log now uses 0600 on Unix and sync_data durability",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u012d/update_settings.rs",
+          "line": 107,
+          "text": "options.mode(0o600);"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u012d/update_settings.rs",
+          "line": 111,
+          "text": "writeln!(file, \"{entry}\").and_then(|()| file.sync_data())"
+        }
+      ]
+    },
+    {
+      "id": "rust.windows-tray-menu-updater-integration",
+      "status": "gap",
+      "summary": "Windows tray/background notice, native menu installation, and updater coordinator remain absent from the running dsh-gpui shell; converted decision units exist but integration is broad",
+      "evidence": {
+        "set_menus_matches": 0,
+        "tray_matches": 0,
+        "update_coordinator_matches": 0,
+        "converted_menu_unit": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u016c/menu.rs",
+        "converted_update_unit": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/desktop/src/units/u014c/update_coordinator.rs"
+      }
+    },
+    {
+      "id": "rust.single-instance-and-deep-link-present",
+      "status": "pass",
+      "summary": "Contrary to the shallow harness probes, single-instance ownership and dsh open URL routing are present in launch.rs",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/launch.rs",
+          "line": 48,
+          "text": "match instance::claim(&instance_directory(), &Activation::Focus) {"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/launch.rs",
+          "line": 97,
+          "text": "pub fn open_urls(&self, urls: Vec<String>) {"
+        },
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/launch.rs",
+          "line": 98,
+          "text": "for activation in urls.iter().filter_map(|url| instance::deep_link(url)) {"
+        }
+      ]
+    },
+    {
+      "id": "harness.window-metrics-static-false-positive",
+      "status": "gap",
+      "summary": "The packaging harness expects literal metrics in ui-prelude/src/metrics.rs, but central re-exports dsh_client_ui_core::layout::metrics; the four chrome FAILs are static-token false positives rather than product defects",
+      "evidence": [
+        {
+          "path": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/ui-prelude/src/metrics.rs",
+          "line": 3,
+          "text": "pub use dsh_client_ui_core::layout::metrics::*;"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "pass": 12,
+    "fail": 0,
+    "gap": 3
+  }
+}

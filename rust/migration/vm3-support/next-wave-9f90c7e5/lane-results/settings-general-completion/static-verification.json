@@ -1,0 +1,107 @@
+{
+  "lane": "settings-general-completion",
+  "base_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "branch": "vm3rem8/settings-general-completion",
+  "worktree": "/Users/devin/dsh8-lane-settings-general-completion",
+  "timestamp": "2026-11-28T04:34:44-0800",
+  "oracle_paths": {
+    "transcript": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx",
+    "link_opening": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx",
+    "performance": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx",
+    "enter_behavior": "/Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx",
+    "preference_css": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/settings/PreferenceRow.module.css",
+    "provider_editor": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/ProviderEditor.tsx",
+    "models_invalidations": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/index.ts"
+  },
+  "rust_paths": {
+    "shell": "/Users/devin/dsh8-lane-settings-general-completion/rust/apps/dsh-gpui/src/main.rs",
+    "models": "/Users/devin/dsh8-lane-settings-general-completion/rust/apps/dsh-gpui/src/models_settings.rs",
+    "transcript_component": "/Users/devin/dsh8-lane-settings-general-completion/rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs",
+    "preference_component": "/Users/devin/dsh8-lane-settings-general-completion/rust/crates/client/ui-chat/src/units/u116d/preference_row.rs",
+    "enter_component": "/Users/devin/dsh8-lane-settings-general-completion/rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs"
+  },
+  "viewport": "1440x900 oracle reference; GPUI row narrow breakpoint is width <= 767 CSS px",
+  "oracle_screenshot_reference": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-af0cacb860/lane-results/general-settings-oracle-diff/oracle-settings-general-1440x900.png",
+  "static_checks": [
+    {
+      "name": "transcript rows mount exact migrated entity",
+      "passed": true,
+      "evidence": "main.rs creates Entity<TranscriptViewRowView> and mounts it in general_settings_body"
+    },
+    {
+      "name": "transcript settings synchronize from settings mirror",
+      "passed": true,
+      "evidence": "ui-chat values parse_saved/parse then update row state"
+    },
+    {
+      "name": "busy Enter mounts exact migrated entity",
+      "passed": true,
+      "evidence": "ui-conversation busyEnter is persisted through settings/mutate"
+    },
+    {
+      "name": "busy Enter narrow media measurement implemented",
+      "passed": true,
+      "evidence": "EnterBehaviorRow now owns oracle max-width 767 padding conditional"
+    },
+    {
+      "name": "link opening row present and persisted",
+      "passed": true,
+      "evidence": "sidebar/new-tab selector uses exact PreferenceRow dimensions"
+    },
+    {
+      "name": "performance usage row present and persisted",
+      "passed": true,
+      "evidence": "compact/detailed selector uses exact PreferenceRow dimensions"
+    },
+    {
+      "name": "exact selector metrics present",
+      "passed": true,
+      "evidence": "u116d preference_row.rs transcribes PreferenceRow.module.css"
+    },
+    {
+      "name": "localized keys exist in generated chat dictionaries",
+      "passed": true,
+      "evidence": "ui-core locale_data.rs contains oracle keys"
+    },
+    {
+      "name": "model invalidations forwarded",
+      "passed": true,
+      "evidence": "host event forwarding emits model invalidation methods"
+    },
+    {
+      "name": "models refreshIfLoaded oracle guard",
+      "passed": true,
+      "evidence": "NativeModelsSection skips idle background fetch and reloads opened/error/loaded surface"
+    },
+    {
+      "name": "provider retry mode injection already present",
+      "passed": true,
+      "evidence": "existing integrated draft initialization matches ProviderEditor.tsx retryPolicy mode inheritance"
+    }
+  ],
+  "commands": [
+    {
+      "command": "cargo fmt --manifest-path rust/apps/dsh-gpui/Cargo.toml -- --check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "command": "df -h /Users/devin",
+      "exit": 0,
+      "stdout": "/dev/disk4s5   123Gi    98Gi   4.7Gi    96%    3.7M   49M    7%   /System/Volumes/Data"
+    }
+  ],
+  "visual_evidence_status": "not_run_native_launch_or_screenshot: shared VM disk remained constrained; a fresh isolated cargo target would require the full GPUI dependency closure. Static conversion evidence and oracle screenshot reference are recorded instead.",
+  "known_mismatch_notes": [
+    "Before this lane, integrated General settings omitted transcript, link-opening, performance, and busy-Enter rows entirely.",
+    "The lane mounts u116d/u125b migrated entities where available instead of the hand-adapted u126a settings_rows selectors.",
+    "The reusable EnterBehaviorRow lacked the oracle narrow-media 16px text gutter; this lane adds width/platform-aware measurement.",
+    "Provider retry mode injection was already present in the integrated base; static verification retained it rather than reimplementing it.",
+    "connection/reset model refresh has no currently identified HostBridge event in this shell; credential/reference/adapter/settings pushed invalidations are wired."
+  ]
+}

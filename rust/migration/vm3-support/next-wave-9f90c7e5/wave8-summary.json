@@ -1,0 +1,58 @@
+{
+  "baseline": "9f90c7e5",
+  "currentCentralWhenPushed": "35e0732f",
+  "workflow": "wfr-b3cd8326b899446fb8b820a54783e65a",
+  "complete": false,
+  "killedBecauseCentralAdvanced": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "composer-input-completion",
+      "branch": "vm3rem8/composer-input-completion",
+      "head": "eb19d5a33fdc9393468546f1af29ef3883c04f9b",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "conversation-live-visual-proof",
+      "branch": "vm3rem8/conversation-live-visual-proof",
+      "head": "abfb4fc741608193d79ec7bd62fe7c2217eca73e",
+      "completion": "killed-before-final-artifact-copy"
+    },
+    {
+      "lane": "desktop-backend-launch-acceptance",
+      "branch": "vm3rem8/desktop-backend-launch-acceptance",
+      "head": "c7c301021f1a0f3ebdc433d8779ad4c1300b53e0",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "integrated-compile-gate-residuals",
+      "branch": "vm3rem8/integrated-compile-gate-residuals",
+      "head": "c42fc42b5785bbcfe03dbd329c3691099b02a6a4",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "memory-process-tree-acceptance",
+      "branch": "vm3rem8/memory-process-tree-acceptance",
+      "head": "235a4f52fa2277a4debe27e2e2ac6b5d6d331e23",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "platform-packaging-path-acceptance",
+      "branch": "vm3rem8/platform-packaging-path-acceptance",
+      "head": "d79817b47563f380f424ca12bb58d29238cb0c06",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "remote-server-endpoint-gaps",
+      "branch": "vm3rem8/remote-server-endpoint-gaps",
+      "head": "60daf97cea23899f2e2ef8e2c3d521504ddd122c",
+      "completion": "agent-completed"
+    },
+    {
+      "lane": "settings-general-completion",
+      "branch": "vm3rem8/settings-general-completion",
+      "head": "1525bc61b635a35f4127257f263990e04838bb36",
+      "completion": "agent-completed"
+    }
+  ]
+}

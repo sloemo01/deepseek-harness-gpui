@@ -1,0 +1,1 @@
+/dev/disk4s5   123Gi   101Gi   2.1Gi    98%    3.7M   22M   14%   /System/Volumes/Data

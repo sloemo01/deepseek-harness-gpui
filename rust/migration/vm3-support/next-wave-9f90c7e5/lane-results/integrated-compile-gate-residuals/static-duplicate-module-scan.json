@@ -1,0 +1,23 @@
+{
+  "file_directory_module_ambiguity": [],
+  "root": "/Users/devin/dsh-main-9f90/rust",
+  "same_scope_module_duplicates": [
+    {
+      "file": "/Users/devin/dsh-main-9f90/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "kinds": [
+        "inline",
+        "inline"
+      ],
+      "lines": [
+        830,
+        932
+      ],
+      "module": "tests",
+      "scope": "<root>"
+    }
+  ],
+  "workspace_member_duplicates": {
+    "crates/client/ui-core": 3,
+    "crates/client/ui-leptos": 2
+  }
+}

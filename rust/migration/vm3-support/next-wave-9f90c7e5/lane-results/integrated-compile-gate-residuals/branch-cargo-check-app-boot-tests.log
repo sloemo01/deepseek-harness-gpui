@@ -1,0 +1,232 @@
+    Checking dsh-prelude v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/prelude)
+    Checking dsh-client-ui-core v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/client/ui-core)
+    Checking dsh-cordis v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/cordis)
+    Checking dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/vendor/cosmokit)
+    Checking dsh-core v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core)
+    Checking dsh-attachment-attachment v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/attachment/attachment)
+    Checking dsh-core-scope v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/scope)
+    Checking dsh-util-atomic-write v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/util/atomic-write)
+    Checking dsh-api-gateway v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/api/gateway)
+    Checking dsh-host-webserver v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/host/webserver)
+    Checking dsh-bundle-base v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/base)
+    Checking dsh-bundle-sdk-minimal v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/sdk-minimal)
+    Checking dsh-bundle-headless v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/headless)
+    Checking dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/vendor/schemastery)
+    Checking dsh-session-session-format v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format)
+    Checking dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format-v1-to-v2)
+    Checking dsh-llm-llm v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/llm/llm)
+    Checking dsh-vendor-loader v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/vendor/loader)
+    Checking dsh-boot-cmdline v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/boot/cmdline)
+    Checking dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-turn-outline)
+    Checking dsh-core-system-prompt v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/system-prompt)
+    Checking dsh-spill-spill v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/spill/spill)
+    Checking dsh-session-session-telemetry-otel v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-telemetry-otel)
+    Checking dsh-interaction-user-approval v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/interaction/user-approval)
+    Checking dsh-extensions-tool-cordis v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/extensions/tool-cordis)
+    Checking dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format-v3-to-v4)
+    Checking dsh-boot-hmr v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/boot/hmr)
+    Checking dsh-session-session-format-v0-to-v1 v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format-v0-to-v1)
+    Checking dsh-session-session-format-v2-to-v3 v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format-v2-to-v3)
+    Checking dsh-spill-spill-local v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/spill/spill-local)
+    Checking dsh-vendor-include v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/vendor/include)
+    Checking dsh-preset-persona v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/preset/persona)
+    Checking dsh-bundle-acp-app v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/acp-app)
+    Checking dsh-bundle-sdk-app v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/sdk-app)
+    Checking dsh-bundle-web-app v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/bundle/web-app)
+    Checking dsh-boot-config-editor v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/boot/config-editor)
+    Checking dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-format-catalog)
+    Checking dsh-settings-settings v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/settings/settings)
+    Checking dsh-core-session v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/session)
+    Checking dsh-llm-token-meter v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/llm/token-meter)
+    Checking dsh-session-session-stats v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-stats)
+    Checking dsh-ui-prelude v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/ui-prelude)
+    Checking dsh-core-agent v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/agent)
+    Checking dsh-session-query-session-query v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session-query/session-query)
+    Checking dsh-core-tools v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/tools)
+    Checking dsh-core-agent-loop v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/core/agent-loop)
+    Checking dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/todo/tool-todo)
+    Checking dsh-session-session-checkpoint-policy v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-checkpoint-policy)
+    Checking dsh-client-store v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/client/store)
+    Checking dsh-client-connection v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/client/connection)
+    Checking dsh-client-modules v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/client/modules)
+    Checking dsh-experimental-timeline v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/experimental/timeline)
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `other`
+   --> crates/client/modules/src/units/u137c/manifest.rs:323:13
+    |
+323 |             other => {
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_other`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `replaced_had_entries` is never read
+    --> crates/client/modules/src/units/u137c/system.rs:1124:40
+     |
+1124 |         let mut replaced_had_entries = false;
+     |                                        ^^^^^ this value is reassigned later and never used
+...
+1169 |             replaced_had_entries = state.replaced.remove(&normalized).is_some();
+     |             ------------------------------------------------------------------- `replaced_had_entries` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `part` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:71:4
+   |
+71 | fn part<'a>(node: &'a SchemaNode, key: &str) -> Result<SchemaNodePart<'a>, String> {
+   |    ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `SchemaNodePart` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:92:6
+   |
+92 | enum SchemaNodePart<'a> {
+   |      ^^^^^^^^^^^^^^
+
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+    Checking dsh-session-session-projection v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-projection)
+    Checking dsh-session-session-persistence v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-persistence)
+    Checking dsh-preset-agent-preset-registry v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/preset/agent-preset-registry)
+    Checking dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-persistence-jsonl)
+    Checking dsh-session-session-persistence-sqlite v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/session/session-persistence-sqlite)
+    Checking dsh-preset-agent-preset v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/preset/agent-preset)
+    Checking dsh-boot-app-boot v0.0.0 (/Users/devin/dsh8-lane-integrated-compile-gate-residuals/rust/crates/boot/app-boot)
+warning: unused variable: `profile_name`
+  --> crates/boot/app-boot/src/units/u093b/profile.rs:51:40
+   |
+51 |     fn installation_owned_tuple(&self, profile_name: &str) -> Option<Vec<String>> {
+   |                                        ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_profile_name`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `server` and `public_url` are never read
+  --> crates/boot/app-boot/src/units/u093a/factories.rs:84:5
+   |
+83 | struct WebAppService {
+   |        ------------- fields in this struct
+84 |     server: Arc<WebServer>,
+   |     ^^^^^^
+85 |     public_url: Option<String>,
+   |     ^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: method `advertised_url` is never used
+  --> crates/boot/app-boot/src/units/u093a/factories.rs:89:8
+   |
+88 | impl WebAppService {
+   | ------------------ method in this implementation
+89 |     fn advertised_url(&self) -> std::result::Result<String, String> {
+   |        ^^^^^^^^^^^^^^
+
+warning: fields `surface_context`, `open_browser`, and `print_url` are never read
+   --> crates/boot/app-boot/src/units/u093a/factories.rs:107:5
+    |
+103 | struct WebRuntimeConfig {
+    |        ---------------- fields in this struct
+...
+107 |     surface_context: bool,
+    |     ^^^^^^^^^^^^^^^
+108 |     #[serde(default = "default_true")]
+109 |     open_browser: bool,
+    |     ^^^^^^^^^^^^
+110 |     #[serde(default = "default_true")]
+111 |     print_url: bool,
+    |     ^^^^^^^^^
+    |
+    = note: `WebRuntimeConfig` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: non-local `impl` definition, `impl` blocks should be written at the same level as their item
+   --> crates/boot/app-boot/src/units/u093c/collect.rs:470:5
+    |
+189 | / pub fn collect_config_schemas(
+190 | |     profile: &Profile,
+191 | |     entries: &[Value],
+192 | |     importer: &dyn SchemaModuleImport,
+193 | |     diagnostics: &[ConfigSchemaDiagnostic],
+194 | | ) -> Result<Value, String> {
+    | |__________________________- move the `impl` block outside of this function `collect_config_schemas`
+...
+470 |       impl WalkError {
+    |       ^^^^^---------
+    |            |
+    |            `WalkError` is not local
+    |
+    = note: an `impl` is never scoped, even when it is nested inside an item, as it may impact type checking outside of that item, which can be the case if neither the trait or the self type are at the same nesting level as the `impl`
+    = note: `#[warn(non_local_definitions)]` on by default
+
+warning: `dsh-boot-app-boot` (lib test) generated 5 warnings (run `cargo fix --lib -p dsh-boot-app-boot --tests` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.76s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

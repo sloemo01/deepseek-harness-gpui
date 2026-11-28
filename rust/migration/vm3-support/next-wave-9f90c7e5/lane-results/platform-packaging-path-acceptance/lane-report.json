@@ -1,0 +1,137 @@
+{
+  "schema": "dsh.vm3.platform-packaging-path-acceptance.lane-report.v1",
+  "base_commit": "9f90c7e5bb1d873126bf50b86152e76fe34115c6",
+  "branch": "vm3rem8/platform-packaging-path-acceptance",
+  "worktree": "/Users/devin/dsh8-lane-platform-packaging-path-acceptance",
+  "commit": "d79817b47563f380f424ca12bb58d29238cb0c06",
+  "status": "fixed_local_commit_with_documented_blockers",
+  "oracle_paths": {
+    "typescript": "/Users/devin/repos/deepseek-harness",
+    "central_rust_readonly": "/Users/devin/dsh-main-9f90",
+    "canonical_rust_readonly": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "defects_confirmed": [
+    {
+      "id": "main-window-created-visible-before-initial-surface",
+      "oracle": [
+        "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:264 creates BrowserWindow with show default false",
+        "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1385 reveals only in enterWorkspace",
+        "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1493 blocks activation before enteredWorkspace"
+      ],
+      "rust_before": "/Users/devin/dsh-main-9f90/rust/crates/ui-prelude/src/window.rs used focus:true/show:true and /Users/devin/dsh-main-9f90/rust/apps/dsh-gpui/src/main.rs activated unconditionally after open_main_window.",
+      "fix": "rust/crates/ui-prelude/src/window.rs:17-42 now accepts app id and uses focus:false/show:false; rust/apps/dsh-gpui/src/main.rs:527,12801-12834,12953-13170 gates activation and reveals only after first session/error surface selection."
+    },
+    {
+      "id": "desktop-app-id-not-configurable",
+      "oracle": [
+        "/Users/devin/repos/deepseek-harness/apps/desktop/scripts/desktop-release-environment.mjs:64-68 requires reverse-DNS DSH_DESKTOP_APP_ID"
+      ],
+      "rust_before": "ui-prelude hardcoded ai.deepseek.harness in main_window_options.",
+      "fix": "rust/apps/dsh-gpui/src/main.rs:12723-12745 validates DSH_DESKTOP_APP_ID with an explicit development fallback and passes it into rust/crates/ui-prelude/src/window.rs:38."
+    },
+    {
+      "id": "windows-absolute-path-normalization-order",
+      "oracle": [
+        "/Users/devin/repos/deepseek-harness/packages/workspace/workspace/src/paths.ts:16-22 fullyQualifiedWorkspacePath recognizes win32 drive/UNC absolute forms",
+        "/Users/devin/repos/deepseek-harness/packages/workspace/workspace/src/paths.ts:53 rejects non-fully-qualified paths before realpath"
+      ],
+      "rust_before": "rust/apps/dsh-gpui/src/workspace_files.rs normalized backslashes before testing starts_with(/), so native Windows C:\\ and UNC paths were classified as workspace-relative strings rather than absolute host paths.",
+      "fix": "rust/apps/dsh-gpui/src/workspace_files.rs:167-178 now calls fully_qualified_workspace_path_on_host before slash normalization; tests at lines 563 and 578 cover native absolute and relative separator behavior."
+    },
+    {
+      "id": "file-url-percent-decoding-missing",
+      "oracle": [
+        "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts:198-202 uses URL pathname plus per-segment decodeURIComponent",
+        "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts:364 supplies canonical file: URLs"
+      ],
+      "rust_before": "workspace_path_of stripped file:// textually and never decoded percent-escaped URL path segments.",
+      "fix": "rust/crates/api/workspace-files/src/units/u008b/mod.rs:285-308 now parses URLs and percent-decodes each segment; regression test at lines 502-513."
+    },
+    {
+      "id": "settings-save-diagnostic-log-not-private",
+      "oracle": [
+        "/Users/devin/repos/deepseek-harness/apps/desktop/src/update-settings.ts:46 appends settings.json.save.jsonl with mode 0o600 and flush:true"
+      ],
+      "rust_before": "update_settings.rs created the diagnostic log through OpenOptions without a Unix private mode.",
+      "fix": "rust/apps/desktop/src/units/u012d/update_settings.rs:101-112 uses OpenOptionsExt::mode(0o600) on Unix and sync_data()."
+    }
+  ],
+  "not_confirmed_or_broad_residuals": [
+    "Full Welcome window/account-flow integration remains absent from dsh-gpui. Exact conversion units exist at rust/apps/desktop/src/units/u013d/welcome_window.rs and rust/apps/desktop/src/units/u014c/welcome.rs, but wiring credential state and startup selection is broader than this isolated lane.",
+    "Windows tray/background-close notice, native menu installation, and native updater coordinator remain absent from the running dsh-gpui shell. No small isolated tray/menu/updater integration fix was safe in this lane; the private updater diagnostic mode defect was fixed.",
+    "The packaging harness FAIL entries for chrome metrics are static-token false positives: rust/crates/ui-prelude/src/metrics.rs re-exports dsh_client_ui_core::layout::metrics constants rather than repeating literals.",
+    "Harness GAP entries for single-instance and deep links are shallow string-match false positives: rust/apps/dsh-gpui/src/launch.rs contains instance::claim, instance::deep_link, on_open_urls routing, and backend supervision."
+  ],
+  "ui_behavior_evidence": {
+    "kind": "exact_launch_blocking_static_evidence",
+    "screenshot": "not_applicable_code_level_window_lifecycle",
+    "viewport": "not_applicable",
+    "oracle_evidence": [
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:264",
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1385",
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1493-1495",
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/welcome-window.ts:18-37"
+    ],
+    "rust_evidence": [
+      "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/ui-prelude/src/window.rs:17-42",
+      "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs:527",
+      "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs:12801-12834",
+      "/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/apps/dsh-gpui/src/main.rs:13158-13170"
+    ],
+    "mismatch_notes": "Before the fix the GPUI main window was created visible/focused and startup activated the app unconditionally, so there was no hidden pre-workspace lifecycle for the Welcome-vs-Workspace selection oracle to control. After the fix the window starts hidden/unfocused and activation returns until initial_surface_ready is set; first-surface success and startup/error paths reveal it. Full Welcome UI selection remains a documented broad integration gap."
+  },
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-platform-packaging-path-acceptance-target cargo test -p dsh-api-workspace-files --lib",
+      "result": "pass: 3/3 including workspace_paths_decode_file_url_path_segments_once",
+      "artifact": "cargo-test-api-workspace-files.txt"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-platform-packaging-path-acceptance-target cargo check -p dsh-gpui --bin dsh-gpui",
+      "result": "pass in 16.09s; 67 pre-existing warnings, no errors",
+      "artifact": "cargo-check-dsh-gpui.txt"
+    },
+    {
+      "command": "cargo run --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml -- --json",
+      "result": "passes improved from 12 to 14; parity.main_window_starts_hidden and parity.configurable_app_id now PASS; open gaps reduced from 9 to 7; process exit remains 1 because harness also tracks known gaps and false-positive metric literals",
+      "artifact": "final-platform-harness.json"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <all edited Rust files>",
+      "result": "pass",
+      "artifact": "rustfmt-check.txt"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass",
+      "artifact": "git-diff-check.txt"
+    },
+    {
+      "command": "python3 static_verify.py",
+      "result": "pass: 12 pass, 0 fail, 3 documented gaps",
+      "artifact": "static-verification.json"
+    }
+  ],
+  "validation_limitations": [
+    "cargo test -p dsh-gpui --bin dsh-gpui workspace_relative could not complete because shared-VM disk filled while building libgit2-sys native objects; see cargo-test-dsh-gpui-workspace-relative.txt. The required target directory was deleted afterwards.",
+    "No GUI screenshot was produced because this lane evidence is exact hidden-window launch-lifecycle evidence and broad native GUI builds are not safely affordable on the shared VM. cargo check did validate the edited GPUI shell.",
+    "dsh-app-desktop was not separately cargo-checked; the update_settings.rs edit is small, rustfmt-clean, and structurally verified, but full compile validation remains for CI/orchestrator."
+  ],
+  "artifacts": [
+    "baseline-platform-harness.json",
+    "cargo-check-dsh-gpui.txt",
+    "cargo-test-api-workspace-files.txt",
+    "cargo-test-dsh-gpui-workspace-relative.txt",
+    "commit-stat.txt",
+    "commit.txt",
+    "final-platform-harness.json",
+    "final-platform-harness.stderr",
+    "fix.patch",
+    "git-diff-check.txt",
+    "lane-report.json",
+    "rustfmt-check.txt",
+    "static-verification.json",
+    "static_verify.py"
+  ],
+  "target_dir_cleanup": "/tmp/dsh8-platform-packaging-path-acceptance-target deleted; verified absent before completion"
+}

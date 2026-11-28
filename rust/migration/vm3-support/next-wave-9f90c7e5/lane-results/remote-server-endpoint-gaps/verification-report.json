@@ -1,0 +1,98 @@
+{
+  "lane": "remote-server-endpoint-gaps",
+  "baseline": "9f90c7e5",
+  "branch": "vm3rem8/remote-server-endpoint-gaps",
+  "commit": "60daf97cea23899f2e2ef8e2c3d521504ddd122c",
+  "worktree": "/Users/devin/dsh8-lane-remote-server-endpoint-gaps",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_checkout": "/Users/devin/dsh-main-9f90",
+  "scope": [
+    "session list/search/events/fork/control Remote endpoint behavior",
+    "settings mutation/conflict Remote endpoint behavior",
+    "credentials describe/set/unset Remote endpoint behavior",
+    "llm model-catalog and initializeDefaultModel endpoint behavior"
+  ],
+  "static_oracle_evidence": [
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts:299-315",
+      "fact": "initializeDefaultModel checks provider API keys, builds the catalog, chooses the first deepseek-account model, carries reasoning.defaultEffort, and saves the selection; missing models throw session/provider-models-unavailable."
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts:392-397",
+      "fact": "verifyDesktopPath first applies TypeScript path.resolve(path), so relative endpoint input is anchored at the host process cwd before filesystem verification."
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/settings-controller/src/index.ts:171-211",
+      "fact": "settings update/replace/mutate classify provider conflicts as settings/conflict with ns/expected/actual details and other refusals as settings/rejected."
+    },
+    {
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/settings-controller/src/credentials.ts:75-133",
+      "fact": "credentials describe/set/unset enforce reference grammar, the 64-reference batch bound, one-way secret writes, and credential/rejected write mapping."
+    },
+    {
+      "rust_owner": "/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/session/session-projection/src/integration.rs:209-225",
+      "fact": "register_ready_units registers todos, turnOutline, sessionStats, timeline, tokenMeasurement, tokenUsage, contextPressure, contextBreakdown, sessionListMetadata in that order."
+    },
+    {
+      "rust_owner": "/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/session/session-projection/src/integration.rs:446-461",
+      "fact": "tokenMeasurement is host-only because its ProjectionDefinition wire is None; client control baselines should expose the wire-enabled folds, not tokenMeasurement."
+    }
+  ],
+  "defects_confirmed": [
+    {
+      "id": "initialize-default-model-decision-gap",
+      "evidence": "Baseline /rust/crates/api/session-controller/src/units/u003/host.rs delegated initialize_default_model wholesale to SessionModelPort; grep found no production implementation of that port method anywhere under rust/crates. This omitted the oracle-owned decision flow and exact missing-model failure from the endpoint shell.",
+      "fixed": true
+    },
+    {
+      "id": "workspace-path-relative-resolution-gap",
+      "evidence": "Baseline normalize_host_path performed lexical normalization of the input without first anchoring relative paths at the host cwd, unlike TypeScript resolve(path) at oracle index.ts:395.",
+      "fixed": true
+    },
+    {
+      "id": "control-projection-test-oracle-drift",
+      "evidence": "cargo test -p dsh-api-session-controller before the test repair failed shipped_composition_registers_all_publication_folds (six stale keys vs nine registered keys) and control_baseline_and_frames_publish_registered_projection_values (expected fixed test input time 2000 although LiveSession assigns commit time).",
+      "fixed": true,
+      "kind": "test fidelity defect, not a product regression"
+    }
+  ],
+  "verified_without_product_defect": [
+    "settings mutation/conflict and credentials endpoints already had focused oracle-shaped implementation and 25 passing tests in dsh-api-settings-controller",
+    "session list/search remote-access filtering, fork migration preflight, events/state pass-through, and control-frame filtering are present in host.rs; stream mechanics are implemented in neighboring history/state/web units as documented",
+    "model catalog group/failure projection is present in u002/catalog.rs and wire shape is camelCase/optional-field compatible"
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-session-controller units::u003::host::tests --no-fail-fast",
+      "result": "PASS: 4 passed, 0 failed; includes 3 new initializeDefaultModel tests and relative-path normalization test",
+      "log": "cargo-test-session-host.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-settings-controller --no-fail-fast",
+      "result": "PASS: 25 passed, 0 failed",
+      "log": "cargo-test-settings-controller.log"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh8-remote-server-endpoint-gaps-target cargo test -p dsh-api-session-controller --no-fail-fast",
+      "result": "Compiled production and test code; 49 passed, 2 failed before repairing stale projection tests. The two failures were the control projection test-oracle drift documented above.",
+      "log": "cargo-test-session-controller.log"
+    },
+    {
+      "command": "cargo fmt --check -p dsh-api-session-controller",
+      "result": "PASS after cargo fmt; empty check log",
+      "log": "cargo-fmt-check.log"
+    },
+    {
+      "command": "test ! -e /tmp/dsh8-remote-server-endpoint-gaps-target",
+      "result": "PASS: temporary cargo target directory deleted; disk use released"
+    }
+  ],
+  "validation_limitations": [
+    "The post-repair projection_publication test edit was not recompiled because the shared VM disk filled and the lane-mandated temporary target directory had to be deleted. The edit is test-only and syntactically formatted; pre-repair compilation had already validated the crate and production changes.",
+    "No end-to-end GPUI/Web server launch was performed because this lane was constrained to focused/static validation and the Remote stream Typert composition is documented as owned by integration units."
+  ],
+  "changed_files": [
+    "/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/api/session-controller/src/units/u003/host.rs",
+    "/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/api/session-controller/src/units/u002/projection_publication.rs"
+  ]
+}

@@ -1,0 +1,104 @@
+# memory-process-tree-acceptance validation evidence
+
+Commit: 235a4f52fa2277a4debe27e2e2ac6b5d6d331e23
+Branch: vm3rem8/memory-process-tree-acceptance
+Worktree: /Users/devin/dsh8-lane-memory-process-tree-acceptance
+Baseline parent: 9f90c7e5bb1d873126bf50b86152e76fe34115c6
+
+## Focused supervision test
+
+Command:
+  CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-host --no-default-features dropping_host_process_kills_unstopped_process_group -- --nocapture
+
+Result: exit 0
+Key output:
+  running 1 test
+  test supervisor::tests::dropping_host_process_kills_unstopped_process_group ... ok
+  test result: ok. 1 passed; 0 failed
+
+Command:
+  CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-host --no-default-features
+
+Result: exit 0
+Key output:
+  running 20 tests
+  test result: ok. 20 passed; 0 failed
+  included: supervisor::tests::dropping_host_process_kills_unstopped_process_group ... ok
+
+## Session-controller memory tests
+
+Command:
+  CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo test -p dsh-api-session-controller
+
+Result: exit 101
+Key output:
+  running 50 tests
+  test units::u002::control::tests::dropping_control_stream_unregisters_without_waiting_for_broadcast ... ok
+  test units::u002::control::tests::close_streams_still_closes_live_receivers ... ok
+  test units::u002::listeners::tests::dropping_buffer_closes_inputs_and_runs_cleanup_once ... ok
+  48 passed; 2 failed
+
+Unrelated failing tests, with projection_publication.rs untouched by this lane:
+  units::u002::projection_publication::tests::shipped_composition_registers_all_publication_folds
+    left:  ["todos", "turnOutline", "sessionStats", "timeline", "tokenMeasurement", "tokenUsage", "contextPressure", "contextBreakdown", "sessionListMetadata"]
+    right: ["todos", "turnOutline", "sessionStats", "timeline", "tokenUsage", "sessionListMetadata"]
+  units::u002::projection_publication::tests::control_baseline_and_frames_publish_registered_projection_values
+    lastPromptAt left Number(1795868857665), right Number(2000)
+
+## Feature/topology checks
+
+Command:
+  CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-client-ui-sidebar-files
+Result: exit 0
+Key output: Finished dev profile in 32.27s. The former face.rs 'unused boxed Fn trait object' warning did not appear.
+
+Command:
+  CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-experimental-timeline
+Result: exit 0
+Key output: Finished dev profile in 5.15s (default ui feature).
+
+Command:
+  CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo check -p dsh-experimental-timeline --no-default-features
+Result: exit 0
+Key output: Finished dev profile in 15.80s.
+
+Baseline topology command:
+  cd /Users/devin/dsh-main-9f90/rust && cargo tree --locked -p dsh-session-session-projection -e normal | grep -c gpui
+Output: 15
+
+Fixed topology command:
+  cd /Users/devin/dsh8-lane-memory-process-tree-acceptance/rust && cargo tree --locked -p dsh-session-session-projection -e normal | grep -c gpui || true
+Output: gpui-count=0
+
+## Process-tree RSS acceptance blocker
+
+Commands attempted:
+  CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo build -p dsh -p dsh-gpui
+  CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/dsh8-memory-process-tree-acceptance-target cargo build -p dsh -p dsh-gpui
+
+Evidence:
+  First build failed while copying/writing rustc artifacts: No space left on device (os error 28).
+  At that point /tmp/dsh8-memory-process-tree-acceptance-target was 6.2G and the shared filesystem had 1.8Gi available.
+  The incremental directory (2.2G) was removed and the build retried with CARGO_INCREMENTAL=0.
+  During the retry the target reached 8.1G while the shared filesystem had only 296Mi available; the build was deliberately terminated to avoid filling the shared VM disk.
+  Neither /tmp/dsh8-memory-process-tree-acceptance-target/debug/dsh nor /tmp/dsh8-memory-process-tree-acceptance-target/debug/dsh-gpui existed after the terminated build.
+  Therefore no honest base/light-use RSS measurement could be taken. No <150MiB pass/fail claim is made.
+
+Cleanup proof:
+  rm -rf /tmp/dsh8-memory-process-tree-acceptance-target
+  test ! -e /tmp/dsh8-memory-process-tree-acceptance-target && echo cargo-target-absent
+  Output: cargo-target-absent
+
+## Repository hygiene
+
+Command: git diff --check
+Result: exit 0, no output
+
+Command: git -C /Users/devin/dsh8-lane-memory-process-tree-acceptance status --short --branch
+Output: ## vm3rem8/memory-process-tree-acceptance
+
+Command: git -C /Users/devin/dsh8-lane-memory-process-tree-acceptance log -1 --format='%H%n%P%n%s'
+Output:
+  235a4f52fa2277a4debe27e2e2ac6b5d6d331e23
+  9f90c7e5bb1d873126bf50b86152e76fe34115c6
+  Fix memory ownership and host process-tree supervision

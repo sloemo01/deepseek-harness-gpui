@@ -1,0 +1,21 @@
+   220	function developmentPrimaryRuntime(): string {
+   221	  const directory = process.env.DSH_DESKTOP_PRIMARY_RUNTIME_DIR
+   222	  if (directory === undefined || directory === '') {
+   223	    throw new Error('dsh desktop: DSH_DESKTOP_PRIMARY_RUNTIME_DIR is required for an unpackaged launch')
+   224	  }
+   225	  return directory
+   226	}
+   227	
+   228	function developmentHostInspectPort(enabled: boolean): number | undefined {
+   229	  const configured = process.env.DSH_DESKTOP_HOST_INSPECT_PORT
+   230	  if (!enabled || configured === undefined || configured === '') return undefined
+   231	  const port = Number(configured)
+   232	  if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
+   233	    throw new Error('dsh desktop: DSH_DESKTOP_HOST_INSPECT_PORT must be an integer from 1 through 65535')
+   234	  }
+   235	  return port
+   236	}
+   237	
+   238	/**
+   239	 * Opaque chrome fallback matching the built-in sidebar palette (the resolved
+   240	 * `--dsw-static-neutral-bluish-900` / `-50` tokens). An approximation for

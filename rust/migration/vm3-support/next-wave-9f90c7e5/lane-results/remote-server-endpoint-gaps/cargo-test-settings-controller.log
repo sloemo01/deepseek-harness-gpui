@@ -1,0 +1,77 @@
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling num-traits v0.2.19
+   Compiling smallvec v1.16.6
+   Compiling slab v0.4.12
+   Compiling futures-io v0.3.34
+   Compiling serde v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling proc-macro2 v1.0.107
+   Compiling futures-channel v0.3.34
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling errno v0.3.15
+   Compiling parking_lot_core v0.9.12
+   Compiling mio v1.2.5
+   Compiling getrandom v0.4.3
+   Compiling socket2 v0.6.5
+   Compiling signal-hook-registry v1.4.8
+   Compiling parking_lot v0.12.5
+   Compiling uuid v1.29.3
+   Compiling futures-macro v0.3.34
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling tokio-macros v2.7.2
+   Compiling async-trait v0.1.92
+   Compiling tracing-attributes v0.1.31
+   Compiling tokio v1.54.1
+   Compiling futures-util v0.3.34
+   Compiling thiserror v2.0.21
+   Compiling tracing v0.1.44
+   Compiling chrono v0.4.45
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/prelude)
+   Compiling dsh-api-settings-controller v0.0.0 (/Users/devin/dsh8-lane-remote-server-endpoint-gaps/rust/crates/api/settings-controller)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.30s
+     Running unittests src/lib.rs (/tmp/dsh8-remote-server-endpoint-gaps-target/debug/deps/dsh_api_settings_controller-342ebbffdcc0b831)
+
+running 25 tests
+test units::u006b::opener::tests::explorer_target_keeps_non_ascii_literal ... ok
+test units::u006b::opener::tests::explorer_target_escapes_explorer_separators ... ok
+test units::u006b::credentials::tests::missing_provider_reports_actionable_internal_error ... ok
+test units::u006b::credentials::tests::describe_answers_one_map_values_excluded ... ok
+test units::u006b::credentials::tests::set_and_unset_round_trip_through_the_same_references ... ok
+test units::u006b::settings::tests::describe_reports_deployment_facts_and_views ... ok
+test units::u006b::settings::tests::absent_optional_layers_are_omitted_from_the_wire ... ok
+test units::u006b::credentials::tests::refused_write_names_only_the_reference ... ok
+test units::u006b::credentials::tests::invalid_reference_is_bad_request_on_every_method ... ok
+test units::u006b::credentials::tests::empty_value_is_bad_request ... ok
+test units::u006b::settings::tests::missing_provider_reports_actionable_internal_error ... ok
+test units::u006b::settings::tests::namespace_metadata_matches_the_oracle ... ok
+test units::u006b::settings::tests::namespace_disposed_after_write_is_internal ... ok
+test units::u006b::credentials::tests::batch_bound_accepts_sixty_four_and_rejects_sixty_five ... ok
+test units::u006b::settings::tests::mutate_commits_and_update_with_stale_revision_conflicts ... ok
+test units::u006b::settings::tests::open_document_hands_the_prepared_path_to_the_opener ... ok
+test units::u006b::settings::tests::open_document_classifies_opener_failure_and_cancellation ... ok
+test units::u006b::settings::tests::preparation_failure_and_aborted_preparation_are_distinguished ... ok
+test units::u006b::settings::tests::write_refusals_are_classified ... ok
+test units::u006b::settings::tests::replace_returns_the_new_view ... ok
+test units::u006b::validation::tests::batch_bound_is_inclusive ... ok
+test units::u006b::validation::tests::empty_value_is_too_small ... ok
+test units::u006b::validation::tests::invalid_reference_reports_its_index ... ok
+test units::u006b::validation::tests::reference_grammar_accepts_posix_names ... ok
+test units::u006b::settings::tests::cancellation_during_preparation_skips_the_open ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+   Doc-tests dsh_api_settings_controller
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

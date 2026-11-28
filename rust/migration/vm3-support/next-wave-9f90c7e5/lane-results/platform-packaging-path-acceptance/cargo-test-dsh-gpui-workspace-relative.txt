@@ -1,0 +1,811 @@
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling memchr v2.8.3
+   Compiling pin-project-lite v0.2.18
+   Compiling futures-core v0.3.34
+   Compiling bitflags v2.13.2
+   Compiling smallvec v1.16.6
+   Compiling futures-io v0.3.34
+   Compiling libc v0.2.191
+   Compiling serde_core v1.0.229
+   Compiling libm v0.2.16
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling itoa v1.0.19
+   Compiling proc-macro2 v1.0.107
+   Compiling core-foundation-sys v0.8.7
+   Compiling slab v0.4.12
+   Compiling once_cell v1.21.4
+   Compiling scopeguard v1.2.0
+   Compiling bytes v1.12.2
+   Compiling futures-sink v0.3.34
+   Compiling lock_api v0.4.14
+   Compiling futures-task v0.3.34
+   Compiling futures-channel v0.3.34
+   Compiling zmij v1.0.23
+   Compiling foldhash v0.2.0
+   Compiling typeid v1.0.3
+   Compiling quote v1.0.47
+   Compiling tracing-core v0.1.36
+   Compiling either v1.19.0
+   Compiling anyhow v1.0.105
+   Compiling foldhash v0.1.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling errno v0.3.15
+   Compiling parking_lot_core v0.9.12
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling num-traits v0.2.19
+   Compiling signal-hook-registry v1.4.8
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.5
+   Compiling hashbrown v0.15.5
+   Compiling parking_lot v0.12.5
+   Compiling getrandom v0.4.3
+   Compiling fastrand v2.5.0
+   Compiling simdutf8 v0.1.5
+   Compiling iana-time-zone v0.1.65
+   Compiling sha1_smol v1.0.1
+   Compiling arraydeque v0.5.1
+   Compiling hashlink v0.10.0
+   Compiling encoding_rs v0.8.44
+   Compiling writeable v0.6.4
+   Compiling litemap v0.8.3
+   Compiling core-foundation v0.10.0
+   Compiling rustix v1.1.6
+   Compiling crossbeam-utils v0.8.23
+   Compiling utf_types v1.0.0
+   Compiling atomic-waker v1.1.2
+   Compiling percent-encoding v2.3.2
+   Compiling icu_properties_data v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling http v1.5.0
+   Compiling typenum v1.20.1
+   Compiling unicase v2.10.0
+   Compiling form_urlencoded v1.2.3
+   Compiling aho-corasick v1.1.5
+   Compiling regex-syntax v0.8.12
+   Compiling core-foundation v0.9.4
+   Compiling arrayvec v0.7.8
+   Compiling indexmap v2.14.2
+   Compiling serde_fmt v1.1.0
+   Compiling erased-serde v0.4.11
+   Compiling uuid v1.29.3
+   Compiling value-bag-serde1 v1.14.1
+   Compiling yaml-rust2 v0.10.4
+   Compiling serde_json v1.0.154
+   Compiling jobserver v0.1.35
+   Compiling httparse v1.10.1
+   Compiling value-bag v1.14.1
+   Compiling minimal-lexical v0.2.1
+   Compiling cc v1.12.0
+   Compiling zeroize v1.9.2
+   Compiling http-body v1.1.0
+   Compiling log v0.4.35
+   Compiling security-framework-sys v2.17.0
+   Compiling parking v2.2.1
+   Compiling regex-automata v0.4.19
+   Compiling rustls-pki-types v1.16.0
+   Compiling security-framework v3.7.0
+   Compiling tempfile v3.27.0
+   Compiling getrandom v0.3.4
+   Compiling system-configuration-sys v0.6.0
+   Compiling mime v0.3.18
+   Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
+   Compiling fnv v1.0.7
+   Compiling simd-adler32 v0.3.10
+   Compiling want v0.3.2
+   Compiling rand_core v0.9.5
+   Compiling system-configuration v0.7.0
+   Compiling base64 v0.22.1
+   Compiling ipnet v2.12.2
+   Compiling adler2 v2.0.1
+   Compiling base64 v0.23.1
+   Compiling ryu v1.0.23
+   Compiling mime_guess v2.0.5
+   Compiling sync_wrapper v1.0.2
+   Compiling tower-layer v0.3.3
+   Compiling http-body-util v0.1.5
+   Compiling concurrent-queue v2.5.0
+   Compiling subtle v2.6.1
+   Compiling miniz_oxide v0.9.1
+   Compiling futures-lite v2.6.1
+   Compiling synstructure v0.14.0
+   Compiling siphasher v1.0.4
+   Compiling generic-array v0.14.7
+   Compiling crc32fast v1.5.6
+   Compiling event-listener v5.4.2
+   Compiling rustc-hash v2.1.3
+   Compiling tracing-attributes v0.1.31
+   Compiling zerocopy-derive v0.8.66
+   Compiling event-listener-strategy v0.5.4
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling hybrid-array v0.4.15
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling futures-macro v0.3.34
+   Compiling tokio-macros v2.7.2
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling tokio v1.54.1
+   Compiling displaydoc v0.2.7
+   Compiling async-trait v0.1.92
+   Compiling tracing v0.1.44
+   Compiling futures-util v0.3.34
+   Compiling thiserror v2.0.21
+   Compiling zerovec-derive v0.11.7
+   Compiling zerocopy v0.8.66
+   Compiling regex v1.13.2
+   Compiling flate2 v1.1.11
+   Compiling zerofrom v0.1.8
+   Compiling bytemuck_derive v1.12.1
+   Compiling yoke v0.8.4
+   Compiling same-file v1.0.6
+   Compiling digest v0.10.7
+   Compiling zerotrie v0.2.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling polling v3.11.0
+   Compiling walkdir v2.5.1
+   Compiling zerovec v0.11.9
+   Compiling async-task v4.7.1
+   Compiling crossbeam-deque v0.8.8
+   Compiling async-io v2.6.0
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling async-channel v2.5.0
+   Compiling ring v0.17.14
+   Compiling piper v0.2.5
+   Compiling core_maths v0.1.1
+   Compiling cpufeatures v0.2.17
+   Compiling bytemuck v1.25.2
+   Compiling unicode-width v0.2.3
+   Compiling pkg-config v0.3.34
+   Compiling objc2-encode v4.1.0
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling tinyvec v1.13.3
+   Compiling icu_locale_core v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling const-oid v0.10.3
+   Compiling objc2 v0.6.5
+   Compiling blocking v1.7.0
+   Compiling rayon-core v1.13.0
+   Compiling serde v1.0.229
+   Compiling digest v0.11.3
+   Compiling foreign-types-macros v0.2.4
+   Compiling async-lock v3.5.0
+   Compiling equator-macro v0.4.2
+   Compiling chrono v0.4.45
+   Compiling serde_urlencoded v0.7.1
+   Compiling futures-executor v0.3.34
+   Compiling bstr v1.14.0
+   Compiling vcpkg v0.2.15
+   Compiling icu_provider v2.4.0
+   Compiling shlex v1.3.0
+   Compiling futures v0.3.34
+   Compiling foreign-types-shared v0.3.1
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling termcolor v1.4.1
+   Compiling equator v0.4.2
+   Compiling ppv-lite86 v0.2.21
+   Compiling libz-sys v1.1.33
+   Compiling globset v0.4.22
+   Compiling foreign-types v0.5.0
+   Compiling strum_macros v0.26.4
+   Compiling rand_chacha v0.9.0
+   Compiling thiserror-impl v1.0.69
+   Compiling nom v7.1.3
+   Compiling num-integer v0.1.47
+   Compiling getrandom v0.2.17
+   Compiling rand v0.9.5
+   Compiling libloading v0.8.9
+   Compiling untrusted v0.9.0
+   Compiling bit-vec v0.8.0
+   Compiling bitflags v1.3.2
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/prelude)
+   Compiling tokio-util v0.7.20
+   Compiling tower v0.5.3
+   Compiling rustc-hash v1.1.0
+   Compiling bit-set v0.8.0
+   Compiling clang-sys v1.9.1
+   Compiling idna_adapter v1.2.2
+   Compiling num-bigint v0.4.8
+   Compiling idna v1.1.0
+   Compiling thiserror v1.0.69
+   Compiling aligned-vec v0.6.4
+   Compiling url v2.5.9
+   Compiling half v2.7.1
+   Compiling h2 v0.4.21
+   Compiling objc2-core-foundation v0.3.2
+   Compiling strum v0.26.3
+   Compiling rayon v1.12.0
+   Compiling prettyplease v0.2.37
+   Compiling cexpr v0.6.0
+   Compiling async-signal v0.2.14
+   Compiling async-executor v1.14.1
+   Compiling pin-project-internal v1.2.0
+   Compiling miniz_oxide v0.8.9
+   Compiling cpufeatures v0.3.1
+   Compiling euclid v0.22.14
+   Compiling malloc_buf v0.0.6
+   Compiling block v0.1.6
+   Compiling hexf-parse v0.2.1
+   Compiling objc v0.2.7
+   Compiling bindgen v0.71.1
+   Compiling objc2-foundation v0.3.2
+   Compiling sha2 v0.11.2
+   Compiling pin-project v1.2.0
+   Compiling async-process v2.5.0
+   Compiling num-rational v0.4.2
+   Compiling v_frame v0.3.9
+   Compiling block2 v0.6.2
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling libgit2-sys v0.18.8+1.9.7
+   Compiling profiling-procmacros v1.0.18
+   Compiling fdeflate v0.3.7
+   Compiling core-graphics-types v0.2.0
+   Compiling itertools v0.14.0
+   Compiling as-slice v0.2.1
+   Compiling hyper v1.13.0
+   Compiling deflate64 v0.1.12
+   Compiling compression-core v0.4.34
+   Compiling float-cmp v0.9.0
+   Compiling compression-codecs v0.4.49
+   Compiling strict-num v0.1.1
+   Compiling toml_edit v0.22.27
+   Compiling rustls v0.23.46
+   Compiling aligned v0.4.3
+   Compiling profiling v1.0.18
+   Compiling rust-embed-utils v8.14.0
+   Compiling psm v0.1.32
+   Compiling lyon_geom v1.0.20
+   Compiling slotmap v1.1.1
+   Compiling objc2-metal v0.3.2
+   Compiling hyper-util v0.1.21
+   Compiling sha2 v0.10.9
+   Compiling rustls-webpki v0.103.17
+   Compiling ttf-parser v0.25.1
+   Compiling ref-cast-impl v1.0.27
+   Compiling arg_enum_proc_macro v0.3.4
+   Compiling gpui_collections v0.2.2
+   Compiling serde_derive_internals v0.30.0
+   Compiling no_std_io2 v0.9.4
+   Compiling nom v8.0.0
+   Compiling arrayref v0.3.9
+   Compiling quick-error v2.0.1
+   Compiling event-listener v2.5.3
+   Compiling y4m v0.8.0
+   Compiling leak v0.1.2
+   Compiling schemars_derive v1.2.3
+   Compiling async-channel v1.9.0
+   Compiling tiny-skia-path v0.11.4
+   Compiling av-scenechange v0.14.1
+   Compiling leaky-cow v0.1.1
+   Compiling bitstream-io v4.10.0
+   Compiling ref-cast v1.0.27
+   Compiling toml v0.8.23
+   Compiling gpui_perf v0.2.2
+   Compiling rust-embed-impl v8.14.0
+   Compiling lyon_path v1.0.19
+   Compiling nix v0.31.4
+   Compiling async-compression v0.4.54
+   Compiling syn v1.0.109
+   Compiling objc2-quartz-core v0.3.2
+   Compiling rustix v0.38.44
+   Compiling core-graphics v0.24.0
+   Compiling maybe-rayon v0.1.1
+   Compiling async-global-executor v2.4.1
+   Compiling core-graphics-types v0.1.3
+   Compiling codespan-reporting v0.12.0
+   Compiling async-fs v2.2.0
+   Compiling async-net v2.0.0
+   Compiling rgb v0.8.53
+   Compiling num-derive v0.4.2
+   Compiling rustls-native-certs v0.8.5
+   Compiling av1-grain v0.2.5
+   Compiling stacker v0.1.25
+   Compiling kv-log-macro v1.0.7
+   Compiling kurbo v0.11.3
+   Compiling proc-macro-error-attr2 v2.0.0
+   Compiling cgl v0.3.2
+   Compiling memmap2 v0.9.12
+   Compiling dirs-sys v0.3.7
+   Compiling unicode-script v0.5.9
+   Compiling fastrand v1.9.0
+   Compiling option-ext v0.2.0
+   Compiling pin-utils v0.1.1
+   Compiling zune-core v0.5.3
+   Compiling tokio-rustls v0.26.6
+   Compiling new_debug_unreachable v1.0.6
+   Compiling unicode-ccc v0.4.0
+   Compiling waker-fn v1.2.0
+   Compiling imgref v1.12.3
+   Compiling home v0.5.12
+   Compiling unicode-properties v0.1.5
+   Compiling dyn-clone v1.0.20
+   Compiling weezl v0.1.12
+   Compiling unicode-bidi-mirroring v0.4.0
+   Compiling loop9 v0.1.5
+   Compiling rustybuzz v0.20.1
+   Compiling svgtypes v0.15.3
+   Compiling schemars v1.2.3
+   Compiling which v6.0.3
+   Compiling hyper-rustls v0.27.10
+   Compiling zune-jpeg v0.5.15
+   Compiling futures-lite v1.13.0
+   Compiling rav1e v0.8.1
+   Compiling cbindgen v0.28.0
+   Compiling naga v25.0.1
+   Compiling proc-macro-error2 v2.0.1
+   Compiling async-std v1.13.2
+   Compiling dirs-sys v0.4.1
+   Compiling dtor v0.0.6
+   Compiling fontdb v0.23.0
+   Compiling dirs v4.0.0
+   Compiling io-surface v0.16.1
+   Compiling smol v2.0.2
+   Compiling hidden-trait v0.1.2
+   Compiling objc2-app-kit v0.3.2
+   Compiling command-fds v0.3.3
+   Compiling metal v0.29.0
+   Compiling rust-embed v8.14.0
+   Compiling async_zip v0.0.17
+   Compiling gpui_media v0.2.2
+   Compiling gpui_util_macros v0.2.2
+   Compiling pathfinder_simd v0.5.7
+   Compiling nix v0.29.0
+   Compiling filetime v0.2.30
+   Compiling serde_json_lenient v0.2.4
+   Compiling png v0.17.16
+   Compiling core-graphics2 v0.4.1
+   Compiling tokio-socks v0.5.3
+   Compiling zune-inflate v0.2.54
+   Compiling system-configuration v0.6.1
+   Compiling rustls-pemfile v2.2.0
+   Compiling simplecss v0.2.2
+   Compiling avif-serialize v0.8.9
+   Compiling xattr v0.2.3
+   Compiling float_next_after v1.0.0
+   Compiling unicode-bidi v0.3.18
+   Compiling imagesize v0.13.0
+   Compiling color_quant v1.1.0
+   Compiling take-until v0.2.0
+   Compiling pxfm v0.1.30
+   Compiling data-url v0.3.2
+   Compiling unicode-vo v0.1.0
+   Compiling roxmltree v0.20.0
+   Compiling bit_field v0.10.4
+   Compiling raw-window-handle v0.6.2
+   Compiling dunce v1.0.5
+   Compiling gimli v0.34.0
+   Compiling fax v0.2.7
+   Compiling byteorder-lite v0.1.0
+   Compiling pico-args v0.5.0
+   Compiling xmlwriter v0.1.0
+   Compiling lebe v0.5.3
+   Compiling mint v0.5.9
+   Compiling usvg v0.45.1
+   Compiling image-webp v0.2.4
+   Compiling tiff v0.11.3
+   Compiling derive_more v0.99.20
+   Compiling blade-graphics v0.7.1
+   Compiling exr v1.74.3
+   Compiling ctor v0.4.3
+   Compiling moxcms v0.8.1
+   Compiling addr2line v0.27.1
+   Compiling gif v0.14.2
+   Compiling ravif v0.13.0
+   Compiling zed-async-tar v0.5.0-zed
+   Compiling lyon_tessellation v1.0.23
+   Compiling zed-reqwest v0.12.15-zed
+   Compiling gpui v0.2.2
+   Compiling core-video v0.4.3
+   Compiling tiny-skia v0.11.4
+   Compiling pathfinder_geometry v0.5.1
+   Compiling dirs v5.0.1
+   Compiling stacksafe-macro v0.1.4
+   Compiling core-text v21.0.0
+   Compiling lyon_algorithms v1.0.22
+   Compiling png v0.18.1
+   Compiling cocoa-foundation v0.2.0
+   Compiling qoi v0.4.1
+   Compiling strum_macros v0.27.2
+   Compiling gpui_derive_refineable v0.2.2
+   Compiling crossbeam-queue v0.3.14
+   Compiling object v0.40.0
+   Compiling grid v0.18.0
+   Compiling static_assertions v1.1.0
+   Compiling svg_fmt v0.4.5
+   Compiling float-ord v0.3.2
+   Compiling lazy_static v1.5.1
+   Compiling pollster v0.2.5
+   Compiling byteorder v1.5.0
+   Compiling atomic v0.5.3
+   Compiling rustc-demangle v0.1.28
+   Compiling etagere v0.2.15
+   Compiling postage v0.5.0
+   Compiling zed-font-kit v0.14.1-zed
+   Compiling taffy v0.9.0
+   Compiling gpui_refineable v0.2.2
+   Compiling image v0.25.10
+   Compiling strum v0.27.2
+   Compiling cocoa v0.26.0
+   Compiling stacksafe v0.1.4
+   Compiling lyon v1.0.19
+   Compiling resvg v0.45.1
+   Compiling blade-util v0.3.0
+   Compiling pulldown-cmark v0.13.6
+   Compiling gpui_sum_tree v0.2.2
+   Compiling gpui_semantic_version v0.2.2
+   Compiling gpui-macros v0.2.2
+   Compiling blade-macros v0.3.0
+   Compiling num_cpus v1.17.0
+   Compiling seahash v4.1.0
+   Compiling unicode-segmentation v1.13.3
+   Compiling inventory v0.3.25
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/cordis)
+   Compiling dsh-client-ui-core v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/client/ui-core)
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/vendor/cosmokit)
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/vendor/schemastery)
+   Compiling native-tls v0.2.18
+   Compiling async-stream-impl v0.3.6
+   Compiling tokio-native-tls v0.3.1
+   Compiling hyper-tls v0.6.0
+   Compiling async-stream v0.3.6
+   Compiling tower-http v0.6.11
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/attachment/attachment)
+   Compiling reqwest v0.12.28
+   Compiling httpdate v1.0.3
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core)
+   Compiling phf_shared v0.14.0
+   Compiling unicode-normalization v0.1.26
+   Compiling phf_generator v0.14.0
+   Compiling darling_core v0.24.1
+   Compiling phf_macros v0.14.0
+   Compiling eventsource-stream v0.2.3
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/llm/llm)
+   Compiling backtrace v0.3.77
+   Compiling dsh-core-scope v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core/scope)
+   Compiling phf v0.14.0
+   Compiling prettyplease v0.3.0
+   Compiling phf_codegen v0.14.0
+   Compiling sha1 v0.10.7
+   Compiling katex-rs v0.3.0
+   Compiling strum_macros v0.28.0
+   Compiling rapidhash v4.5.1
+   Compiling hashbrown v0.14.5
+   Compiling text-size v1.1.1
+   Compiling data-encoding v2.11.1
+   Compiling countme v3.0.1
+   Compiling utf-8 v0.7.6
+   Compiling rowan v0.16.1
+   Compiling tungstenite v0.27.0
+   Compiling dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/session/session-turn-outline)
+   Compiling darling_macro v0.24.1
+   Compiling dsh-boot-cmdline v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/boot/cmdline)
+   Compiling dsh-vendor-loader v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/vendor/loader)
+   Compiling tokio-tungstenite v0.27.0
+   Compiling dsh-boot-hmr v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/boot/hmr)
+   Compiling yaml-edit v0.3.6
+   Compiling darling v0.24.1
+   Compiling strum v0.28.0
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling bon-macros v3.10.3
+   Compiling dsh-util-atomic-write v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/util/atomic-write)
+   Compiling dsh-util-code-language v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/util/code-language)
+   Compiling icu_locale_fallback v2.4.0
+   Compiling dsh-api-gateway v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/api/gateway)
+   Compiling icu_calendar_data v2.4.0
+   Compiling dsh-vendor-include v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/vendor/include)
+   Compiling dsh-util-workspace-path v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/util/workspace-path)
+   Compiling dsh-util-package-manifest v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/util/package-manifest)
+   Compiling calendrical_calculations v0.2.4
+   Compiling dsh-core-session v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core/session)
+   Compiling dsh-llm-token-meter v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/llm/token-meter)
+   Compiling dsh-session-session-stats v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/session/session-stats)
+   Compiling dsh-boot-config-editor v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/boot/config-editor)
+   Compiling dsh-settings-settings v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/settings/settings)
+   Compiling dsh-fs-fs v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/fs/fs)
+   Compiling bon v3.10.3
+   Compiling fixed_decimal v0.7.3
+   Compiling dsh-core-agent v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core/agent)
+   Compiling dsh-session-query-session-query v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/session-query/session-query)
+   Compiling ixdtf v0.6.7
+   Compiling icu_calendar v2.4.0
+   Compiling icu_plurals_data v2.4.0
+   Compiling icu_decimal_data v2.4.0
+   Compiling dsh-core-tools v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core/tools)
+   Compiling dsh-core-agent-loop v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/core/agent-loop)
+   Compiling katex-native v0.1.1
+   Compiling icu_time_data v2.4.0
+   Compiling dsh-util-values v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/util/values)
+   Compiling icu_time v2.4.0
+   Compiling dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/crates/todo/tool-todo)
+   Compiling icu_decimal v2.4.0
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+warning: error copying object file `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/dsh_settings_settings-b48134cf72f85430.ees087ek1v86k7kduf8kk6opw.1axliv9.rcgu.o` to incremental directory as `/private/tmp/dsh8-platform-packaging-path-acceptance-target/debug/incremental/dsh_settings_settings-15f9kqip6h1lm/s-hokz0ap9ia-0kuw65f-working/ees087ek1v86k7kduf8kk6opw.o`: No space left on device (os error 28)
+
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+warning: `dsh-settings-settings` (lib) generated 1 warning
+error: could not compile `dsh-settings-settings` (lib); 1 warning emitted
+
+Caused by:
+
+Caused by:
+warning: build failed, waiting for other jobs to finish...
+error: could not write output to /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/dsh_core_tools-fc7f2af53b54dabc.f1crkuy1zep1oqaw4jx3jcbmy.0lehu97.rcgu.o: No space left on device
+
+error: could not write output to /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/dsh_client_ui_core-fcea3030f90b14dd.aejaovcjqstfyfr0y1rczbqj4.0rrvviw.rcgu.o: No space left on device
+
+error: could not compile `katex-rs` (lib)
+
+Caused by:
+  failed to create file `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/.fingerprint/katex-rs-4fba79480554c727/output-lib-katex`
+
+Caused by:
+  failed to parse process output: `rustc --crate-name katex --edition=2024 /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/katex-rs-0.3.0/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --cfg 'feature="default"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("backtrace", "default", "wasm"))' -C metadata=8a3a5e343f4bf126 -C extra-filename=-4fba79480554c727 --out-dir /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps -L dependency=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps --extern bon=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libbon-a3a08e1b9b6dcf18.rmeta --extern phf=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libphf-2d41d4b435638190.rmeta --extern rapidhash=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/librapidhash-a8f4adedfa7d4d7d.rmeta --extern strum=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libstrum-41b9cfe0e8ec01e2.rmeta --extern strum_macros=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libstrum_macros-70257176356c5826.dylib --extern thiserror=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libthiserror-bf0c9933a6c76bf7.rmeta --cap-lints allow` (exit status: 101)
+error: couldn't create a temp dir: No space left on device (os error 28) at path "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/rmetaexWpOw"
+
+error: could not write output to /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/dsh_core_agent_loop-e18143935e6f27d1.ezv5syifemqdynvke0tr44fb9.0cunv0n.rcgu.o: No space left on device
+
+error: could not compile `icu_decimal` (lib) due to 1 previous error
+error: could not compile `dsh-session-query-session-query` (lib)
+
+Caused by:
+  No space left on device (os error 28)
+
+Caused by:
+  failed to parse process output: `rustc --crate-name dsh_session_query_session_query --edition=2024 crates/session-query/session-query/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=4ce93ff69f02b2e8 -C extra-filename=-02c86c046b05cff4 --out-dir /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps -C incremental=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/incremental -L dependency=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps --extern async_trait=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libasync_trait-bdaa678a3c95e90a.dylib --extern dsh_core_session=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libdsh_core_session-0f94b4853c4998c1.rmeta --extern dsh_prelude=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libdsh_prelude-7d43e51b3c994dcb.rmeta --extern futures=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libfutures-2d7439091017cf33.rmeta --extern serde=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libserde-50b7dd97960e9676.rmeta --extern serde_json=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libserde_json-cff64cad07c8de0d.rmeta --extern thiserror=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libthiserror-bf0c9933a6c76bf7.rmeta --extern tokio=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libtokio-6bd041f6376516a2.rmeta --extern tokio_util=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libtokio_util-e2ef54cce76d02bf.rmeta` (exit status: 101)
+error: couldn't create a temp dir: No space left on device (os error 28) at path "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/rmetaAsiNG6"
+
+error: could not compile `dsh-client-ui-core` (lib) due to 1 previous error
+error: could not compile `dsh-todo-tool-todo` (lib) due to 1 previous error
+error: could not compile `dsh-core-tools` (lib) due to 1 previous error
+error: could not compile `dsh-util-values` (lib)
+
+Caused by:
+  failed to create file `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/.fingerprint/dsh-util-values-ce6241f6ac8c0c01/output-lib-dsh_util_values`
+
+Caused by:
+  failed to parse process output: `rustc --crate-name dsh_util_values --edition=2024 crates/util/values/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=8961b5f54f4178ca -C extra-filename=-ce6241f6ac8c0c01 --out-dir /tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps -C incremental=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/incremental -L dependency=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps --extern dsh_prelude=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libdsh_prelude-7d43e51b3c994dcb.rmeta --extern serde_json=/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libserde_json-cff64cad07c8de0d.rmeta` (exit status: 101)
+error: failed to build archive at `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/deps/libdsh_core_session-0f94b4853c4998c1.rlib`: No space left on device (os error 28)
+
+error: could not compile `dsh-core-agent-loop` (lib) due to 1 previous error
+error: failed to write query cache to `/private/tmp/dsh8-platform-packaging-path-acceptance-target/debug/incremental/dsh_api_gateway-03c06ldhxhvm1/s-hokz08oea4-153twn0-working/query-cache.bin`: No space left on device (os error 28)
+
+error: could not compile `dsh-core-session` (lib) due to 1 previous error
+error: could not compile `dsh-api-gateway` (lib) due to 1 previous error
+warning: libgit2-sys@0.18.8+1.9.7: failed to probe system libgit2: 
+warning: libgit2-sys@0.18.8+1.9.7: Rename failed: /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint-62450ebe.o.tmp (exists) -> /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o: No space left on device
+warning: libgit2-sys@0.18.8+1.9.7: error: unable to rename temporary '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint-62450ebe.o.tmp' to output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o': 'No space left on device'
+warning: libgit2-sys@0.18.8+1.9.7: 1 error generated.
+warning: libgit2-sys@0.18.8+1.9.7: ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o" "-c" "libgit2/deps/pcre2/pcre2_chkdint.c"
+warning: libgit2-sys@0.18.8+1.9.7: error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile.o': 'No space left on device'
+warning: libgit2-sys@0.18.8+1.9.7: 1 error generated.
+warning: libgit2-sys@0.18.8+1.9.7: ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile.o" "-c" "libgit2/deps/pcre2/pcre2_compile.c"
+warning: libgit2-sys@0.18.8+1.9.7: error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_cgroup.o': 'No space left on device'
+warning: libgit2-sys@0.18.8+1.9.7: 1 error generated.
+warning: libgit2-sys@0.18.8+1.9.7: ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_cgroup.o" "-c" "libgit2/deps/pcre2/pcre2_compile_cgroup.c"
+warning: libgit2-sys@0.18.8+1.9.7: error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_class.o': 'No space left on device'
+warning: libgit2-sys@0.18.8+1.9.7: 1 error generated.
+warning: libgit2-sys@0.18.8+1.9.7: ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_class.o" "-c" "libgit2/deps/pcre2/pcre2_compile_class.c"
+error: failed to run custom build command for `libgit2-sys v0.18.8+1.9.7`
+
+Caused by:
+  process didn't exit successfully: `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-d12d31102510cf8a/build-script-build` (exit status: 1)
+  --- stdout
+  cargo:rustc-check-cfg=cfg(libgit2_vendored,libgit2_experimental_sha256,)
+  cargo:rerun-if-env-changed=LIBGIT2_NO_VENDOR
+  cargo:rerun-if-env-changed=LIBGIT2_NO_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG_aarch64-apple-darwin
+  cargo:rerun-if-env-changed=PKG_CONFIG_aarch64_apple_darwin
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG
+  cargo:rerun-if-env-changed=LIBGIT2_STATIC
+  cargo:rerun-if-env-changed=LIBGIT2_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_STATIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_aarch64-apple-darwin
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_aarch64_apple_darwin
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_aarch64-apple-darwin
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_aarch64_apple_darwin
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_aarch64-apple-darwin
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_aarch64_apple_darwin
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_SYSROOT_DIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR
+  cargo:warning=failed to probe system libgit2: 
+  pkg-config exited with status code 1
+  > PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags libgit2 'libgit2 >= 1.9.7' 'libgit2 < 1.10.0'
+
+  pkg-config output:
+    Package libgit2 was not found in the pkg-config search path.
+    Perhaps you should add the directory containing `libgit2.pc'
+    to the PKG_CONFIG_PATH environment variable
+    Package 'libgit2' not found
+    Package 'libgit2' not found
+    Package 'libgit2' not found
+
+  The system library `libgit2` required by crate `libgit2-sys` was not found.
+  The file `libgit2.pc` needs to be installed and the PKG_CONFIG_PATH environment variable must contain its parent directory.
+  The PKG_CONFIG_PATH environment variable is not set.
+
+  HINT: if you have installed the library, try setting PKG_CONFIG_PATH to the directory containing `libgit2.pc`.
+
+  cargo:rustc-cfg=libgit2_vendored
+  libgit2/include/git2.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2.h
+  libgit2/include/git2/signature.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/signature.h
+  libgit2/include/git2/oid.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/oid.h
+  libgit2/include/git2/index.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/index.h
+  libgit2/include/git2/email.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/email.h
+  libgit2/include/git2/ignore.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/ignore.h
+  libgit2/include/git2/attr.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/attr.h
+  libgit2/include/git2/blame.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/blame.h
+  libgit2/include/git2/oidarray.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/oidarray.h
+  libgit2/include/git2/pack.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/pack.h
+  libgit2/include/git2/revert.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/revert.h
+  libgit2/include/git2/version.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/version.h
+  libgit2/include/git2/odb.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/odb.h
+  libgit2/include/git2/status.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/status.h
+  libgit2/include/git2/net.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/net.h
+  libgit2/include/git2/tag.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/tag.h
+  libgit2/include/git2/annotated_commit.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/annotated_commit.h
+  libgit2/include/git2/config.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/config.h
+  libgit2/include/git2/branch.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/branch.h
+  libgit2/include/git2/types.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/types.h
+  libgit2/include/git2/repository.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/repository.h
+  libgit2/include/git2/clone.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/clone.h
+  libgit2/include/git2/global.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/global.h
+  libgit2/include/git2/blob.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/blob.h
+  libgit2/include/git2/cherrypick.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/cherrypick.h
+  libgit2/include/git2/mailmap.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/mailmap.h
+  libgit2/include/git2/submodule.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/submodule.h
+  libgit2/include/git2/errors.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/errors.h
+  libgit2/include/git2/message.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/message.h
+  libgit2/include/git2/merge.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/merge.h
+  libgit2/include/git2/pathspec.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/pathspec.h
+  libgit2/include/git2/tree.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/tree.h
+  libgit2/include/git2/odb_backend.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/odb_backend.h
+  libgit2/include/git2/graph.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/graph.h
+  libgit2/include/git2/describe.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/describe.h
+  libgit2/include/git2/rebase.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/rebase.h
+  libgit2/include/git2/worktree.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/worktree.h
+  libgit2/include/git2/stash.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/stash.h
+  libgit2/include/git2/remote.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/remote.h
+  libgit2/include/git2/strarray.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/strarray.h
+  libgit2/include/git2/reflog.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/reflog.h
+  libgit2/include/git2/cred_helpers.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/cred_helpers.h
+  libgit2/include/git2/buffer.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/buffer.h
+  libgit2/include/git2/diff.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/diff.h
+  libgit2/include/git2/sys/index.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/index.h
+  libgit2/include/git2/sys/email.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/email.h
+  libgit2/include/git2/sys/config.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/config.h
+  libgit2/include/git2/sys/path.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/path.h
+  libgit2/include/git2/sys/repository.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/repository.h
+  libgit2/include/git2/sys/openssl.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/openssl.h
+  libgit2/include/git2/sys/midx.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/midx.h
+  libgit2/include/git2/sys/cred.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/cred.h
+  libgit2/include/git2/sys/errors.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/errors.h
+  libgit2/include/git2/sys/merge.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/merge.h
+  libgit2/include/git2/sys/stream.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/stream.h
+  libgit2/include/git2/sys/odb_backend.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/odb_backend.h
+  libgit2/include/git2/sys/remote.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/remote.h
+  libgit2/include/git2/sys/diff.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/diff.h
+  libgit2/include/git2/sys/commit_graph.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/commit_graph.h
+  libgit2/include/git2/sys/transport.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/transport.h
+  libgit2/include/git2/sys/hashsig.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/hashsig.h
+  libgit2/include/git2/sys/credential.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/credential.h
+  libgit2/include/git2/sys/refs.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/refs.h
+  libgit2/include/git2/sys/filter.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/filter.h
+  libgit2/include/git2/sys/alloc.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/alloc.h
+  libgit2/include/git2/sys/mempack.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/mempack.h
+  libgit2/include/git2/sys/commit.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/commit.h
+  libgit2/include/git2/sys/refdb_backend.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/sys/refdb_backend.h
+  libgit2/include/git2/trace.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/trace.h
+  libgit2/include/git2/common.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/common.h
+  libgit2/include/git2/proxy.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/proxy.h
+  libgit2/include/git2/indexer.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/indexer.h
+  libgit2/include/git2/refspec.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/refspec.h
+  libgit2/include/git2/notes.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/notes.h
+  libgit2/include/git2/cert.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/cert.h
+  libgit2/include/git2/deprecated.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/deprecated.h
+  libgit2/include/git2/transport.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/transport.h
+  libgit2/include/git2/revwalk.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/revwalk.h
+  libgit2/include/git2/patch.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/patch.h
+  libgit2/include/git2/object.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/object.h
+  libgit2/include/git2/checkout.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/checkout.h
+  libgit2/include/git2/apply.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/apply.h
+  libgit2/include/git2/revparse.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/revparse.h
+  libgit2/include/git2/credential_helpers.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/credential_helpers.h
+  libgit2/include/git2/credential.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/credential.h
+  libgit2/include/git2/refs.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/refs.h
+  libgit2/include/git2/reset.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/reset.h
+  libgit2/include/git2/filter.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/filter.h
+  libgit2/include/git2/transaction.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/transaction.h
+  libgit2/include/git2/experimental.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/experimental.h
+  libgit2/include/git2/stdint.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/stdint.h
+  libgit2/include/git2/commit.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/commit.h
+  libgit2/include/git2/refdb.h => /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include/git2/refdb.h
+  cargo:rerun-if-env-changed=CC_FORCE_DISABLE
+  CC_FORCE_DISABLE = None
+  cargo:rerun-if-env-changed=CC_aarch64-apple-darwin
+  CC_aarch64-apple-darwin = None
+  cargo:rerun-if-env-changed=CC_aarch64_apple_darwin
+  CC_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=HOST_CC
+  HOST_CC = None
+  cargo:rerun-if-env-changed=CC
+  CC = None
+  cargo:rerun-if-env-changed=CC_ENABLE_DEBUG_OUTPUT
+  cargo:rerun-if-env-changed=CPATH
+  cargo:rerun-if-env-changed=C_INCLUDE_PATH
+  cargo:rerun-if-env-changed=CPLUS_INCLUDE_PATH
+  cargo:rerun-if-env-changed=OBJC_INCLUDE_PATH
+  cargo:rerun-if-env-changed=OBJCPLUS_INCLUDE_PATH
+  cargo:rerun-if-env-changed=COMPILER_PATH
+  cargo:rerun-if-env-changed=SOURCE_DATE_EPOCH
+  cargo:rerun-if-env-changed=CCC_OVERRIDE_OPTIONS
+  cargo:rerun-if-env-changed=CLANG_NO_DEFAULT_CONFIG
+  cargo:rerun-if-env-changed=DEVELOPER_DIR
+  cargo:rerun-if-env-changed=TOOLCHAINS
+  cargo:rerun-if-env-changed=SDKROOT
+  cargo:rerun-if-env-changed=RC_DEBUG_OPTIONS
+  cargo:rerun-if-env-changed=RC_DEBUG_PREFIX_MAP
+  cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET
+  cargo:rerun-if-env-changed=CRATE_CC_NO_DEFAULTS
+  CRATE_CC_NO_DEFAULTS = None
+  CRATE_CC_NO_DEFAULTS = None
+  MACOSX_DEPLOYMENT_TARGET = None
+  cargo:rerun-if-env-changed=CC_ENABLE_DEBUG_OUTPUT
+  cargo:rerun-if-env-changed=CPPFLAGS
+  CPPFLAGS = None
+  cargo:rerun-if-env-changed=HOST_CPPFLAGS
+  HOST_CPPFLAGS = None
+  cargo:rerun-if-env-changed=CPPFLAGS_aarch64_apple_darwin
+  CPPFLAGS_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=CPPFLAGS_aarch64-apple-darwin
+  CPPFLAGS_aarch64-apple-darwin = None
+  cargo:rerun-if-env-changed=CFLAGS
+  CFLAGS = None
+  cargo:rerun-if-env-changed=HOST_CFLAGS
+  HOST_CFLAGS = None
+  cargo:rerun-if-env-changed=CFLAGS_aarch64_apple_darwin
+  CFLAGS_aarch64_apple_darwin = None
+  cargo:rerun-if-env-changed=CFLAGS_aarch64-apple-darwin
+  CFLAGS_aarch64-apple-darwin = None
+  CPPFLAGS = None
+  HOST_CPPFLAGS = None
+  CPPFLAGS_aarch64_apple_darwin = None
+  CPPFLAGS_aarch64-apple-darwin = None
+  CFLAGS = None
+  HOST_CFLAGS = None
+  CFLAGS_aarch64_apple_darwin = None
+  CFLAGS_aarch64-apple-darwin = None
+  cargo:warning=Rename failed: /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint-62450ebe.o.tmp (exists) -> /tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o: No space left on device
+  cargo:warning=error: unable to rename temporary '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint-62450ebe.o.tmp' to output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o': 'No space left on device'
+  cargo:warning=1 error generated.
+  cargo:warning=ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_chkdint.o" "-c" "libgit2/deps/pcre2/pcre2_chkdint.c"
+  cargo:warning=error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile.o': 'No space left on device'
+  cargo:warning=1 error generated.
+  cargo:warning=ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile.o" "-c" "libgit2/deps/pcre2/pcre2_compile.c"
+  cargo:warning=error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_cgroup.o': 'No space left on device'
+  cargo:warning=1 error generated.
+  cargo:warning=ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_cgroup.o" "-c" "libgit2/deps/pcre2/pcre2_compile_cgroup.c"
+  cargo:warning=error: unable to open output file '/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_class.o': 'No space left on device'
+  cargo:warning=1 error generated.
+  cargo:warning=ToolExecError: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_class.o" "-c" "libgit2/deps/pcre2/pcre2_compile_class.c"
+
+  --- stderr
+
+
+  error occurred in cc-rs: command did not execute successfully (status code exit status: 1): "cc" "-O0" "-ffunction-sections" "-fdata-sections" "-fPIC" "-g" "-gdwarf-2" "-fno-omit-frame-pointer" "-mno-omit-leaf-frame-pointer" "--target=arm64-apple-macosx" "-mmacosx-version-min=26.5" "-I" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/include" "-I" "libgit2/src/libgit2" "-I" "libgit2/src/util" "-I" "libgit2/deps/llhttp" "-I" "libgit2/deps/xdiff" "-I" "libgit2/deps/pcre2" "-w" "-fvisibility=hidden" "-DGIT_REGEX_BUILTIN=1" "-DPCRE2_STATIC" "-DPCRE2_EXPORT=" "-DPCRE2_EXP_DECL=" "-DPCRE2_EXP_DEFN=" "-DPCRE2_CODE_UNIT_WIDTH=8" "-DSUPPORT_PCRE2_8=1" "-DSUPPORT_UNICODE=1" "-DLINK_SIZE=2" "-DHEAP_LIMIT=20000000" "-DMATCH_LIMIT=10000000" "-DMATCH_LIMIT_DEPTH=MATCH_LIMIT" "-DMAX_VARLOOKBEHIND=255" "-DNEWLINE_DEFAULT=2" "-DPARENS_NEST_LIMIT=250" "-DMAX_NAME_SIZE=128" "-DMAX_NAME_COUNT=10000" "-DSHA1DC_NO_STANDARD_INCLUDES=1" "-DSHA1DC_CUSTOM_INCLUDE_SHA1_C=\"common.h\"" "-DSHA1DC_CUSTOM_INCLUDE_UBC_CHECK_C=\"common.h\"" "-o" "/tmp/dsh8-platform-packaging-path-acceptance-target/debug/build/libgit2-sys-4e388861721cbb48/out/build/0c4af71432b94d6a-pcre2_compile_class.o" "-c" "libgit2/deps/pcre2/pcre2_compile_class.c"
+
+

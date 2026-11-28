@@ -1,0 +1,3 @@
+   Compiling dsh-platform-packaging-harness v0.1.0 (/Users/devin/dsh8-lane-platform-packaging-path-acceptance/rust/migration/validation/platform-packaging-harness)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s
+     Running `/tmp/dsh8-platform-packaging-path-acceptance-target/debug/dsh-platform-packaging-harness --json`
