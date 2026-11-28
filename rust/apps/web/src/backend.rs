@@ -963,6 +963,18 @@ impl Drop for BrowserBackend {
 }
 
 impl BrowserBackend {
+    /// Live `permission.defaultPreset` settings value backing the permission catalog's volatile read.
+    pub fn permission_default_preset(&self) -> Option<String> {
+        self.settings
+            .state
+            .lock()
+            .expect("settings state poisoned")
+            .pointer("/permission/value/defaultPreset")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    }
+
     pub async fn open(state_root: &Path) -> Result<Arc<Self>, String> {
         let workspace_root = state_root.join("workspace");
         let session_root = state_root.join("sessions");

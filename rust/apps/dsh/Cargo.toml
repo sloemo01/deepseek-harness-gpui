@@ -21,6 +21,9 @@ dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
 dsh-boot-cmdline = { path = "../../crates/boot/cmdline" }
 dsh-bundle-web-app = { path = "../../crates/bundle/web-app" }
 dsh-cordis = { path = "../../crates/cordis" }
+dsh-core = { path = "../../crates/core" }
+dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
@@ -34,6 +37,5 @@ uuid = { workspace = true, features = ["v4"] }
 tempfile = "3"
 axum = { workspace = true }
 tower = { workspace = true }
-dsh-core = { path = "../../crates/core" }
 tokio-tungstenite = { workspace = true }
 futures = { workspace = true }
