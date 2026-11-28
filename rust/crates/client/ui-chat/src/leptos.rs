@@ -17,6 +17,11 @@ use crate::browser::{
 };
 use crate::units::u115a::format::format_run_duration;
 use crate::units::u115a::l10n::t;
+use crate::units::u115a::stats_pills::{ComposerStatsOpen, StatId, StatPillModel};
+use dsh_client_ui_conversation::units::u117a::l10n::t as context_t;
+use dsh_client_ui_conversation::units::u117c::context_meter::{
+    ContextBreakdownColor, ContextMeterState, format_tokens as format_context_tokens,
+};
 use dsh_ui_prelude::Locale;
 
 /// Renderer-independent browser view node lowered by the WASM host.
@@ -490,6 +495,364 @@ pub fn surface_component(row: &BrowserSurfaceRow) -> BrowserViewNode {
         .children(children)
 }
 
+/// One trigger plus the panel a browser host portals to `document.body`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AnchoredBrowserPopover {
+    pub trigger: BrowserViewNode,
+    pub portaled_panel: Option<BrowserViewNode>,
+}
+
+fn browser_icon(paths: &[(&str, bool)]) -> BrowserViewNode {
+    BrowserViewNode::element("svg")
+        .attr("viewBox", "0 0 16 16")
+        .attr("fill", "none")
+        .attr("aria-hidden", "true")
+        .attr("style", "width:14px;height:14px;flex:none;display:block;")
+        .children(paths.iter().map(|(d, filled)| {
+            let mut path = BrowserViewNode::element("path").attr("d", *d);
+            if *filled {
+                path = path.attr("fill", "currentColor");
+            } else {
+                path = path
+                    .attr("vector-effect", "non-scaling-stroke")
+                    .attr("stroke", "currentColor");
+            }
+            path
+        }))
+}
+
+fn stat_icon(stat: StatId) -> BrowserViewNode {
+    match stat {
+        StatId::Activity => browser_icon(&[
+            (
+                "M3.4041 13.096C2.49514 12.187 1.87614 11.0288 1.62537 9.76798C1.37459 8.50716 1.50331 7.20028 1.99525 6.01261C2.48719 4.82494 3.32025 3.80981 4.3891 3.09557C5.45795 2.38134 6.71458 2.00008 8.0001 2C9.28563 2.00008 10.5423 2.38134 11.6111 3.09557C12.68 3.80981 13.513 4.82494 14.005 6.01261C14.4969 7.20028 14.6256 8.50716 14.3748 9.76798C14.1241 11.0288 13.5051 12.187 12.5961 13.096",
+                false,
+            ),
+            ("M8 8.49994L11.6114 4.88855", false),
+            (
+                "M8 9.75C8.69036 9.75 9.25 9.19036 9.25 8.5C9.25 7.80964 8.69036 7.25 8 7.25C7.30964 7.25 6.75 7.80964 6.75 8.5C6.75 9.19036 7.30964 9.75 8 9.75Z",
+                true,
+            ),
+        ]),
+        StatId::Usage => browser_icon(&[
+            (
+                "M13.1967 5.1869C13.7232 4.77378 14.0003 4.30517 14.0001 3.82819C14.0003 3.3512 13.7232 2.88259 13.1967 2.46947C12.6702 2.05635 11.9128 1.71328 11.0006 1.47475C10.0885 1.23621 9.05371 1.11062 8.00039 1.1106C6.94707 1.11057 5.9123 1.23612 5.00009 1.47461C4.08742 1.71301 3.32948 2.05604 2.80249 2.46919C2.2755 2.88235 1.99805 3.35106 1.99805 3.82819C1.99805 4.30531 2.2755 4.77402 2.80249 5.18718C3.32948 5.60033 4.08742 5.94336 5.00009 6.18176C5.9123 6.42025 6.94707 6.5458 8.00039 6.54578C9.05371 6.54575 10.0885 6.42016 11.0006 6.18163C11.9128 5.94309 12.6702 5.60002 13.1967 5.1869Z",
+                false,
+            ),
+            ("M2 3.80371V11.7848", false),
+            ("M14 3.80371V11.7848", false),
+            (
+                "M2 7.81396C2 8.60524 2.63214 9.36411 3.75736 9.92363C4.88258 10.4832 6.4087 10.7975 8 10.7975C9.5913 10.7975 11.1174 10.4832 12.2426 9.92363C13.3679 9.36411 14 8.60524 14 7.81396",
+                false,
+            ),
+            (
+                "M2 11.7847C2 12.6081 2.63214 13.3977 3.75736 13.98C4.88258 14.5622 6.4087 14.8893 8 14.8893C9.5913 14.8893 11.1174 14.5622 12.2426 13.98C13.3679 13.3977 14 12.6081 14 11.7847",
+                false,
+            ),
+        ]),
+    }
+}
+
+fn stat_label(model: &StatPillModel) -> BrowserViewNode {
+    let mut label = BrowserViewNode::element("span").attr(
+        "style",
+        "min-width:0;overflow:hidden;text-overflow:ellipsis;",
+    );
+    for (index, segment) in model.segments.iter().enumerate() {
+        if index > 0 {
+            label = label.child(
+                BrowserViewNode::element("span")
+                    .attr("aria-hidden", "true")
+                    .attr(
+                        "style",
+                        "color:var(--dsw-alias-separator-primary);margin:0 6px;",
+                    )
+                    .child(BrowserViewNode::text("·")),
+            );
+        }
+        label = label.child(BrowserViewNode::text(segment.clone()));
+    }
+    label
+}
+
+fn stat_pill_body(model: &StatPillModel, open: bool) -> BrowserViewNode {
+    let interactive = model.interactive;
+    let base = "display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;max-width:100%;padding:1px 8px;border:none;border-radius:var(--dsw-radius-sm);font:inherit;font-variant-numeric:tabular-nums;line-height:inherit;white-space:nowrap;";
+    let style = format!(
+        "{base}background:{};color:{};{}",
+        if open {
+            "var(--dsw-alias-interactive-bg-hover)"
+        } else {
+            "transparent"
+        },
+        if open {
+            "var(--dsw-alias-label-secondary)"
+        } else {
+            "var(--dsw-alias-label-tertiary)"
+        },
+        if interactive { "cursor:pointer;" } else { "" },
+    );
+    let mut pill = BrowserViewNode::element(if interactive { "button" } else { "span" })
+        .attr("class", "dsh-composer-stat-pill")
+        .attr("style", style)
+        .attr(
+            "data-stats-action",
+            if interactive { "toggle" } else { "pin" },
+        )
+        .child(stat_icon(model.stat))
+        .child(stat_label(model));
+    if interactive {
+        pill = pill
+            .attr("type", "button")
+            .attr("aria-haspopup", "dialog")
+            .attr("aria-expanded", open.to_string())
+            .attr("aria-label", model.text.clone());
+    }
+    pill
+}
+
+fn stat_dialog_browser_component(model: &StatPillModel, anchor_name: &str) -> BrowserViewNode {
+    let mut title = BrowserViewNode::element("div")
+        .attr("style", "display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;color:var(--dsw-alias-label-primary);font-weight:500;")
+        .child(
+            BrowserViewNode::element("span")
+                .attr("style", "display:inline-flex;align-items:center;gap:6px;min-width:0;")
+                .child(stat_icon(model.stat))
+                .child(BrowserViewNode::text(model.title.clone())),
+        );
+    if let Some(value) = &model.title_value {
+        title = title.child(
+            BrowserViewNode::element("span")
+                .attr("style", "font-variant-numeric:tabular-nums;")
+                .child(BrowserViewNode::text(value.clone())),
+        );
+    }
+    let details = BrowserViewNode::element("dl")
+        .attr("data-session-stats-details", model.stat.as_str())
+        .attr("style", "display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr);gap:6px 16px;margin:0;color:var(--dsw-alias-label-tertiary);")
+        .children(model.rows.iter().flat_map(|row| {
+            [
+                BrowserViewNode::element("dt")
+                    .attr("style", "min-width:0;margin:0;")
+                    .child(BrowserViewNode::text(row.label.clone())),
+                BrowserViewNode::element("dd")
+                    .attr("style", "min-width:0;margin:0;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;text-align:right;")
+                    .child(BrowserViewNode::text(row.value.clone())),
+            ]
+        }));
+    BrowserViewNode::element("div")
+        .attr("role", "dialog")
+        .attr("aria-label", model.title.clone())
+        .attr("data-stats-dialog", model.stat.as_str())
+        .attr("style", format!(
+            "position:fixed;z-index:1100;box-sizing:border-box;width:max-content;min-width:min(300px,calc(100vw - 24px));max-width:min(440px,calc(100vw - 24px));padding:16px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);cursor:default;max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
+        ))
+        .child(title)
+        .child(
+            BrowserViewNode::element("div")
+                .attr("aria-hidden", "true")
+                .attr("style", "margin-bottom:10px;border-top:0.5px solid var(--dsw-alias-border-l2);"),
+        )
+        .child(details)
+}
+
+/// Render one composer statistics trigger and the portal body it opens.
+pub fn stat_pill_browser_component(
+    model: &StatPillModel,
+    open: bool,
+    anchor_name: &str,
+) -> AnchoredBrowserPopover {
+    AnchoredBrowserPopover {
+        trigger: BrowserViewNode::element("span")
+            .attr("data-composer-stat", model.stat.as_str())
+            .attr("style", format!(
+                "display:inline-flex;min-width:0;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));anchor-name:{anchor_name};"
+            ))
+            .child(stat_pill_body(model, open)),
+        portaled_panel: (open && model.interactive)
+            .then(|| stat_dialog_browser_component(model, anchor_name)),
+    }
+}
+
+/// Render the two built-in dock pills. `ComposerStatsOpen` guarantees that at
+/// most one portaled dialog is emitted.
+pub fn stats_pills_browser_components(
+    activity: Option<&StatPillModel>,
+    usage: Option<&StatPillModel>,
+    open: ComposerStatsOpen,
+) -> Vec<AnchoredBrowserPopover> {
+    let mut out = Vec::new();
+    if let Some(model) = activity {
+        out.push(stat_pill_browser_component(
+            model,
+            open.activity,
+            "--dsh-stat-activity",
+        ));
+    }
+    if let Some(model) = usage {
+        out.push(stat_pill_browser_component(
+            model,
+            open.usage,
+            "--dsh-stat-usage",
+        ));
+    }
+    out
+}
+
+fn context_ring_browser(percent: u64) -> BrowserViewNode {
+    let circumference = 2.0 * std::f64::consts::PI * 5.5;
+    BrowserViewNode::element("svg")
+        .attr("viewBox", "0 0 14 14")
+        .attr("width", "14")
+        .attr("height", "14")
+        .attr("aria-hidden", "true")
+        .child(
+            BrowserViewNode::element("circle")
+                .attr("cx", "7")
+                .attr("cy", "7")
+                .attr("r", "5.5")
+                .attr("fill", "none")
+                .attr("stroke", "var(--dsw-alias-border-l3)")
+                .attr("stroke-width", "2"),
+        )
+        .child(
+            BrowserViewNode::element("circle")
+                .attr("cx", "7")
+                .attr("cy", "7")
+                .attr("r", "5.5")
+                .attr("fill", "none")
+                .attr("stroke", "var(--dsw-alias-label-tertiary)")
+                .attr("stroke-width", "2")
+                .attr("stroke-linecap", "round")
+                .attr(
+                    "stroke-dasharray",
+                    format!(
+                        "{} {}",
+                        circumference * percent as f64 / 100.0,
+                        circumference
+                    ),
+                )
+                .attr("transform", "rotate(-90 7 7)"),
+        )
+}
+
+fn context_color(color: Option<ContextBreakdownColor>) -> &'static str {
+    match color {
+        Some(ContextBreakdownColor::System) => "var(--dsw-alias-chart-system)",
+        Some(ContextBreakdownColor::Tools) => "var(--dsw-alias-chart-tools)",
+        Some(ContextBreakdownColor::Messages) => "var(--dsw-alias-chart-messages)",
+        None => "var(--dsw-alias-label-tertiary)",
+    }
+}
+
+/// Render the ContextMeter trigger plus its optional portaled breakdown panel.
+pub fn context_meter_browser_component(
+    state: &ContextMeterState,
+    language: &str,
+    anchor_name: &str,
+) -> Option<AnchoredBrowserPopover> {
+    let occupancy = state.occupancy()?;
+    let reading = format!("{}%", occupancy.percent);
+    let aria = context_t(language, "context.aria", &[("percent", &reading)]);
+    let trigger = BrowserViewNode::element("span")
+        .attr("style", format!("display:inline-flex;flex:none;anchor-name:{anchor_name};"))
+        .child(
+            BrowserViewNode::element("button")
+                .attr("type", "button")
+                .attr("aria-label", aria)
+                .attr("aria-haspopup", "dialog")
+                .attr("aria-expanded", state.open.to_string())
+                .attr("data-context-meter-action", "toggle")
+                .attr("style", format!(
+                    "display:inline-flex;align-items:center;gap:6px;flex:none;padding:1px 8px;border:none;border-radius:var(--dsw-radius-sm);background:{};color:{};font-family:inherit;font-size:calc(var(--dsh-content-font-size-secondary,13px) - 1px);font-weight:400;font-variant-numeric:tabular-nums;line-height:calc(20px + var(--dsh-content-font-delta-secondary,0px));white-space:nowrap;cursor:pointer;",
+                    if state.open { "var(--dsw-alias-interactive-bg-hover)" } else { "transparent" },
+                    if state.open { "var(--dsw-alias-label-secondary)" } else { "var(--dsw-alias-label-tertiary)" },
+                ))
+                .child(context_ring_browser(occupancy.percent))
+                .child(BrowserViewNode::element("span").child(BrowserViewNode::text(reading))),
+        );
+    let panel = state.open.then(|| {
+        let (before, percent, after) = state.headline_parts(language);
+        let figures = format!(
+            "~{} / {}",
+            format_context_tokens(occupancy.used_tokens, language),
+            format_context_tokens(occupancy.context_window, language)
+        );
+        let mut header = BrowserViewNode::element("div").attr("style", "display:flex;align-items:center;gap:6px;");
+        for (text, strong) in [(before, false), (percent, true), (after, false)] {
+            if !text.is_empty() {
+                header = header.child(
+                    BrowserViewNode::element("span")
+                        .attr("style", if strong {
+                            "font-weight:500;color:var(--dsw-alias-label-primary);"
+                        } else {
+                            "color:var(--dsw-alias-label-tertiary);"
+                        })
+                        .child(BrowserViewNode::text(text)),
+                );
+            }
+        }
+        header = header.child(
+            BrowserViewNode::element("span")
+                .attr("style", "margin-left:auto;font-weight:500;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);")
+                .child(BrowserViewNode::text(figures)),
+        );
+        let bar = BrowserViewNode::element("div")
+            .attr("style", "display:flex;gap:1px;margin:10px 0 12px;height:4px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);overflow:hidden;")
+            .children(state.segments().into_iter().map(|segment| {
+                BrowserViewNode::element("div").attr("style", format!(
+                    "flex:none;min-width:2px;height:100%;border-radius:1px;width:{}%;background:{};",
+                    segment.width_percent,
+                    context_color(segment.color),
+                ))
+            }));
+        let mut panel = BrowserViewNode::element("div")
+            .attr("role", "dialog")
+            .attr("aria-label", context_t(language, "context.used", &[]))
+            .attr("data-context-meter-panel", "")
+            .attr("style", format!(
+                "position:fixed;z-index:1100;box-sizing:border-box;width:min(264px,calc(100vw - 24px));padding:12px;border:0;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);backdrop-filter:var(--dsw-menu-backdrop-filter);box-shadow:var(--dsw-elevation-prominent);font-size:12px;line-height:20px;color:var(--dsw-alias-label-secondary);cursor:default;max-width:calc(100vw - 24px);max-height:calc(100dvh - 12px - max(12px,var(--dsh-frame-overlay-top,12px)));overflow-x:hidden;overflow-y:auto;position-area:none;top:max(12px,var(--dsh-frame-overlay-top,12px));bottom:max(12px,calc(anchor(top) + 8px));left:max(12px,anchor(left));right:12px;position-anchor:{anchor_name};align-self:end;justify-self:start;height:fit-content;min-height:0;margin:0;"
+            ))
+            .child(header)
+            .child(bar);
+        if let Some(breakdown) = state.breakdown {
+            let rows = [
+                ("context.system", ContextBreakdownColor::System, breakdown.system_tokens),
+                ("context.tools", ContextBreakdownColor::Tools, breakdown.tools_tokens),
+                ("context.messages", ContextBreakdownColor::Messages, breakdown.message_tokens),
+            ];
+            panel = panel.child(
+                BrowserViewNode::element("dl")
+                    .attr("style", "margin:6px 0 0;")
+                    .children(rows.into_iter().map(|(key, color, tokens)| {
+                        BrowserViewNode::element("div")
+                            .attr("style", "display:flex;align-items:center;justify-content:space-between;gap:12px;padding:2px 0;")
+                            .child(
+                                BrowserViewNode::element("dt")
+                                    .attr("style", "color:var(--dsw-alias-label-secondary);")
+                                    .child(
+                                        BrowserViewNode::element("span")
+                                            .attr("aria-hidden", "true")
+                                            .attr("style", format!("display:inline-block;margin-right:6px;width:8px;height:8px;border-radius:2px;background:{};vertical-align:baseline;", context_color(Some(color)))),
+                                    )
+                                    .child(BrowserViewNode::text(context_t(language, key, &[]))),
+                            )
+                            .child(
+                                BrowserViewNode::element("dd")
+                                    .attr("style", "margin:0;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-primary);")
+                                    .child(BrowserViewNode::text(format!("~{}", format_context_tokens(tokens, language)))),
+                            )
+                    })),
+            );
+        }
+        panel
+    });
+    Some(AnchoredBrowserPopover {
+        trigger,
+        portaled_panel: panel,
+    })
+}
+
 /// Locale and host presentation inputs for one browser transcript render.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TranscriptRenderOptions<'a> {
@@ -774,5 +1137,79 @@ mod tests {
         assert!(html.contains("深度求索中"));
         assert!(html.contains("dsh-chat-running-icon"));
         assert!(html.contains("M8.844 13.742"));
+    }
+
+    #[test]
+    fn stats_browser_adapter_preserves_anchor_geometry_and_portal_split() {
+        let model = StatPillModel {
+            stat: StatId::Usage,
+            segments: vec!["1.2K in".into(), "300 out".into()],
+            text: "1.2K in · 300 out".into(),
+            interactive: true,
+            title: "Token usage".into(),
+            title_value: Some("1.5K".into()),
+            rows: vec![crate::units::u115a::stats_pills::StatDialogRow {
+                label: "Input".into(),
+                value: "1.2K".into(),
+            }],
+        };
+        let popovers = stats_pills_browser_components(
+            None,
+            Some(&model),
+            ComposerStatsOpen {
+                activity: false,
+                usage: true,
+            },
+        );
+        assert_eq!(popovers.len(), 1);
+        let trigger = popovers[0].trigger.to_html();
+        let panel = popovers[0]
+            .portaled_panel
+            .as_ref()
+            .expect("open usage dialog")
+            .to_html();
+        assert!(trigger.contains("anchor-name:--dsh-stat-usage"));
+        assert!(trigger.contains("aria-haspopup=\"dialog\""));
+        assert!(panel.contains("role=\"dialog\""));
+        assert!(panel.contains("min-width:min(300px,calc(100vw - 24px))"));
+        assert!(panel.contains("max-width:min(440px,calc(100vw - 24px))"));
+        assert!(panel.contains("position-anchor:--dsh-stat-usage"));
+        assert!(panel.contains("data-session-stats-details=\"usage\""));
+    }
+
+    #[test]
+    fn context_browser_adapter_renders_ring_breakdown_and_viewport_clamps() {
+        let state = ContextMeterState {
+            pressure: Some(
+                dsh_llm_token_meter::units::u090b::ContextPressureProjection {
+                    pressure_tokens: Some(32_000),
+                    projected_tokens: None,
+                    context_window: Some(128_000),
+                },
+            ),
+            breakdown: Some(
+                dsh_llm_token_meter::units::u090b::ContextBreakdownProjection {
+                    system_tokens: 8_000,
+                    tools_tokens: 8_000,
+                    message_tokens: 16_000,
+                },
+            ),
+            open: true,
+        };
+        let rendered = context_meter_browser_component(&state, "en", "--dsh-context-meter")
+            .expect("occupied context meter");
+        let trigger = rendered.trigger.to_html();
+        let panel = rendered
+            .portaled_panel
+            .as_ref()
+            .expect("open context dialog")
+            .to_html();
+        assert!(trigger.contains("aria-expanded=\"true\""));
+        assert!(trigger.contains("stroke-dasharray"));
+        assert!(trigger.contains("25%"));
+        assert!(panel.contains("width:min(264px,calc(100vw - 24px))"));
+        assert!(panel.contains("max-height:calc(100dvh - 12px"));
+        assert!(panel.contains("var(--dsw-alias-chart-system)"));
+        assert!(panel.contains("var(--dsw-alias-chart-messages)"));
     }
 }
