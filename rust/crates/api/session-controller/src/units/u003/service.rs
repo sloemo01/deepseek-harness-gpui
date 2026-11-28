@@ -13,8 +13,10 @@ use super::session::Session;
 use super::wire::*;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 
 /// Agent-scoped context facade.  `generation` distinguishes same-id scope
@@ -285,6 +287,7 @@ pub struct ClientSessions {
     list_listeners: Mutex<Vec<super::events::Listener>>,
     retention_listeners: Mutex<HashMap<SessionId, Vec<super::events::Listener>>>,
     manager_subscription: Mutex<Option<Box<dyn Fn() + Send + Sync + 'static>>>,
+    lifecycle_runtime: Option<Handle>,
     closed: AtomicBool,
 }
 
@@ -300,6 +303,7 @@ impl ClientSessions {
             list_listeners: Mutex::new(Vec::new()),
             retention_listeners: Mutex::new(HashMap::new()),
             manager_subscription: Mutex::new(None),
+            lifecycle_runtime: Handle::try_current().ok(),
             closed: AtomicBool::new(false),
         });
         let weak = Arc::downgrade(&this);
@@ -314,6 +318,21 @@ impl ClientSessions {
             .expect("sessions manager subscription lock poisoned") = Some(subscription);
         this.project_list();
         this
+    }
+
+    fn spawn_lifecycle(
+        &self,
+        future: impl Future<Output = ()> + Send + 'static,
+    ) -> Result<(), String> {
+        if let Some(runtime) = &self.lifecycle_runtime {
+            runtime.spawn(future);
+            return Ok(());
+        }
+        if let Ok(runtime) = Handle::try_current() {
+            runtime.spawn(future);
+            return Ok(());
+        }
+        Err("session lifecycle runtime is unavailable".to_owned())
     }
 
     /// Subscribe to catalog projection invalidation.
@@ -389,10 +408,13 @@ impl ClientSessions {
         if connected {
             let session = Arc::clone(&record.session);
             let readiness_for_open = Arc::clone(&readiness);
-            tokio::spawn(async move {
+            let spawned = self.spawn_lifecycle(async move {
                 let result = session.open().await;
                 readiness_for_open.publish(result.map_err(|error| error.to_string()));
             });
+            if let Err(error) = spawned {
+                readiness.publish(Err(error));
+            }
         } else {
             readiness.publish(Ok(()));
         }
@@ -512,7 +534,7 @@ impl ClientSessions {
         self.publish_retention(id);
         if before.connection_count > 0 && after.connection_count == 0 {
             let session = Arc::clone(&record.session);
-            tokio::spawn(async move { session.disconnect().await });
+            let _ = self.spawn_lifecycle(async move { session.disconnect().await });
         } else if !before.retained_facets.is_empty() && after.retained_facets.is_empty() {
             record.session.buffer_older();
         }
@@ -564,7 +586,7 @@ impl ClientSessions {
         let manager = Arc::clone(&self.manager);
         let session = Arc::clone(&record.session);
         let id = id.clone();
-        tokio::spawn(async move {
+        let _ = self.spawn_lifecycle(async move {
             manager.drop_session(&id, &session).await;
         });
     }
