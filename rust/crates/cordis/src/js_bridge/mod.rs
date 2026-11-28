@@ -195,9 +195,7 @@ impl EvalScope {
                 self.service_names.push(name.clone());
             }
             if let Some(js_val) = ctx.get_str::<JsServiceValue>(&name) {
-                self.services
-                    .entry(name)
-                    .or_insert_with(|| js_val.0.clone());
+                self.services.insert(name, js_val.0.clone());
             }
         }
         self.service_names.sort();
@@ -700,6 +698,41 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("dsh-cordis-js-bridge-{label}-{ts}-{nonce}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[tokio::test]
+    async fn merge_context_replaces_static_service_facts_with_registered_values() {
+        struct ContextValue {
+            captured: Arc<std::sync::Mutex<Option<Context>>>,
+        }
+        #[async_trait]
+        impl Plugin for ContextValue {
+            fn name(&self) -> &'static str {
+                "context-value"
+            }
+            async fn apply(&self, ctx: &Context) -> anyhow::Result<()> {
+                ctx.provide(
+                    "profileContext",
+                    Arc::new(JsServiceValue(json!({ "full": true }))),
+                )?;
+                *self.captured.lock().unwrap() = Some(ctx.clone());
+                Ok(())
+            }
+        }
+
+        let mut runtime = Runtime::new();
+        let captured = Arc::new(std::sync::Mutex::new(None));
+        runtime
+            .mount(&ContextValue {
+                captured: captured.clone(),
+            })
+            .await
+            .unwrap();
+        let context = captured.lock().unwrap().clone().unwrap();
+        let mut scope = EvalScope::new().with_service("profileContext", json!({ "full": false }));
+        scope.merge_context(&context);
+        assert_eq!(scope.services["profileContext"], json!({ "full": true }));
+        runtime.shutdown().await;
     }
 
     #[test]
