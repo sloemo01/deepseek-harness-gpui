@@ -8,3 +8,6 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 dsh-sandbox-sandbox = { path = "../sandbox" }
+dsh-core-agent = { path = "../../core/agent" }
+dsh-core-session = { path = "../../core/session" }
+dsh-session-session-projection = { path = "../../session/session-projection" }
