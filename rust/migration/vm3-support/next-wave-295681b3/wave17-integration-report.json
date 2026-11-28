@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-11-28T17:30:41.883463+00:00",
+  "validation_branch": "devin/vm3-central6eebbc-ui-validation",
+  "validation_head": "295681b30",
+  "central_integrated": "391cc53a7",
+  "compile_validation": {
+    "command": "CARGO_TARGET_DIR=/tmp/dsh17-controlled-target CARGO_INCREMENTAL=0 cargo check -p dsh-gpui -p dsh -p dsh-app-web",
+    "result": "pass",
+    "log": "/tmp/w17finalcheck.log"
+  },
+  "wave17_forward_branches": {
+    "memory-process-tree-hardening": "c41b71381",
+    "settings-catalog-copy-mutation-support": "bbb8d1832",
+    "transcript-visual-metadata-forward": "011a75134",
+    "workspace-sidebar-visual-forward": "e3d54059e",
+    "terminal-runtime-forward": "6488b2822",
+    "main-shell-composer-forward": "e004418c9"
+  },
+  "integration_notes": [
+    "transcript forward required Option<String> assembly fix; fixed and compile validated",
+    "workspace forward cherry-picked cleanly and dsh-client-ui-workspace check passed",
+    "terminal forward cherry-picked cleanly and 20/20 terminal-controller tests passed",
+    "central 391cc53a typed transcript and bounded memory channels merged; transcript conflicts resolved preserving wave17 ask/tool/user/markdown improvements while adopting central metadata/unknown-surface semantics",
+    "main-shell forward required manual merge with elapsed running-clock state; dsh-gpui check passed before merge"
+  ],
+  "active_wave18_workflow": "wfr-73b000d687df47ccbaeb4b1f9f0a1b2c"
+}
