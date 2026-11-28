@@ -17,7 +17,11 @@ use crate::browser_geometry::{
 use crate::browser_settings::{
     welcome_acknowledge_args, welcome_acknowledgement_persisted, welcome_projection,
 };
+use dsh_client_ui_core::conversation::{SessionFollowFrame, TranscriptProjection, TranscriptRow};
+use dsh_client_ui_core::locale::{BrowserChromeCopy, Locale, MessageCatalog};
+use dsh_client_ui_leptos::conversation::ConversationTranscript;
 use gloo_net::http::Request;
+use leptos::portal::Portal;
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -64,6 +68,21 @@ fn data_icon(size: u32) -> impl IntoView {
 fn more_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"></circle><circle cx="8" cy="8" r="1.2"></circle><circle cx="13" cy="8" r="1.2"></circle></svg> }
 }
+fn pin_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M9.96976 1.70572L13.1554 3.93629L10.9019 8.12317L11.5158 11.605L10.7192 12.7427L2.52767 7.00693L3.3243 5.86922L6.80612 5.25528L9.96976 1.70572Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"></path><path d="M6.05285 9.47511C6.27284 9.16094 6.70586 9.08458 7.02003 9.30457C7.3342 9.52455 7.41055 9.95757 7.19057 10.2717L3.98587 14.4708L3.21223 13.9291L6.05285 9.47511Z" fill="currentColor"></path></svg> }
+}
+fn archive_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M13.5 2.5H2.5C1.94772 2.5 1.5 2.94772 1.5 3.5V4.5C1.5 5.05228 1.94772 5.5 2.5 5.5H13.5C14.0523 5.5 14.5 5.05228 14.5 4.5V3.5C14.5 2.94772 14.0523 2.5 13.5 2.5Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M2.5 5.5V13.5C2.5 13.7652 2.60536 14.0196 2.79289 14.2071C2.98043 14.3946 3.23478 14.5 3.5 14.5H12.5C12.7652 14.5 13.0196 14.3946 13.2071 14.2071C13.3946 14.0196 13.5 13.7652 13.5 13.5V5.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M6.5 9.5H9.5" stroke="currentColor"></path></svg> }
+}
+fn edit_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M7.7849 8.23878L13.888 2.13574" stroke="currentColor"></path></svg> }
+}
+fn copy_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
+}
+fn close_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.5 3.5L12.5 12.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.5 3.5L3.5 12.5" stroke="currentColor"></path></svg> }
+}
 fn chevron_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="1 1 14 14" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6" stroke="currentColor"></path></svg> }
 }
@@ -80,6 +99,13 @@ fn folder_icon(size: u32) -> impl IntoView {
 fn send_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor"></path></svg> }
 }
+fn stop_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
+}
+fn sending_spinner(size: u32) -> impl IntoView {
+    view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
+}
+
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
 }
@@ -139,8 +165,7 @@ async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
     }
 }
 
-fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
-    let workspace = value.get("workspace")?;
+fn parse_workspace_view(workspace: &Value) -> Option<WorkspaceRow> {
     let id = workspace.get("workspaceId")?.as_str()?.to_owned();
     let path = workspace.get("path")?.as_str()?.to_owned();
     let title = workspace
@@ -151,13 +176,28 @@ fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
     Some(WorkspaceRow { id, title, path })
 }
 
+fn parse_workspace(value: &Value) -> Option<WorkspaceRow> {
+    parse_workspace_view(value.get("workspace")?)
+}
+
+fn parse_string_list(value: &Value, key: &str, cap: usize) -> Vec<String> {
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .take(cap)
+        .map(str::to_owned)
+        .collect()
+}
+
 const COPY_JSON: &str = include_str!("shell_copy.json");
 const MAX_WORKSPACES: usize = 256;
 const MAX_MODEL_ROWS: usize = 256;
 const MAX_PRESETS: usize = 128;
 const MAX_DIRECTORY_ENTRIES: usize = 512;
 const MAX_SESSION_ROWS: usize = 256;
-const MAX_TRANSCRIPT_MESSAGES: usize = 128;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct SessionRow {
@@ -171,11 +211,26 @@ struct SessionRow {
     origin_subagent: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct SessionMenuState {
+    session_id: String,
+    title: String,
+    x: f64,
+    y: f64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct TranscriptMessage {
-    role: String,
-    text: String,
-    time: u64,
+struct RenameDialogState {
+    session_id: String,
+    draft: String,
+    busy: bool,
+    error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SessionSearchHit {
+    session_id: String,
+    snippet: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,7 +289,22 @@ struct ShellState {
     active_menu: RwSignal<Option<&'static str>>,
     session_id: RwSignal<Option<String>>,
     sessions: RwSignal<Vec<SessionRow>>,
-    transcript: RwSignal<Vec<TranscriptMessage>>,
+    pinned_sessions: RwSignal<Vec<String>>,
+    archived_sessions: RwSignal<Vec<String>>,
+    transcript_rows: RwSignal<Vec<TranscriptRow>>,
+    transcript_generation: RwSignal<u64>,
+    transcript_socket: RwSignal<Option<web_sys::WebSocket>>,
+    transcript_callbacks: RwSignal<
+        Vec<wasm_bindgen::closure::Closure<dyn FnMut(wasm_bindgen::JsValue)>>,
+        LocalStorage,
+    >,
+    search_expanded: RwSignal<bool>,
+    search_query: RwSignal<String>,
+    search_hits: RwSignal<Vec<SessionSearchHit>>,
+    search_has_more: RwSignal<bool>,
+    search_pending: RwSignal<bool>,
+    session_menu: RwSignal<Option<SessionMenuState>>,
+    rename_dialog: RwSignal<Option<RenameDialogState>>,
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
@@ -452,6 +522,188 @@ async fn refresh_sessions(state: ShellState) {
             .sessions
             .update(|rows| upsert_session_rows(rows, parse_session_rows(&value)));
     }
+}
+
+async fn refresh_workspace_state(state: ShellState) {
+    let Ok(value) = unary_call("workspace/state", json!({})).await else {
+        return;
+    };
+    let workspaces = value
+        .get("items")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(parse_workspace_view)
+        .take(MAX_WORKSPACES)
+        .collect::<Vec<_>>();
+    if !workspaces.is_empty() {
+        state.workspaces.set(workspaces);
+    }
+    state.archived_sessions.set(parse_string_list(
+        &value,
+        "archivedSessionIds",
+        MAX_SESSION_ROWS,
+    ));
+    state.pinned_sessions.set(parse_string_list(
+        &value,
+        "pinnedSessionIds",
+        MAX_SESSION_ROWS,
+    ));
+}
+
+fn apply_archive_pin_response(state: ShellState, value: &Value) {
+    if let Some(ids) = value.get("archivedSessionIds") {
+        let ids = ids.clone();
+        state.archived_sessions.set(
+            ids.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(MAX_SESSION_ROWS)
+                .map(str::to_owned)
+                .collect(),
+        );
+    }
+    if let Some(ids) = value.get("pinnedSessionIds") {
+        let ids = ids.clone();
+        state.pinned_sessions.set(
+            ids.as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(MAX_SESSION_ROWS)
+                .map(str::to_owned)
+                .collect(),
+        );
+    }
+}
+
+async fn toggle_pin_session(state: ShellState, session_id: String, pinned: bool) {
+    let endpoint = if pinned {
+        "workspace/unpinSession"
+    } else {
+        "workspace/pinSession"
+    };
+    match unary_call(endpoint, json!({"request":{"sessionId":session_id}})).await {
+        Ok(value) => {
+            apply_archive_pin_response(state, &value);
+            state.notice.set(None);
+        }
+        Err(error) => state.notice.set(Some(format!(
+            "{}: {error}",
+            copy_value(
+                &state.locale.get_untracked(),
+                if pinned {
+                    "workspace:toast.unpinFailed"
+                } else {
+                    "workspace:toast.pinFailed"
+                },
+            )
+        ))),
+    }
+}
+
+async fn toggle_archive_session(state: ShellState, session_id: String, archived: bool) {
+    let endpoint = if archived {
+        "workspace/unarchiveSession"
+    } else {
+        "workspace/archiveSession"
+    };
+    let request = if archived {
+        json!({"sessionId":session_id})
+    } else {
+        json!({"sessionId":session_id,"stopActivity":false})
+    };
+    match unary_call(endpoint, json!({"request":request})).await {
+        Ok(value) => {
+            apply_archive_pin_response(state, &value);
+            if state.session_id.get_untracked().as_deref() == Some(session_id.as_str()) && !archived
+            {
+                state.session_id.set(None);
+            }
+            state.notice.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => state.notice.set(Some(error.chars().take(512).collect())),
+    }
+}
+
+async fn submit_session_rename(state: ShellState) {
+    let Some(dialog) = state.rename_dialog.get_untracked() else {
+        return;
+    };
+    let title = dialog.draft.trim().to_owned();
+    if title.is_empty() || dialog.busy {
+        return;
+    }
+    state.rename_dialog.update(|current| {
+        if let Some(current) = current {
+            current.busy = true;
+            current.error = None;
+        }
+    });
+    let session_id = dialog.session_id.clone();
+    match unary_call(
+        "session/rename",
+        json!({"request":{"sessionId":session_id,"title":title}}),
+    )
+    .await
+    {
+        Ok(_) => {
+            state.rename_dialog.set(None);
+            refresh_sessions(state).await;
+        }
+        Err(error) => state.rename_dialog.update(|current| {
+            if let Some(current) = current {
+                current.busy = false;
+                current.error = Some(error.chars().take(512).collect());
+            }
+        }),
+    }
+}
+
+async fn run_session_search(state: ShellState, query: String) {
+    let query = query.trim().to_owned();
+    if query.is_empty() {
+        state.search_hits.set(Vec::new());
+        state.search_has_more.set(false);
+        state.search_pending.set(false);
+        return;
+    }
+    state.search_pending.set(true);
+    match unary_call("session/search", json!({"request":{"query":query}})).await {
+        Ok(value) => {
+            let hits = value
+                .get("items")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .take(20)
+                .filter_map(|item| {
+                    Some(SessionSearchHit {
+                        session_id: item.get("sessionId")?.as_str()?.to_owned(),
+                        snippet: item
+                            .get("snippet")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default()
+                            .to_owned(),
+                    })
+                })
+                .collect();
+            state.search_hits.set(hits);
+            state.search_has_more.set(
+                value
+                    .get("hasMore")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            );
+        }
+        Err(_) => {
+            state.search_hits.set(Vec::new());
+            state.search_has_more.set(false);
+        }
+    }
+    state.search_pending.set(false);
 }
 
 fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
@@ -683,79 +935,121 @@ async fn create_session(state: ShellState, workspace_id: Option<String>) {
     }
 }
 
-fn transcript_text(content: &Value) -> String {
-    content
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|part| {
-            (part.get("type").and_then(Value::as_str) == Some("text"))
-                .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn parse_transcript(value: &Value) -> Vec<TranscriptMessage> {
-    let mut messages = Vec::new();
-    for record in value
-        .get("records")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let Some(event) = record.get("event") else {
-            continue;
-        };
-        let event_type = event
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let data = event.get("data").cloned().unwrap_or(Value::Null);
-        let role = match event_type {
-            "user/message" => {
-                let source_kind = data
-                    .get("source")
-                    .and_then(|source| source.get("kind"))
-                    .and_then(Value::as_str);
-                if source_kind != Some("user") && source_kind != Some("retry") {
-                    continue;
-                }
-                "user"
-            }
-            "assistant/message" => "assistant",
-            _ => continue,
-        };
-        let text = transcript_text(data.get("content").unwrap_or(&Value::Null));
-        if text.trim().is_empty() {
-            continue;
-        }
-        if messages.len() >= MAX_TRANSCRIPT_MESSAGES {
-            messages.remove(0);
-        }
-        messages.push(TranscriptMessage {
-            role: role.to_owned(),
-            text,
-            time: event
-                .get("time")
-                .and_then(Value::as_u64)
-                .unwrap_or_default(),
-        });
-    }
-    messages
-}
-
 async fn refresh_transcript(state: ShellState) {
     let Some(session_id) = state.session_id.get_untracked() else {
+        if let Some(socket) = state.transcript_socket.get_untracked() {
+            let _ = socket.close();
+        }
+        state.transcript_socket.set(None);
+        state.transcript_callbacks.set(Vec::new());
+        state.transcript_rows.set(Vec::new());
         return;
     };
-    let request = json!({
-        "address": {"kind":"session","sessionId":session_id},
-        "maxMessages": MAX_TRANSCRIPT_MESSAGES,
-    });
-    if let Ok(value) = unary_call("session/events", json!({"request": request})).await {
-        state.transcript.set(parse_transcript(&value));
+    state
+        .transcript_generation
+        .update(|generation| *generation += 1);
+    let generation = state.transcript_generation.get_untracked();
+    if let Some(socket) = state.transcript_socket.get_untracked() {
+        let _ = socket.close();
     }
+    state.transcript_callbacks.set(Vec::new());
+    state.transcript_rows.set(Vec::new());
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(location) = window.location().host().ok() else {
+        return;
+    };
+    let protocol = if window.location().protocol().ok().as_deref() == Some("https:") {
+        "wss:"
+    } else {
+        "ws:"
+    };
+    let Ok(socket) = web_sys::WebSocket::new(&format!("{protocol}//{location}/api/remote.mux"))
+    else {
+        state.notice.set(Some(
+            "session/follow: websocket construction failed".to_owned(),
+        ));
+        return;
+    };
+    state.transcript_socket.set(Some(socket.clone()));
+    let stream_id = format!("session-follow-{}", Uuid::new_v4());
+    let open_payload = json!({
+        "type":"open",
+        "streamId":stream_id,
+        "endpoint":"session/follow",
+        "payload":{"args":{"request":{"address":{"kind":"session","sessionId":session_id},"assistantStream":true}}}
+    })
+    .to_string();
+    let open_socket = socket.clone();
+    let open_callback =
+        wasm_bindgen::closure::Closure::wrap(Box::new(move |_event: wasm_bindgen::JsValue| {
+            let _ = open_socket.send_with_str(&open_payload);
+        }) as Box<dyn FnMut(wasm_bindgen::JsValue)>);
+    socket.set_onopen(Some(open_callback.as_ref().unchecked_ref()));
+
+    let projection = std::rc::Rc::new(std::cell::RefCell::new(TranscriptProjection::default()));
+    let message_projection = std::rc::Rc::clone(&projection);
+    let message_callback =
+        wasm_bindgen::closure::Closure::wrap(Box::new(move |event: wasm_bindgen::JsValue| {
+            if state.transcript_generation.get_untracked() != generation {
+                return;
+            }
+            let Ok(event) = event.dyn_into::<web_sys::MessageEvent>() else {
+                return;
+            };
+            let Some(text) = event.data().as_string() else {
+                return;
+            };
+            let Ok(frame) = serde_json::from_str::<Value>(&text) else {
+                return;
+            };
+            match frame.get("type").and_then(Value::as_str) {
+                Some("item") => {
+                    let Some(value) = frame.get("value").cloned() else {
+                        return;
+                    };
+                    let mut value = value;
+                    if value.get("type").and_then(Value::as_str) == Some("snapshot")
+                        && let Some(records) =
+                            value.get_mut("records").and_then(Value::as_array_mut)
+                    {
+                        for record in records {
+                            if let Some(object) = record.as_object_mut()
+                                && !object.contains_key("type")
+                            {
+                                object.insert("type".to_owned(), Value::String("event".to_owned()));
+                            }
+                        }
+                    }
+                    match serde_json::from_value::<SessionFollowFrame>(value) {
+                        Ok(frame) => {
+                            message_projection.borrow_mut().apply_frame(frame);
+                            let rows = message_projection.borrow().rows.clone();
+                            state.transcript_rows.set(rows);
+                            state.connection_error.set(None);
+                        }
+                        Err(error) => state.notice.set(Some(format!(
+                            "session/follow frame rejected: {}",
+                            error.to_string().chars().take(256).collect::<String>()
+                        ))),
+                    }
+                }
+                Some("error") => {
+                    let message = frame
+                        .get("error")
+                        .and_then(|error| error.get("message"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("Remote stream failed");
+                    state.notice.set(Some(format!("session/follow: {message}")));
+                }
+                _ => {}
+            }
+        }) as Box<dyn FnMut(wasm_bindgen::JsValue)>);
+    socket.set_onmessage(Some(message_callback.as_ref().unchecked_ref()));
+    state
+        .transcript_callbacks
+        .set(vec![open_callback, message_callback]);
 }
 
 fn schedule_transcript_refresh(state: ShellState, millis: i32) {
@@ -788,6 +1082,24 @@ async fn load_terminal_shells(state: ShellState) {
         Err(error) => state.terminal_panel.set(TerminalPanelState::Failed(
             error.chars().take(512).collect(),
         )),
+    }
+}
+
+async fn cancel_session_prompt(state: ShellState) {
+    let Some(session_id) = state.session_id.get_untracked() else {
+        return;
+    };
+    match unary_call(
+        "session/cancel",
+        json!({"request":{"sessionId":session_id}}),
+    )
+    .await
+    {
+        Ok(_) => state.notice.set(None),
+        Err(error) => state.notice.set(Some(format!(
+            "Stop failed: {}",
+            error.chars().take(512).collect::<String>()
+        ))),
     }
 }
 
@@ -871,6 +1183,183 @@ fn spawn_workspace_adopt(state: ShellState, path: String) {
     state.active_menu.set(None);
 }
 
+fn open_session_menu(state: ShellState, session_id: String, title: String, x: f64, y: f64) {
+    state.session_menu.set(Some(SessionMenuState {
+        session_id,
+        title,
+        x,
+        y,
+    }));
+    wasm_bindgen_futures::spawn_local(async move {
+        gloo_timers::future::TimeoutFuture::new(0).await;
+        if let Some(element) = web_sys::window()
+            .and_then(|window| window.document())
+            .and_then(|document| {
+                document
+                    .query_selector("[data-session-menu] [role='menuitem']:not([disabled])")
+                    .ok()
+                    .flatten()
+            })
+            .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+        {
+            let _ = element.focus();
+        }
+    });
+}
+
+fn copy_session_id(state: ShellState, session_id: String) {
+    let copied = web_sys::window().map(|window| {
+        let _ = window.navigator().clipboard().write_text(&session_id);
+    });
+    let locale = state.locale.get_untracked();
+    state.notice.set(Some(copy_value(
+        &locale,
+        if copied.is_some() {
+            "workspace:toast.sessionIdCopied"
+        } else {
+            "workspace:toast.sessionIdCopyFailed"
+        },
+    )));
+}
+
+#[component]
+fn SessionContextMenu(state: ShellState) -> impl IntoView {
+    let menu_ref = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        let Some(menu) = state.session_menu.get() else {
+            return;
+        };
+        let Some(element) = menu_ref.get() else {
+            return;
+        };
+        let html = element.unchecked_ref::<web_sys::HtmlElement>();
+        let rect = element.get_bounding_client_rect();
+        let viewport_width = web_sys::window()
+            .and_then(|window| window.inner_width().ok())
+            .and_then(|width| width.as_f64())
+            .unwrap_or(1440.0);
+        let viewport_height = web_sys::window()
+            .and_then(|window| window.inner_height().ok())
+            .and_then(|height| height.as_f64())
+            .unwrap_or(900.0);
+        let width = rect.width().max(224.0);
+        let height = rect.height().max(34.0);
+        let left = menu.x.min((viewport_width - width - 8.0).max(8.0));
+        let below = menu.y + height + 8.0 <= viewport_height;
+        let top = if below {
+            menu.y
+        } else {
+            (menu.y - height).max(8.0)
+        };
+        let style = html.style();
+        let _ = style.set_property("left", &format!("{}px", left.max(8.0)));
+        let _ = style.set_property("top", &format!("{top}px"));
+        let _ = style.set_property(
+            "max-height",
+            &format!("{}px", (viewport_height - 16.0).max(120.0)),
+        );
+    });
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.session_menu.get().is_some()>
+        <Portal>
+          {move || state.session_menu.get().map(|menu| {
+            let session_id = menu.session_id.clone();
+            let title = menu.title.clone();
+            let menu_title = title.clone();
+            let pin_id = session_id.clone();
+            let rename_id = session_id.clone();
+            let copy_id = session_id.clone();
+            let archive_id = session_id.clone();
+            view! {
+              <div node_ref=menu_ref class="dsh-workspace-menu dsh-session-context-menu" data-session-menu role="menu" aria-label=title.clone() on:keydown=menu_keydown>
+                {move || {
+                  let archived = state.archived_sessions.get().iter().any(|id| id == &session_id);
+                  let pinned = state.pinned_sessions.get().iter().any(|id| id == &session_id);
+                  view! {
+                    <>
+                      <button type="button" role="menuitem" disabled=archived on:click={
+                        let pin_id = pin_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          wasm_bindgen_futures::spawn_local(toggle_pin_session(state, pin_id.clone(), pinned));
+                        }
+                      }>{pin_icon(14)}<span><strong>{move || copy_value(&locale.get(), if pinned { "workspace:menu.unpinSession" } else { "workspace:menu.pinSession" })}</strong></span></button>
+                      <button type="button" role="menuitem" disabled=archived on:click={
+                        let rename_id = rename_id.clone();
+                        let rename_title = menu_title.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          state.rename_dialog.set(Some(RenameDialogState {
+                            session_id: rename_id.clone(),
+                            draft: rename_title.clone(),
+                            busy: false,
+                            error: None,
+                          }));
+                        }
+                      }>{edit_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:rename")}</strong></span></button>
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
+                        let copy_id = copy_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          copy_session_id(state, copy_id.clone());
+                        }
+                      }>{copy_icon(14)}<span><strong>{move || copy_value(&locale.get(), "workspace:menu.sessionId")}</strong></span></button>
+                      <button type="button" role="menuitem" class="dsh-menuSeparatorBefore" on:click={
+                        let archive_id = archive_id.clone();
+                        move |_| {
+                          state.session_menu.set(None);
+                          wasm_bindgen_futures::spawn_local(toggle_archive_session(state, archive_id.clone(), archived));
+                        }
+                      }>{archive_icon(14)}<span><strong>{move || copy_value(&locale.get(), if archived { "workspace:menu.unarchiveSession" } else { "workspace:menu.archiveSession" })}</strong></span></button>
+                    </>
+                  }
+                }}
+              </div>
+            }
+          })}
+        </Portal>
+      </Show>
+    }
+}
+
+#[component]
+fn SessionRenameDialog(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <Show when=move || state.rename_dialog.get().is_some()>
+        <Portal>
+          <div class="dp-mask" data-modal-root>
+            <div class="dp-createDialog dsh-rename-dialog" role="dialog" aria-modal="true" aria-labelledby="dsh-session-rename-title">
+              <div class="dp-createBody">
+                <h3 id="dsh-session-rename-title" class="dp-createTitle">{move || copy_value(&locale.get(), "workspace:rename.session.title")}</h3>
+                <input class="wbb-renameInput" type="text" aria-label=move || copy_value(&locale.get(), "workspace:field.sessionName") prop:value=move || state.rename_dialog.get().map(|dialog| dialog.draft).unwrap_or_default() disabled=move || state.rename_dialog.get().is_some_and(|dialog| dialog.busy) on:input=move |event| {
+                  let value = event_target_value(&event);
+                  state.rename_dialog.update(|dialog| {
+                    if let Some(dialog) = dialog {
+                      dialog.draft = value.clone();
+                      dialog.error = None;
+                    }
+                  });
+                } on:keydown=move |event| {
+                  if event.key() == "Enter" {
+                    event.prevent_default();
+                    wasm_bindgen_futures::spawn_local(submit_session_rename(state));
+                  }
+                }/>
+                {move || state.rename_dialog.get().and_then(|dialog| dialog.error).map(|error| view! { <div class="wbb-renameError" role="alert">{error}</div> })}
+              </div>
+              <div class="dp-createActions">
+                <button type="button" class="dsh-button" disabled=move || state.rename_dialog.get().is_some_and(|dialog| dialog.busy) on:click=move |_| state.rename_dialog.set(None)>{move || copy_value(&locale.get(), "directory-browser:browser.cancel")}</button>
+                <button type="button" class="dsh-button dsh-buttonPrimary" disabled=move || state.rename_dialog.get().is_none_or(|dialog| dialog.busy || dialog.draft.trim().is_empty()) on:click=move |_| wasm_bindgen_futures::spawn_local(submit_session_rename(state))>{move || copy_value(&locale.get(), "workspace:rename")}</button>
+              </div>
+            </div>
+          </div>
+        </Portal>
+      </Show>
+    }
+}
+
 #[component]
 fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
     let locale = state.locale;
@@ -883,10 +1372,22 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
         }><span class="wr-slot wr-folder wr-folderActive">{folder_icon(16)}</span><span class="wr-slot wr-chevron"></span><span class="wr-projectText"><span class="wr-title">{workspace_label_copy(&row, &locale.get_untracked())}</span></span><span class="wr-rowActions"></span></div>
         {move || {
           let workspace = row.clone();
+          let archived_ids = state.archived_sessions.get();
+          let pinned_ids = state.pinned_sessions.get();
+          let pin_position = |id: &str| pinned_ids.iter().position(|row| row == id).unwrap_or(usize::MAX);
           let mut sessions = state.sessions.get().into_iter()
             .filter(|session| !session.origin_subagent && session_matches_workspace(session, &workspace))
+            .filter(|session| !archived_ids.iter().any(|id| id == &session.id))
             .filter(|session| !session.blank || state.session_id.get().as_deref() == Some(session.id.as_str()))
             .collect::<Vec<_>>();
+          sessions.sort_by(|left, right| {
+            let left_pinned = pinned_ids.iter().any(|id| id == &left.id);
+            let right_pinned = pinned_ids.iter().any(|id| id == &right.id);
+            right_pinned.cmp(&left_pinned)
+              .then_with(|| pin_position(&left.id).cmp(&pin_position(&right.id)))
+              .then_with(|| right.updated_at.cmp(&left.updated_at))
+              .then_with(|| left.id.cmp(&right.id))
+          });
           if sessions.is_empty() {
             sessions.push(SessionRow {
               id: state.session_id.get().unwrap_or_default(),
@@ -905,31 +1406,102 @@ fn WorkspaceSection(row: WorkspaceRow, state: ShellState) -> impl IntoView {
             let selected_id = session.id.clone();
             let key_session = session.id.clone();
             let row_key = session.id.clone();
+            let menu_id = session.id.clone();
+            let context_id = session.id.clone();
+            let action_id = session.id.clone();
+            let rename_id = session.id.clone();
             let title_session = session.clone();
+            let display_title = session_display_title(&title_session, &locale.get_untracked());
+            let context_title = display_title.clone();
+            let rename_title = display_title.clone();
+            let action_title = display_title.clone();
             let blank = session.blank;
             let running = session.running;
             let updated_at = session.updated_at;
+            let archived = archived_ids.iter().any(|id| id == &session.id);
+            let pinned = pinned_ids.iter().any(|id| id == &session.id);
             view! {
-              <div class=move || if state.session_id.get().as_deref() == Some(selected_id.as_str()) { "wr-sessionRow wr-selected" } else { "wr-sessionRow" }
-                data-row-key=format!("session:{row_key}") role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_session.as_str())).to_string() tabindex="0"
+              <div class=move || {
+                  let selected = state.session_id.get().as_deref() == Some(selected_id.as_str());
+                  let menu_open = state.session_menu.get().is_some_and(|menu| menu.session_id == selected_id);
+                  match (selected, menu_open, archived) {
+                    (true, true, true) => "wr-sessionRow wr-selected wr-menuOpen wr-archived",
+                    (true, true, false) => "wr-sessionRow wr-selected wr-menuOpen",
+                    (true, false, true) => "wr-sessionRow wr-selected wr-archived",
+                    (true, false, false) => "wr-sessionRow wr-selected",
+                    (false, true, true) => "wr-sessionRow wr-menuOpen wr-archived",
+                    (false, true, false) => "wr-sessionRow wr-menuOpen",
+                    (false, false, true) => "wr-sessionRow wr-archived",
+                    (false, false, false) => "wr-sessionRow",
+                  }
+                }
+                data-row-key=format!("session:{row_key}") role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_session.as_str())).to_string() aria-description=archived.then(|| copy_value(&locale.get_untracked(), "workspace:toast.archivedNotOpenable")) tabindex="0"
                 on:click=move |_| {
-                  if !click_session.is_empty() {
+                  if archived {
+                    state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                  } else if !click_session.is_empty() {
                     state.session_id.set(Some(click_session.clone()));
                     wasm_bindgen_futures::spawn_local(refresh_transcript(state));
                   }
                 }
+                on:contextmenu=move |event| {
+                  if blank {
+                    return;
+                  }
+                  event.prevent_default();
+                  let title = context_title.clone();
+                  open_session_menu(state, context_id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()));
+                }
                 on:keydown=move |event| {
                   if (event.key() == "Enter" || event.key() == " ") && !key_session.is_empty() {
                     event.prevent_default();
-                    state.session_id.set(Some(key_session.clone()));
-                    wasm_bindgen_futures::spawn_local(refresh_transcript(state));
+                    if archived {
+                      state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                    } else {
+                      state.session_id.set(Some(key_session.clone()));
+                      wasm_bindgen_futures::spawn_local(refresh_transcript(state));
+                    }
                   }
                 }>
-                <span class="wr-slot">{running.then(|| state_dot("ongoing"))}</span>
-                <span class="wr-title">{move || session_display_title(&title_session, &locale.get())}</span>
+                <span class="wr-slot">{(!archived && running).then(|| state_dot("ongoing"))}</span>
+                <span class="wr-title" on:dblclick=move |event| {
+                  if blank || archived {
+                    return;
+                  }
+                  event.stop_propagation();
+                  state.rename_dialog.set(Some(RenameDialogState {
+                    session_id: rename_id.clone(),
+                    draft: rename_title.clone(),
+                    busy: false,
+                    error: None,
+                  }));
+                }>{display_title.clone()}</span>
                 {(!blank).then(|| view! {
-                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span></span>
-                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria")>{more_icon(14)}</button></span>
+                  <span class="wr-rowResting"><span class="wr-time wr-timestamp">{move || relative_time_label(updated_at, &locale.get())}</span>{(pinned && !archived).then(|| view! { <span class="wr-pinIndicator" role="img" aria-label=move || copy_value(&locale.get(), "workspace:row.pinned") title=move || copy_value(&locale.get(), "workspace:row.pinned")>{pin_icon(14)}</span> })}</span>
+                  <span class="wr-rowActions" on:click=move |event| event.stop_propagation()><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.session.aria") aria-haspopup="menu" on:click=move |event| {
+                    event.stop_propagation();
+                    if action_id.is_empty() {
+                      return;
+                    }
+                    let title = action_title.clone();
+                    if state.session_menu.get_untracked().is_some_and(|menu| menu.session_id == action_id) {
+                      state.session_menu.set(None);
+                    } else {
+                      open_session_menu(state, action_id.clone(), title, f64::from(event.client_x()), f64::from(event.client_y()) + 12.0);
+                    }
+                  }>{more_icon(14)}</button><span class="wr-rowQuickActions"><button type="button" class=if pinned { "wr-iconButton wr-pinnedAction" } else { "wr-iconButton" } aria-label=move || copy_value(&locale.get(), if pinned { "workspace:actions.unpin" } else { "workspace:actions.pin" }) on:click={
+                    let quick_id = menu_id.clone();
+                    move |event| {
+                      event.stop_propagation();
+                      wasm_bindgen_futures::spawn_local(toggle_pin_session(state, quick_id.clone(), pinned));
+                    }
+                  }>{pin_icon(14)}</button><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:actions.archive") on:click={
+                    let quick_id = row_key.clone();
+                    move |event| {
+                      event.stop_propagation();
+                      wasm_bindgen_futures::spawn_local(toggle_archive_session(state, quick_id.clone(), archived));
+                    }
+                  }>{archive_icon(14)}</button></span></span>
                 })}
               </div>
             }
@@ -951,6 +1523,9 @@ fn DirectoryBrowserDialog(
     let create_open = RwSignal::new(false);
     let create_name = RwSignal::new(String::new());
     let create_error = RwSignal::new(None::<String>);
+    let path_editing = RwSignal::new(false);
+    let path_draft = RwSignal::new(String::new());
+    let filter_prefix = RwSignal::new(None::<String>);
     let locale = state.locale;
     view! {
       {move || browse.get().map(|listing| {
@@ -966,6 +1541,8 @@ fn DirectoryBrowserDialog(
                 browse.set(None);
                 child.set(None);
                 selected_path.set(None);
+                path_editing.set(false);
+                filter_prefix.set(None);
               }
             }>
               <div class="dp-header">
@@ -979,11 +1556,35 @@ fn DirectoryBrowserDialog(
                       wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path.clone())));
                     }>{crumb.name.clone()}</button><span class="dp-crumbChevron">{chevron_icon(12)}</span></span> }
                   }).collect_view()}
-                </div><span class="dp-crumbEditZone" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath")></span></div>
+                </div><button type="button" class="dp-crumbEditZone" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") on:click=move |_| {
+                    path_draft.set(current_path.clone());
+                    path_editing.set(true);
+                  }><span class="dp-crumbEditGlyph">{edit_icon(14)}</span></button><Show when=move || path_editing.get()><input type="text" class="dp-pathInput" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") autofocus prop:value=move || path_draft.get() on:input=move |event| {
+                    let value = event_target_value(&event);
+                    let prefix = value.rsplit('/').next().filter(|part| part.starts_with('.')).map(str::to_owned);
+                    filter_prefix.set(prefix);
+                    path_draft.set(value);
+                  } on:keydown=move |event| {
+                    if event.key() == "Escape" {
+                      event.stop_propagation();
+                      path_editing.set(false);
+                      filter_prefix.set(None);
+                    } else if event.key() == "Enter" {
+                      event.prevent_default();
+                      let path = path_draft.get_untracked();
+                      if !path.trim().is_empty() {
+                        path_editing.set(false);
+                        filter_prefix.set(None);
+                        child.set(None);
+                        selected_path.set(None);
+                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path)));
+                      }
+                    }
+                  }/></Show></div>
               </div>
               <div class="dp-content"><div class="dp-millerRow">
                 <div class="dp-column" role="list">
-                  {entries.into_iter().filter(|entry| show_hidden.get() || !entry.hidden).map(|entry| {
+                  {entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| {
                     let entry_path = entry.path.clone();
                     let row_path = entry.path.clone();
                     view! { <span role="listitem" class="dp-rowSeat"><button type="button" class=move || if selected_path.get().as_deref() == Some(row_path.as_str()) { "dp-row dp-rowSelected" } else { "dp-row" } aria-current=move || (selected_path.get().as_deref() == Some(entry_path.as_str())).then_some("true") on:click=move |_| {
@@ -1000,8 +1601,13 @@ fn DirectoryBrowserDialog(
                 </div>
                 {move || child.get().map(|child_listing| view! {
                   <><span class="dp-divider"></span><div class="dp-column" role="list">
-                    {child_listing.entries.into_iter().filter(|entry| show_hidden.get() || !entry.hidden).map(|entry| view! {
-                      <span role="listitem" class="dp-rowSeat"><button type="button" class="dp-row"><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span>
+                    {child_listing.entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| view! {
+                      <span role="listitem" class="dp-rowSeat"><button type="button" class="dp-row" on:click=move |_| {
+                        let next = entry.path.clone();
+                        selected_path.set(Some(next.clone()));
+                        child.set(None);
+                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(next)));
+                      }><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span>
                     }).collect_view()}
                   </div></>
                 })}
@@ -1040,10 +1646,15 @@ fn DirectoryBrowserDialog(
                 let path = selected_path.get().or_else(|| browse.get_untracked().map(|listing| listing.path)).unwrap_or_default();
                 let refresh_path = path.clone();
                 wasm_bindgen_futures::spawn_local(async move {
-                  match unary_call("directoryPicker/createDirectory", json!({"path":path,"name":name})).await {
-                    Ok(_) => {
+                  match unary_call("directoryPicker/createDirectory", json!({"path":path,"name":name.clone()})).await {
+                    Ok(value) => {
                       create_open.set(false);
                       load_directory_signal(browse, browse_error, Some(refresh_path.clone())).await;
+                      let created_path = value.as_str().map(str::to_owned).or_else(|| value.get("path").and_then(Value::as_str).map(str::to_owned)).unwrap_or_else(|| format!("{refresh_path}/{name}"));
+                      selected_path.set(Some(created_path.clone()));
+                      if let Ok(child_value) = unary_call("directoryPicker/list", json!({"path":created_path})).await {
+                        child.set(parse_directory_listing(&child_value));
+                      }
                     }
                     Err(error) => create_error.set(Some(error)),
                   }
@@ -1197,9 +1808,86 @@ fn Sidebar(
             <div class="sb-panelEntry sb-panelEntryWide"><button type="button" class="sb-panelRow" aria-label=move || copy_value(&locale.get(), "sidebar:panels.more") aria-haspopup="menu"><span class="sb-panelGlyph">{apps_add_icon(16)}</span><span class="sb-panelTitle sb-wide">{move || copy_value(&locale.get(), "sidebar:panels.more")}</span><span class="sb-panelTrailing"></span></button></div>
           </nav>
           <div class="sb-regionArea" aria-label=move || copy_value(&locale.get(), "sidebar:navigation.label")><div class="wbb-root">
-            <div class="wbb-sectionHeader"><span class="wbb-sectionLabel">{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class="wbb-searchSlot"><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:session.search")>{search_icon(16)}</button></div><div class="wbb-headerActions"><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
+            <div class="wbb-sectionHeader"><span class=move || if state.search_expanded.get() { "wbb-sectionLabel wbb-wide wbb-sectionLabelHidden" } else { "wbb-sectionLabel wbb-wide" }>{move || copy_value(&locale.get(), "sidebar:workspaces")}</span><div class=move || if state.search_expanded.get() { "wbb-searchSlot wbb-searchSlotExpanded" } else { "wbb-searchSlot" }><div class=move || if state.search_expanded.get() { "wbb-search wbb-searchExpanded" } else { "wbb-search" }><button type="button" class="wbb-searchButton" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") aria-expanded=move || state.search_expanded.get().to_string() on:click=move |_| {
+                state.search_expanded.set(true);
+                wasm_bindgen_futures::spawn_local(async move {
+                  gloo_timers::future::TimeoutFuture::new(0).await;
+                  if let Some(element) = web_sys::window().and_then(|window| window.document()).and_then(|document| document.query_selector(".wbb-searchInput").ok().flatten()).and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok()) {
+                    let _ = element.focus();
+                  }
+                });
+              }>{search_icon(14)}</button><input type="text" class="wbb-searchInput" aria-label=move || copy_value(&locale.get(), "workspace:search.sessions.aria") placeholder=move || copy_value(&locale.get(), "workspace:search.placeholder") tabindex=move || if state.search_expanded.get() { "0" } else { "-1" } prop:value=move || state.search_query.get() on:input=move |event| {
+                let value = event_target_value(&event);
+                state.search_query.set(value.clone());
+                wasm_bindgen_futures::spawn_local(async move {
+                  gloo_timers::future::TimeoutFuture::new(250).await;
+                  if state.search_query.get_untracked() == value {
+                    run_session_search(state, value).await;
+                  }
+                });
+              } on:keydown=move |event| {
+                if event.key() == "Escape" {
+                  state.search_query.set(String::new());
+                  state.search_hits.set(Vec::new());
+                  state.search_expanded.set(false);
+                }
+              }/><Show when=move || state.search_expanded.get()><button type="button" class="wbb-clearButton" aria-label=move || copy_value(&locale.get(), "workspace:search.clear") on:click=move |_| {
+                state.search_query.set(String::new());
+                state.search_hits.set(Vec::new());
+                state.search_has_more.set(false);
+                state.search_expanded.set(false);
+              }>{close_icon(12)}</button></Show></div></div><div class=move || if state.search_expanded.get() { "wbb-headerActions wbb-headerActionsHidden" } else { "wbb-headerActions" }><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "sidebar:workspace.viewOptions")>{sliders_icon(16)}</button><button type="button" class="wbb-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.addWorkspace") on:click=move |_| open_menu(state, "workspace")>{project_add_icon(16)}</button></div></div>
             <div class="wbb-listArea"><div class="wbb-list">
-              {move || state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}
+              {move || if state.search_query.get().trim().is_empty() {
+                view! { <div>{state.workspaces.get().into_iter().map(|row| view! { <WorkspaceSection row=row state=state/> }).collect_view()}</div> }.into_any()
+              } else {
+                view! {
+                  <div class="wbb-searchTree" role="tree" aria-label=move || copy_value(&locale.get(), "workspace:search.results.aria")>
+                    {move || {
+                      let hits = state.search_hits.get();
+                      let sessions = state.sessions.get();
+                      let workspaces = state.workspaces.get();
+                      let archived_ids = state.archived_sessions.get();
+                      if state.search_pending.get() && hits.is_empty() {
+                        return view! { <div role="status" aria-label=move || copy_value(&locale.get(), "workspace:search.pending")><span class="wbb-skeletonRow"><span class="wbb-skeletonDot"></span><span class="wbb-skeletonBars"><span class="wbb-skeletonBar wbb-skeletonBarWide"></span><span class="wbb-skeletonBar"></span></span></span></div> }.into_any();
+                      }
+                      if hits.is_empty() {
+                        return view! { <div class="wbb-empty">{move || copy_value(&locale.get(), "workspace:search.noMatches")}</div> }.into_any();
+                      }
+                      view! {
+                        <div>
+                          {hits.into_iter().map(|hit| {
+                            let session = sessions.iter().find(|row| row.id == hit.session_id).cloned();
+                            let archived = archived_ids.iter().any(|id| id == &hit.session_id);
+                            let open_id = hit.session_id.clone();
+                            let aria_open_id = open_id.clone();
+                            let unarchive_id = hit.session_id.clone();
+                            let title = session.as_ref().map(|row| session_display_title(row, &locale.get_untracked())).unwrap_or_else(|| copy_value(&locale.get_untracked(), "workspace:session.untitled"));
+                            let workspace_name = session.as_ref().and_then(|session| workspaces.iter().find(|workspace| Some(workspace.path.as_str()) == session.cwd.as_deref()).map(|workspace| workspace_label_copy(workspace, &locale.get_untracked()))).unwrap_or_else(|| copy_value(&locale.get_untracked(), "workspace:group.ungrouped"));
+                            view! {
+                              <div class=if archived { "wr-searchResultRow wr-archived" } else { "wr-searchResultRow" } role="treeitem" aria-selected=move || (state.session_id.get().as_deref() == Some(aria_open_id.as_str())).to_string() aria-description=archived.then(|| copy_value(&locale.get_untracked(), "workspace:toast.archivedNotOpenable")) on:click=move |_| {
+                                if archived {
+                                  state.notice.set(Some(copy_value(&state.locale.get_untracked(), "workspace:toast.archivedNotOpenable")));
+                                } else {
+                                  state.session_id.set(Some(open_id.clone()));
+                                  wasm_bindgen_futures::spawn_local(refresh_transcript(state));
+                                }
+                              }>
+                                <span class="wr-searchResultHeading"><span class="wr-slot">{session.as_ref().is_some_and(|row| row.running).then(|| state_dot("ongoing"))}</span><span class="wr-searchResultTitle">{title}</span>{archived.then(|| view! { <span class="wr-rowActions"><button type="button" class="wr-iconButton" aria-label=move || copy_value(&locale.get(), "workspace:menu.unarchiveSession") on:click=move |event| {
+                                  event.stop_propagation();
+                                  wasm_bindgen_futures::spawn_local(toggle_archive_session(state, unarchive_id.clone(), true));
+                                }>{archive_icon(14)}</button></span> })}</span>
+                                <span class="wr-searchResultMeta"><span class="wr-searchResultWorkspace">{workspace_name}</span><span class="wr-searchResultSnippet">{hit.snippet.clone()}</span></span>
+                              </div>
+                            }
+                          }).collect_view()}
+                          {move || state.search_has_more.get().then(|| view! { <div class="wbb-searchStatus">{copy_value(&locale.get(), "workspace:search.hasMore").replace("{n}", "20")}</div> })}
+                        </div>
+                      }.into_any()
+                    }}
+                  </div>
+                }.into_any()
+              }}
             </div></div>
           </div></div>
         </div><span class="sb-scrollFade" aria-hidden="true"></span></div>
@@ -1229,7 +1917,9 @@ fn open_menu(state: ShellState, menu: &'static str) {
 
 fn menu_keydown(event: web_sys::KeyboardEvent) {
     let key = event.key();
-    if !matches!(key.as_str(), "ArrowDown" | "ArrowUp" | "Home" | "End") {
+    let printable =
+        key.chars().count() == 1 && !event.ctrl_key() && !event.meta_key() && !event.alt_key();
+    if !matches!(key.as_str(), "ArrowDown" | "ArrowUp" | "Home" | "End") && !printable {
         return;
     }
     let Some(document) = web_sys::window().and_then(|window| window.document()) else {
@@ -1264,6 +1954,29 @@ fn menu_keydown(event: web_sys::KeyboardEvent) {
         }
     }
     let last = items.length() - 1;
+    if printable {
+        let needle = key.to_lowercase();
+        let count = items.length() as usize;
+        let start = current.map(|index| index as usize + 1).unwrap_or(0);
+        for offset in 0..count {
+            let index = (start + offset) % count;
+            let matches = items
+                .item(index as u32)
+                .and_then(|item| item.text_content())
+                .map(|text| text.trim().to_lowercase().starts_with(&needle))
+                .unwrap_or(false);
+            if matches {
+                if let Some(element) = items
+                    .item(index as u32)
+                    .and_then(|element| element.dyn_into::<web_sys::HtmlElement>().ok())
+                {
+                    let _ = element.focus();
+                }
+                return;
+            }
+        }
+        return;
+    }
     let next = match key.as_str() {
         "Home" => 0,
         "End" => last,
@@ -1296,15 +2009,40 @@ fn install_menu_lifecycle(state: ShellState) {
             .is_some();
         if !inside {
             click_state.active_menu.set(None);
+            click_state.session_menu.set(None);
         }
     });
     let _ = document.add_event_listener_with_callback("click", click.as_ref().unchecked_ref());
     click.forget();
     let key_state = state;
+    let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
             if event.key() == "Escape" {
+                let had_menu = key_state.active_menu.get_untracked().is_some()
+                    || key_state.session_menu.get_untracked().is_some();
                 key_state.active_menu.set(None);
+                key_state.session_menu.set(None);
+                let now = web_sys::window()
+                    .and_then(|window| window.performance())
+                    .map(|performance| performance.now())
+                    .unwrap_or_default();
+                let double_press = now - last_escape.get() <= 700.0;
+                last_escape.set(now);
+                let running = key_state
+                    .session_id
+                    .get_untracked()
+                    .and_then(|selected| {
+                        key_state
+                            .sessions
+                            .get_untracked()
+                            .into_iter()
+                            .find(|session| session.id == selected)
+                    })
+                    .is_some_and(|session| session.running);
+                if double_press && !had_menu && running {
+                    wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));
+                }
             }
         });
     let _ = document.add_event_listener_with_callback("keydown", keydown.as_ref().unchecked_ref());
@@ -1391,7 +2129,9 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{send_icon(16)}</button></div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div><Show when=move || {
+              state.sending.get() || state.session_id.get().and_then(|selected| state.sessions.get().into_iter().find(|session| session.id == selected)).is_some_and(|session| session.running)
+            }><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || format!("{} · Esc Esc", copy_value(&locale.get(), "conversation:input.stop")) on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_session_prompt(state))>{stop_icon(16)}</button></Show><button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) aria-busy=move || state.sending.get().to_string() attr:data-sending=move || state.sending.get().then_some("") disabled=move || empty() || state.sending.get() on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{move || if state.sending.get() { sending_spinner(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -1528,7 +2268,19 @@ fn BrowserApp() -> impl IntoView {
         active_menu: RwSignal::new(None),
         session_id: RwSignal::new(None),
         sessions: RwSignal::new(Vec::new()),
-        transcript: RwSignal::new(Vec::new()),
+        pinned_sessions: RwSignal::new(Vec::new()),
+        archived_sessions: RwSignal::new(Vec::new()),
+        transcript_rows: RwSignal::new(Vec::new()),
+        transcript_generation: RwSignal::new(0),
+        transcript_socket: RwSignal::new(None),
+        transcript_callbacks: RwSignal::new_local(Vec::new()),
+        search_expanded: RwSignal::new(false),
+        search_query: RwSignal::new(String::new()),
+        search_hits: RwSignal::new(Vec::new()),
+        search_has_more: RwSignal::new(false),
+        search_pending: RwSignal::new(false),
+        session_menu: RwSignal::new(None),
+        rename_dialog: RwSignal::new(None),
         connection_error: RwSignal::new(None),
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
@@ -1550,6 +2302,11 @@ fn BrowserApp() -> impl IntoView {
         rightbar_tab: RwSignal::new("terminal".to_owned()),
         terminal_panel: RwSignal::new(TerminalPanelState::Idle),
     };
+    let transcript_copy = Signal::derive(move || {
+        BrowserChromeCopy::resolve(&MessageCatalog::new(
+            Locale::from_tag(&state.locale.get()).unwrap_or_default(),
+        ))
+    });
     install_menu_lifecycle(state);
     let resize_drag = RwSignal::new(None::<(&'static str, f64, f64)>);
     if let Some(window) = web_sys::window() {
@@ -1617,6 +2374,7 @@ fn BrowserApp() -> impl IntoView {
             }
             Err(error) => state.connection_error.set(Some(error)),
         }
+        refresh_workspace_state(state).await;
         if let Ok(value) = unary_call("settings/describe", json!({})).await {
             let (available, acknowledged, revision) = welcome_projection(&value);
             state.welcome_available.set(available);
@@ -1798,24 +2556,11 @@ fn BrowserApp() -> impl IntoView {
               }>{panel_icon(16)}</button></Show></div><div class="cr-headerCorner"></div></div></div>
               <div node_ref=conversation_body_ref class="cr-body"><div class="cr-scrollBody">{move || if state.session_id.get().is_some() {
                 view! {
-                  {move || if state.transcript.get().is_empty() {
+                  {move || if state.transcript_rows.get().is_empty() {
                     view! { <div class="cr-viewArea" data-conversation-empty></div> }.into_any()
                   } else {
                     view! {
-                      <div class="cr-viewArea"><div class="tm-column">
-                        {state.transcript.get().into_iter().map(|message| {
-                          let role = message.role.clone();
-                          view! {
-                            <div class=move || if role == "user" { "tm-userRow" } else { "tm-assistantRow" }>
-                              {if role == "user" {
-                                view! { <div class="tm-userStack"><div class="tm-bubble" data-message-bubble="">{message.text.clone()}</div></div> }.into_any()
-                              } else {
-                                view! { <div class="tm-assistantText">{message.text.clone()}</div> }.into_any()
-                              }}
-                            </div>
-                          }
-                        }).collect_view()}
-                      </div></div>
+                      <div class="cr-viewArea"><ConversationTranscript rows=state.transcript_rows.read_only() copy=transcript_copy/></div>
                     }.into_any()
                   }}
                   <div class="cr-composerSeat"><Composer state=state hero=false/></div>
@@ -1826,7 +2571,7 @@ fn BrowserApp() -> impl IntoView {
             </div>
           </div></div>
           <div class="af-rightbarCol"><Show when=move || state.rightbar_open.get()><RightSidebar state=state width=state.rightbar_width viewport_width=viewport_width/></Show></div>
-          <div class="af-bottomRow"></div><div class="af-overlayLayer"><WelcomeNotice state=state/></div>
+          <div class="af-bottomRow"></div><div class="af-overlayLayer"><WelcomeNotice state=state/></div><SessionContextMenu state=state/><SessionRenameDialog state=state/>
         </div>
         {move || state.connection_error.get().map(|error| view! { <div class="dsh-connection-banner" role="status">{format!("Host connection is unavailable: {error}")}</div> })}
         {move || state.notice.get().map(|notice| view! { <div class="dsh-connection-banner dsh-connection-bannerNotice" role="status">{notice}</div> })}

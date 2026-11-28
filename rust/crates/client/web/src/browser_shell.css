@@ -5895,7 +5895,12 @@ body {
 .dp-crumbSeat { display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 0; }
 .dp-crumb { border: none; background: transparent; padding: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
 .dp-crumbChevron { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); }
-.dp-crumbEditZone { display: flex; align-items: center; justify-content: flex-end; flex: 1 0 34px; min-width: 34px; height: 22px; }
+.dp-crumbEditZone { display: flex; align-items: center; justify-content: flex-end; flex: 1 0 34px; min-width: 34px; height: 22px; padding: 0; border: none; background: transparent; cursor: text; outline: none; }
+.dp-crumbEditGlyph { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); }
+.dp-crumbEditZone:focus-visible .dp-crumbEditGlyph { color: var(--dsw-alias-label-primary); }
+@media (hover: hover) { .dp-crumbEditZone:enabled:hover .dp-crumbEditGlyph { color: var(--dsw-alias-label-primary); } }
+.dp-pathInput { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 22px; padding: 0; border: none; outline: none; background: transparent; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+.dp-crumbBar:has(.dp-pathInput) { border-color: var(--dsw-alias-border-l4); background: var(--dsw-alias-bg-layer-1); }
 .dp-content { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; position: relative; padding: 16px 16px 16px 24px; }
 .dp-millerRow { display: flex; align-items: stretch; flex: 1 1 0; min-height: 0; gap: 12px; overflow-x: auto; scrollbar-width: none; }
 .dp-column { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 256px; overflow-y: auto; padding-right: 8px; }
