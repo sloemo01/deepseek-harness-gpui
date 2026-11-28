@@ -18,6 +18,11 @@ use crate::units::u138a::{
 };
 use crate::units::u138b::input::{FamilyFieldEvent, FamilyFieldInput};
 
+fn with_opacity(mut color: gpui::Rgba, opacity: f32) -> gpui::Rgba {
+    color.a *= opacity;
+    color
+}
+
 fn key(role: FontRole, suffix: &str) -> String {
     format!("fontSize.{}.{}", role.as_str(), suffix)
 }
@@ -387,7 +392,7 @@ impl FontSettingsGroup {
                                             .w(px(17.0))
                                             .h(px(12.0))
                                             .rounded(px(4.0))
-                                            .bg(palette.alias_bg_layer_1.opacity(0.75))
+                                            .bg(with_opacity(palette.alias_bg_layer_1, 0.75))
                                             .flex()
                                             .items_center()
                                             .justify_center()
@@ -417,7 +422,7 @@ impl FontSettingsGroup {
                                             .w(px(17.0))
                                             .h(px(12.0))
                                             .rounded(px(4.0))
-                                            .bg(palette.alias_bg_layer_1.opacity(0.75))
+                                            .bg(with_opacity(palette.alias_bg_layer_1, 0.75))
                                             .flex()
                                             .items_center()
                                             .justify_center()
