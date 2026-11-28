@@ -658,9 +658,9 @@ mod stream_tests {
                 _ => None,
             })
             .expect("usage");
-        assert_eq!(usage.input_tokens, 2);
-        assert_eq!(usage.output_tokens, 3);
-        assert_eq!(usage.total_tokens, Some(5));
+        assert_eq!(usage.input_tokens, 2.0);
+        assert_eq!(usage.output_tokens, 3.0);
+        assert_eq!(usage.total_tokens, Some(5.0));
     }
 
     #[tokio::test]

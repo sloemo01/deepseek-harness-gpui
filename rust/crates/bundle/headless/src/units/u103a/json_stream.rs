@@ -112,8 +112,9 @@ pub fn bound_json_line_with_event_limit(
     }
 
     if let Value::Object(object) = &bounded {
-        let scalars = scalar_copy(object);
-        let scalar_line = Value::Object(scalars.clone()).to_string();
+        let mut scalars = scalar_copy(object);
+        scalars.insert("truncated".to_owned(), Value::Bool(true));
+        let scalar_line = Value::Object(scalars).to_string();
         if scalar_line.len() <= limit {
             return scalar_line;
         }
@@ -243,6 +244,9 @@ impl StepUsage {
 /// Parse a tool argument JSON string. Malformed durable input remains visible
 /// as a string rather than dropping the tool call.
 pub fn parse_tool_arguments(arguments: &str) -> Value {
+    if arguments.is_empty() {
+        return Value::Object(Map::new());
+    }
     dsh_prelude::serde_json::from_str(arguments)
         .unwrap_or_else(|_| Value::String(arguments.to_owned()))
 }
@@ -511,6 +515,30 @@ mod tests {
 
     #[test]
     fn malformed_tool_input_stays_visible() {
-        assert_eq!(parse_tool_arguments("{bad"), Value::String("{bad}".into()));
+        assert_eq!(parse_tool_arguments("{bad"), Value::String("{bad".into()));
+    }
+
+    #[test]
+    fn empty_and_non_roundtrippable_tool_input_follow_the_oracle() {
+        assert_eq!(parse_tool_arguments(""), json!({}));
+        assert_eq!(
+            parse_tool_arguments("{\"n\":1e400}"),
+            Value::String("{\"n\":1e400}".into())
+        );
+    }
+
+    #[test]
+    fn oversized_structured_fields_are_dropped_with_a_truncation_marker() {
+        let input = Value::Array((0..20_000).map(Value::from).collect());
+        let line = bound_json_line_with_event_limit(
+            &json!({"type":"tool_call","callId":"c","tool":"bash","input":input}),
+            MAX_STRING_BYTES,
+            1024,
+        );
+        assert!(line.len() <= 1023);
+        assert_eq!(
+            dsh_prelude::serde_json::from_str::<Value>(&line).unwrap(),
+            json!({"type":"tool_call","callId":"c","tool":"bash","truncated":true})
+        );
     }
 }

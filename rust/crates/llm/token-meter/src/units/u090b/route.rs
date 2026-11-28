@@ -124,7 +124,7 @@ mod tests {
         Message::User {
             id: "m".into(),
             content,
-            source: MessageSource::User,
+            source: MessageSource::user(),
         }
     }
 
@@ -145,6 +145,7 @@ mod tests {
         let image = ContentBlock::Image {
             attachment: image_attachment(),
             offloaded: None,
+            extra: Default::default(),
         };
         let file = ContentBlock::File {
             attachment: FileAttachmentRef {
@@ -152,11 +153,12 @@ mod tests {
                 bytes: 10,
                 name: "a.txt".into(),
             },
+            extra: Default::default(),
         };
         let node = analyze_node(0, Some(&message(vec![image, file])));
         let pricing = |_images: &[MeterImageBlock]| {
             vec![LlmImageRequestPrice {
-                visual_tokens: 100,
+                visual_tokens: 100.0,
                 text: "image handle".into(),
             }]
         };
@@ -173,6 +175,7 @@ mod tests {
         let image = ContentBlock::Image {
             attachment: image_attachment(),
             offloaded: None,
+            extra: Default::default(),
         };
         let node = analyze_node(0, Some(&message(vec![image])));
         let error = price_surface(&[node], Some(&pricing), None).unwrap_err();
