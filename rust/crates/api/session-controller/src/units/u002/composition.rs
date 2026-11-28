@@ -566,8 +566,48 @@ mod tests {
         }
     }
 
-    fn composition() -> NativeSessionComposition {
-        composition_with_model(Arc::new(ScriptedModel))
+    struct StreamingModel {
+        started: Arc<tokio::sync::Notify>,
+    }
+
+    struct StreamingPrepared {
+        route: ModelRoute,
+        started: Arc<tokio::sync::Notify>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for StreamingModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(StreamingPrepared {
+                route: route.clone(),
+                started: self.started.clone(),
+            }))
+        }
+    }
+
+    impl PreparedModel for StreamingPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            self.started.notify_one();
+            let first = stream::iter(vec![Ok(StreamChunk::TextDelta {
+                index: 0,
+                text: "partial".into(),
+            })]);
+            Ok(first
+                .chain(stream::pending::<Result<StreamChunk, Failure>>())
+                .boxed())
+        }
     }
 
     fn composition_with_model(model_adapter: Arc<dyn ModelAdapter>) -> NativeSessionComposition {
@@ -594,6 +634,10 @@ mod tests {
             fork_seed: Arc::new(NoForkSeed),
             default_cwd: "/tmp".into(),
         })
+    }
+
+    fn composition() -> NativeSessionComposition {
+        composition_with_model(Arc::new(ScriptedModel))
     }
 
     fn prompt_source() -> PromptSource {
@@ -756,6 +800,96 @@ mod tests {
         }
         assert_eq!(statuses.lock().unwrap().last(), Some(&false));
         assert_eq!(agent.status(), AgentRuntimeStatus::Idle);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancel_during_active_stream_commits_user_aborted_turn_end() {
+        let started = Arc::new(tokio::sync::Notify::new());
+        let composition = composition_with_model(Arc::new(StreamingModel {
+            started: started.clone(),
+        }));
+        let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+        port.create(u3::SessionCreateRequest {
+            workspace_id: None,
+            cwd: Some("/tmp".into()),
+            session_id: Some("cancel-stream-session".into()),
+            agent_preset: None,
+        })
+        .await
+        .expect("create through host port");
+        port.prompt(
+            u3::SessionPromptRequest {
+                request_id: "rpc-cancel-stream".into(),
+                session_id: "cancel-stream-session".into(),
+                mode: PromptMode::Queue,
+                content: vec![u3::PromptContentPart::Text {
+                    text: "stream until stopped".into(),
+                }],
+                client_time_zone: Some("UTC".into()),
+            },
+            prompt_source(),
+        )
+        .await
+        .expect("prompt admitted through host port");
+
+        tokio::time::timeout(Duration::from_secs(2), started.notified())
+            .await
+            .expect("model stream opened");
+        let accepted = port
+            .cancel(u3::SessionCancelRequest {
+                session_id: "cancel-stream-session".into(),
+            })
+            .expect("cancel accepted while the model stream is active");
+        assert!(accepted.accepted);
+
+        let agent = composition
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from("cancel-stream-session"))
+            .expect("live agent registered");
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let end = loop {
+            if let Some(end) = agent
+                .events()
+                .into_iter()
+                .find(|event| event.kind == "turn/end")
+            {
+                break end;
+            }
+            assert!(Instant::now() < deadline, "cancelled turn did not settle");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        };
+        assert_eq!(
+            end.data["reason"],
+            json!({ "kind": "aborted", "reason": { "kind": "user" } })
+        );
+        assert_ne!(end.data["reason"]["kind"], json!("completed"));
+        let events = agent.events();
+        assert!(
+            events.iter().any(|event| event.kind == "turn/start"),
+            "cancellation evidence must close the opened turn"
+        );
+        let assistant = events
+            .iter()
+            .find(|event| event.kind == "assistant/message")
+            .expect("interrupted visible prefix committed");
+        assert_eq!(assistant.data["interrupted"], json!(true));
+        assert_eq!(
+            assistant.data["message"]["content"],
+            json!([{ "type": "text", "text": "partial" }])
+        );
+        let assistant_position = events
+            .iter()
+            .position(|event| event.kind == "assistant/message")
+            .expect("assistant position");
+        let end_position = events
+            .iter()
+            .position(|event| event.kind == "turn/end")
+            .expect("turn end position");
+        assert!(
+            assistant_position < end_position,
+            "partial assistant output must commit before the aborted turn closes"
+        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
