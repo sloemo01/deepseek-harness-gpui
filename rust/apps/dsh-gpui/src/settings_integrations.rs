@@ -173,11 +173,15 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 use dsh_client_ui_settings::units::u155a::SettingsSchemaService;
+use dsh_client_ui_settings_models::units::u150a::{
+    DiscoveryOutcome, ModelListHost, ModelListReply,
+};
 use dsh_client_ui_settings_models::units::u155c::{
     ConfigurableProvider, CredentialInfo, DiscoveredModel, ModelDiscoveryRequest, ModelsReadHost,
     ModelsWriteHost, RegisteredProvider, RemoteAnswer, RemoteRefusal, SettingsMirrorSnapshot,
     SettingsNamespaceView, SettingsPathOp, SettingsSchemaOperations,
 };
+use dsh_client_ui_workspace::units::u163a::text_search::{SearchKeys, TextSearchIndex};
 use dsh_prelude::anyhow::{Result as AnyhowResult, anyhow};
 
 fn refusal(error: HostRpcError) -> RemoteRefusal {
@@ -372,6 +376,58 @@ impl ModelsWriteHost for NativeModelsHost {
             vec![json!(ns), json!(request)],
         )
         .await
+    }
+}
+
+/// Model-list facade used by the shell-mounted onboarding editor. It shares the
+/// same RPC adapter as the Models store; candidate ranking is the native
+/// workspace text-search projection over id and display name.
+pub(crate) struct NativeModelListHost {
+    host: Arc<NativeModelsHost>,
+}
+
+impl NativeModelListHost {
+    pub(crate) fn new(host: Arc<NativeModelsHost>) -> Rc<Self> {
+        Rc::new(Self { host })
+    }
+}
+
+impl ModelListHost for NativeModelListHost {
+    fn discover_models(
+        &self,
+        settings_ns: &str,
+        request: ModelDiscoveryRequest,
+    ) -> ModelListReply<DiscoveryOutcome> {
+        let host = self.host.clone();
+        let settings_ns = settings_ns.to_owned();
+        Box::pin(async move {
+            match <NativeModelsHost as ModelsWriteHost>::discover_models(
+                &host,
+                &settings_ns,
+                request,
+            )
+            .await
+            {
+                Ok(Ok(models)) => DiscoveryOutcome::Found(models),
+                Ok(Err(error)) => DiscoveryOutcome::Refused(error.message),
+                Err(error) => DiscoveryOutcome::Failed(error.to_string()),
+            }
+        })
+    }
+
+    fn search_candidates(&self, candidates: &[DiscoveredModel], query: &str) -> Vec<usize> {
+        let positions: Vec<usize> = (0..candidates.len()).collect();
+        let index = TextSearchIndex::new(positions, |position| {
+            let candidate = &candidates[*position];
+            SearchKeys {
+                fuzzy: vec![
+                    candidate.id.clone(),
+                    candidate.name.clone().unwrap_or_default(),
+                ],
+                substring: Vec::new(),
+            }
+        });
+        index.search(query)
     }
 }
 

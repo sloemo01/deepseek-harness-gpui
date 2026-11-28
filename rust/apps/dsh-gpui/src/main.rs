@@ -69,9 +69,11 @@ use dsh_client_ui_settings_account::units::u152b::{
 use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
 use dsh_client_ui_settings_general::units::u158a::{
     self as settings_shell, ConnectionIndicatorState, DesktopUpdateView, SettingsDocumentState,
-    SettingsSectionRow, SettingsShellState,
+    SettingsOnboardingRegistry, SettingsSectionRow, SettingsShellState,
+    blank_hero_onboarding_active,
 };
 use dsh_client_ui_settings_models::units::u155b::ModelsCopy;
+use dsh_client_ui_settings_models::units::u155c::NativeDeepSeekOnboarding;
 use dsh_client_ui_settings_models::units::u155c::{ModelsSettingsStore, ModelsStatus};
 use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
 use dsh_client_ui_sidebar::units::u168a::{
@@ -140,7 +142,8 @@ use futures::future::{FutureExt, LocalBoxFuture};
 use resilience::ResidencyLimits;
 use serde_json::{Value, json};
 use settings_integrations::{
-    NativeAgentPresetsRemote, NativeModelsHost, NativeSettingsSchema, NativeSettingsUpdateRemote,
+    NativeAgentPresetsRemote, NativeModelListHost, NativeModelsHost, NativeSettingsSchema,
+    NativeSettingsUpdateRemote,
 };
 use terminal::TerminalPresentation;
 use workspace_files::{
@@ -810,6 +813,8 @@ struct HarnessShell {
     sidebar_panels: Vec<SidebarPanelMetadata>,
     sidebar_dispatch: sidebar_shell::Dispatch,
     settings_state: SettingsShellState,
+    settings_onboarding_registry: SettingsOnboardingRegistry,
+    deepseek_onboarding: Option<(Entity<NativeDeepSeekOnboarding>, Subscription)>,
     settings_document: SettingsDocumentState,
     settings_desktop_update: DesktopUpdateView,
     settings_nav_scroll: ScrollHandle,
@@ -822,6 +827,7 @@ struct HarnessShell {
     settings_writable: bool,
     settings_error: Option<String>,
     models_store: Arc<ModelsSettingsStore>,
+    models_host: Arc<NativeModelsHost>,
     browser_settings_report: BrowserActivationReport,
     account_ui: Entity<AccountUi>,
     account_state: Option<Value>,
@@ -1080,10 +1086,9 @@ impl HarnessShell {
         let account_events = cx.subscribe(&account_ui, |this, _, command, cx| {
             this.handle_account_command(command.clone(), cx);
         });
-        let models_store = ModelsSettingsStore::new(
-            NativeModelsHost::new(host_bridge.clone()),
-            NativeSettingsSchema::new(),
-        );
+        let models_host = NativeModelsHost::new(host_bridge.clone());
+        let models_store =
+            ModelsSettingsStore::new(models_host.clone(), NativeSettingsSchema::new());
         let browser_settings_report = activate_static_settings_manifest();
 
         let (workspace, workspace_error) = match WorkspaceBackend::current() {
@@ -1165,12 +1170,16 @@ impl HarnessShell {
         sidebar_state.width = layout::SIDEBAR_DEFAULT;
         let (host_events, host_rx) = mpsc::channel();
         let (terminal_roster_sender, terminal_roster_receiver) = mpsc::channel();
+        let mut settings_onboarding_registry = SettingsOnboardingRegistry::default();
+        settings_onboarding_registry.register("deepseek-official", 0);
         let mut this = Self {
             sidebar_open,
             sidebar_state,
             sidebar_panels,
             sidebar_dispatch,
             settings_state: SettingsShellState::default(),
+            settings_onboarding_registry,
+            deepseek_onboarding: None,
             settings_document: SettingsDocumentState::default(),
             settings_desktop_update: DesktopUpdateView::default(),
             settings_nav_scroll: ScrollHandle::new(),
@@ -1183,6 +1192,7 @@ impl HarnessShell {
             settings_writable: false,
             settings_error: None,
             models_store,
+            models_host,
             browser_settings_report,
             account_ui,
             account_state: None,
@@ -1755,9 +1765,12 @@ impl HarnessShell {
                     ui.clipboard_result(&attempt, &url, true, cx);
                 });
             }
-            AccountCommand::UseApiKey { .. } => {
-                self.settings_state.open();
-                self.settings_state.select("models".to_owned());
+            AccountCommand::UseApiKey { model_onboarding } => {
+                if !model_onboarding {
+                    self.settings_state
+                        .request_onboarding("deepseek-official".to_owned());
+                    self.ensure_models_loaded(cx);
+                }
             }
             AccountCommand::SetLoginVisible(_) => {}
             AccountCommand::AvatarFailed { .. }
@@ -1901,6 +1914,10 @@ impl HarnessShell {
                 self.settings_state.open();
                 self.request_section_data(&id, cx);
                 self.settings_state.select(id);
+            }
+            G::OpenOnboarding(id) => {
+                self.settings_state.request_onboarding(id);
+                self.ensure_models_loaded(cx);
             }
             G::ToggleDeveloperTools(enabled) => {
                 self.developer_tools = enabled;
@@ -5770,6 +5787,63 @@ impl Render for HarnessShell {
         }
         self.sync_workflow_panels(window, cx);
         self.start_terminal_pump(cx);
+
+        let onboarding_active = {
+            let runtime = self.runtime.read(cx);
+            match runtime.sessions.as_ref() {
+                Some(sessions) => {
+                    let list = sessions.list_snapshot();
+                    let retained_blank = list
+                        .by_id
+                        .values()
+                        .find(|session| {
+                            session.retained_by.get("mainView").copied().unwrap_or(0) > 0
+                        })
+                        .map(|session| session.blank);
+                    blank_hero_onboarding_active(
+                        list.phase == api::SessionListPhase::Ready,
+                        retained_blank,
+                    )
+                }
+                None => false,
+            }
+        };
+        let onboarding_steps = self.settings_onboarding_registry.steps();
+        let onboarding_step = self
+            .settings_state
+            .coordinate_onboarding(&onboarding_steps, onboarding_active)
+            .map(|step| step.id.clone());
+        if onboarding_step.as_deref() == Some("deepseek-official") {
+            if self.deepseek_onboarding.is_none() {
+                let explicit = self.settings_state.requested_onboarding.as_deref()
+                    == Some("deepseek-official");
+                let dialog = cx.new(|cx| {
+                    NativeDeepSeekOnboarding::with_native_schema(
+                        self.models_store.clone(),
+                        self.models_host.clone(),
+                        NativeModelListHost::new(self.models_host.clone()),
+                        false,
+                        explicit,
+                        window,
+                        cx,
+                    )
+                });
+                let subscription = cx.subscribe(&dialog, |this, _, _, cx| {
+                    this.settings_state.complete_onboarding("deepseek-official");
+                    this.deepseek_onboarding = None;
+                    cx.notify();
+                });
+                if dialog.read(cx).finished() {
+                    self.settings_state.complete_onboarding("deepseek-official");
+                    self.deepseek_onboarding = None;
+                } else {
+                    self.deepseek_onboarding = Some((dialog, subscription));
+                }
+            }
+        } else {
+            self.deepseek_onboarding = None;
+        }
+
         let viewport = f32::from(window.viewport_size().width);
         if layout::should_auto_collapse(self.last_viewport, viewport) {
             self.sidebar_open = false;
@@ -5852,6 +5926,9 @@ impl Render for HarnessShell {
             root = root.child(self.workspace_panel(files_width, window, cx));
         }
         root = root.child(self.open_toast.clone());
+        if let Some((dialog, _)) = &self.deepseek_onboarding {
+            root = root.child(dialog.clone());
+        }
         if self.settings_state.open {
             let rows = self.settings_rows(cx);
             let active = self
@@ -5895,6 +5972,10 @@ impl Render for HarnessShell {
                         .child(self.sidebar(width, true, cx)),
                 );
         }
+        let account_overlay = self
+            .account_ui
+            .update(cx, |account, cx| account.render_shell_overlay(window, cx));
+        root = root.child(account_overlay);
         root
     }
 }
