@@ -60,16 +60,9 @@ mod tests {
 
     #[test]
     fn prices_fixed_shapes() {
+        assert_eq!(estimate_content(&[ContentBlock::text_block("abcd")]), 5);
         assert_eq!(
-            estimate_content(&[ContentBlock::Text {
-                text: "abcd".into()
-            }]),
-            5
-        );
-        assert_eq!(
-            estimate_content(&[ContentBlock::Reasoning {
-                text: "abcdefgh".into()
-            }]),
+            estimate_content(&[ContentBlock::reasoning_block("abcdefgh")]),
             6
         );
         assert_eq!(
@@ -77,6 +70,7 @@ mod tests {
                 id: "c".into(),
                 name: "bash".into(),
                 arguments: "{\"a\":1}".into(),
+                extra: Default::default(),
             }]),
             7
         );
@@ -92,17 +86,14 @@ mod tests {
         let message = Message::System {
             id: "s".into(),
             content: vec![
-                ContentBlock::Text {
-                    text: " abcd ".into(),
-                },
-                ContentBlock::Text {
-                    text: "efgh".into(),
-                },
+                ContentBlock::text_block(" abcd "),
+                ContentBlock::text_block("efgh"),
             ],
             source: MessageSource::SystemPrompt {
                 complete: None,
                 reset: None,
                 sections: None,
+                extra: Default::default(),
             },
         };
         assert_eq!(
@@ -113,17 +104,7 @@ mod tests {
 
     #[test]
     fn uses_utf16_length_like_javascript() {
-        assert_eq!(
-            estimate_content(&[ContentBlock::Text {
-                text: "😀".into()
-            }]),
-            5
-        );
-        assert_eq!(
-            estimate_content(&[ContentBlock::Text {
-                text: "é😀".into()
-            }]),
-            5
-        );
+        assert_eq!(estimate_content(&[ContentBlock::text_block("😀")]), 5);
+        assert_eq!(estimate_content(&[ContentBlock::text_block("é😀")]), 5);
     }
 }
