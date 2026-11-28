@@ -12,7 +12,7 @@ use std::time::Duration;
 use dsh_ui_prelude::components::truncated;
 use dsh_ui_prelude::gpui::{
     self, Animation, AnimationExt, AnyElement, App, Div, SharedString, Stateful, Transformation,
-    Visibility, Window, div, prelude::*, px, radians, svg,
+    Window, div, prelude::*, px, radians, svg,
 };
 use dsh_ui_prelude::icons::{IconWeight, icon_asset_path};
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon, metrics::radius};
@@ -82,7 +82,12 @@ pub struct ProjectRowProps {
     pub can_create: bool,
     pub can_reorder: bool,
     pub menu_open: bool,
+    /// The pointer device supports a persistent hover state (`@media (hover: hover)`).
     pub hover_available: bool,
+    /// The owning view's last published hover state for this row. Owners update it
+    /// from the row's hover events; render-time child ownership then mirrors the
+    /// oracle's display-none/inline-flex switches without paint-time layout changes.
+    pub hovered: bool,
     pub on_toggle: RowCallback,
     pub on_create: Rc<dyn Fn(String, &mut Window, &mut App)>,
     pub drag: Option<WorkspaceRowDragProps>,
@@ -98,7 +103,10 @@ pub struct SearchResultRowProps {
     pub result: SearchResultNode,
     pub current_id: Option<String>,
     pub can_unarchive: bool,
+    /// The pointer device supports a persistent hover state (`@media (hover: hover)`).
     pub hover_available: bool,
+    /// The owning view's last published hover state for this row.
+    pub hovered: bool,
     pub on_open: SessionCallback,
     pub on_unarchive: SessionCallback,
     pub copy: WorkspaceCopy,
@@ -113,8 +121,15 @@ pub struct SessionRowProps {
     pub can_rename: bool,
     pub can_reorder: bool,
     pub menu_open: bool,
+    /// The pointer device supports a persistent hover state (`@media (hover: hover)`).
     pub hover_available: bool,
+    /// The owning view's last published hover state for this row.
+    pub hovered: bool,
+    /// The document is in keyboard-input modality.
     pub input_modality_keyboard: bool,
+    /// Focus is inside this row; combined with `input_modality_keyboard` this is
+    /// the oracle's `html[data-input-modality='keyboard'] .sessionRow:focus-within` case.
+    pub focused_within: bool,
     pub on_open: SessionCallback,
     pub on_rename_request: RenameCallback,
     pub on_reveal: Option<Rc<dyn Fn()>>,
@@ -349,6 +364,45 @@ pub fn session_hover_content(
     content
 }
 
+/// Oracle row-action display rule. On hover-capable devices the strip exists
+/// only for hover/menu/keyboard-focus activation; on touch-like devices it is
+/// always present. Returning ownership as a boolean lets callers include or
+/// omit the strip while rendering, so GPUI never changes `display` at paint time.
+fn row_actions_visible(
+    hover_available: bool,
+    hovered: bool,
+    menu_open: bool,
+    keyboard_focused: bool,
+) -> bool {
+    !hover_available || hovered || menu_open || keyboard_focused
+}
+
+/// Oracle resting-strip display rule: it is the exact counterpart of the
+/// hover-capable action strip, while touch-like rows keep the strip present.
+fn row_resting_visible(
+    hover_available: bool,
+    hovered: bool,
+    menu_open: bool,
+    keyboard_focused: bool,
+) -> bool {
+    !hover_available || !(hovered || menu_open || keyboard_focused)
+}
+
+/// Project rows have one touch-specific oracle exception: a collapsed row's
+/// strip remains display-none even though other touch rows expose their actions.
+fn project_row_actions_visible(
+    hover_available: bool,
+    hovered: bool,
+    menu_open: bool,
+    expanded: bool,
+) -> bool {
+    if hover_available {
+        hovered || menu_open
+    } else {
+        expanded
+    }
+}
+
 fn project_label(props: &ProjectRowProps) -> String {
     if props.group.workspace_id.is_none() {
         props.copy.t("group.ungrouped").to_string()
@@ -411,7 +465,7 @@ pub fn project_row_item(props: ProjectRowProps, cx: &App) -> Stateful<Div> {
             })
             .child(
                 div()
-                    .group_hover(group_name, |style| style.hidden())
+                    .group_hover(group_name, |style| style.invisible())
                     .child(icon(if row.expanded {
                         "folder-open"
                     } else {
@@ -425,12 +479,9 @@ pub fn project_row_item(props: ProjectRowProps, cx: &App) -> Stateful<Div> {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .hidden()
+                    .invisible()
                     .text_color(p.alias_label_caption)
-                    .group_hover(group_name, |mut style| {
-                        style.visibility = Some(Visibility::Visible);
-                        style
-                    })
+                    .group_hover(group_name, |style| style.visible())
                     .child(
                         svg()
                             .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
@@ -443,43 +494,42 @@ pub fn project_row_item(props: ProjectRowProps, cx: &App) -> Stateful<Div> {
     );
     root = root.child(truncated(label.clone()).flex_1());
 
-    let mut actions = div()
-        .flex_none()
-        .h(px(20.0))
-        .items_center()
-        .gap(px(12.0))
-        .when(props.hover_available && !props.menu_open, |actions| {
-            actions.hidden().group_hover(group_name, |mut style| {
-                style.visibility = Some(Visibility::Visible);
-                style
-            })
-        });
-    if let (Some(factory), Some(target)) = (&props.slots.context_menu_button, workspace_target) {
-        actions = actions.child(factory(
-            target,
-            props
+    if project_row_actions_visible(
+        props.hover_available,
+        props.hovered,
+        props.menu_open,
+        row.expanded,
+    ) {
+        let mut actions = div().flex_none().h(px(20.0)).items_center().gap(px(12.0));
+        if let (Some(factory), Some(target)) = (&props.slots.context_menu_button, workspace_target)
+        {
+            actions = actions.child(factory(
+                target,
+                props
+                    .copy
+                    .t_with("actions.workspace.aria", &[("name", label.as_str())]),
+            ));
+        }
+        if props.can_create && row.workspace_id.is_some() {
+            let workspace_id = row.workspace_id.clone().unwrap_or_default();
+            let create = props.on_create.clone();
+            let aria = props
                 .copy
-                .t_with("actions.workspace.aria", &[("name", label.as_str())]),
-        ));
+                .t_with("actions.newSession.aria", &[("name", label.as_str())]);
+            actions = actions.child(
+                icon_action(
+                    SharedString::from(format!("workspace-new-session:{key}")),
+                    "new-chat-outline",
+                    props.copy.t("actions.newSession"),
+                    Rc::new(move |window, cx| create(workspace_id.clone(), window, cx)),
+                    cx,
+                )
+                .child(div().hidden().child(aria)),
+            );
+        }
+        root = root.child(actions);
     }
-    if props.can_create && row.workspace_id.is_some() {
-        let workspace_id = row.workspace_id.clone().unwrap_or_default();
-        let create = props.on_create.clone();
-        let aria = props
-            .copy
-            .t_with("actions.newSession.aria", &[("name", label.as_str())]);
-        actions = actions.child(
-            icon_action(
-                SharedString::from(format!("workspace-new-session:{key}")),
-                "new-chat-outline",
-                props.copy.t("actions.newSession"),
-                Rc::new(move |window, cx| create(workspace_id.clone(), window, cx)),
-                cx,
-            )
-            .child(div().hidden().child(aria)),
-        );
-    }
-    root.child(actions)
+    root
 }
 
 /// One flat search result: title, Workspace context, and optional content excerpt.
@@ -524,16 +574,25 @@ pub fn search_result_item(props: SearchResultRowProps, cx: &App) -> Stateful<Div
                     p.alias_label_primary
                 }),
         );
-    if result.archived && props.can_unarchive {
+    if result.archived
+        && props.can_unarchive
+        && row_actions_visible(props.hover_available, props.hovered, false, false)
+    {
         let unarchive = props.on_unarchive.clone();
         let unarchive_id = result.id.clone();
-        heading = heading.child(div().ml_auto().child(icon_action(
-            SharedString::from(format!("unarchive:{}", result.id)),
-            "unarchive-outline",
-            props.copy.t("menu.unarchiveSession"),
-            Rc::new(move |window, cx| unarchive(unarchive_id.clone(), window, cx)),
-            cx,
-        )));
+        heading = heading.child(
+            div()
+                .flex_none()
+                .items_center()
+                .ml_auto()
+                .child(icon_action(
+                    SharedString::from(format!("unarchive:{}", result.id)),
+                    "unarchive-outline",
+                    props.copy.t("menu.unarchiveSession"),
+                    Rc::new(move |window, cx| unarchive(unarchive_id.clone(), window, cx)),
+                    cx,
+                )),
+        );
     }
     let mut meta = div()
         .flex()
@@ -702,65 +761,112 @@ pub fn session_node_item(props: SessionRowProps, cx: &App) -> Stateful<Div> {
     root = root.child(title_element);
 
     if !node.blank {
-        let resting_visible =
-            !(props.hover_available || props.menu_open || props.input_modality_keyboard);
-        let mut resting = div()
-            .flex_none()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .text_color(p.alias_label_tertiary)
-            .when(!resting_visible, |resting| {
-                resting.group_hover(group, |style| style.hidden())
-            })
-            .child(
-                div()
-                    .flex_none()
-                    .text_size(px(10.0))
-                    .line_height(px(16.0))
-                    .child(trailing_text),
-            );
-        if let Some(factory) = &props.slots.trailing {
-            resting = resting.child(factory(&node.id));
+        let keyboard_focused = props.input_modality_keyboard && props.focused_within;
+        if row_resting_visible(
+            props.hover_available,
+            props.hovered,
+            props.menu_open,
+            keyboard_focused,
+        ) {
+            let mut resting = div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .text_color(p.alias_label_tertiary)
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(10.0))
+                        .line_height(px(16.0))
+                        .child(trailing_text),
+                );
+            if let Some(factory) = &props.slots.trailing {
+                resting = resting.child(factory(&node.id));
+            }
+            if node.pinned && !node.archived {
+                resting = resting.child(pinned_indicator(&node.id, props.copy, cx));
+            }
+            root = root.child(resting);
         }
-        if node.pinned && !node.archived {
-            resting = resting.child(pinned_indicator(&node.id, props.copy, cx));
-        }
-        root = root.child(resting);
 
-        let mut actions = div()
-            .id(SharedString::from(format!("session-actions:{}", node.id)))
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(12.0))
-            .ml(px(1.0))
-            .when(props.hover_available && !props.menu_open, |actions| {
-                actions.hidden().group_hover(group, |mut style| {
-                    style.visibility = Some(Visibility::Visible);
-                    style
-                })
-            })
-            .on_click(|_, _, cx| cx.stop_propagation());
-        let display = title.clone();
-        if let Some(factory) = &props.slots.context_menu_button {
-            actions = actions.child(factory(
-                RowMenuTarget::Session {
-                    session_id: node.id.clone(),
-                    display_title: node.title.clone(),
-                },
-                props
-                    .copy
-                    .t_with("actions.session.aria", &[("name", display.as_str())]),
-            ));
+        if row_actions_visible(
+            props.hover_available,
+            props.hovered,
+            props.menu_open,
+            keyboard_focused,
+        ) {
+            let mut actions = div()
+                .id(SharedString::from(format!("session-actions:{}", node.id)))
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(12.0))
+                .ml(px(1.0))
+                .on_click(|_, _, cx| cx.stop_propagation());
+            let display = title.clone();
+            if let Some(factory) = &props.slots.context_menu_button {
+                actions = actions.child(factory(
+                    RowMenuTarget::Session {
+                        session_id: node.id.clone(),
+                        display_title: node.title.clone(),
+                    },
+                    props
+                        .copy
+                        .t_with("actions.session.aria", &[("name", display.as_str())]),
+                ));
+            }
+            if let Some(factory) = &props.slots.quick_actions {
+                actions = actions.child(factory(&node.id, &node.title));
+            }
+            root = root.child(actions);
         }
-        if let Some(factory) = &props.slots.quick_actions {
-            actions = actions.child(factory(&node.id, &node.title));
-        }
-        root = root.child(actions);
     }
     root
 }
 
 /// Re-export the MIME constant beside the adapter for native drag integration.
 pub const SESSION_DRAG_MIME: &str = SESSION_DRAG_TYPE;
+
+#[cfg(test)]
+mod tests {
+    use super::{project_row_actions_visible, row_actions_visible, row_resting_visible};
+
+    #[test]
+    fn oracle_action_and_resting_strip_activation_is_complementary_on_hover_devices() {
+        assert!(!row_actions_visible(true, false, false, false));
+        assert!(row_resting_visible(true, false, false, false));
+        for (hovered, menu_open, keyboard_focused) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            assert!(row_actions_visible(
+                true,
+                hovered,
+                menu_open,
+                keyboard_focused
+            ));
+            assert!(!row_resting_visible(
+                true,
+                hovered,
+                menu_open,
+                keyboard_focused
+            ));
+        }
+    }
+
+    #[test]
+    fn touch_like_rows_keep_action_and_resting_strip_containers_present() {
+        assert!(row_actions_visible(false, false, false, false));
+        assert!(row_resting_visible(false, false, false, false));
+    }
+
+    #[test]
+    fn collapsed_project_rows_keep_actions_hidden_on_touch_like_rows() {
+        assert!(!project_row_actions_visible(false, false, false, false));
+        assert!(project_row_actions_visible(false, false, false, true));
+        assert!(project_row_actions_visible(true, true, false, false));
+        assert!(project_row_actions_visible(true, false, true, false));
+    }
+}

@@ -24,7 +24,7 @@ use dsh_ui_prelude::{
     gpui::{
         self, AnimationExt, AnyElement, App, Context, Div, Entity, EventEmitter, FocusHandle,
         Focusable, IntoElement, MouseButton, Render, ScrollHandle, SharedString, Subscription,
-        Timer, Transformation, Visibility, Window, prelude::*, px, radians, relative, svg,
+        Timer, Transformation, Window, prelude::*, px, radians, relative, svg,
     },
     icon,
 };
@@ -210,6 +210,10 @@ pub struct WorkspaceBrowser {
     session_menu: Option<String>,
     workspace_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     workspace_hover: Option<String>,
+    /// Group key of the workspace row currently reported hovered. This durable
+    /// render state owns the oracle row-action `display` switch; paint-time
+    /// group-hover styles are never allowed to add or remove layout children.
+    hovered_workspace_row: Option<String>,
     workspace_hover_generation: u64,
     workspace_hover_copied: Option<String>,
     workspace_copy_feedback_generation: u64,
@@ -349,6 +353,7 @@ impl WorkspaceBrowser {
             session_menu: None,
             workspace_menu: None,
             workspace_hover: None,
+            hovered_workspace_row: None,
             workspace_hover_generation: 0,
             workspace_hover_copied: None,
             workspace_copy_feedback_generation: 0,
@@ -1570,6 +1575,7 @@ impl WorkspaceBrowser {
                 .is_some_and(|(open, _)| open == id)
         });
         let row_group = "workspace-project-row";
+        let row_hovered = self.hovered_workspace_row.as_deref() == Some(key.as_str());
         let mut row = div()
             .id(SharedString::from(format!("workspace:{}", group.key)))
             .group(row_group)
@@ -1612,13 +1618,17 @@ impl WorkspaceBrowser {
             let hover_key = key.clone();
             row = row.on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
                 if *hovered {
+                    this.hovered_workspace_row = Some(hover_key.clone());
                     if this.workspace_menu.is_none() {
                         this.schedule_workspace_hover(hover_key.clone(), cx);
                     }
                 } else {
+                    if this.hovered_workspace_row.as_deref() == Some(hover_key.as_str()) {
+                        this.hovered_workspace_row = None;
+                    }
                     this.clear_workspace_hover();
-                    cx.notify();
                 }
+                cx.notify();
             }));
         }
         if is_workspace && group.cwd.is_some() {
@@ -1667,10 +1677,7 @@ impl WorkspaceBrowser {
                         .justify_center()
                         .invisible()
                         .text_color(p.alias_label_caption)
-                        .group_hover(row_group, |mut style| {
-                            style.visibility = Some(Visibility::Visible);
-                            style
-                        })
+                        .group_hover(row_group, |style| style.visible())
                         .child(
                             svg()
                                 .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
@@ -1701,87 +1708,85 @@ impl WorkspaceBrowser {
 
             // Hover/menu-open row actions in exact oracle order: workspace
             // menu ellipsis (16px), then new-chat create (14px). Both use the
-            // 24px button box compensated by -4px margins.
-            let mut actions = div().flex_none().h(px(20.0)).items_center().gap(px(12.0));
-            if !menu_open {
-                actions = actions.invisible().group_hover(row_group, |mut style| {
-                    style.visibility = Some(Visibility::Visible);
-                    style
-                });
+            // 24px button box compensated by -4px margins. The strip is owned
+            // only in an active render state because CSS `display:none` cannot
+            // be reproduced by paint-time GPUI style refinements.
+            if row_hovered || menu_open {
+                let mut actions = div().flex_none().h(px(20.0)).items_center().gap(px(12.0));
+                if group.cwd.is_some() {
+                    let menu_workspace = workspace_id.clone();
+                    let aria = self
+                        .copy
+                        .t_with("actions.workspace.aria", &[("name", group.label.as_str())]);
+                    actions = actions.child(
+                        div()
+                            .id(SharedString::from(format!(
+                                "workspace-menu-button:{}",
+                                group.key
+                            )))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(24.0))
+                            .m(px(-4.0))
+                            .rounded(px(radius::XS))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_tertiary)
+                            .hover(move |s| {
+                                s.bg(p.alias_interactive_bg_hover)
+                                    .text_color(p.alias_label_primary)
+                            })
+                            .tooltip(Self::tooltip_text(aria))
+                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                                cx.stop_propagation();
+                                let x = match event {
+                                    gpui::ClickEvent::Mouse(mouse) => {
+                                        (f32::from(mouse.down.position.x) - 20.0).max(0.0)
+                                    }
+                                    gpui::ClickEvent::Keyboard(_) => 220.0,
+                                };
+                                this.workspace_menu =
+                                    Some((menu_workspace.clone(), gpui::point(px(x), px(16.0))));
+                                this.clear_workspace_hover();
+                                cx.notify();
+                            }))
+                            .child(icon("ellipsis-outline").size(16.0)),
+                    );
+                }
+                if can_create {
+                    let wid = workspace_id.clone();
+                    let new_label = self.copy.t("actions.newSession");
+                    actions = actions.child(
+                        div()
+                            .id(SharedString::from(format!("new-in:{}", group.key)))
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(24.0))
+                            .m(px(-4.0))
+                            .rounded(px(radius::XS))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_tertiary)
+                            .hover(move |s| {
+                                s.bg(p.alias_interactive_bg_hover)
+                                    .text_color(p.alias_label_primary)
+                            })
+                            .tooltip(Self::tooltip_text(new_label))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
+                                    key: create_key.clone(),
+                                    expanded: true,
+                                });
+                                cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
+                                cx.stop_propagation();
+                            }))
+                            .child(icon("new-chat-outline").size(14.0)),
+                    );
+                }
+                row = row.child(actions);
             }
-            if group.cwd.is_some() {
-                let menu_workspace = workspace_id.clone();
-                let aria = self
-                    .copy
-                    .t_with("actions.workspace.aria", &[("name", group.label.as_str())]);
-                actions = actions.child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "workspace-menu-button:{}",
-                            group.key
-                        )))
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(24.0))
-                        .m(px(-4.0))
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
-                        .text_color(p.alias_label_tertiary)
-                        .hover(move |s| {
-                            s.bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                        })
-                        .tooltip(Self::tooltip_text(aria))
-                        .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                            cx.stop_propagation();
-                            let x = match event {
-                                gpui::ClickEvent::Mouse(mouse) => {
-                                    (f32::from(mouse.down.position.x) - 20.0).max(0.0)
-                                }
-                                gpui::ClickEvent::Keyboard(_) => 220.0,
-                            };
-                            this.workspace_menu =
-                                Some((menu_workspace.clone(), gpui::point(px(x), px(16.0))));
-                            this.clear_workspace_hover();
-                            cx.notify();
-                        }))
-                        .child(icon("ellipsis-outline").size(16.0)),
-                );
-            }
-            if can_create {
-                let wid = workspace_id.clone();
-                let new_label = self.copy.t("actions.newSession");
-                actions = actions.child(
-                    div()
-                        .id(SharedString::from(format!("new-in:{}", group.key)))
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(24.0))
-                        .m(px(-4.0))
-                        .rounded(px(radius::XS))
-                        .cursor_pointer()
-                        .text_color(p.alias_label_tertiary)
-                        .hover(move |s| {
-                            s.bg(p.alias_interactive_bg_hover)
-                                .text_color(p.alias_label_primary)
-                        })
-                        .tooltip(Self::tooltip_text(new_label))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(WorkspaceBrowserEvent::SetGroupExpanded {
-                                key: create_key.clone(),
-                                expanded: true,
-                            });
-                            cx.emit(WorkspaceBrowserEvent::StartSession(wid.clone()));
-                            cx.stop_propagation();
-                        }))
-                        .child(icon("new-chat-outline").size(14.0)),
-                );
-            }
-            row = row.child(actions);
             if let Some((_, anchor)) = self
                 .workspace_menu
                 .clone()
