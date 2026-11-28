@@ -145,6 +145,19 @@
           ],
           "retry_failure": {"message": "model returned a completed response with no content", "code": "EMPTY_RESPONSE"},
           "retry_ordinal": 1,
+          "retry_event": {
+            "retryId": "{{retry:1}}",
+            "turn": 1,
+            "step": 1,
+            "provider": "deepseek-official",
+            "mode": "normal",
+            "policyKey": "[\"normal\",2,[\"EMPTY_RESPONSE\",\"RATE_LIMIT\",\"SERVER\",\"TIMEOUT\",\"TRANSPORT\"],1,1,0]",
+            "retry": 1,
+            "maxRetries": 2,
+            "delayMs": 1,
+            "failure": {"message": "model returned a completed response with no content", "code": "EMPTY_RESPONSE"}
+          },
+          "retry_started_event": {"retryId": "{{retry:1}}", "turn": 1, "step": 1, "retry": 1},
           "started_matches_retry": true,
           "turn_reason": {"kind": "completed"}
         }

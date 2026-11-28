@@ -359,10 +359,25 @@ impl Probe {
                     .all(|item| item["class"].is_string() && failure(&item["failure"]))
             }),
             Recorded => {
+                let retry_event = &value["retry_event"];
+                let retry_started = &value["retry_started_event"];
                 value["format_version"].is_u64()
                     && strings(&value["event_types"])
                     && failure(&value["retry_failure"])
                     && value["retry_ordinal"].is_u64()
+                    && retry_event["retryId"].is_string()
+                    && retry_event["turn"].is_u64()
+                    && retry_event["step"].is_u64()
+                    && retry_event["provider"].is_string()
+                    && retry_event["mode"].is_string()
+                    && retry_event["policyKey"].is_string()
+                    && retry_event["retry"].is_u64()
+                    && retry_event["delayMs"].is_number()
+                    && failure(&retry_event["failure"])
+                    && retry_started["retryId"].is_string()
+                    && retry_started["turn"].is_u64()
+                    && retry_started["step"].is_u64()
+                    && retry_started["retry"].is_u64()
                     && value["started_matches_retry"].is_boolean()
                     && reason(&value["turn_reason"])
             }

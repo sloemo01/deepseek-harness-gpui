@@ -82,6 +82,8 @@ fn recorded_retry_projection_matches_the_committed_jsonl() {
                 "event_types": events.iter().map(|event| &event["type"]).collect::<Vec<_>>(),
                 "retry_failure": retry["failure"],
                 "retry_ordinal": retry["retry"],
+                "retry_event": retry,
+                "retry_started_event": started,
                 "started_matches_retry": matches,
                 "turn_reason": by_type("turn/end")["reason"],
             }))]
