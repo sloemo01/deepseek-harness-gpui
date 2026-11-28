@@ -127,6 +127,7 @@ async fn nvidia_nim_openai_completions_turn_smoke() {
 
 mod fixture_tool_turn {
     use std::sync::Arc;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use dsh_api_session_controller::units::u002::composer::{
@@ -147,6 +148,12 @@ mod fixture_tool_turn {
     use dsh_prelude::async_trait;
     use dsh_prelude::futures::{FutureExt, stream};
     use dsh_prelude::serde_json::{Map, Value, json};
+    use dsh_prelude::uuid::Uuid;
+    use dsh_session_session_persistence::{
+        SessionAccess, SessionPersistence, SessionPersistenceRuntime,
+    };
+    use dsh_session_session_persistence_jsonl::JsonlCompression;
+    use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 
     struct FixtureModel {
         calls: Arc<AtomicUsize>,
@@ -328,5 +335,304 @@ mod fixture_tool_turn {
             "events: {kinds:?}"
         );
         assert_eq!(composer.last_error(), None);
+    }
+
+    type RequestSummary = Vec<(
+        dsh_core::events::MessageRole,
+        Value,
+        Option<dsh_core_agent_loop::ReplayState>,
+        Option<Value>,
+    )>;
+
+    struct ReplayRecordingModel {
+        calls: Arc<AtomicUsize>,
+        requests: Arc<Mutex<Vec<RequestSummary>>>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for ReplayRecordingModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ReplayRecordingPrepared {
+                route: route.clone(),
+                calls: self.calls.clone(),
+                requests: self.requests.clone(),
+            }))
+        }
+    }
+
+    struct ReplayRecordingPrepared {
+        route: ModelRoute,
+        calls: Arc<AtomicUsize>,
+        requests: Arc<Mutex<Vec<RequestSummary>>>,
+    }
+
+    impl PreparedModel for ReplayRecordingPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            self.requests.lock().unwrap().push(
+                request
+                    .messages
+                    .iter()
+                    .map(|message| {
+                        (
+                            message.message.role,
+                            message.message.content.clone(),
+                            message.replay_state.clone(),
+                            message.message.source.clone(),
+                        )
+                    })
+                    .collect(),
+            );
+            let call = self.calls.fetch_add(1, Ordering::SeqCst);
+            let (text, replay_state) = if call == 0 {
+                (
+                    "first answer",
+                    Some(dsh_core_agent_loop::ReplayState {
+                        response: json!({ "responseId": "first-response" }),
+                        blocks: Some(vec![json!({ "block": 0 })]),
+                    }),
+                )
+            } else {
+                ("resumed answer", None)
+            };
+            Ok(Box::pin(stream::iter(vec![
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: text.into(),
+                }),
+                Ok(StreamChunk::Finish {
+                    reason: FinishReason::Stop,
+                    replay_state,
+                }),
+            ])))
+        }
+    }
+
+    fn replay_session_header(id: &str) -> SessionHeader {
+        SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from(id),
+            created_at: 1,
+            is_seeded: false,
+            cwd: Some("/tmp".into()),
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        }
+    }
+
+    fn replay_agent_options() -> AgentOptions {
+        AgentOptions {
+            provider: Some("fixture".into()),
+            model: Some("fixture-model".into()),
+            reasoning_effort: None,
+            max_tokens: None,
+        }
+    }
+
+    struct RuntimeMaterialized(SessionPersistenceRuntime);
+
+    impl dsh_api_session_controller::units::u002::live::MaterializedSessionProvider
+        for RuntimeMaterialized
+    {
+        fn materialized_session(&self, session_id: &SessionId) -> Option<LiveSession> {
+            self.0.materialized_session(session_id)
+        }
+    }
+
+    async fn wait_for_turn_end_count(agent: &dsh_core_agent::Agent, count: usize) {
+        for _ in 0..200 {
+            if agent
+                .events()
+                .iter()
+                .filter(|event| event.kind == "turn/end")
+                .count()
+                >= count
+            {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!(
+            "turn did not settle; events: {:?}",
+            agent
+                .events()
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn persisted_resume_replays_history_and_restored_inbox_in_the_next_turn() {
+        let model = Arc::new(ReplayRecordingModel {
+            calls: Arc::new(AtomicUsize::new(0)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+        });
+        let tools = Arc::new(ToolRegistry::new());
+        let services = TurnCompositionServices::new(model.clone(), tools);
+
+        let root = std::env::temp_dir().join(format!("dsh-composer-resume-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let warm_backend: Arc<dyn SessionPersistence> =
+            Arc::new(JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap());
+        let warm_runtime = SessionPersistenceRuntime::new(warm_backend);
+        let warm_session = warm_runtime
+            .create_session(replay_session_header("composer-resume"))
+            .await
+            .unwrap();
+        let warm_id = warm_session.id();
+        let warm = warm_runtime
+            .activate_agent(warm_session.clone(), replay_agent_options())
+            .unwrap();
+        let warm_composer = AgentTurnComposer::install(warm.clone(), services.clone());
+        warm.followup(UserMessage::new_text("first prompt", "test"))
+            .unwrap();
+        wait_for_turn_end_count(&warm, 1).await;
+        assert_eq!(warm_composer.last_error(), None);
+        warm.inject(UserMessage::new_text("queued before restart", "test"))
+            .unwrap();
+        assert!(warm_runtime.flush_session(&warm_session).await.unwrap());
+        warm_runtime.close_session(&warm_id).await.unwrap();
+        drop(warm_composer);
+        drop(warm);
+        drop(warm_runtime);
+
+        let cold_backend: Arc<dyn SessionPersistence> =
+            Arc::new(JsonlSessionPersistence::open_root(&root, JsonlCompression::Zstd).unwrap());
+        let cold_runtime = SessionPersistenceRuntime::new(cold_backend.clone());
+        let materialized = cold_runtime.resume_session(&warm_id).await.unwrap();
+        assert_eq!(materialized.events(), warm_session.events());
+        let sessions = Arc::new(RuntimeMaterialized(cold_runtime.clone()));
+        let host = dsh_api_session_controller::units::u002::live::LiveAgentHost::new(
+            cold_runtime.agents(),
+            sessions,
+            Arc::new(
+                dsh_api_session_controller::units::u002::live::StaticDefaultModel(
+                    dsh_api_session_controller::units::u002::wire::ModelSelection {
+                        provider: "fixture".into(),
+                        model: "fixture-model".into(),
+                        reasoning_effort: None,
+                    },
+                ),
+            ),
+            None,
+        )
+        .with_turn_composition(services);
+        let request = dsh_api_session_controller::units::u002::agent::AgentCompositionRequest {
+            session_id: "composer-resume".into(),
+            cwd: Some("/tmp".into()),
+            seed_events: None,
+            parent_source: None,
+            inherited_event_count: None,
+            agent_preset: None,
+            model: dsh_api_session_controller::units::u002::wire::ModelSelection {
+                provider: "fixture".into(),
+                model: "fixture-model".into(),
+                reasoning_effort: None,
+            },
+            is_seeded: false,
+        };
+        let resumed_facade =
+            dsh_api_session_controller::units::u002::agent::AgentHostFacade::resume_agent(
+                &host, request,
+            )
+            .await
+            .unwrap();
+        drop(resumed_facade);
+        let resumed = host
+            .live_registry()
+            .get(&SessionId::from("composer-resume"))
+            .unwrap();
+        resumed
+            .followup(UserMessage::new_text("resume prompt", "test"))
+            .unwrap();
+        wait_for_turn_end_count(&resumed, 2).await;
+        assert!(
+            cold_runtime
+                .flush_session(&resumed.session())
+                .await
+                .unwrap()
+        );
+        cold_runtime.close_session(&warm_id).await.unwrap();
+        let stored_handle = cold_backend
+            .open(&warm_id, SessionAccess::Read)
+            .await
+            .unwrap();
+        let stored_events = stored_handle.read(0, None).await.unwrap().events;
+        stored_handle.close().await.unwrap();
+        assert_eq!(stored_events, resumed.events());
+
+        let headers = resumed
+            .events()
+            .into_iter()
+            .filter(|event| event.kind == "request/header")
+            .collect::<Vec<_>>();
+        assert_eq!(
+            headers
+                .iter()
+                .map(|event| event.data["reason"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>(),
+            ["initial", "resume"]
+        );
+        let turn_starts = resumed
+            .events()
+            .into_iter()
+            .filter(|event| event.kind == "turn/start")
+            .map(|event| event.data["turn"].as_u64().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(turn_starts, [1, 2]);
+
+        let requests = model.requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        let second = &requests[1];
+        let texts = second
+            .iter()
+            .filter(|(role, _, _, _)| *role == dsh_core::events::MessageRole::User)
+            .filter_map(|(_, content, _, _)| {
+                content.as_array()?.iter().find_map(|block| {
+                    if block.get("type").and_then(Value::as_str) != Some("text") {
+                        return None;
+                    }
+                    block.get("text").and_then(Value::as_str).map(str::to_owned)
+                })
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            texts,
+            ["first prompt", "queued before restart", "resume prompt"]
+        );
+        let assistant = second
+            .iter()
+            .find(|(role, _, _, _)| *role == dsh_core::events::MessageRole::Assistant)
+            .expect("resumed request includes assistant history");
+        assert_eq!(
+            assistant.2.as_ref().expect("typed replay state").response,
+            json!({ "responseId": "first-response" })
+        );
+        assert_eq!(
+            assistant
+                .3
+                .as_ref()
+                .expect("assistant source")
+                .get("replayState")
+                .unwrap(),
+            &json!({
+                "response": { "responseId": "first-response" },
+                "blocks": [{ "block": 0 }]
+            })
+        );
     }
 }

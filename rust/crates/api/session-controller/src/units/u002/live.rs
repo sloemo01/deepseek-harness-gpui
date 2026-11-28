@@ -105,9 +105,7 @@ pub struct LiveAgentFacade {
 }
 
 impl LiveAgentFacade {
-    fn new(agent: Arc<Agent>, composition: Option<TurnCompositionServices>) -> Self {
-        let composer =
-            composition.map(|services| AgentTurnComposer::install(agent.clone(), services));
+    fn new(agent: Arc<Agent>, composer: Option<Arc<AgentTurnComposer>>) -> Self {
         Self { agent, composer }
     }
 
@@ -306,14 +304,14 @@ impl FacadeCache {
     fn facade_for(
         &self,
         agent: Arc<Agent>,
-        composition: Option<TurnCompositionServices>,
+        composer: Option<Arc<AgentTurnComposer>>,
     ) -> Arc<LiveAgentFacade> {
         let key = Arc::as_ptr(&agent) as *const () as usize;
         let mut cache = self.by_agent.lock().expect("agent facade cache poisoned");
         if let Some(existing) = cache.get(&key).and_then(Weak::upgrade) {
             return existing;
         }
-        let facade = Arc::new(LiveAgentFacade::new(agent, composition));
+        let facade = Arc::new(LiveAgentFacade::new(agent, composer));
         cache.insert(key, Arc::downgrade(&facade));
         facade
     }
@@ -517,6 +515,7 @@ pub struct LiveAgentHost {
     fs: Option<Arc<dyn FileSystem>>,
     facades: Arc<FacadeCache>,
     turn_composition: Option<TurnCompositionServices>,
+    composers: Arc<Mutex<HashMap<CoreSessionId, Arc<AgentTurnComposer>>>>,
 }
 
 impl LiveAgentHost {
@@ -543,9 +542,15 @@ impl LiveAgentHost {
         fs: Option<Arc<dyn FileSystem>>,
     ) -> Self {
         let disposal_sessions = sessions.clone();
+        let composers = Arc::new(Mutex::new(HashMap::new()));
+        let disposal_composers = composers.clone();
         registry.observe_lifecycle(move |agent, edge| {
             if edge == AgentLifecycleEdge::Disposed {
                 disposal_sessions.remove(&agent.id());
+                disposal_composers
+                    .lock()
+                    .expect("agent turn composers poisoned")
+                    .remove(&agent.id());
             }
         });
         Self {
@@ -556,6 +561,7 @@ impl LiveAgentHost {
             fs,
             facades: Arc::new(FacadeCache::default()),
             turn_composition: None,
+            composers,
         }
     }
 
@@ -575,10 +581,24 @@ impl LiveAgentHost {
         self.sessions.clone()
     }
 
+    fn composer_for(&self, agent: &Arc<Agent>) -> Option<Arc<AgentTurnComposer>> {
+        let services = self.turn_composition.as_ref()?;
+        let mut composers = self
+            .composers
+            .lock()
+            .expect("agent turn composers poisoned");
+        if let Some(composer) = composers.get(&agent.id()) {
+            return Some(composer.clone());
+        }
+        let composer = AgentTurnComposer::install(agent.clone(), services.clone());
+        composers.insert(agent.id(), composer.clone());
+        Some(composer)
+    }
+
     /// Wrap one exact live Agent through the canonical facade cache.
     pub fn facade_for(&self, agent: Arc<Agent>) -> Arc<LiveAgentFacade> {
-        self.facades
-            .facade_for(agent, self.turn_composition.clone())
+        let composer = self.composer_for(&agent);
+        self.facades.facade_for(agent, composer)
     }
 
     fn attach_session(&self, session: &LiveSession) -> Result<bool, AgentServiceFailure> {
