@@ -1401,6 +1401,9 @@ mod core_chain_tests {
     }
     #[dsh_prelude::tokio::test]
     async fn llm_provider_factories_activate_and_expose_production_catalogs() {
+        // The NIM route's declared models list only once its credential
+        // reference resolves; no other test in this binary reads this variable.
+        unsafe { std::env::set_var("NVIDIA_NIM_API_KEY", "nvapi-test-fixture-key") };
         let mut registry = Registry::default();
         register_core_factories(&mut registry);
         let root = tempfile::tempdir().unwrap();
