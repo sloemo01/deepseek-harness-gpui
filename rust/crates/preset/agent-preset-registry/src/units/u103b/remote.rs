@@ -188,6 +188,7 @@ impl RemoteMethodHandler for SelectHandler {
                     .unwrap_or_default(),
             )
         })?;
+        let projection_agent = agent.clone();
         let selected = self
             .registry
             .select_external(
@@ -195,7 +196,7 @@ impl RemoteMethodHandler for SelectHandler {
                 agent.scope_key(),
                 agent.open_turn_start_seq(),
                 agent.last_turn(),
-                agent.recorded_agent_preset(),
+                || projection_agent.recorded_agent_preset(),
                 requested,
                 |kind, data| async move { agent.append_event(kind, data).await },
             )

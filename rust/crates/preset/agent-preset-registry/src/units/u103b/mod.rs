@@ -852,20 +852,22 @@ impl Registry {
     }
 
     /// Serialized blank-session selection for an external execution scope.
-    /// `append` commits the durable session event and runs only after
+    /// The recorded projection reader runs inside the per-session serialization
+    /// lock, and `append` commits the durable session event only after
     /// recomposition succeeds.
-    pub async fn select_external<Fut>(
+    pub async fn select_external<Fut, Recorded>(
         self: &Arc<Self>,
         session_id: &str,
         scope_key: u64,
         open_turn_start_seq: Option<u64>,
         last_turn: u64,
-        recorded_agent_preset: Option<String>,
+        recorded_agent_preset: Recorded,
         requested: &str,
         append: impl FnOnce(&'static str, Value) -> Fut,
     ) -> std::result::Result<String, crate::units::u103b::types::AgentPresetRemoteError>
     where
         Fut: std::future::Future<Output = Result<()>>,
+        Recorded: FnOnce() -> Option<String>,
     {
         use crate::units::u103b::types::AgentPresetRemoteError;
         let lock = self
@@ -884,6 +886,7 @@ impl Registry {
         if open_turn_start_seq.is_some() || last_turn > 0 {
             return Err(AgentPresetRemoteError::locked(session_id, requested));
         }
+        let recorded_agent_preset = recorded_agent_preset();
         let current_key = self.generation_key_for_scope(scope_key);
         let current = current_key.and_then(|key| {
             self.revisions_by_key
@@ -1316,7 +1319,7 @@ mod integration_tests {
                     scope_key,
                     None,
                     0,
-                    Some("standard".into()),
+                    || Some("standard".into()),
                     "standard",
                     append,
                 )
@@ -1344,7 +1347,7 @@ mod integration_tests {
                     scope_key,
                     None,
                     0,
-                    Some("standard".into()),
+                    || Some("standard".into()),
                     "a",
                     append,
                 )
@@ -1364,7 +1367,7 @@ mod integration_tests {
                 scope_key,
                 Some(1),
                 1,
-                Some("a".into()),
+                || Some("a".into()),
                 "standard",
                 |_kind, _data| async { Ok(()) },
             )
@@ -1483,6 +1486,48 @@ mod integration_tests {
             peer: PeerScope::owner(),
             signal: None,
         }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn concurrent_identical_selections_are_serialized_and_append_once() {
+        let (registry, _contexts, runtime, _disposed) = registry_with_contexts().await;
+        let scope_key = 9_003_u64;
+        let external = registry.external_scope(scope_key);
+        registry
+            .bind_external(Some("standard"), scope_key)
+            .await
+            .unwrap();
+        let agent = Arc::new(ResolverAgent {
+            session_id: "session-concurrent".into(),
+            scope_key,
+            open_turn_start_seq: None,
+            last_turn: 0,
+            recorded: Mutex::new(Some("standard".into())),
+            appended: Mutex::new(Vec::new()),
+        });
+        let mut dispatcher = TypertGatewayDispatcher::new();
+        register_remote_methods(
+            &mut dispatcher,
+            registry.clone(),
+            Arc::new(Resolver(Some(agent.clone()))),
+        );
+        let args = || {
+            let mut args = dsh_prelude::serde_json::Map::new();
+            args.insert("agentId".into(), json!("session-concurrent"));
+            args.insert("agentPreset".into(), json!("a"));
+            args
+        };
+        let (first, second) = dsh_prelude::futures::future::join(
+            dispatcher.invoke(remote_request("select", args())),
+            dispatcher.invoke(remote_request("select", args())),
+        )
+        .await;
+        assert_eq!(first.unwrap(), json!("a"));
+        assert_eq!(second.unwrap(), json!("a"));
+        assert_eq!(agent.appended.lock().unwrap().len(), 1);
+        assert!(registry.selection_locks.lock().unwrap().is_empty());
+        external.close().await;
+        runtime.shutdown().await;
     }
 
     #[dsh_prelude::tokio::test]
