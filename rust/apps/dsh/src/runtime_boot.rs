@@ -20,6 +20,8 @@ use dsh_boot_plugin_manager::units::u094c::tools::PluginManagerToolNativeFactory
 use dsh_cordis::js_bridge::{
     EvalScope, JsBridge, JsCompatFacade, NodeJsBridge, NodeJsBridgeConfig,
 };
+use dsh_core_agent::LiveAgentRegistry;
+use dsh_interaction_user_approval::units::u009c::{ApprovalService, JsApprovalBridgeHandler};
 use dsh_prelude::anyhow::{Context as _, Result, anyhow, ensure};
 use dsh_vendor_include::units::u102a as include;
 use std::{
@@ -943,7 +945,8 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
         .collect();
     let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
-    let bridge: Arc<dyn JsBridge> = bridge_with_loader(Some(&resolution_loader));
+    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
     let facade = JsCompatFacade::new(bridge.clone());
     let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
 
@@ -1040,6 +1043,14 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
         "first-party production rows resolved through Node without an explicit compatibility admission: {}",
         unadmitted_legacy.join(", ")
     );
+    if let (Some(approval), Some(agents)) = (
+        booted.runtime.get::<ApprovalService>("approval"),
+        booted.runtime.get::<LiveAgentRegistry>("agents"),
+    ) {
+        node_bridge.set_approval_handler(Some(Arc::new(JsApprovalBridgeHandler::new(
+            approval, (*agents).clone(),
+        ))));
+    }
     warnings.extend(
         booted
             .warnings
@@ -1146,7 +1157,8 @@ mod tests {
         cwd: &Path,
         home: &Path,
     ) -> PermissionPresetComposition {
-        let bridge: Arc<dyn JsBridge> = bridge();
+        let node_bridge = bridge();
+        let bridge: Arc<dyn JsBridge> = node_bridge.clone();
         permission_preset_composition(
             composition,
             &JsCompatFacade::new(bridge),

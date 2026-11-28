@@ -67,6 +67,36 @@ pub trait JsToolMirror: Send + Sync {
     -> Result<(), String>;
 }
 
+/// One approval question projected back out of the isolated JavaScript worker.
+///
+/// `agent_id` is the live native Agent/Session identity. `cancellation` is
+/// carried as a worker correlation id rather than as a JavaScript object; the
+/// worker sends a separate cancellation notification when the original tool
+/// signal aborts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsApprovalRequest {
+    pub request_id: String,
+    pub agent_id: String,
+    pub tool_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub call_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_reason: Option<Value>,
+}
+
+/// Native owner answering worker-projected approval requests.
+pub trait JsApprovalHandler: Send + Sync {
+    fn request(
+        &self,
+        request: JsApprovalRequest,
+    ) -> futures::future::BoxFuture<'static, Result<String, String>>;
+
+    fn cancel(&self, _request_id: &str) {}
+}
+
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
