@@ -3865,6 +3865,7 @@ impl HarnessShell {
         let plugin_manager_surface = cx.new(|cx| {
             plugin_manager::PluginManagerSurface::new(
                 host_bridge.clone(),
+                host_events.clone(),
                 locale,
                 f32::from(window.viewport_size().width),
                 window,
@@ -4525,7 +4526,10 @@ impl HarnessShell {
         {
             return;
         }
-        self.settings_values.insert(ns, value);
+        self.settings_values.insert(ns, value.clone());
+        self.plugin_manager_surface.update(cx, |surface, cx| {
+            surface.accept_settings_namespace(&value, cx);
+        });
         self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
         self.sync_chat_preference_rows(cx);
@@ -4768,6 +4772,25 @@ impl HarnessShell {
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
+                    });
+                } else if name == "web/providers-changed" {
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.web_providers_changed(cx);
+                    });
+                } else if name == "credentials/reference-updated" {
+                    let reference = args
+                        .as_array()
+                        .and_then(|args| args.first())
+                        .and_then(Value::as_str)
+                        .or_else(|| args.as_str())
+                        .unwrap_or("")
+                        .to_owned();
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.web_credential_changed(&reference, cx);
+                    });
+                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+                    self.plugin_manager_surface.update(cx, |surface, cx| {
+                        surface.subagent_catalog_changed(cx);
                     });
                 }
             }
@@ -5058,7 +5081,16 @@ impl HarnessShell {
             }
             self.settings_served = served;
         }
+        let plugin_manager_namespaces: Vec<Value> = namespaces_retained.values().cloned().collect();
+        let plugin_manager_writable = self.settings_writable;
         self.settings_values = namespaces_retained;
+        self.plugin_manager_surface.update(cx, |surface, cx| {
+            surface.apply_settings_directory(
+                &plugin_manager_namespaces,
+                plugin_manager_writable,
+                cx,
+            );
+        });
         self.sync_welcome_settings_revision();
         self.project_permission_picker(cx);
         if let Some(preference) = self.setting("locale", "preference").and_then(Value::as_str) {
