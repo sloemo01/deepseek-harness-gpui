@@ -2147,6 +2147,7 @@ dependencies = [
  "dsh-api-session-controller",
  "dsh-api-workspace-controller",
  "dsh-bundle-web-app",
+ "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-file-upload",
  "dsh-client-web",
