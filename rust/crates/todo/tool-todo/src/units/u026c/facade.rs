@@ -140,7 +140,7 @@ pub fn todo_tool_definition(config: Config) -> Result<ToolDefinition, HarnessErr
                 .and_then(Value::as_u64)
                 .unwrap_or(0);
             Ok(vec![ContentBlock::Text {
-        extra: Default::default(), 
+                extra: Default::default(),
                 text: format!(
                     "Updated todo list: {pending} pending, {in_progress} in progress, {completed} completed."
                 ),

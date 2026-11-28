@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use serde_json::{Map, Value};
 
 use dsh_llm_llm::units::u085a::{
-    ContentBlock, GenerateOptions, ImageAttachmentRef, LlmError, Message, RequestMessage,
-    ExtractTextOptions, extract_text_content, request_image_handle_text,
+    ContentBlock, ExtractTextOptions, GenerateOptions, ImageAttachmentRef, LlmError, Message,
+    RequestMessage, extract_text_content, request_image_handle_text,
 };
 
 use super::replay::read_replay;
@@ -42,13 +42,11 @@ fn assistant_blocks(
     let mut out = Vec::new();
     for (index, block) in message.content().iter().enumerate() {
         match block {
-            ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireBlock::Text { text: text.clone() });
             }
             ContentBlock::Text { .. } => {}
-            ContentBlock::Reasoning {
-        extra: _,  text } => out.push(WireBlock::Thinking {
+            ContentBlock::Reasoning { extra: _, text } => out.push(WireBlock::Thinking {
                 thinking: text.clone(),
                 signature: replay
                     .as_ref()
@@ -56,7 +54,7 @@ fn assistant_blocks(
                     .and_then(|block| block.signature.clone()),
             }),
             ContentBlock::ToolCall {
-        extra: _, 
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -80,18 +78,16 @@ fn assistant_blocks_without_replay(content: &[ContentBlock]) -> Result<Vec<WireB
     let mut out = Vec::new();
     for block in content {
         match block {
-            ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireBlock::Text { text: text.clone() });
             }
             ContentBlock::Text { .. } => {}
-            ContentBlock::Reasoning {
-        extra: _,  text } => out.push(WireBlock::Thinking {
+            ContentBlock::Reasoning { extra: _, text } => out.push(WireBlock::Thinking {
                 thinking: text.clone(),
                 signature: None,
             }),
             ContentBlock::ToolCall {
-        extra: _, 
+                extra: _,
                 id,
                 name,
                 arguments,
@@ -124,8 +120,7 @@ fn input_blocks(
     let mut out = Vec::new();
     for block in blocks {
         match block {
-            ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+            ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                 out.push(WireInput::Text { text: text.clone() });
             }
             ContentBlock::Text { .. }
@@ -232,19 +227,22 @@ pub fn serialize(
             let mut content = Vec::new();
             for block in message.content() {
                 match block {
-                    ContentBlock::Text {
-        extra: _,  text } if !text.is_empty() => {
+                    ContentBlock::Text { extra: _, text } if !text.is_empty() => {
                         content.push(WireBlock::Text { text: text.clone() });
                     }
                     ContentBlock::Text { .. } => {}
                     ContentBlock::ToolAddition {
-        extra: _,  tool_name } => {
+                        extra: _,
+                        tool_name,
+                    } => {
                         content.push(WireBlock::ToolAddition {
                             tool: WireToolReference::new(tool_name),
                         });
                     }
                     ContentBlock::ToolRemoval {
-        extra: _,  tool_name } => {
+                        extra: _,
+                        tool_name,
+                    } => {
                         content.push(WireBlock::ToolRemoval {
                             tool: WireToolReference::new(tool_name),
                         });

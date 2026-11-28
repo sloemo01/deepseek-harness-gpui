@@ -3,11 +3,12 @@
 // Compile-time dedup: types wire-identical to the canonical u085b data plane
 // are single-owned there and re-exported here only for legacy consumer paths.
 pub use crate::units::u085b::types::{
-    LlmConfigurableProvider, LlmModelBadge, LlmModelBadgeTone, LlmModelDiscoveryRequest,
-    LlmModelInfo, LlmModelReasoningInfo, LlmNativeAuth, LlmProviderInfo, LlmReasoningEffortInfo,
-    FinishReason, ImageBudgetRepresentation, LlmDiscoveredModel, LlmFailure, LlmImageRequestBudget,
-    LlmImageRequestPrice, LlmModelContext, LlmResolvedModelInfo, LocalizedText, ModelModality,
-    ContentBlock, ReplayEnvelope, StreamChunk, SystemPromptUpdate, TokenUsage, ToolCallBlock, ToolHistory, ToolHistoryUpdate, ToolSchema,
+    ContentBlock, FinishReason, ImageBudgetRepresentation, LlmConfigurableProvider,
+    LlmDiscoveredModel, LlmFailure, LlmImageRequestBudget, LlmImageRequestPrice, LlmModelBadge,
+    LlmModelBadgeTone, LlmModelContext, LlmModelDiscoveryRequest, LlmModelInfo,
+    LlmModelReasoningInfo, LlmNativeAuth, LlmProviderInfo, LlmReasoningEffortInfo,
+    LlmResolvedModelInfo, LocalizedText, ModelModality, ReplayEnvelope, StreamChunk,
+    SystemPromptUpdate, TokenUsage, ToolCallBlock, ToolHistory, ToolHistoryUpdate, ToolSchema,
     ToolUpdate,
 };
 
@@ -31,4 +32,3 @@ pub use dsh_attachment_attachment::units::u009a::types::{
     AttachmentId, FileAttachmentRef, ImageAttachmentRef, ImageMediaType, ImageRequestTarget,
     ImageVariantId, RequestImageAttachment,
 };
-

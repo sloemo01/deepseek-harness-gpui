@@ -343,7 +343,7 @@ impl ToolExecutionResult {
             is_error: true,
             value: None,
             content: vec![ContentBlock::Text {
-        extra: Default::default(), 
+                extra: Default::default(),
                 text: format!("Error: {message}"),
             }],
             error: Some(ToolFailure { message, info }),

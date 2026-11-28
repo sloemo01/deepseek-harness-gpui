@@ -29,8 +29,7 @@ impl ToolResultPruner {
     pub fn measure_content(&self, blocks: &[ContentBlock]) -> usize {
         let mut chars = 0;
         for block in blocks {
-            if let ContentBlock::Text {
-        extra: _,  text } = block {
+            if let ContentBlock::Text { extra: _, text } = block {
                 chars += code_point_length(text);
             }
         }
@@ -58,8 +57,7 @@ impl ToolResultPruner {
         let mut marker_inserted = false;
 
         for block in blocks {
-            let ContentBlock::Text {
-        extra: _,  text } = block else {
+            let ContentBlock::Text { extra: _, text } = block else {
                 pruned.push(block.clone());
                 continue;
             };
@@ -83,7 +81,9 @@ impl ToolResultPruner {
             new_text.extend(points[tail_start..].iter());
             if !new_text.is_empty() {
                 pruned.push(ContentBlock::Text {
-        extra: Default::default(),  text: new_text });
+                    extra: Default::default(),
+                    text: new_text,
+                });
             }
             consumed = block_end;
         }
@@ -163,8 +163,7 @@ impl ToolResultPruner {
             let replacement_seq = session.append_tool_result_replacement(candidate.seq, data)?;
 
             let call_id = match original.source() {
-                MessageSource::Tool {
-        extra: _,  call_id } => call_id.clone(),
+                MessageSource::Tool { extra: _, call_id } => call_id.clone(),
                 // The oracle reads `event.data.message.source.callId`; a
                 // non-tool source yields `undefined`, which cannot round-trip
                 // the durable log — the empty string is the lossless stand-in.

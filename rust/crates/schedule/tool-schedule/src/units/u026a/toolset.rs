@@ -243,7 +243,7 @@ fn model_page_value(
 /// Deterministic model content for every canonical Schedule value.
 pub fn render_value(value: &Value) -> Vec<ContentBlock> {
     vec![ContentBlock::Text {
-        extra: Default::default(), 
+        extra: Default::default(),
         text: serde_json::to_string(value).unwrap_or_else(|_| "null".to_owned()),
     }]
 }

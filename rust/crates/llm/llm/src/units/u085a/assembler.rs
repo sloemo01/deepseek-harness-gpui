@@ -134,10 +134,9 @@ impl BlockAssembler {
                 extra: Default::default(),
             }),
             "tool-call" => Ok(ContentBlock::ToolCall {
-                id: partial
-                    .tool_call_id
-                    .clone()
-                    .unwrap_or_else(|| format!("call-{}", format_index_number(f64::from_bits(index)))),
+                id: partial.tool_call_id.clone().unwrap_or_else(|| {
+                    format!("call-{}", format_index_number(f64::from_bits(index)))
+                }),
                 name: partial.tool_call_name.clone().unwrap_or_default(),
                 arguments: partial.tool_call_arguments.clone(),
                 extra: Default::default(),
