@@ -1,0 +1,1868 @@
+{
+  "schema": "dsh-ts2rust-ir-v2",
+  "root": "/Users/devin/repos/deepseek-harness",
+  "fileCount": 2,
+  "files": [
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx",
+      "bytes": 12032,
+      "lines": 274,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "react",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "useLayoutEffect",
+                "local": "useLayoutEffect"
+              },
+              {
+                "imported": "useMemo",
+                "local": "useMemo"
+              },
+              {
+                "imported": "useRef",
+                "local": "useRef"
+              },
+              {
+                "imported": "useState",
+                "local": "useState"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "clsx",
+          "clause": {
+            "default": "clsx",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Button",
+                "local": "Button"
+              },
+              {
+                "imported": "IconEllipsisOutlineRegular",
+                "local": "IconEllipsisOutlineRegular"
+              },
+              {
+                "imported": "Menu",
+                "local": "Menu"
+              },
+              {
+                "imported": "Tooltip",
+                "local": "Tooltip"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "@deepseek-ai/dsh-api-session-controller/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "SessionListState",
+                "local": "SessionListState"
+              },
+              {
+                "imported": "SessionSummary",
+                "local": "SessionSummary"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-session/types",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "SessionId",
+                "local": "SessionId"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "../contract/slots.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ConversationSessionHeaderSlotProps",
+                "local": "ConversationSessionHeaderSlotProps"
+              },
+              {
+                "imported": "ConversationSessionSlotProps",
+                "local": "ConversationSessionSlotProps"
+              },
+              {
+                "imported": "ConversationViewActionsOwnerProps",
+                "local": "ConversationViewActionsOwnerProps"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "../view-selection.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "resolveActiveView",
+                "local": "resolveActiveView"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "../view-pins.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "FIXED_VIEW_ID",
+                "local": "FIXED_VIEW_ID"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./DefaultConversationViews.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "DefaultConversationViews",
+                "local": "DefaultConversationViews"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./ConversationRoot.module.css",
+          "clause": {
+            "default": "css",
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "ConversationSessionProps",
+        "ConversationSessionHeaderProps",
+        "ConversationSessionHeader",
+        "ConversationSession"
+      ],
+      "exportDetails": [
+        {
+          "name": "ConversationSessionProps",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "ConversationSessionHeaderProps",
+          "kind": "TypeAliasDeclaration",
+          "default": false
+        },
+        {
+          "name": "ConversationSessionHeader",
+          "kind": "FunctionDeclaration",
+          "default": false
+        },
+        {
+          "name": "ConversationSession",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "ConversationSessionProps",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type ConversationSessionProps = ConversationSessionSlotProps",
+          "aliasType": "ConversationSessionSlotProps"
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "ConversationSessionHeaderProps",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export type ConversationSessionHeaderProps = ConversationSessionHeaderSlotProps",
+          "aliasType": "ConversationSessionHeaderSlotProps"
+        },
+        {
+          "kind": "TypeAliasDeclaration",
+          "name": "ViewsMoreMenuProps",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "type ViewsMoreMenuProps =\n  Omit<ConversationViewActionsOwnerProps, 'onDismiss'>\n  & Pick<ConversationSessionHeaderSlotProps, 'renderSlot'>\n  & { readonly label: string; readonly current: boolean }",
+          "aliasType": "Omit<ConversationViewActionsOwnerProps, 'onDismiss'>\n  & Pick<ConversationSessionHeaderSlotProps, 'renderSlot'>\n  & { readonly label: string; readonly current: boolean }"
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ViewsMoreMenu",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function ViewsMoreMenu({ label, current, entries, onOpen, onPinnedChange, renderSlot }: ViewsMoreMenuProps) {\n  const [open, setOpen] = useState(false)\n  const onDismiss = (): void => { setOpen(false) }\n  return (\n    <Menu open={open} onClose={onDismiss} portal autoFocus className={css.viewsMoreAnchor} listClassName={css.viewsMoreMenu}\n      anchor={(\n        <Tooltip label={label} portal>\n          <Button size=\"sm\" className={clsx(css.viewsMore, current && css.viewsMoreActive)} aria-label={label} aria-haspopup=\"menu\" aria-expanded={open}\n            onClick={() => { setOpen(value => !value) }}>\n            <IconEllipsisOutlineRegular size={13} />\n          </Button>\n        </Tooltip>\n      )}>\n      {renderSlot('conversation.session.header.views.actions', { entries, onOpen, onPinnedChange, onDismiss })}\n    </Menu>\n  )\n}",
+          "params": [
+            {
+              "name": "{ label, current, entries, onOpen, onPinnedChange, renderSlot }",
+              "type": "ViewsMoreMenuProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const [open, setOpen] = useState(false)\n  const onDismiss = (): void => { setOpen(false) }\n  return (\n    <Menu open={open} onClose={onDismiss} portal autoFocus className={css.viewsMoreAnchor} listClassName={css.viewsMoreMenu}\n      anchor={(\n        <Tooltip label={label} portal>\n          <Button size=\"sm\" className={clsx(css.viewsMore, current && css.viewsMoreActive)} aria-label={label} aria-haspopup=\"menu\" aria-expanded={open}\n            onClick={() => { setOpen(value => !value) }}>\n            <IconEllipsisOutlineRegular size={13} />\n          </Button>\n        </Tooltip>\n      )}>\n      {renderSlot('conversation.session.header.views.actions', { entries, onOpen, onPinnedChange, onDismiss })}\n    </Menu>\n  )\n}",
+          "async": false
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const WIDE_GLYPH = /[\\u1100-\\u115F\\u2E80-\\uA4CF\\uAC00-\\uD7A3\\uF900-\\uFAFF\\uFE30-\\uFE4F\\uFF00-\\uFF60\\uFFE0-\\uFFE6]/u",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "WIDE_GLYPH",
+              "type": null,
+              "initializer": "/[\\u1100-\\u115F\\u2E80-\\uA4CF\\uAC00-\\uD7A3\\uF900-\\uFAFF\\uFE30-\\uFE4F\\uFF00-\\uFF60\\uFFE0-\\uFFE6]/u",
+              "initializerKind": "RegularExpressionLiteral",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const WIDE_GLYPH_WIDTH = 13",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "WIDE_GLYPH_WIDTH",
+              "type": null,
+              "initializer": "13",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const NARROW_GLYPH_WIDTH = 7",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "NARROW_GLYPH_WIDTH",
+              "type": null,
+              "initializer": "7",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "const TAB_LABEL_MAX_WIDTH = 88",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "TAB_LABEL_MAX_WIDTH",
+              "type": null,
+              "initializer": "88",
+              "initializerKind": "FirstLiteralToken",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "labelNeedsTooltip",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function labelNeedsTooltip(label: string): boolean {\n  let width = 0\n  for (const glyph of label) width += WIDE_GLYPH.test(glyph) ? WIDE_GLYPH_WIDTH : NARROW_GLYPH_WIDTH\n  return width > TAB_LABEL_MAX_WIDTH\n}",
+          "params": [
+            {
+              "name": "label",
+              "type": "string",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  let width = 0\n  for (const glyph of label) width += WIDE_GLYPH.test(glyph) ? WIDE_GLYPH_WIDTH : NARROW_GLYPH_WIDTH\n  return width > TAB_LABEL_MAX_WIDTH\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ViewTabLabel",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function ViewTabLabel({ label }: { readonly label: string }) {\n  return (\n    <Tooltip label={label} portal disabled={!labelNeedsTooltip(label)}>\n      <span className={css.tabLabel}>{label}</span>\n    </Tooltip>\n  )\n}",
+          "params": [
+            {
+              "name": "{ label }",
+              "type": "{ readonly label: string }",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  return (\n    <Tooltip label={label} portal disabled={!labelNeedsTooltip(label)}>\n      <span className={css.tabLabel}>{label}</span>\n    </Tooltip>\n  )\n}",
+          "async": false
+        },
+        {
+          "kind": "InterfaceDeclaration",
+          "name": "Breadcrumb",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "interface Breadcrumb {\n  readonly id: SessionId\n  readonly displayTitle: string\n  readonly subagent: boolean\n}",
+          "interfaceKind": "interface",
+          "heritage": [],
+          "members": [
+            {
+              "kind": "PropertySignature",
+              "name": "id",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "SessionId",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "displayTitle",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "string",
+              "optional": false,
+              "readonly": true
+            },
+            {
+              "kind": "PropertySignature",
+              "name": "subagent",
+              "modifiers": [
+                "ReadonlyKeyword"
+              ],
+              "decorators": [],
+              "type": "boolean",
+              "optional": false,
+              "readonly": true
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "deriveAncestry",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function deriveAncestry(list: SessionListState, id: SessionId): readonly Breadcrumb[] {\n  const chain: Breadcrumb[] = []\n  const seen = new Set<SessionId>()\n  let cursor: SessionId | undefined = id\n  while (cursor !== undefined) {\n    if (seen.has(cursor)) break\n    seen.add(cursor)\n    const summary: SessionSummary | undefined = list.byId[cursor]\n    if (summary === undefined) break\n    chain.unshift({\n      id: summary.id,\n      displayTitle: summary.displayTitle,\n      subagent: summary.origin === 'subagent',\n    })\n    if (summary.origin !== 'subagent') break\n    cursor = summary.parentId\n  }\n  return chain\n}",
+          "params": [
+            {
+              "name": "list",
+              "type": "SessionListState",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "id",
+              "type": "SessionId",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "readonly Breadcrumb[]",
+          "body": "{\n  const chain: Breadcrumb[] = []\n  const seen = new Set<SessionId>()\n  let cursor: SessionId | undefined = id\n  while (cursor !== undefined) {\n    if (seen.has(cursor)) break\n    seen.add(cursor)\n    const summary: SessionSummary | undefined = list.byId[cursor]\n    if (summary === undefined) break\n    chain.unshift({\n      id: summary.id,\n      displayTitle: summary.displayTitle,\n      subagent: summary.origin === 'subagent',\n    })\n    if (summary.origin !== 'subagent') break\n    cursor = summary.parentId\n  }\n  return chain\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "equalBreadcrumbs",
+          "exported": false,
+          "modifiers": [],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "function equalBreadcrumbs(left: readonly Breadcrumb[], right: readonly Breadcrumb[]): boolean {\n  return left.length === right.length\n    && left.every((item, index) => {\n      const other = right.at(index)\n      return other !== undefined && item.id === other.id && item.displayTitle === other.displayTitle\n    })\n}",
+          "params": [
+            {
+              "name": "left",
+              "type": "readonly Breadcrumb[]",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            },
+            {
+              "name": "right",
+              "type": "readonly Breadcrumb[]",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "boolean",
+          "body": "{\n  return left.length === right.length\n    && left.every((item, index) => {\n      const other = right.at(index)\n      return other !== undefined && item.id === other.id && item.displayTitle === other.displayTitle\n    })\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ConversationSessionHeader",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ConversationSessionHeader({\n  sessionId, hideChrome, useSessions, useConversationViews, useStore,\n  renderSlot, renderFactorySlot, open, useContextMenu, selectView, setPinned, t, useEntryPins, useEntryActions,\n}: ConversationSessionHeaderProps) {\n  const { getTriggerProps } = useContextMenu()\n  const tabs = useConversationViews(value => value)\n  const selectedId = useStore(s => s.view)\n  const active = resolveActiveView(tabs, selectedId)\n  const ancestry = useSessions(s => deriveAncestry(s, sessionId), equalBreadcrumbs)\n  const unpinned = useEntryPins(ids => ids)\n  const hasEntryActions = useEntryActions(registered => registered)\n  const showTabs = !hideChrome && tabs.length > 1\n  const tabRow = useRef<HTMLDivElement>(null)\n  const [visibleViewLimit, setVisibleViewLimit] = useState(1)\n  // Observe only the available row width; individual tabs are not measured.\n  useLayoutEffect(() => {\n    const row = tabRow.current\n    if (row === null || !hasEntryActions) return\n    const updateLimit = (width: number): void => {\n      setVisibleViewLimit(Math.max(1, Math.floor((width - 48) / 120)))\n    }\n    updateLimit(row.clientWidth)\n    if (typeof ResizeObserver === 'undefined') return\n    // The row has padding but no border or scrollbar. Its delivered border-box width,\n    // rounded like clientWidth, preserves the tab thresholds without forcing layout again.\n    const observer = new ResizeObserver((entries) => {\n      for (const entry of entries) {\n        for (const size of entry.borderBoxSize) updateLimit(Math.round(size.inlineSize))\n      }\n    })\n    observer.observe(row, { box: 'border-box' })\n    return () => { observer.disconnect() }\n  }, [showTabs, hasEntryActions])\n  const { visibleTabs, moreTabs } = useMemo(() => {\n    const preferred = [\n      ...tabs.filter(tab => tab.id === FIXED_VIEW_ID),\n      ...tabs.filter(tab => tab.id !== FIXED_VIEW_ID && !unpinned.includes(tab.id)),\n    ]\n    const visibleTabs = hasEntryActions ? preferred.slice(0, visibleViewLimit) : preferred\n    const visibleIds = new Set(visibleTabs.map(tab => tab.id))\n    return { visibleTabs, moreTabs: tabs.filter(tab => !visibleIds.has(tab.id)) }\n  }, [tabs, unpinned, hasEntryActions, visibleViewLimit])\n  const currentInMore = moreTabs.some(tab => tab.id === active?.id)\n  return (\n    <>\n      <div className={css.titleRow}>\n        {!hideChrome && (\n          <>\n            <div className={css.titleCluster}>\n              <nav className={css.crumbs} aria-label={t('session.hierarchy')}>\n                {ancestry.map((summary, index) => {\n                  const last = index === ancestry.length - 1\n                  // The current crumb has no navigation, so it is plain text\n                  // rather than a disabled button: on darwin desktop a button\n                  // would subtract itself from the header's drag row (ui-web\n                  // base.css) and leave the title inert for dragging too.\n                  const title = last\n                    ? (\n                      <span className={clsx(css.crumb, css.crumbCurrent)}>\n                        {summary.displayTitle}\n                      </span>\n                    )\n                    : (\n                      <button\n                        type=\"button\"\n                        className={css.crumb}\n                        onClick={() => { open(summary.id) }}\n                      >\n                        {summary.displayTitle}\n                      </button>\n                    )\n                  const lineage = last || summary.subagent\n                  const lineageOwner = {\n                    lineageSessionId: summary.id,\n                    displayTitle: summary.displayTitle,\n                    ...last ? {} : { openTitle: () => { open(summary.id) } },\n                  }\n                  return (\n                    <span key={summary.id} className={css.crumbSeg} {...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })}>\n                      {index > 0 && <span className={css.crumbSep}>/</span>}\n                      {lineage\n                        ? summary.subagent\n                          ? renderSlot(\n                            'conversation.session.header.lineage',\n                            lineageOwner,\n                            { fallback: title },\n                          )\n                          : (\n                            <>\n                              {title}\n                              {renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )}\n                            </>\n                          )\n                        : title}\n                    </span>\n                  )\n                })}\n                {ancestry.length === 0 && <span className={css.crumbCurrent}>{sessionId}</span>}\n              </nav>\n              <div className={css.headerActions}>\n                {renderSlot('conversation.session.header.actions', {})}\n              </div>\n            </div>\n            <div className={css.headerUtilities}>\n              {renderSlot('conversation.session.header.utilities', {})}\n              {renderFactorySlot('contextMenu.button', {\n                target: { kind: 'sessionHeader', value: { sessionId } },\n                label: t('header.more'), className: css.headerMenuButton, size: 'sm',\n              })}\n            </div>\n          </>\n        )}\n        <div className={css.headerCorner} data-conversation-header-corner=\"\">\n          {renderSlot('conversation.session.header.corner', {})}\n        </div>\n      </div>\n      {showTabs && (\n        // data-conversation-tabs: marks the tab strip, which the window-chrome\n        // geometry and the browser coverage lane anchor on.\n        <div ref={tabRow} className={css.tabs}>\n          <div className={css.viewTabs} role=\"tablist\" data-conversation-tabs=\"\">\n            {visibleTabs.map(viewTab => (\n              <button\n                key={viewTab.id}\n                type=\"button\"\n                role=\"tab\"\n                aria-selected={viewTab.id === active?.id}\n                className={clsx(css.tab, viewTab.id === active?.id && css.tabActive)}\n                onClick={() => { selectView(viewTab.id) }}\n              >\n                <ViewTabLabel label={viewTab.label} />\n              </button>\n            ))}\n          </div>\n          {hasEntryActions && (\n            <ViewsMoreMenu\n              label={t('session.moreViews')}\n              current={currentInMore}\n              entries={moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}\n              onOpen={selectView}\n              onPinnedChange={setPinned}\n              renderSlot={renderSlot}\n            />\n          )}\n        </div>\n      )}\n    </>\n  )\n}",
+          "params": [
+            {
+              "name": "{\n  sessionId, hideChrome, useSessions, useConversationViews, useStore,\n  renderSlot, renderFactorySlot, open, useContextMenu, selectView, setPinned, t, useEntryPins, useEntryActions,\n}",
+              "type": "ConversationSessionHeaderProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  const { getTriggerProps } = useContextMenu()\n  const tabs = useConversationViews(value => value)\n  const selectedId = useStore(s => s.view)\n  const active = resolveActiveView(tabs, selectedId)\n  const ancestry = useSessions(s => deriveAncestry(s, sessionId), equalBreadcrumbs)\n  const unpinned = useEntryPins(ids => ids)\n  const hasEntryActions = useEntryActions(registered => registered)\n  const showTabs = !hideChrome && tabs.length > 1\n  const tabRow = useRef<HTMLDivElement>(null)\n  const [visibleViewLimit, setVisibleViewLimit] = useState(1)\n  // Observe only the available row width; individual tabs are not measured.\n  useLayoutEffect(() => {\n    const row = tabRow.current\n    if (row === null || !hasEntryActions) return\n    const updateLimit = (width: number): void => {\n      setVisibleViewLimit(Math.max(1, Math.floor((width - 48) / 120)))\n    }\n    updateLimit(row.clientWidth)\n    if (typeof ResizeObserver === 'undefined') return\n    // The row has padding but no border or scrollbar. Its delivered border-box width,\n    // rounded like clientWidth, preserves the tab thresholds without forcing layout again.\n    const observer = new ResizeObserver((entries) => {\n      for (const entry of entries) {\n        for (const size of entry.borderBoxSize) updateLimit(Math.round(size.inlineSize))\n      }\n    })\n    observer.observe(row, { box: 'border-box' })\n    return () => { observer.disconnect() }\n  }, [showTabs, hasEntryActions])\n  const { visibleTabs, moreTabs } = useMemo(() => {\n    const preferred = [\n      ...tabs.filter(tab => tab.id === FIXED_VIEW_ID),\n      ...tabs.filter(tab => tab.id !== FIXED_VIEW_ID && !unpinned.includes(tab.id)),\n    ]\n    const visibleTabs = hasEntryActions ? preferred.slice(0, visibleViewLimit) : preferred\n    const visibleIds = new Set(visibleTabs.map(tab => tab.id))\n    return { visibleTabs, moreTabs: tabs.filter(tab => !visibleIds.has(tab.id)) }\n  }, [tabs, unpinned, hasEntryActions, visibleViewLimit])\n  const currentInMore = moreTabs.some(tab => tab.id === active?.id)\n  return (\n    <>\n      <div className={css.titleRow}>\n        {!hideChrome && (\n          <>\n            <div className={css.titleCluster}>\n              <nav className={css.crumbs} aria-label={t('session.hierarchy')}>\n                {ancestry.map((summary, index) => {\n                  const last = index === ancestry.length - 1\n                  // The current crumb has no navigation, so it is plain text\n                  // rather than a disabled button: on darwin desktop a button\n                  // would subtract itself from the header's drag row (ui-web\n                  // base.css) and leave the title inert for dragging too.\n                  const title = last\n                    ? (\n                      <span className={clsx(css.crumb, css.crumbCurrent)}>\n                        {summary.displayTitle}\n                      </span>\n                    )\n                    : (\n                      <button\n                        type=\"button\"\n                        className={css.crumb}\n                        onClick={() => { open(summary.id) }}\n                      >\n                        {summary.displayTitle}\n                      </button>\n                    )\n                  const lineage = last || summary.subagent\n                  const lineageOwner = {\n                    lineageSessionId: summary.id,\n                    displayTitle: summary.displayTitle,\n                    ...last ? {} : { openTitle: () => { open(summary.id) } },\n                  }\n                  return (\n                    <span key={summary.id} className={css.crumbSeg} {...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })}>\n                      {index > 0 && <span className={css.crumbSep}>/</span>}\n                      {lineage\n                        ? summary.subagent\n                          ? renderSlot(\n                            'conversation.session.header.lineage',\n                            lineageOwner,\n                            { fallback: title },\n                          )\n                          : (\n                            <>\n                              {title}\n                              {renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )}\n                            </>\n                          )\n                        : title}\n                    </span>\n                  )\n                })}\n                {ancestry.length === 0 && <span className={css.crumbCurrent}>{sessionId}</span>}\n              </nav>\n              <div className={css.headerActions}>\n                {renderSlot('conversation.session.header.actions', {})}\n              </div>\n            </div>\n            <div className={css.headerUtilities}>\n              {renderSlot('conversation.session.header.utilities', {})}\n              {renderFactorySlot('contextMenu.button', {\n                target: { kind: 'sessionHeader', value: { sessionId } },\n                label: t('header.more'), className: css.headerMenuButton, size: 'sm',\n              })}\n            </div>\n          </>\n        )}\n        <div className={css.headerCorner} data-conversation-header-corner=\"\">\n          {renderSlot('conversation.session.header.corner', {})}\n        </div>\n      </div>\n      {showTabs && (\n        // data-conversation-tabs: marks the tab strip, which the window-chrome\n        // geometry and the browser coverage lane anchor on.\n        <div ref={tabRow} className={css.tabs}>\n          <div className={css.viewTabs} role=\"tablist\" data-conversation-tabs=\"\">\n            {visibleTabs.map(viewTab => (\n              <button\n                key={viewTab.id}\n                type=\"button\"\n                role=\"tab\"\n                aria-selected={viewTab.id === active?.id}\n                className={clsx(css.tab, viewTab.id === active?.id && css.tabActive)}\n                onClick={() => { selectView(viewTab.id) }}\n              >\n                <ViewTabLabel label={viewTab.label} />\n              </button>\n            ))}\n          </div>\n          {hasEntryActions && (\n            <ViewsMoreMenu\n              label={t('session.moreViews')}\n              current={currentInMore}\n              entries={moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}\n              onOpen={selectView}\n              onPinnedChange={setPinned}\n              renderSlot={renderSlot}\n            />\n          )}\n        </div>\n      )}\n    </>\n  )\n}",
+          "async": false
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "ConversationSession",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function ConversationSession(props: ConversationSessionProps) {\n  return <DefaultConversationViews {...props} />\n}",
+          "params": [
+            {
+              "name": "props",
+              "type": "ConversationSessionProps",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": null,
+          "body": "{\n  return <DefaultConversationViews {...props} />\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": [
+        {
+          "type": "element",
+          "tag": "Menu",
+          "props": {
+            "open": "{open}",
+            "onClose": "{onDismiss}",
+            "portal": "true",
+            "autoFocus": "true",
+            "className": "{css.viewsMoreAnchor}",
+            "listClassName": "{css.viewsMoreMenu}",
+            "anchor": "{(\n        <Tooltip label={label} portal>\n          <Button size=\"sm\" className={clsx(css.viewsMore, current && css.viewsMoreActive)} aria-label={label} aria-haspopup=\"menu\" aria-expanded={open}\n            onClick={() => { setOpen(value => !value) }}>\n            <IconEllipsisOutlineRegular size={13} />\n          </Button>\n        </Tooltip>\n      )}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "open",
+              "text": "{open}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "open",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "onClose",
+              "text": "{onDismiss}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "onDismiss",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "portal",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            },
+            {
+              "type": "attribute",
+              "name": "autoFocus",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            },
+            {
+              "type": "attribute",
+              "name": "className",
+              "text": "{css.viewsMoreAnchor}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.viewsMoreAnchor",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "listClassName",
+              "text": "{css.viewsMoreMenu}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PropertyAccessExpression",
+                "text": "css.viewsMoreMenu",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "anchor",
+              "text": "{(\n        <Tooltip label={label} portal>\n          <Button size=\"sm\" className={clsx(css.viewsMore, current && css.viewsMoreActive)} aria-label={label} aria-haspopup=\"menu\" aria-expanded={open}\n            onClick={() => { setOpen(value => !value) }}>\n            <IconEllipsisOutlineRegular size={13} />\n          </Button>\n        </Tooltip>\n      )}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "ParenthesizedExpression",
+                "text": "(\n        <Tooltip label={label} portal>\n          <Button size=\"sm\" className={clsx(css.viewsMore, current && css.viewsMoreActive)} aria-label={label} aria-haspopup=\"menu\" aria-expanded={open}\n            onClick={() => { setOpen(value => !value) }}>\n            <IconEllipsisOutlineRegular size={13} />\n          </Button>\n        </Tooltip>\n      )",
+                "jsx": [
+                  {
+                    "type": "element",
+                    "tag": "Tooltip",
+                    "props": {
+                      "label": "{label}",
+                      "portal": "true"
+                    },
+                    "orderedProps": [
+                      {
+                        "type": "attribute",
+                        "name": "label",
+                        "text": "{label}",
+                        "valueKind": "JsxExpression",
+                        "expression": {
+                          "kind": "Identifier",
+                          "text": "label",
+                          "jsx": []
+                        }
+                      },
+                      {
+                        "type": "attribute",
+                        "name": "portal",
+                        "text": "true",
+                        "valueKind": "true",
+                        "expression": null
+                      }
+                    ],
+                    "children": [
+                      {
+                        "type": "element",
+                        "tag": "Button",
+                        "props": {
+                          "size": "\"sm\"",
+                          "className": "{clsx(css.viewsMore, current && css.viewsMoreActive)}",
+                          "aria-label": "{label}",
+                          "aria-haspopup": "\"menu\"",
+                          "aria-expanded": "{open}",
+                          "onClick": "{() => { setOpen(value => !value) }}"
+                        },
+                        "orderedProps": [
+                          {
+                            "type": "attribute",
+                            "name": "size",
+                            "text": "\"sm\"",
+                            "valueKind": "StringLiteral",
+                            "expression": null
+                          },
+                          {
+                            "type": "attribute",
+                            "name": "className",
+                            "text": "{clsx(css.viewsMore, current && css.viewsMoreActive)}",
+                            "valueKind": "JsxExpression",
+                            "expression": {
+                              "kind": "CallExpression",
+                              "text": "clsx(css.viewsMore, current && css.viewsMoreActive)",
+                              "jsx": []
+                            }
+                          },
+                          {
+                            "type": "attribute",
+                            "name": "aria-label",
+                            "text": "{label}",
+                            "valueKind": "JsxExpression",
+                            "expression": {
+                              "kind": "Identifier",
+                              "text": "label",
+                              "jsx": []
+                            }
+                          },
+                          {
+                            "type": "attribute",
+                            "name": "aria-haspopup",
+                            "text": "\"menu\"",
+                            "valueKind": "StringLiteral",
+                            "expression": null
+                          },
+                          {
+                            "type": "attribute",
+                            "name": "aria-expanded",
+                            "text": "{open}",
+                            "valueKind": "JsxExpression",
+                            "expression": {
+                              "kind": "Identifier",
+                              "text": "open",
+                              "jsx": []
+                            }
+                          },
+                          {
+                            "type": "attribute",
+                            "name": "onClick",
+                            "text": "{() => { setOpen(value => !value) }}",
+                            "valueKind": "JsxExpression",
+                            "expression": {
+                              "kind": "ArrowFunction",
+                              "text": "() => { setOpen(value => !value) }",
+                              "jsx": []
+                            }
+                          }
+                        ],
+                        "children": [
+                          {
+                            "type": "element",
+                            "tag": "IconEllipsisOutlineRegular",
+                            "props": {
+                              "size": "{13}"
+                            },
+                            "orderedProps": [
+                              {
+                                "type": "attribute",
+                                "name": "size",
+                                "text": "{13}",
+                                "valueKind": "JsxExpression",
+                                "expression": {
+                                  "kind": "FirstLiteralToken",
+                                  "text": "13",
+                                  "jsx": []
+                                }
+                              }
+                            ],
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "children": [
+            {
+              "type": "expression",
+              "kind": "CallExpression",
+              "text": "renderSlot('conversation.session.header.views.actions', { entries, onOpen, onPinnedChange, onDismiss })",
+              "jsx": []
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "Tooltip",
+          "props": {
+            "label": "{label}",
+            "portal": "true",
+            "disabled": "{!labelNeedsTooltip(label)}"
+          },
+          "orderedProps": [
+            {
+              "type": "attribute",
+              "name": "label",
+              "text": "{label}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "Identifier",
+                "text": "label",
+                "jsx": []
+              }
+            },
+            {
+              "type": "attribute",
+              "name": "portal",
+              "text": "true",
+              "valueKind": "true",
+              "expression": null
+            },
+            {
+              "type": "attribute",
+              "name": "disabled",
+              "text": "{!labelNeedsTooltip(label)}",
+              "valueKind": "JsxExpression",
+              "expression": {
+                "kind": "PrefixUnaryExpression",
+                "text": "!labelNeedsTooltip(label)",
+                "jsx": []
+              }
+            }
+          ],
+          "children": [
+            {
+              "type": "element",
+              "tag": "span",
+              "props": {
+                "className": "{css.tabLabel}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.tabLabel}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.tabLabel",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "Identifier",
+                  "text": "label",
+                  "jsx": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "fragment",
+          "children": [
+            {
+              "type": "element",
+              "tag": "div",
+              "props": {
+                "className": "{css.titleRow}"
+              },
+              "orderedProps": [
+                {
+                  "type": "attribute",
+                  "name": "className",
+                  "text": "{css.titleRow}",
+                  "valueKind": "JsxExpression",
+                  "expression": {
+                    "kind": "PropertyAccessExpression",
+                    "text": "css.titleRow",
+                    "jsx": []
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "type": "expression",
+                  "kind": "BinaryExpression",
+                  "text": "!hideChrome && (\n          <>\n            <div className={css.titleCluster}>\n              <nav className={css.crumbs} aria-label={t('session.hierarchy')}>\n                {ancestry.map((summary, index) => {\n                  const last = index === ancestry.length - 1\n                  // The current crumb has no navigation, so it is plain text\n                  // rather than a disabled button: on darwin desktop a button\n                  // would subtract itself from the header's drag row (ui-web\n                  // base.css) and leave the title inert for dragging too.\n                  const title = last\n                    ? (\n                      <span className={clsx(css.crumb, css.crumbCurrent)}>\n                        {summary.displayTitle}\n                      </span>\n                    )\n                    : (\n                      <button\n                        type=\"button\"\n                        className={css.crumb}\n                        onClick={() => { open(summary.id) }}\n                      >\n                        {summary.displayTitle}\n                      </button>\n                    )\n                  const lineage = last || summary.subagent\n                  const lineageOwner = {\n                    lineageSessionId: summary.id,\n                    displayTitle: summary.displayTitle,\n                    ...last ? {} : { openTitle: () => { open(summary.id) } },\n                  }\n                  return (\n                    <span key={summary.id} className={css.crumbSeg} {...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })}>\n                      {index > 0 && <span className={css.crumbSep}>/</span>}\n                      {lineage\n                        ? summary.subagent\n                          ? renderSlot(\n                            'conversation.session.header.lineage',\n                            lineageOwner,\n                            { fallback: title },\n                          )\n                          : (\n                            <>\n                              {title}\n                              {renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )}\n                            </>\n                          )\n                        : title}\n                    </span>\n                  )\n                })}\n                {ancestry.length === 0 && <span className={css.crumbCurrent}>{sessionId}</span>}\n              </nav>\n              <div className={css.headerActions}>\n                {renderSlot('conversation.session.header.actions', {})}\n              </div>\n            </div>\n            <div className={css.headerUtilities}>\n              {renderSlot('conversation.session.header.utilities', {})}\n              {renderFactorySlot('contextMenu.button', {\n                target: { kind: 'sessionHeader', value: { sessionId } },\n                label: t('header.more'), className: css.headerMenuButton, size: 'sm',\n              })}\n            </div>\n          </>\n        )",
+                  "jsx": [
+                    {
+                      "type": "fragment",
+                      "children": [
+                        {
+                          "type": "element",
+                          "tag": "div",
+                          "props": {
+                            "className": "{css.titleCluster}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.titleCluster}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.titleCluster",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "element",
+                              "tag": "nav",
+                              "props": {
+                                "className": "{css.crumbs}",
+                                "aria-label": "{t('session.hierarchy')}"
+                              },
+                              "orderedProps": [
+                                {
+                                  "type": "attribute",
+                                  "name": "className",
+                                  "text": "{css.crumbs}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "PropertyAccessExpression",
+                                    "text": "css.crumbs",
+                                    "jsx": []
+                                  }
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "aria-label",
+                                  "text": "{t('session.hierarchy')}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "CallExpression",
+                                    "text": "t('session.hierarchy')",
+                                    "jsx": []
+                                  }
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "type": "expression",
+                                  "kind": "CallExpression",
+                                  "text": "ancestry.map((summary, index) => {\n                  const last = index === ancestry.length - 1\n                  // The current crumb has no navigation, so it is plain text\n                  // rather than a disabled button: on darwin desktop a button\n                  // would subtract itself from the header's drag row (ui-web\n                  // base.css) and leave the title inert for dragging too.\n                  const title = last\n                    ? (\n                      <span className={clsx(css.crumb, css.crumbCurrent)}>\n                        {summary.displayTitle}\n                      </span>\n                    )\n                    : (\n                      <button\n                        type=\"button\"\n                        className={css.crumb}\n                        onClick={() => { open(summary.id) }}\n                      >\n                        {summary.displayTitle}\n                      </button>\n                    )\n                  const lineage = last || summary.subagent\n                  const lineageOwner = {\n                    lineageSessionId: summary.id,\n                    displayTitle: summary.displayTitle,\n                    ...last ? {} : { openTitle: () => { open(summary.id) } },\n                  }\n                  return (\n                    <span key={summary.id} className={css.crumbSeg} {...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })}>\n                      {index > 0 && <span className={css.crumbSep}>/</span>}\n                      {lineage\n                        ? summary.subagent\n                          ? renderSlot(\n                            'conversation.session.header.lineage',\n                            lineageOwner,\n                            { fallback: title },\n                          )\n                          : (\n                            <>\n                              {title}\n                              {renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )}\n                            </>\n                          )\n                        : title}\n                    </span>\n                  )\n                })",
+                                  "jsx": [
+                                    {
+                                      "type": "element",
+                                      "tag": "span",
+                                      "props": {
+                                        "className": "{clsx(css.crumb, css.crumbCurrent)}"
+                                      },
+                                      "orderedProps": [
+                                        {
+                                          "type": "attribute",
+                                          "name": "className",
+                                          "text": "{clsx(css.crumb, css.crumbCurrent)}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "CallExpression",
+                                            "text": "clsx(css.crumb, css.crumbCurrent)",
+                                            "jsx": []
+                                          }
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "expression",
+                                          "kind": "PropertyAccessExpression",
+                                          "text": "summary.displayTitle",
+                                          "jsx": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "element",
+                                      "tag": "button",
+                                      "props": {
+                                        "type": "\"button\"",
+                                        "className": "{css.crumb}",
+                                        "onClick": "{() => { open(summary.id) }}"
+                                      },
+                                      "orderedProps": [
+                                        {
+                                          "type": "attribute",
+                                          "name": "type",
+                                          "text": "\"button\"",
+                                          "valueKind": "StringLiteral",
+                                          "expression": null
+                                        },
+                                        {
+                                          "type": "attribute",
+                                          "name": "className",
+                                          "text": "{css.crumb}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "PropertyAccessExpression",
+                                            "text": "css.crumb",
+                                            "jsx": []
+                                          }
+                                        },
+                                        {
+                                          "type": "attribute",
+                                          "name": "onClick",
+                                          "text": "{() => { open(summary.id) }}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "ArrowFunction",
+                                            "text": "() => { open(summary.id) }",
+                                            "jsx": []
+                                          }
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "expression",
+                                          "kind": "PropertyAccessExpression",
+                                          "text": "summary.displayTitle",
+                                          "jsx": []
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "element",
+                                      "tag": "span",
+                                      "props": {
+                                        "key": "{summary.id}",
+                                        "className": "{css.crumbSeg}",
+                                        "...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })": "spread"
+                                      },
+                                      "orderedProps": [
+                                        {
+                                          "type": "attribute",
+                                          "name": "key",
+                                          "text": "{summary.id}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "PropertyAccessExpression",
+                                            "text": "summary.id",
+                                            "jsx": []
+                                          }
+                                        },
+                                        {
+                                          "type": "attribute",
+                                          "name": "className",
+                                          "text": "{css.crumbSeg}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "PropertyAccessExpression",
+                                            "text": "css.crumbSeg",
+                                            "jsx": []
+                                          }
+                                        },
+                                        {
+                                          "type": "spread",
+                                          "name": "...getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })",
+                                          "expression": {
+                                            "kind": "CallExpression",
+                                            "text": "getTriggerProps({ kind: 'session', value: { sessionId: summary.id, displayTitle: summary.displayTitle } })",
+                                            "jsx": []
+                                          }
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "expression",
+                                          "kind": "BinaryExpression",
+                                          "text": "index > 0 && <span className={css.crumbSep}>/</span>",
+                                          "jsx": [
+                                            {
+                                              "type": "element",
+                                              "tag": "span",
+                                              "props": {
+                                                "className": "{css.crumbSep}"
+                                              },
+                                              "orderedProps": [
+                                                {
+                                                  "type": "attribute",
+                                                  "name": "className",
+                                                  "text": "{css.crumbSep}",
+                                                  "valueKind": "JsxExpression",
+                                                  "expression": {
+                                                    "kind": "PropertyAccessExpression",
+                                                    "text": "css.crumbSep",
+                                                    "jsx": []
+                                                  }
+                                                }
+                                              ],
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "text": "/"
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "expression",
+                                          "kind": "ConditionalExpression",
+                                          "text": "lineage\n                        ? summary.subagent\n                          ? renderSlot(\n                            'conversation.session.header.lineage',\n                            lineageOwner,\n                            { fallback: title },\n                          )\n                          : (\n                            <>\n                              {title}\n                              {renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )}\n                            </>\n                          )\n                        : title",
+                                          "jsx": [
+                                            {
+                                              "type": "fragment",
+                                              "children": [
+                                                {
+                                                  "type": "expression",
+                                                  "kind": "Identifier",
+                                                  "text": "title",
+                                                  "jsx": []
+                                                },
+                                                {
+                                                  "type": "expression",
+                                                  "kind": "CallExpression",
+                                                  "text": "renderSlot(\n                                'conversation.session.header.lineage',\n                                lineageOwner,\n                                { fallback: null },\n                              )",
+                                                  "jsx": []
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "expression",
+                                  "kind": "BinaryExpression",
+                                  "text": "ancestry.length === 0 && <span className={css.crumbCurrent}>{sessionId}</span>",
+                                  "jsx": [
+                                    {
+                                      "type": "element",
+                                      "tag": "span",
+                                      "props": {
+                                        "className": "{css.crumbCurrent}"
+                                      },
+                                      "orderedProps": [
+                                        {
+                                          "type": "attribute",
+                                          "name": "className",
+                                          "text": "{css.crumbCurrent}",
+                                          "valueKind": "JsxExpression",
+                                          "expression": {
+                                            "kind": "PropertyAccessExpression",
+                                            "text": "css.crumbCurrent",
+                                            "jsx": []
+                                          }
+                                        }
+                                      ],
+                                      "children": [
+                                        {
+                                          "type": "expression",
+                                          "kind": "Identifier",
+                                          "text": "sessionId",
+                                          "jsx": []
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "element",
+                              "tag": "div",
+                              "props": {
+                                "className": "{css.headerActions}"
+                              },
+                              "orderedProps": [
+                                {
+                                  "type": "attribute",
+                                  "name": "className",
+                                  "text": "{css.headerActions}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "PropertyAccessExpression",
+                                    "text": "css.headerActions",
+                                    "jsx": []
+                                  }
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "type": "expression",
+                                  "kind": "CallExpression",
+                                  "text": "renderSlot('conversation.session.header.actions', {})",
+                                  "jsx": []
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "element",
+                          "tag": "div",
+                          "props": {
+                            "className": "{css.headerUtilities}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "className",
+                              "text": "{css.headerUtilities}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "PropertyAccessExpression",
+                                "text": "css.headerUtilities",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": [
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "renderSlot('conversation.session.header.utilities', {})",
+                              "jsx": []
+                            },
+                            {
+                              "type": "expression",
+                              "kind": "CallExpression",
+                              "text": "renderFactorySlot('contextMenu.button', {\n                target: { kind: 'sessionHeader', value: { sessionId } },\n                label: t('header.more'), className: css.headerMenuButton, size: 'sm',\n              })",
+                              "jsx": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "className": "{css.headerCorner}",
+                    "data-conversation-header-corner": "\"\""
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.headerCorner}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.headerCorner",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "data-conversation-header-corner",
+                      "text": "\"\"",
+                      "valueKind": "StringLiteral",
+                      "expression": null
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "expression",
+                      "kind": "CallExpression",
+                      "text": "renderSlot('conversation.session.header.corner', {})",
+                      "jsx": []
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "expression",
+              "kind": "BinaryExpression",
+              "text": "showTabs && (\n        // data-conversation-tabs: marks the tab strip, which the window-chrome\n        // geometry and the browser coverage lane anchor on.\n        <div ref={tabRow} className={css.tabs}>\n          <div className={css.viewTabs} role=\"tablist\" data-conversation-tabs=\"\">\n            {visibleTabs.map(viewTab => (\n              <button\n                key={viewTab.id}\n                type=\"button\"\n                role=\"tab\"\n                aria-selected={viewTab.id === active?.id}\n                className={clsx(css.tab, viewTab.id === active?.id && css.tabActive)}\n                onClick={() => { selectView(viewTab.id) }}\n              >\n                <ViewTabLabel label={viewTab.label} />\n              </button>\n            ))}\n          </div>\n          {hasEntryActions && (\n            <ViewsMoreMenu\n              label={t('session.moreViews')}\n              current={currentInMore}\n              entries={moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}\n              onOpen={selectView}\n              onPinnedChange={setPinned}\n              renderSlot={renderSlot}\n            />\n          )}\n        </div>\n      )",
+              "jsx": [
+                {
+                  "type": "element",
+                  "tag": "div",
+                  "props": {
+                    "ref": "{tabRow}",
+                    "className": "{css.tabs}"
+                  },
+                  "orderedProps": [
+                    {
+                      "type": "attribute",
+                      "name": "ref",
+                      "text": "{tabRow}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "Identifier",
+                        "text": "tabRow",
+                        "jsx": []
+                      }
+                    },
+                    {
+                      "type": "attribute",
+                      "name": "className",
+                      "text": "{css.tabs}",
+                      "valueKind": "JsxExpression",
+                      "expression": {
+                        "kind": "PropertyAccessExpression",
+                        "text": "css.tabs",
+                        "jsx": []
+                      }
+                    }
+                  ],
+                  "children": [
+                    {
+                      "type": "element",
+                      "tag": "div",
+                      "props": {
+                        "className": "{css.viewTabs}",
+                        "role": "\"tablist\"",
+                        "data-conversation-tabs": "\"\""
+                      },
+                      "orderedProps": [
+                        {
+                          "type": "attribute",
+                          "name": "className",
+                          "text": "{css.viewTabs}",
+                          "valueKind": "JsxExpression",
+                          "expression": {
+                            "kind": "PropertyAccessExpression",
+                            "text": "css.viewTabs",
+                            "jsx": []
+                          }
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "role",
+                          "text": "\"tablist\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        },
+                        {
+                          "type": "attribute",
+                          "name": "data-conversation-tabs",
+                          "text": "\"\"",
+                          "valueKind": "StringLiteral",
+                          "expression": null
+                        }
+                      ],
+                      "children": [
+                        {
+                          "type": "expression",
+                          "kind": "CallExpression",
+                          "text": "visibleTabs.map(viewTab => (\n              <button\n                key={viewTab.id}\n                type=\"button\"\n                role=\"tab\"\n                aria-selected={viewTab.id === active?.id}\n                className={clsx(css.tab, viewTab.id === active?.id && css.tabActive)}\n                onClick={() => { selectView(viewTab.id) }}\n              >\n                <ViewTabLabel label={viewTab.label} />\n              </button>\n            ))",
+                          "jsx": [
+                            {
+                              "type": "element",
+                              "tag": "button",
+                              "props": {
+                                "key": "{viewTab.id}",
+                                "type": "\"button\"",
+                                "role": "\"tab\"",
+                                "aria-selected": "{viewTab.id === active?.id}",
+                                "className": "{clsx(css.tab, viewTab.id === active?.id && css.tabActive)}",
+                                "onClick": "{() => { selectView(viewTab.id) }}"
+                              },
+                              "orderedProps": [
+                                {
+                                  "type": "attribute",
+                                  "name": "key",
+                                  "text": "{viewTab.id}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "PropertyAccessExpression",
+                                    "text": "viewTab.id",
+                                    "jsx": []
+                                  }
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "type",
+                                  "text": "\"button\"",
+                                  "valueKind": "StringLiteral",
+                                  "expression": null
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "role",
+                                  "text": "\"tab\"",
+                                  "valueKind": "StringLiteral",
+                                  "expression": null
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "aria-selected",
+                                  "text": "{viewTab.id === active?.id}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "BinaryExpression",
+                                    "text": "viewTab.id === active?.id",
+                                    "jsx": []
+                                  }
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "className",
+                                  "text": "{clsx(css.tab, viewTab.id === active?.id && css.tabActive)}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "CallExpression",
+                                    "text": "clsx(css.tab, viewTab.id === active?.id && css.tabActive)",
+                                    "jsx": []
+                                  }
+                                },
+                                {
+                                  "type": "attribute",
+                                  "name": "onClick",
+                                  "text": "{() => { selectView(viewTab.id) }}",
+                                  "valueKind": "JsxExpression",
+                                  "expression": {
+                                    "kind": "ArrowFunction",
+                                    "text": "() => { selectView(viewTab.id) }",
+                                    "jsx": []
+                                  }
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "type": "element",
+                                  "tag": "ViewTabLabel",
+                                  "props": {
+                                    "label": "{viewTab.label}"
+                                  },
+                                  "orderedProps": [
+                                    {
+                                      "type": "attribute",
+                                      "name": "label",
+                                      "text": "{viewTab.label}",
+                                      "valueKind": "JsxExpression",
+                                      "expression": {
+                                        "kind": "PropertyAccessExpression",
+                                        "text": "viewTab.label",
+                                        "jsx": []
+                                      }
+                                    }
+                                  ],
+                                  "children": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "expression",
+                      "kind": "BinaryExpression",
+                      "text": "hasEntryActions && (\n            <ViewsMoreMenu\n              label={t('session.moreViews')}\n              current={currentInMore}\n              entries={moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}\n              onOpen={selectView}\n              onPinnedChange={setPinned}\n              renderSlot={renderSlot}\n            />\n          )",
+                      "jsx": [
+                        {
+                          "type": "element",
+                          "tag": "ViewsMoreMenu",
+                          "props": {
+                            "label": "{t('session.moreViews')}",
+                            "current": "{currentInMore}",
+                            "entries": "{moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}",
+                            "onOpen": "{selectView}",
+                            "onPinnedChange": "{setPinned}",
+                            "renderSlot": "{renderSlot}"
+                          },
+                          "orderedProps": [
+                            {
+                              "type": "attribute",
+                              "name": "label",
+                              "text": "{t('session.moreViews')}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "CallExpression",
+                                "text": "t('session.moreViews')",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "current",
+                              "text": "{currentInMore}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "currentInMore",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "entries",
+                              "text": "{moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "CallExpression",
+                                "text": "moreTabs.map(viewTab => ({\n                id: viewTab.id, label: viewTab.label,\n                pinned: !unpinned.includes(viewTab.id), active: viewTab.id === active?.id,\n              }))",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onOpen",
+                              "text": "{selectView}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "selectView",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "onPinnedChange",
+                              "text": "{setPinned}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "setPinned",
+                                "jsx": []
+                              }
+                            },
+                            {
+                              "type": "attribute",
+                              "name": "renderSlot",
+                              "text": "{renderSlot}",
+                              "valueKind": "JsxExpression",
+                              "expression": {
+                                "kind": "Identifier",
+                                "text": "renderSlot",
+                                "jsx": []
+                              }
+                            }
+                          ],
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "element",
+          "tag": "DefaultConversationViews",
+          "props": {
+            "...props": "spread"
+          },
+          "orderedProps": [
+            {
+              "type": "spread",
+              "name": "...props",
+              "expression": {
+                "kind": "Identifier",
+                "text": "props",
+                "jsx": []
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "path": "packages/client/ui-sidebar-terminal/src/client/index.ts",
+      "bytes": 10400,
+      "lines": 173,
+      "parseDiagnostics": [],
+      "imports": [
+        {
+          "module": "@deepseek-ai/dsh-client-shortcuts/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "ShortcutCommandId",
+                "local": "ShortcutCommandId"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/cordis",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "Context",
+                "local": "Context"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-api-terminal-controller/types",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "WebTerminalId",
+                "local": "WebTerminalId"
+              },
+              {
+                "imported": "WebTerminalInfo",
+                "local": "WebTerminalInfo"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-sidebar-right/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "SidebarRightTabParamsMap",
+                "local": "SidebarRightTabParamsMap"
+              },
+              {
+                "imported": "TabId",
+                "local": "TabId"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-session/types",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "SessionId",
+                "local": "SessionId"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-api-terminal-controller/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-sidebar-right/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-renderer/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-locale/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-session/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-theme/client",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": []
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "@deepseek-ai/dsh-client-ui-primitives",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "PluginArtworkTerminal",
+                "local": "PluginArtworkTerminal"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./TerminalGuide.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalGuide",
+                "local": "TerminalGuide"
+              },
+              {
+                "imported": "TerminalGuideInjected",
+                "local": "TerminalGuideInjected"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./LazyTerminalBody.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "LazyTerminalBody",
+                "local": "LazyTerminalBody"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./TerminalTitle.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalTitle",
+                "local": "TerminalTitle"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./AgentTerminalOpener.tsx",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "AgentTerminalOpener",
+                "local": "AgentTerminalOpener"
+              },
+              {
+                "imported": "AgentTerminalOpenerInjected",
+                "local": "AgentTerminalOpenerInjected"
+              }
+            ]
+          },
+          "typeOnly": false
+        },
+        {
+          "module": "./face.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "TerminalBodyInjected",
+                "local": "TerminalBodyInjected"
+              },
+              {
+                "imported": "TerminalInjected",
+                "local": "TerminalInjected"
+              }
+            ]
+          },
+          "typeOnly": true
+        },
+        {
+          "module": "./locales.ts",
+          "clause": {
+            "default": null,
+            "namespace": null,
+            "named": [
+              {
+                "imported": "en",
+                "local": "en"
+              },
+              {
+                "imported": "ja",
+                "local": "ja"
+              },
+              {
+                "imported": "es",
+                "local": "es"
+              },
+              {
+                "imported": "fr",
+                "local": "fr"
+              },
+              {
+                "imported": "de",
+                "local": "de"
+              },
+              {
+                "imported": "ru",
+                "local": "ru"
+              },
+              {
+                "imported": "pt",
+                "local": "pt"
+              },
+              {
+                "imported": "zh",
+                "local": "zh"
+              }
+            ]
+          },
+          "typeOnly": false
+        }
+      ],
+      "exports": [
+        "inject",
+        "apply"
+      ],
+      "exportDetails": [
+        {
+          "name": "inject",
+          "kind": "VariableDeclaration",
+          "default": false
+        },
+        {
+          "name": "apply",
+          "kind": "FunctionDeclaration",
+          "default": false
+        }
+      ],
+      "declarations": [
+        {
+          "kind": "VariableStatement",
+          "name": null,
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme', 'shortcuts']",
+          "declarationType": "const",
+          "variables": [
+            {
+              "name": "inject",
+              "type": null,
+              "initializer": "['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme', 'shortcuts']",
+              "initializerKind": "ArrayLiteralExpression",
+              "callable": null,
+              "objectLiteral": null
+            }
+          ]
+        },
+        {
+          "kind": "FunctionDeclaration",
+          "name": "apply",
+          "exported": true,
+          "modifiers": [
+            "ExportKeyword"
+          ],
+          "decorators": [],
+          "typeParameters": [],
+          "text": "export function apply(ctx: Context): void {\n  // let disposed = false\n  // const recovered = new Map<SessionId, Promise<void>>()\n  // ctx.effect(() => () => { disposed = true; recovered.clear() }, 'ui-sidebar-terminal.lifetime')\n  ctx.effect(() => {\n    const sync = (): void => { ctx.webTerminals.retainTabs(ctx.sidebarRight.openTabs.getSnapshot().filter(tab => tab.kind === 'terminal')) }\n    const unsubscribe = ctx.sidebarRight.openTabs.subscribe(sync)\n    sync()\n    return () => { unsubscribe(); ctx.webTerminals.retainTabs([]) }\n  }, 'ui-sidebar-terminal.window-holds')\n  const target = (sessionId: SessionId, key: string): SidebarRightTabParamsMap['terminal'] | undefined =>\n    ctx.sidebarRight.tabDomain.occurrence(sessionId, { id: key as TabId }).navigation.getSnapshot().params\n  const terminalId = (sessionId: SessionId, key: string): WebTerminalId | undefined => {\n    const params = target(sessionId, key)\n    return params !== undefined && 'terminalId' in params ? params.terminalId : undefined\n  }\n  const view = (sessionId: SessionId, key: string) => {\n    const params = target(sessionId, key)\n    const contentId = ctx.sidebarRight.tabDomain.occurrence(sessionId, { id: key as TabId }).navigation.getSnapshot().address\n    return ctx.webTerminals.view(sessionId, key, contentId, terminalId(sessionId, key),\n      params !== undefined && 'shellPath' in params ? params.shellPath : undefined)\n  }\n  const namespace = 'sidebarTerminal'\n  const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'\n  const t = ctx.locale.bind(namespace)\n  ctx.effect(() => ctx.shortcuts.register({\n    id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],\n    defaults: {\n      'desktop:macos': { code: 'Backquote', modifiers: ['control'] },\n      'desktop:windows': { code: 'Backquote', modifiers: ['control'] },\n      'desktop:linux': { code: 'Backquote', modifiers: ['control'] },\n      'web:macos': { code: 'Backquote', modifiers: ['control'] },\n      'web:windows': { code: 'Backquote', modifiers: ['control'] },\n    },\n    regions: ['page', 'editable', 'terminal'], modals: [],\n    resolve: ({ target: element }) => {\n      const target = ctx.sidebarRight.commandTarget(element)\n      if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }\n      return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }\n    },\n  }), 'ui-sidebar-terminal: shortcut')\n  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-terminal.copy')\n  ctx.effect(() => ctx.sidebarRightTabs.register({\n    id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),\n    guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],\n  }), 'ui-sidebar-terminal.type')\n  ctx.effect(() => ctx.sidebarRight.registerCloseHandler('terminal', (sessionId, tab) => {\n    ctx.webTerminals.close(sessionId, tab.id, tab.contentId, terminalId(sessionId, tab.id))\n  }), 'ui-sidebar-terminal.close')\n  const inject = (sessionId: SessionId): TerminalInjected => ({\n    view: key => view(sessionId, key),\n    keyedHooks: { terminal: key => view(sessionId, key).state },\n  })\n  const theme: TerminalBodyInjected['hooks']['theme'] = {\n    getSnapshot: () => ctx.theme.getTheme(),\n    subscribe: listener => ctx.on('theme/change', listener),\n  }\n  ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({\n    name: 'sidebar.right.tab.guide.entry', key: id, locale: namespace,\n    inject: (sessionId): TerminalGuideInjected => ({\n      hooks: { shortcuts: ctx.shortcuts.catalog },\n      loadShells: signal => ctx.webTerminals.launchShells(sessionId, signal),\n      selectShell: (path) => { ctx.webTerminals.selectShell(path) },\n    }),\n  }, TerminalGuide)), 'ui-sidebar-terminal.guide')\n  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(\n    { name: 'sidebar.right.pane.tab', key: id, locale: namespace,\n      inject: (sessionId): TerminalBodyInjected => ({ ...inject(sessionId), hooks: { theme } }),\n    }, LazyTerminalBody,\n  )), 'ui-sidebar-terminal.body')\n  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(\n    { name: 'sidebar.right.pane.tab.title', key: id, locale: namespace, inject }, TerminalTitle,\n  )), 'ui-sidebar-terminal.title')\n  const openAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {\n    for (const info of terminals) {\n      if (info.origin !== 'agent' || info.state !== 'running' || ctx.webTerminals.isRepresented(sessionId, info.id)) continue\n      const before = new Set(ctx.sidebarRight.tabsIn(sessionId).map(tab => tab.id))\n      ctx.sidebarRight.openTabIn(sessionId, 'terminal', { params: { terminalId: info.id } })\n      // Binding before the body mounts keeps the tab attached to this terminal across reload.\n      const opened = ctx.sidebarRight.tabsIn(sessionId).find(tab => tab.kind === 'terminal' && !before.has(tab.id))\n      if (opened !== undefined) ctx.webTerminals.bind(sessionId, opened.contentId, info.id)\n    }\n  }\n  // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent\n  // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it.\n  const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()\n  const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {\n    const listed = new Set(terminals.map(info => info.id))\n    const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))\n    const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')\n    agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))\n    if (ended.size === 0) return\n    for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {\n      const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined\n      if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)\n    }\n  }\n  const watches = new Map<SessionId, AgentTerminalOpenerInjected>()\n  ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({\n    name: 'conversation.session.header.actions', id: 'agent-terminals', locale: namespace,\n    inject: (sessionId): AgentTerminalOpenerInjected => {\n      let watch = watches.get(sessionId)\n      if (watch === undefined) {\n        watch = {\n          watchAgentTerminals: () => ctx.webTerminals.watch(sessionId, (terminals) => {\n            closeEndedAgentTerminals(sessionId, terminals)\n            openAgentTerminals(sessionId, terminals)\n          }),\n        }\n        watches.set(sessionId, watch)\n      }\n      return watch\n    },\n  }, AgentTerminalOpener)), 'ui-sidebar-terminal.agent-terminals')\n  // ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({\n  //   name: 'conversation.session.header.actions', id, locale: namespace,\n  //   inject: (sessionId): TerminalRecoveryInjected => ({\n  //     restore: () => {\n  //       let pending = recovered.get(sessionId)\n  //       if (pending === undefined) {\n  //         for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {\n  //           if (tab.kind === 'terminal') view(sessionId, tab.id)\n  //         }\n  //         pending = ctx.webTerminals.recover(sessionId).then((terminals) => {\n  //           if (disposed) return\n  //           for (const info of terminals) ctx.sidebarRight.openTabIn(sessionId, 'terminal', {\n  //             params: { terminalId: info.id },\n  //           })\n  //         }).catch((error: unknown) => { recovered.delete(sessionId); throw error })\n  //         recovered.set(sessionId, pending)\n  //       }\n  //       return pending\n  //     },\n  //   }),\n  // }, TerminalRecovery)), 'ui-sidebar-terminal.recovery')\n  // ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({\n  //   name: 'shell.overlay', id, locale: namespace,\n  //   inject: (): TerminalCleanupInjected => ({\n  //     hooks: { closeFailures: ctx.webTerminals.closeFailures },\n  //     retryClose: (terminalId) => { ctx.webTerminals.retryClose(terminalId) },\n  //   }),\n  // }, TerminalCleanup)), 'ui-sidebar-terminal.cleanup')\n}",
+          "params": [
+            {
+              "name": "ctx",
+              "type": "Context",
+              "optional": false,
+              "variadic": false,
+              "default": null
+            }
+          ],
+          "returnType": "void",
+          "body": "{\n  // let disposed = false\n  // const recovered = new Map<SessionId, Promise<void>>()\n  // ctx.effect(() => () => { disposed = true; recovered.clear() }, 'ui-sidebar-terminal.lifetime')\n  ctx.effect(() => {\n    const sync = (): void => { ctx.webTerminals.retainTabs(ctx.sidebarRight.openTabs.getSnapshot().filter(tab => tab.kind === 'terminal')) }\n    const unsubscribe = ctx.sidebarRight.openTabs.subscribe(sync)\n    sync()\n    return () => { unsubscribe(); ctx.webTerminals.retainTabs([]) }\n  }, 'ui-sidebar-terminal.window-holds')\n  const target = (sessionId: SessionId, key: string): SidebarRightTabParamsMap['terminal'] | undefined =>\n    ctx.sidebarRight.tabDomain.occurrence(sessionId, { id: key as TabId }).navigation.getSnapshot().params\n  const terminalId = (sessionId: SessionId, key: string): WebTerminalId | undefined => {\n    const params = target(sessionId, key)\n    return params !== undefined && 'terminalId' in params ? params.terminalId : undefined\n  }\n  const view = (sessionId: SessionId, key: string) => {\n    const params = target(sessionId, key)\n    const contentId = ctx.sidebarRight.tabDomain.occurrence(sessionId, { id: key as TabId }).navigation.getSnapshot().address\n    return ctx.webTerminals.view(sessionId, key, contentId, terminalId(sessionId, key),\n      params !== undefined && 'shellPath' in params ? params.shellPath : undefined)\n  }\n  const namespace = 'sidebarTerminal'\n  const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'\n  const t = ctx.locale.bind(namespace)\n  ctx.effect(() => ctx.shortcuts.register({\n    id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],\n    defaults: {\n      'desktop:macos': { code: 'Backquote', modifiers: ['control'] },\n      'desktop:windows': { code: 'Backquote', modifiers: ['control'] },\n      'desktop:linux': { code: 'Backquote', modifiers: ['control'] },\n      'web:macos': { code: 'Backquote', modifiers: ['control'] },\n      'web:windows': { code: 'Backquote', modifiers: ['control'] },\n    },\n    regions: ['page', 'editable', 'terminal'], modals: [],\n    resolve: ({ target: element }) => {\n      const target = ctx.sidebarRight.commandTarget(element)\n      if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }\n      return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }\n    },\n  }), 'ui-sidebar-terminal: shortcut')\n  ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-terminal.copy')\n  ctx.effect(() => ctx.sidebarRightTabs.register({\n    id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),\n    guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],\n  }), 'ui-sidebar-terminal.type')\n  ctx.effect(() => ctx.sidebarRight.registerCloseHandler('terminal', (sessionId, tab) => {\n    ctx.webTerminals.close(sessionId, tab.id, tab.contentId, terminalId(sessionId, tab.id))\n  }), 'ui-sidebar-terminal.close')\n  const inject = (sessionId: SessionId): TerminalInjected => ({\n    view: key => view(sessionId, key),\n    keyedHooks: { terminal: key => view(sessionId, key).state },\n  })\n  const theme: TerminalBodyInjected['hooks']['theme'] = {\n    getSnapshot: () => ctx.theme.getTheme(),\n    subscribe: listener => ctx.on('theme/change', listener),\n  }\n  ctx.effect(() => ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({\n    name: 'sidebar.right.tab.guide.entry', key: id, locale: namespace,\n    inject: (sessionId): TerminalGuideInjected => ({\n      hooks: { shortcuts: ctx.shortcuts.catalog },\n      loadShells: signal => ctx.webTerminals.launchShells(sessionId, signal),\n      selectShell: (path) => { ctx.webTerminals.selectShell(path) },\n    }),\n  }, TerminalGuide)), 'ui-sidebar-terminal.guide')\n  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(\n    { name: 'sidebar.right.pane.tab', key: id, locale: namespace,\n      inject: (sessionId): TerminalBodyInjected => ({ ...inject(sessionId), hooks: { theme } }),\n    }, LazyTerminalBody,\n  )), 'ui-sidebar-terminal.body')\n  ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(\n    { name: 'sidebar.right.pane.tab.title', key: id, locale: namespace, inject }, TerminalTitle,\n  )), 'ui-sidebar-terminal.title')\n  const openAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {\n    for (const info of terminals) {\n      if (info.origin !== 'agent' || info.state !== 'running' || ctx.webTerminals.isRepresented(sessionId, info.id)) continue\n      const before = new Set(ctx.sidebarRight.tabsIn(sessionId).map(tab => tab.id))\n      ctx.sidebarRight.openTabIn(sessionId, 'terminal', { params: { terminalId: info.id } })\n      // Binding before the body mounts keeps the tab attached to this terminal across reload.\n      const opened = ctx.sidebarRight.tabsIn(sessionId).find(tab => tab.kind === 'terminal' && !before.has(tab.id))\n      if (opened !== undefined) ctx.webTerminals.bind(sessionId, opened.contentId, info.id)\n    }\n  }\n  // Terminals each Session's latest roster listed under Agent control. One that leaves the roster while the Agent\n  // controls it was ended by the Agent or its Session, so this window closes the tabs bound to it.\n  const agentControlled = new Map<SessionId, ReadonlySet<WebTerminalId>>()\n  const closeEndedAgentTerminals = (sessionId: SessionId, terminals: readonly WebTerminalInfo[]): void => {\n    const listed = new Set(terminals.map(info => info.id))\n    const ended = new Set([...agentControlled.get(sessionId) ?? []].filter(terminal => !listed.has(terminal)))\n    const controlled = terminals.filter(info => info.origin === 'agent' && info.control === 'agent')\n    agentControlled.set(sessionId, new Set(controlled.map(info => info.id)))\n    if (ended.size === 0) return\n    for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {\n      const bound = tab.kind === 'terminal' ? ctx.webTerminals.boundTerminal(sessionId, tab.contentId) : undefined\n      if (bound !== undefined && ended.has(bound)) ctx.sidebarRight.closeIn(sessionId, tab.id)\n    }\n  }\n  const watches = new Map<SessionId, AgentTerminalOpenerInjected>()\n  ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({\n    name: 'conversation.session.header.actions', id: 'agent-terminals', locale: namespace,\n    inject: (sessionId): AgentTerminalOpenerInjected => {\n      let watch = watches.get(sessionId)\n      if (watch === undefined) {\n        watch = {\n          watchAgentTerminals: () => ctx.webTerminals.watch(sessionId, (terminals) => {\n            closeEndedAgentTerminals(sessionId, terminals)\n            openAgentTerminals(sessionId, terminals)\n          }),\n        }\n        watches.set(sessionId, watch)\n      }\n      return watch\n    },\n  }, AgentTerminalOpener)), 'ui-sidebar-terminal.agent-terminals')\n  // ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({\n  //   name: 'conversation.session.header.actions', id, locale: namespace,\n  //   inject: (sessionId): TerminalRecoveryInjected => ({\n  //     restore: () => {\n  //       let pending = recovered.get(sessionId)\n  //       if (pending === undefined) {\n  //         for (const tab of ctx.sidebarRight.tabsIn(sessionId)) {\n  //           if (tab.kind === 'terminal') view(sessionId, tab.id)\n  //         }\n  //         pending = ctx.webTerminals.recover(sessionId).then((terminals) => {\n  //           if (disposed) return\n  //           for (const info of terminals) ctx.sidebarRight.openTabIn(sessionId, 'terminal', {\n  //             params: { terminalId: info.id },\n  //           })\n  //         }).catch((error: unknown) => { recovered.delete(sessionId); throw error })\n  //         recovered.set(sessionId, pending)\n  //       }\n  //       return pending\n  //     },\n  //   }),\n  // }, TerminalRecovery)), 'ui-sidebar-terminal.recovery')\n  // ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({\n  //   name: 'shell.overlay', id, locale: namespace,\n  //   inject: (): TerminalCleanupInjected => ({\n  //     hooks: { closeFailures: ctx.webTerminals.closeFailures },\n  //     retryClose: (terminalId) => { ctx.webTerminals.retryClose(terminalId) },\n  //   }),\n  // }, TerminalCleanup)), 'ui-sidebar-terminal.cleanup')\n}",
+          "async": false
+        }
+      ],
+      "jsxRoots": []
+    }
+  ]
+}
