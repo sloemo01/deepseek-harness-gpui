@@ -5,7 +5,9 @@ use crate::units::u002::wire::{
     SessionProjectionBaseline,
 };
 use dsh_prelude::serde_json::Value;
-use dsh_prelude::tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use dsh_prelude::tokio::sync::mpsc::{
+    self, UnboundedReceiver, UnboundedSender, WeakUnboundedSender,
+};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -26,6 +28,42 @@ pub trait ControlProjectionSource: Send + Sync {
     fn projection_snapshots(&self) -> Vec<SessionProjectionSnapshot>;
 }
 
+struct StreamRegistration {
+    streams: Arc<Mutex<Vec<UnboundedSender<SessionControlFrame>>>>,
+    sender: WeakUnboundedSender<SessionControlFrame>,
+}
+
+impl Drop for StreamRegistration {
+    fn drop(&mut self) {
+        let Some(sender) = self.sender.upgrade() else {
+            return;
+        };
+        self.streams
+            .lock()
+            .expect("control streams poisoned")
+            .retain(|candidate| !candidate.same_channel(&sender));
+    }
+}
+
+/// One client-side control receiver. Dropping it unregisters the server-side
+/// sender immediately instead of waiting for a later broadcast to prune it.
+pub struct SessionControlStream {
+    receiver: UnboundedReceiver<SessionControlFrame>,
+    _registration: StreamRegistration,
+}
+
+impl SessionControlStream {
+    /// Receive the next control frame, or `None` after every server sender closes.
+    pub async fn recv(&mut self) -> Option<SessionControlFrame> {
+        self.receiver.recv().await
+    }
+
+    /// Dequeue one already buffered frame without waiting.
+    pub fn try_recv(&mut self) -> Result<SessionControlFrame, mpsc::error::TryRecvError> {
+        self.receiver.try_recv()
+    }
+}
+
 /// Owns the Host-wide Session control stream.
 pub struct SessionControlController {
     source: Arc<dyn ControlProjectionSource>,
@@ -43,8 +81,12 @@ impl SessionControlController {
 
     /// Open one generation of Host-wide live control state. The first item is
     /// always exactly one complete baseline.
-    pub fn control(&self) -> UnboundedReceiver<SessionControlFrame> {
+    pub fn control(&self) -> SessionControlStream {
         let (sender, receiver) = mpsc::unbounded_channel();
+        let registration = StreamRegistration {
+            streams: self.streams.clone(),
+            sender: sender.downgrade(),
+        };
         self.streams
             .lock()
             .expect("control streams poisoned")
@@ -52,7 +94,10 @@ impl SessionControlController {
         let _ = sender.send(SessionControlFrame::Baseline {
             value: self.baseline(),
         });
-        receiver
+        SessionControlStream {
+            receiver,
+            _registration: registration,
+        }
     }
 
     /// Publish one projection update to every open stream. Slow-consumer
@@ -106,5 +151,42 @@ impl SessionControlController {
     fn broadcast(&self, frame: SessionControlFrame) {
         let mut streams = self.streams.lock().expect("control streams poisoned");
         streams.retain(|stream| stream.send(frame.clone()).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ControlProjectionSource, SessionControlController, SessionControlFrame};
+
+    struct EmptySource;
+
+    impl ControlProjectionSource for EmptySource {
+        fn projection_snapshots(&self) -> Vec<super::SessionProjectionSnapshot> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn dropping_control_stream_unregisters_without_waiting_for_broadcast() {
+        let controller = SessionControlController::new(std::sync::Arc::new(EmptySource));
+        let first = controller.control();
+        let second = controller.control();
+        assert_eq!(controller.stream_count(), 2);
+        drop(first);
+        assert_eq!(controller.stream_count(), 1);
+        drop(second);
+        assert_eq!(controller.stream_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn close_streams_still_closes_live_receivers() {
+        let controller = SessionControlController::new(std::sync::Arc::new(EmptySource));
+        let mut stream = controller.control();
+        assert!(matches!(
+            stream.try_recv(),
+            Ok(SessionControlFrame::Baseline { .. })
+        ));
+        controller.close_streams();
+        assert_eq!(stream.recv().await, None);
     }
 }

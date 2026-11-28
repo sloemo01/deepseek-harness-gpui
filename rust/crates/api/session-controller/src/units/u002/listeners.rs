@@ -303,6 +303,15 @@ impl<T> ListenerBuffer<T> {
     }
 }
 
+impl<T> Drop for ListenerBuffer<T> {
+    /// Rust stream cancellation drops the consumer-side buffer without a
+    /// language-level `finally`; ownership drop closes the shared input side
+    /// and runs the registered producer cleanup exactly once.
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
 /// Write-only input sharing a ListenerBuffer's storage and lifetime.
 pub struct ListenerBufferInput<Input, T> {
     core: Arc<BufferCore<T>>,
@@ -391,5 +400,41 @@ impl StateListenerRevisions {
     pub fn dispose(&self) {
         self.closed.store(true, Ordering::SeqCst);
         self.notify.notify_waiters();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ListenerBuffer, ListenerBufferInput};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn dropping_buffer_closes_inputs_and_runs_cleanup_once() {
+        let cleanups = Arc::new(AtomicUsize::new(0));
+        let input: ListenerBufferInput<String, String>;
+        {
+            let buffer = ListenerBuffer::<String>::new();
+            input = buffer.create_input(|value: String| vec![value]);
+            let cleanup_count = cleanups.clone();
+            buffer.own(move || {
+                cleanup_count.fetch_add(1, Ordering::SeqCst);
+            });
+            input.append("queued".to_owned());
+            assert!(!buffer.is_closed());
+        }
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+        assert!(input.core.state.lock().expect("buffer state").closed);
+        input.append("after-drop".to_owned());
+        assert!(
+            input
+                .core
+                .state
+                .lock()
+                .expect("buffer state")
+                .inputs
+                .is_empty()
+        );
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
     }
 }

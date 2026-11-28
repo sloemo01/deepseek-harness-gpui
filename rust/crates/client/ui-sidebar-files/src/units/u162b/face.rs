@@ -272,6 +272,13 @@ pub struct FilesFace {
     batching: AtomicBool,
     next_pane_generation: AtomicU64,
     next_search_generation: AtomicU64,
+    store_subscription: Mutex<Option<Box<dyn Fn() + Send + Sync>>>,
+}
+
+impl Drop for FilesFace {
+    fn drop(&mut self) {
+        self.drop_store_subscription();
+    }
 }
 
 impl FilesFace {
@@ -302,9 +309,10 @@ impl FilesFace {
             batching: AtomicBool::new(false),
             next_pane_generation: AtomicU64::new(1),
             next_search_generation: AtomicU64::new(1),
+            store_subscription: Mutex::new(None),
         });
         let weak = Arc::downgrade(&face);
-        face.store.subscribe(Box::new(move || {
+        let unsubscribe = face.store.subscribe(Box::new(move || {
             if let Some(face) = weak.upgrade() {
                 if !face.batching.load(Ordering::SeqCst) {
                     dsh_prelude::tokio::spawn(async move {
@@ -314,11 +322,26 @@ impl FilesFace {
                 }
             }
         }));
+        *face
+            .store_subscription
+            .lock()
+            .expect("files store subscription poisoned") = Some(unsubscribe);
         face
     }
 
     pub fn store(&self) -> FilesStore {
         self.store.clone()
+    }
+
+    fn drop_store_subscription(&mut self) {
+        if let Some(unsubscribe) = self
+            .store_subscription
+            .get_mut()
+            .expect("files store subscription poisoned")
+            .take()
+        {
+            unsubscribe();
+        }
     }
 
     pub fn can_open_hook(&self) -> CanOpenObservable {
