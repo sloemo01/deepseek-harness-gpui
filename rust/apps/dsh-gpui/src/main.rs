@@ -4488,7 +4488,6 @@ impl HarnessShell {
                 );
             });
         }
-||||||| f8938518
         if let Some(enabled) = self
             .setting("action-cards", "enabled")
             .and_then(Value::as_bool)
@@ -5227,7 +5226,7 @@ impl HarnessShell {
                 }
                 self.host_bridge
                     .spawn_rpc("settings/update", args, self.host_events.clone());
-                self.request_settings_describe();
+                self.request_settings_describe(cx);
             }
             AccountCommand::CompleteModelOnboarding => {
                 self.persist_setting("ui-settings-account", "modelOnboarding", json!(false));
