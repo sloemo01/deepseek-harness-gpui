@@ -929,7 +929,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod core_chain_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;

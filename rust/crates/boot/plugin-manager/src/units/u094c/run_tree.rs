@@ -129,10 +129,10 @@ mod tests {
 
     #[test]
     fn injected_liveness_is_used() {
-        let probe = |target: i32| target == -7;
+        let probe: Arc<dyn Fn(i32) -> bool + Send + Sync> = Arc::new(|target: i32| target == -7);
         let internals = RunTreeInternals {
             platform: Some("linux"),
-            alive: Some(&probe),
+            alive: Some(probe),
             wait_ms: None,
         };
         assert!(tree_alive(

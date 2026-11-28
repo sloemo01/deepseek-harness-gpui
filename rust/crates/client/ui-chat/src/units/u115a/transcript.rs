@@ -1586,20 +1586,6 @@ mod tests {
             .map(|kib| kib / 1024.0)
     }
 
-    fn browser_user_row(seq: f64, text: &str) -> BrowserTranscriptRow {
-        BrowserTranscriptRow::Surface(BrowserSurfaceRow {
-            key: format!("user:{seq}"),
-            kind: "user".into(),
-            seq,
-            time: seq,
-            message_id: None,
-            content: vec![json!({"type":"text","text":text})],
-            attachments: Vec::new(),
-            source: None,
-            data: None,
-        })
-    }
-
     #[test]
     #[ignore = "memory measurement harness; run explicitly"]
     fn browser_tail_projection_memory_stays_bounded() {
@@ -1613,7 +1599,7 @@ mod tests {
             diagnostics: Vec::new(),
         };
         let before = rss_mib().expect("ps RSS unavailable");
-        let rows = browser_rows_within(&snapshot, "en", 64 * 1024);
+        let rows = browser_rows_tail_within(&snapshot, "en", 64 * 1024, 256, usize::MAX);
         let during = rss_mib().expect("ps RSS unavailable");
         println!(
             "memsample transcript-projection before_mib={before:.1} during_mib={during:.1} rows={}",
