@@ -25,6 +25,15 @@ fn sanitize_external_text(text: &str) -> String {
         .collect()
 }
 
+fn map_chip_release_offset(offset: usize, releases: &[(usize, usize)]) -> usize {
+    offset
+        + releases
+            .iter()
+            .filter(|(start, _)| offset > *start)
+            .map(|(_, expansion)| expansion)
+            .sum::<usize>()
+}
+
 fn byte_index_at_utf16(text: &str, offset: usize) -> Option<usize> {
     if offset == 0 {
         return Some(0);
@@ -476,12 +485,40 @@ impl DraftEditorRuntime {
             out.extend(replacement);
         }
         self.nodes = out;
+        let releases = self.normalize_command_chip_seat();
+        let caret = map_chip_release_offset(span.start + replacement_len, &releases);
         self.selection = Some(EditSelection {
-            start: span.start + replacement_len,
-            end: span.start + replacement_len,
+            start: caret,
+            end: caret,
         });
         self.commit();
         true
+    }
+
+    /// Keep command chips on the leading seat, mirroring the oracle's node
+    /// transform. This runtime stores hard paragraph breaks inside text nodes,
+    /// so the first inline node is the first child of the first block; every
+    /// command chip anywhere else becomes its literal trimmed token and loses
+    /// the claim. Return each release in pre-transform detect coordinates so
+    /// callers can keep a caret after the atom after the expanded token too.
+    fn normalize_command_chip_seat(&mut self) -> Vec<(usize, usize)> {
+        let mut normalized = Vec::with_capacity(self.nodes.len());
+        let mut releases = Vec::new();
+        let mut cursor = 0usize;
+        for (index, node) in self.nodes.drain(..).enumerate() {
+            let detect_len = node.detect_len();
+            match node {
+                ComposerNode::Command(command) if index != 0 => {
+                    let text = command.claim.token.trim_end().to_owned();
+                    releases.push((cursor, utf16_len(&text).saturating_sub(detect_len)));
+                    Self::push_text_node(&mut normalized, text);
+                }
+                _ => normalized.push(node),
+            }
+            cursor += detect_len;
+        }
+        self.nodes = normalized;
+        releases
     }
 
     fn reference_node(&mut self, reference: ReferenceInsert) -> ComposerNode {
@@ -831,6 +868,16 @@ impl DraftEditorRuntime {
 mod tests {
     use super::*;
     use crate::units::u117a::draft_editor::ReferenceAppearance;
+    use crate::units::u121a::contract_input::SubmitOutcome;
+    use std::sync::Arc;
+
+    fn command_claim() -> CommandClaim {
+        CommandClaim::new(
+            "goal",
+            "/goal ",
+            Arc::new(|_, _, _| Box::pin(async { SubmitOutcome::success() })),
+        )
+    }
 
     fn reference(text: &str) -> ReferenceInsert {
         ReferenceInsert {
@@ -868,6 +915,31 @@ mod tests {
         assert_eq!(editor.projection().detect_text, "hello\u{fffc} ");
         assert_eq!(editor.projection().clipboard_text, "hello@/tmp/a ");
         assert_eq!(editor.projection().occurrences[0].offset, 5);
+    }
+
+    #[test]
+    fn displaced_command_chip_releases_to_literal_token() {
+        let mut editor = DraftEditorRuntime::new();
+        let claim = command_claim();
+        assert!(editor.insert_command(EditSelection { start: 0, end: 0 }, claim, "", false));
+        assert_eq!(editor.projection().detect_text, "\u{fffc} ");
+        assert!(editor.projection().command.is_some());
+        assert!(editor.replace_text(EditSelection { start: 0, end: 0 }, "x"));
+        assert_eq!(editor.projection().detect_text, "x/goal ");
+        assert_eq!(editor.projection().clipboard_text, "x/goal ");
+        assert!(editor.projection().command.is_none());
+        assert_eq!(editor.projection().caret, Some(1));
+    }
+
+    #[test]
+    fn inline_command_chip_immediately_releases_to_literal_token() {
+        let mut editor = DraftEditorRuntime::new();
+        editor.set_draft("say ", false);
+        let claim = command_claim();
+        assert!(editor.insert_command(EditSelection { start: 4, end: 4 }, claim, "", false));
+        assert_eq!(editor.projection().detect_text, "say /goal ");
+        assert!(editor.projection().command.is_none());
+        assert_eq!(editor.projection().caret, Some(10));
     }
 
     #[test]

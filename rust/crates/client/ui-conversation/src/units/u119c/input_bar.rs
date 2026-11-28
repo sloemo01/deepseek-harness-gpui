@@ -5,6 +5,7 @@
 //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
 //! and exact InputBar/ConversationRoot geometry.
 
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -50,6 +51,9 @@ pub struct InputBarFacts {
     pub removed: bool,
     pub running: bool,
     pub retryable_failure: bool,
+    /// Whether the owner can execute the retry continuation. The oracle tests
+    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    pub retry_available: bool,
     pub pending_human_input: bool,
     pub history_open: bool,
     pub submission_pending: bool,
@@ -58,13 +62,22 @@ pub struct InputBarFacts {
     pub plan_active: bool,
     pub has_goal: bool,
     pub command_menu_open: bool,
+    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    pub enter_claimed: bool,
     pub busy_enter: InputSubmitMode,
     pub workspace_trigger_available: bool,
     pub workspace_picker_open: bool,
     pub prompt_denied: bool,
     pub cancel_denied: bool,
     pub upload_denied: bool,
+    /// Whether the owner has an add-files operation. The oracle includes
+    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    /// not enough to accept files.
+    pub file_intake_available: bool,
     pub uploads_pending: bool,
+    /// Exact localized explanation shown when Enter is held by pending uploads.
+    pub uploads_held_text: SharedString,
     pub notice: Option<(NoticeKind, SharedString, u64)>,
     pub toast: Option<(SharedString, u64)>,
     pub owner_placeholder: Option<SharedString>,
@@ -164,6 +177,7 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
         && !facts.subagent
         && empty
         && facts.retryable_failure
+        && facts.retry_available
         && !facts.pending_human_input
         && facts.history_open
         && !facts.submission_pending
@@ -226,6 +240,7 @@ pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
             facts.prompt_denied
         }),
         can_accept_drop: !facts.upload_denied
+            && facts.file_intake_available
             && (!facts.subagent || facts.continuable_subagent)
             && !locked
             && !machine_busy,
@@ -399,6 +414,46 @@ pub fn attachment_error_text(
     }
 }
 
+/// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
+/// Menu/IME claiming happens earlier inside the editor and therefore is not a
+/// variant here.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EnterSubmissionEffect {
+    Ignore,
+    SteerQueue,
+    UploadsHeld,
+    Submit { mode: InputSubmitMode },
+}
+
+/// Mirror `installDraftKeymap`'s submit callback ordering exactly: editable
+/// gate, empty-draft accelerated queue steering, pending-upload explanation,
+/// then queue/steer delivery resolution. Empty ordinary drafts are submitted to
+/// the input machine, whose frozen-slot rules reject them; the view must not
+/// pre-decide that machine concern.
+pub fn enter_submission_effect(
+    facts: &InputBarFacts,
+    decision: &InputBarDecision,
+    accelerated: bool,
+) -> EnterSubmissionEffect {
+    if !decision.editable {
+        return EnterSubmissionEffect::Ignore;
+    }
+    if accelerated && decision.can_steer_queue {
+        return EnterSubmissionEffect::SteerQueue;
+    }
+    if facts.uploads_pending {
+        return EnterSubmissionEffect::UploadsHeld;
+    }
+    EnterSubmissionEffect::Submit {
+        mode: resolve_submit_mode(
+            facts.busy_enter,
+            facts.running,
+            accelerated,
+            decision.steering_available,
+        ),
+    }
+}
+
 /// Slot positions declared by the composer contract.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InputBarSlot {
@@ -427,6 +482,10 @@ pub enum InputBarEvent {
         mode: InputSubmitMode,
         source: SubmissionSource,
     },
+    /// Empty-draft accelerated Enter asks the owner to steer every pending queue row.
+    SteerQueue,
+    /// Enter is held by unfinished/failed uploads; payload is the exact localized explanation.
+    UploadsHeld(SharedString),
     Stop,
     RetryContinuation,
     ToggleCommandMenu,
@@ -449,6 +508,8 @@ pub struct InputBar {
     subscription: Subscription,
     applied_draft_rev: u64,
     context_meter: ContextMeterState,
+    can_submit: Rc<Cell<bool>>,
+    enter_claimed: Rc<Cell<bool>>,
 }
 
 type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
@@ -460,8 +521,16 @@ impl InputBar {
         let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
         let placeholder = input_placeholder(&language, &props.facts, &decision);
-        let editor =
-            cx.new(|cx| ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx));
+        let can_submit = Rc::new(Cell::new(decision.editable));
+        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+        let editor = cx.new(|cx| {
+            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), placeholder, cx);
+            let submit_gate = Rc::clone(&can_submit);
+            input.set_can_submit(move |_| submit_gate.get());
+            let enter_gate = Rc::clone(&enter_claimed);
+            input.set_enter_arbitration(move |_| enter_gate.get());
+            input
+        });
         let subscription =
             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
                 ComposerInputEvent::DraftChanged => {
@@ -471,21 +540,21 @@ impl InputBar {
                 }
                 ComposerInputEvent::Submit { modified } => {
                     let decision = derive_input_bar(&this.props.facts);
-                    if decision.primary_disabled || !decision.editable {
-                        return;
+                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+                        EnterSubmissionEffect::Ignore => {}
+                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+                            this.props.facts.uploads_held_text.clone(),
+                        )),
+                        EnterSubmissionEffect::Submit { mode } => {
+                            let draft = editor.read(cx).draft().text().to_owned();
+                            cx.emit(InputBarEvent::Submit {
+                                draft,
+                                mode,
+                                source: SubmissionSource::Enter,
+                            });
+                        }
                     }
-                    let mode = resolve_submit_mode(
-                        this.props.facts.busy_enter,
-                        this.props.facts.running,
-                        *modified,
-                        decision.steering_available,
-                    );
-                    let draft = editor.read(cx).draft().text().to_owned();
-                    cx.emit(InputBarEvent::Submit {
-                        draft,
-                        mode,
-                        source: SubmissionSource::Enter,
-                    });
                 }
             });
         let applied_draft_rev = props.facts.draft_rev;
@@ -497,6 +566,8 @@ impl InputBar {
             subscription,
             applied_draft_rev,
             context_meter,
+            can_submit,
+            enter_claimed,
         }
     }
 
@@ -511,6 +582,8 @@ impl InputBar {
             && props.facts.draft != self.editor.read(cx).draft().text();
         let language = props.language.to_string();
         let decision = derive_input_bar(&props.facts);
+        self.can_submit.set(decision.editable);
+        self.enter_claimed.set(props.facts.enter_claimed);
         let placeholder = input_placeholder(&language, &props.facts, &decision);
         self.editor.update(cx, |editor, cx| {
             editor.set_placeholder(placeholder, cx);
@@ -982,6 +1055,48 @@ mod tests {
     fn image_size_format_matches_ts() {
         assert_eq!(image_size_text(10 * 1024 * 1024), "10MB");
         assert_eq!(image_size_text(10 * 1024 * 1024 + 512 * 1024), "10.5MB");
+    }
+
+    #[test]
+    fn enter_effect_orders_steering_uploads_and_submission_like_oracle() {
+        let mut f = facts();
+        f.draft = "hello".into();
+        f.running = true;
+        f.busy_enter = InputSubmitMode::Queue;
+        let d = derive_input_bar(&f);
+        assert_eq!(
+            enter_submission_effect(&f, &d, false),
+            EnterSubmissionEffect::Submit {
+                mode: InputSubmitMode::Queue
+            }
+        );
+        f.uploads_pending = true;
+        assert_eq!(
+            enter_submission_effect(&f, &d, false),
+            EnterSubmissionEffect::UploadsHeld
+        );
+        f.uploads_pending = false;
+        f.draft.clear();
+        f.queue_len = 2;
+        let d = derive_input_bar(&f);
+        assert_eq!(
+            enter_submission_effect(&f, &d, true),
+            EnterSubmissionEffect::SteerQueue
+        );
+    }
+
+    #[test]
+    fn retry_and_drop_require_their_owner_capabilities() {
+        let mut f = facts();
+        f.retryable_failure = true;
+        f.history_open = true;
+        assert!(!derive_input_bar(&f).primary_retries);
+        f.retry_available = true;
+        assert!(derive_input_bar(&f).primary_retries);
+
+        assert!(!derive_input_bar(&f).can_accept_drop);
+        f.file_intake_available = true;
+        assert!(derive_input_bar(&f).can_accept_drop);
     }
 
     #[test]
