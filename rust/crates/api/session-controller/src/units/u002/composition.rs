@@ -303,10 +303,13 @@ mod tests {
         AttachmentFailure, CommandAgentFacade, CommandInboxSnapshot, ForkSeedFacade,
         PromptUploadBinding, StoredImage, WorkspaceFacade,
     };
-    use crate::units::u002::live::{MaterializedSessionMap, StaticDefaultModel};
+    use crate::units::u002::live::{
+        MaterializedSessionMap, StaticDefaultModel, observe_agent_running_status,
+    };
     use crate::units::u002::wire::{ModelSelection, SessionWireEvent, SessionWireHeader};
     use crate::units::u003::host::SessionCommandPort;
     use crate::units::u003::wire::PromptMode;
+    use dsh_core_agent::units::u031b::AgentRuntimeStatus;
     use dsh_core_agent_loop::{
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
         PreparedModel, StreamChunk, TokenUsage,
@@ -373,6 +376,51 @@ mod tests {
                 }),
             ];
             Ok(stream::iter(chunks).boxed())
+        }
+    }
+
+    struct ActiveStreamModel {
+        started: tokio::sync::mpsc::UnboundedSender<()>,
+    }
+
+    struct ActiveStreamPrepared {
+        route: ModelRoute,
+        started: tokio::sync::mpsc::UnboundedSender<()>,
+    }
+
+    #[async_trait]
+    impl ModelAdapter for ActiveStreamModel {
+        async fn prepare(
+            &self,
+            route: &ModelRoute,
+            _signal: &Cancellation,
+        ) -> Result<Box<dyn PreparedModel>, Failure> {
+            Ok(Box::new(ActiveStreamPrepared {
+                route: route.clone(),
+                started: self.started.clone(),
+            }))
+        }
+    }
+
+    impl PreparedModel for ActiveStreamPrepared {
+        fn route(&self) -> &ModelRoute {
+            &self.route
+        }
+
+        fn stream(
+            self: Box<Self>,
+            _request: ModelRequest,
+            _signal: Cancellation,
+        ) -> Result<ModelStream, Failure> {
+            let _ = self.started.send(());
+            let first = stream::once(async move {
+                Ok(StreamChunk::TextDelta {
+                    index: 0,
+                    text: "active stream chunk".into(),
+                })
+            });
+            let pending = stream::pending::<Result<StreamChunk, Failure>>();
+            Ok(first.chain(pending).boxed())
         }
     }
 
@@ -519,13 +567,17 @@ mod tests {
     }
 
     fn composition() -> NativeSessionComposition {
+        composition_with_model(Arc::new(ScriptedModel))
+    }
+
+    fn composition_with_model(model_adapter: Arc<dyn ModelAdapter>) -> NativeSessionComposition {
         NativeSessionComposition::compose(NativeSessionServices {
             materialized: Arc::new(MaterializedSessionMap::new()),
             persistence: None,
             default_model_provider: Arc::new(StaticDefaultModel(model())),
             fs: None,
             turn_composition: TurnCompositionServices::new(
-                Arc::new(ScriptedModel),
+                model_adapter,
                 Arc::new(ToolRegistry::new()),
             ),
             presets: None,
@@ -639,6 +691,71 @@ mod tests {
             .expect("command facade for live agent");
         let snapshot = CommandAgentFacade::inbox_snapshot(&*facade);
         assert_eq!(snapshot, CommandInboxSnapshot::default());
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn running_status_is_true_during_active_stream_and_false_after_cancel() {
+        let (started_tx, mut started_rx) = tokio::sync::mpsc::unbounded_channel();
+        let composition = composition_with_model(Arc::new(ActiveStreamModel {
+            started: started_tx,
+        }));
+        let statuses = Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+        let status_sink = statuses.clone();
+        observe_agent_running_status(&composition.host.live_registry(), move |_id, running| {
+            status_sink
+                .lock()
+                .expect("status sink lock poisoned")
+                .push(running);
+        });
+        let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+        port.create(u3::SessionCreateRequest {
+            workspace_id: None,
+            cwd: Some("/tmp".into()),
+            session_id: Some("running-stream".into()),
+            agent_preset: None,
+        })
+        .await
+        .expect("create running-stream session");
+        port.prompt(
+            u3::SessionPromptRequest {
+                request_id: "rpc-running-stream".into(),
+                session_id: "running-stream".into(),
+                mode: PromptMode::Queue,
+                content: vec![u3::PromptContentPart::Text {
+                    text: "stream until cancelled".into(),
+                }],
+                client_time_zone: None,
+            },
+            prompt_source(),
+        )
+        .await
+        .expect("prompt admitted");
+
+        tokio::time::timeout(Duration::from_secs(5), started_rx.recv())
+            .await
+            .expect("model stream started")
+            .expect("model stream channel open");
+        let agent = composition
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from("running-stream"))
+            .expect("live running-stream agent");
+        assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+        assert_eq!(statuses.lock().unwrap().last(), Some(&true));
+
+        port.cancel(u3::SessionCancelRequest {
+            session_id: "running-stream".into(),
+        })
+        .expect("cancel admitted");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if statuses.lock().unwrap().last() == Some(&false) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(statuses.lock().unwrap().last(), Some(&false));
+        assert_eq!(agent.status(), AgentRuntimeStatus::Idle);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

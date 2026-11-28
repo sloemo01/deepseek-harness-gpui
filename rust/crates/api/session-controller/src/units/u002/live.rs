@@ -52,6 +52,30 @@ use crate::units::u002::wire::{
 use crate::units::u003::wire::SessionId as WireSessionId;
 use crate::units::u010b::assistant_streams::SessionAssistantStreamsListener;
 
+/// Mirror the oracle `agent/status` fan-out for one live registry. The sink
+/// receives `(agent.id, status === 'running')` synchronously at every Agent
+/// status edge for Agents already live and every Agent created later.
+pub fn observe_agent_running_status(
+    registry: &LiveAgentRegistry,
+    sink: impl Fn(&CoreSessionId, bool) + Send + Sync + 'static,
+) {
+    let sink = Arc::new(sink);
+    let attach = |agent: &Arc<Agent>, sink: Arc<dyn Fn(&CoreSessionId, bool) + Send + Sync>| {
+        let id = agent.id();
+        agent.observe_status(move |status| {
+            sink(&id, status == AgentRuntimeStatus::Running);
+        });
+    };
+    for agent in registry.list() {
+        attach(&agent, sink.clone());
+    }
+    registry.observe_lifecycle(move |agent, edge| {
+        if edge == AgentLifecycleEdge::Created {
+            attach(agent, sink.clone());
+        }
+    });
+}
+
 /// Convert a core Session header into the exact browser wire shape.
 pub fn core_header_to_wire(header: &CoreSessionHeader) -> SessionWireHeader {
     SessionWireHeader {
@@ -1387,6 +1411,45 @@ mod tests {
             crate::units::u002::agent::ObservationSource::Live
         );
         assert_eq!(live_observation.persisted_event_count, None);
+    }
+
+    #[test]
+    fn running_status_bridge_republishes_turn_and_cancel_terminal_edges() {
+        let registry = LiveAgentRegistry::new();
+        let observed = Arc::new(Mutex::new(Vec::<(String, bool)>::new()));
+        let sink = observed.clone();
+        observe_agent_running_status(&registry, move |session_id, running| {
+            sink.lock()
+                .expect("observed status lock poisoned")
+                .push((session_id.as_str().to_owned(), running));
+        });
+        let agent = registry
+            .activate(
+                LiveSession::new(core_header("running-contract"), vec![]).unwrap(),
+                AgentOptions::default(),
+            )
+            .unwrap();
+        assert!(observed.lock().unwrap().is_empty());
+
+        let _active = agent.begin_driver_turn(1).unwrap();
+        assert_eq!(agent.status(), AgentRuntimeStatus::Running);
+        agent.end_driver_turn(1);
+        assert_eq!(agent.status(), AgentRuntimeStatus::Idle);
+
+        let cancelled = agent.begin_driver_turn(2).unwrap();
+        agent.cancel(CancelCause::User, false).unwrap();
+        assert!(cancelled.cause().is_some());
+        agent.end_driver_turn(1);
+
+        assert_eq!(
+            observed.lock().unwrap().as_slice(),
+            &[
+                ("running-contract".to_owned(), true),
+                ("running-contract".to_owned(), false),
+                ("running-contract".to_owned(), true),
+                ("running-contract".to_owned(), false),
+            ]
+        );
     }
 
     #[tokio::test]

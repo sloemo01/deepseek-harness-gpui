@@ -32,7 +32,9 @@ use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
 use dsh_api_session_controller::units::u002::composer::{
     ModelApiKeyResolver, TurnCompositionServices,
 };
-use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
+use dsh_api_session_controller::units::u002::live::{
+    LiveAgentHost, StaticDefaultModel, observe_agent_running_status,
+};
 use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
 use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
 use dsh_api_session_controller::units::u003::host::SessionCommandServing;
@@ -1781,6 +1783,7 @@ pub struct BrowserBackend {
     session_create_lock: AsyncMutex<()>,
     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
     agent_host: LiveAgentHost,
+    host_event_broker: Arc<SyncMutex<Option<RemoteEventBroker>>>,
     default_model: AgentModelSelection,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
@@ -2029,6 +2032,7 @@ impl BrowserBackend {
             session_create_lock: AsyncMutex::new(()),
             command_serving: SyncMutex::new(None),
             agent_host,
+            host_event_broker: Arc::new(SyncMutex::new(None)),
             default_model,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
@@ -2037,6 +2041,7 @@ impl BrowserBackend {
             home,
             cwd,
         });
+        backend.install_session_status_events();
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         Ok(backend)
     }
@@ -2053,6 +2058,36 @@ impl BrowserBackend {
     /// Forward committed settings revisions through the Host's Remote event owner.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
         self.settings.set_event_broker(broker);
+    }
+
+    /// Forward live Session status edges through the Host's Remote event owner.
+    pub fn install_session_event_broker(&self, broker: RemoteEventBroker) {
+        *self
+            .host_event_broker
+            .lock()
+            .expect("host event broker lock poisoned") = Some(broker);
+    }
+
+    /// Mirror the oracle Host's `agent/status` edge into the public
+    /// `api-session/status` notification. Agent status is authoritative; this
+    /// adapter deliberately does not infer running state from journal events.
+    fn install_session_status_events(&self) {
+        let brokers = self.host_event_broker.clone();
+        observe_agent_running_status(
+            &self.agent_host.live_registry(),
+            move |session_id, running| {
+                let broker = brokers
+                    .lock()
+                    .expect("host event broker lock poisoned")
+                    .clone();
+                if let Some(broker) = broker {
+                    broker.publish_notification(
+                        "api-session/status",
+                        vec![json!(session_id.as_str()), json!(running)],
+                    );
+                }
+            },
+        );
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
