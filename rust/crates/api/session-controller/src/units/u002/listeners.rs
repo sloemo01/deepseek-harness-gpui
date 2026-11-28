@@ -303,6 +303,12 @@ impl<T> ListenerBuffer<T> {
     }
 }
 
+impl<T> Drop for ListenerBuffer<T> {
+    fn drop(&mut self) {
+        self.dispose();
+    }
+}
+
 /// Write-only input sharing a ListenerBuffer's storage and lifetime.
 pub struct ListenerBufferInput<Input, T> {
     core: Arc<BufferCore<T>>,
@@ -391,5 +397,42 @@ impl StateListenerRevisions {
     pub fn dispose(&self) {
         self.closed.store(true, Ordering::SeqCst);
         self.notify.notify_waiters();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn dropping_listener_buffer_runs_owned_cleanup_even_when_input_survives() {
+        let cleanups = Arc::new(AtomicUsize::new(0));
+        let buffer = ListenerBuffer::<u64>::new();
+        let input = buffer.create_input(|value: u64| vec![value]);
+        let observed = Arc::clone(&cleanups);
+        buffer.own(move || {
+            observed.fetch_add(1, Ordering::SeqCst);
+        });
+
+        drop(buffer);
+        input.append(7);
+
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn explicit_dispose_then_drop_runs_cleanup_exactly_once() {
+        let cleanups = Arc::new(AtomicUsize::new(0));
+        let buffer = ListenerBuffer::<u64>::new();
+        let observed = Arc::clone(&cleanups);
+        buffer.own(move || {
+            observed.fetch_add(1, Ordering::SeqCst);
+        });
+
+        buffer.dispose();
+        drop(buffer);
+
+        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
     }
 }

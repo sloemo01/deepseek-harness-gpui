@@ -359,7 +359,7 @@ impl SessionManager {
 
     /// Stop catalog activity and dispose every resident Session.
     pub async fn dispose(self: &Arc<Self>) {
-        let sessions = {
+        let (sessions, subscriptions) = {
             let mut state = self.lock();
             state.disposed = true;
             state.list_mutations = None;
@@ -370,12 +370,22 @@ impl SessionManager {
             }
             state.projection_cancel.clear();
             state.addresses.clear();
-            state
-                .sessions
-                .drain()
-                .map(|(_, session)| session)
-                .collect::<Vec<_>>()
+            (
+                state
+                    .sessions
+                    .drain()
+                    .map(|(_, session)| session)
+                    .collect::<Vec<_>>(),
+                state
+                    .projection_subscriptions
+                    .drain()
+                    .map(|(_, unsubscribe)| unsubscribe)
+                    .collect::<Vec<_>>(),
+            )
         };
+        for unsubscribe in subscriptions {
+            unsubscribe();
+        }
         futures::future::join_all(
             sessions
                 .into_iter()
@@ -392,9 +402,9 @@ impl SessionManager {
         let store = ProjectionValueStore::new();
         let weak = Arc::downgrade(self);
         let watched = session_id.clone();
-        let projections = store.clone();
+        let projections = store.downgrade();
         let subscription = store.subscribe_any(Arc::new(move || {
-            let Some(manager) = weak.upgrade() else {
+            let (Some(manager), Some(projections)) = (weak.upgrade(), projections.upgrade()) else {
                 return;
             };
             let blank_false = projections
@@ -831,7 +841,7 @@ impl SessionManager {
             .unwrap_or(true);
         if !durable_subagent && catalog_empty {
             state.projection_stores.remove(session_id);
-            state.projection_subscriptions.remove(session_id);
+            remove_projection_subscription(&mut state, session_id);
         }
         let retained = retained_ids(&state);
         if !retained.contains(session_id) {
@@ -974,6 +984,12 @@ fn parse_subagent_mode(mode: Option<&str>) -> SubagentMode {
         Some("continuable") => SubagentMode::Continuable,
         Some("external") => SubagentMode::External,
         _ => SubagentMode::Unknown,
+    }
+}
+
+fn remove_projection_subscription(state: &mut ManagerState, session_id: &SessionId) {
+    if let Some(unsubscribe) = state.projection_subscriptions.remove(session_id) {
+        unsubscribe();
     }
 }
 
@@ -1223,4 +1239,35 @@ fn workspace_attach_session_id(error: &RemoteFailure) -> Option<SessionId> {
         .get("sessionId")
         .and_then(Value::as_str)
         .map(SessionId::new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn removing_projection_subscription_unsubscribes_and_releases_weakly_captured_store() {
+        let session_id = SessionId::new("removed-session");
+        let store = ProjectionValueStore::new();
+        let weak = store.downgrade();
+        let listener_weak = weak.clone();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let observed = Arc::clone(&calls);
+        let subscription = store.subscribe_any(Arc::new(move || {
+            let _ = listener_weak.upgrade();
+            observed.fetch_add(1, Ordering::SeqCst);
+        }));
+        let mut state = ManagerState::default();
+        state
+            .projection_subscriptions
+            .insert(session_id.clone(), subscription);
+
+        remove_projection_subscription(&mut state, &session_id);
+        store.apply("title", Value::from("done"), 1);
+
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+        drop(store);
+        assert!(weak.upgrade().is_none());
+    }
 }

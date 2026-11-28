@@ -10,7 +10,7 @@ use super::wire::{
     JsonValue, SessionProjectionBaseline, SessionProjectionValues, SessionSeqCursor,
 };
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, Weak};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Row {
@@ -44,9 +44,33 @@ pub struct ProjectionValueStore {
     inner: Arc<RwLock<ProjectionInner>>,
 }
 
+/// Weak reference used by listener closures so callback registration cannot
+/// create a store → listener → store ownership cycle.
+#[derive(Clone)]
+pub struct ProjectionValueStoreWeak {
+    inner: Weak<RwLock<ProjectionInner>>,
+}
+
+impl ProjectionValueStoreWeak {
+    /// Upgrade while the store is still owned by a live consumer.
+    pub fn upgrade(&self) -> Option<ProjectionValueStore> {
+        self.inner
+            .upgrade()
+            .map(|inner| ProjectionValueStore { inner })
+    }
+}
+
 impl ProjectionValueStore {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Downgrade for callbacks registered inside this store. Listener closures
+    /// must use this weak form when they need to read the store that owns them.
+    pub fn downgrade(&self) -> ProjectionValueStoreWeak {
+        ProjectionValueStoreWeak {
+            inner: Arc::downgrade(&self.inner),
+        }
     }
 
     /// Current whole value for a key, or `None` while the capability is absent.
@@ -242,5 +266,41 @@ impl ProjectionValueStore {
         for listener in key_listeners.into_iter().chain(any_listeners) {
             listener();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn unsubscribe_any_removes_the_registered_listener() {
+        let store = ProjectionValueStore::new();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let observed = Arc::clone(&calls);
+        let unsubscribe = store.subscribe_any(Arc::new(move || {
+            observed.fetch_add(1, Ordering::SeqCst);
+        }));
+
+        unsubscribe();
+        store.apply("title", JsonValue::from("done"), 1);
+
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn weak_listener_capture_does_not_keep_projection_store_alive() {
+        let store = ProjectionValueStore::new();
+        let weak = store.downgrade();
+        let listener_weak = weak.clone();
+        let unsubscribe = store.subscribe_any(Arc::new(move || {
+            let _ = listener_weak.upgrade();
+        }));
+
+        drop(store);
+        drop(unsubscribe);
+
+        assert!(weak.upgrade().is_none());
     }
 }

@@ -4,10 +4,14 @@ use crate::units::u002::wire::{
     ProjectionChange, SessionControlBaseline, SessionControlFrame, SessionId,
     SessionProjectionBaseline,
 };
+use dsh_prelude::futures::Stream;
 use dsh_prelude::serde_json::Value;
 use dsh_prelude::tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use std::collections::BTreeMap;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll};
 
 /// One attached Session's exact projection snapshot.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,10 +30,54 @@ pub trait ControlProjectionSource: Send + Sync {
     fn projection_snapshots(&self) -> Vec<SessionProjectionSnapshot>;
 }
 
+type ControlStreams = Arc<Mutex<Vec<(u64, UnboundedSender<SessionControlFrame>)>>>;
+
+/// One open control-stream generation.
+///
+/// Dropping this receiver removes the controller registration immediately,
+/// matching the oracle generator's `finally` unsubscribe when remote iteration
+/// ends. The controller therefore does not need a later projection broadcast
+/// to reclaim abandoned streams.
+pub struct SessionControlStream {
+    id: u64,
+    receiver: UnboundedReceiver<SessionControlFrame>,
+    streams: ControlStreams,
+}
+
+impl SessionControlStream {
+    /// Receive the next frame.
+    pub async fn recv(&mut self) -> Option<SessionControlFrame> {
+        self.receiver.recv().await
+    }
+
+    /// Try to receive one already queued frame.
+    pub fn try_recv(&mut self) -> Result<SessionControlFrame, mpsc::error::TryRecvError> {
+        self.receiver.try_recv()
+    }
+}
+
+impl Stream for SessionControlStream {
+    type Item = SessionControlFrame;
+
+    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        self.receiver.poll_recv(cx)
+    }
+}
+
+impl Drop for SessionControlStream {
+    fn drop(&mut self) {
+        self.streams
+            .lock()
+            .expect("control streams poisoned")
+            .retain(|(id, _)| *id != self.id);
+    }
+}
+
 /// Owns the Host-wide Session control stream.
 pub struct SessionControlController {
     source: Arc<dyn ControlProjectionSource>,
-    streams: Arc<Mutex<Vec<UnboundedSender<SessionControlFrame>>>>,
+    streams: ControlStreams,
+    next_stream: AtomicU64,
 }
 
 impl SessionControlController {
@@ -38,26 +86,33 @@ impl SessionControlController {
         Self {
             source,
             streams: Arc::new(Mutex::new(Vec::new())),
+            next_stream: AtomicU64::new(1),
         }
     }
 
     /// Open one generation of Host-wide live control state. The first item is
     /// always exactly one complete baseline.
-    pub fn control(&self) -> UnboundedReceiver<SessionControlFrame> {
+    pub fn control(&self) -> SessionControlStream {
         let (sender, receiver) = mpsc::unbounded_channel();
+        let id = self.next_stream.fetch_add(1, Ordering::Relaxed);
         self.streams
             .lock()
             .expect("control streams poisoned")
-            .push(sender.clone());
+            .push((id, sender.clone()));
         let _ = sender.send(SessionControlFrame::Baseline {
             value: self.baseline(),
         });
-        receiver
+        SessionControlStream {
+            id,
+            receiver,
+            streams: Arc::clone(&self.streams),
+        }
     }
 
     /// Publish one projection update to every open stream. Slow-consumer
     /// backpressure is intentionally unbounded like the oracle's in-process
-    /// queue; terminal stream failure removes that stream on the next send.
+    /// queue; receiver drop normally unregisters immediately, with send-time
+    /// retention as the terminal-failure backstop.
     pub fn broadcast_projection(
         &self,
         session_id: SessionId,
@@ -105,6 +160,58 @@ impl SessionControlController {
 
     fn broadcast(&self, frame: SessionControlFrame) {
         let mut streams = self.streams.lock().expect("control streams poisoned");
-        streams.retain(|stream| stream.send(frame.clone()).is_ok());
+        streams.retain(|(_, stream)| !stream.is_closed() && stream.send(frame.clone()).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct EmptySource;
+
+    impl ControlProjectionSource for EmptySource {
+        fn projection_snapshots(&self) -> Vec<SessionProjectionSnapshot> {
+            Vec::new()
+        }
+    }
+
+    fn controller() -> SessionControlController {
+        SessionControlController::new(Arc::new(EmptySource))
+    }
+
+    #[test]
+    fn dropping_control_stream_unregisters_without_waiting_for_broadcast() {
+        let controller = controller();
+        let stream = controller.control();
+        assert_eq!(controller.stream_count(), 1);
+
+        drop(stream);
+
+        assert_eq!(controller.stream_count(), 0);
+    }
+
+    #[test]
+    fn dropping_one_control_stream_leaves_other_generations_registered() {
+        let controller = controller();
+        let first = controller.control();
+        let second = controller.control();
+        assert_eq!(controller.stream_count(), 2);
+
+        drop(first);
+
+        assert_eq!(controller.stream_count(), 1);
+        drop(second);
+        assert_eq!(controller.stream_count(), 0);
+    }
+
+    #[test]
+    fn control_stream_still_opens_with_exactly_one_baseline() {
+        let controller = controller();
+        let mut stream = controller.control();
+
+        let frame = stream.try_recv().expect("opening baseline");
+        assert!(matches!(frame, SessionControlFrame::Baseline { .. }));
+        assert!(stream.try_recv().is_err());
     }
 }
