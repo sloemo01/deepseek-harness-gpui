@@ -77,7 +77,9 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 };
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
-use dsh_client_ui_chat::units::u115a::settings::PerformanceUsageMode;
+use dsh_client_ui_chat::units::u115a::settings::{
+    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+};
 use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
@@ -92,6 +94,9 @@ use dsh_client_ui_chat::units::u115a::transcript::{
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+    TranscriptPreferenceSelection, TranscriptViewRowView,
+};
 use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
@@ -99,6 +104,7 @@ use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_runnin
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
+use dsh_client_ui_conversation::units::u117a::input_machine::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
@@ -107,6 +113,7 @@ use dsh_client_ui_conversation::units::u117c::{
 use dsh_client_ui_conversation::units::u121c::{
     CONTEXT_BREAKDOWN_KEY, CONTEXT_PRESSURE_KEY, decode_context_breakdown, decode_context_pressure,
 };
+use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_directory_picker_native::units::u134c::LocalDirectoryPicker;
 use dsh_client_ui_entry_customization::units::u139c::{
     self as entry_customization, Entry as SidebarMenuEntry, EntryFocusHandles, EntryIconRequest,
@@ -1707,6 +1714,7 @@ async fn permission_event_generation(
     events: &mpsc::Sender<HostEvent>,
     invalidation_pending: &Arc<AtomicBool>,
     settings_invalidation_pending: &Arc<AtomicBool>,
+    models_invalidation_pending: &Arc<AtomicBool>,
 ) -> Result<(), HostRpcError> {
     use tokio_tungstenite::tungstenite::Message;
 
@@ -1783,6 +1791,15 @@ async fn permission_event_generation(
                         Some("settings/document-updated") => {
                             ("settings/document-updated", settings_invalidation_pending)
                         }
+                        Some("credentials/record-updated") => {
+                            ("credentials/record-updated", models_invalidation_pending)
+                        }
+                        Some("credentials/reference-updated") => {
+                            ("credentials/reference-updated", models_invalidation_pending)
+                        }
+                        Some("llm/adapters-updated") => {
+                            ("llm/adapters-updated", models_invalidation_pending)
+                        }
                         _ => continue,
                     };
                     if !pending.swap(true, Ordering::SeqCst)
@@ -1826,6 +1843,7 @@ fn start_permission_event_listener(
     events: mpsc::Sender<HostEvent>,
     invalidation_pending: Arc<AtomicBool>,
     settings_invalidation_pending: Arc<AtomicBool>,
+    models_invalidation_pending: Arc<AtomicBool>,
 ) {
     let runtime = bridge.runtime.clone();
     runtime.spawn(async move {
@@ -1835,6 +1853,7 @@ fn start_permission_event_listener(
                 &events,
                 &invalidation_pending,
                 &settings_invalidation_pending,
+                &models_invalidation_pending,
             )
             .await;
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -2327,6 +2346,9 @@ struct HarnessShell {
     settings_writable: bool,
     settings_error: Option<String>,
     language_menu_open: bool,
+    preference_menu_open: Option<String>,
+    transcript_preferences: Entity<TranscriptViewRowView>,
+    enter_behavior_row: Entity<EnterBehaviorRow>,
     theme_runtime: Arc<ThemeRuntime>,
     appearance_row: Entity<ThemeAppearanceRow>,
     font_settings_group: Entity<FontSettingsGroup>,
@@ -2342,6 +2364,7 @@ struct HarnessShell {
     permission_refresh_after_pending: bool,
     permission_invalidation_pending: Arc<AtomicBool>,
     settings_invalidation_pending: Arc<AtomicBool>,
+    models_invalidation_pending: Arc<AtomicBool>,
     models_store: Arc<ModelsSettingsStore>,
     settings_account_section: Option<SettingsSectionRegistration>,
     _browser_settings_report: BrowserActivationReport,
@@ -3340,16 +3363,59 @@ impl HarnessShell {
         let font_events = cx.observe(&font_settings_group, |this, _, cx| {
             this.theme_rows_changed(cx);
         });
+        let transcript_bridge = host_bridge.clone();
+        let transcript_events = host_events.clone();
+        let transcript_preferences = cx.new(|_| {
+            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+                let (key, value) = match selection {
+                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                        ("collapseTiming", timing.as_str())
+                    }
+                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                        ("foldedReplies", replies.as_str())
+                    }
+                };
+                transcript_bridge.spawn_rpc(
+                    "settings/mutate",
+                    vec![
+                        json!("ui-chat"),
+                        json!([{ "op": "set", "path": [key], "value": value }]),
+                    ],
+                    transcript_events.clone(),
+                );
+            }))
+        });
+        let enter_bridge = host_bridge.clone();
+        let enter_events = host_events.clone();
+        let enter_behavior_row = cx.new(|cx| {
+            EnterBehaviorRow::new(
+                InputSubmitMode::Queue,
+                move |behavior| {
+                    enter_bridge.spawn_rpc(
+                        "settings/mutate",
+                        vec![
+                            json!("ui-conversation"),
+                            json!([{ "op": "set", "path": ["busyEnter"], "value": match behavior { InputSubmitMode::Queue => "queue", InputSubmitMode::Steer => "steer" } }]),
+                        ],
+                        enter_events.clone(),
+                    );
+                },
+                cx,
+            )
+        });
         let theme_snapshot = theme_runtime.snapshot();
         let default_text_family = cx.theme().typography.text_family.to_string();
         let default_code_family = cx.theme().typography.code_family.to_string();
         let permission_invalidation_pending = Arc::new(AtomicBool::new(false));
         let settings_invalidation_pending = Arc::new(AtomicBool::new(false));
+        let models_invalidation_pending = Arc::new(AtomicBool::new(false));
         start_permission_event_listener(
             host_bridge.clone(),
             host_events.clone(),
             permission_invalidation_pending.clone(),
             settings_invalidation_pending.clone(),
+            models_invalidation_pending.clone(),
         );
         let permission_picker = cx.new(|cx| {
             PermissionPicker::new(
@@ -3459,6 +3525,9 @@ impl HarnessShell {
             settings_writable: false,
             settings_error: None,
             language_menu_open: false,
+            preference_menu_open: None,
+            transcript_preferences,
+            enter_behavior_row,
             theme_runtime,
             appearance_row,
             font_settings_group,
@@ -3474,6 +3543,7 @@ impl HarnessShell {
             permission_refresh_after_pending: false,
             permission_invalidation_pending,
             settings_invalidation_pending,
+            models_invalidation_pending,
             models_store,
             settings_account_section: None,
             _browser_settings_report: browser_settings_report,
@@ -3851,6 +3921,7 @@ impl HarnessShell {
         }
         self.settings_values.insert(ns, value);
         self.project_permission_picker(cx);
+        self.sync_general_preference_rows(cx);
     }
 
     fn spawn_permission_read(&mut self, read: permission_domain::Read, cx: &mut Context<Self>) {
@@ -4156,6 +4227,18 @@ impl HarnessShell {
                 self.settings_invalidation_pending
                     .store(false, Ordering::SeqCst);
                 self.request_settings_describe(cx);
+                self.models_section.update(cx, |models, cx| {
+                    models.refresh_if_loaded(cx);
+                });
+            }
+            "credentials/record-updated"
+            | "credentials/reference-updated"
+            | "llm/adapters-updated" => {
+                self.models_invalidation_pending
+                    .store(false, Ordering::SeqCst);
+                self.models_section.update(cx, |models, cx| {
+                    models.refresh_if_loaded(cx);
+                });
             }
             "settings/openSettingsDocument" => {
                 self.settings_document
@@ -4470,6 +4553,7 @@ impl HarnessShell {
                 dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
             );
         }
+        self.sync_general_preference_rows(cx);
     }
 
     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
@@ -4493,6 +4577,43 @@ impl HarnessShell {
             Some("compact") => PerformanceUsageMode::Compact,
             _ => PerformanceUsageMode::Detailed,
         }
+    }
+
+    fn sync_general_preference_rows(&mut self, cx: &mut Context<Self>) {
+        let mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::default(),
+        );
+        let timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        let width = self.last_viewport;
+        self.transcript_preferences.update(cx, |row, cx| {
+            row.mode = mode;
+            row.collapse_timing = timing;
+            row.folded_replies = replies;
+            row.width = width;
+            cx.notify();
+        });
+        let busy_enter = match self
+            .setting("ui-conversation", "busyEnter")
+            .and_then(Value::as_str)
+        {
+            Some("steer") => InputSubmitMode::Steer,
+            _ => InputSubmitMode::Queue,
+        };
+        self.enter_behavior_row.update(cx, |row, cx| {
+            row.width = width;
+            row.sync(busy_enter, cx);
+        });
     }
 
     fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
@@ -10150,6 +10271,143 @@ impl HarnessShell {
         row
     }
 
+    /// Shared Chat preference row metrics from `PreferenceRow.module.css`:
+    /// 16px vertical padding, 0.5px bottom border, 48px text gutter, and the
+    /// 36x14px selector pill. This is used only for preferences without a more
+    /// specific migrated GPUI entity (link opening and performance detail).
+    fn preference_menu_row(
+        &mut self,
+        id: &'static str,
+        title: String,
+        description: String,
+        selected: String,
+        options: Vec<(String, String)>,
+        ns: &'static str,
+        key: &'static str,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let p = cx.theme().palette;
+        let open = self.preference_menu_open.as_deref() == Some(id);
+        let selected_value = selected.clone();
+        let width = self.last_viewport;
+        let narrow = width <= 767.0 && !cfg!(target_os = "macos") && !cfg!(target_os = "windows");
+        let mut selector_menu = div().relative().flex_none().child(
+            div()
+                .id(SharedString::from(format!("{id}-selector")))
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(radius::MD))
+                .bg(p.alias_bg_module_platform)
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .cursor_pointer()
+                .text_size(px(14.0))
+                .line_height(px(22.0))
+                .text_color(p.alias_label_primary)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.preference_menu_open = if this.preference_menu_open.as_deref() == Some(id)
+                    {
+                        None
+                    } else {
+                        Some(id.to_owned())
+                    };
+                    cx.notify();
+                }))
+                .child(selected)
+                .child(
+                    icon("chevron-down-outline")
+                        .size(16.0)
+                        .color(p.alias_label_primary),
+                ),
+        );
+        if open {
+            let mut menu_items = div().flex().flex_col();
+            for (value, label) in options {
+                let is_selected = value == selected_value;
+                let write_value = value.clone();
+                menu_items = menu_items.child(
+                    div()
+                        .id(SharedString::from(format!("{id}-option-{value}")))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.0))
+                        .h(px(34.0))
+                        .px(px(8.0))
+                        .rounded(px(radius::MD))
+                        .cursor_pointer()
+                        .text_size(px(13.0))
+                        .line_height(px(20.0))
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.preference_menu_open = None;
+                            this.persist_setting(ns, key, json!(write_value.clone()));
+                            cx.notify();
+                        }))
+                        .child(label)
+                        .child(div().w(px(16.0)).when(is_selected, |check| {
+                            check.child(
+                                icon("check-outline")
+                                    .size(16.0)
+                                    .color(p.alias_label_secondary),
+                            )
+                        })),
+                );
+            }
+            selector_menu = selector_menu.child(
+                div()
+                    .id(SharedString::from(format!("{id}-menu")))
+                    .absolute()
+                    .top(px(40.0))
+                    .right(px(0.0))
+                    .min_w(px(144.0))
+                    .p(px(4.0))
+                    .rounded(px(radius::LG))
+                    .bg(p.specific_menu)
+                    .shadow(cx.theme().elevation_panel(p.alias_border_l1))
+                    .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+                        this.preference_menu_open = None;
+                        cx.notify();
+                    }))
+                    .child(menu_items),
+            );
+        }
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .py(px(16.0))
+            .border_b(px(0.5))
+            .border_color(p.alias_border_l2)
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .pr(px(if narrow { 16.0 } else { 48.0 }))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_primary)
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description),
+                    ),
+            )
+            .child(selector_menu)
+    }
+
     fn settings_button(
         &self,
         id: &'static str,
@@ -10870,7 +11128,8 @@ impl HarnessShell {
                 cx,
             ))
             .child(self.appearance_row.clone())
-            .child(self.font_settings_group.clone());
+            .child(self.font_settings_group.clone())
+            .child(self.transcript_preferences.clone());
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
@@ -10956,6 +11215,51 @@ impl HarnessShell {
         }
         col = col.child(shortcut_row);
 
+        // Oracle order 17: Chat HTTP(S) links. The native shell always composes
+        // its built-in browser surface, so the oracle browser-availability
+        // predicate is true in this product assembly.
+        let link_opening = self
+            .setting("ui-chat", "linkOpening")
+            .and_then(Value::as_str)
+            .and_then(LinkOpening::parse)
+            .unwrap_or_default();
+        let link_options = LinkOpening::ALL
+            .iter()
+            .map(|mode| {
+                (
+                    mode.as_str().to_owned(),
+                    chat_t(
+                        locale,
+                        match mode {
+                            LinkOpening::Sidebar => "settings.links.sidebar",
+                            LinkOpening::NewTab => "settings.links.newTab",
+                        },
+                    ),
+                )
+            })
+            .collect();
+        let link_selected = chat_t(
+            locale,
+            match link_opening {
+                LinkOpening::Sidebar => "settings.links.sidebar",
+                LinkOpening::NewTab => "settings.links.newTab",
+            },
+        );
+        col = col.child(self.preference_menu_row(
+            "link-opening",
+            chat_t(locale, "settings.links.title"),
+            chat_t(locale, "settings.links.description"),
+            link_selected,
+            link_options,
+            "ui-chat",
+            "linkOpening",
+            cx,
+        ));
+        // Oracle order 20: composer busy-state Enter behavior, mounted through
+        // the mechanically converted EnterBehaviorRow entity rather than a
+        // hand-approximated shell selector.
+        col = col.child(self.enter_behavior_row.clone());
+
         let permission_unavailable =
             self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
         if !permission_unavailable {
@@ -10996,6 +11300,41 @@ impl HarnessShell {
                 );
             }
         }
+
+        // Oracle order 30: performance and usage detail.
+        let performance_mode = self.performance_usage_mode();
+        let performance_options = PerformanceUsageMode::ALL
+            .iter()
+            .map(|mode| {
+                (
+                    mode.as_str().to_owned(),
+                    chat_t(
+                        locale,
+                        match mode {
+                            PerformanceUsageMode::Compact => "settings.performance.compact",
+                            PerformanceUsageMode::Detailed => "settings.performance.detailed",
+                        },
+                    ),
+                )
+            })
+            .collect();
+        let performance_selected = chat_t(
+            locale,
+            match performance_mode {
+                PerformanceUsageMode::Compact => "settings.performance.compact",
+                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+            },
+        );
+        col = col.child(self.preference_menu_row(
+            "performance-usage",
+            chat_t(locale, "settings.performance.title"),
+            chat_t(locale, "settings.performance.description"),
+            performance_selected,
+            performance_options,
+            "ui-chat",
+            "performanceUsage",
+            cx,
+        ));
 
         // Oracle `configForms.whileServed` lifetimes: each feature row exists
         // only while the Host serves its owning settings namespace, so a
@@ -12317,6 +12656,18 @@ impl Render for HarnessShell {
             self.sidebar_open = false;
         }
         self.last_viewport = viewport;
+        self.transcript_preferences.update(cx, |row, cx| {
+            if row.width != viewport {
+                row.width = viewport;
+                cx.notify();
+            }
+        });
+        self.enter_behavior_row.update(cx, |row, cx| {
+            if row.width != viewport {
+                row.width = viewport;
+                cx.notify();
+            }
+        });
         let presentation = SidebarPresentation::for_viewport(viewport);
         let drawer = presentation == SidebarPresentation::Drawer;
         let requested = if self.sidebar_open && !drawer {

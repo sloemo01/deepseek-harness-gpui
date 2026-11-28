@@ -2116,6 +2116,15 @@ impl NativeModelsSection {
         this
     }
 
+    /// Oracle `refreshIfLoaded`: pushed invalidations converge already-open
+    /// surfaces without forcing a background catalog fetch before first load.
+    pub(crate) fn refresh_if_loaded(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.state.status, projection::ModelsStatus::Idle) {
+            return;
+        }
+        self.load(cx);
+    }
+
     fn load(&mut self, cx: &mut Context<Self>) {
         if self.loading {
             return;

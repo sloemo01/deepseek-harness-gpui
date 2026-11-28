@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{self, Context, FocusHandle, Render, Window, div, px};
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Localize, icon, locale::ns, metrics::radius};
+use dsh_ui_prelude::{
+    ActiveTheme, FocusRing, Localize, icon, locale::ns, metrics::radius, theme::Platform,
+};
 
 use crate::units::u117a::input_machine::InputSubmitMode;
 
@@ -36,6 +38,8 @@ pub struct EnterBehaviorRow {
     set_behavior: Rc<dyn Fn(InputSubmitMode)>,
     open: bool,
     focus: FocusHandle,
+    pub width: f32,
+    pub custom_titlebar: bool,
 }
 
 impl EnterBehaviorRow {
@@ -49,6 +53,8 @@ impl EnterBehaviorRow {
             set_behavior: Rc::new(set_behavior),
             open: false,
             focus: cx.focus_handle(),
+            width: 1024.0,
+            custom_titlebar: cfg!(target_os = "windows"),
         }
     }
 
@@ -94,6 +100,9 @@ fn option_key(behavior: InputSubmitMode) -> &'static str {
 impl Render for EnterBehaviorRow {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
         let palette = cx.theme().palette;
+        let narrow = self.width <= 767.0
+            && cx.theme().platform != Platform::MacOs
+            && !(cx.theme().platform == Platform::Windows && self.custom_titlebar);
         let active = self.behavior;
         let selected_label = cx.t(ns::CONVERSATION, option_key(active));
         let mut control = div().relative().flex_none().child(
@@ -194,7 +203,7 @@ impl Render for EnterBehaviorRow {
                     .flex()
                     .flex_col()
                     .gap(px(4.0))
-                    .pr(px(48.0))
+                    .pr(px(if narrow { 16.0 } else { 48.0 }))
                     .child(
                         div()
                             .text_size(px(14.0))
