@@ -1,6 +1,6 @@
 use dsh_subprocess_subprocess::{
     CancellationToken, ExecutionProvider, OutputChunk, OutputRead, OutputStream, OutputTail,
-    ProcessOutcome, ProcessWait, RunningProcess, SpawnSpec, StopReason,
+    ProcessOutcome, ProcessOutputHandle, ProcessWait, RunningProcess, SpawnSpec, StopReason,
 };
 use std::io;
 use std::process::{ExitStatus, Stdio};
@@ -92,6 +92,16 @@ struct LocalProcess {
     done: JoinHandle<io::Result<ProcessOutcome>>,
 }
 
+struct LocalOutputHandle {
+    tails: Arc<Mutex<Tails>>,
+}
+
+impl ProcessOutputHandle for LocalOutputHandle {
+    fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead {
+        self.tails.lock().unwrap().get(stream).read_from(offset)
+    }
+}
+
 impl RunningProcess for LocalProcess {
     fn id(&self) -> Option<u32> {
         self.id
@@ -103,6 +113,12 @@ impl RunningProcess for LocalProcess {
 
     fn read_output(&self, stream: OutputStream, offset: u64) -> OutputRead {
         self.tails.lock().unwrap().get(stream).read_from(offset)
+    }
+
+    fn output_handle(&self) -> Option<Arc<dyn ProcessOutputHandle>> {
+        Some(Arc::new(LocalOutputHandle {
+            tails: self.tails.clone(),
+        }))
     }
 
     fn take_events(&mut self) -> Option<broadcast::Receiver<OutputChunk>> {

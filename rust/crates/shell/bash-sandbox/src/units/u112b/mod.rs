@@ -11,14 +11,15 @@ use dsh_sandbox_sandbox::units::u110b::{
 use dsh_shell_shell::{ExpiryPolicy, ShellConfig};
 use dsh_shell_shell::{SandboxProvider, ShellExecutor};
 use dsh_subprocess_subprocess::{
-    CancellationToken, ExecutionProvider, OutputRead, OutputStream, ProcessOutcome, ProcessWait,
-    RunningProcess, SpawnSpec, StopReason,
+    CancellationToken, ExecutionProvider, OutputRead, OutputStream, ProcessOutcome,
+    ProcessOutputHandle, ProcessWait, RunningProcess, SpawnSpec, StopReason,
 };
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -640,7 +641,7 @@ impl Default for BashExecRequest {
 }
 
 /// Fully-resolved execution settings. `sandbox_policy` is always complete.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct BashExecSpec {
     pub command: String,
     pub workdir: PathBuf,
@@ -881,18 +882,20 @@ impl SandboxBashExecutor {
         };
         if preparation_timed_out {
             return Ok(SandboxedBashExecution {
-                process: None,
-                spawn_error: None,
+                process: Arc::new(Mutex::new(None)),
+                output_handle: Arc::new(Mutex::new(None)),
+                spawn_error: Arc::new(Mutex::new(None)),
                 provider_failure_note: None,
-                stdout_offset: 0,
-                stderr_offset: 0,
+                stdout_offset: Arc::new(Mutex::new(0)),
+                stderr_offset: Arc::new(Mutex::new(0)),
                 timeout: spec.timeout,
                 cancellation: spec.cancellation,
                 sandbox_state: None,
                 mode: policy.mode,
                 facts: None,
-                killed: false,
+                killed: Arc::new(AtomicBool::new(false)),
                 preparation_timed_out: true,
+                final_output: Arc::new(Mutex::new(FinalProcessOutput::default())),
             });
         }
         if spec.cancellation.cancelled_at().is_some() {
@@ -958,18 +961,20 @@ impl SandboxBashExecutor {
                 }
             };
         Ok(SandboxedBashExecution {
-            process: Some(process),
-            spawn_error,
+            output_handle: Arc::new(Mutex::new(process.output_handle())),
+            process: Arc::new(Mutex::new(Some(process))),
+            spawn_error: Arc::new(Mutex::new(spawn_error)),
             provider_failure_note,
-            stdout_offset: 0,
-            stderr_offset: 0,
+            stdout_offset: Arc::new(Mutex::new(0)),
+            stderr_offset: Arc::new(Mutex::new(0)),
             timeout: spec.timeout,
             cancellation: spec.cancellation,
             sandbox_state: state,
             mode: policy.mode,
             facts,
-            killed: false,
+            killed: Arc::new(AtomicBool::new(false)),
             preparation_timed_out: false,
+            final_output: Arc::new(Mutex::new(FinalProcessOutput::default())),
         })
     }
 }
@@ -1009,21 +1014,71 @@ impl RunningProcess for FailedProcess {
     }
 }
 
-/// Live execution handle. Output and kill operations are available before the
-/// consuming foreground projection [`Self::result`] is awaited.
+#[derive(Debug, Default)]
+struct FinalProcessOutput {
+    stdout: Option<OutputRead>,
+    stderr: Option<OutputRead>,
+}
+
+fn clone_output_read(read: &OutputRead) -> OutputRead {
+    OutputRead {
+        bytes: read.bytes.clone(),
+        next_offset: read.next_offset,
+        lossy: read.lossy,
+    }
+}
+
+fn read_final_output(read: &OutputRead, offset: u64) -> OutputRead {
+    let total = read.next_offset;
+    let len = read.bytes.len() as u64;
+    let start = total.saturating_sub(len);
+    let index = offset.clamp(start, total).saturating_sub(start);
+    OutputRead {
+        bytes: read.bytes.iter().skip(index as usize).copied().collect(),
+        next_offset: total,
+        lossy: offset < start,
+    }
+}
+
+/// Live execution handle. Clones share the oracle handle's process, output,
+/// cancellation, and settlement state; output and kill operations remain
+/// available while one clone settles the foreground projection [`Self::result`].
 pub struct SandboxedBashExecution {
-    process: Option<Box<dyn RunningProcess>>,
-    spawn_error: Option<io::Error>,
+    process: Arc<Mutex<Option<Box<dyn RunningProcess>>>>,
+    output_handle: Arc<Mutex<Option<Arc<dyn ProcessOutputHandle>>>>,
+    spawn_error: Arc<Mutex<Option<io::Error>>>,
     provider_failure_note: Option<String>,
-    stdout_offset: u64,
-    stderr_offset: u64,
+    stdout_offset: Arc<Mutex<u64>>,
+    stderr_offset: Arc<Mutex<u64>>,
     timeout: Duration,
     cancellation: CancellationToken,
     sandbox_state: Option<Arc<Mutex<Option<ShellSandboxInfo>>>>,
     mode: SandboxMode,
     facts: Option<ProcessFacts>,
-    killed: bool,
+    killed: Arc<AtomicBool>,
     preparation_timed_out: bool,
+    final_output: Arc<Mutex<FinalProcessOutput>>,
+}
+
+impl Clone for SandboxedBashExecution {
+    fn clone(&self) -> Self {
+        Self {
+            process: self.process.clone(),
+            output_handle: self.output_handle.clone(),
+            spawn_error: self.spawn_error.clone(),
+            provider_failure_note: self.provider_failure_note.clone(),
+            stdout_offset: self.stdout_offset.clone(),
+            stderr_offset: self.stderr_offset.clone(),
+            timeout: self.timeout,
+            cancellation: self.cancellation.clone(),
+            sandbox_state: self.sandbox_state.clone(),
+            mode: self.mode,
+            facts: self.facts.clone(),
+            killed: self.killed.clone(),
+            preparation_timed_out: self.preparation_timed_out,
+            final_output: self.final_output.clone(),
+        }
+    }
 }
 
 impl SandboxedBashExecution {
@@ -1033,28 +1088,65 @@ impl SandboxedBashExecution {
             .and_then(|state| state.lock().unwrap().clone())
     }
 
-    pub fn kill(&mut self) -> bool {
-        if self.killed {
+    pub fn kill(&self) -> bool {
+        if self.killed.swap(true, Ordering::SeqCst) {
             return false;
         }
-        let Some(process) = &self.process else {
+        if self
+            .spawn_error
+            .lock()
+            .expect("shell execution spawn error poisoned")
+            .is_some()
+        {
+            return false;
+        }
+        let process = self
+            .process
+            .lock()
+            .expect("shell execution process poisoned");
+        let Some(process) = process.as_ref() else {
             return false;
         };
-        if self.spawn_error.is_some() {
-            return false;
-        }
         process.kill();
-        self.killed = true;
         true
     }
 
     /// Non-consuming stream read at an explicit byte offset.
     pub fn observed_output(&self, stream: OutputStream, offset: u64) -> OutputRead {
-        if let Some(process) = &self.process
-            && self.spawn_error.is_none()
+        if self
+            .spawn_error
+            .lock()
+            .expect("shell execution spawn error poisoned")
+            .is_none()
         {
-            return process.read_output(stream, offset);
+            let process = self
+                .process
+                .lock()
+                .expect("shell execution process poisoned");
+            if let Some(process) = process.as_ref() {
+                return process.read_output(stream, offset);
+            }
         }
+        if let Some(handle) = self
+            .output_handle
+            .lock()
+            .expect("shell output handle poisoned")
+            .as_ref()
+        {
+            return handle.read_output(stream, offset);
+        }
+        let final_output = self
+            .final_output
+            .lock()
+            .expect("shell execution final output poisoned");
+        let final_read = match stream {
+            OutputStream::Stdout => final_output.stdout.as_ref(),
+            OutputStream::Stderr => final_output.stderr.as_ref(),
+        };
+        if let Some(read) = final_read {
+            return read_final_output(read, offset);
+        }
+        drop(final_output);
         if stream == OutputStream::Stderr
             && let Some(note) = &self.provider_failure_note
         {
@@ -1070,11 +1162,25 @@ impl SandboxedBashExecution {
     }
 
     /// Consuming incremental read, with stderr in the exact marked section.
-    pub fn read_output(&mut self) -> ShellProcessRead {
-        let out = self.observed_output(OutputStream::Stdout, self.stdout_offset);
-        let err = self.observed_output(OutputStream::Stderr, self.stderr_offset);
-        self.stdout_offset = out.next_offset;
-        self.stderr_offset = err.next_offset;
+    pub fn read_output(&self) -> ShellProcessRead {
+        let stdout_offset = *self
+            .stdout_offset
+            .lock()
+            .expect("shell execution stdout cursor poisoned");
+        let stderr_offset = *self
+            .stderr_offset
+            .lock()
+            .expect("shell execution stderr cursor poisoned");
+        let out = self.observed_output(OutputStream::Stdout, stdout_offset);
+        let err = self.observed_output(OutputStream::Stderr, stderr_offset);
+        *self
+            .stdout_offset
+            .lock()
+            .expect("shell execution stdout cursor poisoned") = out.next_offset;
+        *self
+            .stderr_offset
+            .lock()
+            .expect("shell execution stderr cursor poisoned") = err.next_offset;
         let stdout = String::from_utf8_lossy(&out.bytes).into_owned();
         let stderr = String::from_utf8_lossy(&err.bytes).into_owned();
         let separator = if !stdout.is_empty() && !stdout.ends_with('\n') {
@@ -1096,7 +1202,7 @@ impl SandboxedBashExecution {
     /// Settle the process and project the foreground result. Nonzero exits,
     /// timeout kills, and caller aborts are results; infrastructure failures
     /// and proven runner failures are errors.
-    pub async fn result(mut self) -> Result<BashRunResult, BashSandboxError> {
+    pub async fn result(self) -> Result<BashRunResult, BashSandboxError> {
         if self.preparation_timed_out {
             return Ok(BashRunResult {
                 exit_code: None,
@@ -1114,7 +1220,12 @@ impl SandboxedBashExecution {
                 }),
             });
         }
-        if let Some(error) = self.spawn_error.take() {
+        if let Some(error) = self
+            .spawn_error
+            .lock()
+            .expect("shell execution spawn error poisoned")
+            .take()
+        {
             if self.cancellation.cancelled_at().is_some() {
                 return Err(BashSandboxError::Cancelled);
             }
@@ -1132,11 +1243,20 @@ impl SandboxedBashExecution {
         }
         let process = self
             .process
+            .lock()
+            .expect("shell execution process poisoned")
             .take()
             .ok_or_else(|| BashSandboxError::InvalidInput("execution already settled".into()))?;
         let outcome = match process.wait().await {
             Ok(outcome) => outcome,
             Err(error) => return Err(BashSandboxError::from(error)),
+        };
+        *self
+            .final_output
+            .lock()
+            .expect("shell execution final output poisoned") = FinalProcessOutput {
+            stdout: Some(clone_output_read(&outcome.stdout)),
+            stderr: Some(clone_output_read(&outcome.stderr)),
         };
         let timed_out = outcome.stopped == Some(StopReason::TimedOut);
         let aborted = !timed_out
@@ -1502,7 +1622,7 @@ mod tests {
             Self {
                 specs: StdMutex::new(Vec::new()),
                 outcome,
-                spawn_error: None,
+                spawn_error: Arc::new(Mutex::new(None)),
             }
         }
 
