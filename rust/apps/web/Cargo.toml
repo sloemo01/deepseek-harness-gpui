@@ -20,6 +20,9 @@ dsh-core = { path = "../../crates/core" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-api-session-controller = { path = "../../crates/api/session-controller" }
 dsh-api-workspace-controller = { path = "../../crates/api/workspace-controller" }
+dsh-api-terminal-controller = { path = "../../crates/api/terminal-controller" }
+dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
+dsh-credentials-credentials-local = { path = "../../crates/credentials/credentials-local" }
 dsh-session-session-projection = { path = "../../crates/session/session-projection" }
 dsh-session-session-persistence = { path = "../../crates/session/session-persistence" }
 dsh-session-session-persistence-jsonl = { path = "../../crates/session/session-persistence-jsonl" }

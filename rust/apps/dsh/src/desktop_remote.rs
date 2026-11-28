@@ -23,6 +23,26 @@ struct GatewayEndpoint {
     gateway: Arc<TypertGatewayRuntime>,
 }
 
+fn positional_args(endpoint: &str, args: &[Value]) -> Value {
+    let names: &[&str] = match endpoint {
+        "settings/update" => &["ns", "patch", "expectedRevision"],
+        "settings/replace" => &["ns", "section", "expectedRevision"],
+        "settings/mutate" => &["ns", "ops", "expectedRevision"],
+        "credentials/describe" => &["refs"],
+        "credentials/set" => &["ref", "value"],
+        "credentials/unset" => &["ref"],
+        "llm/discoverModels" => &["settingsNs", "request"],
+        _ => &[],
+    };
+    let mut object = dsh_prelude::serde_json::Map::new();
+    for (index, value) in args.iter().enumerate() {
+        if let Some(name) = names.get(index) {
+            object.insert((*name).to_owned(), value.clone());
+        }
+    }
+    Value::Object(object)
+}
+
 #[async_trait]
 impl RemoteEndpoint for GatewayEndpoint {
     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
@@ -31,6 +51,10 @@ impl RemoteEndpoint for GatewayEndpoint {
             message: format!("typert gateway: {}: missing RPC payload", self.endpoint),
             details: Default::default(),
         })?;
+        let payload = match payload.get("args") {
+            Some(Value::Array(args)) => json!({"args": positional_args(self.endpoint, args)}),
+            _ => payload,
+        };
         let signal = CancelToken::new();
         let peer = PeerScope::with_id(
             invocation.peer.as_str().to_owned(),
@@ -160,9 +184,20 @@ pub async fn install_desktop_remote(
         "session/attachment",
         "session/updateQueue",
         "session/projections",
+        "settings/describe",
         "settings/update",
         "settings/replace",
         "settings/mutate",
+        "settings/openSettingsDocument",
+        "credentials/describe",
+        "credentials/set",
+        "credentials/unset",
+        "terminal/shells",
+        "terminal/environment",
+        "terminal/list",
+        "llm/listProviders",
+        "llm/listConfigurableProviders",
+        "llm/discoverModels",
         "account/getState",
         "account/startSignIn",
         "account/cancelSignIn",
@@ -179,21 +214,6 @@ pub async fn install_desktop_remote(
         register(router, endpoint, target)?;
     }
 
-    // A fresh native desktop Host has no writable settings backing service yet.
-    // Describing that truthfully as an empty, read-only document lets the shell
-    // distinguish a connected host from transport failure without pretending
-    // settings mutations are durable.
-    register(
-        router,
-        "settings/describe",
-        Arc::new(StaticEndpoint {
-            value: json!({
-                "writable": false,
-                "hasDocument": false,
-                "namespaces": []
-            }),
-        }),
-    )?;
     Ok(gateway)
 }
 
@@ -299,7 +319,34 @@ mod tests {
         let settings = unary(state.clone(), "settings/describe", json!([])).await;
         assert_eq!(settings["rpcId"], "test-rpc");
         assert_eq!(settings["result"]["ok"], true);
-        assert_eq!(settings["result"]["value"]["writable"], false);
+        assert_eq!(settings["result"]["value"]["writable"], true);
+        assert!(settings["result"]["value"]["namespaces"].is_array());
+
+        let mutation = unary(
+            state.clone(),
+            "settings/mutate",
+            json!(["ui-settings-general", [{"op":"set","path":["welcomeNoticeVersion"],"value":"1"}]]),
+        )
+        .await;
+        assert_eq!(
+            mutation["result"]["ok"], true,
+            "settings/mutate failed: {mutation}"
+        );
+        assert_eq!(
+            mutation["result"]["value"]["value"]["welcomeNoticeVersion"],
+            json!("1")
+        );
+
+        let shells = unary(state.clone(), "terminal/shells", json!({})).await;
+        assert_eq!(
+            shells["result"]["ok"], true,
+            "terminal/shells failed: {shells}"
+        );
+        assert!(
+            shells["result"]["value"]
+                .as_array()
+                .is_some_and(|shells| !shells.is_empty())
+        );
 
         let sessions = unary(
             state,
