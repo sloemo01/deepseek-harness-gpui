@@ -4048,7 +4048,12 @@ impl HarnessShell {
             let dispatch = self.sidebar_dispatch.clone();
             let id = panel.id.clone();
             let glyph = panel.icon_glyph;
-            let label = panel.label.clone();
+            let language = cx.global::<Catalog>().locale().code();
+            let label = match panel.id.as_str() {
+                "plugins" => plugin_copy(language, "panel", &[]),
+                "schedules" => ScheduleCopy::manager(language).template("panel").to_owned(),
+                _ => panel.label.clone(),
+            };
             let row = div()
                 .id(SharedString::from(format!("sidebar-panel-{}", panel.id)))
                 .flex()
@@ -4124,9 +4129,12 @@ impl HarnessShell {
                     .justify_start()
                     .gap(px(sb::LABEL_GAP))
                     .child(
-                        truncated(sidebar_shell::t(cx.global::<Catalog>().locale(), "more"))
+                        div()
+                            .whitespace_nowrap()
                             .text_size(px(sb::FONT_SIZE))
-                            .text_color(p.alias_label_secondary),
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_secondary)
+                            .child(sidebar_shell::t(cx.global::<Catalog>().locale(), "more")),
                     )
             } else {
                 more.size(px(sb::RAIL_BUTTON))
