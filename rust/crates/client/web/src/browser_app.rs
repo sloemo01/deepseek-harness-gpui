@@ -110,13 +110,14 @@ fn folder_icon(size: u32) -> impl IntoView {
 fn send_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><path d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z" fill="currentColor"></path></svg> }
 }
+
 fn stop_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg> }
 }
-fn sending_spinner(size: u32) -> impl IntoView {
+
+fn sending_icon(size: u32) -> impl IntoView {
     view! { <svg class="ib-sendingSpinner" width=size height=size viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg> }
 }
-
 fn fish(size: u32, class: &'static str) -> impl IntoView {
     view! { <svg class=class width=size height=(size * 18) / 24 viewBox="0 0 24 18" fill="none" aria-hidden="true"><path d=FISH_PATH fill="currentColor"></path></svg> }
 }
@@ -328,7 +329,6 @@ struct ShellState {
     presets: RwSignal<Vec<PresetRow>>,
     selected_preset: RwSignal<String>,
     sending: RwSignal<bool>,
-    running: RwSignal<bool>,
     locale: RwSignal<String>,
     welcome_acknowledged: RwSignal<Option<bool>>,
     welcome_revision: RwSignal<Option<u64>>,
@@ -533,15 +533,9 @@ fn upsert_session_rows(rows: &mut Vec<SessionRow>, incoming: Vec<SessionRow>) {
 
 async fn refresh_sessions(state: ShellState) {
     if let Ok(value) = unary_call("session/list", json!({})).await {
-        let rows = parse_session_rows(&value);
-        if let Some(session_id) = state.session_id.get_untracked() {
-            state
-                .running
-                .set(rows.iter().any(|row| row.id == session_id && row.running));
-        }
         state
             .sessions
-            .update(|existing| upsert_session_rows(existing, rows));
+            .update(|rows| upsert_session_rows(rows, parse_session_rows(&value)));
     }
 }
 
@@ -1208,10 +1202,8 @@ async fn cancel_turn(state: ShellState) {
     {
         Ok(_) => {
             state.notice.set(None);
-            state.running.set(true);
             refresh_sessions(state).await;
             refresh_transcript(state).await;
-            schedule_transcript_refresh(state, 800);
         }
         Err(error) => state.notice.set(Some(format!("Stop failed: {error}"))),
     }
@@ -2320,11 +2312,19 @@ fn BrowserChatRowView(row: BrowserChatRow, locale: Locale) -> impl IntoView {
             let usage = row.usage.clone();
             view! {
                 <div class="tm-assistantRow" data-key=row.key data-turn=row.turn.to_string() data-step=row.step.to_string()>
-                    {(!reasoning.is_empty()).then(|| view! {
-                        <details class="tr-root" data-variant="think" data-state="ok">
-                            <summary class="tr-row"><span class="tr-icon" aria-hidden="true"></span><span class="tr-title">{chat_t(locale, "message.think")}</span></summary>
-                            <div class="tr-body">{reasoning}</div>
-                        </details>
+                    {(!reasoning.is_empty()).then(|| {
+                        let summary = reasoning
+                            .lines()
+                            .next()
+                            .filter(|line| !line.trim().is_empty())
+                            .map(|line| line.replace("**", ""))
+                            .unwrap_or_else(|| chat_t(locale, "message.think"));
+                        view! {
+                            <details class="tm-reasoning" data-variant="think" data-state="ok">
+                                <summary><span class="tm-reasoningSummary">{summary}</span></summary>
+                                <div class="tm-reasoningBody">{reasoning}</div>
+                            </details>
+                        }
                     })}
                     <div class="tm-assistantText">{row.text}</div>
                     {usage.map(|usage| view! { <div class="tt-actions"><BrowserUsagePanel usage=usage locale=locale/></div> })}
@@ -2361,21 +2361,23 @@ fn BrowserChatRowView(row: BrowserChatRow, locale: Locale) -> impl IntoView {
 fn RunningTurnStatus(
     start_time_ms: Option<i64>,
     holding: bool,
+    divider: bool,
     locale: Locale,
     clock_ms: RwSignal<i64>,
 ) -> impl IntoView {
+    let label = move || browser_running_status_label(start_time_ms, clock_ms.get(), locale);
+    let hidden_label = chat_t(locale, "chat.deepDiving");
     view! {
-        <div class="rt-running" data-chat-running data-holding=holding.then_some("") aria-hidden=holding.then_some("true")>
-            {(!holding).then(|| view! {
-                <>
-                    <span class="dsh-visually-hidden" role="status" aria-live="polite" aria-atomic="true">"Deep diving"</span>
-                    <span class="rt-divider" aria-hidden="true"></span>
-                    <span class="rt-content">
-                        <img class="rt-whale" src="assets/ui-chat/running-whale@2x.png" alt="" aria-hidden="true"/>
-                        <span class="rt-text">{move || browser_running_status_label(start_time_ms, clock_ms.get(), locale)}</span>
-                    </span>
-                </>
-            })}
+        <div class="tm-running" data-chat-running data-holding=holding.then_some("") data-divider=divider.then_some("") aria-hidden=holding.then_some("true")>
+            {(!holding).then(|| view! { <span class="dsh-visuallyHidden" role="status" aria-live="polite" aria-atomic="true">{hidden_label.clone()}</span> })}
+            <span class="tm-runningDivider" aria-hidden="true"></span>
+            <span class="tm-runningContent">
+                <span class="tm-runningIcon" aria-hidden="true"><span class="tm-runningWhaleAnimated"></span><svg class="tm-runningWhaleStill" width="100%" height="100%" viewBox="0 0 16 16" fill="none"><path d="M8.844 13.742C8.967 12.328 8.45 10.4 8.45 9.65C8.45 8.94 8.88 8.43 9.6 8.43C11.285 8.43 12.106 8.281 12.685 8.104C13.71 7.791 14.585 6.768 15.055 5.945C15.137 5.803 14.99 5.641 14.829 5.671C13.829 5.86 12.828 5.376 11.827 4.978C10.659 4.514 9.491 4.707 8.935 4.876C8.805 4.915 8.658 4.819 8.636 4.686C8.468 3.643 7.405 2.615 5.498 2.238C4.54 2.048 3.748 1.574 3.347 1.202C3.252 1.113 3.088 1.125 3.03 1.242C2.628 2.059 2.168 3.82 5.248 6.115C5.82 6.494 6.31 6.785 6.574 7.637C6.72 8.104 6.157 9.168 6.061 9.368C5.157 11.27 5.089 12.19 4.926 13.742" stroke="currentColor" stroke-width="1"></path></svg></span>
+                <span class="tm-shimmerRoot tm-runningText" data-shimmer=(!holding).then_some("")>
+                    <span class="tm-shimmerContent"><span class="tm-shimmerText">{move || label()}</span></span>
+                    {(!holding).then(|| view! { <span class="tm-shimmerDecoration" aria-hidden="true" inert=""><span class="tm-shimmerSweep"><span class="tm-shimmerContent tm-shimmerHighlight"><span class="tm-shimmerText" data-shimmer-text=move || label()></span></span></span></span> })}
+                </span>
+            </span>
         </div>
     }
 }
@@ -2506,15 +2508,17 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
               </div></Show>
-            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>{move || {
-              let running = state.running.get();
-              let sending = state.sending.get();
-              if running && empty() && !sending {
-                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") title=move || copy_value(&locale.get(), "conversation:input.stop") on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button> }.into_any()
-              } else {
-                view! { <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), if sending { "conversation:input.sending" } else { "conversation:input.send" }) aria-busy=sending.to_string() attr:data-sending=sending.then_some("") disabled=move || empty() || sending on:click=move |_| wasm_bindgen_futures::spawn_local(send_prompt(state))>{move || if sending { sending_spinner(16).into_any() } else { send_icon(16).into_any() }}</button> }.into_any()
-              }
-            }}</div>
+            </div></div><div class="ib-activity"><div class="dsh-displayContents"></div></div>
+              <Show when=move || current_session_running(state) && state.sending.get()>
+                <button type="button" class="ib-primary" aria-label=move || copy_value(&locale.get(), "conversation:input.stop") on:mousedown=move |event| event.prevent_default() on:click=move |_| wasm_bindgen_futures::spawn_local(cancel_turn(state))>{stop_icon(16)}</button>
+              </Show>
+              <button type="button" class="ib-primary" data-sending=move || state.sending.get().then_some("") aria-busy=move || state.sending.get().to_string() aria-label=move || copy_value(&locale.get(), if current_session_running(state) && state.draft.with(|text| text.trim().is_empty()) && !state.sending.get() { "conversation:input.stop" } else if state.sending.get() { "conversation:input.sending" } else { "conversation:input.send" }) disabled=move || if current_session_running(state) && empty() && !state.sending.get() { false } else { empty() || state.sending.get() } on:mousedown=move |event| event.prevent_default() on:click=move |_| {
+                if current_session_running(state) && empty() && !state.sending.get() {
+                  wasm_bindgen_futures::spawn_local(cancel_turn(state));
+                } else {
+                  wasm_bindgen_futures::spawn_local(send_prompt(state));
+                }
+              }>{move || if state.sending.get() { sending_icon(16).into_any() } else if current_session_running(state) && empty() { stop_icon(16).into_any() } else { send_icon(16).into_any() }}</button></div>
           </div>
         </div>
         <Show when=move || permission_confirmation.get().is_some()><div class="dsh-riskBackdrop"><div class="dsh-riskModal" role="dialog" aria-modal="true">
@@ -2656,7 +2660,6 @@ fn BrowserApp() -> impl IntoView {
         transcript_rows: RwSignal::new(Vec::new()),
         browser_transcript: RwSignal::new(BrowserTranscriptProjection::default()),
         transcript_events: RwSignal::new(Vec::new()),
-        clock_ms: RwSignal::new(0),
         transcript_generation: RwSignal::new(0),
         transcript_socket: RwSignal::new(None),
         transcript_callbacks: RwSignal::new_local(Vec::new()),
@@ -2676,7 +2679,7 @@ fn BrowserApp() -> impl IntoView {
         presets: RwSignal::new(Vec::new()),
         selected_preset: RwSignal::new("standard".to_owned()),
         sending: RwSignal::new(false),
-        running: RwSignal::new(false),
+        clock_ms: RwSignal::new(js_sys::Date::now() as i64),
         locale,
         welcome_acknowledged: RwSignal::new(None),
         welcome_revision: RwSignal::new(None),
@@ -2689,6 +2692,24 @@ fn BrowserApp() -> impl IntoView {
         rightbar_tab: RwSignal::new("terminal".to_owned()),
         terminal_panel: RwSignal::new(TerminalPanelState::Idle),
     };
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+            state.clock_ms.set(js_sys::Date::now() as i64);
+        }
+    });
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            gloo_timers::future::TimeoutFuture::new(1000).await;
+            if state.sending.get_untracked()
+                || state.browser_transcript.get_untracked().open_turn.is_some()
+                || current_session_running(state)
+            {
+                refresh_sessions(state).await;
+                refresh_transcript(state).await;
+            }
+        }
+    });
     install_menu_lifecycle(state);
     let resize_drag = RwSignal::new(None::<(&'static str, f64, f64)>);
     if let Some(window) = web_sys::window() {
@@ -2725,12 +2746,6 @@ fn BrowserApp() -> impl IntoView {
             window.add_event_listener_with_callback("mouseup", mouseup.as_ref().unchecked_ref());
         mouseup.forget();
     }
-    wasm_bindgen_futures::spawn_local(async move {
-        loop {
-            state.clock_ms.set(js_sys::Date::now() as i64);
-            gloo_timers::future::TimeoutFuture::new(1000).await;
-        }
-    });
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
             if let Ok(search) = window.location().search() {
@@ -2961,8 +2976,13 @@ fn BrowserApp() -> impl IntoView {
                           let running = current_session_running(state);
                           let projection = state.browser_transcript.get();
                           let holding = !running && projection.open_turn.is_some();
+                          let live_rows = live_browser_rows(&state.transcript_rows.get());
+                          let divider = live_rows
+                            .last()
+                            .or(projection.rows.last())
+                            .is_some_and(|row| !matches!(row, BrowserChatRow::User(_)));
                           (running || holding).then(|| view! {
-                            <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
+                            <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding divider=divider locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
                           })
                         }}
                       </div></div>
