@@ -5000,8 +5000,13 @@ name = "dsh-interaction-user-approval"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "dsh-api-gateway",
+ "dsh-api-remotes",
  "dsh-cordis",
  "dsh-core",
+ "dsh-core-agent",
+ "dsh-core-session",
+ "dsh-core-tools",
  "dsh-prelude",
  "futures",
  "serde",
