@@ -45,30 +45,10 @@ pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<
     })
 }
 
-fn scaled_compact(candidate: f64) -> String {
-    if candidate >= 100.0 {
-        format!("{}", candidate.round() as u64)
-    } else {
-        let rounded = (candidate * 10.0).round() / 10.0;
-        if rounded.fract() == 0.0 {
-            format!("{}", rounded as u64)
-        } else {
-            format!("{rounded:.1}")
-        }
-    }
-}
-
 /// Compact localized count using K or M templates when needed.
 pub fn format_tokens(value: u64, language: &str) -> String {
-    if value < 1_000 {
-        return value.to_string();
-    }
-    if value < 1_000_000 {
-        let scaled = scaled_compact(value as f64 / 1_000.0);
-        return translate(language, "number.thousand", &[("value", &scaled)]);
-    }
-    let scaled = scaled_compact(value as f64 / 1_000_000.0);
-    translate(language, "number.million", &[("value", &scaled)])
+    let locale = dsh_ui_prelude::Locale::from_tag(language).unwrap_or_default();
+    dsh_client_ui_core::chat::format::format_tokens(value, locale)
 }
 
 /// One proportional segment in the panel bar.
