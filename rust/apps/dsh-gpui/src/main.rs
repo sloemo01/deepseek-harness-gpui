@@ -4407,7 +4407,13 @@ impl HarnessShell {
         )
     }
 
-    fn sidebar(&self, width: f32, drawer: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn sidebar(
+        &self,
+        width: f32,
+        drawer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme();
         let p = theme.palette;
         let platform = theme.platform;
@@ -4514,7 +4520,24 @@ impl HarnessShell {
                                 .child(self.workspace_browser.clone()),
                         ),
                 )
-                .child(self.settings_trigger(true, cx))
+                .child(self.account_ui.read(cx).render_notices())
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(self.account_ui.update(cx, |ui, cx| {
+                                    ui.render_menu(window, cx)
+                                })),
+                        )
+                        .child(self.settings_trigger(true, cx)),
+                )
         } else {
             div()
                 .flex()
@@ -4535,6 +4558,10 @@ impl HarnessShell {
                 .child(self.new_session_button(false, cx))
                 .child(self.panel_navigation(false, cx))
                 .child(div().flex_1())
+                .child(self.account_ui.read(cx).render_notices())
+                .child(self.account_ui.update(cx, |ui, cx| {
+                    ui.render_menu(window, cx)
+                }))
                 .child(self.settings_trigger(false, cx))
         };
         root.child(content)
@@ -6640,7 +6667,7 @@ impl Render for HarnessShell {
             }))
             .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()));
         if columns.sidebar > 0.0 {
-            root = root.child(self.sidebar(columns.sidebar, false, cx));
+            root = root.child(self.sidebar(columns.sidebar, false, window, cx));
         }
         root = root.child(self.conversation(columns.center, window, cx));
         if right_sidebar_width > 0.0 {
@@ -6676,6 +6703,9 @@ impl Render for HarnessShell {
                 cx,
             ));
         }
+        root = root.child(self.account_ui.update(cx, |ui, cx| {
+            ui.render_shell_overlay(window, cx)
+        }));
         if drawer && self.sidebar_open {
             let width = layout::SIDEBAR_DEFAULT.min(viewport);
             root = root
@@ -6697,7 +6727,7 @@ impl Render for HarnessShell {
                         .left_0()
                         .h_full()
                         .shadow(cx.theme().elevation_prominent(p.alias_border_l2))
-                        .child(self.sidebar(width, true, cx)),
+                        .child(self.sidebar(width, true, window, cx)),
                 );
         }
         root
