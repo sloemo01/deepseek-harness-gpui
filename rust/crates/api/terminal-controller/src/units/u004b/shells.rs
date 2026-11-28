@@ -2,7 +2,7 @@
 
 use super::signal::CancelToken;
 use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
-use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -126,17 +126,19 @@ pub async fn discover_shells(
     cancellation: &CancelToken,
 ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
     let preferred = resolve_shell(runtime, configured, cancellation).await?;
-    let mut shells = BTreeMap::new();
-    shells.insert(shell_kind(&preferred.path), preferred);
+    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
+    let mut shells = vec![preferred];
     for candidate in candidates {
         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
         if is_not_found(&result) {
             continue;
         }
         let shell = result?;
-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+        if seen.insert(shell_kind(&shell.path)) {
+            shells.push(shell);
+        }
     }
-    Ok(shells.into_values().collect())
+    Ok(shells)
 }
 
 #[cfg(test)]

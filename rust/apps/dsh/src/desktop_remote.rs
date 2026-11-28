@@ -106,6 +106,12 @@ pub async fn install_desktop_remote(
         "session/prompt",
         "session/cancel",
         "session/projections",
+        "terminal/environment",
+        "terminal/shells",
+        "terminal/list",
+        "terminal/create",
+        "terminal/rename",
+        "terminal/close",
     ];
     for endpoint in ENDPOINTS {
         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
@@ -194,7 +200,7 @@ mod tests {
         assert_eq!(settings["result"]["value"]["writable"], false);
 
         let sessions = unary(
-            state,
+            state.clone(),
             "session/list",
             json!({ "_request": { "limit": 20 } }),
         )
@@ -204,6 +210,23 @@ mod tests {
             sessions["result"]["ok"], true,
             "session/list failed: {sessions}"
         );
+
+        let shells = unary(
+            state,
+            "terminal/shells",
+            json!({ "agentId": "desktop-terminal-test" }),
+        )
+        .await;
+        assert_eq!(shells["rpcId"], "test-rpc");
+        assert_eq!(
+            shells["result"]["ok"], true,
+            "terminal/shells failed: {shells}"
+        );
+        let shell_rows = shells["result"]["value"].as_array().expect("shell rows");
+        assert!(!shell_rows.is_empty());
+        assert!(shell_rows[0]["path"].is_string());
+        assert!(shell_rows[0]["args"].is_array());
+        assert!(shell_rows[0]["name"].is_string());
     }
 
     #[tokio::test]
