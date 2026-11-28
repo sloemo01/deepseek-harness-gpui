@@ -291,9 +291,7 @@ use dsh_core::session_header::{SessionHeader, SessionOrigin};
 use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{LiveAgentRegistry, UserMessage};
 use dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig;
-use dsh_core_agent_loop::{
-    Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel, RequestRetryPolicy,
-};
+use dsh_core_agent_loop::{Cancellation, Failure, ModelAdapter, ModelRoute, PreparedModel};
 use dsh_core_session::units::u023a::SessionStore;
 use dsh_core_system_prompt::units::u042a::SystemPrompt;
 use dsh_core_tools::units::u022a::ToolRegistry;
@@ -391,13 +389,6 @@ impl ModelAdapter for HeadlessModelAdapter {
                 "NO_ADAPTER",
                 format!("no native headless model adapter for provider \"{provider}\""),
             )),
-        }
-    }
-    fn retry_policy(&self, provider: &str) -> Option<RequestRetryPolicy> {
-        match provider {
-            "nvidia-nim" => self.nim.retry_policy(provider),
-            "deepseek-official" | "deepseek" => self.deepseek.retry_policy("deepseek-official"),
-            _ => None,
         }
     }
 }

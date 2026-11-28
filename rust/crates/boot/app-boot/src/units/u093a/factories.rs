@@ -976,56 +976,10 @@ impl NativeFactory for AgentLoopFactory {
     }
 }
 
-#[derive(Debug, dsh_prelude::serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AgentDefaultModelPluginConfig {
-    provider: String,
-    model: String,
-    #[serde(default)]
-    reasoning_effort: Option<String>,
-}
-
-struct AgentDefaultModelPlugin {
-    service: dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig,
-}
-
-#[async_trait]
-impl Plugin for AgentDefaultModelPlugin {
-    fn name(&self) -> &'static str {
-        "agent-default-model"
-    }
-    async fn apply(&self, ctx: &Context) -> Result<()> {
-        ctx.provide("agentDefaultModel", Arc::new(self.service.clone()))?;
-        Ok(())
-    }
-}
-struct AgentDefaultModelFactory;
-impl NativeFactory for AgentDefaultModelFactory {
-    fn required_services(&self) -> &[String] {
-        &[]
-    }
-    fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
-        let config: AgentDefaultModelPluginConfig = serde_json::from_value(config)?;
-        Ok(Arc::new(AgentDefaultModelPlugin {
-            service: dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig::new(
-                config.provider,
-                config.model,
-                config.reasoning_effort,
-                None,
-            )
-            .map_err(dsh_prelude::anyhow::Error::msg)?,
-        }))
-    }
-}
-
 /// Install factories whose complete runtime implementation is present in the
 /// Rust workspace. Launcher-registered test doubles still win because every
 /// binding is a default.
 pub fn register_core_factories(registry: &mut Registry) {
-    registry.register_default(
-        "@deepseek-ai/dsh-agent-default-model",
-        Arc::new(AgentDefaultModelFactory),
-    );
     registry.register_default("@deepseek-ai/dsh-session", Arc::new(SessionStoreFactory));
     registry.register_default(
         "@deepseek-ai/dsh-session-projection",
