@@ -1,0 +1,45 @@
+{
+  "schema": "dsh.wave9.nonoverlap-integration.v1",
+  "generatedAt": "2026-11-28T13:28:14.423713+00:00",
+  "sourceBaseline": "35e0732f79",
+  "integrationBase": "2379520bd7",
+  "branch": "devin/vm3-wave9-nonoverlap-integration",
+  "head": "3f8f98cffc51a227214a2c82a514c8ad2e4f59da",
+  "integratedCommits": [
+    "51b091cafe34a41be24adc60750947160bcbf299 Harden session and host memory lifecycles",
+    "ee0a4f997897b6fa7177cf1f676378f872f5b696 Fix transcript visual parity residuals",
+    "b44ad51bb511a9d9960f615fac789429b95ffeb2 Add keyless live-session fixture harness for transcript/StatsPills/elapsed/memory acceptance",
+    "9b6cbc9be1042c87e609e6a2ec3afce626dd0ff4 Fix transcript stats and meter dialog parity",
+    "3f8f98cffc51a227214a2c82a514c8ad2e4f59da Fix native settings onboarding parity"
+  ],
+  "includedLanes": [
+    "memory-hardening-acceptance",
+    "transcript-visual-residual",
+    "live-session-fixture-harness",
+    "transcript-stats-elapsed-parity",
+    "settings-preview-notice-parity"
+  ],
+  "excludedLanes": [
+    {
+      "lane": "right-sidebar-missing-cards",
+      "reason": "explicitly evidence-only/exploratory-overlapping after vm5 ownership directive"
+    },
+    {
+      "lane": "webui-csp-inline-style-contract",
+      "reason": "central 2379520bd7 already fixed browser CSP shell rendering; lane overlaps central and the stronger runtime lane"
+    },
+    {
+      "lane": "webui-runtime-visual-proof",
+      "reason": "cherry-pick conflicted with central 2379520bd7 browser CSP shell rendering fix, proving overlap/staleness; not integrated"
+    }
+  ],
+  "validation": [
+    "git cherry-pick sequence completed cleanly after excluding central-overlapping WebUI lane",
+    "git diff --check 2379520bd7..HEAD: pass",
+    "cargo fmt --all --check in rust/: pass"
+  ],
+  "validationLimitations": [
+    "No combined cargo compile was run because shared-VM disk remained constrained and terminal endpoint lane owns active focused compile capacity. Individual lane evidence remains in lane-results."
+  ],
+  "overlapResolution": "settings-preview-notice-parity and transcript-stats-elapsed-parity both touch rust/apps/dsh-gpui/src/main.rs but hunks are disjoint (settings/onboarding regions versus StatsPills region), and both cherry-picks applied cleanly."
+}
