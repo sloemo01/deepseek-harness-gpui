@@ -481,8 +481,14 @@ fn persist_workspace_expansion(rows: &[(String, bool)]) {
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({}));
-    value["groupBy"] = value.get("groupBy").cloned().unwrap_or_else(|| json!("workspace"));
-    value["orderBy"] = value.get("orderBy").cloned().unwrap_or_else(|| json!("updated"));
+    value["groupBy"] = value
+        .get("groupBy")
+        .cloned()
+        .unwrap_or_else(|| json!("workspace"));
+    value["orderBy"] = value
+        .get("orderBy")
+        .cloned()
+        .unwrap_or_else(|| json!("updated"));
     value["sessionOrderByAccount"] = value
         .get("sessionOrderByAccount")
         .cloned()
@@ -536,7 +542,11 @@ fn abbreviated_home_path(path: &str) -> String {
 fn workspace_created_label(created_at: &str, locale: &str) -> String {
     let mut date = created_at.get(..10).unwrap_or(created_at).replace('-', "/");
     if created_at.len() >= 10 {
-        let parts = created_at.get(..10).unwrap_or_default().split('-').collect::<Vec<_>>();
+        let parts = created_at
+            .get(..10)
+            .unwrap_or_default()
+            .split('-')
+            .collect::<Vec<_>>();
         if parts.len() == 3 {
             date = copy_value(locale, "workspace:date.ymd")
                 .replace("{y}", parts[0])
@@ -3769,14 +3779,16 @@ fn schedule_workspace_hover_card(state: ShellState, row: WorkspaceRow, event: we
         } else {
             (viewport_height - estimated_height - 8.0).max(8.0)
         };
-        state.workspace_hover_card.set(Some(WorkspaceHoverCardState {
-            title: workspace_label_copy(&row, &state.locale.get_untracked()),
-            workspace_id: row.id,
-            path: row.path,
-            created_at: row.created_at,
-            left,
-            top,
-        }));
+        state
+            .workspace_hover_card
+            .set(Some(WorkspaceHoverCardState {
+                title: workspace_label_copy(&row, &state.locale.get_untracked()),
+                workspace_id: row.id,
+                path: row.path,
+                created_at: row.created_at,
+                left,
+                top,
+            }));
     });
 }
 
@@ -6624,7 +6636,11 @@ async fn load_reference_menu(state: ShellState, generation: u64, start: usize, q
                                 .unwrap_or_default()
                         ))
                         .unwrap_or(path);
-                    fallback_items.push(reference_menu_item(&locale, relative.to_owned(), path.ends_with('/')));
+                    fallback_items.push(reference_menu_item(
+                        &locale,
+                        relative.to_owned(),
+                        path.ends_with('/'),
+                    ));
                 }
             }
         }
@@ -6761,8 +6777,12 @@ fn replace_composer_trigger(state: ShellState, insert: String) {
     let start = menu.start.min(draft.len());
     let mut end = (start + 1).min(draft.len());
     while end < draft.len() {
-        let Some(ch) = draft[end..].chars().next() else { break; };
-        if ch.is_whitespace() { break; }
+        let Some(ch) = draft[end..].chars().next() else {
+            break;
+        };
+        if ch.is_whitespace() {
+            break;
+        }
         end += ch.len_utf8();
     }
     let mut next = String::with_capacity(draft.len() + insert.len());
@@ -6880,7 +6900,6 @@ async fn upload_composer_file(
         }
     });
 }
-
 
 fn retry_composer_attachment(state: ShellState, attachment_id: String) {
     let file = state
