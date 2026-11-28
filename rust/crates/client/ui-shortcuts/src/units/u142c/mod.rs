@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use dsh_ui_prelude::Locale;
+
 mod capture;
 mod copy;
 mod feedback;
@@ -18,6 +20,11 @@ pub use feedback::{
 pub use fixed::{FixedCommand, fixed_commands};
 pub use icons::{EDIT_PATH, ShortcutIconKind};
 pub use view::{ReferenceView, Write, WriteEvent, settings_row};
+
+/// Locale-owned shortcut copy for the General settings entry row.
+pub fn copy_message(locale: Locale, key: &str) -> &'static str {
+    copy::message(locale, key)
+}
 
 pub const MENU_RESERVATIONS: [(&str, &[&str]); 3] = [
     ("fixed.move", &["ArrowUp", "ArrowDown"]),

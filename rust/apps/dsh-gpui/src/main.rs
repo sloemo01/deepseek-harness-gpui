@@ -77,7 +77,10 @@ use dsh_client_ui_chat::units::u115a::compaction::{
 };
 use dsh_client_ui_chat::units::u115a::format::format_run_duration;
 use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
-use dsh_client_ui_chat::units::u115a::settings::PerformanceUsageMode;
+use dsh_client_ui_chat::units::u115a::settings::{
+    CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+};
+use dsh_client_ui_chat::units::u116d::{TranscriptPreferenceSelection, TranscriptViewRowView};
 use dsh_client_ui_chat::units::u115a::stats_pills::{
     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
@@ -96,10 +99,12 @@ use dsh_client_ui_chat::units::u120a::{
     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
 };
 use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+use dsh_client_ui_conversation::units::u117a::InputSubmitMode;
 use dsh_client_ui_conversation::units::u117a::assembler::{
     ConversationAssembler, ConversationSnapshot, Event,
 };
 use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+use dsh_client_ui_conversation::units::u125b::EnterBehaviorRow;
 use dsh_client_ui_conversation::units::u117c::{
     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
     ContextPressureProjection, HeroGesture, render_context_meter, render_workspace_chip,
@@ -2413,6 +2418,8 @@ struct HarnessShell {
     theme_runtime: Arc<ThemeRuntime>,
     appearance_row: Entity<ThemeAppearanceRow>,
     font_settings_group: Entity<FontSettingsGroup>,
+    transcript_settings: Entity<TranscriptViewRowView>,
+    enter_behavior_row: Entity<EnterBehaviorRow>,
     theme_snapshot: ThemeSnapshot,
     default_text_family: String,
     default_code_family: String,
@@ -3433,6 +3440,51 @@ impl HarnessShell {
             cx.new(|cx| ThemeAppearanceRow::new(theme_runtime.clone(), locale.code(), cx));
         let font_settings_group =
             cx.new(|cx| FontSettingsGroup::new(theme_runtime.clone(), locale.code(), window, cx));
+        let transcript_bridge = host_bridge.clone();
+        let transcript_events = host_events.clone();
+        let transcript_settings = cx.new(|_| {
+            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+                let (key, value) = match selection {
+                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+                        ("collapseTiming", timing.as_str())
+                    }
+                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+                        ("foldedReplies", replies.as_str())
+                    }
+                };
+                transcript_bridge.spawn_rpc(
+                    "settings/mutate",
+                    vec![
+                        json!("ui-chat"),
+                        json!([{ "op": "set", "path": [key], "value": value }]),
+                    ],
+                    transcript_events.clone(),
+                );
+            }))
+        });
+        let enter_bridge = host_bridge.clone();
+        let enter_events = host_events.clone();
+        let enter_behavior_row = cx.new(|cx| {
+            EnterBehaviorRow::new(
+                InputSubmitMode::Queue,
+                move |behavior| {
+                    let value = match behavior {
+                        InputSubmitMode::Queue => "queue",
+                        InputSubmitMode::Steer => "steer",
+                    };
+                    enter_bridge.spawn_rpc(
+                        "settings/mutate",
+                        vec![
+                            json!("ui-conversation"),
+                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+                        ],
+                        enter_events.clone(),
+                    );
+                },
+                cx,
+            )
+        });
         let appearance_events = cx.observe(&appearance_row, |this, _, cx| {
             this.theme_rows_changed(cx);
         });
@@ -3563,6 +3615,8 @@ impl HarnessShell {
             theme_runtime,
             appearance_row,
             font_settings_group,
+            transcript_settings,
+            enter_behavior_row,
             theme_snapshot,
             default_text_family,
             default_code_family,
@@ -4566,6 +4620,42 @@ impl HarnessShell {
             row.set_writable(writable, cx);
             row.sync(cx);
         });
+        let transcript_mode = TranscriptViewMode::parse_saved(
+            self.setting("ui-chat", "transcriptView")
+                .and_then(Value::as_str),
+            TranscriptViewMode::Standard,
+        );
+        let collapse_timing = self
+            .setting("ui-chat", "collapseTiming")
+            .and_then(Value::as_str)
+            .and_then(CollapseTiming::parse)
+            .unwrap_or_default();
+        let folded_replies = self
+            .setting("ui-chat", "foldedReplies")
+            .and_then(Value::as_str)
+            .and_then(FoldedReplies::parse)
+            .unwrap_or_default();
+        self.transcript_settings.update(cx, |view, cx| {
+            view.mode = transcript_mode;
+            view.collapse_timing = collapse_timing;
+            view.folded_replies = folded_replies;
+            cx.notify();
+        });
+        if let Some(behavior) = self
+            .setting("ui-conversation", "busyEnter")
+            .and_then(Value::as_str)
+        {
+            let behavior = match behavior {
+                "steer" => Some(InputSubmitMode::Steer),
+                "queue" => Some(InputSubmitMode::Queue),
+                _ => None,
+            };
+            if let Some(behavior) = behavior {
+                self.enter_behavior_row.update(cx, |row, cx| {
+                    row.sync(behavior, cx);
+                });
+            }
+        }
         if let Some(enabled) = self
             .setting("ui-settings", "enabled")
             .and_then(Value::as_bool)
@@ -11127,6 +11217,47 @@ impl HarnessShell {
             );
         }
 
+        let permission_unavailable =
+            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+        if !permission_unavailable {
+            col = col.child(self.permission_picker.clone());
+            let mut permission_error = self
+                .permission_descriptor_error
+                .clone()
+                .or_else(|| self.permission_directory.failure().cloned())
+                .or_else(|| self.permission_error.clone());
+            if permission_error.is_none()
+                && let Some(catalog) = self.permission_directory.value()
+            {
+                let configured = self
+                    .setting("permission", "defaultPreset")
+                    .and_then(Value::as_str);
+                let revision = self
+                    .settings_values
+                    .get("permission")
+                    .and_then(|namespace| namespace.get("revision"))
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                if catalog
+                    .default_choices(configured, revision, self.settings_writable)
+                    .is_err()
+                {
+                    permission_error =
+                        Some("permission catalog does not advertise its current default".into());
+                }
+            }
+            if let Some(error) = permission_error {
+                col = col.child(
+                    div()
+                        .py(px(6.0))
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_label_tertiary)
+                        .child(Self::bounded_text(&error, 240)),
+                );
+            }
+        }
+
         let menu_open = self.language_menu_open;
         let mut language_control = div().relative().flex_none().child(
             div()
@@ -11230,7 +11361,8 @@ impl HarnessShell {
                 cx,
             ))
             .child(self.appearance_row.clone())
-            .child(self.font_settings_group.clone());
+            .child(self.font_settings_group.clone())
+            .child(self.transcript_settings.clone());
 
         let dev_title = settings_shell::copy(locale, "developerTools.title");
         let dev_description = settings_shell::copy(locale, "developerTools.description");
@@ -11266,26 +11398,16 @@ impl HarnessShell {
             .into_iter()
             .find(|row| row.id.0 == "shortcuts.open")
             .map_or_else(Vec::new, |row| row.keys);
-        let shortcuts_copy = cx.global::<Catalog>();
         let mut shortcut_row = shortcut_ui::settings_row(
-            shortcuts_copy
-                .lookup("shortcuts", "settings")
-                .unwrap_or("Keyboard shortcuts"),
-            shortcuts_copy
-                .lookup("shortcuts", "description")
-                .unwrap_or("View and edit available shortcuts and input actions"),
-            shortcuts_copy
-                .lookup("shortcuts", "view")
-                .unwrap_or("Edit shortcuts"),
+            shortcut_ui::copy_message(locale, "settings"),
+            shortcut_ui::copy_message(locale, "description"),
+            shortcut_ui::copy_message(locale, "view"),
             &shortcut_keys,
             p,
             cx.listener(|this, _, window, cx| this.open_shortcut_reference(window, cx)),
         );
         if !shortcut_keys.is_empty() {
-            let label = shortcuts_copy
-                .lookup("shortcuts", "global-hint")
-                .unwrap_or("Open from anywhere")
-                .to_owned();
+            let label = shortcut_ui::copy_message(locale, "global-hint").to_owned();
             let keys = shortcut_keys.clone();
             shortcut_row = shortcut_row.tooltip(move |_, cx| {
                 cx.new(|_| ShortcutTooltip {
@@ -11297,46 +11419,79 @@ impl HarnessShell {
         }
         col = col.child(shortcut_row);
 
-        let permission_unavailable =
-            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
-        if !permission_unavailable {
-            col = col.child(self.permission_picker.clone());
-            let mut permission_error = self
-                .permission_descriptor_error
-                .clone()
-                .or_else(|| self.permission_directory.failure().cloned())
-                .or_else(|| self.permission_error.clone());
-            if permission_error.is_none()
-                && let Some(catalog) = self.permission_directory.value()
-            {
-                let configured = self
-                    .setting("permission", "defaultPreset")
-                    .and_then(Value::as_str);
-                let revision = self
-                    .settings_values
-                    .get("permission")
-                    .and_then(|namespace| namespace.get("revision"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0);
-                if catalog
-                    .default_choices(configured, revision, self.settings_writable)
-                    .is_err()
-                {
-                    permission_error =
-                        Some("permission catalog does not advertise its current default".into());
-                }
-            }
-            if let Some(error) = permission_error {
-                col = col.child(
-                    div()
-                        .py(px(6.0))
-                        .text_size(px(12.0))
-                        .line_height(px(18.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(Self::bounded_text(&error, 240)),
-                );
-            }
-        }
+        let link_opening = self
+            .setting("ui-chat", "linkOpening")
+            .and_then(Value::as_str)
+            .and_then(LinkOpening::parse)
+            .unwrap_or_default();
+        let link_label = chat_t(
+            locale,
+            match link_opening {
+                LinkOpening::Sidebar => "settings.links.sidebar",
+                LinkOpening::NewTab => "settings.links.newTab",
+            },
+        );
+        col = col.child(self.settings_row(
+            chat_t(locale, "settings.links.title"),
+            Some(chat_t(locale, "settings.links.description").into()),
+            Some(self.settings_button(
+                "settings-link-opening",
+                link_label.into(),
+                |this, _, cx| {
+                    let current = this
+                        .setting("ui-chat", "linkOpening")
+                        .and_then(Value::as_str)
+                        .and_then(LinkOpening::parse)
+                        .unwrap_or_default();
+                    let next = match current {
+                        LinkOpening::Sidebar => LinkOpening::NewTab,
+                        LinkOpening::NewTab => LinkOpening::Sidebar,
+                    };
+                    this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+                    cx.notify();
+                },
+                cx,
+            )),
+            cx,
+        ));
+
+        col = col.child(self.enter_behavior_row.clone());
+
+        let performance = self
+            .setting("ui-chat", "performanceUsage")
+            .and_then(Value::as_str)
+            .and_then(PerformanceUsageMode::parse)
+            .unwrap_or_default();
+        let performance_label = chat_t(
+            locale,
+            match performance {
+                PerformanceUsageMode::Compact => "settings.performance.compact",
+                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+            },
+        );
+        col = col.child(self.settings_row(
+            chat_t(locale, "settings.performance.title"),
+            Some(chat_t(locale, "settings.performance.description").into()),
+            Some(self.settings_button(
+                "settings-performance-usage",
+                performance_label.into(),
+                |this, _, cx| {
+                    let current = this
+                        .setting("ui-chat", "performanceUsage")
+                        .and_then(Value::as_str)
+                        .and_then(PerformanceUsageMode::parse)
+                        .unwrap_or_default();
+                    let next = match current {
+                        PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+                        PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+                    };
+                    this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+                    cx.notify();
+                },
+                cx,
+            )),
+            cx,
+        ));
 
         // Oracle `configForms.whileServed` lifetimes: each feature row exists
         // only while the Host serves its owning settings namespace, so a
