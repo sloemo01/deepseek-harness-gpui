@@ -75,13 +75,31 @@ impl JsToolMirror for ToolRegistryMirror {
                     ));
                 }
                 let invocation_id = uuid::Uuid::new_v4().to_string();
+                let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+                    let session = agent.session();
+                    let header = session.header();
+                    let session_id = header.id.as_str().to_owned();
+                    (
+                        Some(serde_json::json!({
+                            "id": agent.id().as_str(),
+                            "session": {
+                                "header": {
+                                    "id": session_id,
+                                    "cwd": header.cwd,
+                                }
+                            }
+                        })),
+                        Some(session_id),
+                        header.cwd,
+                    )
+                } else {
+                    (None, None, None)
+                };
                 let facts = JsToolExecFacts {
                     call_id: Some(exec.call_id.clone()),
-                    // `Agent` is a native object graph without a lossless JSON
-                    // projection; the worker receives identity facts only.
-                    agent: None,
-                    session_id: None,
-                    cwd: None,
+                    agent,
+                    session_id,
+                    cwd,
                 };
                 let signal = exec.signal();
                 let invoke = bridge.invoke_tool(&callback_id, &invocation_id, args, facts);
