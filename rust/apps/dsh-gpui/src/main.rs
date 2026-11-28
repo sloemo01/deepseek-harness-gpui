@@ -1014,7 +1014,7 @@ impl ChatRuntime {
     /// held only until the shell consumes them once.
     fn replace_window(
         &mut self,
-        entries: Vec<api::SessionEventLikeEntry>,
+        entries: Arc<Vec<api::SessionEventLikeEntry>>,
         composer_projections: ComposerProjectionValues,
         clock_paused: bool,
     ) {
@@ -1197,7 +1197,11 @@ fn install_session_runtime(
             runtime.active_workspace_hint = workspace_hint;
         }
         runtime.error = None;
-        runtime.replace_window(Vec::new(), ComposerProjectionValues::default(), true);
+        runtime.replace_window(
+            Arc::new(Vec::new()),
+            ComposerProjectionValues::default(),
+            true,
+        );
         cx.notify();
         generation
     });
