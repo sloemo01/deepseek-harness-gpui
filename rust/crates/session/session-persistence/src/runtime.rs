@@ -299,10 +299,22 @@ impl SessionPersistenceRuntime {
 
     /// Construct the owner over an already instantiated backend.
     pub fn new(backend: Arc<dyn SessionPersistence>) -> Self {
+        Self::with_stores(backend, SessionStore::new(), LiveAgentRegistry::new())
+    }
+
+    /// Construct the owner over the Host's canonical live Session/Agent
+    /// registries. Production profile composition uses this form so durable
+    /// resume/create, direct consumers, and API facades observe one object
+    /// plane rather than parallel stores.
+    pub fn with_stores(
+        backend: Arc<dyn SessionPersistence>,
+        sessions: SessionStore,
+        agents: LiveAgentRegistry,
+    ) -> Self {
         let inner = Arc::new(RuntimeInner {
             backend,
-            sessions: SessionStore::new(),
-            agents: LiveAgentRegistry::new(),
+            sessions,
+            agents,
             attachments: Mutex::new(HashMap::new()),
             projections: Mutex::new(None),
         });
@@ -738,7 +750,15 @@ pub fn install_in_context(
     ctx: &dsh_cordis::Context,
     backend: Arc<dyn SessionPersistence>,
 ) -> dsh_prelude::anyhow::Result<SessionPersistenceRuntime> {
-    let runtime = SessionPersistenceRuntime::new(backend);
+    let runtime = match (
+        ctx.get::<SessionStore>("sessions"),
+        ctx.get::<LiveAgentRegistry>("agents"),
+    ) {
+        (Some(sessions), Some(agents)) => {
+            SessionPersistenceRuntime::with_stores(backend, (*sessions).clone(), (*agents).clone())
+        }
+        _ => SessionPersistenceRuntime::new(backend),
+    };
     ctx.provide(
         SessionPersistenceRuntime::PERSISTENCE_SERVICE_KEY,
         Arc::new(runtime.service()),
