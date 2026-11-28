@@ -1,0 +1,88 @@
+{
+  "status": "fixed-validated",
+  "branch": "vm3rem7/memory-drop-listener-projection-fixes",
+  "worktree": "/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes",
+  "base_commit": "115664fe6c1a3fbb80292661f9fdb456ee743a1b",
+  "commit": "59756d22a5376ba3cbb7df91f31711c2473a7813",
+  "pushed": false,
+  "pr_opened": false,
+  "defects_confirmed": [
+    {
+      "id": "MEM-CONTROL-STREAM-DROP",
+      "central_evidence": "rust/crates/api/session-controller/src/units/u002/control.rs:46 returned a raw UnboundedReceiver; the controller Vec retained its sender until a later broadcast send failure, so repeated open/drop generations could accumulate without any projection traffic.",
+      "oracle_evidence": "packages/api/session-controller/src/control.ts:42-52 removes the queue in the async generator finally block.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/control.rs:41-74 adds SessionControlStream with generation-id Drop unregistration; control() returns the owned stream at lines 93-110.",
+      "tests": [
+        "rust/crates/api/session-controller/src/units/u002/control.rs:184 dropping_control_stream_unregisters_without_waiting_for_broadcast",
+        "rust/crates/api/session-controller/src/units/u002/control.rs:197 dropping_one_control_stream_leaves_other_generations_registered",
+        "rust/crates/api/session-controller/src/units/u002/control.rs:211 control_stream_still_opens_with_exactly_one_baseline"
+      ]
+    },
+    {
+      "id": "MEM-LISTENER-BUFFER-DROP",
+      "central_evidence": "rust/crates/api/session-controller/src/units/u002/listeners.rs:282 had explicit dispose but no Drop implementation; abandoning the buffer skipped owned registry cleanup even when inputs/producers survived.",
+      "oracle_evidence": "packages/api/session-controller/src/history/listener.ts:254-275 disposes in iterator finally and lines 293-301 implement Symbol.dispose.",
+      "fix": "rust/crates/api/session-controller/src/units/u002/listeners.rs:306-310 implements Drop by delegating to the idempotent dispose path.",
+      "tests": [
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:409 dropping_listener_buffer_runs_owned_cleanup_even_when_input_survives",
+        "rust/crates/api/session-controller/src/units/u002/listeners.rs:425 explicit_dispose_then_drop_runs_cleanup_exactly_once"
+      ]
+    },
+    {
+      "id": "MEM-PROJECTION-LISTENER-CYCLE",
+      "central_evidence": "rust/crates/api/session-controller/src/units/u003/manager.rs:395 captured store.clone() inside a listener owned by that same store, forming store -> listener -> store Arc cycle; line 834 removed the unsubscribe closure without invoking it and dispose did not drain projection_subscriptions.",
+      "oracle_evidence": "packages/api/session-controller/src/client/sessions/manager.ts:321-329 has the same object cycle in source, but JavaScript GC collects it; manager.ts:693-695 deletes the store. Rust requires explicit ownership acyclicity/unsubscribe.",
+      "fix": "rust/crates/api/session-controller/src/units/u003/projections.rs:47-74 adds ProjectionValueStoreWeak/downgrade; manager.rs:405-421 uses the weak capture; manager.rs:361-388 drains and invokes subscriptions during dispose; manager.rs:842-845 invokes removal through remove_projection_subscription.",
+      "tests": [
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:278 unsubscribe_any_removes_the_registered_listener",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:293 weak_listener_capture_does_not_keep_projection_store_alive",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:1250 removing_projection_subscription_unsubscribes_and_releases_weakly_captured_store"
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo test --offline --manifest-path .../validation-harness/Cargo.toml -- --nocapture",
+      "status": "pass",
+      "evidence": "focused-cargo-test.log: 7 passed, 0 failed. The harness includes the exact edited control.rs, listeners.rs, and projections.rs bodies after comment-only sanitization required by rustc include! inner-doc rules; prepare_includes.py documents and performs that transformation."
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo check -p dsh-api-session-controller --lib",
+      "status": "pass",
+      "evidence": "cargo-check-session-controller.log: Finished dev profile in 50.44s."
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo check -p dsh-api-session-controller --tests",
+      "status": "pass",
+      "evidence": "cargo-check-session-controller-tests.log: Finished dev profile in 41.01s; cfg(test) code including the manager regression test typechecked."
+    },
+    {
+      "command": "python3 validate_memory_fixes.py",
+      "status": "pass",
+      "evidence": "static-validation.json status pass; all six central-oracle/fix checks true."
+    },
+    {
+      "command": "rustfmt --edition 2024 <four edited files> && git diff --check",
+      "status": "pass",
+      "evidence": "git diff --check emitted no whitespace errors before commit."
+    },
+    {
+      "command": "test ! -e /tmp/dsh7-memory-drop-listener-projection-fixes-target",
+      "status": "pass",
+      "evidence": "target-absent; cargo target directory was deleted after validation."
+    }
+  ],
+  "validation_caveats": [
+    "A first full cargo test attempt against the workspace package was intentionally stopped before completion because the shared VM reached 99% disk usage; it was superseded by the focused harness run plus cargo check --lib and cargo check --tests. No test failure was observed.",
+    "cargo check emitted pre-existing warnings in dsh-experimental-timeline and future-incompatibility notes for block/proc-macro-error2; no warnings or errors were emitted for the edited session-controller files."
+  ],
+  "artifacts": {
+    "patch": "fix.patch",
+    "static_validation": "static-validation.json",
+    "static_validator": "validate_memory_fixes.py",
+    "focused_test_log": "focused-cargo-test.log",
+    "cargo_check_log": "cargo-check-session-controller.log",
+    "cargo_check_tests_log": "cargo-check-session-controller-tests.log",
+    "focused_harness": "validation-harness/"
+  }
+}

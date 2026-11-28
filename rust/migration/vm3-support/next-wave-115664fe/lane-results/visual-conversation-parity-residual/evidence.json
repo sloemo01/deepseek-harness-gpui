@@ -1,0 +1,87 @@
+{
+  "lane": "visual-conversation-parity-residual",
+  "branch": "vm3rem7/visual-conversation-parity-residual",
+  "baseline": "115664fe6c1a3fbb80292661f9fdb456ee743a1b",
+  "commit": "ef97af380bcc18d071543b37e6898a2817a2acfd",
+  "viewport_reference": "1280x800 CSS px; oracle rail hides at container widths <=900px (TurnNavigator.module.css container query)",
+  "oracle": {
+    "repo": "/Users/devin/repos/deepseek-harness",
+    "paths": {
+      "navigator_mount": "packages/client/ui-chat/src/client/chat/ChatView.tsx:238",
+      "navigator_virtualizer": "packages/client/ui-chat/src/client/chat/TurnNavigator.tsx:29-33,118-164",
+      "running_shimmer": "packages/client/ui-chat/src/client/chat/RunningStatus.tsx:43-44",
+      "row_gaps": "packages/client/ui-chat/src/client/chat/ChatView.module.css:86-143"
+    }
+  },
+  "rust": {
+    "worktree": "/Users/devin/dsh7-lane-visual-conversation-parity-residual",
+    "paths": {
+      "navigator_projection": "rust/apps/dsh-gpui/src/main.rs:2711",
+      "navigator_mount": "rust/apps/dsh-gpui/src/main.rs:11842,12358,12577",
+      "duplicate_running_fix": "rust/apps/dsh-gpui/src/main.rs:12380",
+      "row_gap_fix": "rust/apps/dsh-gpui/src/main.rs:12404",
+      "user_attachment_fix": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:490,565,1226",
+      "assistant_markdown_fix": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1241",
+      "running_shimmer_fix": "rust/crates/client/ui-chat/src/units/u126a/running.rs:82"
+    }
+  },
+  "mismatch_notes": [
+    {
+      "defect": "turn navigator conversion existed but was not mounted",
+      "status": "fixed",
+      "notes": "GPUI shell now derives loaded anchors from BrowserTranscriptSnapshot rows, merges the turnOutline projection, materializes marks through u115a virtual_turn_marks, and scrolls ListState with scroll_to_reveal_item. Unloaded history paging is still not wired."
+    },
+    {
+      "defect": "duplicate running status rows",
+      "status": "fixed",
+      "notes": "Row::RunningStatus was both pushed into transcript_rows and counted again through running_tail; the extra tail count is removed."
+    },
+    {
+      "defect": "running label ignored oracle TextShimmer active state",
+      "status": "fixed",
+      "notes": "render_running_status now mounts the existing u131b text_shimmer conversion with active=!holding. GPUI still lacks a true CSS mask-image implementation inside that primitive."
+    },
+    {
+      "defect": "assistant text was a hand-approximated plain-text row with raw metadata lines",
+      "status": "fixed",
+      "notes": "browser assistant text now uses the conversion markdown_document renderer; raw metadata lines are no longer injected as pseudo-content."
+    },
+    {
+      "defect": "user attachments were raw JSON strings",
+      "status": "fixed",
+      "notes": "attachments are projected into PreparedUserAttachment and rendered by the u126a render_user_content conversion."
+    },
+    {
+      "defect": "uniform 16px transcript row gaps contradicted oracle 4/12/16px contextual rhythm",
+      "status": "fixed",
+      "notes": "row padding now derives the adjacent-row gap, with Assistant responses at 12px and turn process/status rows at 16px."
+    },
+    {
+      "defect": "hardcoded English browser Turn debug notices",
+      "status": "fixed",
+      "notes": "structural BrowserTranscriptRow::Turn rows no longer render English debug strings; localized completed-turn process/status chrome remains owned by the turn-tail/status conversion rows."
+    }
+  ],
+  "validation": {
+    "cargo_check": {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-visual-conversation-parity-residual-target cargo check --manifest-path /Users/devin/dsh7-lane-visual-conversation-parity-residual/rust/apps/dsh-gpui/Cargo.toml -p dsh-gpui",
+      "exit": 0,
+      "log": "cargo-check.log",
+      "target_deleted": true
+    },
+    "static_validation": {
+      "exit": 0,
+      "log": "static-validation.log"
+    },
+    "focused_cargo_test_attempt": {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-visual-conversation-parity-residual-target cargo test --manifest-path /Users/devin/dsh7-lane-visual-conversation-parity-residual/rust/crates/client/ui-chat/Cargo.toml -p dsh-client-ui-chat turn_navigator",
+      "exit": 101,
+      "log": "cargo-test-turn-navigator.log",
+      "note": "failed from shared VM disk exhaustion while compiling dependencies, not from a test assertion; target directory was subsequently deleted as required"
+    }
+  },
+  "capture": {
+    "screenshot_or_recording": null,
+    "reason": "No deterministic multi-turn live session fixture/backend harness was available in this shared VM lane; compile-level launch validation passes. Static oracle/Rust mismatch evidence is recorded above."
+  }
+}

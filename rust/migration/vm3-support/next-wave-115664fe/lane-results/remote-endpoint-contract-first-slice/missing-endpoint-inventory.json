@@ -1,0 +1,335 @@
+{
+  "slice": "session events/search/fork/control, settings mutation/conflict, credentials",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/dsh-main-115664",
+  "baseline_commit": "115664fe",
+  "host_composition_file": "rust/apps/web/src/backend.rs (compose_dispatcher_with_backend)",
+  "desktop_router_file": "rust/apps/dsh/src/desktop_remote.rs",
+  "inventory": [
+    {
+      "endpoint": "credentials/describe",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "refs"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "credentials/set",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "ref",
+        "value"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "credentials/unset",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "ref"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/attachment",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/canOpenWorkspacePath",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/cancel",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/control",
+      "oracle_mode": "stream",
+      "oracle_wire_params": [],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "stream"
+    },
+    {
+      "endpoint": "session/create",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/events",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/follow",
+      "oracle_mode": "stream",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "stream"
+    },
+    {
+      "endpoint": "session/fork",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/initializeDefaultModel",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/list",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "_request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/modelCatalog",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/observeEvent",
+      "oracle_mode": "stream",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/observeProjections",
+      "oracle_mode": "stream",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/observeState",
+      "oracle_mode": "stream",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/openWorkspacePath",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/page",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/projections",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/prompt",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/rename",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "implemented",
+      "rust_host_mode": "unary"
+    },
+    {
+      "endpoint": "session/search",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/selectModel",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/state",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/updateQueue",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/wait",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "session/workspacePathApplications",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "request"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "settings/describe",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [],
+      "rust_host_status": "static-stub",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "settings/mutate",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "ns",
+        "ops",
+        "expectedRevision"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "settings/openSettingsDocument",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "settings/replace",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "ns",
+        "section",
+        "expectedRevision"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    },
+    {
+      "endpoint": "settings/update",
+      "oracle_mode": "unary",
+      "oracle_wire_params": [
+        "ns",
+        "patch",
+        "expectedRevision"
+      ],
+      "rust_host_status": "missing",
+      "rust_host_mode": null
+    }
+  ],
+  "missing_endpoints": [
+    "credentials/describe",
+    "credentials/set",
+    "credentials/unset",
+    "session/attachment",
+    "session/canOpenWorkspacePath",
+    "session/events",
+    "session/fork",
+    "session/initializeDefaultModel",
+    "session/modelCatalog",
+    "session/observeEvent",
+    "session/observeProjections",
+    "session/observeState",
+    "session/openWorkspacePath",
+    "session/page",
+    "session/search",
+    "session/selectModel",
+    "session/state",
+    "session/updateQueue",
+    "session/wait",
+    "session/workspacePathApplications",
+    "settings/mutate",
+    "settings/openSettingsDocument",
+    "settings/replace",
+    "settings/update"
+  ],
+  "notes": [
+    "settings/describe on the desktop host composition is a static stub reporting writable:false, hasDocument:false with zero namespaces; settings/update, settings/replace, settings/mutate, and settings/openSettingsDocument have no host registration at all, so every settings mutation or conflict path is unservable by the current Rust host.",
+    "session/events (the history-page read the GPUI shell uses for backwards paging) has no host registration; only the follow stream exists.",
+    "session/search and session/fork have no host registration.",
+    "credentials/describe, credentials/set, and credentials/unset have no host registration.",
+    "Host-composition gaps are owned by server-side lanes; this lane's fixes are confined to the client/harness contract violations."
+  ]
+}

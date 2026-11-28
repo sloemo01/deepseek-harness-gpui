@@ -1,0 +1,91 @@
+Diff in /Users/devin/dsh7-lane-visual-settings-parity-residual/rust/apps/dsh-gpui/src/main.rs:80:
+ use dsh_client_ui_chat::units::u115a::settings::{
+     CollapseTiming, FoldedReplies, PerformanceUsageMode, TranscriptViewMode,
+ };
+-use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+-    TranscriptPreferenceSelection, TranscriptViewRowView,
+-};
+ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+Diff in /Users/devin/dsh7-lane-visual-settings-parity-residual/rust/apps/dsh-gpui/src/main.rs:97:
+ };
+ use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+ use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
++use dsh_client_ui_chat::units::u116d::transcript_view_row::{
++    TranscriptPreferenceSelection, TranscriptViewRowView,
++};
+ use dsh_client_ui_chat::units::u120a::{
+     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+ };
+Diff in /Users/devin/dsh7-lane-visual-settings-parity-residual/rust/apps/dsh-gpui/src/main.rs:10982:
+             }
+         }
+ 
+-
+         col = col
+             .child(self.settings_row(
+                 language_title,
+Diff in /Users/devin/dsh7-lane-visual-settings-parity-residual/rust/apps/dsh-gpui/src/main.rs:11118:
+         }
+ 
+         if self.settings_served.contains("session-log-deepseek") {
+-            col = col.child(
+-                self.settings_row(
+-                    session_log_copy(locale, "title").unwrap_or("Session log"),
+-                    Some(session_log_copy(locale, "description").unwrap_or("").into()),
+-                    Some({
+-                        let shell = cx.entity();
+-                        let enabled_now = self.session_log_upload;
+-                        switch_control(
+-                            "settings-session-log-upload",
+-                            enabled_now,
+-                            !self.settings_writable,
+-                            move |next, _window, cx| {
+-                                let _ = shell.update(cx, |this, cx| {
+-                                    this.session_log_upload = next;
+-                                    this.persist_setting(
+-                                        "session-log-deepseek",
+-                                        "enabled",
+-                                        json!(next),
+-                                    );
+-                                    cx.notify();
+-                                });
+-                            },
+-                            cx,
+-                        )
+-                        .into_any_element()
+-                    }),
+-                    cx,
+-                ),
+-            );
++            col = col.child(self.settings_row(
++                session_log_copy(locale, "title").unwrap_or("Session log"),
++                Some(session_log_copy(locale, "description").unwrap_or("").into()),
++                Some({
++                    let shell = cx.entity();
++                    let enabled_now = self.session_log_upload;
++                    switch_control(
++                        "settings-session-log-upload",
++                        enabled_now,
++                        !self.settings_writable,
++                        move |next, _window, cx| {
++                            let _ = shell.update(cx, |this, cx| {
++                                this.session_log_upload = next;
++                                this.persist_setting(
++                                    "session-log-deepseek",
++                                    "enabled",
++                                    json!(next),
++                                );
++                                cx.notify();
++                            });
++                        },
++                        cx,
++                    )
++                    .into_any_element()
++                }),
++                cx,
++            ));
+         }
+ 
+         let channel_snapshot = self.settings_desktop_channel.snapshot().clone();

@@ -1,0 +1,62 @@
+{
+  "binary": "/tmp/dsh7-memory-supervision-topology-proof-target/debug/deps/dsh_host-13e2861c3d1dfd50",
+  "iterations": 10,
+  "all_iterations_passed": true,
+  "residual_sleep30_before": [],
+  "residual_sleep30_after": [],
+  "residual_count_after": 0,
+  "samples": [
+    {
+      "iteration": 0,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 9200
+    },
+    {
+      "iteration": 1,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 8144
+    },
+    {
+      "iteration": 2,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 10800
+    },
+    {
+      "iteration": 3,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 0
+    },
+    {
+      "iteration": 4,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 10352
+    },
+    {
+      "iteration": 5,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 8160
+    },
+    {
+      "iteration": 6,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 0
+    },
+    {
+      "iteration": 7,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 10368
+    },
+    {
+      "iteration": 8,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 0
+    },
+    {
+      "iteration": 9,
+      "exit_code": 0,
+      "supervisor_tree_peak_rss_kb": 0
+    }
+  ],
+  "supervisor_tree_peak_rss_kb_max": 10800,
+  "note": "supervisor tree peak includes the transiently supervised child while alive; residual_count_after=0 proves no abandoned process-tree memory remains"
+}

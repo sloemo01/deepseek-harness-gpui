@@ -1,0 +1,54 @@
+{
+  "schema": "dsh.vm3.wave7.backend-startup-executor-validation.v1",
+  "worktree": {
+    "path": "/Users/devin/dsh7-lane-backend-startup-executor-burn-down",
+    "branch": "vm3rem7/backend-startup-executor-burn-down",
+    "commit": "023d09364c1740be06ce1c1698c85ca4a4366a41",
+    "status": ""
+  },
+  "cargo_target_cleanup": {
+    "path": "/tmp/dsh7-backend-startup-executor-burn-down-target",
+    "exists_after_cleanup": false,
+    "log": "cargo-target-cleanup.log"
+  },
+  "checks": [
+    {
+      "name": "cargo check -p dsh-app-web (central baseline)",
+      "exit": 0,
+      "log": "cargo-check-dsh-app-web-central.log",
+      "result": "passed; establishes baseline crate compiles before runtime composition diagnosis"
+    },
+    {
+      "name": "cargo test composition ownership tests (central baseline)",
+      "exit": 0,
+      "log": "cargo-test-composition-central.log",
+      "result": "passed; isolated unit tests do not prove production composition integration"
+    },
+    {
+      "name": "first dsh-web launch attempt",
+      "exit": 124,
+      "log": "dsh-web-launch-central.log",
+      "result": "compile timeout exit 124; not application startup evidence"
+    },
+    {
+      "name": "second dsh-web launch attempt",
+      "exit": 101,
+      "log": "dsh-web-launch-central-second.log",
+      "result": "compile failed on shared-VM disk exhaustion before application launch; no HTTP probe possible"
+    },
+    {
+      "name": "rustfmt check on lane edit",
+      "exit": 0,
+      "log": "rustfmt-composition-check.log",
+      "result": "passed"
+    },
+    {
+      "name": "git diff --check on lane edit before commit",
+      "exit": 0,
+      "log": "git-diff-check.log",
+      "result": "passed"
+    }
+  ],
+  "no_runtime_http_probe": "No listening application instance was reached because focused dsh launch could not finish compiling on the disk-constrained shared VM. Static loader/module evidence is therefore the exact launch-blocking evidence for this lane.",
+  "artifact_primary": "backend-startup-executor-burndown.json"
+}

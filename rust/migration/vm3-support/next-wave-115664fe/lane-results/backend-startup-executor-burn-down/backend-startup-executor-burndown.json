@@ -1,0 +1,711 @@
+{
+  "schema": "dsh.vm3.wave7.backend-startup-executor-burndown.v1",
+  "baseline": {
+    "central": "/Users/devin/dsh-main-115664",
+    "central_commit": "115664fe6c1a3fbb80292661f9fdb456ee743a1b",
+    "oracle": "/Users/devin/repos/deepseek-harness",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "validation_inputs": {
+    "cargo_check": "cargo-check-dsh-app-web-central.log/.exit",
+    "composition_test": "cargo-test-composition-central.log/.exit",
+    "launch_attempts": [
+      "dsh-web-launch-central.log/.exit",
+      "dsh-web-launch-central-second.log/.exit"
+    ],
+    "launch_attempt_note": "first run timed out during dependency compilation; second reached final dsh binary compile and failed with No space left on device, so launch evidence is static plus focused tests rather than runtime HTTP behavior"
+  },
+  "defects": [
+    {
+      "id": "tool-executor-typescript-artifact-fallback",
+      "severity": "P0 launch blocker",
+      "status": "confirmed",
+      "finding": "Both executor rows are globally required startup ids and present in the copied base composition. Native is enabled by default; PTC is disabled in base but required when the PTC overlay enables it. register_core_factories has no native factory for either row, so resolution enters the explicit legacy TypeScript compatibility path, while the checkout/package export points at lib/index.js artifacts that are absent.",
+      "evidence": {
+        "required_rows": [
+          {
+            "line": 18,
+            "text": "\"tool-executor-native\","
+          },
+          {
+            "line": 19,
+            "text": "\"tool-executor-ptc\","
+          }
+        ],
+        "base_rows": [
+          {
+            "line": 530,
+            "text": "- id: tool-executor-native"
+          },
+          {
+            "line": 533,
+            "text": "- id: tool-executor-ptc"
+          }
+        ],
+        "ptc_disabled_default": {
+          "line": 18,
+          "text": "disabled: true"
+        },
+        "legacy_admissions": [
+          {
+            "line": 747,
+            "text": "name: \"@deepseek-ai/dsh-tool-executor-native\","
+          },
+          {
+            "line": 751,
+            "text": "name: \"@deepseek-ai/dsh-tool-executor-ptc\","
+          }
+        ],
+        "register_core_factories_has_executor": {
+          "@deepseek-ai/dsh-tool-executor-native": false,
+          "@deepseek-ai/dsh-tool-executor-ptc": false
+        },
+        "artifact_expectations": [
+          {
+            "executor": "native",
+            "package": "/Users/devin/dsh-main-115664/packages/core/tool-executor-native/package.json",
+            "export": "./lib/index.js",
+            "artifact": "/Users/devin/dsh-main-115664/packages/core/tool-executor-native/lib/index.js",
+            "artifact_exists": false,
+            "package_export_lines": [
+              {
+                "line": 20,
+                "text": "\"default\": \"./lib/index.js\""
+              }
+            ]
+          },
+          {
+            "executor": "ptc",
+            "package": "/Users/devin/dsh-main-115664/packages/core/tool-executor-ptc/package.json",
+            "export": "./lib/index.js",
+            "artifact": "/Users/devin/dsh-main-115664/packages/core/tool-executor-ptc/lib/index.js",
+            "artifact_exists": false,
+            "package_export_lines": [
+              {
+                "line": 20,
+                "text": "\"default\": \"./lib/index.js\""
+              }
+            ]
+          }
+        ],
+        "resolver_requires_entry_file": {
+          "line": 228,
+          "text": "\"package {package_root} entry {} does not exist\","
+        },
+        "native_conversion_units_exist_but_are_unreferenced": {
+          "native_refs": [
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-native/src/units/u024a/mod.rs",
+              "line": 26,
+              "text": "/// Model-visible tool input produced by `NativeToolExecutor::describe`."
+            },
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-native/src/units/u024a/mod.rs",
+              "line": 66,
+              "text": "pub struct NativeToolExecutor {"
+            },
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-native/src/units/u024a/mod.rs",
+              "line": 71,
+              "text": "impl NativeToolExecutor {"
+            },
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-native/src/units/u024a/mod.rs",
+              "line": 170,
+              "text": "NativeToolExecutor::new(Arc::new(EchoRunner), DEFAULT_MAX_PARALLEL_TOOL_CALLS);"
+            }
+          ],
+          "ptc_refs": [
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-ptc/src/units/u035b/mod.rs",
+              "line": 220,
+              "text": "pub struct PtcToolExecutor {"
+            },
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-ptc/src/units/u035b/mod.rs",
+              "line": 225,
+              "text": "impl PtcToolExecutor {"
+            },
+            {
+              "path": "/Users/devin/dsh-main-115664/rust/crates/core/tool-executor-ptc/src/units/u035b/mod.rs",
+              "line": 315,
+              "text": "let exec = PtcToolExecutor::new(PtcExecutorConfig::default(), Arc::new(StubRuntime));"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "parallel-browser-backend-not-authoritative-composition",
+      "severity": "P0 architecture blocker",
+      "status": "confirmed",
+      "finding": "NativeSessionComposition exists only in its defining crate/tests. Production desktop and standalone web paths construct BrowserBackend directly, which owns private Jsonl persistence and a private projection runtime and rejects prompts as session/agent-unavailable instead of consuming ctx.agents/sessions/tools/systemPrompt/sessionProjections.",
+      "evidence": {
+        "composition_refs": [
+          {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composition.rs",
+            "line": 232,
+            "text": "pub struct NativeSessionComposition {"
+          },
+          {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composition.rs",
+            "line": 239,
+            "text": "impl NativeSessionComposition {"
+          },
+          {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composition.rs",
+            "line": 509,
+            "text": "fn composition() -> NativeSessionComposition {"
+          },
+          {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composition.rs",
+            "line": 510,
+            "text": "NativeSessionComposition::compose(NativeSessionServices {"
+          }
+        ],
+        "production_composition_refs_outside_defining_crate": [],
+        "service_evidence": {
+          "agents_factory": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "line": 374,
+            "text": "ctx.provide(\"agents\", Arc::new(self.registry.clone()))?;"
+          },
+          "sessions_factory": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "line": 344,
+            "text": "ctx.provide(\"sessions\", Arc::new(self.store.clone()))?;"
+          },
+          "tools_factory": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "line": 531,
+            "text": "ctx.provide(\"tools\", self.registry.clone())?;"
+          },
+          "system_prompt_factory": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "line": 463,
+            "text": "ctx.provide(\"systemPrompt\", Arc::new(self.service.clone()))?;"
+          },
+          "projections_factory": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+            "line": 404,
+            "text": "ctx.provide(\"sessionProjections\", self.service.clone())?;"
+          },
+          "backend_private_persistence": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/web/src/backend.rs",
+            "line": 452,
+            "text": "persistence: JsonlSessionPersistence,"
+          },
+          "backend_private_projections": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/web/src/backend.rs",
+            "line": 496,
+            "text": "let projections = SessionProjectionRuntime::new();"
+          },
+          "desktop_bridge_opens_browser_backend": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/dsh/src/desktop_remote.rs",
+            "line": 86,
+            "text": "let backend = dsh_app_web::backend::BrowserBackend::open(state_root)"
+          },
+          "desktop_bridge_signature": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/dsh/src/desktop_remote.rs",
+            "line": 82,
+            "text": "pub async fn install_desktop_remote("
+          },
+          "web_bin_compose_dispatcher": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/web/src/bin/dsh-web.rs",
+            "line": 259,
+            "text": "let (dispatcher, _backend) = dsh_app_web::backend::compose_dispatcher().await?;"
+          },
+          "backend_prompt_rejection": {
+            "path": "/Users/devin/dsh-main-115664/rust/apps/web/src/backend.rs",
+            "line": 1149,
+            "text": "\"session/agent-unavailable\","
+          },
+          "turn_services_shape": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composer.rs",
+            "line": 1044,
+            "text": "pub struct TurnCompositionServices {"
+          },
+          "turn_services_tool_registry": {
+            "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composer.rs",
+            "line": 1046,
+            "text": "pub tool_registry: Arc<ToolRegistry>,"
+          }
+        },
+        "oracle_evidence": {
+          "session_inject_agents": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+            "line": 111,
+            "text": "'agents',"
+          },
+          "session_inject_sessions": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+            "line": 117,
+            "text": "'sessions',"
+          },
+          "session_inject_projections": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/index.ts",
+            "line": 118,
+            "text": "'sessionProjections',"
+          },
+          "commands_resolve_agent": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/api/session-controller/src/commands.ts",
+            "line": 167,
+            "text": "const agent = await this.resolveAgent(request.sessionId)"
+          },
+          "connection_registers_api_on_webserver": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/index.ts",
+            "line": 134,
+            "text": "webCtx.effect(() => webCtx.webServer.register(route), 'client-connection: /api route')"
+          },
+          "rpc_requires_webserver": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/rpc-host.ts",
+            "line": 207,
+            "text": "if (webServer === undefined) throw new Error('connection: RPC channels require a WebServer')"
+          },
+          "native_executor_apply": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/core/tool-executor-native/src/index.ts",
+            "line": 34,
+            "text": "ctx.tools.setExecutor(new NativeToolExecutor(ctx))"
+          },
+          "ptc_inject": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/core/tool-executor-ptc/src/index.ts",
+            "line": 97,
+            "text": "export const inject = ['tools', 'systemPrompt', 'ptcRuntime']"
+          },
+          "ptc_apply": {
+            "path": "/Users/devin/repos/deepseek-harness/packages/core/tool-executor-ptc/src/index.ts",
+            "line": 106,
+            "text": "ctx.tools.setExecutor(new PtcExecutor(ctx, config))"
+          }
+        }
+      }
+    },
+    {
+      "id": "webserver-carrier-not-connected-to-profile-or-listener",
+      "severity": "P0 architecture blocker",
+      "status": "confirmed",
+      "finding": "The oracle mounts Connection/API routes onto ctx.webServer and the listener serves that route table. Rust boots a WebServer service in the profile but serve_web constructs HostState::default(); desktop uses a separate RpcRouter and only copies the bound port back into webServer. apps/web/webhost creates another private WebServer. No production listener serves the composed webServer route table.",
+      "evidence": {
+        "webserver_factory": {
+          "line": 75,
+          "text": "ctx.provide(\"webServer\", server)?;"
+        },
+        "serve_web_default_host_state": {
+          "line": 129,
+          "text": "let state = Arc::new(HostState::default());"
+        },
+        "desktop_only_sets_port": {
+          "line": 198,
+          "text": "webserver.set_listened_port(address.port());"
+        },
+        "desktop_rpc_router": {
+          "line": 164,
+          "text": "let mut router = RpcRouter::new(Arc::new(admission));"
+        },
+        "webhost_private_webserver": {
+          "line": 213,
+          "text": "let webserver = WebServer::new(config.webserver_config())?;"
+        },
+        "host_router_is_rpc_router": {
+          "line": 101,
+          "text": ".route(\"/api/{*endpoint}\", axum::routing::any(rpc::handle))"
+        },
+        "oracle_connection": {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/index.ts",
+          "line": 134,
+          "text": "webCtx.effect(() => webCtx.webServer.register(route), 'client-connection: /api route')"
+        },
+        "oracle_rpc": {
+          "path": "/Users/devin/repos/deepseek-harness/packages/client/connection/src/rpc-host.ts",
+          "line": 207,
+          "text": "if (webServer === undefined) throw new Error('connection: RPC channels require a WebServer')"
+        }
+      }
+    },
+    {
+      "id": "prompt-execution-plane-absent-from-production-backend",
+      "severity": "P0 behavior blocker",
+      "status": "confirmed",
+      "finding": "The isolated command-plane unit test can drive a scripted turn, but the production BrowserBackend prompt path always fails after reading the session. TurnCompositionServices currently carries only model plus ToolRegistry; systemPrompt/sessionProjections/profile executor selection are not inputs, and the loop resolver invokes registry.execute_input directly rather than a native/PTC ToolExecutor selection.",
+      "evidence": {
+        "prompt_rejection": {
+          "path": "/Users/devin/dsh-main-115664/rust/apps/web/src/backend.rs",
+          "line": 1149,
+          "text": "\"session/agent-unavailable\","
+        },
+        "cancel_comment": {
+          "line": 1156,
+          "text": "// No agent runtime is composed yet. Cancellation is therefore a real"
+        },
+        "turn_services_shape": {
+          "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composer.rs",
+          "line": 1044,
+          "text": "pub struct TurnCompositionServices {"
+        },
+        "turn_services_tool_registry": {
+          "path": "/Users/devin/dsh-main-115664/rust/crates/api/session-controller/src/units/u002/composer.rs",
+          "line": 1046,
+          "text": "pub tool_registry: Arc<ToolRegistry>,"
+        },
+        "direct_execute_input": {
+          "line": 989,
+          "text": "let result = self.registry.execute_input(input).await;"
+        },
+        "focused_test_log": "cargo-test-composition-central.log: host_port_prompt_drives_real_composed_turn ... ok"
+      }
+    },
+    {
+      "id": "remote-surface-incomplete-for-gpui",
+      "severity": "P0 product launch surface blocker",
+      "status": "confirmed",
+      "finding": "Static endpoint scan of apps/dsh-gpui against desktop_remote unary registrations still shows required product endpoints absent; stream endpoints are not counted as unary missing.",
+      "evidence": {
+        "gpui_call_count": 89,
+        "registered_unary_count": 14,
+        "missing_count": 70,
+        "missing": [
+          "account/cancelSignIn",
+          "account/getBalance",
+          "account/getNotificationContent",
+          "account/getNotifications",
+          "account/getProfile",
+          "account/getState",
+          "account/hasRunningAccountTasks",
+          "account/reportNotificationEvent",
+          "account/signOut",
+          "account/startSignIn",
+          "agentPresets/list",
+          "agentPresets/read",
+          "agentPresets/select",
+          "commands/execute",
+          "credentials/describe",
+          "credentials/set",
+          "credentials/unset",
+          "llm/discoverModels",
+          "llm/listConfigurableProviders",
+          "llm/listProviders",
+          "pluginInventory/list",
+          "pluginManager/cancelInstall",
+          "pluginManager/inspect",
+          "pluginManager/installBundle",
+          "pluginManager/listBundles",
+          "pluginManager/listPlugins",
+          "pluginManager/listVersions",
+          "pluginManager/registries",
+          "pluginManager/removeBundle",
+          "pluginManager/setBundleEnabled",
+          "pluginManager/setPluginEnabled",
+          "pluginManager/updateBundle",
+          "pluginManager/waitForInstall",
+          "pluginRegistryProbe/fastest",
+          "productAnalytics/report",
+          "remoteConnection/cancel",
+          "remoteConnection/changed",
+          "remoteConnection/create",
+          "remoteConnection/decidePairing",
+          "remoteConnection/loginUrl",
+          "remoteConnection/pairingRequests",
+          "remoteConnection/status",
+          "session/attachment",
+          "session/events",
+          "session/fork",
+          "session/initializeDefaultModel",
+          "session/modelCatalog",
+          "session/search",
+          "session/updateQueue",
+          "settings/mutate",
+          "settings/openSettingsDocument",
+          "settings/update",
+          "shortcuts/changed",
+          "shortcuts/config",
+          "shortcuts/open",
+          "shortcuts/recording",
+          "subagents/interruptByUser",
+          "subagents/prompt",
+          "terminal/attach",
+          "terminal/close",
+          "terminal/create",
+          "terminal/environment",
+          "terminal/list",
+          "terminal/rename",
+          "terminal/retain",
+          "terminal/shells",
+          "terminal/watch",
+          "workspace/delete",
+          "workspace/insertBefore",
+          "workspace/insertSessionBefore"
+        ]
+      }
+    }
+  ],
+  "dependency_order": [
+    {
+      "order": 0,
+      "owner": "loader/bootstrap",
+      "requirement": "Install loader, cmdlineArgs/profileContext, launcher-owned plugin package resolution, then compose exact profile rows. Required startup rows must fail loudly; no silent skip."
+    },
+    {
+      "order": 1,
+      "owner": "persistence/projection substrate",
+      "requirement": "Activate durable session persistence/format migration and the profile-owned sessionProjections runtime before sessions or agents attach."
+    },
+    {
+      "order": 2,
+      "owner": "core service seam",
+      "requirement": "Activate one sessions store, one agents registry, one systemPrompt service, one tools registry, LLM/model catalog, ptcRuntime, and both ToolExecutor implementations as native factories. Native rows must not require TypeScript lib artifacts."
+    },
+    {
+      "order": 3,
+      "owner": "agent loop/turn composition",
+      "requirement": "Agent-loop consumes the exact profile service instances: agents, sessions, llm, tools, systemPrompt, sessionProjections. Turn composition must select native or PTC executor semantics rather than direct registry.execute_input as the final production shape."
+    },
+    {
+      "order": 4,
+      "owner": "authoritative session composition",
+      "requirement": "Construct NativeSessionComposition once from those profile services and shared persistence. Desktop and browser Remote controllers must adapt this root; delete BrowserBackend duplicate ownership rather than wrapping it."
+    },
+    {
+      "order": 5,
+      "owner": "webServer carrier",
+      "requirement": "Activate webServer before web-runtime/connection/API controllers; every controller registers routes/upgrades/fallbacks on that same service."
+    },
+    {
+      "order": 6,
+      "owner": "listener ownership",
+      "requirement": "The single HTTP listener serves the composed webServer route table and records the bound port on that service. Desktop/browser may differ in admission/static owners, not in command-plane composition."
+    },
+    {
+      "order": 7,
+      "owner": "remote surface completion",
+      "requirement": "Register all GPUI/client Typert endpoints through the same controllers, including account/llm/settings/terminal/workspace operations and session event/search/fork/updateQueue/attachment/modelCatalog."
+    }
+  ],
+  "acceptance_probes": [
+    {
+      "id": "A0-static-no-parallel-backend",
+      "command": "rg -n \"BrowserBackend::open|compose_dispatcher_with_backend\" rust/apps/dsh rust/apps/web/src/bin rust/apps/web/src/backend.rs",
+      "pass": "Only backend.rs definition/tests remain; no production caller in desktop_remote.rs or dsh-web.rs. rg NativeSessionComposition::compose has a non-test production caller."
+    },
+    {
+      "id": "A1-static-native-executors",
+      "command": "python3 collect_backend_startup_burndown.py --probe executor-factories",
+      "pass": "register_core_factories contains native factories for @deepseek-ai/dsh-tool-executor-native and @deepseek-ai/dsh-tool-executor-ptc; neither remains in EXPLICIT_LEGACY_ADMISSIONS."
+    },
+    {
+      "id": "A2-no-typescript-artifact",
+      "command": "DSH_HOME=$(mktemp -d) DSH_RUNTIME_DIR=<runtime without packages/core/*/lib> cargo run -p dsh -- web --no-open",
+      "pass": "startup reaches ready URL; activation diff reports both executor rows NativeFactory and zero unexpected legacy rows. Deleting packages/core/tool-executor-*/lib must not affect startup."
+    },
+    {
+      "id": "A3-web-carrier",
+      "command": "launch dsh web --no-open --port 0; curl /health, complete /connect auth, then POST /api/session/list and open /api/remote.mux",
+      "pass": "all are served by the composed webServer route table under one listener; no HostState::default or private webhost WebServer parallel carrier remains."
+    },
+    {
+      "id": "A4-service-identity",
+      "command": "composition contract test/boot diagnostic",
+      "pass": "the exact profile agents, sessions, tools, systemPrompt, and sessionProjections instances are passed to NativeSessionComposition; cold and live projection reads share one watermark/registry; no JsonlSessionPersistence or SessionProjectionRuntime is constructed inside the Remote backend adapter."
+    },
+    {
+      "id": "A5-prompt-turn",
+      "command": "through HTTP Remote: session/create then session/prompt with controlled model fixture; follow session/events/control",
+      "pass": "session/prompt is accepted; durable order includes user/message, request/header, assistant stream/message, turn/end; no session/agent-unavailable. cancel interrupts and preserves valid prefix."
+    },
+    {
+      "id": "A6-native-executor-batch",
+      "command": "controlled model emits parallel and exclusive tool calls",
+      "pass": "native executor bounds parallel calls, exclusive calls act as barriers, results commit in model order, and tools/result projections match oracle fixture exactly."
+    },
+    {
+      "id": "A7-ptc-executor",
+      "command": "enable PTC overlay; controlled run_code program invokes nested tools and one direct non-run_code call",
+      "pass": "only run_code is directly model-visible/callable; SDK declarations match oracle renderToolsSdk; nested dispatch emits exact tool/ptc-dispatch payloads; direct non-run_code rejection carries UNKNOWN_TOOL guidance."
+    },
+    {
+      "id": "A8-remote-surface",
+      "command": "python3 collect_backend_startup_burndown.py --probe remote-surface",
+      "pass": "missing_count is 0 for GPUI static unary call scan, and stream endpoints have mux coverage."
+    }
+  ],
+  "remote_surface_scan": {
+    "gpui_calls": [
+      "account/cancelSignIn",
+      "account/getBalance",
+      "account/getNotificationContent",
+      "account/getNotifications",
+      "account/getProfile",
+      "account/getState",
+      "account/hasRunningAccountTasks",
+      "account/reportNotificationEvent",
+      "account/signOut",
+      "account/startSignIn",
+      "account/watch",
+      "account/watchExpiry",
+      "agentPresets/list",
+      "agentPresets/read",
+      "agentPresets/select",
+      "commands/execute",
+      "credentials/describe",
+      "credentials/set",
+      "credentials/unset",
+      "llm/discoverModels",
+      "llm/listConfigurableProviders",
+      "llm/listProviders",
+      "pluginInventory/list",
+      "pluginManager/cancelInstall",
+      "pluginManager/inspect",
+      "pluginManager/installBundle",
+      "pluginManager/listBundles",
+      "pluginManager/listPlugins",
+      "pluginManager/listVersions",
+      "pluginManager/registries",
+      "pluginManager/removeBundle",
+      "pluginManager/setBundleEnabled",
+      "pluginManager/setPluginEnabled",
+      "pluginManager/updateBundle",
+      "pluginManager/waitForInstall",
+      "pluginRegistryProbe/fastest",
+      "productAnalytics/report",
+      "remoteConnection/cancel",
+      "remoteConnection/changed",
+      "remoteConnection/create",
+      "remoteConnection/decidePairing",
+      "remoteConnection/loginUrl",
+      "remoteConnection/pairingRequests",
+      "remoteConnection/status",
+      "session/attachment",
+      "session/cancel",
+      "session/control",
+      "session/create",
+      "session/events",
+      "session/follow",
+      "session/fork",
+      "session/initializeDefaultModel",
+      "session/list",
+      "session/modelCatalog",
+      "session/projections",
+      "session/prompt",
+      "session/rename",
+      "session/search",
+      "session/updateQueue",
+      "settings/describe",
+      "settings/mutate",
+      "settings/openSettingsDocument",
+      "settings/update",
+      "shortcuts/changed",
+      "shortcuts/config",
+      "shortcuts/open",
+      "shortcuts/recording",
+      "subagents/interruptByUser",
+      "subagents/prompt",
+      "terminal/attach",
+      "terminal/close",
+      "terminal/create",
+      "terminal/environment",
+      "terminal/list",
+      "terminal/rename",
+      "terminal/retain",
+      "terminal/shells",
+      "terminal/watch",
+      "workspace/archiveSession",
+      "workspace/create",
+      "workspace/delete",
+      "workspace/follow",
+      "workspace/initializeDefault",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore",
+      "workspace/pinSession",
+      "workspace/rename",
+      "workspace/unarchiveSession",
+      "workspace/unpinSession"
+    ],
+    "registered_unary": [
+      "session/cancel",
+      "session/create",
+      "session/list",
+      "session/projections",
+      "session/prompt",
+      "session/rename",
+      "settings/describe",
+      "workspace/archiveSession",
+      "workspace/create",
+      "workspace/initializeDefault",
+      "workspace/pinSession",
+      "workspace/rename",
+      "workspace/unarchiveSession",
+      "workspace/unpinSession"
+    ],
+    "missing": [
+      "account/cancelSignIn",
+      "account/getBalance",
+      "account/getNotificationContent",
+      "account/getNotifications",
+      "account/getProfile",
+      "account/getState",
+      "account/hasRunningAccountTasks",
+      "account/reportNotificationEvent",
+      "account/signOut",
+      "account/startSignIn",
+      "agentPresets/list",
+      "agentPresets/read",
+      "agentPresets/select",
+      "commands/execute",
+      "credentials/describe",
+      "credentials/set",
+      "credentials/unset",
+      "llm/discoverModels",
+      "llm/listConfigurableProviders",
+      "llm/listProviders",
+      "pluginInventory/list",
+      "pluginManager/cancelInstall",
+      "pluginManager/inspect",
+      "pluginManager/installBundle",
+      "pluginManager/listBundles",
+      "pluginManager/listPlugins",
+      "pluginManager/listVersions",
+      "pluginManager/registries",
+      "pluginManager/removeBundle",
+      "pluginManager/setBundleEnabled",
+      "pluginManager/setPluginEnabled",
+      "pluginManager/updateBundle",
+      "pluginManager/waitForInstall",
+      "pluginRegistryProbe/fastest",
+      "productAnalytics/report",
+      "remoteConnection/cancel",
+      "remoteConnection/changed",
+      "remoteConnection/create",
+      "remoteConnection/decidePairing",
+      "remoteConnection/loginUrl",
+      "remoteConnection/pairingRequests",
+      "remoteConnection/status",
+      "session/attachment",
+      "session/events",
+      "session/fork",
+      "session/initializeDefaultModel",
+      "session/modelCatalog",
+      "session/search",
+      "session/updateQueue",
+      "settings/mutate",
+      "settings/openSettingsDocument",
+      "settings/update",
+      "shortcuts/changed",
+      "shortcuts/config",
+      "shortcuts/open",
+      "shortcuts/recording",
+      "subagents/interruptByUser",
+      "subagents/prompt",
+      "terminal/attach",
+      "terminal/close",
+      "terminal/create",
+      "terminal/environment",
+      "terminal/list",
+      "terminal/rename",
+      "terminal/retain",
+      "terminal/shells",
+      "terminal/watch",
+      "workspace/delete",
+      "workspace/insertBefore",
+      "workspace/insertSessionBefore"
+    ]
+  }
+}

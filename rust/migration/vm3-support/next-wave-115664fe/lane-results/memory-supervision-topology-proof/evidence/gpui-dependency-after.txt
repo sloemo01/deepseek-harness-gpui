@@ -1,0 +1,27 @@
+# AFTER fix, central-equivalent commit + lane branch
+# cargo tree -p dsh-session-session-projection --offline -e no-dev | grep gpui count:
+0
+
+# inverted gpui tree for session-projection (empty means no path):
+error: package ID specification `gpui` did not match any packages
+
+help: a package with a similar name exists: `ryu`
+
+# backend crates above session-projection — gpui package count in each no-dev tree:
+dsh-session-session-persistence: 0 (grep count of 'gpui v' lines)
+dsh-boot-app-boot: 1 (grep count of 'gpui v' lines)
+dsh-preset-agent-preset-registry: 0 (grep count of 'gpui v' lines)
+
+# timeline feature graph:
+dsh-experimental-timeline v0.0.0 (/Users/devin/dsh7-lane-memory-supervision-topology-proof/rust/crates/experimental/timeline)
+├── chrono v0.4.45
+│   ├── iana-time-zone v0.1.65
+│   │   └── core-foundation-sys v0.8.7
+│   ├── num-traits v0.2.19
+│   │   [build-dependencies]
+│   │   └── autocfg v1.5.1
+│   └── serde v1.0.229
+│       ├── serde_core v1.0.229
+│       └── serde_derive v1.0.229 (proc-macro)
+│           ├── proc-macro2 v1.0.107
+│           │   └── unicode-ident v1.0.27

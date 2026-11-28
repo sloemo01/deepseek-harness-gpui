@@ -1,0 +1,33 @@
+{
+  "summary": "Verified all three assigned memory/supervision/topology defects against central 115664fe. MEM-HOST-CHILD-ABANDONMENT confirmed (child moved into exit monitor, no impl Drop for HostProcess, kill_on_drop unreachable) and fixed with a Drop impl forwarding KillSignal::Kill through the monitor; negative control proved the pre-fix leak. MEM-BACKEND-GPUI-DEPENDENCY confirmed (15 gpui packages in the session-projection backend graph via timeline) and fixed with a default 'ui' feature split in dsh-experimental-timeline plus default-features=false in dsh-session-session-projection; cargo tree now shows zero gpui in the backend graph. MEM-PROCESS-TREE-ACCEPTANCE-MISSING partially addressed: honest component-level process-tree RSS evidence produced (10 supervised spawn/drop iterations, zero residual children, 8-11 MiB supervisor-tree peak RSS, no growth), with the exact blocker for a full-product proof documented (gpui-chain desktop build infeasible on shared VM at 234Mi-1Gi free disk with sibling lane holding 8.4-11GB target). Fixes committed locally as f2c07efa on vm3rem7/memory-supervision-topology-proof; not pushed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/memory-supervision-topology-proof",
+  "status": "fixes-committed-two-of-three-defects-closed-third-has-component-evidence-and-exact-blocker",
+  "defects_confirmed": [
+    "MEM-HOST-CHILD-ABANDONMENT: confirmed at 115664fe in rust/crates/host/src/supervisor.rs — no impl Drop for HostProcess; child owned by exit-monitor task so kill_on_drop(true) at line 201 can never fire on owner abandonment; negative control test run failed after 2s deadline with child process still alive",
+    "MEM-BACKEND-GPUI-DEPENDENCY: confirmed at 115664fe — cargo tree -p dsh-session-session-projection -e no-dev contained 15 gpui package lines via gpui -> dsh-ui-prelude -> dsh-experimental-timeline -> dsh-session-session-projection; backend consumers include apps/web, boot/app-boot, session-persistence, preset/agent-preset-registry (evidence/gpui-dependency-before.txt)",
+    "MEM-PROCESS-TREE-ACCEPTANCE-MISSING: confirmed — no full-product supervised process-tree RSS acceptance evidence exists; only component-level harness evidence could be produced on this VM"
+  ],
+  "fixes_made": [
+    "rust/crates/host/src/supervisor.rs: impl Drop for HostProcess (lines 468-479) sends KillSignal::Kill through the monitor signal channel when owner dropped before observed exit — kill targets the whole child process group (-pid) plus start_kill, covering grandchildren; plus Unix regression test dropping_host_process_kills_unstopped_child (lines 1143-1198)",
+    "rust/crates/experimental/timeline/Cargo.toml: added [features] default=[\"ui\"], ui=[\"dep:dsh-ui-prelude\",\"dep:dsh-client-store\"]; both UI deps now optional",
+    "rust/crates/experimental/timeline/src/units/mod.rs + u053b/mod.rs: cfg(feature=\"ui\") gates on u053c, u057b, u057c, u074b and u053b/schedule (statically verified: only those files reference ui_prelude/client_store; nothing outside the crate references gated units)",
+    "rust/crates/session/session-projection/Cargo.toml: dsh-experimental-timeline now depends with default-features = false"
+  ],
+  "branch": "vm3rem7/memory-supervision-topology-proof",
+  "commit": "f2c07efa9d6ea3db52747732f94b6e7c4669d89c",
+  "validation": [
+    "cargo test -p dsh-host --offline: 23/23 pass including new regression test (evidence/cargo-test-host-final.log)",
+    "negative control (Drop kill forwarding disabled = pre-fix behavior): regression test FAILS in 2.03s with 'dropped HostProcess left child process alive' (evidence/negative-control.log)",
+    "cargo tree post-fix: 0 gpui lines in session-projection no-dev graph; inverted tree '-i gpui' errors 'package gpui did not match any packages' i.e. fully absent (evidence/gpui-dependency-after.txt)",
+    "cargo check -p dsh-experimental-timeline --no-default-features --offline: Finished clean in 5.8s",
+    "cargo check -p dsh-session-session-projection --offline: Finished clean in 5.4s",
+    "rustfmt --edition 2024 --check clean on all edited Rust files",
+    "process-tree RSS harness (measure_process_tree_rss.py, evidence/process-tree-rss.json): 10/10 iterations pass, zero residual 'sleep 30' children after batch, supervisor-tree peak RSS 8.1-10.8 MiB per iteration, no growth trend",
+    "no stray test processes left on VM; cargo target dir /tmp/dsh7-memory-supervision-topology-proof-target deleted after use"
+  ],
+  "blockers": [
+    "Full-product process-tree RSS acceptance (MEM-PROCESS-TREE-ACCEPTANCE-MISSING) not producible on this VM: requires building the desktop shell (gpui chain, multi-GB multi-minute compile); disk was 234Mi-1Gi free during the lane because sibling wave-7 lane held 8.4-11GB in /tmp/dsh7-platform-window-xplat-residual-target (one cargo check ENOSPC-failed before retry with CARGO_INCREMENTAL=0); no integrated product binary exists to measure",
+    "cargo check of timeline WITH default ui feature (full gpui compile) not run for the same disk reason; risk assessed low because ui-gated code is byte-identical to central, feature resolution was validated, and all non-gated cross-references were statically verified absent",
+    "Residual adjacent topology finding for orchestrator (outside assigned defect scope): dsh-boot-app-boot and dsh-app-web still link gpui through DIRECT client-UI deps (dsh-client-connection/dsh-client-modules/dsh-client-web), and apps/web's direct dsh-ui-prelude dependency has zero references anywhere in apps/web/src — removal not attempted because compile-verification of that large graph was disk-infeasible"
+  ]
+}

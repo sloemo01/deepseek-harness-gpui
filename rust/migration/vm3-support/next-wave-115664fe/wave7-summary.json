@@ -1,0 +1,49 @@
+{
+  "baseline": "115664fe",
+  "currentCentralWhenPushed": "9f90c7e5",
+  "workflow": "wfr-d6000b2da9894797972b3cabb14e86a0",
+  "complete": true,
+  "noPRs": true,
+  "branches": [
+    {
+      "lane": "backend-startup-executor-burn-down",
+      "branch": "vm3rem7/backend-startup-executor-burn-down",
+      "head": "023d09364c1740be06ce1c1698c85ca4a4366a41"
+    },
+    {
+      "lane": "composer-onboarding-input-residual",
+      "branch": "vm3rem7/composer-onboarding-input-residual",
+      "head": "d5621b0ecc736885f9546e7826b864c252c15b4f"
+    },
+    {
+      "lane": "memory-drop-listener-projection-fixes",
+      "branch": "vm3rem7/memory-drop-listener-projection-fixes",
+      "head": "59756d22a5376ba3cbb7df91f31711c2473a7813"
+    },
+    {
+      "lane": "memory-supervision-topology-proof",
+      "branch": "vm3rem7/memory-supervision-topology-proof",
+      "head": "f2c07efa9d6ea3db52747732f94b6e7c4669d89c"
+    },
+    {
+      "lane": "platform-window-xplat-residual",
+      "branch": "vm3rem7/platform-window-xplat-residual",
+      "head": "b132205eb9e90d5ca7f11a3457e010fd85d04df8"
+    },
+    {
+      "lane": "remote-endpoint-contract-first-slice",
+      "branch": "vm3rem7/remote-endpoint-contract-first-slice",
+      "head": "6213f7c5d3e9c61e31db4c72d028d29439fe2d5b"
+    },
+    {
+      "lane": "visual-conversation-parity-residual",
+      "branch": "vm3rem7/visual-conversation-parity-residual",
+      "head": "ef97af380bcc18d071543b37e6898a2817a2acfd"
+    },
+    {
+      "lane": "visual-settings-parity-residual",
+      "branch": "vm3rem7/visual-settings-parity-residual",
+      "head": "391723564f5b4f6041daa02cfebc6e007126474e"
+    }
+  ]
+}

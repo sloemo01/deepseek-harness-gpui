@@ -1,0 +1,68 @@
+{
+  "status": "pass",
+  "root": "/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes",
+  "central": "/Users/devin/dsh-main-115664",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "checks": [
+    {
+      "defect": "MEM-CONTROL-STREAM-DROP",
+      "check": "central defect shape: raw receiver had no owner Drop unregistration",
+      "passed": true,
+      "evidence": "central returned a raw UnboundedReceiver and only retained failed senders during broadcast",
+      "rust_path": "rust/crates/api/session-controller/src/units/u002/control.rs",
+      "rust_line": 46,
+      "oracle_path": "packages/api/session-controller/src/control.ts",
+      "oracle_line": 50
+    },
+    {
+      "defect": "MEM-CONTROL-STREAM-DROP",
+      "check": "fixed stream Drop removes exactly its registration",
+      "passed": true,
+      "evidence": "worktree wraps the receiver, implements Stream, and unregisters by generation id in Drop",
+      "rust_path": "rust/crates/api/session-controller/src/units/u002/control.rs",
+      "rust_line": 67,
+      "oracle_path": "packages/api/session-controller/src/control.ts",
+      "oracle_line": 49
+    },
+    {
+      "defect": "MEM-LISTENER-BUFFER-DROP",
+      "check": "central defect shape: ListenerBuffer had disposal but no Drop implementation",
+      "passed": true,
+      "evidence": "central required explicit dispose; dropping the owner abandoned owned cleanup/subscriptions",
+      "rust_path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+      "rust_line": 282,
+      "oracle_path": "packages/api/session-controller/src/history/listener.ts",
+      "oracle_line": 293
+    },
+    {
+      "defect": "MEM-LISTENER-BUFFER-DROP",
+      "check": "fixed ListenerBuffer Drop disposes exactly once",
+      "passed": true,
+      "evidence": "worktree implements Drop by delegating to idempotent dispose and tests surviving inputs",
+      "rust_path": "rust/crates/api/session-controller/src/units/u002/listeners.rs",
+      "rust_line": 306,
+      "oracle_path": "packages/api/session-controller/src/history/listener.ts",
+      "oracle_line": 273
+    },
+    {
+      "defect": "MEM-PROJECTION-LISTENER-CYCLE",
+      "check": "central defect shape: manager listener strongly captured its owner store",
+      "passed": true,
+      "evidence": "central formed store \u2192 listener \u2192 store Arc cycle and dropped unsubscribe closures without calling them",
+      "rust_path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+      "rust_line": 395,
+      "oracle_path": "packages/api/session-controller/src/client/sessions/manager.ts",
+      "oracle_line": 323
+    },
+    {
+      "defect": "MEM-PROJECTION-LISTENER-CYCLE",
+      "check": "fixed manager listener uses weak store and removal/disposal invoke unsubscribe",
+      "passed": true,
+      "evidence": "worktree breaks the Arc cycle with a weak projection capture and invokes unsubscribe on removal/dispose",
+      "rust_path": "rust/crates/api/session-controller/src/units/u003/manager.rs",
+      "rust_line": 405,
+      "oracle_path": "packages/api/session-controller/src/client/sessions/manager.ts",
+      "oracle_line": 694
+    }
+  ]
+}

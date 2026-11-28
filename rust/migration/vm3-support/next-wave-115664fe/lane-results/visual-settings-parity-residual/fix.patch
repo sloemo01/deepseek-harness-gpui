@@ -1,0 +1,606 @@
+commit 391723564f5b4f6041daa02cfebc6e007126474e
+Author:     Nehal K <sloemodzn@gmail.com>
+AuthorDate: Sat Nov 28 04:18:06 2026 -0800
+Commit:     Nehal K <sloemodzn@gmail.com>
+CommitDate: Sat Nov 28 04:18:06 2026 -0800
+
+    Fix residual visual settings parity defects
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+
+diff --git a/rust/Cargo.lock b/rust/Cargo.lock
+index eebee185..43d84fe3 100644
+--- a/rust/Cargo.lock
++++ b/rust/Cargo.lock
+@@ -4555,6 +4555,7 @@ dependencies = [
+  "dsh-client-ui-open-in-app",
+  "dsh-client-ui-permission-presets",
+  "dsh-client-ui-plugin-manager",
++ "dsh-client-ui-primitives",
+  "dsh-client-ui-reference",
+  "dsh-client-ui-schedule",
+  "dsh-client-ui-settings",
+diff --git a/rust/apps/dsh-gpui/Cargo.toml b/rust/apps/dsh-gpui/Cargo.toml
+index 8e005a6f..6d8bd03c 100644
+--- a/rust/apps/dsh-gpui/Cargo.toml
++++ b/rust/apps/dsh-gpui/Cargo.toml
+@@ -27,6 +27,7 @@ dsh-client-ui-settings-general = { path = "../../crates/client/ui-settings-gener
+ dsh-client-ui-settings-account = { path = "../../crates/client/ui-settings-account" }
+ dsh-client-ui-account-notifications = { path = "../../crates/client/ui-account-notifications" }
+ dsh-client-ui-settings-models = { path = "../../crates/client/ui-settings-models" }
++dsh-client-ui-primitives = { path = "../../crates/client/ui-primitives" }
+ dsh-client-ui-settings-session-log = { path = "../../crates/client/ui-settings-session-log" }
+ dsh-client-ui-action-cards = { path = "../../crates/client/ui-action-cards" }
+ dsh-client-ui-theme = { path = "../../crates/client/ui-theme" }
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index 1e538f52..85971ad2 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -1,7 +1,7 @@
+ //! Native GPUI shell for DeepSeek Harness: AppFrame columns, sidebar, conversation and composer.
+ 
+ mod launch;
+-mod models_settings;
++mod models_host;
+ mod plugin_manager;
+ mod qr;
+ mod remote;
+@@ -77,7 +77,12 @@ use dsh_client_ui_chat::units::u115a::compaction::{
+ };
+ use dsh_client_ui_chat::units::u115a::format::format_run_duration;
+ use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+-use dsh_client_ui_chat::units::u115a::settings::PerformanceUsageMode;
++use dsh_client_ui_chat::units::u115a::settings::{
++    CollapseTiming, FoldedReplies, PerformanceUsageMode, TranscriptViewMode,
++};
++use dsh_client_ui_chat::units::u116d::transcript_view_row::{
++    TranscriptPreferenceSelection, TranscriptViewRowView,
++};
+ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+@@ -128,6 +133,7 @@ use dsh_client_ui_permission_presets::units::u147b::{
+     Picker as PermissionPicker, Preset as PermissionPreset, Surface as PermissionSurface,
+ };
+ use dsh_client_ui_plugin_manager::units::u153b::presentation::translate as plugin_copy;
++use dsh_client_ui_primitives::units::u131b::switch_control;
+ use dsh_client_ui_reference::units::u147c::{Kind as ReferenceKind, format_mention, next_mention};
+ use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+ use dsh_client_ui_settings_account::units::u152b::{
+@@ -169,7 +175,7 @@ use dsh_client_ui_settings_models::units::u155b::{
+     OfficialCredentialTarget, OnboardingComplete, WelcomeNotice, WelcomeNoticeHost, WelcomeStatus,
+ };
+ use dsh_client_ui_settings_models::units::u155c::{
+-    self as models_join, ModelsSettingsStore, ModelsStatus,
++    self as models_join, ModelsSettingsSection, ModelsSettingsStore, ModelsStatus,
+ };
+ use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
+ use dsh_client_ui_shortcuts::units::u142c::{
+@@ -259,13 +265,12 @@ use dsh_ui_prelude::{
+ };
+ use futures::future::{FutureExt, LocalBoxFuture};
+ use futures::{SinkExt, StreamExt};
+-use models_settings::NativeModelsSection;
+ use resilience::ResidencyLimits;
+ use serde_json::{Value, json};
+ use settings_integrations::{
+     ClipboardWriteReceiver, ClipboardWriteSender, NativeAgentPresetsRemote, NativeClipboardWriter,
+-    NativeModelsHost, NativeRemoteConnectionRemote, NativeSettingsSchema,
+-    NativeSettingsUpdateRemote, remote_connection_call_raw, remote_connection_method_missing,
++    NativeRemoteConnectionRemote, NativeSettingsUpdateRemote, remote_connection_call_raw,
++    remote_connection_method_missing,
+ };
+ use terminal::TerminalPresentation;
+ use workspace_files::{
+@@ -1955,6 +1960,29 @@ async fn host_rpc_named(
+         .map_err(|error| error.message)
+ }
+ 
++async fn host_rpc_remote(
++    backend: &Arc<BackendController<ProcessBackend>>,
++    method: &str,
++    args: Vec<Value>,
++) -> Result<std::result::Result<Value, models_join::RemoteRefusal>, String> {
++    match host_rpc_typed(backend, method, args).await {
++        Ok(value) => Ok(Ok(value)),
++        Err(error) if error.code == "transport/unavailable" => Err(error.message),
++        Err(error) => Ok(Err(models_join::RemoteRefusal {
++            code: error.code,
++            message: error.message,
++        })),
++    }
++}
++
++async fn host_ready(
++    backend: &Arc<BackendController<ProcessBackend>>,
++) -> Result<(String, String), String> {
++    host_ready_metadata(backend)
++        .await
++        .map_err(|error| error.message)
++}
++
+ async fn host_ready_metadata(
+     backend: &Arc<BackendController<ProcessBackend>>,
+ ) -> Result<(String, String), HostRpcError> {
+@@ -2351,6 +2379,7 @@ struct HarnessShell {
+     theme_runtime: Arc<ThemeRuntime>,
+     appearance_row: Entity<ThemeAppearanceRow>,
+     font_settings_group: Entity<FontSettingsGroup>,
++    transcript_view_row: Entity<TranscriptViewRowView>,
+     theme_snapshot: ThemeSnapshot,
+     default_text_family: String,
+     default_code_family: String,
+@@ -2396,7 +2425,7 @@ struct HarnessShell {
+         dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
+     _agent_preset_roster_observation:
+         dsh_client_ui_agent_preset::units::u154b::gpui_bind::StoreObservation,
+-    models_section: Entity<NativeModelsSection>,
++    models_section: Entity<ModelsSettingsSection>,
+     account_ui: Entity<AccountUi>,
+     agent_presets: Option<Value>,
+     plugin_manager_surface: Entity<plugin_manager::PluginManagerSurface>,
+@@ -3166,14 +3195,21 @@ impl HarnessShell {
+                 cx,
+             );
+         });
+-        let models_store = ModelsSettingsStore::new(
+-            NativeModelsHost::new(host_bridge.clone()),
+-            NativeSettingsSchema::new(),
+-        );
++        let (models_store, models_write_host, models_editor_host) =
++            models_host::build_models_store(host_bridge.clone());
+         let settings_sections = SettingsSectionRegistry::new();
+         let settings_section_registrations = register_product_settings_sections(&settings_sections);
+ 
+-        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
++        let models_section = cx.new(|cx| {
++            ModelsSettingsSection::with_native_schema(
++                models_store.clone(),
++                models_write_host,
++                models_editor_host.clone(),
++                models_editor_host,
++                window,
++                cx,
++            )
++        });
+         let browser_settings_report = activate_static_settings_manifest();
+         let manual_workspace = WorkspaceBackend::current();
+         let (workspace, workspace_error) = match &manual_workspace {
+@@ -3361,6 +3397,26 @@ impl HarnessShell {
+         let font_events = cx.observe(&font_settings_group, |this, _, cx| {
+             this.theme_rows_changed(cx);
+         });
++        let shell_for_transcript = cx.entity();
++        let transcript_view_row = cx.new(|_| {
++            TranscriptViewRowView::new(Arc::new(move |selection, _window, app| {
++                let _ = shell_for_transcript.update(app, |this, cx| {
++                    let (key, value) = match selection {
++                        TranscriptPreferenceSelection::Mode(mode) => {
++                            ("transcriptView", mode.as_str())
++                        }
++                        TranscriptPreferenceSelection::CollapseTiming(timing) => {
++                            ("collapseTiming", timing.as_str())
++                        }
++                        TranscriptPreferenceSelection::FoldedReplies(replies) => {
++                            ("foldedReplies", replies.as_str())
++                        }
++                    };
++                    this.persist_setting("ui-chat", key, json!(value));
++                    cx.notify();
++                });
++            }))
++        });
+         let theme_snapshot = theme_runtime.snapshot();
+         let default_text_family = cx.theme().typography.text_family.to_string();
+         let default_code_family = cx.theme().typography.code_family.to_string();
+@@ -3483,6 +3539,7 @@ impl HarnessShell {
+             theme_runtime,
+             appearance_row,
+             font_settings_group,
++            transcript_view_row,
+             theme_snapshot,
+             default_text_family,
+             default_code_family,
+@@ -9966,10 +10023,9 @@ impl HarnessShell {
+     fn settings_rows(&self, cx: &App) -> Rc<Vec<SettingsSectionRow>> {
+         let locale = cx.global::<Catalog>().locale();
+         let rows = self.settings_sections.rows(locale);
+-        if !self.remote_connection_available
+-            || rows
+-                .iter()
+-                .any(|row| row.id.as_str() == "remote-connection")
++        if rows
++            .iter()
++            .any(|row| row.id.as_str() == "remote-connection")
+         {
+             return rows;
+         }
+@@ -9992,6 +10048,7 @@ impl HarnessShell {
+ 
+     fn ensure_remote_connection_probe(&mut self, cx: &mut Context<Self>) {
+         self.drain_remote_connection_clipboard(cx);
++        self.create_remote_connection_composition();
+         if self.remote_connection_available || self.remote_connection_probe_started {
+             return;
+         }
+@@ -10139,10 +10196,11 @@ impl HarnessShell {
+             .flex_col()
+             .flex_1()
+             .min_w_0()
+-            .gap(px(3.0))
+-            .pr(px(24.0))
++            .gap(px(4.0))
++            .pr(px(48.0))
+             .child(
+-                truncated(title.into())
++                div()
++                    .child(title.into())
+                     .text_size(px(14.0))
+                     .line_height(px(22.0))
+                     .text_color(p.alias_label_primary),
+@@ -10160,8 +10218,8 @@ impl HarnessShell {
+             .flex()
+             .items_center()
+             .justify_between()
+-            .gap(px(12.0))
+-            .py(px(14.0))
++            .gap(px(8.0))
++            .py(px(16.0))
+             .border_b(px(0.5))
+             .border_color(p.alias_border_l2)
+             .child(text);
+@@ -10883,6 +10941,48 @@ impl HarnessShell {
+                     ),
+             );
+         }
++        let permission_unavailable =
++            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
++        if !permission_unavailable {
++            col = col.child(self.permission_picker.clone());
++            let mut permission_error = self
++                .permission_descriptor_error
++                .clone()
++                .or_else(|| self.permission_directory.failure().cloned())
++                .or_else(|| self.permission_error.clone());
++            if permission_error.is_none()
++                && let Some(catalog) = self.permission_directory.value()
++            {
++                let configured = self
++                    .setting("permission", "defaultPreset")
++                    .and_then(Value::as_str);
++                let revision = self
++                    .settings_values
++                    .get("permission")
++                    .and_then(|namespace| namespace.get("revision"))
++                    .and_then(Value::as_u64)
++                    .unwrap_or(0);
++                if catalog
++                    .default_choices(configured, revision, self.settings_writable)
++                    .is_err()
++                {
++                    permission_error =
++                        Some("permission catalog does not advertise its current default".into());
++                }
++            }
++            if let Some(error) = permission_error {
++                col = col.child(
++                    div()
++                        .py(px(6.0))
++                        .text_size(px(12.0))
++                        .line_height(px(18.0))
++                        .text_color(p.alias_label_tertiary)
++                        .child(Self::bounded_text(&error, 240)),
++                );
++            }
++        }
++
++
+         col = col
+             .child(self.settings_row(
+                 language_title,
+@@ -10893,51 +10993,55 @@ impl HarnessShell {
+             .child(self.appearance_row.clone())
+             .child(self.font_settings_group.clone());
+ 
++        let transcript_mode = TranscriptViewMode::parse_saved(
++            self.setting("ui-chat", "transcriptView")
++                .and_then(Value::as_str),
++            TranscriptViewMode::Standard,
++        );
++        let collapse_timing = self
++            .setting("ui-chat", "collapseTiming")
++            .and_then(Value::as_str)
++            .and_then(CollapseTiming::parse)
++            .unwrap_or_default();
++        let folded_replies = self
++            .setting("ui-chat", "foldedReplies")
++            .and_then(Value::as_str)
++            .and_then(FoldedReplies::parse)
++            .unwrap_or_default();
++        self.transcript_view_row.update(cx, |row, _cx| {
++            row.mode = transcript_mode;
++            row.collapse_timing = collapse_timing;
++            row.folded_replies = folded_replies;
++            row.width = 1024.0;
++            row.custom_titlebar = cfg!(target_os = "windows");
++        });
++        col = col.child(self.transcript_view_row.clone());
++
+         let dev_title = settings_shell::copy(locale, "developerTools.title");
+         let dev_description = settings_shell::copy(locale, "developerTools.description");
+-        let toggle_label = if self.developer_tools {
+-            cx.t(ns::COMMON, "close")
+-        } else {
+-            cx.t(ns::COMMON, "ok")
+-        };
+         let enabled = self.developer_tools;
+-        col = col.child(
+-            self.settings_row(
+-                dev_title,
+-                Some(dev_description.into()),
+-                Some(
+-                    div()
+-                        .id("settings-developer-tools")
+-                        .flex()
+-                        .items_center()
+-                        .w(px(36.0))
+-                        .h(px(20.0))
+-                        .p(px(2.0))
+-                        .rounded(px(radius::PILL))
+-                        .cursor_pointer()
+-                        .bg(if enabled {
+-                            p.alias_brand_primary
+-                        } else {
+-                            p.alias_border_l1
+-                        })
+-                        .when(enabled, |d| d.justify_end())
+-                        .when(!enabled, |d| d.justify_start())
+-                        .child(
+-                            div()
+-                                .size(px(16.0))
+-                                .rounded(px(radius::PILL))
+-                                .bg(p.alias_label_on_color),
+-                        )
+-                        .on_click(cx.listener(move |this, _, _, cx| {
+-                            this.developer_tools = !this.developer_tools;
+-                            cx.notify();
+-                        }))
+-                        .into_any_element(),
+-                ),
+-                cx,
+-            ),
++        let shell = cx.entity();
++        let dev_switch = switch_control(
++            "settings-developer-tools",
++            enabled,
++            !self.settings_writable,
++            move |next, window, cx| {
++                let _ = shell.update(cx, |this, cx| {
++                    this.handle_settings_gesture(
++                        settings_shell::Gesture::ToggleDeveloperTools(next),
++                        window,
++                        cx,
++                    );
++                });
++            },
++            cx,
+         );
+-        let _ = toggle_label;
++        col = col.child(self.settings_row(
++            dev_title,
++            Some(dev_description.into()),
++            Some(dev_switch.into_any_element()),
++            cx,
++        ));
+ 
+         let shortcut_keys = self
+             .shortcut_system
+@@ -10977,47 +11081,6 @@ impl HarnessShell {
+         }
+         col = col.child(shortcut_row);
+ 
+-        let permission_unavailable =
+-            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+-        if !permission_unavailable {
+-            col = col.child(self.permission_picker.clone());
+-            let mut permission_error = self
+-                .permission_descriptor_error
+-                .clone()
+-                .or_else(|| self.permission_directory.failure().cloned())
+-                .or_else(|| self.permission_error.clone());
+-            if permission_error.is_none()
+-                && let Some(catalog) = self.permission_directory.value()
+-            {
+-                let configured = self
+-                    .setting("permission", "defaultPreset")
+-                    .and_then(Value::as_str);
+-                let revision = self
+-                    .settings_values
+-                    .get("permission")
+-                    .and_then(|namespace| namespace.get("revision"))
+-                    .and_then(Value::as_u64)
+-                    .unwrap_or(0);
+-                if catalog
+-                    .default_choices(configured, revision, self.settings_writable)
+-                    .is_err()
+-                {
+-                    permission_error =
+-                        Some("permission catalog does not advertise its current default".into());
+-                }
+-            }
+-            if let Some(error) = permission_error {
+-                col = col.child(
+-                    div()
+-                        .py(px(6.0))
+-                        .text_size(px(12.0))
+-                        .line_height(px(18.0))
+-                        .text_color(p.alias_label_tertiary)
+-                        .child(Self::bounded_text(&error, 240)),
+-                );
+-            }
+-        }
+-
+         // Oracle `configForms.whileServed` lifetimes: each feature row exists
+         // only while the Host serves its owning settings namespace, so a
+         // composition without the owner plugin shows no trace of the row.
+@@ -11031,37 +11094,24 @@ impl HarnessShell {
+                             .unwrap_or("")
+                             .into(),
+                     ),
+-                    Some(
+-                        div()
+-                            .id("settings-action-cards")
+-                            .flex()
+-                            .items_center()
+-                            .w(px(36.0))
+-                            .h(px(20.0))
+-                            .p(px(2.0))
+-                            .rounded(px(radius::PILL))
+-                            .cursor_pointer()
+-                            .bg(if self.action_cards_enabled {
+-                                p.alias_brand_primary
+-                            } else {
+-                                p.alias_border_l1
+-                            })
+-                            .when(self.action_cards_enabled, |d| d.justify_end())
+-                            .when(!self.action_cards_enabled, |d| d.justify_start())
+-                            .child(
+-                                div()
+-                                    .size(px(16.0))
+-                                    .rounded(px(radius::PILL))
+-                                    .bg(p.alias_label_on_color),
+-                            )
+-                            .on_click(cx.listener(move |this, _, _, cx| {
+-                                let enabled = !this.action_cards_enabled;
+-                                this.action_cards_enabled = enabled;
+-                                this.persist_setting("action-cards", "enabled", json!(enabled));
+-                                cx.notify();
+-                            }))
+-                            .into_any_element(),
+-                    ),
++                    Some({
++                        let shell = cx.entity();
++                        let enabled_now = self.action_cards_enabled;
++                        switch_control(
++                            "settings-action-cards",
++                            enabled_now,
++                            !self.settings_writable,
++                            move |next, _window, cx| {
++                                let _ = shell.update(cx, |this, cx| {
++                                    this.action_cards_enabled = next;
++                                    this.persist_setting("action-cards", "enabled", json!(next));
++                                    cx.notify();
++                                });
++                            },
++                            cx,
++                        )
++                        .into_any_element()
++                    }),
+                     cx,
+                 ),
+             );
+@@ -11072,41 +11122,28 @@ impl HarnessShell {
+                 self.settings_row(
+                     session_log_copy(locale, "title").unwrap_or("Session log"),
+                     Some(session_log_copy(locale, "description").unwrap_or("").into()),
+-                    Some(
+-                        div()
+-                            .id("settings-session-log-upload")
+-                            .flex()
+-                            .items_center()
+-                            .w(px(36.0))
+-                            .h(px(20.0))
+-                            .p(px(2.0))
+-                            .rounded(px(radius::PILL))
+-                            .cursor_pointer()
+-                            .bg(if self.session_log_upload {
+-                                p.alias_brand_primary
+-                            } else {
+-                                p.alias_border_l1
+-                            })
+-                            .when(self.session_log_upload, |d| d.justify_end())
+-                            .when(!self.session_log_upload, |d| d.justify_start())
+-                            .child(
+-                                div()
+-                                    .size(px(16.0))
+-                                    .rounded(px(radius::PILL))
+-                                    .bg(p.alias_label_on_color),
+-                            )
+-                            .on_click(cx.listener(move |this, _, _, cx| {
+-                                let enabled = !this.session_log_upload;
+-                                this.session_log_upload = enabled;
+-                                this.persist_setting(
+-                                    "session-log-deepseek",
+-                                    "enabled",
+-                                    json!(enabled),
+-                                );
+-                                cx.notify();
+-                            }))
+-                            .into_any_element(),
+-                    ),
++                    Some({
++                        let shell = cx.entity();
++                        let enabled_now = self.session_log_upload;
++                        switch_control(
++                            "settings-session-log-upload",
++                            enabled_now,
++                            !self.settings_writable,
++                            move |next, _window, cx| {
++                                let _ = shell.update(cx, |this, cx| {
++                                    this.session_log_upload = next;
++                                    this.persist_setting(
++                                        "session-log-deepseek",
++                                        "enabled",
++                                        json!(next),
++                                    );
++                                    cx.notify();
++                                });
++                            },
++                            cx,
++                        )
++                        .into_any_element()
++                    }),
+                     cx,
+                 ),
+             );
+diff --git a/rust/crates/client/web/src/units/u143c/composition.rs b/rust/crates/client/web/src/units/u143c/composition.rs
+index bdc698ba..4c92fd3f 100644
+--- a/rust/crates/client/web/src/units/u143c/composition.rs
++++ b/rust/crates/client/web/src/units/u143c/composition.rs
+@@ -499,6 +499,7 @@ pub const SETTINGS_MODELS_PROVIDER_CARD_SLOT: &str = "settings.models.provider-c
+ pub const SETTINGS_MODELS_FOOTER_SLOT: &str = "settings.models.footer";
+ pub const SETTINGS_AGENT_PRESETS_PANEL_SLOT: &str = "settings.section.agent-presets";
+ pub const SETTINGS_PLUGINS_PANEL_SLOT: &str = "settings.section.plugins";
++pub const SETTINGS_REMOTE_CONNECTION_PANEL_SLOT: &str = "settings.section.remote-connection";
+ pub const SETTINGS_LAUNCHER_SLOT: &str = "settings.launcher";
+ 
+ /// Static shell feature ids in boot order.
+@@ -524,6 +525,12 @@ pub fn browser_settings_manifest_rows() -> Vec<(&'static str, i32, &'static str,
+             SETTINGS_AGENT_PRESETS_PANEL_SLOT,
+             false,
+         ),
++        (
++            "remote-connection",
++            25,
++            SETTINGS_REMOTE_CONNECTION_PANEL_SLOT,
++            false,
++        ),
+     ]
+ }
+ 
+@@ -671,6 +678,7 @@ pub fn activate_static_settings_manifest() -> BrowserActivationReport {
+             "models" => MODELS_SETTINGS_MODULE,
+             "agent-presets" => AGENT_PRESET_MODULE,
+             "plugins" => PLUGIN_SETTINGS_MODULE,
++            "remote-connection" => "@deepseek-ai/dsh-client-remote-connection",
+             _ => continue,
+         };
+         rows.push(BrowserManifestRow {
+@@ -784,6 +792,7 @@ mod tests {
+                 ("models", 10),
+                 ("plugins", 15),
+                 ("agent-presets", 20),
++                ("remote-connection", 25),
+             ]
+         );
+     }

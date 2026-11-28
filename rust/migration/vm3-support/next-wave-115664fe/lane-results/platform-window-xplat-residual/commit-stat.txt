@@ -1,0 +1,9 @@
+b132205e (HEAD -> vm3rem7/platform-window-xplat-residual) Fix platform lifecycle and workspace path residuals
+ rust/Cargo.lock                                    |  2 +
+ .../desktop/src/units/u012d/update_settings.rs     | 19 +++--
+ rust/apps/dsh-gpui/src/main.rs                     | 93 +++++++++++++++++++---
+ rust/apps/dsh-gpui/src/workspace_files.rs          | 43 +++++++++-
+ rust/crates/api/workspace-files/Cargo.toml         |  2 +
+ .../api/workspace-files/src/units/u008b/mod.rs     | 48 ++++++++---
+ rust/crates/ui-prelude/src/window.rs               | 15 +++-
+ 7 files changed, 187 insertions(+), 35 deletions(-)

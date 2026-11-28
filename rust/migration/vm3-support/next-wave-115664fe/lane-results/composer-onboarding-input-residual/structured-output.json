@@ -1,0 +1,35 @@
+{
+  "summary": "Verified the TS/React oracle against the 115664fe Rust GPUI tree, fixed high-confidence composer/access/model/style/asset defects in an isolated branch, and committed locally. Onboarding already has a current mount path and was not blindly changed. Voice input remains blocked by experimental isolation plus the absence of a production OS capture backend; the model chip is now live but not yet the full oracle searchable two-pane effort UI.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/composer-onboarding-input-residual",
+  "status": "partial-fixes-committed",
+  "defects_confirmed": [
+    "Composer access chip absent: dsh-gpui composer footer previously rendered only plus/send, while oracle InputBar mounts conversation.input.permission at packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:531.",
+    "Composer model chip absent: no model catalog/selectModel integration or chip existed, while oracle mounts conversation.input.model at InputBar.tsx:543.",
+    "Model wire serde mismatch: Rust ModelSelection/ModelReasoning/ModelCatalog used snake_case although oracle wire uses reasoningEffort/defaultEffort/routableProviders camelCase (oracle packages/api/session-controller/src/types.ts:86-134).",
+    "Conversion-owned heroWorkspaceRow constants were wrong: 0/0/8/0 instead of oracle gap 2, margin-top 4, padding 20/16 (oracle ConversationRoot.module.css:690-710).",
+    "Permission assets wrong: Rust used generic shield-outline for all modes and omitted menu mode glyphs; oracle PermissionIcon.tsx:9-45 defines four distinct glyphs and PermissionSelect.tsx:31-34 maps them per mode.",
+    "Voice production adapter absent: converted experimental runtime/GPUI adapter exists but no production mount or OS microphone VoiceCaptureDevice implementation exists in dsh-gpui."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: mounted a live session PermissionPicker in the composer (projection at 4045, picker mount at 12053) and routes selection through `/permission <preset>` like the oracle.",
+    "rust/apps/dsh-gpui/src/main.rs: added live model catalog/projection/selectModel integration (4078,4123) and a dynamic composer model trigger/menu (11717) using localized model copy and exact 28px trigger geometry.",
+    "rust/apps/dsh-gpui/Cargo.toml and rust/Cargo.lock: added dsh-client-ui-model-selection dependency.",
+    "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:16,29,62: added camelCase serde wire names.",
+    "rust/crates/client/ui-conversation/src/units/u117c/styles.rs:72-75: corrected heroWorkspaceRow exact geometry constants.",
+    "rust/crates/ui-prelude/src/icons.rs:70-106 and rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:349-357,436-456: added and used exact oracle permission-mode SVG assets in trigger/menu."
+  ],
+  "branch": "vm3rem7/composer-onboarding-input-residual",
+  "commit": "d5621b0ecc736885f9546e7826b864c252c15b4f",
+  "validation": [
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh7-composer-onboarding-input-residual-target cargo check -p dsh-gpui --manifest-path rust/Cargo.toml exited 0 in 4.49s after final code edits; log copied to cargo-check-dsh-gpui.log. It emits 66 warnings, mostly pre-existing.",
+    "PASS: rustfmt --edition 2024 on all changed Rust files and git diff --check passed.",
+    "STATIC PASS: onboarding render path verified present at rust/apps/dsh-gpui/src/main.rs:5526,12735,12964-12971; no onboarding code change was needed.",
+    "BLOCKED BY INFRASTRUCTURE: cargo test -p dsh-client-ui-model-selection -p dsh-client-ui-permission-presets --lib did not reach assertions because rustc/linker hit ENOSPC on shared VM; log copied to cargo-test-focused-disk-blocked.log.",
+    "CLEANUP PASS: /tmp/dsh7-composer-onboarding-input-residual-target deleted; confirmed absent and worktree clean. No push or PR performed."
+  ],
+  "blockers": [
+    "Voice input production mounting is not safely implementable inside this lane without violating experimental isolation: release dsh-gpui cannot name the experimental package, and no production OS microphone capture backend implementing VoiceCaptureDevice was found.",
+    "Model seat remains partial versus oracle: it is now dynamic/live but lacks the full searchable two-pane reasoning-effort UI, provider failure retry rows, catalog refresh event subscriptions, subagent exclusion, product analytics, and exact measured container-query adaptation.",
+    "No runtime screenshot/recording was produced because the shared VM disk constraint only allowed focused compile validation; machine-readable exact oracle/Rust path evidence is in verification-and-fix-register.json."
+  ]
+}

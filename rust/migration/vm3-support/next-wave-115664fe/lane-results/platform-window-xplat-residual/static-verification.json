@@ -1,0 +1,42 @@
+{
+  "schema": "dsh.vm3.platform-window-xplat-residual.static-verification.v1",
+  "base_commit": "115664fe",
+  "checks": [
+    {
+      "name": "hidden-unfocused-main-window",
+      "path": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/crates/ui-prelude/src/window.rs",
+      "passed": true,
+      "missing": [],
+      "forbidden_present": []
+    },
+    {
+      "name": "activation-gated-until-initial-surface",
+      "path": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/main.rs",
+      "passed": true,
+      "missing": [],
+      "forbidden_present": []
+    },
+    {
+      "name": "windows-absolute-classified-before-normalization",
+      "path": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/workspace_files.rs",
+      "passed": true,
+      "missing": [],
+      "forbidden_present": []
+    },
+    {
+      "name": "file-url-segments-decoded",
+      "path": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/crates/api/workspace-files/src/units/u008b/mod.rs",
+      "passed": true,
+      "missing": [],
+      "forbidden_present": []
+    },
+    {
+      "name": "settings-save-log-private-mode",
+      "path": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/desktop/src/units/u012d/update_settings.rs",
+      "passed": true,
+      "missing": [],
+      "forbidden_present": []
+    }
+  ],
+  "passed": true
+}

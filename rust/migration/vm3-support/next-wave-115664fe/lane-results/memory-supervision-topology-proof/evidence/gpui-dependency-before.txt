@@ -1,0 +1,18 @@
+# cargo tree -i gpui (inverted) for dsh-session-session-projection, central 115664fe, BEFORE fix
+gpui v0.2.2
+└── dsh-ui-prelude v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/ui-prelude)
+    ├── dsh-client-store v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/store)
+    │   └── dsh-experimental-timeline v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/experimental/timeline)
+    │       └── dsh-session-session-projection v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-projection)
+    └── dsh-experimental-timeline v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/experimental/timeline) (*)
+
+# which backend/server crates depend on session-projection:
+crates/api/session-controller/Cargo.toml
+crates/boot/app-boot/Cargo.toml
+crates/experimental/client-ui-stats/Cargo.toml
+crates/preset/agent-preset-registry/Cargo.toml
+crates/session-query/tool-session-list/Cargo.toml
+crates/session/session-persistence/Cargo.toml
+crates/session/session-projection-cache/Cargo.toml
+crates/session/session-projection/Cargo.toml
+apps/web/Cargo.toml

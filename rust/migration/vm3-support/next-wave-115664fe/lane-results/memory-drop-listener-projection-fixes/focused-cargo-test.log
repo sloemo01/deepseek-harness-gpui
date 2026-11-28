@@ -1,0 +1,214 @@
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/memory-drop-listener-projection-fixes/validation-harness/prelude-shim)
+   Compiling memory-drop-listener-projection-focused-harness v0.0.0 (/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/memory-drop-listener-projection-fixes/validation-harness)
+warning: struct `SessionWireEvent` is never constructed
+  --> focused_memory_harness.rs:23:24
+   |
+23 |             pub struct SessionWireEvent {
+   |                        ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: variant `Projection` is never constructed
+  --> focused_memory_harness.rs:42:17
+   |
+40 |             pub enum SessionControlFrame {
+   |                      ------------------- variant in this enum
+41 |                 Baseline { value: SessionControlBaseline },
+42 |                 Projection {
+   |                 ^^^^^^^^^^
+   |
+   = note: `SessionControlFrame` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+
+warning: enum `SessionProjectionFrame` is never used
+  --> focused_memory_harness.rs:55:22
+   |
+55 |             pub enum SessionProjectionFrame {
+   |                      ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: type alias `RemoteResult` is never used
+  --> focused_memory_harness.rs:65:22
+   |
+65 |             pub type RemoteResult<T> = Result<T, RemoteError>;
+   |                      ^^^^^^^^^^^^
+
+warning: associated function `internal` is never used
+  --> focused_memory_harness.rs:73:24
+   |
+72 |             impl RemoteError {
+   |             ---------------- associated function in this implementation
+73 |                 pub fn internal(message: impl Into<String>) -> Self {
+   |                        ^^^^^^^^
+
+warning: method `recv` is never used
+  --> generated/control.rs:49:18
+   |
+47 | impl SessionControlStream {
+   | ------------------------- method in this implementation
+48 |     /// Receive the next frame.
+49 |     pub async fn recv(&mut self) -> Option<SessionControlFrame> {
+   |                  ^^^^
+
+warning: methods `broadcast_projection`, `close_streams`, and `broadcast` are never used
+   --> generated/control.rs:116:12
+    |
+ 83 | impl SessionControlController {
+    | ----------------------------- methods in this implementation
+...
+116 |     pub fn broadcast_projection(
+    |            ^^^^^^^^^^^^^^^^^^^^
+...
+130 |     pub fn close_streams(&self) {
+    |            ^^^^^^^^^^^^^
+...
+161 |     fn broadcast(&self, frame: SessionControlFrame) {
+    |        ^^^^^^^^^
+
+warning: enum `EventItem` is never used
+  --> generated/listeners.rs:14:10
+   |
+14 | pub enum EventItem {
+   |          ^^^^^^^^^
+
+warning: function `event_item` is never used
+  --> generated/listeners.rs:29:8
+   |
+29 | pub fn event_item(
+   |        ^^^^^^^^^^
+
+warning: fields `consumed` and `failure` are never read
+  --> generated/listeners.rs:82:5
+   |
+77 | struct BufferState<T> {
+   |        ----------- fields in this struct
+...
+82 |     consumed: bool,
+   |     ^^^^^^^^
+83 |     failure: Option<RemoteError>,
+   |     ^^^^^^^
+
+warning: methods `capture` and `next` are never used
+   --> generated/listeners.rs:147:12
+    |
+108 | impl<T> ListenerBuffer<T> {
+    | ------------------------- methods in this implementation
+...
+147 |     pub fn capture(&self, action: impl FnOnce() -> RemoteResult<()>) {
+    |            ^^^^^^^
+...
+191 |     pub async fn next(&self) -> RemoteResult<Option<T>> {
+    |                  ^^^^
+
+warning: method `prepend` is never used
+   --> generated/listeners.rs:333:12
+    |
+319 | impl<Input: Send + 'static, T> ListenerBufferInput<Input, T> {
+    | ------------------------------------------------------------ method in this implementation
+...
+333 |     pub fn prepend(&self, item: Input) {
+    |            ^^^^^^^
+
+warning: struct `StateListenerRevisions` is never constructed
+   --> generated/listeners.rs:346:12
+    |
+346 | pub struct StateListenerRevisions {
+    |            ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+   --> generated/listeners.rs:355:12
+    |
+353 | impl StateListenerRevisions {
+    | --------------------------- associated items in this implementation
+354 |     /// Create a revision tracker for one Session id.
+355 |     pub fn new(target: impl Into<String>) -> Self {
+    |            ^^^
+...
+365 |     pub fn notify_session(&self, session_id: &str) {
+    |            ^^^^^^^^^^^^^^
+...
+374 |     pub fn refresh(&self) {
+    |            ^^^^^^^
+...
+382 |     pub fn revision(&self) -> u64 {
+    |            ^^^^^^^^
+...
+387 |     pub fn is_current(&self, revision: u64) -> bool {
+    |            ^^^^^^^^^^
+...
+392 |     pub async fn wait(&self) {
+    |                  ^^^^
+...
+397 |     pub fn dispose(&self) {
+    |            ^^^^^^^
+
+warning: type alias `SessionProjectionValues` is never used
+   --> focused_memory_harness.rs:101:22
+    |
+101 |             pub type SessionProjectionValues = BTreeMap<String, JsonValue>;
+    |                      ^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: struct `SessionProjectionBaseline` is never constructed
+   --> focused_memory_harness.rs:105:24
+    |
+105 |             pub struct SessionProjectionBaseline {
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: variant `Cached` is never constructed
+  --> generated/projections.rs:17:5
+   |
+16 | enum Row {
+   |      --- variant in this enum
+17 |     Cached {
+   |     ^^^^^^
+   |
+   = note: `Row` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: method `value` is never used
+  --> generated/projections.rs:27:8
+   |
+26 | impl Row {
+   | -------- method in this implementation
+27 |     fn value(&self) -> &JsonValue {
+   |        ^^^^^
+
+warning: multiple methods are never used
+   --> generated/projections.rs:77:12
+    |
+ 63 | impl ProjectionValueStore {
+    | ------------------------- methods in this implementation
+...
+ 77 |     pub fn get(&self, key: &str) -> Option<JsonValue> {
+    |            ^^^
+...
+ 87 |     pub fn seq_of(&self, key: &str) -> Option<SessionSeqCursor> {
+    |            ^^^^^^
+...
+101 |     pub fn values(&self) -> SessionProjectionValues {
+    |            ^^^^^^
+...
+112 |     pub fn subscribe_key(
+    |            ^^^^^^^^^^^^^
+...
+177 |     pub fn apply_cached(&self, values: &SessionProjectionValues) {
+    |            ^^^^^^^^^^^^
+...
+200 |     pub fn seed(&self, baseline: &SessionProjectionBaseline) {
+    |            ^^^^
+...
+246 |     pub fn clear(&self) {
+    |            ^^^^^
+
+warning: `memory-drop-listener-projection-focused-harness` (bin "focused-memory-harness" test) generated 19 warnings
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.12s
+     Running unittests focused_memory_harness.rs (/tmp/dsh7-memory-drop-listener-projection-fixes-target/debug/deps/focused_memory_harness-9fd18f266e2efd96)
+
+running 7 tests
+test units::u003::projections::tests::weak_listener_capture_does_not_keep_projection_store_alive ... ok
+test units::u002::control::tests::control_stream_still_opens_with_exactly_one_baseline ... ok
+test units::u002::control::tests::dropping_control_stream_unregisters_without_waiting_for_broadcast ... ok
+test units::u003::projections::tests::unsubscribe_any_removes_the_registered_listener ... ok
+test units::u002::listeners::tests::dropping_listener_buffer_runs_owned_cleanup_even_when_input_survives ... ok
+test units::u002::listeners::tests::explicit_dispose_then_drop_runs_cleanup_exactly_once ... ok
+test units::u002::control::tests::dropping_one_control_stream_leaves_other_generations_registered ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

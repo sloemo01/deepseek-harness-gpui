@@ -1,0 +1,45 @@
+{
+  "lane": "memory-supervision-topology-proof",
+  "baseline_commit": "115664fe6c1a3fbb80292661f9fdb456ee743a1b",
+  "branch": "vm3rem7/memory-supervision-topology-proof",
+  "commit": "f2c07efa9d6ea3db52747732f94b6e7c4669d89c",
+  "worktree": "/Users/devin/dsh7-lane-memory-supervision-topology-proof",
+  "defects": {
+    "MEM-HOST-CHILD-ABANDONMENT": {
+      "status": "confirmed-and-fixed",
+      "confirmation": "rust/crates/host/src/supervisor.rs at 115664fe moves the child into the exit-monitor task and has no impl Drop for HostProcess, so tokio kill_on_drop can never fire on owner abandonment; negative control (kill forwarding disabled) fails the regression test after the 2s deadline with the child still alive.",
+      "fix": "impl Drop for HostProcess (supervisor.rs:468-479) sends KillSignal::Kill through the monitor signal channel whenever the owner is dropped before observed exit; send_signal targets the child process group (-pid) plus start_kill, covering terminal/MCP/plugin grandchildren. Regression test at supervisor.rs:1143-1198.",
+      "files": [
+        "rust/crates/host/src/supervisor.rs"
+      ],
+      "validation": [
+        "cargo test -p dsh-host --offline: 23/23 pass including dropping_host_process_kills_unstopped_child (evidence/cargo-test-host-final.log)",
+        "negative control binary fails the same test in 2.03s (evidence/negative-control.log)",
+        "rustfmt --edition 2024 --check clean on all edited files"
+      ]
+    },
+    "MEM-BACKEND-GPUI-DEPENDENCY": {
+      "status": "confirmed-and-fixed",
+      "confirmation": "cargo tree at central 115664fe: 15 gpui package lines in the dsh-session-session-projection no-dev graph via gpui -> dsh-ui-prelude -> dsh-experimental-timeline -> session-projection (evidence/gpui-dependency-before.txt). Backend consumers of session-projection include apps/web, boot/app-boot, session-persistence, preset/agent-preset-registry.",
+      "fix": "timeline Cargo.toml: default=['ui'] feature making dsh-ui-prelude/dsh-client-store optional; units u053c/u057b/u057c/u074b and u053b/schedule cfg-gated on 'ui' (verified statically: only those files reference ui_prelude/client_store; no code outside the crate references gated units); session-projection depends with default-features=false.",
+      "files": [
+        "rust/crates/experimental/timeline/Cargo.toml",
+        "rust/crates/experimental/timeline/src/units/mod.rs",
+        "rust/crates/experimental/timeline/src/units/u053b/mod.rs",
+        "rust/crates/session/session-projection/Cargo.toml"
+      ],
+      "validation": [
+        "cargo tree after: 0 gpui lines in session-projection no-dev graph; inverted '-i gpui' errors with package not present (evidence/gpui-dependency-after.txt)",
+        "cargo check -p dsh-experimental-timeline --no-default-features --offline: clean (evidence/cargo-check-timeline-no-ui.log)",
+        "cargo check -p dsh-session-session-projection --offline: clean (evidence/cargo-check-session-projection.log)"
+      ],
+      "residual_note": "dsh-boot-app-boot and dsh-app-web still link gpui through DIRECT client-UI dependencies (dsh-client-connection/dsh-client-modules/dsh-client-web), NOT through timeline; apps/web's direct dsh-ui-prelude dep has zero references in apps/web/src. Separate topology decisions outside this defect's 'through timeline default features' scope; flagged for orchestrator."
+    },
+    "MEM-PROCESS-TREE-ACCEPTANCE-MISSING": {
+      "status": "partially-addressed-honest-component-evidence",
+      "evidence": "evidence/process-tree-rss.json: 10 iterations of the compiled regression binary, each spawning a real /bin/sh -> sleep-30 child tree in its own process group then dropping the owner without stop(): all pass, zero residual 'sleep 30' processes afterwards, supervisor-side process-tree peak RSS 8.1-10.8 MiB per iteration with no growth. Harness: measure_process_tree_rss.py in lane dir.",
+      "blocker_for_full_product_proof": "Full cold/idle/prompt/close RSS acceptance of the complete supervised shell+backend process tree needs the desktop shell binary (gpui chain): multi-GB multi-minute compile. Shared VM disk was at 234Mi-1Gi free during this lane (sibling wave-7 lane held 8.4-11GB target in /tmp); one cargo check already ENOSPC-failed once. No integrated product binary exists on this VM to measure.",
+      "what_remains": "Integration lane should run measure_process_tree_rss.py-style sampling against real product binaries once an integrated build exists: cold/idle/prompt/close RSS of the full tree vs the 150 MiB target."
+    }
+  }
+}

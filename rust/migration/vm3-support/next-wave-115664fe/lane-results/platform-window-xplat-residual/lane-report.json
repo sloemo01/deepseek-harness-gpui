@@ -1,0 +1,118 @@
+{
+  "schema": "dsh.vm3.platform-window-xplat-residual.lane-report.v1",
+  "base_commit": "115664fe",
+  "branch": "vm3rem7/platform-window-xplat-residual",
+  "worktree": "/Users/devin/dsh7-lane-platform-window-xplat-residual",
+  "commit": "b132205eb9e90d5ca7f11a3457e010fd85d04df8",
+  "status": "fixed_local_commit_with_documented_blockers",
+  "oracle_paths": {
+    "typescript": "/Users/devin/repos/deepseek-harness",
+    "central_rust_readonly": "/Users/devin/dsh-main-115664",
+    "canonical_rust_readonly": "/Users/devin/repos/deepseek-harness-gpui"
+  },
+  "defects_confirmed": [
+    {
+      "id": "windows-absolute-path-normalization-order",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/workspace/workspace/src/paths.ts:16",
+      "rust_before": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/workspace_files.rs:167 normalized backslashes before testing starts_with(/), causing native Windows C:\\ and UNC paths to be classified as workspace-relative strings rather than absolute host paths.",
+      "fix": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/workspace_files.rs:167-178 now calls fully_qualified_workspace_path_on_host before slash normalization; tests at lines 563 and 578 cover native absolute and relative separator behavior."
+    },
+    {
+      "id": "file-url-percent-decoding-missing",
+      "oracle": "/Users/devin/repos/deepseek-harness/packages/api/workspace-files/src/index.ts:198-205",
+      "rust_before": "workspace_path_of stripped file:// textually and never decoded percent-escaped URL path segments.",
+      "fix": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/crates/api/workspace-files/src/units/u008b/mod.rs:285-314 now parses URLs and percent-decodes each segment; regression test at line 502."
+    },
+    {
+      "id": "main-window-created-visible-before-initial-surface",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:264 creates BrowserWindow hidden by default; lines 1385-1388 reveal in enterWorkspace; line 1493 blocks activation before enteredWorkspace.",
+      "rust_before": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/crates/ui-prelude/src/window.rs previously used focus:true/show:true and dsh-gpui unconditionally activated the app at startup.",
+      "fix": "window.rs:17-64 now accepts an app id and uses focus:false/show:false. main.rs:527 stores initial_surface_ready; main.rs:12835-12866 gates activation and reveals only after the initial surface/error path; main.rs:13182-13192 preserves reveal across first-window creation races."
+    },
+    {
+      "id": "desktop-app-id-not-configurable",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:283 uses DSH_DESKTOP_APP_ID when valid and ai.deepseek.harness as the explicit development fallback.",
+      "rust_before": "ui-prelude hardcoded ai.deepseek.harness in main_window_options.",
+      "fix": "main.rs:12750-12775 validates DSH_DESKTOP_APP_ID as reverse-DNS with the development fallback; window.rs receives it as an explicit parameter."
+    },
+    {
+      "id": "settings-save-diagnostic-log-not-private",
+      "oracle": "/Users/devin/repos/deepseek-harness/apps/desktop/src/update-settings.ts:46 appends settings.json.save.jsonl with mode 0o600 and flush:true.",
+      "rust_before": "update_settings.rs created the diagnostic log through OpenOptions without a Unix private mode.",
+      "fix": "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/desktop/src/units/u012d/update_settings.rs:101-112 uses OpenOptionsExt::mode(0o600) on Unix and sync_data()."
+    }
+  ],
+  "not_confirmed_or_out_of_scope": [
+    "Full Welcome UI/window integration remains absent from dsh-gpui. Substantial oracle conversion units already exist in rust/apps/desktop/src/units/u014c/welcome.rs and u013d/welcome_window.rs, but account-flow integration is broader than this isolated residual lane.",
+    "The four remaining harness FAIL entries for chrome metrics are static-token false positives: rust/crates/ui-prelude/src/metrics.rs re-exports dsh_client_ui_core::layout::metrics constants instead of repeating literals.",
+    "Harness GAP entries for single-instance, deep links, and close/quit use shallow string matching against main.rs; substantial implementations already exist in launch.rs and instance.rs. No isolated defect was confirmed in this lane.",
+    "Native updater coordinator, tray, and full menu integration remain broad central integration work; only the isolated private diagnostic-log mode defect was fixed."
+  ],
+  "ui_behavior_evidence": {
+    "kind": "exact_launch_blocking_static_evidence",
+    "screenshot": "not_applicable_code_level_window_lifecycle",
+    "viewport": "not_applicable",
+    "oracle_evidence": [
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:264",
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1385-1388",
+      "/Users/devin/repos/deepseek-harness/apps/desktop/src/main.ts:1493-1495"
+    ],
+    "rust_evidence": [
+      "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/crates/ui-prelude/src/window.rs:17-64",
+      "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/main.rs:527",
+      "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/main.rs:12835-12866",
+      "/Users/devin/dsh7-lane-platform-window-xplat-residual/rust/apps/dsh-gpui/src/main.rs:13180-13193"
+    ],
+    "mismatch_notes": "Before the fix the GPUI main window was created visible/focused and startup activated the app unconditionally, so there was no hidden pre-workspace lifecycle for the Welcome-vs-Workspace selection oracle to control. After the fix the window starts hidden/unfocused and activation returns until initial_surface_ready is set; first-surface success and startup/error paths reveal it."
+  },
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-platform-window-xplat-residual-target cargo test -p dsh-api-workspace-files --lib",
+      "result": "pass: 3/3, including workspace_paths_decode_file_url_path_segments_once",
+      "artifact": "cargo-test-api-workspace-files.txt"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-platform-window-xplat-residual-target cargo check -p dsh-gpui",
+      "result": "pass before the final small lifecycle-race and updater-mode edits; warnings only",
+      "artifact": "cargo-check-dsh-gpui-tail.txt"
+    },
+    {
+      "command": "cargo run --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml",
+      "result": "passes improved from 12 to 14; parity.main_window_starts_hidden and parity.configurable_app_id now PASS; open gaps reduced from 9 to 7",
+      "artifact": "final-harness.txt"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check <all edited Rust files>",
+      "result": "pass",
+      "artifact": "rustfmt-check.txt"
+    },
+    {
+      "command": "git diff --check",
+      "result": "pass",
+      "artifact": "git-diff-check.txt"
+    },
+    {
+      "command": "python3 static verification token/structure checks",
+      "result": "pass: 5/5",
+      "artifact": "static-verification.json"
+    }
+  ],
+  "validation_limitations": [
+    "cargo test -p dsh-gpui --bin dsh-gpui workspace_relative could not run because compilation exhausted shared-VM disk; see cargo-test-dsh-gpui-disk-failure-tail.txt. The target directory was deleted as required.",
+    "Disk pressure on the shared VM prevented a final full cargo check after the last small lifecycle-race guard and updater OpenOptions change; both are rustfmt-clean and structurally verified, but final compiler validation remains for CI/orchestrator.",
+    "No GUI screenshot was produced because the lane evidence is exact hidden-window launch-lifecycle evidence and the shared VM could not afford a full native GPUI build/run."
+  ],
+  "artifacts": [
+    "baseline-harness.txt",
+    "cargo-check-dsh-gpui-tail.txt",
+    "cargo-test-api-workspace-files.txt",
+    "cargo-test-dsh-gpui-disk-failure-tail.txt",
+    "commit-stat.txt",
+    "final-harness.txt",
+    "fix.patch",
+    "git-diff-check.txt",
+    "lane-report.json",
+    "rustfmt-check.txt",
+    "static-verification.json"
+  ]
+}

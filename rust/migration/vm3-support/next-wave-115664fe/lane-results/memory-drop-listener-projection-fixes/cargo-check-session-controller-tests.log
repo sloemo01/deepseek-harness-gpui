@@ -1,0 +1,121 @@
+   Compiling libc v0.2.191
+   Compiling pkg-config v0.3.34
+    Checking dsh-session-session-format v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format)
+   Compiling zstd-safe v7.4.2
+    Checking hex v0.4.3
+    Checking dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format-v1-to-v2)
+    Checking dsh-session-session-format-v2-to-v3 v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format-v2-to-v3)
+    Checking dsh-session-session-format-v0-to-v1 v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format-v0-to-v1)
+    Checking dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format-v3-to-v4)
+   Compiling jobserver v0.1.35
+   Compiling cpufeatures v0.3.1
+   Compiling clang-sys v1.9.1
+   Compiling errno v0.3.15
+   Compiling getrandom v0.4.3
+   Compiling sha2 v0.11.2
+   Compiling rustix v1.1.6
+   Compiling cc v1.12.0
+   Compiling rust-embed-utils v8.14.0
+    Checking dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-format-catalog)
+   Compiling rust-embed-impl v8.14.0
+   Compiling tempfile v3.27.0
+    Checking rust-embed v8.14.0
+    Checking gpui_util v0.2.2
+   Compiling cbindgen v0.28.0
+   Compiling ring v0.17.14
+   Compiling psm v0.1.32
+   Compiling stacker v0.1.25
+   Compiling zstd-sys v2.2.0+zstd.1.6.0
+   Compiling bindgen v0.71.1
+    Checking stacksafe v0.1.4
+   Compiling rustls v0.23.46
+    Checking rustls-webpki v0.103.17
+   Compiling gpui_media v0.2.2
+   Compiling gpui v0.2.2
+    Checking zstd v0.13.6
+    Checking tokio-rustls v0.26.6
+    Checking hyper-rustls v0.27.10
+    Checking zed-reqwest v0.12.15-zed
+    Checking gpui_http_client v0.2.2
+    Checking dsh-ui-prelude v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/ui-prelude)
+    Checking dsh-client-store v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/client/store)
+    Checking dsh-experimental-timeline v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/experimental/timeline)
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `pending`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:222:13
+    |
+222 |         let pending = self.phase != ToolCallPhase::Result;
+    |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `change`
+   --> crates/experimental/timeline/src/units/u057b/task_card.rs:327:13
+    |
+327 |         let change = progress_change(receipt.before, receipt.after, self.decimals);
+    |             ^^^^^^ help: if this is intentional, prefix it with an underscore: `_change`
+
+warning: unused variable: `task`
+   --> crates/experimental/timeline/src/units/u057b/task_tree.rs:394:9
+    |
+394 |     let task = row.task_id.clone();
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_task`
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-experimental-timeline` to apply 11 suggestions)
+    Checking dsh-session-session-projection v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-projection)
+    Checking dsh-session-session-persistence v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-persistence)
+    Checking dsh-preset-agent-preset-registry v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/preset/agent-preset-registry)
+    Checking dsh-session-session-persistence-jsonl v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/session/session-persistence-jsonl)
+    Checking dsh-api-session-controller v0.0.0 (/Users/devin/dsh7-lane-memory-drop-listener-projection-fixes/rust/crates/api/session-controller)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 41.01s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

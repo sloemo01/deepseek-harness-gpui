@@ -1,0 +1,1256 @@
+{
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "rust_root": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice",
+  "oracle_endpoints": {
+    "session/list": {
+      "mode": "unary",
+      "params": [
+        "_request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 254
+    },
+    "session/search": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 268
+    },
+    "session/create": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 279
+    },
+    "session/selectModel": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 289
+    },
+    "session/initializeDefaultModel": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 298
+    },
+    "session/modelCatalog": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 317
+    },
+    "session/canOpenWorkspacePath": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 326
+    },
+    "session/openWorkspacePath": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 347
+    },
+    "session/workspacePathApplications": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 377
+    },
+    "session/rename": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 410
+    },
+    "session/fork": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 422
+    },
+    "session/prompt": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 441
+    },
+    "session/attachment": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 473
+    },
+    "session/updateQueue": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 483
+    },
+    "session/cancel": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 493
+    },
+    "session/page": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 505
+    },
+    "session/events": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 516
+    },
+    "session/observeEvent": {
+      "mode": "stream",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 527
+    },
+    "session/observeProjections": {
+      "mode": "stream",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 538
+    },
+    "session/state": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 549
+    },
+    "session/observeState": {
+      "mode": "stream",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 560
+    },
+    "session/wait": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 571
+    },
+    "session/follow": {
+      "mode": "stream",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 583
+    },
+    "session/projections": {
+      "mode": "unary",
+      "params": [
+        "request"
+      ],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 594
+    },
+    "session/control": {
+      "mode": "stream",
+      "params": [],
+      "oracle_file": "packages/api/session-controller/src/index.ts",
+      "oracle_line": 604
+    },
+    "settings/describe": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/api/settings-controller/src/index.ts",
+      "oracle_line": 97
+    },
+    "settings/update": {
+      "mode": "unary",
+      "params": [
+        "ns",
+        "patch",
+        "expectedRevision"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/index.ts",
+      "oracle_line": 115
+    },
+    "settings/replace": {
+      "mode": "unary",
+      "params": [
+        "ns",
+        "section",
+        "expectedRevision"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/index.ts",
+      "oracle_line": 132
+    },
+    "settings/mutate": {
+      "mode": "unary",
+      "params": [
+        "ns",
+        "ops",
+        "expectedRevision"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/index.ts",
+      "oracle_line": 151
+    },
+    "settings/openSettingsDocument": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/api/settings-controller/src/index.ts",
+      "oracle_line": 166
+    },
+    "credentials/describe": {
+      "mode": "unary",
+      "params": [
+        "refs"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/credentials.ts",
+      "oracle_line": 83
+    },
+    "credentials/set": {
+      "mode": "unary",
+      "params": [
+        "ref",
+        "value"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/credentials.ts",
+      "oracle_line": 100
+    },
+    "credentials/unset": {
+      "mode": "unary",
+      "params": [
+        "ref"
+      ],
+      "oracle_file": "packages/api/settings-controller/src/credentials.ts",
+      "oracle_line": 113
+    },
+    "llm/listProviders": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/llm/llm/src/index.ts",
+      "oracle_line": 464
+    },
+    "llm/listConfigurableProviders": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/llm/llm/src/index.ts",
+      "oracle_line": 536
+    },
+    "llm/discoverModels": {
+      "mode": "unary",
+      "params": [
+        "settingsNs",
+        "request"
+      ],
+      "oracle_file": "packages/llm/llm/src/index.ts",
+      "oracle_line": 624
+    },
+    "agentPresets/list": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/preset/agent-preset-registry/src/index.ts",
+      "oracle_line": 209
+    },
+    "agentPresets/read": {
+      "mode": "unary",
+      "params": [
+        "agentPreset"
+      ],
+      "oracle_file": "packages/preset/agent-preset-registry/src/index.ts",
+      "oracle_line": 232
+    },
+    "agentPresets/select": {
+      "mode": "unary",
+      "params": [
+        "agent",
+        "agentPreset"
+      ],
+      "oracle_file": "packages/preset/agent-preset-registry/src/index.ts",
+      "oracle_line": 363
+    },
+    "permissionPresets/catalog": {
+      "mode": "unary",
+      "params": [],
+      "oracle_file": "packages/interaction/permission-presets/src/index.ts",
+      "oracle_line": 299
+    },
+    "productAnalytics/report": {
+      "mode": "unary",
+      "params": [
+        "event"
+      ],
+      "oracle_file": "manual",
+      "oracle_line": 0
+    }
+  },
+  "scanned_invocations": [
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/agent_presets.rs",
+      "line": 50,
+      "endpoint": "agentPresets/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/agent_presets.rs",
+      "line": 56,
+      "endpoint": "agentPresets/read",
+      "positional_array": false,
+      "arg_keys": [
+        "agentPreset"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/agent_presets.rs",
+      "line": 68,
+      "endpoint": "agentPresets/select",
+      "positional_array": false,
+      "arg_keys": [
+        "agent",
+        "agentPreset"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 1237,
+      "endpoint": "account/getNotifications",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 1261,
+      "endpoint": "account/getNotificationContent",
+      "positional_array": false,
+      "arg_keys": [
+        "id",
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 1288,
+      "endpoint": "account/reportNotificationEvent",
+      "positional_array": false,
+      "arg_keys": [
+        "id",
+        "event",
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 2144,
+      "endpoint": "settings/describe",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 2159,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": [
+        "ns",
+        "ops"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 2197,
+      "endpoint": "credentials/set",
+      "positional_array": false,
+      "arg_keys": [
+        "ref",
+        "value"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 2211,
+      "endpoint": "credentials/unset",
+      "positional_array": false,
+      "arg_keys": [
+        "ref"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 2928,
+      "endpoint": "productAnalytics/report",
+      "positional_array": false,
+      "arg_keys": [
+        "event"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 3744,
+      "endpoint": "settings/describe",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 3830,
+      "endpoint": "permissionPresets/catalog",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 3923,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 4489,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 4619,
+      "endpoint": "session/initializeDefaultModel",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 4753,
+      "endpoint": "account/getState",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 4767,
+      "endpoint": "account/getProfile",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 4772,
+      "endpoint": "account/getBalance",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 5012,
+      "endpoint": "account/startSignIn",
+      "positional_array": false,
+      "arg_keys": [
+        "client",
+        "callbackOrigin",
+        "loginSource"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 5398,
+      "endpoint": "agentPresets/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 5403,
+      "endpoint": "pluginManager/listBundles",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 5424,
+      "endpoint": "productAnalytics/report",
+      "positional_array": false,
+      "arg_keys": [
+        "event"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/main.rs",
+      "line": 5778,
+      "endpoint": "settings/openSettingsDocument",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 671,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": [
+        "ns",
+        "ops",
+        "expectedRevision"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 691,
+      "endpoint": "credentials/set",
+      "positional_array": false,
+      "arg_keys": [
+        "ref",
+        "value"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 716,
+      "endpoint": "llm/discoverModels",
+      "positional_array": false,
+      "arg_keys": [
+        "settingsNs",
+        "request"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 751,
+      "endpoint": "llm/discoverModels",
+      "positional_array": false,
+      "arg_keys": [
+        "settingsNs",
+        "request"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 790,
+      "endpoint": "llm/listProviders",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 794,
+      "endpoint": "llm/listConfigurableProviders",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 798,
+      "endpoint": "settings/describe",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 802,
+      "endpoint": "session/modelCatalog",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 906,
+      "endpoint": "credentials/describe",
+      "positional_array": false,
+      "arg_keys": [
+        "refs"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 1559,
+      "endpoint": "credentials/unset",
+      "positional_array": false,
+      "arg_keys": [
+        "ref"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 1573,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 1602,
+      "endpoint": "credentials/set",
+      "positional_array": false,
+      "arg_keys": [
+        "ref",
+        "value"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 2331,
+      "endpoint": "credentials/unset",
+      "positional_array": false,
+      "arg_keys": [
+        "ref"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/models_settings.rs",
+      "line": 2340,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": [
+        "ns",
+        "ops"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 304,
+      "endpoint": "pluginInventory/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 312,
+      "endpoint": "pluginManager/listBundles",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 315,
+      "endpoint": "pluginManager/listPlugins",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 345,
+      "endpoint": "pluginManager/registries",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 353,
+      "endpoint": "pluginRegistryProbe/fastest",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 363,
+      "endpoint": "pluginManager/inspect",
+      "positional_array": false,
+      "arg_keys": [
+        "spec",
+        "options"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 395,
+      "endpoint": "pluginManager/installBundle",
+      "positional_array": false,
+      "arg_keys": [
+        "spec",
+        "options"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 404,
+      "endpoint": "pluginManager/waitForInstall",
+      "positional_array": false,
+      "arg_keys": [
+        "requestId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 413,
+      "endpoint": "pluginManager/cancelInstall",
+      "positional_array": false,
+      "arg_keys": [
+        "requestId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 426,
+      "endpoint": "pluginManager/setBundleEnabled",
+      "positional_array": false,
+      "arg_keys": [
+        "name",
+        "enabled"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 439,
+      "endpoint": "pluginManager/setPluginEnabled",
+      "positional_array": false,
+      "arg_keys": [
+        "entryId",
+        "enabled"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 450,
+      "endpoint": "pluginManager/removeBundle",
+      "positional_array": false,
+      "arg_keys": [
+        "name"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 456,
+      "endpoint": "pluginManager/listVersions",
+      "positional_array": false,
+      "arg_keys": [
+        "name",
+        "options"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "line": 482,
+      "endpoint": "pluginManager/updateBundle",
+      "positional_array": false,
+      "arg_keys": [
+        "name",
+        "version",
+        "options"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 100,
+      "endpoint": "session/events",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 198,
+      "endpoint": "session/prompt",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 205,
+      "endpoint": "session/attachment",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 212,
+      "endpoint": "session/updateQueue",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 216,
+      "endpoint": "session/cancel",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 220,
+      "endpoint": "session/rename",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 225,
+      "endpoint": "session/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 234,
+      "endpoint": "session/search",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 238,
+      "endpoint": "session/create",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 242,
+      "endpoint": "session/fork",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 250,
+      "endpoint": "session/projections",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 287,
+      "endpoint": "subagents/prompt",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 295,
+      "endpoint": "subagents/interruptByUser",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 434,
+      "endpoint": "workspace/create",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 446,
+      "endpoint": "workspace/initializeDefault",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 453,
+      "endpoint": "workspace/rename",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 460,
+      "endpoint": "workspace/delete",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 467,
+      "endpoint": "workspace/insertBefore",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 474,
+      "endpoint": "workspace/insertSessionBefore",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 481,
+      "endpoint": "workspace/archiveSession",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 488,
+      "endpoint": "workspace/unarchiveSession",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 495,
+      "endpoint": "workspace/pinSession",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 502,
+      "endpoint": "workspace/unpinSession",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 730,
+      "endpoint": "session/events",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1195,
+      "endpoint": "terminal/environment",
+      "positional_array": false,
+      "arg_keys": [
+        "agentId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1208,
+      "endpoint": "terminal/shells",
+      "positional_array": false,
+      "arg_keys": [
+        "agentId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1221,
+      "endpoint": "terminal/list",
+      "positional_array": false,
+      "arg_keys": [
+        "sessionId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1232,
+      "endpoint": "terminal/create",
+      "positional_array": false,
+      "arg_keys": [
+        "agentId",
+        "request"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1292,
+      "endpoint": "terminal/rename",
+      "positional_array": false,
+      "arg_keys": [
+        "agentId",
+        "id",
+        "title"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/remote.rs",
+      "line": 1306,
+      "endpoint": "terminal/close",
+      "positional_array": false,
+      "arg_keys": [
+        "agentId",
+        "id"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/settings_integrations.rs",
+      "line": 82,
+      "endpoint": "agentPresets/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/settings_integrations.rs",
+      "line": 121,
+      "endpoint": "agentPresets/select",
+      "positional_array": false,
+      "arg_keys": [
+        "agent",
+        "agentPreset"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/settings_integrations.rs",
+      "line": 162,
+      "endpoint": "settings/update",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/apps/dsh-gpui/src/settings_integrations.rs",
+      "line": 595,
+      "endpoint": "settings/describe",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 490,
+      "endpoint": "settings/describe",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 505,
+      "endpoint": "settings/update",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 518,
+      "endpoint": "settings/replace",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 531,
+      "endpoint": "settings/mutate",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 535,
+      "endpoint": "settings/openSettingsDocument",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 541,
+      "endpoint": "session/modelCatalog",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 555,
+      "endpoint": "session/selectModel",
+      "positional_array": false,
+      "arg_keys": [
+        "request"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 579,
+      "endpoint": "credentials/describe",
+      "positional_array": false,
+      "arg_keys": [
+        "refs"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 595,
+      "endpoint": "credentials/set",
+      "positional_array": false,
+      "arg_keys": [
+        "ref",
+        "value"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 611,
+      "endpoint": "credentials/unset",
+      "positional_array": false,
+      "arg_keys": [
+        "ref"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 617,
+      "endpoint": "llm/listProviders",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 621,
+      "endpoint": "llm/listConfigurableProviders",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 630,
+      "endpoint": "llm/discoverModels",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 640,
+      "endpoint": "agentPresets/list",
+      "positional_array": false,
+      "arg_keys": []
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 650,
+      "endpoint": "agentPresets/read",
+      "positional_array": false,
+      "arg_keys": [
+        "agentPreset"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 664,
+      "endpoint": "agentPresets/select",
+      "positional_array": false,
+      "arg_keys": [
+        "agent",
+        "agentPreset"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 675,
+      "endpoint": "account/getProfile",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 683,
+      "endpoint": "account/getBalance",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 693,
+      "endpoint": "account/startSignIn",
+      "positional_array": false,
+      "arg_keys": [
+        "client",
+        "callbackOrigin",
+        "loginSource"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 707,
+      "endpoint": "account/cancelSignIn",
+      "positional_array": false,
+      "arg_keys": [
+        "attemptId"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 721,
+      "endpoint": "account/signOut",
+      "positional_array": false,
+      "arg_keys": [
+        "client"
+      ]
+    },
+    {
+      "file": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice/rust/crates/client/web/src/webclient/settings.rs",
+      "line": 728,
+      "endpoint": "account/hasRunningAccountTasks",
+      "positional_array": false,
+      "arg_keys": []
+    }
+  ],
+  "violations": [],
+  "covered_endpoints": [
+    "agentPresets/list",
+    "agentPresets/read",
+    "agentPresets/select",
+    "credentials/describe",
+    "credentials/set",
+    "credentials/unset",
+    "llm/discoverModels",
+    "llm/listConfigurableProviders",
+    "llm/listProviders",
+    "permissionPresets/catalog",
+    "productAnalytics/report",
+    "session/attachment",
+    "session/cancel",
+    "session/create",
+    "session/events",
+    "session/fork",
+    "session/initializeDefaultModel",
+    "session/list",
+    "session/modelCatalog",
+    "session/projections",
+    "session/prompt",
+    "session/rename",
+    "session/search",
+    "session/selectModel",
+    "session/updateQueue",
+    "settings/describe",
+    "settings/mutate",
+    "settings/openSettingsDocument",
+    "settings/replace",
+    "settings/update"
+  ],
+  "slice_endpoints_missing_client_coverage": [
+    "session/canOpenWorkspacePath",
+    "session/control",
+    "session/follow",
+    "session/observeEvent",
+    "session/observeProjections",
+    "session/observeState",
+    "session/openWorkspacePath",
+    "session/page",
+    "session/state",
+    "session/wait",
+    "session/workspacePathApplications"
+  ]
+}

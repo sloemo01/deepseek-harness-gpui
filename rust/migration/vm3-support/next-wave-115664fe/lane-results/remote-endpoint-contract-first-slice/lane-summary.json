@@ -1,0 +1,46 @@
+{
+  "lane": "remote-endpoint-contract-first-slice",
+  "baseline_commit": "115664fe",
+  "branch": "vm3rem7/remote-endpoint-contract-first-slice",
+  "commit": "6213f7c5",
+  "worktree": "/Users/devin/dsh7-lane-remote-endpoint-contract-first-slice",
+  "generated_at": "2026-11-28T12:18:06Z",
+  "contract_facts_verified_against_oracle": [
+    "packages/api/gateway/src/index.ts remoteRequest (line 1238): payload must contain exactly one plain-object args field; isPlainObject (line 1716) returns false for arrays",
+    "packages/api/gateway/src/index.ts assertExactArguments (line 1607): args keys must exactly match generated wire parameter names; unexpected keys rejected with gateway/arguments-invalid",
+    "packages/typert/protocol/src/remote-info.ts: wire parameter names default to the TypeScript parameter names",
+    "packages/client/connection/src/client/rpc.ts: unary envelope {type:'client-request', rpcId, method, payload} posted to /api/<endpoint>",
+    "packages/api/gateway/src/stream-server.ts: mux frames {type:'open'|'item'|'error'|'end', streamId, ...} on /api/remote.mux",
+    "rust/crates/api/gateway/src/unary.rs parse_remote_call mirrors the plain-object args requirement, so positional arrays fail against the Rust host too"
+  ],
+  "defects_confirmed": [
+    "D1 positional-array args framing across the GPUI shell (23 violations on central): settings/mutate, settings/describe, settings/openSettingsDocument, credentials/set, credentials/unset, credentials/describe, llm/listProviders, llm/listConfigurableProviders, llm/discoverModels, session/modelCatalog, permissionPresets/catalog, agentPresets/list, pluginManager/listBundles, productAnalytics/report \u2014 every call failed with gateway/arguments-invalid (or the earlier payload shape error) against both hosts",
+    "D2 rust web client llm/discoverModels sent wire key 'ns' instead of generated oracle key 'settingsNs' (rust/crates/client/web/src/webclient/settings.rs:632 pre-fix)"
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs: all positional call sites converted to named wire objects; positional helpers spawn_rpc/rpc_local/host_rpc/host_rpc_typed deleted; expectedRevision omitted when absent (never null, which the strict codec rejects)",
+    "rust/apps/dsh-gpui/src/models_settings.rs: NativeHost::rpc now takes the wire object and routes through rpc_local_object; 14 call sites converted",
+    "rust/apps/dsh-gpui/src/settings_integrations.rs: models_rpc routes through host_rpc_named_typed with the exact wire object; 9 call sites converted",
+    "rust/crates/client/web/src/webclient/settings.rs: llm/discoverModels now sends settingsNs"
+  ],
+  "correctness_invariants_preserved": [
+    "session/events/search/fork/control stream+unary wire shapes already matched the oracle (verified: serde camelCase renames, SessionFollowFrame discriminants snapshot/event/assistant-stream, mux open payload {args:{request}} for follow, {args:{}} for control)",
+    "session/list uses oracle wire key '_request' (matches TS parameter name)"
+  ],
+  "validation": [
+    "oracle_remote_contract_diff.py --rust-root /Users/devin/dsh-main-115664 -> exit 1, 24 violations (23 positional-array-args + 1 unexpected-wire-key) [central-pre-fix-report.json]",
+    "oracle_remote_contract_diff.py --rust-root /Users/devin/dsh7-lane-remote-endpoint-contract-first-slice -> exit 0, 0 violations [branch-post-fix-report.json]",
+    "rustfmt --edition 2024 parse-checked and normalized all four edited files (no parse errors)"
+  ],
+  "not_fixed_in_this_lane": [
+    "Host-composition gaps (missing endpoints server-side) belong to server lanes; see missing-endpoint-inventory.json",
+    "rust/apps/dsh-gpui/src/models_host.rs is orphaned dead code (absent from main.rs mod tree) referencing undefined host_rpc_remote; it does not compile into the app and still carries positional framing if ever revived \u2014 flagged for the owning lane"
+  ],
+  "artifacts": [
+    "oracle_remote_contract_diff.py (executable static oracle diff harness, exit 1 on violation)",
+    "central-pre-fix-report.json",
+    "branch-post-fix-report.json",
+    "missing-endpoint-inventory.json",
+    "lane-summary.json"
+  ]
+}

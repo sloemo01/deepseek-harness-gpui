@@ -1,0 +1,139 @@
+{
+  "lane": "composer-onboarding-input-residual",
+  "base_commit": "115664fe6c1a3fbb80292661f9fdb456ee743a1b",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "rust_worktree": "/Users/devin/dsh7-lane-composer-onboarding-input-residual",
+  "verification": {
+    "method": "static TS-to-Rust oracle comparison plus focused cargo check; no broad full-repo build",
+    "oracle_evidence": [
+      {
+        "surface": "hero workspace row",
+        "oracle": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:123-147,178-184",
+        "css": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:690-710",
+        "fact": "heroWorkspaceRow is margin-top 4px, gap 2px, padding 0 16px 0 20px and is mounted between HeroShell and InputBar"
+      },
+      {
+        "surface": "composer slots",
+        "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:531,543",
+        "fact": "active sessions render conversation.input.permission and conversation.input.model occupants in the composer control row"
+      },
+      {
+        "surface": "permission write path",
+        "oracle": "packages/client/ui-permission-presets/src/client/index.ts:133-141",
+        "fact": "current-session access selection submits the host `/permission <preset>` command, not the Settings default mutation"
+      },
+      {
+        "surface": "model wire contract",
+        "oracle": "packages/api/session-controller/src/types.ts:86-134",
+        "fact": "model catalog/selection wire fields are camelCase (`reasoningEffort`, `routableProviders`); selectModel writes session-scoped selection"
+      },
+      {
+        "surface": "permission glyph artwork",
+        "oracle": "packages/client/ui-primitives/src/PermissionIcon.tsx:9-45 and packages/client/ui-permission-presets/src/client/PermissionSelect.tsx:31-34",
+        "fact": "read-only/workspace-write/full-access/auto-review use four distinct permission SVGs, not a generic shield"
+      },
+      {
+        "surface": "onboarding render path",
+        "rust": "rust/apps/dsh-gpui/src/main.rs:5526,12735,12964-12971",
+        "fact": "current central already coordinates and mounts SettingsOnboardingMount Welcome/DeepSeek entities into the root render path, so the older absent-render defect is not reproduced"
+      }
+    ],
+    "viewport": "static evidence; no screenshot launched because the shared VM disk budget only allowed a focused cargo check, and cargo test linking filled the disk before teardown",
+    "launch_blocking_evidence": "cargo check -p dsh-gpui succeeded after fixes; focused cargo test was launch-infrastructure-blocked by ENOSPC, not a compile assertion"
+  },
+  "defects_confirmed": [
+    {
+      "id": "composer-access-chip-absent",
+      "before": "rust/apps/dsh-gpui/src/main.rs composer footer rendered only plus/send; no conversation.input.permission occupant",
+      "confidence": "high",
+      "status": "fixed"
+    },
+    {
+      "id": "composer-model-chip-absent",
+      "before": "no model catalog/selectModel integration or chip existed in dsh-gpui",
+      "confidence": "high",
+      "status": "partially-fixed-dynamic-trigger-and-catalog-menu-mounted"
+    },
+    {
+      "id": "model-wire-field-case-mismatch",
+      "before": "Rust ModelSelection/ModelReasoning/ModelCatalog serde used snake_case while host oracle wire uses reasoningEffort/routableProviders/defaultEffort camelCase",
+      "confidence": "high",
+      "status": "fixed"
+    },
+    {
+      "id": "hero-workspace-row-style-constants-wrong",
+      "before": "conversion-owned constants were gap 0, margin-top 0, padding 8/0 versus oracle 2/4/20/16",
+      "confidence": "high",
+      "status": "fixed"
+    },
+    {
+      "id": "permission-glyph-assets-wrong",
+      "before": "Rust permission picker used generic shield-outline for every builtin mode and menu rows omitted the oracle mode glyphs",
+      "confidence": "high",
+      "status": "fixed"
+    },
+    {
+      "id": "voice-production-adapter-absent",
+      "before": "experimental client-ui-voice-input runtime and GPUI adapter have no production mount or OS microphone backend in dsh-gpui",
+      "confidence": "high",
+      "status": "blocked-by-experimental-isolation-and-missing-capture-backend"
+    }
+  ],
+  "fixes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": "2364,3398-3412,4044-4075,4077-4152,4154-4201,11712-11983,11987-12032",
+      "summary": "mounted live access and model chips in the composer; access uses the converted PermissionPicker Session surface and `/permission` command; model uses session/modelCatalog, modelSelection projection, and session/selectModel"
+    },
+    {
+      "path": "rust/apps/dsh-gpui/Cargo.toml and rust/Cargo.lock",
+      "summary": "added dsh-client-ui-model-selection dependency"
+    },
+    {
+      "path": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+      "lines": "16,29,62",
+      "summary": "added camelCase serde wire names for ModelSelection, ModelReasoning, and ModelCatalog"
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/styles.rs",
+      "lines": "72-75",
+      "summary": "corrected heroWorkspaceRow geometry to oracle exact values"
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/icons.rs",
+      "lines": "71-106",
+      "summary": "added exact oracle permission SVG artwork for four permission modes"
+    },
+    {
+      "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+      "lines": "349-357,436-456",
+      "summary": "permission trigger and menu use the mode-specific oracle glyphs"
+    }
+  ],
+  "validation": {
+    "pass": [
+      {
+        "command": "CARGO_TARGET_DIR=/tmp/dsh7-composer-onboarding-input-residual-target cargo check -p dsh-gpui --manifest-path rust/Cargo.toml",
+        "result": "exit 0 in 4.49s; 66 pre-existing warnings",
+        "log": "cargo-check-dsh-gpui.log"
+      }
+    ],
+    "blocked": [
+      {
+        "command": "cargo test -p dsh-client-ui-model-selection -p dsh-client-ui-permission-presets --lib",
+        "result": "infrastructure failure: linker/rustc ENOSPC while compiling test dependencies; no product assertion failure reached",
+        "log": "cargo-test-focused-disk-blocked.log"
+      }
+    ],
+    "cleanup": "/tmp/dsh7-composer-onboarding-input-residual-target deleted; free space restored to about 4.4 GiB"
+  },
+  "remaining_gap_notes": [
+    "Model chip now live/dynamic but is not yet the full oracle two-pane searchable reasoning-effort UI; it lacks provider failure retry rows, search, effort submenu/detail pane, product analytics, subagent exclusion, and automatic catalog refresh event subscriptions.",
+    "Model compact/expanded layout approximates the oracle 460px container query from the composer column width because the Rust composer has no measured row container query equivalent yet.",
+    "Voice input cannot be mounted directly in release dsh-gpui without naming the experimental package contrary to the experimental-isolation rule, and no production OS microphone capture backend implementing VoiceCaptureDevice exists in the inspected tree.",
+    "No runtime screenshot/recording was produced in this lane; verification is exact static oracle/Rust evidence plus compile validation."
+  ],
+  "fix_commit": "d5621b0ecc736885f9546e7826b864c252c15b4f",
+  "branch": "vm3rem7/composer-onboarding-input-residual",
+  "post_commit_worktree": "clean"
+}

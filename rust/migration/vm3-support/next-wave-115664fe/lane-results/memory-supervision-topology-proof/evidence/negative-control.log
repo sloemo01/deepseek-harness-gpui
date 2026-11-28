@@ -1,0 +1,16 @@
+Negative control: same regression test with the Drop kill forwarding disabled
+(equivalent to pre-fix central 115664fe behavior, where no Drop impl exists).
+
+Command:
+  /tmp/dsh7-memory-supervision-topology-proof-target/debug/deps/dsh_host-57bd17f707dff55e \
+    supervisor::tests::dropping_host_process_kills_unstopped_child --exact --nocapture
+
+Result:
+  test result: FAILED. 0 passed; 1 failed
+  panicked: "dropped HostProcess left child process <pid> alive"
+  finished in 2.03s (the full 2s detection deadline; post-fix passes in ~0.2s)
+
+Interpretation: without Drop forwarding KillSignal::Kill through the exit
+monitor, the child moved into the monitor survives owner abandonment, matching
+oracle analysis of MEM-HOST-CHILD-ABANDONMENT. The test's own cleanup then
+killed the process group, so no host processes were leaked on the VM.

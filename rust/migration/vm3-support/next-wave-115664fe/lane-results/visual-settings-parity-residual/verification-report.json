@@ -1,0 +1,164 @@
+{
+  "lane": "visual-settings-parity-residual",
+  "base_commit": "115664fe",
+  "branch": "vm3rem7/visual-settings-parity-residual",
+  "commit": "391723564f5b4f6041daa02cfebc6e007126474e",
+  "worktree": "/Users/devin/dsh7-lane-visual-settings-parity-residual",
+  "oracle_checkout": "/Users/devin/repos/deepseek-harness",
+  "central_checkout_readonly": "/Users/devin/dsh-main-115664",
+  "canonical_checkout_readonly": "/Users/devin/repos/deepseek-harness-gpui",
+  "viewport_evidence": {
+    "width": 1440,
+    "height": 900,
+    "note": "Oracle screenshots copied from prior wave oracle capture; current-commit Rust launch evidence was not captured because the shared VM disk filled during focused cargo validation. Static oracle/Rust evidence below is exact-path evidence at 115664fe.",
+    "files": [
+      "screenshots/oracle-settings-general-1440x900.png",
+      "screenshots/oracle-settings-models-1440x900.png",
+      "screenshots/rust-prior-base-settings-default.png"
+    ]
+  },
+  "oracle_evidence": [
+    {
+      "area": "account",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-account/src/client/index.ts",
+      "lines": [70, 135],
+      "finding": "Account settings registration exists only when the account snapshot status is credential-stored; signed-out hiding is oracle-correct."
+    },
+    {
+      "area": "remote",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/remote-connection/src/client/index.ts",
+      "lines": [64, 65, 73, 76],
+      "finding": "Remote connection contributes settings.section id remote-connection at order 25."
+    },
+    {
+      "area": "general-composition",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-settings-general/src/client/GeneralSection.tsx",
+      "lines": [7, 17],
+      "finding": "GeneralSection is a slot renderer for settings.general.item; row ordering comes from registered order values rather than a monolithic hand-written list."
+    },
+    {
+      "area": "general-row-metrics",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/locale/src/client/LanguageRow.module.css",
+      "lines": [8],
+      "finding": "Oracle row metrics are gap 8px, padding 16px 0, text padding-right 48px; the pre-fix Rust shell used gap 12/3px, padding 14px, padding-right 24px and forced truncation."
+    },
+    {
+      "area": "chat-settings-persistence",
+      "path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/apply.ts",
+      "lines": [190, 193, 219, 224],
+      "finding": "Transcript preferences persist in ui-chat keys transcriptView, collapseTiming, foldedReplies, performanceUsage."
+    }
+  ],
+  "pre_fix_defects_confirmed": [
+    {
+      "id": "VSPR-MODELS-001",
+      "status": "fixed",
+      "evidence": "rust/apps/dsh-gpui/src/models_settings.rs contained a hand-written NativeModelsSection while rust/crates/client/ui-settings-models/src/units/u155c/section.rs contained the mechanical ModelsSettingsSection and rust/apps/dsh-gpui/src/models_host.rs contained an orphan host integration. Pre-fix main.rs constructed NativeModelsSection directly and never declared models_host."
+    },
+    {
+      "id": "VSPR-REMOTE-001",
+      "status": "fixed",
+      "evidence": "Pre-fix rust/apps/dsh-gpui/src/main.rs only appended remote-connection when a remoteConnection/status probe succeeded, and no Rust implementation of remoteConnection/status/pairingRequests/loginUrl was found under rust/crates/host, rust/crates/api, or rust/crates/boot. rust/crates/client/web/src/units/u143c/composition.rs also omitted remote-connection order 25 from the static settings manifest."
+    },
+    {
+      "id": "VSPR-GENERAL-001",
+      "status": "partially-fixed",
+      "evidence": "Pre-fix General rows were hand-ordered with permission after shortcuts, used hand-assembled switches rather than the generated 36x20 u131b switch primitive, missed transcript preference rows, and used oracle-mismatched row spacing/truncation."
+    },
+    {
+      "id": "VSPR-ACCOUNT-001",
+      "status": "not-a-defect",
+      "evidence": "Central rust/apps/dsh-gpui/src/main.rs lines 4830-4842 conditionally registered account only when signed in and dropped it on sign-out; tests at 12627-12648 encode the same oracle behavior."
+    }
+  ],
+  "fixes": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [4, 3204],
+      "fix": "Replaced the orphaned hand-written NativeModelsSection integration with models_host::build_models_store and ModelsSettingsSection::with_native_schema; mod models_settings is no longer compiled."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [10033, 10051],
+      "fix": "Remote connection settings row is composed at oracle order 25 independent of the availability probe, and composition is created when settings opens so the panel can present the Host/backend failure state instead of disappearing."
+    },
+    {
+      "path": "rust/crates/client/web/src/units/u143c/composition.rs",
+      "lines": [502, 529, 795],
+      "fix": "Added settings.section.remote-connection order 25 to the static browser settings manifest and module mapping."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [10199, 10222],
+      "fix": "General row shell now uses oracle metrics: 8px row gap, 16px vertical padding, 4px text gap, 48px text padding-right, and non-forced title truncation."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [3401, 11011, 11018],
+      "fix": "Integrated generated u116d TranscriptViewRowView for Work details/Collapse work details/Replies after collapse and persisted ui-chat transcriptView/collapseTiming/foldedReplies."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [11024, 11100, 11128],
+      "fix": "Replaced hand-assembled General switches with generated u131b switch_control for developer tools, action cards, and session log upload."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": [10910, 10986],
+      "fix": "Moved the permission settings block before language/appearance/font controls to match oracle registration order -20."
+    },
+    {
+      "path": "rust/apps/dsh-gpui/Cargo.toml",
+      "lines": [30],
+      "fix": "Added direct dsh-client-ui-primitives dependency required for switch_control."
+    }
+  ],
+  "validation": [
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-visual-settings-parity-residual-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+      "workdir": "/Users/devin/dsh7-lane-visual-settings-parity-residual/rust",
+      "result": "passed before the final transcript-row addition; exit 0 in 4.28s after Models, remote, metrics, permission-order, and switch changes"
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs",
+      "result": "parse succeeded; exit 1 only because formatting diffs are present (expected because the pre-existing file is not wholly rustfmt-clean). See rustfmt-main-check.log."
+    },
+    {
+      "command": "rustfmt --edition 2024 --check rust/crates/client/web/src/units/u143c/composition.rs",
+      "result": "passed, exit 0"
+    },
+    {
+      "command": "git diff --check",
+      "result": "passed, exit 0"
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-visual-settings-parity-residual-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo check -p dsh-gpui",
+      "result": "final attempt was launch-blocked by shared VM disk exhaustion while checking dependency dsh-client-ui-chat: failed to write rmeta, No space left on device; target directory was deleted afterward as required. This was an environment failure, not a Rust diagnostic in changed code. See cargo-check-final-attempt.log."
+    },
+    {
+      "command": "CARGO_TARGET_DIR=/tmp/dsh7-visual-settings-parity-residual-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo test -p dsh-gpui settings",
+      "result": "not completed; test compilation also consumed the constrained shared disk and was stopped before producing test results"
+    }
+  ],
+  "residual_defects": [
+    {
+      "id": "VSPR-GENERAL-RESIDUAL-001",
+      "severity": "high",
+      "finding": "General still lacks oracle order-17 link-opening, order-20 composer busy-enter behavior, and order-30 performance-usage rows. Generated/partial generated components exist (u125b EnterBehaviorRow, u126a settings rows), but they are not yet wired into the GPUI shell."
+    },
+    {
+      "id": "VSPR-REMOTE-RESIDUAL-001",
+      "severity": "medium",
+      "finding": "Remote settings is now visible as oracle composition requires, but the Rust Host still lacks remoteConnection backend endpoints; the panel may show load/status failure rather than functional QR pairing until that host lane lands."
+    },
+    {
+      "id": "VSPR-VALIDATION-RESIDUAL-001",
+      "severity": "high",
+      "finding": "Final transcript-row integration is rustfmt-parse-valid but not cargo-typechecked because the shared VM had only about 1-2 GiB free and cargo exhausted the disk while rebuilding."
+    }
+  ],
+  "disk_cleanup": {
+    "required_target": "/tmp/dsh7-visual-settings-parity-residual-target",
+    "deleted_before_finish": true
+  }
+}

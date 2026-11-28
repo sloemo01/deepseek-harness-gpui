@@ -1,0 +1,40 @@
+{
+  "summary": "Verified the four assigned visual-settings parity areas against the TypeScript oracle and fixed the highest-confidence isolated defects in the lane worktree. Account signed-out hiding was confirmed oracle-correct. Models now uses the generated u155c ModelsSettingsSection plus the previously orphaned NativeModelsHost integration instead of compiling the hand-written NativeModelsSection. Remote connection is now composed at oracle order 25 in both runtime rows and the static browser settings manifest. General rows now use oracle metrics, permission-first ordering, generated u131b switches, and the generated u116d transcript-preference rows. Remaining General rows (link opening, busy-enter behavior, performance usage) and final cargo typechecking remain blocked/incomplete because shared-VM disk exhaustion prevented validation after the last edit.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/visual-settings-parity-residual",
+  "status": "partial-fixed-local-commit",
+  "defects_confirmed": [
+    "VSPR-MODELS-001 fixed: hand-written rust/apps/dsh-gpui/src/models_settings.rs/NativeModelsSection was used while generated rust/crates/client/ui-settings-models/src/units/u155c/section.rs and orphan rust/apps/dsh-gpui/src/models_host.rs existed.",
+    "VSPR-REMOTE-001 fixed: remote-connection order-25 was absent from the static manifest and hidden at runtime behind a probe for backend methods with no Rust Host implementation.",
+    "VSPR-GENERAL-001 partially fixed: General rows had wrong order/metrics/truncation, hand-assembled switches, and missing transcript preference rows.",
+    "VSPR-ACCOUNT-001 not a defect: central signed-out Account hiding matched oracle credential-stored-only registration."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs:4 now compiles mod models_host instead of mod models_settings.",
+    "rust/apps/dsh-gpui/src/main.rs:3204 constructs ModelsSettingsSection::with_native_schema using models_host::build_models_store.",
+    "rust/apps/dsh-gpui/src/main.rs:10033 and 10051 compose/show remote-connection at order 25 regardless of probe availability and create composition when settings opens.",
+    "rust/crates/client/web/src/units/u143c/composition.rs:502,529,795 adds settings.section.remote-connection order 25 and module mapping.",
+    "rust/apps/dsh-gpui/src/main.rs:10199 and 10222 correct General row metrics to oracle gap 8, vertical padding 16, text gap 4, right padding 48, and no forced title truncation.",
+    "rust/apps/dsh-gpui/src/main.rs:3401,11011,11018 integrates generated u116d TranscriptViewRowView and persists ui-chat transcriptView/collapseTiming/foldedReplies.",
+    "rust/apps/dsh-gpui/src/main.rs:11024,11100,11128 uses generated u131b switch_control for developer tools/action cards/session log instead of hand-assembled switches.",
+    "rust/apps/dsh-gpui/src/main.rs around 10910-10986 moves permission before language/appearance/font rows to match oracle order -20.",
+    "rust/apps/dsh-gpui/Cargo.toml:30 adds direct dsh-client-ui-primitives dependency; rust/Cargo.lock updated."
+  ],
+  "branch": "vm3rem7/visual-settings-parity-residual",
+  "commit": "391723564f5b4f6041daa02cfebc6e007126474e",
+  "validation": [
+    "cargo check -p dsh-gpui with CARGO_TARGET_DIR=/tmp/dsh7-visual-settings-parity-residual-target CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 passed once after Models/remote/metrics/permission/switch changes: Finished dev profile in 4.28s.",
+    "rustfmt --edition 2024 --check rust/apps/dsh-gpui/src/main.rs parsed the file successfully; exit 1 only due formatting diffs (artifact rustfmt-main-check.log).",
+    "rustfmt --edition 2024 --check rust/crates/client/web/src/units/u143c/composition.rs passed exit 0.",
+    "git diff --check passed exit 0 before commit.",
+    "git commit created 391723564f5b4f6041daa02cfebc6e007126474e; worktree was clean afterward.",
+    "/tmp/dsh7-visual-settings-parity-residual-target was deleted before finishing; verified target_deleted.",
+    "Artifacts written: verification-report.json, fix.patch, cargo-check-final-attempt.log, rustfmt logs, oracle/prior-base screenshots under the required artifact directory."
+  ],
+  "blockers": [
+    "Final cargo typecheck after adding generated TranscriptViewRowView could not complete because shared VM disk filled (No space left writing dsh-client-ui-chat rmeta); this is environmental, not a compiler diagnostic in changed code. cargo-check-final-attempt.log contains evidence.",
+    "cargo test -p dsh-gpui settings could not complete for the same disk constraint.",
+    "General still lacks oracle order-17 link-opening, order-20 composer busy-enter behavior, and order-30 performance-usage rows; these remain residual defects for a follow-up/integration lane.",
+    "Remote panel visibility is fixed, but Rust Host remoteConnection backend endpoints are still absent, so the panel may show failure rather than functional QR pairing until backend support lands.",
+    "No current-commit runtime screenshot was captured because validation/build was disk-blocked; artifact includes oracle screenshots and prior-base Rust screenshot plus exact static evidence."
+  ]
+}

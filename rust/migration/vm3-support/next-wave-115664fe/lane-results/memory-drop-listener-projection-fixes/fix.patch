@@ -1,0 +1,438 @@
+commit 59756d22a5376ba3cbb7df91f31711c2473a7813
+Author: Nehal K <sloemodzn@gmail.com>
+Date:   Sat Nov 28 04:14:21 2026 -0800
+
+    Fix Rust session memory listener lifetimes
+    
+    Co-Authored-By: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+
+diff --git a/rust/crates/api/session-controller/src/units/u002/control.rs b/rust/crates/api/session-controller/src/units/u002/control.rs
+index 21bd9cd4..7da2380a 100644
+--- a/rust/crates/api/session-controller/src/units/u002/control.rs
++++ b/rust/crates/api/session-controller/src/units/u002/control.rs
+@@ -4,10 +4,14 @@ use crate::units::u002::wire::{
+     ProjectionChange, SessionControlBaseline, SessionControlFrame, SessionId,
+     SessionProjectionBaseline,
+ };
++use dsh_prelude::futures::Stream;
+ use dsh_prelude::serde_json::Value;
+ use dsh_prelude::tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+ use std::collections::BTreeMap;
++use std::pin::Pin;
++use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex};
++use std::task::{Context, Poll};
+ 
+ /// One attached Session's exact projection snapshot.
+ #[derive(Debug, Clone, PartialEq)]
+@@ -26,10 +30,54 @@ pub trait ControlProjectionSource: Send + Sync {
+     fn projection_snapshots(&self) -> Vec<SessionProjectionSnapshot>;
+ }
+ 
++type ControlStreams = Arc<Mutex<Vec<(u64, UnboundedSender<SessionControlFrame>)>>>;
++
++/// One open control-stream generation.
++///
++/// Dropping this receiver removes the controller registration immediately,
++/// matching the oracle generator's `finally` unsubscribe when remote iteration
++/// ends. The controller therefore does not need a later projection broadcast
++/// to reclaim abandoned streams.
++pub struct SessionControlStream {
++    id: u64,
++    receiver: UnboundedReceiver<SessionControlFrame>,
++    streams: ControlStreams,
++}
++
++impl SessionControlStream {
++    /// Receive the next frame.
++    pub async fn recv(&mut self) -> Option<SessionControlFrame> {
++        self.receiver.recv().await
++    }
++
++    /// Try to receive one already queued frame.
++    pub fn try_recv(&mut self) -> Result<SessionControlFrame, mpsc::error::TryRecvError> {
++        self.receiver.try_recv()
++    }
++}
++
++impl Stream for SessionControlStream {
++    type Item = SessionControlFrame;
++
++    fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
++        self.receiver.poll_recv(cx)
++    }
++}
++
++impl Drop for SessionControlStream {
++    fn drop(&mut self) {
++        self.streams
++            .lock()
++            .expect("control streams poisoned")
++            .retain(|(id, _)| *id != self.id);
++    }
++}
++
+ /// Owns the Host-wide Session control stream.
+ pub struct SessionControlController {
+     source: Arc<dyn ControlProjectionSource>,
+-    streams: Arc<Mutex<Vec<UnboundedSender<SessionControlFrame>>>>,
++    streams: ControlStreams,
++    next_stream: AtomicU64,
+ }
+ 
+ impl SessionControlController {
+@@ -38,26 +86,33 @@ impl SessionControlController {
+         Self {
+             source,
+             streams: Arc::new(Mutex::new(Vec::new())),
++            next_stream: AtomicU64::new(1),
+         }
+     }
+ 
+     /// Open one generation of Host-wide live control state. The first item is
+     /// always exactly one complete baseline.
+-    pub fn control(&self) -> UnboundedReceiver<SessionControlFrame> {
++    pub fn control(&self) -> SessionControlStream {
+         let (sender, receiver) = mpsc::unbounded_channel();
++        let id = self.next_stream.fetch_add(1, Ordering::Relaxed);
+         self.streams
+             .lock()
+             .expect("control streams poisoned")
+-            .push(sender.clone());
++            .push((id, sender.clone()));
+         let _ = sender.send(SessionControlFrame::Baseline {
+             value: self.baseline(),
+         });
+-        receiver
++        SessionControlStream {
++            id,
++            receiver,
++            streams: Arc::clone(&self.streams),
++        }
+     }
+ 
+     /// Publish one projection update to every open stream. Slow-consumer
+     /// backpressure is intentionally unbounded like the oracle's in-process
+-    /// queue; terminal stream failure removes that stream on the next send.
++    /// queue; receiver drop normally unregisters immediately, with send-time
++    /// retention as the terminal-failure backstop.
+     pub fn broadcast_projection(
+         &self,
+         session_id: SessionId,
+@@ -105,6 +160,58 @@ impl SessionControlController {
+ 
+     fn broadcast(&self, frame: SessionControlFrame) {
+         let mut streams = self.streams.lock().expect("control streams poisoned");
+-        streams.retain(|stream| stream.send(frame.clone()).is_ok());
++        streams.retain(|(_, stream)| !stream.is_closed() && stream.send(frame.clone()).is_ok());
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    struct EmptySource;
++
++    impl ControlProjectionSource for EmptySource {
++        fn projection_snapshots(&self) -> Vec<SessionProjectionSnapshot> {
++            Vec::new()
++        }
++    }
++
++    fn controller() -> SessionControlController {
++        SessionControlController::new(Arc::new(EmptySource))
++    }
++
++    #[test]
++    fn dropping_control_stream_unregisters_without_waiting_for_broadcast() {
++        let controller = controller();
++        let stream = controller.control();
++        assert_eq!(controller.stream_count(), 1);
++
++        drop(stream);
++
++        assert_eq!(controller.stream_count(), 0);
++    }
++
++    #[test]
++    fn dropping_one_control_stream_leaves_other_generations_registered() {
++        let controller = controller();
++        let first = controller.control();
++        let second = controller.control();
++        assert_eq!(controller.stream_count(), 2);
++
++        drop(first);
++
++        assert_eq!(controller.stream_count(), 1);
++        drop(second);
++        assert_eq!(controller.stream_count(), 0);
++    }
++
++    #[test]
++    fn control_stream_still_opens_with_exactly_one_baseline() {
++        let controller = controller();
++        let mut stream = controller.control();
++
++        let frame = stream.try_recv().expect("opening baseline");
++        assert!(matches!(frame, SessionControlFrame::Baseline { .. }));
++        assert!(stream.try_recv().is_err());
+     }
+ }
+diff --git a/rust/crates/api/session-controller/src/units/u002/listeners.rs b/rust/crates/api/session-controller/src/units/u002/listeners.rs
+index 866c61a8..eabd99af 100644
+--- a/rust/crates/api/session-controller/src/units/u002/listeners.rs
++++ b/rust/crates/api/session-controller/src/units/u002/listeners.rs
+@@ -303,6 +303,12 @@ impl<T> ListenerBuffer<T> {
+     }
+ }
+ 
++impl<T> Drop for ListenerBuffer<T> {
++    fn drop(&mut self) {
++        self.dispose();
++    }
++}
++
+ /// Write-only input sharing a ListenerBuffer's storage and lifetime.
+ pub struct ListenerBufferInput<Input, T> {
+     core: Arc<BufferCore<T>>,
+@@ -393,3 +399,40 @@ impl StateListenerRevisions {
+         self.notify.notify_waiters();
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::atomic::AtomicUsize;
++
++    #[test]
++    fn dropping_listener_buffer_runs_owned_cleanup_even_when_input_survives() {
++        let cleanups = Arc::new(AtomicUsize::new(0));
++        let buffer = ListenerBuffer::<u64>::new();
++        let input = buffer.create_input(|value: u64| vec![value]);
++        let observed = Arc::clone(&cleanups);
++        buffer.own(move || {
++            observed.fetch_add(1, Ordering::SeqCst);
++        });
++
++        drop(buffer);
++        input.append(7);
++
++        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
++    }
++
++    #[test]
++    fn explicit_dispose_then_drop_runs_cleanup_exactly_once() {
++        let cleanups = Arc::new(AtomicUsize::new(0));
++        let buffer = ListenerBuffer::<u64>::new();
++        let observed = Arc::clone(&cleanups);
++        buffer.own(move || {
++            observed.fetch_add(1, Ordering::SeqCst);
++        });
++
++        buffer.dispose();
++        drop(buffer);
++
++        assert_eq!(cleanups.load(Ordering::SeqCst), 1);
++    }
++}
+diff --git a/rust/crates/api/session-controller/src/units/u003/manager.rs b/rust/crates/api/session-controller/src/units/u003/manager.rs
+index f7ab8253..cd66d998 100644
+--- a/rust/crates/api/session-controller/src/units/u003/manager.rs
++++ b/rust/crates/api/session-controller/src/units/u003/manager.rs
+@@ -359,7 +359,7 @@ impl SessionManager {
+ 
+     /// Stop catalog activity and dispose every resident Session.
+     pub async fn dispose(self: &Arc<Self>) {
+-        let sessions = {
++        let (sessions, subscriptions) = {
+             let mut state = self.lock();
+             state.disposed = true;
+             state.list_mutations = None;
+@@ -370,12 +370,22 @@ impl SessionManager {
+             }
+             state.projection_cancel.clear();
+             state.addresses.clear();
+-            state
+-                .sessions
+-                .drain()
+-                .map(|(_, session)| session)
+-                .collect::<Vec<_>>()
++            (
++                state
++                    .sessions
++                    .drain()
++                    .map(|(_, session)| session)
++                    .collect::<Vec<_>>(),
++                state
++                    .projection_subscriptions
++                    .drain()
++                    .map(|(_, unsubscribe)| unsubscribe)
++                    .collect::<Vec<_>>(),
++            )
+         };
++        for unsubscribe in subscriptions {
++            unsubscribe();
++        }
+         futures::future::join_all(
+             sessions
+                 .into_iter()
+@@ -392,9 +402,9 @@ impl SessionManager {
+         let store = ProjectionValueStore::new();
+         let weak = Arc::downgrade(self);
+         let watched = session_id.clone();
+-        let projections = store.clone();
++        let projections = store.downgrade();
+         let subscription = store.subscribe_any(Arc::new(move || {
+-            let Some(manager) = weak.upgrade() else {
++            let (Some(manager), Some(projections)) = (weak.upgrade(), projections.upgrade()) else {
+                 return;
+             };
+             let blank_false = projections
+@@ -831,7 +841,7 @@ impl SessionManager {
+             .unwrap_or(true);
+         if !durable_subagent && catalog_empty {
+             state.projection_stores.remove(session_id);
+-            state.projection_subscriptions.remove(session_id);
++            remove_projection_subscription(&mut state, session_id);
+         }
+         let retained = retained_ids(&state);
+         if !retained.contains(session_id) {
+@@ -977,6 +987,12 @@ fn parse_subagent_mode(mode: Option<&str>) -> SubagentMode {
+     }
+ }
+ 
++fn remove_projection_subscription(state: &mut ManagerState, session_id: &SessionId) {
++    if let Some(unsubscribe) = state.projection_subscriptions.remove(session_id) {
++        unsubscribe();
++    }
++}
++
+ fn retained_ids(state: &ManagerState) -> HashSet<SessionId> {
+     let mut retained: HashSet<SessionId> = state
+         .summaries
+@@ -1224,3 +1240,34 @@ fn workspace_attach_session_id(error: &RemoteFailure) -> Option<SessionId> {
+         .and_then(Value::as_str)
+         .map(SessionId::new)
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    #[test]
++    fn removing_projection_subscription_unsubscribes_and_releases_weakly_captured_store() {
++        let session_id = SessionId::new("removed-session");
++        let store = ProjectionValueStore::new();
++        let weak = store.downgrade();
++        let listener_weak = weak.clone();
++        let calls = Arc::new(AtomicUsize::new(0));
++        let observed = Arc::clone(&calls);
++        let subscription = store.subscribe_any(Arc::new(move || {
++            let _ = listener_weak.upgrade();
++            observed.fetch_add(1, Ordering::SeqCst);
++        }));
++        let mut state = ManagerState::default();
++        state
++            .projection_subscriptions
++            .insert(session_id.clone(), subscription);
++
++        remove_projection_subscription(&mut state, &session_id);
++        store.apply("title", Value::from("done"), 1);
++
++        assert_eq!(calls.load(Ordering::SeqCst), 0);
++        drop(store);
++        assert!(weak.upgrade().is_none());
++    }
++}
+diff --git a/rust/crates/api/session-controller/src/units/u003/projections.rs b/rust/crates/api/session-controller/src/units/u003/projections.rs
+index 58ccbcaf..3143c1fe 100644
+--- a/rust/crates/api/session-controller/src/units/u003/projections.rs
++++ b/rust/crates/api/session-controller/src/units/u003/projections.rs
+@@ -10,7 +10,7 @@ use super::wire::{
+     JsonValue, SessionProjectionBaseline, SessionProjectionValues, SessionSeqCursor,
+ };
+ use std::collections::HashMap;
+-use std::sync::{Arc, RwLock};
++use std::sync::{Arc, RwLock, Weak};
+ 
+ #[derive(Clone, Debug, PartialEq)]
+ enum Row {
+@@ -44,11 +44,35 @@ pub struct ProjectionValueStore {
+     inner: Arc<RwLock<ProjectionInner>>,
+ }
+ 
++/// Weak reference used by listener closures so callback registration cannot
++/// create a store → listener → store ownership cycle.
++#[derive(Clone)]
++pub struct ProjectionValueStoreWeak {
++    inner: Weak<RwLock<ProjectionInner>>,
++}
++
++impl ProjectionValueStoreWeak {
++    /// Upgrade while the store is still owned by a live consumer.
++    pub fn upgrade(&self) -> Option<ProjectionValueStore> {
++        self.inner
++            .upgrade()
++            .map(|inner| ProjectionValueStore { inner })
++    }
++}
++
+ impl ProjectionValueStore {
+     pub fn new() -> Self {
+         Self::default()
+     }
+ 
++    /// Downgrade for callbacks registered inside this store. Listener closures
++    /// must use this weak form when they need to read the store that owns them.
++    pub fn downgrade(&self) -> ProjectionValueStoreWeak {
++        ProjectionValueStoreWeak {
++            inner: Arc::downgrade(&self.inner),
++        }
++    }
++
+     /// Current whole value for a key, or `None` while the capability is absent.
+     pub fn get(&self, key: &str) -> Option<JsonValue> {
+         self.inner
+@@ -244,3 +268,39 @@ impl ProjectionValueStore {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::sync::atomic::{AtomicUsize, Ordering};
++
++    #[test]
++    fn unsubscribe_any_removes_the_registered_listener() {
++        let store = ProjectionValueStore::new();
++        let calls = Arc::new(AtomicUsize::new(0));
++        let observed = Arc::clone(&calls);
++        let unsubscribe = store.subscribe_any(Arc::new(move || {
++            observed.fetch_add(1, Ordering::SeqCst);
++        }));
++
++        unsubscribe();
++        store.apply("title", JsonValue::from("done"), 1);
++
++        assert_eq!(calls.load(Ordering::SeqCst), 0);
++    }
++
++    #[test]
++    fn weak_listener_capture_does_not_keep_projection_store_alive() {
++        let store = ProjectionValueStore::new();
++        let weak = store.downgrade();
++        let listener_weak = weak.clone();
++        let unsubscribe = store.subscribe_any(Arc::new(move || {
++            let _ = listener_weak.upgrade();
++        }));
++
++        drop(store);
++        drop(unsubscribe);
++
++        assert!(weak.upgrade().is_none());
++    }
++}

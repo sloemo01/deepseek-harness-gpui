@@ -1,0 +1,389 @@
+   Compiling serde_core v1.0.229
+   Compiling tracing-core v0.1.36
+   Compiling regex-automata v0.4.19
+   Compiling subtle v2.6.1
+   Compiling indexmap v2.14.2
+   Compiling serde v1.0.229
+   Compiling getrandom v0.2.17
+   Compiling semver v1.0.28
+   Compiling zune-core v0.4.12
+   Compiling gif v0.13.3
+   Compiling phf_shared v0.14.0
+   Compiling darling_core v0.24.1
+   Compiling digest v0.10.7
+   Compiling ring v0.17.14
+   Compiling rustc_version v0.4.1
+   Compiling sha2 v0.10.9
+   Compiling zune-jpeg v0.4.21
+   Compiling sha1 v0.10.7
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling pathfinder_simd v0.5.7
+   Compiling serde_json v1.0.154
+   Compiling naga v25.0.1
+   Compiling gpui_collections v0.2.2
+   Compiling phf_generator v0.14.0
+   Compiling prettyplease v0.3.0
+   Compiling toml_edit v0.22.27
+   Compiling phf_codegen v0.14.0
+   Compiling phf_macros v0.14.0
+   Compiling unicode-normalization v0.1.26
+   Compiling rustls-webpki v0.103.17
+   Compiling gpui_perf v0.2.2
+   Compiling strum_macros v0.28.0
+   Compiling phf v0.14.0
+   Compiling erased-serde v0.4.11
+   Compiling serde_fmt v1.1.0
+   Compiling uuid v1.29.3
+   Compiling gpui_util_macros v0.2.2
+   Compiling value-bag-serde1 v1.14.1
+   Compiling rustls v0.23.46
+   Compiling value-bag v1.14.1
+   Compiling katex-rs v0.3.0
+   Compiling rapidhash v4.5.1
+   Compiling log v0.4.35
+   Compiling chrono v0.4.45
+   Compiling regex v1.13.2
+   Compiling serde_urlencoded v0.7.1
+   Compiling tracing v0.1.44
+   Compiling globset v0.4.22
+   Compiling av-scenechange v0.14.1
+   Compiling av1-grain v0.2.5
+   Compiling kv-log-macro v1.0.7
+   Compiling h2 v0.4.21
+   Compiling tower v0.5.3
+   Compiling toml v0.8.23
+   Compiling rust-embed-utils v8.14.0
+   Compiling rust-embed v8.14.0
+   Compiling tower-http v0.6.11
+   Compiling cbindgen v0.28.0
+   Compiling rav1e v0.8.1
+   Compiling schemars v1.2.3
+   Compiling async-std v1.13.2
+   Compiling dsh-prelude v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/prelude)
+   Compiling dsh-cordis v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/cordis)
+   Compiling dsh-vendor-cosmokit v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/vendor/cosmokit)
+   Compiling dsh-vendor-schemastery v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/vendor/schemastery)
+   Compiling dsh-core v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core)
+   Compiling metal v0.29.0
+   Compiling rustybuzz v0.20.1
+   Compiling tokio-rustls v0.26.6
+   Compiling simplecss v0.2.2
+   Compiling fontdb v0.23.0
+   Compiling hyper v1.13.0
+   Compiling serde_json_lenient v0.2.4
+   Compiling zed-async-tar v0.5.0-zed
+   Compiling usvg v0.45.1
+   Compiling ravif v0.13.0
+   Compiling gpui_util v0.2.2
+   Compiling core-video v0.4.3
+   Compiling tiny-skia v0.11.4
+   Compiling pathfinder_geometry v0.5.1
+   Compiling gpui_media v0.2.2
+   Compiling hyper-util v0.1.21
+   Compiling zed-font-kit v0.14.1-zed
+   Compiling postage v0.5.0
+   Compiling image v0.25.10
+   Compiling gpui_sum_tree v0.2.2
+   Compiling gpui_semantic_version v0.2.2
+   Compiling gpui v0.2.2
+   Compiling resvg v0.45.1
+   Compiling dsh-attachment-attachment v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/attachment/attachment)
+   Compiling dsh-client-ui-core v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-core)
+   Compiling dsh-core-scope v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/scope)
+   Compiling dsh-vendor-loader v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/vendor/loader)
+   Compiling dsh-boot-cmdline v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/boot/cmdline)
+   Compiling dsh-session-session-turn-outline v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-turn-outline)
+   Compiling hyper-rustls v0.27.10
+   Compiling hyper-tls v0.6.0
+   Compiling zed-reqwest v0.12.15-zed
+   Compiling reqwest v0.12.28
+   Compiling tungstenite v0.27.0
+   Compiling dsh-vendor-include v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/vendor/include)
+   Compiling dsh-boot-hmr v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/boot/hmr)
+   Compiling dsh-session-session-format v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format)
+   Compiling dsh-llm-llm v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/llm/llm)
+   Compiling tokio-tungstenite v0.27.0
+   Compiling dsh-util-atomic-write v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/atomic-write)
+   Compiling blade-graphics v0.7.1
+   Compiling gpui_http_client v0.2.2
+   Compiling blade-util v0.3.0
+   Compiling darling_macro v0.24.1
+   Compiling dsh-boot-config-editor v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/boot/config-editor)
+   Compiling dsh-api-gateway v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/api/gateway)
+   Compiling darling v0.24.1
+   Compiling dsh-session-session-format-v1-to-v2 v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format-v1-to-v2)
+   Compiling bon-macros v3.10.3
+   Compiling dsh-settings-settings v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/settings/settings)
+   Compiling strum v0.28.0
+   Compiling dsh-core-session v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/session)
+   Compiling dsh-llm-token-meter v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/llm/token-meter)
+   Compiling dsh-session-session-stats v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-stats)
+   Compiling vcpkg v0.2.15
+   Compiling libsqlite3-sys v0.34.0
+   Compiling dsh-session-session-format-v3-to-v4 v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format-v3-to-v4)
+   Compiling dsh-core-agent v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/agent)
+   Compiling dsh-core-tools v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/tools)
+   Compiling dsh-session-query-session-query v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session-query/session-query)
+   Compiling dsh-core-agent-loop v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/agent-loop)
+   Compiling dsh-session-session-format-v2-to-v3 v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format-v2-to-v3)
+   Compiling dsh-session-session-format-v0-to-v1 v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format-v0-to-v1)
+   Compiling bon v3.10.3
+   Compiling dsh-todo-tool-todo v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/todo/tool-todo)
+   Compiling dsh-util-code-language v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/code-language)
+   Compiling dsh-session-session-format-catalog v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-format-catalog)
+   Compiling dsh-fs-fs v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/fs/fs)
+   Compiling dsh-util-values v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/values)
+   Compiling tungstenite v0.29.0
+   Compiling rand_core v0.6.4
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling fallible-iterator v0.3.0
+   Compiling dsh-bundle-web-app v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/web-app)
+   Compiling rand_chacha v0.3.1
+   Compiling dsh-core-system-prompt v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/core/system-prompt)
+   Compiling dsh-spill-spill v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/spill/spill)
+   Compiling dsh-util-workspace-path v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/workspace-path)
+   Compiling tokio-tungstenite v0.29.0
+   Compiling dsh-host-webserver v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/host/webserver)
+   Compiling dsh-storage-storage v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/storage/storage)
+   Compiling axum-core v0.5.6
+   Compiling serde_path_to_error v0.1.20
+   Compiling matchit v0.8.4
+   Compiling dsh-preset-persona v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/preset/persona)
+   Compiling katex-native v0.1.1
+   Compiling dsh-storage-storage-domain v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/storage/storage-domain)
+   Compiling dsh-spill-spill-local v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/spill/spill-local)
+   Compiling rand v0.8.8
+   Compiling dsh-session-session-checkpoint-policy v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-checkpoint-policy)
+   Compiling dsh-session-session-telemetry-otel v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/session/session-telemetry-otel)
+   Compiling dsh-bundle-acp-app v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/acp-app)
+   Compiling dsh-bundle-sdk-app v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/sdk-app)
+   Compiling axum v0.8.9
+   Compiling dsh-extensions-tool-cordis v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/extensions/tool-cordis)
+   Compiling dsh-interaction-user-approval v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/interaction/user-approval)
+   Compiling dsh-bundle-sdk-minimal v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/sdk-minimal)
+   Compiling dsh-util-package-manifest v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/package-manifest)
+   Compiling dsh-bundle-headless v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/headless)
+   Compiling dsh-bundle-base v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/bundle/base)
+   Compiling tracing-log v0.2.0
+   Compiling matchers v0.2.0
+   Compiling hmac v0.12.1
+   Compiling sharded-slab v0.1.7
+   Compiling dsh-util-byte-queue v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/byte-queue)
+   Compiling thread_local v1.1.10
+   Compiling nu-ansi-term v0.50.3
+   Compiling dsh-host-authentication-token v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/host/authentication-token)
+   Compiling dsh-util-official-bundles v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/util/official-bundles)
+   Compiling dsh-api-workspace-controller v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/api/workspace-controller)
+   Compiling rusqlite v0.36.0
+   Compiling dsh-typert-protocol v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/typert/protocol)
+   Compiling dsh-host-frontend-static v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/host/frontend-static)
+   Compiling tracing-subscriber v0.3.23
+   Compiling dsh-host v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/host)
+   Compiling dsh-ui-prelude v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/ui-prelude)
+   Compiling dsh-client-store v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/store)
+   Compiling dsh-client-modules v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/modules)
+   Compiling dsh-client-ui-primitives v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-primitives)
+   Compiling dsh-client-connection v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/connection)
+   Compiling dsh-client-ui-message-feedback v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-message-feedback)
+   Compiling dsh-client-ui-slots v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-slots)
+   Compiling dsh-client-ui-user-questions v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-user-questions)
+   Compiling dsh-client-ui-approval v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-approval)
+   Compiling dsh-client-ui-plan v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-plan)
+warning: unused import: `FontWeight`
+ --> crates/client/ui-primitives/src/units/u129c/code_block.rs:8:50
+  |
+8 |         AnyElement, App, ClipboardItem, Context, FontWeight, HighlightStyle, Hsla, Render,
+  |                                                  ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:434:37
+    |
+434 |                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+    |                                     ^                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+434 -                     .line_height(px((19.0 + typography.code_font_size - 11.0)));
+434 +                     .line_height(px(19.0 + typography.code_font_size - 11.0));
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:454:41
+    |
+454 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+454 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+454 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unnecessary parentheses around function argument
+   --> crates/client/ui-primitives/src/units/u129c/code_block.rs:474:41
+    |
+474 |                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+    |                                         ^                                       ^
+    |
+help: remove these parentheses
+    |
+474 -                         .line_height(px((19.0 + typography.code_font_size - 11.0)))
+474 +                         .line_height(px(19.0 + typography.code_font_size - 11.0))
+    |
+
+warning: unused import: `AnyElement`
+ --> crates/client/ui-primitives/src/units/u130a/disclosure_row.rs:8:9
+  |
+8 |         AnyElement, Context, FontWeight, IntoElement, KeyDownEvent, Render, SharedString, Window,
+  |         ^^^^^^^^^^
+
+   Compiling dsh-experimental-timeline v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/experimental/timeline)
+warning: variable does not need to be mutable
+   --> crates/client/ui-primitives/src/units/u130a/read_block.rs:244:13
+    |
+244 |         let mut push_rows = |slice: &[ReadBlockLine], rows: &mut Vec<AnyElement>| {
+    |             ----^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `pending`
+   --> crates/client/ui-user-questions/src/units/u123b/view.rs:873:5
+    |
+873 |     pending: &PendingQuestion,
+    |     ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_pending`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `AnnotationTarget`
+  --> crates/experimental/timeline/src/units/u057b/panel.rs:10:36
+   |
+10 | use crate::units::u053b::records::{AnnotationTarget, ReportSource, TimelineView};
+   |                                    ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_actions.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_card.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `format_timestamp`
+  --> crates/experimental/timeline/src/units/u057b/task_card.rs:11:53
+   |
+11 | use crate::units::u057b::annotations::{format_time, format_timestamp};
+   |                                                     ^^^^^^^^^^^^^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/task_tree.rs:6:34
+  |
+6 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `Task`
+  --> crates/experimental/timeline/src/units/u057b/task_tree.rs:12:46
+   |
+12 | use crate::units::u053b::records::{Priority, Task, TaskStatus, TimelineView, Tree};
+   |                                              ^^^^
+
+warning: unused import: `App`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:4:34
+  |
+4 | use dsh_ui_prelude::gpui::{self, App, ClickEvent, Render, Window, div, px};
+  |                                  ^^^
+
+warning: unused import: `TimelineView`
+ --> crates/experimental/timeline/src/units/u057b/tree_transfer.rs:9:48
+  |
+9 | use crate::units::u053b::records::{Annotation, TimelineView, Tree};
+  |                                                ^^^^^^^^^^^^
+
+warning: unused variable: `other`
+   --> crates/client/modules/src/units/u137c/manifest.rs:323:13
+    |
+323 |             other => {
+    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_other`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `replaced_had_entries` is never read
+    --> crates/client/modules/src/units/u137c/system.rs:1124:40
+     |
+1124 |         let mut replaced_had_entries = false;
+     |                                        ^^^^^ this value is reassigned later and never used
+...
+1169 |             replaced_had_entries = state.replaced.remove(&normalized).is_some();
+     |             ------------------------------------------------------------------- `replaced_had_entries` is overwritten here before the previous value is read
+     |
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `part` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:71:4
+   |
+71 | fn part<'a>(node: &'a SchemaNode, key: &str) -> Result<SchemaNodePart<'a>, String> {
+   |    ^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: enum `SchemaNodePart` is never used
+  --> crates/client/modules/src/units/u137b/config_projection.rs:92:6
+   |
+92 | enum SchemaNodePart<'a> {
+   |      ^^^^^^^^^^^^^^
+
+warning: method `withdraw` is never used
+   --> crates/client/ui-primitives/src/units/u129b/tooltip.rs:608:8
+    |
+487 | impl TooltipView {
+    | ---------------- method in this implementation
+...
+608 |     fn withdraw(&mut self, cx: &mut Context<Self>) {
+    |        ^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `dsh-client-ui-user-questions` (lib) generated 1 warning (run `cargo fix --lib -p dsh-client-ui-user-questions` to apply 1 suggestion)
+   Compiling dsh-client-ui-conversation v0.0.0 (/Users/devin/dsh-main-115664/rust/crates/client/ui-conversation)
+warning: `dsh-client-modules` (lib) generated 4 warnings (run `cargo fix --lib -p dsh-client-modules` to apply 1 suggestion)
+warning: unused import: `Div`
+  --> crates/client/ui-conversation/src/units/u117b/render.rs:11:22
+   |
+11 |     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, PathBuilder,
+   |                      ^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `StatefulInteractiveElement`
+   --> crates/client/ui-conversation/src/units/u117c/width.rs:301:5
+    |
+301 |     StatefulInteractiveElement, Styled, Window, div, px,
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `HashSet`
+ --> crates/client/ui-conversation/src/units/u121b/hub.rs:9:33
+  |
+9 | use std::collections::{HashMap, HashSet};
+  |                                 ^^^^^^^
+
+warning: variable does not need to be mutable
+   --> crates/client/ui-conversation/src/units/u119c/conversation_root.rs:139:21
+    |
+139 |                 let mut strip = div()
+    |                     ----^^^^^
+    |                     |
+    |                     help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+

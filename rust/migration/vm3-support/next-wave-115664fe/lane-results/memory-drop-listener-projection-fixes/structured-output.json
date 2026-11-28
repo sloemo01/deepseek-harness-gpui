@@ -1,0 +1,28 @@
+{
+  "summary": "Verified all three assigned memory-boundedness defects against central 115664fe and the TypeScript oracle, then fixed them in the isolated wave-7 worktree. The fix adds deterministic control-stream Drop unregistration, idempotent ListenerBuffer Drop disposal, and weak projection-listener capture plus explicit unsubscribe invocation on removal/dispose. Committed locally as 59756d22a5376ba3cbb7df91f31711c2473a7813; no push or PR.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/memory-drop-listener-projection-fixes",
+  "status": "fixed-validated",
+  "defects_confirmed": [
+    "MEM-CONTROL-STREAM-DROP: central rust/crates/api/session-controller/src/units/u002/control.rs:46 returned a raw UnboundedReceiver and senders stayed registered until a later broadcast failure; oracle packages/api/session-controller/src/control.ts:42-52 removes each queue in finally.",
+    "MEM-LISTENER-BUFFER-DROP: central rust/crates/api/session-controller/src/units/u002/listeners.rs:282 had explicit dispose but no Drop, so dropping the owner skipped registered cleanup; oracle packages/api/session-controller/src/history/listener.ts:254-301 couples iterator finally with Symbol.dispose.",
+    "MEM-PROJECTION-LISTENER-CYCLE: central rust/crates/api/session-controller/src/units/u003/manager.rs:395 captured store.clone() inside a listener retained by that store, and line 834 dropped rather than invoked the unsubscribe closure; oracle packages/api/session-controller/src/client/sessions/manager.ts:321-329 relies on JavaScript GC for the analogous object graph."
+  ],
+  "fixes_made": [
+    "rust/crates/api/session-controller/src/units/u002/control.rs:41-74: added owned SessionControlStream with generation-id Drop unregistration, recv/try_recv delegation, and futures::Stream implementation; control() now returns it at lines 93-110.",
+    "rust/crates/api/session-controller/src/units/u002/listeners.rs:306-310: added Drop for ListenerBuffer delegating to the existing idempotent dispose path.",
+    "rust/crates/api/session-controller/src/units/u003/projections.rs:47-74: added ProjectionValueStoreWeak and ProjectionValueStore::downgrade for listener closures.",
+    "rust/crates/api/session-controller/src/units/u003/manager.rs:405-421: changed the manager projection listener to capture the store weakly; lines 361-388 drain and invoke subscriptions during dispose; lines 842-845 and 991-995 invoke unsubscribe when a projection store is removed.",
+    "Added focused regression tests at control.rs:184-219, listeners.rs:409-438, projections.rs:278-305, and manager.rs:1250-1273."
+  ],
+  "branch": "vm3rem7/memory-drop-listener-projection-fixes",
+  "commit": "59756d22a5376ba3cbb7df91f31711c2473a7813",
+  "validation": [
+    "PASS focused exact-module harness: CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo test --offline --manifest-path .../validation-harness/Cargo.toml -- --nocapture; focused-cargo-test.log shows 7 passed, 0 failed. The harness includes exact edited control/listener/projection code after only //! to // sanitization required by rustc include!.",
+    "PASS cargo check production crate: CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo check -p dsh-api-session-controller --lib; cargo-check-session-controller.log finished in 50.44s.",
+    "PASS cargo check test targets: CARGO_TARGET_DIR=/tmp/dsh7-memory-drop-listener-projection-fixes-target cargo check -p dsh-api-session-controller --tests; cargo-check-session-controller-tests.log finished in 41.01s.",
+    "PASS static oracle/defect validator: python3 validate_memory_fixes.py; static-validation.json status pass with central/oracle/fix line evidence.",
+    "PASS rustfmt --edition 2024 on all four edited Rust files and git diff --check (no output).",
+    "PASS cleanup evidence: /tmp/dsh7-memory-drop-listener-projection-fixes-target absent after validation; worktree git status clean at commit 59756d22."
+  ],
+  "blockers": []
+}

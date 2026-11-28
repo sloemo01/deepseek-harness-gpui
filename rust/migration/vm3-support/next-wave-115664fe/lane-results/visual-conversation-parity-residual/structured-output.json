@@ -1,0 +1,41 @@
+{
+  "summary": "Verified residual central conversation parity defects against the TypeScript oracle and committed real fixes in the isolated worktree. Mounted the conversion-backed virtualized turn navigator, removed the duplicate running row, wired running TextShimmer active state, replaced assistant/user hand approximations with conversion renderers, removed hardcoded English turn debug rows, and restored contextual 4/12/16px transcript rhythm. cargo check passes; visual capture and focused tests remain limited by shared-VM fixture/disk constraints.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/next-wave-115664fe/lane-results/visual-conversation-parity-residual",
+  "status": "fixes_committed_with_residual_validation_limits",
+  "defects_confirmed": [
+    "Turn navigator conversion existed in rust/crates/client/ui-chat/src/units/u115a/turn_navigator.rs but was never mounted in rust/apps/dsh-gpui/src/main.rs; oracle mounts it at packages/client/ui-chat/src/client/chat/ChatView.tsx:238.",
+    "Running status was duplicated because Row::RunningStatus was inserted into transcript rows and running_tail also increased the virtual row count in rust/apps/dsh-gpui/src/main.rs.",
+    "Running label bypassed the oracle TextShimmer active=!holding behavior in rust/crates/client/ui-chat/src/units/u126a/running.rs.",
+    "Assistant browser rows were rendered as plain text plus raw metadata rather than conversion markdown in rust/crates/client/ui-chat/src/units/u115a/transcript.rs.",
+    "User attachments were rendered as raw JSON strings rather than render_user_content conversion output in rust/crates/client/ui-chat/src/units/u115a/transcript.rs.",
+    "Browser Turn rows rendered hardcoded English debug notices in rust/crates/client/ui-chat/src/units/u115a/transcript.rs.",
+    "Transcript rows used uniform adjacent spacing rather than oracle contextual 4/12/16px rhythm."
+  ],
+  "fixes_made": [
+    "rust/apps/dsh-gpui/src/main.rs:2711 derives loaded turn navigation items and previews from BrowserTranscriptSnapshot rows.",
+    "rust/apps/dsh-gpui/src/main.rs:11842 adds a conversion-backed virtualized rail using virtual_turn_marks, turn_rail_total_size, merge_turn_rail_items, hover previews, busy/active marks, and ListState::scroll_to_reveal_item.",
+    "rust/apps/dsh-gpui/src/main.rs:12358 merges loaded items with the turnOutline projection and mounts the rail over the transcript list at main.rs:12577.",
+    "rust/apps/dsh-gpui/src/main.rs:12380 removes the double-counted running tail row.",
+    "rust/apps/dsh-gpui/src/main.rs:12404 implements contextual adjacent row gaps.",
+    "rust/crates/client/ui-chat/src/units/u126a/running.rs:82 mounts text_shimmer(label, !holding, false, cx).",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:490 converts browser attachments into PreparedUserAttachment; transcript.rs:1226 renders them with render_user_content.",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1241 renders assistant text with markdown_document and drops raw metadata pseudo-content.",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:550 removes the hardcoded English BrowserTranscriptRow::Turn notice."
+  ],
+  "branch": "vm3rem7/visual-conversation-parity-residual",
+  "commit": "ef97af380bcc18d071543b37e6898a2817a2acfd",
+  "validation": [
+    "PASS: CARGO_TARGET_DIR=/tmp/dsh7-visual-conversation-parity-residual-target cargo check --manifest-path /Users/devin/dsh7-lane-visual-conversation-parity-residual/rust/apps/dsh-gpui/Cargo.toml -p dsh-gpui exited 0; evidence in cargo-check.log.",
+    "PASS: static validation assertions exited 0; evidence in static-validation.log.",
+    "PASS: rustfmt --edition 2024 applied to the three edited Rust files; git diff --check exits 0.",
+    "PASS: /tmp/dsh7-visual-conversation-parity-residual-target deleted after validation.",
+    "ATTEMPTED: focused cargo test -p dsh-client-ui-chat turn_navigator exited 101 only because the shared VM ran out of disk while compiling dependencies; no test assertion ran. Evidence in cargo-test-turn-navigator.log.",
+    "Machine-readable oracle/Rust path and mismatch evidence is in evidence.json."
+  ],
+  "blockers": [
+    "No screenshot/recording was produced because this lane had no deterministic multi-turn live-session fixture or backend harness; cargo check passes, so there is no launch-blocking compile error to capture.",
+    "Focused turn_navigator cargo tests could not compile within shared VM disk constraints before the target directory had to be deleted.",
+    "Unloaded turn rail marks do not yet trigger history paging/load-before-jump; loaded turns do navigate with scroll_to_reveal_item.",
+    "The existing u131b text_shimmer conversion is now mounted, but GPUI still lacks true CSS mask-image/clip-path equivalence, so exact mask-edge fidelity remains a platform limitation."
+  ]
+}

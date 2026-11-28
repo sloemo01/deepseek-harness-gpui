@@ -1,0 +1,70 @@
+warning: unused import: `SharedString`
+ --> crates/client/ui-sidebar-documentpreview/src/units/u164b/office.rs:7:51
+  |
+7 |     Context, EventEmitter, ParentElement, Render, SharedString, Styled, Window, div, prelude::*, px,
+  |                                                   ^^^^^^^^^^^^
+
+warning: unused import: `PdfProbe`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:17:38
+   |
+17 | use crate::units::u164a::documents::{PdfProbe, probe_pdf};
+   |                                      ^^^^^^^^
+
+warning: unused import: `ZoomLabels`
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164c/pdf.rs:19:33
+   |
+19 | use crate::units::u164c::zoom::{ZoomLabels, ZoomPreference, fit_width_zoom};
+   |                                 ^^^^^^^^^^
+
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+error: could not write output to /tmp/dsh7-platform-window-xplat-residual-target/debug/deps/dsh_client_ui_plugin_manager-272e7326dd7102e2.akhux8q7celfk7vu608evq5gw.0j0xlem.rcgu.o: No space left on device
+
+error: could not write output to /tmp/dsh7-platform-window-xplat-residual-target/debug/deps/dsh_client_ui_account_notifications-3acc1127f6609e7b.75qlkwatnxemdewy5xujos9tw.1a84vjo.rcgu.o: No space left on device
+
+rustc-LLVM ERROR: IO failure on output stream: No space left on device
+warning: variable does not need to be mutable
+  --> crates/client/ui-sidebar-documentpreview/src/units/u164b/excel/xlsx.rs:49:9
+   |
+49 |     let mut archive = XlsxPreviewArchive::new(bytes)
+   |         ----^^^^^^^
+   |         |
+   |         help: remove this `mut`
+   |
+   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+error: could not compile `dsh-client-ui-account-notifications` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+warning: `dsh-client-ui-conversation` (lib) generated 12 warnings (run `cargo fix --lib -p dsh-client-ui-conversation` to apply 5 suggestions)
+error: could not compile `dsh-client-ui-conversation` (lib); 12 warnings emitted
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name dsh_client_ui_conversation --edition=2024 crates/client/ui-conversation/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=c6ae99c68c569714 -C extra-filename=-27575258a9b251cc --out-dir /tmp/dsh7-platform-window-xplat-residual-target/debug/deps -C incremental=/tmp/dsh7-platform-window-xplat-residual-target/debug/incremental -L dependency=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps --extern async_trait=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libasync_trait-bdaa678a3c95e90a.dylib --extern dsh_attachment_attachment=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_attachment_attachment-3b5a2db2ced37bfe.rmeta --extern dsh_client_store=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_client_store-ed8db3023770c281.rmeta --extern dsh_client_ui_core=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_client_ui_core-fcea3030f90b14dd.rmeta --extern dsh_client_ui_primitives=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_client_ui_primitives-a7d06408283c1b02.rmeta --extern dsh_cordis=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_cordis-a8ee68948553500c.rmeta --extern dsh_llm_token_meter=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_llm_token_meter-64e68684c250278f.rmeta --extern dsh_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_prelude-7d43e51b3c994dcb.rmeta --extern dsh_ui_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_ui_prelude-f5656f1b1352b4be.rmeta --extern dsh_util_values=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_util_values-ce6241f6ac8c0c01.rmeta --extern serde=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde-50b7dd97960e9676.rmeta --extern serde_json=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde_json-cff64cad07c8de0d.rmeta --extern thiserror=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libthiserror-bf0c9933a6c76bf7.rmeta --extern tokio=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libtokio-6bd041f6376516a2.rmeta --extern tracing=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libtracing-7b1f21ae91a79b86.rmeta -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/libgit2-sys-4e388861721cbb48/out/build -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/ring-40a42a402a81ac6f/out -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/psm-8f58b1a86240082b/out` (exit status: 101)
+warning: `dsh-client-ui-schedule` (lib) generated 11 warnings (run `cargo fix --lib -p dsh-client-ui-schedule` to apply 8 suggestions)
+error: could not compile `dsh-client-ui-schedule` (lib); 11 warnings emitted
+
+Caused by:
+  process didn't exit successfully: `rustc --crate-name dsh_client_ui_schedule --edition=2024 crates/client/ui-schedule/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=f14ec19b49b60dbf -C extra-filename=-e051d89a49dad797 --out-dir /tmp/dsh7-platform-window-xplat-residual-target/debug/deps -C incremental=/tmp/dsh7-platform-window-xplat-residual-target/debug/incremental -L dependency=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps --extern dsh_client_ui_tool=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_client_ui_tool-2ff1c046396fbd01.rmeta --extern dsh_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_prelude-7d43e51b3c994dcb.rmeta --extern dsh_ui_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_ui_prelude-f5656f1b1352b4be.rmeta --extern dsh_util_text_search=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_util_text_search-93686adbfb50e8c3.rmeta --extern icu_calendar=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libicu_calendar-2d4cf2d92f508429.rmeta --extern icu_datetime=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libicu_datetime-ea951d9da39c69ac.rmeta --extern icu_locale_core=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libicu_locale_core-5e19df35787d6a6d.rmeta --extern icu_time=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libicu_time-0fddce3c092e6cba.rmeta --extern jiff=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libjiff-0c82af4292ccc72a.rmeta --extern lyon=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/liblyon-be6349795f6c8f38.rmeta --extern serde=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde-50b7dd97960e9676.rmeta --extern serde_json=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde_json-cff64cad07c8de0d.rmeta -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/libgit2-sys-4e388861721cbb48/out/build -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/ring-40a42a402a81ac6f/out -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/psm-8f58b1a86240082b/out` (exit status: 101)
+warning: `dsh-client-ui-plugin-manager` (lib) generated 1 warning
+error: could not compile `dsh-client-ui-plugin-manager` (lib) due to 1 previous error; 1 warning emitted
+error: failed to build archive at `/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_client_ui_agent_preset-8b5392caaa5847de.rlib`: No space left on device (os error 28)
+
+error: could not compile `dsh-client-ui-agent-preset` (lib) due to 1 previous error
+error: failed to build archive at `/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_workspace_workspace-53275141502332c6.rlib`: No space left on device (os error 28)
+
+error: could not compile `dsh-workspace-workspace` (lib) due to 1 previous error
+error: failed to build archive at `/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_experimental_timeline-deb5417ad4abdc57.rlib`: No space left on device (os error 28)
+
+warning: `dsh-experimental-timeline` (lib) generated 11 warnings
+error: could not compile `dsh-experimental-timeline` (lib) due to 1 previous error; 11 warnings emitted
+warning: `dsh-client-ui-sidebar-documentpreview` (lib) generated 5 warnings (run `cargo fix --lib -p dsh-client-ui-sidebar-documentpreview` to apply 5 suggestions)
+error: could not compile `dsh-client-ui-sidebar-documentpreview` (lib); 5 warnings emitted
+
+Caused by:
+  No space left on device (os error 28)
+
+Caused by:
+  failed to parse process output: `rustc --crate-name dsh_client_ui_sidebar_documentpreview --edition=2024 crates/client/ui-sidebar-documentpreview/src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=a69280c416f41e27 -C extra-filename=-115b99326e38b432 --out-dir /tmp/dsh7-platform-window-xplat-residual-target/debug/deps -C incremental=/tmp/dsh7-platform-window-xplat-residual-target/debug/incremental -L dependency=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps --extern dsh_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_prelude-7d43e51b3c994dcb.rmeta --extern dsh_ui_prelude=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libdsh_ui_prelude-f5656f1b1352b4be.rmeta --extern serde=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde-50b7dd97960e9676.rmeta --extern serde_json=/tmp/dsh7-platform-window-xplat-residual-target/debug/deps/libserde_json-cff64cad07c8de0d.rmeta -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/libgit2-sys-4e388861721cbb48/out/build -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/ring-40a42a402a81ac6f/out -L native=/tmp/dsh7-platform-window-xplat-residual-target/debug/build/psm-8f58b1a86240082b/out` (exit status: 1)
+error: failed to write file /private/tmp/dsh7-platform-window-xplat-residual-target/debug/incremental/dsh_api_session_controller-0kaqf2nylq42a/s-hoky7gpvov-0onx6dz-working/dep-graph.part.bin: No space left on device (os error 28)
+
+error: could not compile `dsh-api-session-controller` (lib) due to 1 previous error

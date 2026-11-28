@@ -1,0 +1,10 @@
+[package]
+name = "dsh-prelude"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tokio = { version = "1", features = ["sync", "macros", "rt"] }
+futures = "0.3"
+serde_json = "1"
