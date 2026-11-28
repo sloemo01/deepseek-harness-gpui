@@ -3,7 +3,7 @@
 //! `u085b::request_images` (oracle `request-images.ts`).
 
 pub use crate::units::u085b::request_images::{
-    IMAGE_OFFLOAD_REQUIRED_CODE, base64_length, request_image_budget_failure, required_image_offload,
+    base64_length, request_image_budget_failure, required_image_offload,
     unique_request_image_refs,
 };
 pub use crate::units::u085c::content::{

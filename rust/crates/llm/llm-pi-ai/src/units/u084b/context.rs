@@ -11,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 use dsh_llm_llm::units::u085a::{
     ContentBlock, GenerateOptions, ImageBudgetRepresentation, LlmError, LlmImageRequestBudget,
     Message, RequestImageAttachment, RequestMessage, ToolCallId, content_has_image,
-    extract_text_content, offloaded_image_text, project_offloaded_images,
+    ExtractTextOptions, extract_text_content, offloaded_image_text, project_offloaded_images,
     request_image_budget_failure, request_image_handle_text, unique_request_image_refs,
 };
 
@@ -25,7 +25,8 @@ fn text_block_values(content: &[ContentBlock]) -> Vec<Value> {
     content
         .iter()
         .filter_map(|block| match block {
-            ContentBlock::Text { text } if !text.is_empty() => {
+            ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => {
                 Some(json!({"type":"text","text":text}))
             }
             _ => None,
@@ -36,7 +37,13 @@ fn text_block_values(content: &[ContentBlock]) -> Vec<Value> {
 /// Pre-join system text with blank lines because pi-ai joins separate blocks
 /// with single newlines.
 pub fn system_text(content: &[ContentBlock]) -> String {
-    extract_text_content(content, "\n\n", true)
+    extract_text_content(
+        content,
+        ExtractTextOptions {
+            separator: "\n\n",
+            trim: true,
+        },
+    )
 }
 
 /// Recover the pi-ai toolResult message for one harness tool-role message.
@@ -114,10 +121,12 @@ fn user_content(
     let mut content = Vec::new();
     for block in blocks {
         match block {
-            ContentBlock::Text { text } if !text.is_empty() => {
+            ContentBlock::Text {
+        extra: _,  text } if !text.is_empty() => {
                 content.push(json!({"type":"text","text":text}));
             }
             ContentBlock::Image {
+        extra: _, 
                 attachment,
                 offloaded,
             } if *offloaded != Some(true) => {
@@ -242,7 +251,8 @@ pub fn append_developer(
     for block in content {
         match block {
             ContentBlock::Text { .. } => {}
-            ContentBlock::ToolAddition { tool_name } => {
+            ContentBlock::ToolAddition {
+        extra: _,  tool_name } => {
                 let tool = options
                     .tools
                     .as_ref()
@@ -255,7 +265,8 @@ pub fn append_developer(
                 };
                 tools_added.push(pi_tool(tool));
             }
-            ContentBlock::ToolRemoval { tool_name } => {
+            ContentBlock::ToolRemoval {
+        extra: _,  tool_name } => {
                 tools_removed.push(json!({"name":tool_name}))
             }
             other => {

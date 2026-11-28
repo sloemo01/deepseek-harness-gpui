@@ -138,7 +138,8 @@ pub fn rewrite_prompt_text(prompt: &[Message], text: &str) -> Vec<Message> {
                     content.push(block.clone());
                 } else if !placed {
                     placed = true;
-                    content.push(ContentBlock::Text { text: text.into() });
+                    content.push(ContentBlock::Text {
+        extra: Default::default(),  text: text.into() });
                 }
             }
             message.with_content(content)
@@ -151,7 +152,8 @@ pub fn rewrite_prompt_text(prompt: &[Message], text: &str) -> Vec<Message> {
         return rewritten;
     }
     let mut content = first.content().to_vec();
-    content.push(ContentBlock::Text { text: text.into() });
+    content.push(ContentBlock::Text {
+        extra: Default::default(),  text: text.into() });
     rewritten[0] = first.with_content(content);
     rewritten
 }
@@ -166,7 +168,8 @@ pub fn append_context(prompt: &[Message], context: &[String]) -> Vec<Message> {
     content.extend(
         context
             .iter()
-            .map(|line| ContentBlock::Text { text: line.clone() }),
+            .map(|line| ContentBlock::Text {
+        extra: Default::default(),  text: line.clone() }),
     );
     let len = output.len();
     output[len - 1] = last.with_content(content);
@@ -293,6 +296,7 @@ pub fn mod_answered(text: &str, code: &str, rendered: Option<&str>) -> ToolExecu
             }),
         },
         content: vec![ContentBlock::Text {
+        extra: Default::default(), 
             text: rendered.unwrap_or(text).into(),
         }],
     }
