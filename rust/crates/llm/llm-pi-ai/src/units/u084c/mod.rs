@@ -2,6 +2,7 @@
 //! generated provider data, prefix binding, replay state, and stream translation.
 
 pub mod models;
+pub mod openai_completions;
 pub mod pi;
 pub mod prefix_binding;
 pub mod provider;
@@ -11,6 +12,7 @@ pub mod stream;
 pub mod types;
 
 pub use models::*;
+pub use openai_completions::*;
 pub use pi::*;
 pub use prefix_binding::*;
 pub use provider::*;
