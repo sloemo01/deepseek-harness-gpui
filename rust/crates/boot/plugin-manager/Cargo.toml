@@ -23,5 +23,8 @@ dsh-typert-protocol = { path = "../../typert/protocol" }
 dsh-vendor-loader = { path = "../../vendor/loader" }
 dsh-util-atomic-write = { path = "../../util/atomic-write" }
 
+[dev-dependencies]
+tempfile = "3"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

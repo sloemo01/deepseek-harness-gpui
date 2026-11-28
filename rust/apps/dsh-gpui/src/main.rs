@@ -3521,6 +3521,8 @@ impl HarnessShell {
                 slots.borrow_mut().channel = Some(state);
             }))
         };
+        let mut terminal_sidebar = SidebarRightController::new("gpui-local");
+        terminal_sidebar.hide();
         let mut this = Self {
             agent_presets: None,
             sidebar_open,
@@ -3664,7 +3666,7 @@ impl HarnessShell {
             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
-            terminal_sidebar: SidebarRightController::new("gpui-local"),
+            terminal_sidebar,
             terminals: None,
             terminal_views: HashMap::new(),
             terminal_presentations: HashMap::new(),

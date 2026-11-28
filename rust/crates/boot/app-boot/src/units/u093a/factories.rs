@@ -829,8 +829,10 @@ pub fn register_core_factories(registry: &mut Registry) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dsh_cordis::js_bridge::DisabledJsBridge;
+    use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_prelude::serde_json::json;
+    use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
+    use dsh_vendor_loader::units::u101b::{LoaderService, activate};
 
     struct StartupProvider;
 
@@ -929,7 +931,7 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod core_chain_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
