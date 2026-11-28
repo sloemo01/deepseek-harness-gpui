@@ -200,6 +200,9 @@ pub async fn install_desktop_remote(
         "terminal/shells",
         "terminal/environment",
         "terminal/list",
+        "terminal/create",
+        "terminal/rename",
+        "terminal/close",
         "llm/listProviders",
         "llm/listConfigurableProviders",
         "llm/discoverModels",
@@ -414,6 +417,78 @@ mod tests {
                 .as_array()
                 .is_some_and(|shells| !shells.is_empty())
         );
+        let shell_path = shells["result"]["value"]
+            .as_array()
+            .and_then(|shells| shells.first())
+            .and_then(|shell| shell["path"].as_str())
+            .expect("terminal/shells returns a shell path")
+            .to_owned();
+
+        let session_id = "desktop-terminal-unary-test";
+        let terminal_id = "desktop-terminal-unary-test";
+        let created = unary(
+            state.clone(),
+            "terminal/create",
+            json!({
+                "agentId": session_id,
+                "request": {
+                    "shellPath": shell_path,
+                    "id": terminal_id,
+                    "cols": 80,
+                    "rows": 24
+                }
+            }),
+        )
+        .await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "terminal/create failed: {created}"
+        );
+        assert_eq!(created["result"]["value"]["id"], terminal_id);
+
+        let listed = unary(
+            state.clone(),
+            "terminal/list",
+            json!({ "sessionId": session_id }),
+        )
+        .await;
+        assert!(
+            listed["result"]["value"]
+                .as_array()
+                .is_some_and(|terminals| terminals
+                    .iter()
+                    .any(|terminal| terminal["id"] == terminal_id)),
+            "terminal/list omitted the created terminal: {listed}"
+        );
+
+        let renamed = unary(
+            state.clone(),
+            "terminal/rename",
+            json!({ "agentId": session_id, "id": terminal_id, "title": "Desktop shell" }),
+        )
+        .await;
+        assert_eq!(
+            renamed["result"]["ok"], true,
+            "terminal/rename failed: {renamed}"
+        );
+
+        let closed = unary(
+            state.clone(),
+            "terminal/close",
+            json!({ "agentId": session_id, "id": terminal_id }),
+        )
+        .await;
+        assert_eq!(
+            closed["result"]["ok"], true,
+            "terminal/close failed: {closed}"
+        );
+        let after_close = unary(
+            state.clone(),
+            "terminal/list",
+            json!({ "sessionId": session_id }),
+        )
+        .await;
+        assert_eq!(after_close["result"]["value"], json!([]));
 
         let sessions = unary(
             state,
@@ -602,5 +677,171 @@ mod tests {
             .await
             .expect("host server joins")
             .expect("host server stops cleanly");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn desktop_remote_terminal_create_attach_input_and_close() {
+        let root = tempfile::tempdir().unwrap();
+        let mut router = RpcRouter::new(Arc::new(Admit));
+        let gateway = install_desktop_remote(&mut router, root.path(), None, None)
+            .await
+            .expect("desktop remote composition installs");
+        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        let server = tokio::spawn(dsh_host::serve_until(
+            dsh_host::HostOptions::desktop(),
+            state.clone(),
+            async move {
+                let _ = stopped.await;
+            },
+        ));
+        let address = state.lifecycle().ready().await.expect("host listens");
+
+        let session_id = "desktop-terminal-mux-test";
+        let terminal_id = "desktop-terminal-mux-test";
+        let shells = unary(
+            state.clone(),
+            "terminal/shells",
+            json!({ "agentId": session_id }),
+        )
+        .await;
+        assert_eq!(
+            shells["result"]["ok"], true,
+            "terminal/shells failed: {shells}"
+        );
+        let shell_path = shells["result"]["value"]
+            .as_array()
+            .and_then(|shells| {
+                shells
+                    .iter()
+                    .find(|shell| {
+                        shell["path"]
+                            .as_str()
+                            .is_some_and(|path| path.ends_with("/bash"))
+                    })
+                    .or_else(|| shells.first())
+            })
+            .and_then(|shell| shell["path"].as_str())
+            .expect("terminal/shells returns a shell path")
+            .to_owned();
+        let created = unary(
+            state.clone(),
+            "terminal/create",
+            json!({
+                "agentId": session_id,
+                "request": {
+                    "shellPath": shell_path,
+                    "id": terminal_id,
+                    "cols": 80,
+                    "rows": 24
+                }
+            }),
+        )
+        .await;
+        assert_eq!(
+            created["result"]["ok"], true,
+            "terminal/create failed: {created}"
+        );
+
+        let url = format!("ws://{address}/api/remote.mux");
+        let (mut socket, response) = tokio_tungstenite::connect_async(url)
+            .await
+            .expect("remote mux upgrade succeeds");
+        assert_eq!(response.status(), 101);
+        futures::SinkExt::send(
+            &mut socket,
+            tokio_tungstenite::tungstenite::Message::Text(
+                json!({
+                    "type": "open",
+                    "streamId": "terminal-attach",
+                    "endpoint": "terminal/attach",
+                    "payload": { "args": { "agentId": session_id, "id": terminal_id } }
+                })
+                .to_string()
+                .into(),
+            ),
+        )
+        .await
+        .expect("terminal/attach open frame writes");
+        let first = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            futures::StreamExt::next(&mut socket),
+        )
+        .await
+        .expect("terminal/attach snapshot timeout")
+        .expect("terminal/attach socket remains open")
+        .expect("terminal/attach frame is valid");
+        let first: Value =
+            serde_json::from_str(&first.into_text().expect("terminal/attach frame is text"))
+                .expect("terminal/attach frame is JSON");
+        assert_eq!(first["type"], "item", "unexpected mux frame: {first}");
+        assert_eq!(first["value"]["type"], "snapshot");
+
+        let input = json!({
+            "type": "write",
+            "sequence": 1,
+            "data": "printf 'desk%s\\n' '-live-ok'\r",
+            "typed": true
+        });
+        futures::SinkExt::send(
+            &mut socket,
+            tokio_tungstenite::tungstenite::Message::Text(
+                json!({
+                    "type": "item",
+                    "streamId": "terminal-attach",
+                    "value": input
+                })
+                .to_string()
+                .into(),
+            ),
+        )
+        .await
+        .expect("terminal input frame writes");
+
+        let mut output = String::new();
+        for _ in 0..40 {
+            if output.contains("desk-live-ok") {
+                break;
+            }
+            let frame = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                futures::StreamExt::next(&mut socket),
+            )
+            .await
+            .expect("terminal output timeout")
+            .expect("terminal socket remains open")
+            .expect("terminal frame is valid");
+            let frame: Value =
+                serde_json::from_str(&frame.into_text().expect("terminal output frame is text"))
+                    .expect("terminal output frame is JSON");
+            if frame["type"] == "error" {
+                panic!("terminal/attach failed: {frame}");
+            }
+            if frame["type"] == "item" && frame["value"]["type"] == "output" {
+                output.push_str(frame["value"]["data"].as_str().unwrap_or_default());
+            }
+        }
+        drop(socket);
+
+        let closed = unary(
+            state.clone(),
+            "terminal/close",
+            json!({ "agentId": session_id, "id": terminal_id }),
+        )
+        .await;
+        assert_eq!(
+            closed["result"]["ok"], true,
+            "terminal/close failed: {closed}"
+        );
+        let _ = stop.send(());
+        server
+            .await
+            .expect("host server joins")
+            .expect("host server stops cleanly");
+        assert!(
+            output.contains("desk-live-ok"),
+            "terminal output did not include executed shell marker; output: {output:?}"
+        );
     }
 }
