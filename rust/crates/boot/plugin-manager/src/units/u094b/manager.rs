@@ -883,29 +883,69 @@ impl PluginManager {
             };
             let mut bundles = manifest.bundles();
             let present = bundles.iter().position(|bundle| bundle == name);
-            match (enabled, present) {
-                (true, Some(_)) | (false, None) => {
-                    let mut result =
-                        ChangeResult::initial(ChangeStage::Enable, name, self.config.hmr);
-                    result.enabled = Some(enabled);
-                    return Ok(result);
+            if enabled || present.is_none() {
+                let package_dir = match resolve_bundle_dir(
+                    "dsh",
+                    name,
+                    &self.config.install_anchor,
+                    &self.config.profile_dir,
+                ) {
+                    Ok(dir) => dir,
+                    Err(error) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::operation(error),
+                        ));
+                    }
+                };
+                match read_profile_manifest("dsh", &package_dir) {
+                    Ok(bundle_manifest)
+                        if bundle_manifest
+                            .bundle()
+                            .and_then(|bundle| bundle.get("patch"))
+                            .is_some() => {}
+                    Ok(_) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::new(ManagementErrorCode::NotBundle),
+                        ));
+                    }
+                    Err(error) => {
+                        return Ok(self.failed_result(
+                            ChangeStage::Enable,
+                            name,
+                            ManagementError::operation(error),
+                        ));
+                    }
                 }
-                (true, None) => bundles.push(name.to_owned()),
+            }
+            let changed = match (enabled, present) {
+                (true, Some(_)) | (false, None) => false,
+                (true, None) => {
+                    bundles.push(name.to_owned());
+                    true
+                }
                 (false, Some(index)) => {
                     bundles.remove(index);
+                    true
                 }
-                _ => unreachable!(),
-            }
-            manifest = manifest.with_bundles(&bundles);
-            if let Err(error) = write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
-            {
-                return Ok(self.failed_result(
-                    ChangeStage::Enable,
-                    name,
-                    ManagementError::operation(error),
-                ));
+            };
+            if changed {
+                manifest = manifest.with_bundles(&bundles);
+                if let Err(error) =
+                    write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+                {
+                    return Ok(self.failed_result(
+                        ChangeStage::Enable,
+                        name,
+                        ManagementError::operation(error),
+                    ));
+                }
             }
             let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+            result.changed = changed;
             let required = if enabled {
                 self.bundle_row_ids(name)
             } else {
@@ -2493,6 +2533,30 @@ mod tests {
             hmr.calls.lock().expect("hmr calls").as_slice(),
             &[Vec::<String>::new(), vec!["row".to_owned()]]
         );
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn unchanged_bundle_enablement_still_reconciles_lifecycle() {
+        let (root, mut config) = fixture();
+        write_bundle(&root, "extra");
+        config.hmr = true;
+        let hmr = Arc::new(RecordingHmr {
+            calls: Mutex::new(Vec::new()),
+            restart: false,
+        });
+        let manager = PluginManager::new(config).with_hmr(hmr.clone());
+
+        manager
+            .set_bundle_enabled("extra", true)
+            .await
+            .expect("enable bundle");
+        let repeated = manager
+            .set_bundle_enabled("extra", true)
+            .await
+            .expect("repeat enablement");
+        assert!(!repeated.changed);
+        assert_eq!(repeated.application, ChangeApplication::Applied);
+        assert_eq!(hmr.calls.lock().expect("hmr calls").len(), 2);
     }
 
     #[dsh_prelude::tokio::test]
