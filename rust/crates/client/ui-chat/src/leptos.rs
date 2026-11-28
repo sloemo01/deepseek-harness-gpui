@@ -1625,6 +1625,7 @@ mod tests {
             ComposerStatsOpen {
                 activity: false,
                 usage: true,
+                suppressed_toggle: None,
             },
         );
         assert_eq!(popovers.len(), 1);

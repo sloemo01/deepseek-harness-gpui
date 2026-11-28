@@ -41,6 +41,7 @@ use crate::units::u115a::model::CompactionSummaryNode;
 use crate::units::u116b::controls::RowCallback;
 use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
 use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+use crate::units::u116b::usage::TurnUsageDispatch;
 use crate::units::u126a::contracts::SystemPromptData;
 use crate::units::u126a::running::render_running_status;
 use crate::units::u126a::system_prompt::render_system_prompt_row;
@@ -52,7 +53,7 @@ pub struct TurnTailInteraction {
     pub view: TurnTailViewModel,
     pub copy_action: Rc<dyn Fn(&mut Window, &mut App)>,
     pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
-    pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+    pub usage_dispatch: TurnUsageDispatch,
     pub locale: Locale,
 }
 
@@ -1694,7 +1695,7 @@ fn render_row_impl(
                 None,
                 interaction.copy_action.clone(),
                 interaction.branch_action.clone(),
-                interaction.usage_toggle.clone(),
+                interaction.usage_dispatch.clone(),
                 interaction.locale,
                 cx,
             )

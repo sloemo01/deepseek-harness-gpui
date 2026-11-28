@@ -986,3 +986,30 @@ pub fn copy(locale: Locale, key: &str, args: &[(&str, &str)]) -> String {
     let template = translate(locale, key).unwrap_or(key);
     interpolate(template, args)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oracle_search_copy_keys_resolve_in_every_locale() {
+        for locale in [
+            Locale::Zh,
+            Locale::En,
+            Locale::Ja,
+            Locale::Es,
+            Locale::Fr,
+            Locale::De,
+            Locale::Ru,
+            Locale::Pt,
+        ] {
+            for key in ["search.placeholder", "search.empty"] {
+                let value = copy(locale, key, &[]);
+                assert_ne!(value, key, "{locale:?} must translate {key}");
+                assert!(!value.is_empty());
+            }
+        }
+        assert_eq!(copy(Locale::En, "search.placeholder", &[]), "Search files");
+        assert_eq!(copy(Locale::En, "search.empty", &[]), "No matches");
+    }
+}

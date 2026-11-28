@@ -145,7 +145,7 @@ impl Render for FilesNavigatorView {
                         if self.controller.state().query.is_empty() {
                             "empty"
                         } else {
-                            "searchEmpty"
+                            "search.empty"
                         },
                         &[],
                     )),
