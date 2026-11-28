@@ -33,6 +33,7 @@ use gloo_net::http::Request;
 use leptos::portal::Portal;
 use leptos::prelude::*;
 use serde_json::{Value, json};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 use uuid::Uuid;
 use wasm_bindgen::{JsCast, closure::Closure, prelude::wasm_bindgen};
 
@@ -76,6 +77,14 @@ fn workspace_write_icon(size: u32) -> impl IntoView {
 fn data_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><ellipse vector-effect="non-scaling-stroke" cx="7" cy="4" rx="5.5" ry="2" stroke="currentColor"></ellipse><path vector-effect="non-scaling-stroke" d="M1.5 4V12C1.5 13.1 4 14 7 14H8.5M12.5 4V8M1.5 8C1.5 9.1 4 10 7 10H8.5" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M12.8936 10.0361L13.2061 10.5566C13.2296 10.5959 13.2651 10.6562 13.3027 10.707C13.3469 10.7666 13.4148 10.8431 13.5195 10.9023C13.6244 10.9617 13.725 10.9801 13.7988 10.9873C13.8619 10.9934 13.9318 10.9932 13.9775 10.9932H14.6162L14.8896 11.4502L14.5947 11.9443C14.5698 11.9859 14.5312 12.0483 14.5029 12.1084C14.4781 12.1611 14.4514 12.2312 14.4395 12.3164L14.4326 12.4072L14.4395 12.4971C14.4514 12.5825 14.4781 12.6532 14.5029 12.7061C14.5312 12.7661 14.5689 12.8287 14.5938 12.8701L14.8896 13.3633L14.6162 13.8213H13.9775C13.9318 13.8213 13.8619 13.821 13.7988 13.8271C13.7433 13.8326 13.6728 13.8442 13.5967 13.875L13.5195 13.9121C13.4148 13.9714 13.3469 14.0478 13.3027 14.1074C13.265 14.1583 13.2296 14.2186 13.2061 14.2578L12.8936 14.7783H12.3115L11.999 14.2578C11.9755 14.2186 11.9401 14.1583 11.9023 14.1074C11.8693 14.0628 11.823 14.0083 11.7578 13.959L11.6855 13.9121L11.6074 13.875C11.5316 13.8445 11.4615 13.8325 11.4062 13.8271C11.3432 13.821 11.2733 13.8213 11.2275 13.8213H10.5889L10.3135 13.3633L10.6104 12.8701C10.6352 12.8287 10.6739 12.7661 10.7021 12.7061C10.7352 12.6357 10.7724 12.534 10.7725 12.4072C10.7724 12.2804 10.7352 12.1788 10.7021 12.1084C10.6739 12.0483 10.6353 11.9859 10.6104 11.9443L10.3135 11.4502L10.5889 10.9932H11.2275C11.2733 10.9932 11.3432 10.9934 11.4062 10.9873C11.4801 10.9801 11.5808 10.9616 11.6855 10.9023C11.7903 10.843 11.8582 10.7666 11.9023 10.707C11.94 10.6562 11.9755 10.5959 11.999 10.5566L12.3115 10.0361H12.8936Z" stroke="currentColor" stroke-miterlimit="10"></path></svg> }
 }
+fn flat_list_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1" aria-hidden="true"><path d="M6 3.5h7.5M6 8h7.5M6 12.5h7.5"></path><path d="M2.6 3.5h.01M2.6 8h.01M2.6 12.5h.01"></path></svg> }
+}
+
+fn gauge_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M3.4041 13.096C2.49514 12.187 1.87614 11.0288 1.62537 9.76798C1.37459 8.50716 1.50331 7.20028 1.99525 6.01261C2.48719 4.82494 3.32025 3.80981 4.3891 3.09557C5.45795 2.38134 6.71458 2.00008 8.0001 2C9.28563 2.00008 10.5423 2.38134 11.6111 3.09557C12.68 3.80981 13.513 4.82494 14.005 6.01261C14.4969 7.20028 14.6256 8.50716 14.3748 9.76798C14.1241 11.0288 13.5051 12.187 12.5961 13.096" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 8.49994L11.6114 4.88855" stroke="currentColor"></path><path d="M8 9.75C8.69036 9.75 9.25 9.19036 9.25 8.5C9.25 7.80964 8.69036 7.25 8 7.25C7.30964 7.25 6.75 7.80964 6.75 8.5C6.75 9.19036 7.30964 9.75 8 9.75Z" fill="currentColor"></path></svg> }
+}
+
 fn more_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.2"></circle><circle cx="8" cy="8" r="1.2"></circle><circle cx="13" cy="8" r="1.2"></circle></svg> }
 }
@@ -309,6 +318,85 @@ struct ModelRow {
     label: String,
     group: String,
     effort: Option<String>,
+    effort_label: Option<String>,
+    efforts: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct BrowserModelSelection {
+    provider: String,
+    model: String,
+    effort: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct BrowserSessionStats {
+    turns: u64,
+    steps: u64,
+    llm_ms: u64,
+    tool_ms: u64,
+    ttft_ms: u64,
+    ttft_steps: u64,
+    decode_ms: u64,
+    decode_tokens: u64,
+}
+
+impl BrowserSessionStats {
+    fn from_value(value: &Value) -> Option<Self> {
+        Some(Self {
+            turns: value.get("turns")?.as_u64()?,
+            steps: value.get("steps")?.as_u64()?,
+            llm_ms: value
+                .get("llmMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            tool_ms: value
+                .get("toolMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            ttft_ms: value
+                .get("ttftMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            ttft_steps: value
+                .get("ttftSteps")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            decode_ms: value
+                .get("decodeMs")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+            decode_tokens: value
+                .get("decodeTokens")
+                .and_then(Value::as_u64)
+                .unwrap_or_default(),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct BrowserOpenStep {
+    turn: u64,
+    step: u64,
+    start_time: i64,
+    first_token_time: Option<i64>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct BrowserSessionStatsFold {
+    stats: BrowserSessionStats,
+    last_turn: Option<u64>,
+    open_step: Option<BrowserOpenStep>,
+    pending_calls: BTreeMap<String, i64>,
+}
+
+impl BrowserSessionStatsFold {
+    fn seeded(stats: BrowserSessionStats) -> Self {
+        Self {
+            stats,
+            ..Self::default()
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -413,6 +501,15 @@ const MAX_SIDEBAR_TABS: usize = 16;
 const MAX_SIDEBAR_FILE_ENTRIES: usize = 512;
 const MAX_TERMINAL_SCREEN_CHARS: usize = 32_768;
 
+struct BrowserResizeObservation {
+    #[allow(dead_code)]
+    observer: web_sys::ResizeObserver,
+    #[allow(dead_code)]
+    callback: Closure<dyn FnMut()>,
+}
+
+type BrowserResizeSlot = StoredValue<Vec<BrowserResizeObservation>, LocalStorage>;
+
 #[derive(Clone, Copy)]
 struct ShellState {
     draft: RwSignal<String>,
@@ -437,7 +534,14 @@ struct ShellState {
     connection_error: RwSignal<Option<String>>,
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
-    selected_model: RwSignal<Option<(String, String)>>,
+    selected_model: RwSignal<Option<ModelRow>>,
+    conversation_view: RwSignal<String>,
+    session_panel_open: RwSignal<bool>,
+    session_panel_overlay: RwSignal<bool>,
+    session_stats_baseline: RwSignal<Option<(i64, BrowserSessionStats)>>,
+    session_model_baseline: RwSignal<Option<(i64, BrowserModelSelection)>>,
+    optimistic_model_selection: RwSignal<Option<BrowserModelSelection>>,
+    session_working_directory: RwSignal<Option<(i64, String)>>,
     permissions: RwSignal<Vec<PermissionRow>>,
     current_permission: RwSignal<String>,
     presets: RwSignal<Vec<PresetRow>>,
@@ -942,11 +1046,33 @@ fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
                 .and_then(Value::as_str)
                 .unwrap_or(&id)
                 .to_owned();
-            let effort = model
-                .get("reasoning")
+            let reasoning = model.get("reasoning");
+            let effort = reasoning
                 .and_then(|reasoning| reasoning.get("defaultEffort"))
                 .and_then(Value::as_str)
                 .map(str::to_owned);
+            let efforts = reasoning
+                .and_then(|reasoning| reasoning.get("efforts"))
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|entry| {
+                    let id = entry.get("id").and_then(Value::as_str)?.to_owned();
+                    let name = entry
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or(&id)
+                        .to_owned();
+                    Some((id, name))
+                })
+                .collect::<Vec<_>>();
+            let effort_label = effort.as_ref().map(|effort| {
+                efforts
+                    .iter()
+                    .find(|(id, _)| id == effort)
+                    .map(|(_, name)| name.clone())
+                    .unwrap_or_else(|| effort.clone())
+            });
             if !provider.is_empty() && !id.is_empty() {
                 rows.push(ModelRow {
                     provider: provider.clone(),
@@ -954,11 +1080,341 @@ fn parse_model_catalog(value: &Value) -> Vec<ModelRow> {
                     label: name,
                     group: group_name.clone(),
                     effort,
+                    effort_label,
+                    efforts,
                 });
             }
         }
     }
     rows
+}
+
+fn stats_u64(data: &Value, key: &str) -> Option<u64> {
+    data.get(key)?.as_u64()
+}
+
+fn elapsed_ms(later: i64, earlier: i64) -> u64 {
+    later.saturating_sub(earlier).max(0) as u64
+}
+
+fn usage_output_tokens(value: Option<&Value>) -> Option<u64> {
+    let output = value?.get("outputTokens")?.as_f64()?;
+    (output.is_finite() && output >= 0.0).then_some(output as u64)
+}
+
+fn packed_first_member_time(record: &Value, accept_tool: bool) -> Option<i64> {
+    let fragments = record
+        .get("texts")
+        .or_else(|| record.get("args"))?
+        .as_array()?;
+    let dt = record.get("dt").and_then(Value::as_array)?;
+    let mut time = record.get("time0")?.as_i64()?;
+    for (index, fragment) in fragments.iter().enumerate() {
+        if index > 0 {
+            time += dt
+                .get(index - 1)
+                .and_then(Value::as_i64)
+                .unwrap_or_default();
+        }
+        let nonempty = fragment.as_str().is_some_and(|text| !text.is_empty());
+        if nonempty && (accept_tool || record.get("texts").is_some()) {
+            return Some(time);
+        }
+    }
+    None
+}
+
+/// First-token boundary of the compact durable stream, mechanically reduced
+/// from `assistant_stream_first_token_time` without depending on native LLM crates.
+fn browser_stream_first_token_time(data: &Value) -> Option<i64> {
+    for record in data.get("stream")?.as_array()? {
+        match record.get("type").and_then(Value::as_str) {
+            Some("text-chunks") | Some("reasoning-chunks") => {
+                if let Some(time) = packed_first_member_time(record, false) {
+                    return Some(time);
+                }
+            }
+            Some("tool-call-chunks") => {
+                if record.get("name").and_then(Value::as_str).is_some()
+                    && let Some(time) = record.get("time0").and_then(Value::as_i64)
+                {
+                    return Some(time);
+                }
+            }
+            Some("chunk") => {
+                let chunk = record.get("chunk").unwrap_or(&Value::Null);
+                let token = match chunk.get("type").and_then(Value::as_str) {
+                    Some("text-delta") | Some("reasoning-delta") => chunk
+                        .get("text")
+                        .and_then(Value::as_str)
+                        .is_some_and(|text| !text.is_empty()),
+                    Some("tool-call-delta") => chunk.get("name").and_then(Value::as_str).is_some(),
+                    _ => false,
+                };
+                if token && let Some(time) = record.get("time").and_then(Value::as_i64) {
+                    return Some(time);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whole-log live fold mirror of `dsh-session-session-stats` for events after
+/// the exact projection baseline. State and events remain bounded by the
+/// browser transcript cache; baseline values carry the durable whole log.
+fn apply_browser_stats_event(fold: &mut BrowserSessionStatsFold, event: &SessionWireEvent) {
+    let data = &event.data;
+    match event.event_type.as_str() {
+        "step/start" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step")) {
+                fold.open_step = Some(BrowserOpenStep {
+                    turn,
+                    step,
+                    start_time: event.time,
+                    first_token_time: None,
+                });
+            }
+        }
+        "assistant/attempt" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step"))
+                && let Some(open) = fold.open_step
+                && open.turn == turn
+                && open.step == step
+                && open.first_token_time.is_none()
+                && let Some(first) = browser_stream_first_token_time(data)
+            {
+                fold.open_step = Some(BrowserOpenStep {
+                    first_token_time: Some(first),
+                    ..open
+                });
+            }
+        }
+        "assistant/message" => {
+            if let (Some(turn), Some(step)) = (stats_u64(data, "turn"), stats_u64(data, "step"))
+                && let Some(open) = fold.open_step
+                && open.turn == turn
+                && open.step == step
+            {
+                let first = open
+                    .first_token_time
+                    .or_else(|| browser_stream_first_token_time(data));
+                fold.stats.llm_ms = fold
+                    .stats
+                    .llm_ms
+                    .saturating_add(elapsed_ms(event.time, open.start_time));
+                fold.open_step = None;
+                if let Some(first) = first {
+                    fold.stats.ttft_ms = fold
+                        .stats
+                        .ttft_ms
+                        .saturating_add(elapsed_ms(first, open.start_time));
+                    fold.stats.ttft_steps += 1;
+                    if let Some(output) = usage_output_tokens(data.get("usage")) {
+                        fold.stats.decode_ms = fold
+                            .stats
+                            .decode_ms
+                            .saturating_add(elapsed_ms(event.time, first));
+                        fold.stats.decode_tokens = fold.stats.decode_tokens.saturating_add(output);
+                    }
+                }
+            }
+        }
+        "tool/call" => {
+            if let Some(call_id) = data.get("callId").and_then(Value::as_str) {
+                if fold.pending_calls.len() < 512 {
+                    fold.pending_calls.insert(call_id.to_owned(), event.time);
+                }
+            }
+        }
+        "tool/result" => {
+            if let Some(call_id) = data
+                .get("message")
+                .and_then(|message| message.get("source"))
+                .and_then(|source| source.get("callId"))
+                .and_then(Value::as_str)
+                && let Some(dispatched) = fold.pending_calls.remove(call_id)
+            {
+                fold.stats.tool_ms = fold
+                    .stats
+                    .tool_ms
+                    .saturating_add(elapsed_ms(event.time, dispatched));
+            }
+        }
+        "step/end" => {
+            if let Some(turn) = stats_u64(data, "turn") {
+                if fold.last_turn != Some(turn) {
+                    fold.stats.turns += 1;
+                }
+                fold.stats.steps += 1;
+                fold.last_turn = Some(turn);
+                fold.open_step = None;
+            }
+        }
+        "turn/end" => fold.pending_calls.clear(),
+        _ => {}
+    }
+}
+
+fn current_browser_session_stats(state: ShellState) -> BrowserSessionStats {
+    let baseline = state.session_stats_baseline.get();
+    let (as_of, initial) = baseline.unwrap_or((i64::MIN, BrowserSessionStats::default()));
+    let mut fold = BrowserSessionStatsFold::seeded(initial);
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of)
+    {
+        apply_browser_stats_event(&mut fold, event);
+    }
+    fold.stats
+}
+
+fn browser_stats_count_label(locale: &str, stats: BrowserSessionStats) -> String {
+    copy_value(locale, "chat:stats.counts")
+        .replace("{turns}", &stats.turns.to_string())
+        .replace("{steps}", &stats.steps.to_string())
+}
+
+fn browser_decode_speed_label(stats: BrowserSessionStats, locale: &str) -> Option<String> {
+    if stats.decode_ms == 0 {
+        return None;
+    }
+    let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+    let formatted = if tps >= 10.0 {
+        format!("{}", tps.round() as u64)
+    } else {
+        let rounded = (tps * 10.0).round() / 10.0;
+        format!("{rounded:.1}")
+            .trim_end_matches('0')
+            .trim_end_matches('.')
+            .to_owned()
+    };
+    Some(chat_t_with(
+        Locale::from_tag(locale).unwrap_or_default(),
+        "message.tokensPerSecond",
+        &[(
+            "tps",
+            formatted
+                .trim_end_matches('0')
+                .trim_end_matches('.')
+                .to_owned(),
+        )],
+    ))
+}
+
+fn parse_browser_model_selection(value: &Value) -> Option<BrowserModelSelection> {
+    Some(BrowserModelSelection {
+        provider: value.get("provider")?.as_str()?.to_owned(),
+        model: value.get("model")?.as_str()?.to_owned(),
+        effort: value
+            .get("reasoningEffort")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+    })
+}
+
+/// Resolve the projection baseline plus post-baseline durable selections. The
+/// scan is bounded by the same transcript event cache that drives the browser.
+fn browser_session_model_selection(state: ShellState) -> Option<BrowserModelSelection> {
+    let Some((as_of, mut selection)) = state.session_model_baseline.get().or_else(|| {
+        state
+            .optimistic_model_selection
+            .get()
+            .map(|selection| (i64::MIN, selection))
+    }) else {
+        return None;
+    };
+    let mut saw_post_baseline = false;
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of && event.event_type == "model/selection")
+    {
+        if let Some(next) = parse_browser_model_selection(&event.data) {
+            saw_post_baseline = true;
+            selection = next;
+        }
+    }
+    if let Some(optimistic) = state.optimistic_model_selection.get()
+        && (!saw_post_baseline || selection == optimistic)
+    {
+        return Some(optimistic);
+    }
+    Some(selection)
+}
+
+fn model_row_for_selection(row: &ModelRow, selection: &BrowserModelSelection) -> ModelRow {
+    let effort = selection.effort.clone().or_else(|| row.effort.clone());
+    let effort_label = effort.as_ref().map(|effort| {
+        row.efforts
+            .iter()
+            .find(|(id, _)| id == effort)
+            .map(|(_, name)| name.clone())
+            .unwrap_or_else(|| effort.clone())
+    });
+    ModelRow {
+        effort,
+        effort_label,
+        ..row.clone()
+    }
+}
+
+fn displayed_model_row(state: ShellState) -> Option<ModelRow> {
+    if let Some(selection) = browser_session_model_selection(state)
+        && let Some(row) = state
+            .models
+            .get()
+            .into_iter()
+            .find(|row| row.provider == selection.provider && row.model == selection.model)
+    {
+        return Some(model_row_for_selection(&row, &selection));
+    }
+    state.selected_model.get()
+}
+
+fn capture_snapshot_chrome_projection(state: ShellState, frame: &SessionFollowFrame) {
+    let SessionFollowFrame::Snapshot { projections, .. } = frame else {
+        return;
+    };
+    let values = projections.get("values").unwrap_or(&Value::Null);
+    if let Some(stats) = values
+        .get("sessionStats")
+        .and_then(BrowserSessionStats::from_value)
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state.session_stats_baseline.set(Some((as_of, stats)));
+    }
+    if let Some(working_directory) = values
+        .get("workingDirectory")
+        .and_then(Value::as_str)
+        .filter(|path| !path.is_empty())
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state
+            .session_working_directory
+            .set(Some((as_of, working_directory.to_owned())));
+    }
+    if let Some(selection) = values
+        .get("modelSelection")
+        .and_then(|projection| projection.get("next"))
+        .and_then(parse_browser_model_selection)
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        state.session_model_baseline.set(Some((as_of, selection)));
+    }
 }
 
 fn parse_presets(value: &Value) -> Vec<PresetRow> {
@@ -1170,6 +1626,7 @@ fn refresh_browser_transcript_projection(state: ShellState) {
 }
 
 fn cache_follow_events(state: ShellState, frame: &SessionFollowFrame) {
+    capture_snapshot_chrome_projection(state, frame);
     match frame {
         SessionFollowFrame::Snapshot { records, .. } => {
             let mut events = records
@@ -1213,6 +1670,10 @@ fn tool_phase_label(phase: &BrowserToolPhase) -> &'static str {
 }
 
 fn clear_session_transcript(state: ShellState) {
+    state.session_stats_baseline.set(None);
+    state.session_model_baseline.set(None);
+    state.optimistic_model_selection.set(None);
+    state.session_working_directory.set(None);
     state.transcript_rows.set(Vec::new());
     state.transcript_events.set(Vec::new());
     state
@@ -1377,6 +1838,9 @@ async fn cancel_session_prompt(state: ShellState) {
 }
 
 fn select_session(state: ShellState, session_id: String) {
+    state.conversation_view.set("chat".to_owned());
+    state.session_panel_overlay.set(false);
+    state.optimistic_model_selection.set(None);
     state.session_id.set(Some(session_id.clone()));
     spawn_session_follow(state, session_id);
 }
@@ -2524,7 +2988,7 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
     let model_query = RwSignal::new(String::new());
     view! {
       <div class=if hero { "ib-root ib-hero" } else { "ib-root" }>
-        <div class="ib-dock"></div>
+        <div class="ib-dock">{(!hero).then(|| view! { <ActivityStatsPill state=state/> })}</div>
         <div class="ib-card" data-composer-card>
           <div class="ib-scroll"><div class="ib-grow">
             <div class="ib-input" contenteditable=move || (!state.sending.get()).to_string() role="textbox" aria-multiline="true" aria-label=move || copy_value(&locale.get(), "conversation:placeholder.hero") data-composer-input data-placeholder=move || copy_value(&locale.get(), "conversation:placeholder.hero") on:input=move |event| {
@@ -2554,11 +3018,11 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                     } else {
                       spawn_permission_select(state, select_value.clone());
                     }
-                  }><span><strong>{row.label}</strong><br/><small>{row.description.unwrap_or_default()}</small></span></button> }
+                  }><span><strong>{row.label.clone()}</strong><br/><small>{row.description.unwrap_or_default()}</small></span></button> }
                 }).collect_view()}
               </div></Show>
             </span></div></div>
-            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || state.selected_model.get().map(|(_, label)| label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span><span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
+            <div class="ib-trailing"><div class="ib-standardControls"><div class="ms-root" data-menu-root><button type="button" class="ms-trigger" aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("model")).to_string() aria-label=move || copy_value(&locale.get(), "model:trigger.selectAria") on:click=move |_| open_menu(state, "model")><span class="ms-triggerIcon">{data_icon(16)}</span><span class="ms-triggerLabel">{move || displayed_model_row(state).map(|row| row.label).unwrap_or_else(|| copy_value(&locale.get(), "model:trigger.fallback"))}</span>{move || displayed_model_row(state).and_then(|row| row.effort_label).map(|effort| view! { <span class="ms-triggerEffort">{effort}</span> })}<span class=move || if state.active_menu.get() == Some("model") { "ms-chevron ms-chevronOpen" } else { "ms-chevron" }>{chevron_icon(14)}</span></button>
               <Show when=move || state.active_menu.get() == Some("model")><div class="dsh-workspace-menu dsh-menuComposerModel" data-menu="model" role="menu" on:keydown=menu_keydown>
                 <input class="hs-modalInput hs-modalInputMenu" placeholder=move || copy_value(&locale.get(), "model:search.placeholder") on:input=move |event| {
                   if let Some(target) = event.target() { model_query.set(target.unchecked_into::<web_sys::HtmlInputElement>().value()); }
@@ -2566,18 +3030,24 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                 {move || {
                   let query = model_query.get().to_ascii_lowercase();
                   state.models.get().into_iter().filter(|row| query.is_empty() || row.label.to_ascii_lowercase().contains(&query) || row.group.to_ascii_lowercase().contains(&query)).map(|row| {
-                    let provider = row.provider.clone(); let model = row.model.clone(); let label = row.label.clone();
-                    let selected = state.selected_model.get().map(|(_, selected)| selected == label).unwrap_or(false);
+                    let provider = row.provider.clone(); let model = row.model.clone(); let row_select = row.clone();
+                    let selected = displayed_model_row(state)
+                        .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
-                      state.selected_model.set(Some((model.clone(), label.clone())));
+                      state.selected_model.set(Some(row_select.clone()));
+                      state.optimistic_model_selection.set(Some(BrowserModelSelection {
+                        provider: row_select.provider.clone(),
+                        model: row_select.model.clone(),
+                        effort: None,
+                      }));
                       if let Some(session_id) = state.session_id.get_untracked() {
                         let provider = provider.clone(); let model = model.clone();
                         wasm_bindgen_futures::spawn_local(async move {
                           let _ = unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await;
                         });
                       }
-                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
+                    }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
                   }).collect_view()
                 }}
                 <Show when=move || state.models.get().is_empty()><div class="ms-empty">{move || copy_value(&locale.get(), "model:empty.models")}</div></Show>
@@ -3974,6 +4444,300 @@ fn report_rightbar_layout(state: ShellState, layout: RwSignal<ShellLayout>) {
     layout.update(|layout| layout.report_rightbar(presentation));
 }
 
+fn selected_session_row(state: ShellState) -> Option<SessionRow> {
+    let id = state.session_id.get()?;
+    state.sessions.get().into_iter().find(|row| row.id == id)
+}
+
+fn current_session_is_blank(state: ShellState) -> bool {
+    let Some(row) = selected_session_row(state) else {
+        return true;
+    };
+    row.blank && state.transcript_events.get().is_empty() && state.transcript_rows.get().is_empty()
+}
+
+/// Same upward-only subagent ancestry rule as the TypeScript conversation oracle.
+fn active_session_ancestry(state: ShellState) -> Vec<SessionRow> {
+    let rows = state.sessions.get();
+    let Some(mut current) = rows
+        .iter()
+        .find(|row| Some(&row.id) == state.session_id.get().as_ref())
+        .cloned()
+    else {
+        return Vec::new();
+    };
+    let mut ancestry = Vec::new();
+    let mut seen = vec![current.id.clone()];
+    while current.origin_subagent {
+        let Some(parent_id) = current.parent_session_id.clone() else {
+            break;
+        };
+        if seen.contains(&parent_id) {
+            break;
+        }
+        let Some(parent) = rows.iter().find(|row| row.id == parent_id).cloned() else {
+            break;
+        };
+        seen.push(parent.id.clone());
+        ancestry.push(parent.clone());
+        current = parent;
+    }
+    ancestry.reverse();
+    ancestry
+}
+
+fn path_parts(path: &str) -> (String, String) {
+    let trimmed = path.trim_end_matches('/');
+    let name = trimmed
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(trimmed)
+        .to_owned();
+    let parent = trimmed
+        .rsplit_once('/')
+        .map(|(parent, _)| {
+            if parent.is_empty() {
+                "/".to_owned()
+            } else {
+                parent.to_owned()
+            }
+        })
+        .unwrap_or_default();
+    (name, parent)
+}
+
+fn browser_session_working_directory(state: ShellState) -> Option<String> {
+    let (as_of, mut path) = state.session_working_directory.get()?;
+    for event in state
+        .transcript_events
+        .get()
+        .iter()
+        .filter(|event| event.seq > as_of && event.event_type == "workspace-root/change")
+    {
+        if let Some(cwd) = event.data.get("cwd").and_then(Value::as_str) {
+            path = cwd.to_owned();
+        }
+    }
+    Some(path)
+}
+
+fn session_environment_path(state: ShellState) -> Option<String> {
+    if let Some(path) = browser_session_working_directory(state) {
+        return Some(path);
+    }
+    let session = selected_session_row(state)?;
+    if let Some(cwd) = session.cwd.as_ref().filter(|cwd| !cwd.is_empty()) {
+        return Some(cwd.clone());
+    }
+    let workspaces = state.workspaces.get();
+    let selected = state.selected_workspace.get();
+    workspaces
+        .iter()
+        .find(|workspace| Some(&workspace.id) == selected.as_ref())
+        .or_else(|| workspaces.first())
+        .map(|workspace| workspace.path.clone())
+        .filter(|path| !path.is_empty())
+}
+
+fn session_panel_fits(state: ShellState) -> bool {
+    let layout = state.layout.get();
+    let column = layout.frame().columns.center;
+    let content = (column * 0.64).clamp(680.0, 880.0);
+    column - content >= 348.0
+}
+
+fn session_panel_visible(state: ShellState) -> bool {
+    let chat = state.conversation_view.get() == "chat";
+    let fits = session_panel_fits(state);
+    chat && ((fits && state.session_panel_open.get())
+        || (!fits && state.session_panel_overlay.get()))
+}
+
+#[component]
+fn SessionPanelToggleButton(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <button type="button" class="sp-toggle" data-sp-toggle title=move || {
+        let key = if state.conversation_view.get() != "chat" { "sessionPanel:toggle.unavailable" } else if session_panel_visible(state) { "sessionPanel:toggle.hide" } else { "sessionPanel:toggle.show" };
+        copy_value(&locale.get(), key)
+      } aria-label=move || {
+        let key = if state.conversation_view.get() != "chat" { "sessionPanel:toggle.unavailable" } else if session_panel_visible(state) { "sessionPanel:toggle.hide" } else { "sessionPanel:toggle.show" };
+        copy_value(&locale.get(), key)
+      } aria-expanded=move || session_panel_visible(state).to_string() aria-disabled=move || (state.conversation_view.get() != "chat").to_string() on:click=move |_| {
+        if state.conversation_view.get_untracked() != "chat" {
+          return;
+        }
+        if session_panel_fits(state) {
+          state.session_panel_open.update(|open| *open = !*open);
+          state.session_panel_overlay.set(false);
+        } else {
+          state.session_panel_overlay.update(|open| *open = !*open);
+        }
+      }>{flat_list_icon(16)}<span class="sp-toggleName">{move || copy_value(&locale.get(), "sessionPanel:panel.name")}</span></button>
+    }
+}
+
+#[component]
+fn ConversationHeader(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <header class=move || if current_session_is_blank(state) { "cr-header cr-headerBlank" } else { "cr-header" } data-window-drag>
+        <div class="cr-headerLeading" data-conversation-header-leading=""></div>
+        {move || if state.session_id.get().is_none() {
+          view! { <div class="cr-titleRow"><div class="cr-headerCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner" data-conversation-header-corner="">{move || (!state.rightbar_expanded.get()).then(|| view! { <button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button> })}</div></div> }.into_any()
+        } else {
+          view! {
+            <div class="cr-titleRow">
+              {move || (!current_session_is_blank(state)).then(|| view! {
+                <div class="cr-titleCluster">
+                  <nav class="cr-crumbs" aria-label=move || copy_value(&locale.get(), "conversation:session.hierarchy")>
+                    {move || {
+                      let ancestry = active_session_ancestry(state);
+                      if ancestry.is_empty() {
+                        let title = selected_session_row(state).map(|row| session_display_title(&row, &locale.get())).or_else(|| state.session_id.get()).unwrap_or_default();
+                        return view! { <span class="cr-crumb cr-crumbCurrent" data-conversation-title="">{title}</span> }.into_any();
+                      }
+                      let current_title = selected_session_row(state).map(|row| session_display_title(&row, &locale.get())).or_else(|| state.session_id.get()).unwrap_or_default();
+                      ancestry.into_iter().map(|row| {
+                        let row_for_click = row.clone();
+                        let title = session_display_title(&row, &locale.get());
+                        view! { <span class="cr-crumbSeg"><button type="button" class="cr-crumb" on:click=move |_| select_session(state, row_for_click.id.clone())>{title}</button><span class="cr-crumbSep" aria-hidden="true">/</span></span> }.into_any()
+                      }).chain(std::iter::once(view! { <span class="cr-crumb cr-crumbCurrent" data-conversation-title="">{current_title}</span> }.into_any())).collect_view().into_any()
+                    }}
+                  </nav>
+                  <div class="cr-headerActions" data-conversation-header-actions=""></div>
+                </div>
+              })}
+              {move || (!current_session_is_blank(state)).then(|| view! {
+                <div class="cr-headerUtilities">
+                  <SessionPanelToggleButton state=state/>
+                  <div class="cr-headerUtilitySlot" data-conversation-header-utilities=""></div>
+                </div>
+              })}
+              <div class="cr-headerCorner" data-conversation-header-corner="">
+                {move || (!state.rightbar_expanded.get()).then(|| view! { <button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button> })}
+              </div>
+            </div>
+          }.into_any()
+        }}
+        {move || (state.session_id.get().is_some() && !current_session_is_blank(state)).then(|| view! {
+          <div class="cr-tabs" data-conversation-tab-row="">
+            <div class="cr-viewTabs" role="tablist" data-conversation-tabs="">
+              <button type="button" role="tab" aria-selected=move || (state.conversation_view.get() == "chat").to_string() class=move || if state.conversation_view.get() == "chat" { "cr-tab cr-tabActive" } else { "cr-tab" } on:click=move |_| state.conversation_view.set("chat".to_owned())><span class="cr-tabLabel">{move || copy_value(&locale.get(), "conversation:view.chat")}</span></button>
+              <button type="button" role="tab" aria-selected=move || (state.conversation_view.get() == "trajectory").to_string() class=move || if state.conversation_view.get() == "trajectory" { "cr-tab cr-tabActive" } else { "cr-tab" } on:click=move |_| state.conversation_view.set("trajectory".to_owned())><span class="cr-tabLabel">{move || copy_value(&locale.get(), "trajectory:view.trajectory")}</span></button>
+            </div>
+          </div>
+        })}
+      </header>
+    }
+}
+
+#[component]
+fn SessionEnvironmentPanel(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || session_panel_visible(state).then(|| {
+        let path = session_environment_path(state);
+        let presentation = if session_panel_fits(state) { "docked" } else { "overlay" };
+        view! {
+          <div class="sp-asideSlot" data-chat-aside="">
+            <aside class="sp-panel" data-session-panel=presentation aria-label=move || copy_value(&locale.get(), "sessionPanel:panel.name")>
+              <section class="sp-section" data-session-panel-section="environment">
+                <div class="sp-sectionHead"><h2 class="sp-sectionTitle">{move || copy_value(&locale.get(), "sessionPanel:section.environment")}</h2></div>
+                <div class="sp-sectionBody">
+                  {path.map(|path| {
+                    let (name, parent) = path_parts(&path);
+                    view! {
+                      <div class="sp-row" data-session-panel-row="" title=path.clone()>
+                        <span class="sp-rowBody" data-row-part="body">
+                          <span class="sp-rowIcon" data-row-part="icon">{folder_icon(16)}</span>
+                          <span class="sp-folder" data-row-part="content"><span class="sp-rowName" data-row-part="name">{name}</span><span class="sp-rowParent" data-row-part="parent">{parent}</span></span>
+                        </span>
+                      </div>
+                    }
+                  })}
+                </div>
+              </section>
+            </aside>
+          </div>
+        }
+      })}
+    }
+}
+
+#[component]
+fn ActivityStatsPill(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      {move || {
+        let stats = current_browser_session_stats(state);
+        let compact = state.performance_usage.get() == "compact";
+        let counts = browser_stats_count_label(&locale.get(), stats);
+        let speed = browser_decode_speed_label(stats, &state.locale.get());
+        if (compact && speed.is_none()) || (!compact && stats.steps == 0) {
+          return None;
+        }
+        Some(view! {
+          <span class="st-anchor" data-composer-stat="activity" data-session-stats="">
+            <span class="st-pill" data-stats-pill="activity">
+              {gauge_icon(14)}
+              <span class="st-label">
+                {if compact { speed.clone().unwrap_or_default() } else { counts }}
+                {(!compact).then(|| speed.clone().map(|speed| view! { <span class="st-sep" aria-hidden="true">{"·"}</span>{speed} })).flatten()}
+              </span>
+            </span>
+          </span>
+        })
+      }}
+    }
+}
+
+fn trajectory_kind_label(kind: &str, locale: &str) -> String {
+    let key = match kind {
+        "user" => "trajectory:kind.user",
+        "assistant" => "trajectory:kind.assistant",
+        _ => "trajectory:kind.tool",
+    };
+    copy_value(locale, key)
+}
+
+#[component]
+fn TrajectoryView(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    view! {
+      <div class="tj-root" data-trajectory-root="">
+        <div class="tj-column" data-trajectory-column="">
+          {move || {
+            let rows = state.browser_transcript.get().rows;
+            if rows.is_empty() {
+              return view! { <div class="tj-empty">{copy_value(&locale.get(), "trajectory:empty")}</div> }.into_any();
+            }
+            rows.into_iter().enumerate().filter_map(|(index, row)| {
+              let (kind, text) = match row {
+                BrowserChatRow::User(row) => ("user", row.text),
+                BrowserChatRow::Assistant(row) => ("assistant", row.text),
+                BrowserChatRow::Tool(row) => ("tool", if row.result_text.is_empty() { row.arguments } else { row.result_text }),
+                BrowserChatRow::Turn(_) => return None,
+                BrowserChatRow::Surface(_) => return None,
+              };
+              let text = text.trim().to_owned();
+              if text.is_empty() {
+                return None;
+              }
+              Some(view! {
+                <article class="tj-cell" data-trajectory-kind=kind>
+                  <header class="tj-cellHead"><span class="tj-index">{index + 1}</span><span class="tj-kind">{trajectory_kind_label(kind, &locale.get())}</span></header>
+                  <pre class="tj-text">{text}</pre>
+                </article>
+              })
+            }).collect_view().into_any()
+          }}
+        </div>
+      </div>
+    }
+}
+
 #[component]
 fn Hero(state: ShellState) -> impl IntoView {
     let browse = RwSignal::new(None::<DirectoryListing>);
@@ -4074,6 +4838,17 @@ fn BrowserApp() -> impl IntoView {
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
+        conversation_view: RwSignal::new("chat".to_owned()),
+        session_panel_open: RwSignal::new(true),
+        session_stats_baseline: RwSignal::new(None),
+        session_working_directory: RwSignal::new(None),
+        conversation_view: RwSignal::new("chat".to_owned()),
+        session_panel_open: RwSignal::new(true),
+        session_panel_overlay: RwSignal::new(false),
+        session_stats_baseline: RwSignal::new(None),
+        session_model_baseline: RwSignal::new(None),
+        optimistic_model_selection: RwSignal::new(None),
+        session_working_directory: RwSignal::new(None),
         permissions: RwSignal::new(Vec::new()),
         current_permission: RwSignal::new("workspace-write".to_owned()),
         presets: RwSignal::new(Vec::new()),
@@ -4199,9 +4974,7 @@ fn BrowserApp() -> impl IntoView {
                     .iter()
                     .find(|row| row.provider == provider && row.model == model)
                 {
-                    state
-                        .selected_model
-                        .set(Some((row.model.clone(), row.label.clone())));
+                    state.selected_model.set(Some(row.clone()));
                 }
             }
             state.models.set(rows);
@@ -4238,18 +5011,116 @@ fn BrowserApp() -> impl IntoView {
     });
 
     let conversation_body_ref = NodeRef::<leptos::html::Div>::new();
-    // Preserve the central running-transcript column geometry while ShellLayout owns the
-    // frame. This numeric custom property is written through CSSOM, never as an inline
-    // style attribute, keeping the strict CSP contract intact.
+    let conversation_scroll_ref = NodeRef::<leptos::html::Div>::new();
+    let composer_seat_ref = NodeRef::<leptos::html::Div>::new();
+    let resize_slot: BrowserResizeSlot = StoredValue::new_local(Vec::new());
+
+    // Mirror the oracle's exact live measurements. These are CSSOM numeric custom
+    // properties, never inline style text, preserving the strict CSP contract.
+    let publish_measurements = {
+        let conversation_body_ref = conversation_body_ref;
+        let conversation_scroll_ref = conversation_scroll_ref;
+        let composer_seat_ref = composer_seat_ref;
+        Rc::new(move || {
+            let Some(body) = conversation_body_ref.get() else {
+                return;
+            };
+            let body_element: &web_sys::HtmlElement = body.unchecked_ref();
+            let style = body_element.style();
+            let width = body_element.get_bounding_client_rect().width();
+            if width > 0.0 {
+                let value = format!("{width}px");
+                let _ = style.set_property("--dsh-conversation-column-width", &value);
+                let _ = style.set_property("--dsh-conversation-viewport-width", &value);
+            }
+            if let Some(scroller) = conversation_scroll_ref.get() {
+                let scroller_element: &web_sys::HtmlElement = scroller.unchecked_ref();
+                let scroller_style = scroller_element.style();
+                let height = scroller_element.client_height();
+                if height > 0 {
+                    let _ = scroller_style
+                        .set_property("--dsh-conversation-viewport-height", &format!("{height}px"));
+                }
+            }
+            if let Some(seat) = composer_seat_ref.get()
+                && let Some(scroller) = conversation_scroll_ref.get()
+            {
+                let height = seat.unchecked_ref::<web_sys::HtmlElement>().offset_height();
+                if height > 0 {
+                    let _ = scroller
+                        .unchecked_ref::<web_sys::HtmlElement>()
+                        .style()
+                        .set_property("--dsh-composer-height", &format!("{height}px"));
+                }
+            }
+            if let Some(body) = conversation_body_ref.get() {
+                let style = body.unchecked_ref::<web_sys::HtmlElement>().style();
+                if session_panel_visible(state) {
+                    let _ = style.set_property("--dsh-chat-end-reserve", "348px");
+                    let _ = style.set_property(
+                        "--dsh-chat-end-reserve-transition",
+                        "160ms cubic-bezier(0.4, 0, 0.2, 1)",
+                    );
+                } else {
+                    let _ = style.remove_property("--dsh-chat-end-reserve");
+                }
+            }
+        })
+    };
+    conversation_body_ref.on_load({
+        let resize_slot = resize_slot;
+        let publish_measurements = Rc::clone(&publish_measurements);
+        move |element| {
+            publish_measurements();
+            let scheduled = Rc::new(Cell::new(false));
+            let callback = Closure::wrap(Box::new({
+                let publish_measurements = Rc::clone(&publish_measurements);
+                let scheduled = Rc::clone(&scheduled);
+                move || {
+                    if scheduled.replace(true) {
+                        return;
+                    }
+                    let publish_measurements = Rc::clone(&publish_measurements);
+                    let scheduled = Rc::clone(&scheduled);
+                    let frame = Closure::once_into_js(move || {
+                        scheduled.set(false);
+                        publish_measurements();
+                    });
+                    if let Some(window) = web_sys::window() {
+                        let _ = window.request_animation_frame(frame.as_ref().unchecked_ref());
+                    }
+                }
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(&element);
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
+            }
+        }
+    });
+    composer_seat_ref.on_load({
+        let resize_slot = resize_slot;
+        let publish_measurements = Rc::clone(&publish_measurements);
+        move |element| {
+            let callback = Closure::wrap(Box::new({
+                let publish_measurements = Rc::clone(&publish_measurements);
+                move || publish_measurements()
+            }) as Box<dyn FnMut()>);
+            if let Ok(observer) = web_sys::ResizeObserver::new(callback.as_ref().unchecked_ref()) {
+                observer.observe(&element);
+                resize_slot.update_value(|rows| {
+                    rows.push(BrowserResizeObservation { observer, callback });
+                });
+            }
+        }
+    });
     Effect::new(move |_| {
-        let frame = layout.with(|layout| layout.frame());
-        if let Some(element) = conversation_body_ref.get() {
-            let style = element.unchecked_ref::<web_sys::HtmlElement>().style();
-            let occupied = frame.columns.sidebar + frame.columns.rightbar;
-            let _ = style.set_property(
-                "--dsh-conversation-column-width",
-                &format!("calc(100vw - {:.0}px)", occupied),
-            );
+        let _visible = session_panel_visible(state);
+        let publish_measurements = Rc::clone(&publish_measurements);
+        let frame = Closure::once_into_js(move || publish_measurements());
+        if let Some(window) = web_sys::window() {
+            let _ = window.request_animation_frame(frame.as_ref().unchecked_ref());
         }
     });
 
@@ -4261,40 +5132,49 @@ fn BrowserApp() -> impl IntoView {
           sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
           main=std::sync::Arc::new(move || view! {
             <div class="cr-root" data-phase=move || if state.session_id.get().is_some() { "active" } else { "hero" }>
-              <div class="cr-header cr-headerBlank"><div class="cr-titleRow"><div class="cr-titleCluster"></div><div class="cr-headerUtilities"></div><div class="cr-headerCorner"><Show when=move || !state.rightbar_expanded.get()><button type="button" class="rs-iconButton rs-expandButton" aria-label=move || copy_value(&state.locale.get(), "sidebarRight:chrome.expandAria") on:click=move |_| expand_rightbar(state)>{panel_icon(15)}</button></Show></div></div></div>
-              <div node_ref=conversation_body_ref class="cr-body"><div class="cr-scrollBody">{move || if state.session_id.get().is_some() {
+              <ConversationHeader state=state/>
+              <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if state.session_id.get().is_some() {
                 view! {
-                  {move || if state.browser_transcript.get().rows.is_empty() && state.transcript_rows.get().is_empty() {
-                    view! { <div class="cr-viewArea" data-conversation-empty></div> }.into_any()
+                  {move || if state.conversation_view.get() == "trajectory" {
+                    view! { <div class="cr-viewArea" data-conversation-composer-overlay=""><TrajectoryView state=state/></div> }.into_any()
                   } else {
                     view! {
-                      <div class="cr-viewArea"><div class="tm-column" role="log" aria-live="polite">
-                        {move || {
-                          let locale = locale_value(&state.locale.get());
-                          let durable_rows = state.browser_transcript.get().rows;
-                          let live_rows = live_browser_rows(&state.transcript_rows.get());
-                          let detailed_usage = state.performance_usage.get() == "detailed";
-                          durable_rows.into_iter().chain(live_rows).map(|row| {
-                            view! { <BrowserChatRowView row=row locale=locale detailed_usage=detailed_usage/> }
-                          }).collect_view()
+                      <div class="cr-viewArea">
+                        <SessionEnvironmentPanel state=state/>
+                        {if state.browser_transcript.get().rows.is_empty() && state.transcript_rows.get().is_empty() {
+                          view! { <div class="cr-chatEmpty" data-conversation-empty></div> }.into_any()
+                        } else {
+                          view! {
+                            <div class="tm-column" role="log" aria-live="polite">
+                              {move || {
+                                let locale = locale_value(&state.locale.get());
+                                let durable_rows = state.browser_transcript.get().rows;
+                                let live_rows = live_browser_rows(&state.transcript_rows.get());
+                                let detailed_usage = state.performance_usage.get() == "detailed";
+                                durable_rows.into_iter().chain(live_rows).map(|row| {
+                                  view! { <BrowserChatRowView row=row locale=locale detailed_usage=detailed_usage/> }
+                                }).collect_view()
+                              }}
+                              {move || {
+                                let running = current_session_running(state);
+                                let projection = state.browser_transcript.get();
+                                let holding = !running && projection.open_turn.is_some();
+                                let live_rows = live_browser_rows(&state.transcript_rows.get());
+                                let divider = live_rows
+                                  .last()
+                                  .or(projection.rows.last())
+                                  .is_some_and(|row| !matches!(row, BrowserChatRow::User(_)));
+                                (running || holding).then(|| view! {
+                                  <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding divider=divider locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
+                                })
+                              }}
+                            </div>
+                          }.into_any()
                         }}
-                        {move || {
-                          let running = current_session_running(state);
-                          let projection = state.browser_transcript.get();
-                          let holding = !running && projection.open_turn.is_some();
-                          let live_rows = live_browser_rows(&state.transcript_rows.get());
-                          let divider = live_rows
-                            .last()
-                            .or(projection.rows.last())
-                            .is_some_and(|row| !matches!(row, BrowserChatRow::User(_)));
-                          (running || holding).then(|| view! {
-                            <RunningTurnStatus start_time_ms=projection.open_turn_start_time_ms holding=holding divider=divider locale=locale_value(&state.locale.get()) clock_ms=state.clock_ms/>
-                          })
-                        }}
-                      </div></div>
+                      </div>
                     }.into_any()
                   }}
-                  <div class="cr-composerSeat"><Composer state=state hero=false/></div>
+                  <div node_ref=composer_seat_ref class="cr-composerSeat"><Composer state=state hero=false/></div>
                 }.into_any()
               } else {
                 view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
