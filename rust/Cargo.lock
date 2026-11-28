@@ -4555,6 +4555,7 @@ dependencies = [
  "dsh-client-ui-open-in-app",
  "dsh-client-ui-permission-presets",
  "dsh-client-ui-plugin-manager",
+ "dsh-client-ui-primitives",
  "dsh-client-ui-reference",
  "dsh-client-ui-schedule",
  "dsh-client-ui-settings",

@@ -499,6 +499,7 @@ pub const SETTINGS_MODELS_PROVIDER_CARD_SLOT: &str = "settings.models.provider-c
 pub const SETTINGS_MODELS_FOOTER_SLOT: &str = "settings.models.footer";
 pub const SETTINGS_AGENT_PRESETS_PANEL_SLOT: &str = "settings.section.agent-presets";
 pub const SETTINGS_PLUGINS_PANEL_SLOT: &str = "settings.section.plugins";
+pub const SETTINGS_REMOTE_CONNECTION_PANEL_SLOT: &str = "settings.section.remote-connection";
 pub const SETTINGS_LAUNCHER_SLOT: &str = "settings.launcher";
 
 /// Static shell feature ids in boot order.
@@ -522,6 +523,12 @@ pub fn browser_settings_manifest_rows() -> Vec<(&'static str, i32, &'static str,
             "agent-presets",
             20,
             SETTINGS_AGENT_PRESETS_PANEL_SLOT,
+            false,
+        ),
+        (
+            "remote-connection",
+            25,
+            SETTINGS_REMOTE_CONNECTION_PANEL_SLOT,
             false,
         ),
     ]
@@ -671,6 +678,7 @@ pub fn activate_static_settings_manifest() -> BrowserActivationReport {
             "models" => MODELS_SETTINGS_MODULE,
             "agent-presets" => AGENT_PRESET_MODULE,
             "plugins" => PLUGIN_SETTINGS_MODULE,
+            "remote-connection" => "@deepseek-ai/dsh-client-remote-connection",
             _ => continue,
         };
         rows.push(BrowserManifestRow {
@@ -784,6 +792,7 @@ mod tests {
                 ("models", 10),
                 ("plugins", 15),
                 ("agent-presets", 20),
+                ("remote-connection", 25),
             ]
         );
     }
