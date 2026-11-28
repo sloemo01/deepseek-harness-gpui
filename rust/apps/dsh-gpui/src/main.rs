@@ -496,6 +496,118 @@ fn queued_message_ids(session: &api::Session) -> Vec<api::MessageId> {
         .collect()
 }
 
+/// One still-pending next-turn inbox row projected for the queue dock.
+///
+/// Mirrors QueueDock.tsx: `text` is `Some` only when every content block is
+/// text (the edit gate); `preview` is the whitespace-collapsed, trimmed
+/// concatenation of text blocks (the `collapseWhitespace`/`trimWhitespace`
+/// user-text facts); `rpc_id` is the user source's rpcId used to filter rows
+/// already echoed as transcript-placed pending submissions.
+#[derive(Clone, Debug, PartialEq)]
+struct QueueDockRow {
+    id: api::MessageId,
+    text: Option<String>,
+    preview: String,
+    rpc_id: Option<String>,
+}
+
+/// `collapseWhitespace` user-text fact: every whitespace run becomes one space.
+fn collapse_user_text(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Project durable next-turn inbox rows in FIFO order, exactly the data
+/// QueueDock.tsx reads before pending-submission filtering.
+fn queue_dock_rows(inbox: Option<&Value>) -> Vec<QueueDockRow> {
+    let Some(messages) = inbox
+        .and_then(|inbox| inbox.get("next-turn"))
+        .and_then(Value::as_array)
+    else {
+        return Vec::new();
+    };
+    messages
+        .iter()
+        .filter_map(|message| {
+            let id = message.get("id").and_then(Value::as_str)?;
+            let content = message.get("content").and_then(Value::as_array);
+            let (mut text_concat, mut all_text) = (String::new(), true);
+            if let Some(blocks) = content {
+                for block in blocks {
+                    if block.get("type").and_then(Value::as_str) == Some("text") {
+                        if let Some(text) = block.get("text").and_then(Value::as_str) {
+                            text_concat.push_str(text);
+                        }
+                    } else {
+                        all_text = false;
+                    }
+                }
+            }
+            let rpc_id = message.get("source").and_then(|source| {
+                (source.get("kind").and_then(Value::as_str) == Some("user"))
+                    .then(|| source.get("rpcId").and_then(Value::as_str))
+                    .flatten()
+            });
+            Some(QueueDockRow {
+                id: api::MessageId::from(id),
+                text: if content.is_some() && all_text {
+                    Some(text_concat.clone())
+                } else {
+                    None
+                },
+                preview: collapse_user_text(text_concat.trim()),
+                rpc_id: rpc_id.map(ToOwned::to_owned),
+            })
+        })
+        .collect()
+}
+
+/// QueueDock filtering: drop admitted rows already echoed transcript-placed,
+/// and keep only queued-placement echoes not yet admitted into the inbox.
+fn queue_dock_visible(
+    rows: Vec<QueueDockRow>,
+    pending: &[api::PendingSubmission],
+) -> (Vec<QueueDockRow>, Vec<api::PendingSubmission>) {
+    let in_chat: BTreeSet<&str> = pending
+        .iter()
+        .filter(|submission| submission.placement == api::PendingSubmissionPlacement::Transcript)
+        .map(|submission| submission.request_id.as_str())
+        .collect();
+    let rows: Vec<QueueDockRow> = if in_chat.is_empty() {
+        rows
+    } else {
+        rows.into_iter()
+            .filter(|row| {
+                row.rpc_id
+                    .as_deref()
+                    .is_none_or(|rpc_id| !in_chat.contains(rpc_id))
+            })
+            .collect()
+    };
+    let admitted: BTreeSet<&str> = rows
+        .iter()
+        .filter_map(|row| row.rpc_id.as_deref())
+        .collect();
+    let pending_queue: Vec<api::PendingSubmission> = pending
+        .iter()
+        .filter(|submission| {
+            submission.placement == api::PendingSubmissionPlacement::Queued
+                && !admitted.contains(submission.request_id.as_str())
+        })
+        .cloned()
+        .collect();
+    (rows, pending_queue)
+}
+
+/// Queue-dock gestures carried through one small action-button helper.
+#[derive(Clone)]
+enum QueueDockAction {
+    SaveEdit(api::MessageId),
+    CancelEdit,
+    BeginEdit(api::MessageId, String),
+    Remove(api::MessageId),
+    Steer(api::MessageId),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WorkspaceSessionHint {
     session_id: api::SessionId,
@@ -3132,6 +3244,10 @@ struct HarnessShell {
     composer_draft_was_empty: bool,
     composer_placeholder_key: Option<&'static str>,
     stop_sequence: stop_sequence::StopSequence,
+    queue_dock_collapsed: bool,
+    queue_dock_editing: Option<(api::MessageId, Entity<ComposerInput>)>,
+    queue_dock_edit_subscription: Option<Subscription>,
+    queue_dock_busy: Option<api::MessageId>,
     composer_stats_open: ComposerStatsOpen,
     composer_stats_mode: PerformanceUsageMode,
     composer_stats_dispatch: StatsPillDispatch,
@@ -4358,6 +4474,10 @@ impl HarnessShell {
             composer_draft_was_empty: true,
             composer_placeholder_key: Some("placeholder.hero"),
             stop_sequence: stop_sequence::StopSequence::new(Arc::new(|| 500), Arc::new(|| {})),
+            queue_dock_collapsed: true,
+            queue_dock_editing: None,
+            queue_dock_edit_subscription: None,
+            queue_dock_busy: None,
             composer_stats_open: ComposerStatsOpen::default(),
             composer_stats_mode: PerformanceUsageMode::default(),
             composer_stats_dispatch,
@@ -7162,6 +7282,13 @@ impl HarnessShell {
         if identity.code != "Escape" {
             return;
         }
+        // QueueDock InlineEditor: Escape cancels the row edit. The oracle does
+        // not preventDefault there, so the press still feeds stop sequencing.
+        if let Some((_, input)) = self.queue_dock_editing.clone() {
+            if input.read(cx).focus_handle(cx).contains_focused(window, cx) {
+                self.cancel_queue_edit(cx);
+            }
+        }
         let modifiers = event.keystroke.modifiers;
         let filtered = event.is_held
             || identity.composition
@@ -9454,6 +9581,10 @@ impl HarnessShell {
                 .as_ref()
                 .is_some_and(|snapshot| snapshot.running),
             retryable_failure: runtime.composer_projections.retryable_failure_seq.is_some(),
+            // The oracle's `retry !== undefined` gate: the inject face exists
+            // whenever the input machine is live, so natively it is the same
+            // session-liveness fact rather than an extra capability probe.
+            retry_available: live,
             pending_human_input: runtime.composer_projections.pending_human_input,
             history_open: session_snapshot
                 .as_ref()
@@ -9563,6 +9694,458 @@ impl HarnessShell {
             }
         })
         .detach();
+    }
+
+    /// QueueDock `applyAction`: one in-flight row mutation at a time, busy
+    /// cleared only when it still names this row, failure surfaced through the
+    /// shell error channel with the oracle's localized failure copy.
+    fn apply_queue_action(
+        &mut self,
+        item_id: api::MessageId,
+        action: api::QueueAction,
+        failure_key: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(session) = self.runtime.read(cx).session.clone() else {
+            return;
+        };
+        self.queue_dock_busy = Some(item_id.clone());
+        cx.notify();
+        let generation = self.runtime.read(cx).session_generation;
+        let failure_text: SharedString = cx.t(ns::CONVERSATION, failure_key);
+        let runtime_entity = self.runtime.clone();
+        let busy_id = item_id.clone();
+        cx.spawn(async move |this, cx| {
+            let outcome = session.update_queue(item_id, action).await;
+            let succeeded = outcome.is_ok();
+            if !succeeded {
+                let failure_text = failure_text.to_string();
+                let _ = runtime_entity.update(cx, |runtime, cx| {
+                    if runtime.owns_session_generation(generation) {
+                        runtime.error = Some(failure_text);
+                        cx.notify();
+                    }
+                });
+            }
+            let _ = this.update(cx, |this, cx| {
+                if this.queue_dock_busy.as_ref() == Some(&busy_id) {
+                    this.queue_dock_busy = None;
+                }
+                // The oracle editor stays open through the mutation and closes
+                // only on success, so a failed edit never loses its text.
+                if succeeded
+                    && this
+                        .queue_dock_editing
+                        .as_ref()
+                        .is_some_and(|(id, _)| *id == busy_id)
+                {
+                    this.queue_dock_editing = None;
+                    this.queue_dock_edit_subscription = None;
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// QueueDock edit entry: only all-text rows are editable, seeded with the
+    /// exact concatenated row text. Enter saves, Escape cancels through the
+    /// shell Escape routing.
+    fn begin_queue_edit(
+        &mut self,
+        row_id: api::MessageId,
+        text: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let label: SharedString = cx.t(ns::CONVERSATION, "queue.edit");
+        let input = cx.new(|cx| ComposerInput::new(Draft::new(&text), label, cx));
+        let edit_id = row_id.clone();
+        let subscription = cx.subscribe(&input, move |this, input, event, cx| {
+            if matches!(event, ComposerInputEvent::Submit { .. }) {
+                let text = input.read(cx).draft().text().to_owned();
+                this.save_queue_edit(edit_id.clone(), text, cx);
+            }
+        });
+        let focus = input.read(cx).focus_handle(cx);
+        window.focus(&focus);
+        self.queue_dock_editing = Some((row_id, input));
+        self.queue_dock_edit_subscription = Some(subscription);
+        cx.notify();
+    }
+
+    /// QueueDock `saveEdit`: blank edits never reach the Host; a successful
+    /// mutation closes the editor, a failure keeps it open beside the toast.
+    fn save_queue_edit(&mut self, row_id: api::MessageId, text: String, cx: &mut Context<Self>) {
+        if text.trim().is_empty() {
+            return;
+        }
+        self.apply_queue_action(
+            row_id,
+            api::QueueAction::Edit {
+                content: vec![json!({ "type": "text", "text": text })],
+            },
+            "queue.editFailed",
+            cx,
+        );
+    }
+
+    fn cancel_queue_edit(&mut self, cx: &mut Context<Self>) {
+        if self.queue_dock_editing.take().is_some() {
+            self.queue_dock_edit_subscription = None;
+            cx.notify();
+        }
+    }
+
+    /// Native QueueDock strip: admitted next-turn rows plus not-yet-admitted
+    /// queued echoes. One row renders directly; several collapse behind the
+    /// count header. Steer is running-only, edit is all-text-only, and a row
+    /// mutation in flight disables every action exactly as QueueDock.tsx does.
+    fn queue_dock_panel(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let (rows, pending_echoes, running, queue_mutable) = {
+            let runtime = self.runtime.read(cx);
+            match runtime.session.as_ref() {
+                Some(session) => {
+                    let snapshot = session.snapshot();
+                    let queue_mutable = snapshot
+                        .subagent
+                        .as_ref()
+                        .is_none_or(|address| address.mode == api::SubagentMode::Continuable);
+                    let (rows, pending) = queue_dock_visible(
+                        queue_dock_rows(session.projections.get("inbox").as_ref()),
+                        &snapshot.pending_submissions,
+                    );
+                    (rows, pending, snapshot.running, queue_mutable)
+                }
+                None => (Vec::new(), Vec::new(), false, false),
+            }
+        };
+        let row_count = rows.len() + pending_echoes.len();
+
+        // QueueDock effects: an emptied queue re-collapses; an edit whose row
+        // or mutability disappeared closes without saving.
+        if row_count == 0 && !self.queue_dock_collapsed {
+            self.queue_dock_collapsed = true;
+        }
+        if let Some((edit_id, _)) = self.queue_dock_editing.clone() {
+            if !queue_mutable || !rows.iter().any(|row| row.id == edit_id) {
+                self.queue_dock_editing = None;
+                self.queue_dock_edit_subscription = None;
+            }
+        }
+        if row_count == 0 {
+            return None;
+        }
+
+        let p = cx.theme().palette;
+        let interaction_active =
+            queue_mutable && (self.queue_dock_editing.is_some() || self.queue_dock_busy.is_some());
+        let expanded = !self.queue_dock_collapsed || interaction_active;
+        let list_visible = row_count == 1 || expanded;
+        let busy = self.queue_dock_busy.clone();
+
+        let mut panel = div()
+            .id("queue-dock")
+            .flex()
+            .flex_col()
+            .w_full()
+            .gap(px(2.0))
+            .mt(px(4.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(radius::MD))
+            .bg(p.alias_bg_layer_2);
+
+        if row_count > 1 {
+            let count_text: SharedString = cx.t_with(
+                ns::CONVERSATION,
+                "queue.count",
+                &[("n", &row_count.to_string())],
+            );
+            let sending_text: SharedString = cx.t(ns::CONVERSATION, "queue.sending");
+            let chevron = if expanded {
+                "chevron-down-outline"
+            } else {
+                "chevron-up-outline"
+            };
+            let mut header = div()
+                .id("queue-dock-header")
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .text_size(px(12.0))
+                .text_color(p.alias_label_secondary)
+                .child(
+                    icon("queue-outline")
+                        .size(14.0)
+                        .color(p.alias_label_secondary),
+                )
+                .child(count_text);
+            if !list_visible && !pending_echoes.is_empty() {
+                header = header.child(div().text_color(p.alias_label_tertiary).child(sending_text));
+            }
+            header = header.child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .justify_end()
+                    .child(icon(chevron).size(14.0).color(p.alias_label_secondary)),
+            );
+            if !interaction_active {
+                header = header
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.queue_dock_collapsed = !this.queue_dock_collapsed;
+                        cx.notify();
+                    }));
+            }
+            panel = panel.child(header);
+        }
+
+        if list_visible {
+            let mut list = div().flex().flex_col().gap(px(2.0));
+            for row in &rows {
+                list = list.child(self.queue_dock_row(
+                    row,
+                    row_count,
+                    running,
+                    queue_mutable,
+                    busy.as_ref(),
+                    cx,
+                ));
+            }
+            for echo in &pending_echoes {
+                let preview = collapse_user_text(echo.text.trim());
+                let sending_text: SharedString = cx.t(ns::CONVERSATION, "queue.sending");
+                let mut echo_row = div()
+                    .id(SharedString::from(format!(
+                        "queue-echo-{}",
+                        echo.request_id
+                    )))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .min_w_0()
+                    .text_size(px(12.0))
+                    .text_color(p.alias_label_tertiary)
+                    .opacity(0.75);
+                if row_count == 1 {
+                    echo_row = echo_row.child(
+                        icon("queue-outline")
+                            .size(14.0)
+                            .color(p.alias_label_tertiary),
+                    );
+                }
+                echo_row = echo_row
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(preview),
+                    )
+                    .child(div().flex_none().child(sending_text));
+                list = list.child(echo_row);
+            }
+            panel = panel.child(list);
+        }
+
+        Some(panel.into_any_element())
+    }
+
+    /// One admitted queue row: lead glyph only in the single-row strip, inline
+    /// editor while editing, otherwise the collapsed preview plus actions.
+    fn queue_dock_row(
+        &mut self,
+        row: &QueueDockRow,
+        row_count: usize,
+        running: bool,
+        queue_mutable: bool,
+        busy: Option<&api::MessageId>,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let p = cx.theme().palette;
+        let editing_this = self
+            .queue_dock_editing
+            .as_ref()
+            .is_some_and(|(id, _)| *id == row.id);
+        let mut element = div()
+            .id(SharedString::from(format!("queue-row-{}", row.id)))
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .min_w_0()
+            .text_size(px(12.0))
+            .text_color(p.alias_label_primary);
+        if row_count == 1 {
+            element = element.child(
+                icon("queue-outline")
+                    .size(14.0)
+                    .color(p.alias_label_secondary),
+            );
+        }
+
+        if editing_this {
+            let Some((_, input)) = self.queue_dock_editing.clone() else {
+                return element.into_any_element();
+            };
+            let save_disabled = busy.is_some() || input.read(cx).draft().text().trim().is_empty();
+            let save_label: SharedString = cx.t(ns::CONVERSATION, "queue.save");
+            let cancel_label: SharedString = cx.t(ns::CONVERSATION, "queue.cancelEdit");
+            let row_id = row.id.clone();
+            let editor_surface = div()
+                .flex_1()
+                .min_w_0()
+                .rounded(px(radius::SM))
+                .bg(p.specific_input_major)
+                .px(px(6.0))
+                .child(input);
+            element = element.child(editor_surface);
+            if queue_mutable {
+                element = element
+                    .child(self.queue_dock_action_button(
+                        "queue-edit-save",
+                        "check-outline",
+                        save_label,
+                        save_disabled,
+                        QueueDockAction::SaveEdit(row_id.clone()),
+                        cx,
+                    ))
+                    .child(self.queue_dock_action_button(
+                        "queue-edit-cancel",
+                        "close-outline",
+                        cancel_label,
+                        busy.is_some(),
+                        QueueDockAction::CancelEdit,
+                        cx,
+                    ));
+            }
+            return element.into_any_element();
+        }
+
+        element = element.child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_ellipsis()
+                .child(row.preview.clone()),
+        );
+
+        if queue_mutable {
+            let edit_label: SharedString = cx.t(ns::CONVERSATION, "queue.edit");
+            let remove_label: SharedString = cx.t(ns::CONVERSATION, "queue.remove");
+            let steer_label: SharedString = cx.t(ns::CONVERSATION, "queue.steer");
+            let edit_text = row.text.clone();
+            let edit_id = row.id.clone();
+            let remove_id = row.id.clone();
+            let steer_id = row.id.clone();
+            if let Some(text) = edit_text.clone() {
+                element = element.child(self.queue_dock_action_button(
+                    "queue-row-edit",
+                    "edit-outline",
+                    edit_label,
+                    busy.is_some(),
+                    QueueDockAction::BeginEdit(edit_id.clone(), text),
+                    cx,
+                ));
+            } else {
+                element = element.child(self.queue_dock_action_button(
+                    "queue-row-edit",
+                    "edit-outline",
+                    edit_label,
+                    true,
+                    QueueDockAction::CancelEdit,
+                    cx,
+                ));
+            }
+            element = element
+                .child(self.queue_dock_action_button(
+                    "queue-row-remove",
+                    "trash-outline",
+                    remove_label,
+                    busy.is_some(),
+                    QueueDockAction::Remove(remove_id.clone()),
+                    cx,
+                ))
+                .child(self.queue_dock_action_button(
+                    "queue-row-steer",
+                    "send-outline",
+                    steer_label,
+                    busy.is_some() || !running,
+                    QueueDockAction::Steer(steer_id.clone()),
+                    cx,
+                ));
+        }
+        element.into_any_element()
+    }
+
+    /// One small icon action button of the queue dock, disabled by opacity and
+    /// inert click exactly like the oracle's disabled native button.
+    fn queue_dock_action_button(
+        &mut self,
+        id: &'static str,
+        glyph: &'static str,
+        label: SharedString,
+        disabled: bool,
+        action: QueueDockAction,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let p = cx.theme().palette;
+        let mut button = div()
+            .id(id)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(px(20.0))
+            .rounded(px(radius::SM))
+            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+            .child(icon(glyph).size(14.0).color(p.alias_label_secondary));
+        if disabled {
+            button = button.opacity(0.4);
+        } else {
+            button = button
+                .cursor_pointer()
+                .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.run_queue_dock_action(action.clone(), window, cx);
+                }));
+        }
+        button.into_any_element()
+    }
+
+    /// Dispatch one queue-dock gesture; clone-friendly so listeners can own it.
+    fn run_queue_dock_action(
+        &mut self,
+        action: QueueDockAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match action {
+            QueueDockAction::SaveEdit(row_id) => {
+                let text = self
+                    .queue_dock_editing
+                    .as_ref()
+                    .map(|(_, input)| input.read(cx).draft().text().to_owned());
+                if let Some(text) = text {
+                    self.save_queue_edit(row_id, text, cx);
+                }
+            }
+            QueueDockAction::CancelEdit => self.cancel_queue_edit(cx),
+            QueueDockAction::BeginEdit(row_id, text) => {
+                self.begin_queue_edit(row_id, text, window, cx);
+            }
+            QueueDockAction::Remove(row_id) => {
+                self.apply_queue_action(row_id, api::QueueAction::Remove, "queue.removeFailed", cx);
+            }
+            QueueDockAction::Steer(row_id) => {
+                self.apply_queue_action(row_id, api::QueueAction::Steer, "queue.steerFailed", cx);
+            }
+        }
     }
 
     fn submit_composer_impl(
@@ -14483,20 +15066,35 @@ impl HarnessShell {
         if let Some(meter) = meter {
             dock = dock.child(meter);
         }
+        let queue_panel = if hero {
+            None
+        } else {
+            self.queue_dock_panel(cx)
+        };
+        let mut card_lane = div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .w_full()
+            .px(px(cm::SIDE_CLEARANCE))
+            .pb(px(if hero { 0.0 } else { cm::DOCK_BOTTOM }))
+            .child(div().flex().justify_center().w_full().child(card));
+        if let Some(queue_panel) = queue_panel {
+            card_lane = card_lane.child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .w_full()
+                    .max_w(px(cm::card_max_width(column)))
+                    .child(queue_panel),
+            );
+        }
         let mut root = div()
             .flex()
             .flex_col()
             .items_center()
             .w_full()
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .w_full()
-                    .px(px(cm::SIDE_CLEARANCE))
-                    .pb(px(if hero { 0.0 } else { cm::DOCK_BOTTOM }))
-                    .child(card),
-            )
+            .child(card_lane)
             .child(dock);
         if !hero {
             root = root.pb(px(4.0));
@@ -16537,6 +17135,91 @@ mod tests {
                 "{mode:?} must degrade to followup/queue admission"
             );
         }
+    }
+
+    #[test]
+    fn queue_dock_rows_project_inbox_content_exactly() {
+        let inbox = json!({
+            "next-turn": [
+                {
+                    "id": "m1",
+                    "content": [
+                        { "type": "text", "text": "first\n  line " },
+                        { "type": "text", "text": "second" }
+                    ],
+                    "source": { "kind": "user", "rpcId": "r1" }
+                },
+                {
+                    "id": "m2",
+                    "content": [
+                        { "type": "text", "text": "has image" },
+                        { "type": "image", "attachment": { "attachmentId": "a1" } }
+                    ],
+                    "source": { "kind": "user", "rpcId": "r2" }
+                }
+            ]
+        });
+        let rows = queue_dock_rows(Some(&inbox));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].id, api::MessageId::from("m1"));
+        // Oracle textOf: concatenation is exact and unmodified for editing.
+        assert_eq!(rows[0].text.as_deref(), Some("first\n  line second"));
+        // Preview applies the collapseWhitespace/trimWhitespace facts.
+        assert_eq!(rows[0].preview, "first line second");
+        assert_eq!(rows[0].rpc_id.as_deref(), Some("r1"));
+        // A non-text block removes edit eligibility but keeps the text preview.
+        assert_eq!(rows[1].text, None);
+        assert_eq!(rows[1].preview, "has image");
+        assert!(queue_dock_rows(None).is_empty());
+        assert!(queue_dock_rows(Some(&json!({}))).is_empty());
+    }
+
+    #[test]
+    fn queue_dock_visible_filters_transcript_echoes_and_admitted_submissions() {
+        let rows = vec![
+            QueueDockRow {
+                id: api::MessageId::from("m1"),
+                text: Some("one".into()),
+                preview: "one".into(),
+                rpc_id: Some("r1".into()),
+            },
+            QueueDockRow {
+                id: api::MessageId::from("m2"),
+                text: Some("two".into()),
+                preview: "two".into(),
+                rpc_id: Some("r2".into()),
+            },
+        ];
+        let pending = vec![
+            api::PendingSubmission {
+                request_id: "r1".into(),
+                placement: api::PendingSubmissionPlacement::Transcript,
+                time: 0,
+                text: "one".into(),
+                attachments: Vec::new(),
+            },
+            api::PendingSubmission {
+                request_id: "r2".into(),
+                placement: api::PendingSubmissionPlacement::Queued,
+                time: 0,
+                text: "two".into(),
+                attachments: Vec::new(),
+            },
+            api::PendingSubmission {
+                request_id: "r3".into(),
+                placement: api::PendingSubmissionPlacement::Queued,
+                time: 0,
+                text: "three".into(),
+                attachments: Vec::new(),
+            },
+        ];
+        let (visible, echoes) = queue_dock_visible(rows, &pending);
+        // r1 is transcript-placed, so its admitted row is filtered out.
+        assert_eq!(visible.len(), 1);
+        assert_eq!(visible[0].id, api::MessageId::from("m2"));
+        // r2 is already admitted into the inbox; only r3 stays a pending echo.
+        assert_eq!(echoes.len(), 1);
+        assert_eq!(echoes[0].request_id, "r3".into());
     }
 
     #[test]
