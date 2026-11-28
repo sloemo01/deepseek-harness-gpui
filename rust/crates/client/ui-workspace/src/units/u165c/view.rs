@@ -211,6 +211,8 @@ pub struct WorkspaceBrowser {
     workspace_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
     workspace_hover: Option<String>,
     workspace_hover_generation: u64,
+    workspace_hover_copied: Option<String>,
+    workspace_copy_feedback_generation: u64,
     drag: Option<DragState>,
     pending_drag: Option<PendingDrag>,
     workspace_drag: Option<WorkspaceDragState>,
@@ -291,6 +293,26 @@ impl WorkspaceBrowser {
     fn clear_workspace_hover(&mut self) {
         self.workspace_hover_generation = self.workspace_hover_generation.wrapping_add(1);
         self.workspace_hover = None;
+        self.workspace_hover_copied = None;
+    }
+
+    fn copy_workspace_hover_path(&mut self, key: String, path: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(path));
+        self.workspace_hover_copied = Some(key);
+        self.workspace_copy_feedback_generation =
+            self.workspace_copy_feedback_generation.wrapping_add(1);
+        let generation = self.workspace_copy_feedback_generation;
+        cx.spawn(async move |view, cx| {
+            Timer::after(Duration::from_millis(1_400)).await;
+            let _ = view.update(cx, |this, cx| {
+                if this.workspace_copy_feedback_generation == generation {
+                    this.workspace_hover_copied = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     pub fn new(snapshot: BrowserSnapshot, cx: &mut Context<Self>) -> Self {
@@ -328,6 +350,8 @@ impl WorkspaceBrowser {
             workspace_menu: None,
             workspace_hover: None,
             workspace_hover_generation: 0,
+            workspace_hover_copied: None,
+            workspace_copy_feedback_generation: 0,
             drag: None,
             pending_drag: None,
             workspace_drag: None,
@@ -1926,12 +1950,14 @@ impl WorkspaceBrowser {
 
     fn render_workspace_hover_card(&self, group: &GroupNode, cx: &mut Context<Self>) -> AnyElement {
         let p = cx.theme().palette;
-        let path = group
-            .cwd
-            .as_deref()
-            .map(|cwd| abbreviate_home(cwd, self.snapshot.home.as_deref()))
-            .unwrap_or_default();
-        let mut content = div()
+        let raw_path = group.cwd.clone().unwrap_or_default();
+        let path = abbreviate_home(&raw_path, self.snapshot.home.as_deref());
+        let copied = self.workspace_hover_copied.as_deref() == Some(group.key.as_str());
+        let base = div()
+            .id(SharedString::from(format!(
+                "workspace-hover-card:{}",
+                group.key
+            )))
             .w(px(244.0))
             .px(px(16.0))
             .py(px(12.0))
@@ -1941,28 +1967,48 @@ impl WorkspaceBrowser {
             .rounded(px(12.0))
             .bg(p.alias_hovercard_bg)
             .text_color(p.alias_hovercard_label_primary)
-            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
-            .child(
+            .shadow(cx.theme().elevation_soft(p.alias_border_l2));
+        let mut content = if copied {
+            base.items_center().justify_center().child(
                 div()
                     .text_size(px(14.0))
                     .line_height(px(20.0))
-                    .child(group.label.clone()),
+                    .child(self.copy.t("hover.copied")),
             )
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_hovercard_label_secondary)
-                    .child(path),
-            );
-        if let Some(created_at) = group.created_at {
-            content = content.child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(p.alias_hovercard_label_secondary)
-                    .child(created_label(self.copy, created_at)),
-            );
+        } else {
+            let mut content = base
+                .child(
+                    div()
+                        .text_size(px(14.0))
+                        .line_height(px(20.0))
+                        .child(group.label.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_hovercard_label_secondary)
+                        .child(path),
+                );
+            if let Some(created_at) = group.created_at {
+                content = content.child(
+                    div()
+                        .text_size(px(12.0))
+                        .line_height(px(18.0))
+                        .text_color(p.alias_hovercard_label_secondary)
+                        .child(created_label(self.copy, created_at)),
+                );
+            }
+            content
+        };
+        if !raw_path.is_empty() {
+            let key = group.key.clone();
+            content = content
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.copy_workspace_hover_path(key.clone(), raw_path.clone(), cx);
+                }));
         }
         gpui::deferred(
             gpui::anchored()
