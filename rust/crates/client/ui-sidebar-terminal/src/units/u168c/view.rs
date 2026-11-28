@@ -12,7 +12,8 @@ use dsh_ui_prelude::{ActiveTheme, Locale, icon};
 
 use super::locales;
 use super::model::{
-    TerminalIssue, TerminalStatus, TerminalViewState, status_locale_key, terminal_status,
+    TerminalIssue, TerminalStatus, TerminalViewState, status_locale_key, terminal_row_window,
+    terminal_status,
 };
 use super::theme::{TerminalTheme, color_channels, cursor_colors, resolve_cell_color};
 
@@ -265,6 +266,8 @@ impl Render for TerminalBodyView {
             .flex_col()
             .size_full()
             .bg(p.alias_bg_base)
+            .pt(px(8.0))
+            .text_size(px(13.0))
             .text_color(p.alias_label_primary)
             .font_family(cx.theme().typography.text_family.clone());
         if missing {
@@ -275,7 +278,8 @@ impl Render for TerminalBodyView {
                     .flex_1()
                     .items_center()
                     .justify_center()
-                    .gap(px(12.0))
+                    .gap(px(16.0))
+                    .p(px(24.0))
                     .child(icon("api-outline").size(36.0))
                     .child(
                         div()
@@ -311,11 +315,14 @@ impl Render for TerminalBodyView {
         if status.is_some() || retry || readonly {
             let mut row = div()
                 .flex()
+                .flex_wrap()
                 .items_center()
-                .min_h(px(28.0))
-                .px(px(10.0))
-                .text_size(px(12.0))
-                .text_color(p.alias_label_secondary);
+                .px(px(12.0))
+                .py(px(5.0))
+                .gap(px(8.0))
+                .bg(p.alias_bg_layer_2)
+                .text_size(px(13.0))
+                .text_color(p.alias_label_primary);
             if let Some(status) = &status {
                 let text = if let TerminalStatus::Exited(code) = status {
                     let code = code.map_or("—".into(), |value| value.to_string());
@@ -379,17 +386,20 @@ impl Render for TerminalBodyView {
             div()
                 .flex_1()
                 .min_h_0()
-                .m(px(4.0))
                 .p(px(8.0))
-                .rounded(px(4.0))
-                .bg(gpui_color(p.alias_bg_layer_1))
+                .bg(gpui_color(p.alias_bg_base))
                 .text_color(p.alias_label_primary)
                 .font_family("ui-monospace, SFMono-Regular, Menlo, Consolas, monospace")
                 .text_size(px(13.0))
                 .line_height(px(18.0))
                 .overflow_hidden()
-                .children(
-                    terminal_visible_rows(&state.styled_screen)
+                .children({
+                    let rows = terminal_visible_rows(&state.styled_screen);
+                    let viewport_height = f32::from(state.rows.max(1)) * 18.0;
+                    let scroll_top = (rows.len() as f32 * 18.0 - viewport_height).max(0.0);
+                    let (start, end) =
+                        terminal_row_window(rows.len(), scroll_top, viewport_height, 18.0, 4);
+                    rows[start..end]
                         .iter()
                         .map(|row| {
                             div()
@@ -399,11 +409,12 @@ impl Render for TerminalBodyView {
                                     row,
                                     &state.theme,
                                     p.alias_label_primary,
-                                    p.alias_bg_layer_1,
+                                    p.alias_bg_base,
                                 ))
                                 .into_any_element()
-                        }),
-                ),
+                        })
+                        .collect::<Vec<_>>()
+                }),
         );
         let error = state.error.clone().or_else(|| {
             state
@@ -413,10 +424,11 @@ impl Render for TerminalBodyView {
         if let Some(error) = error {
             root = root.child(
                 div()
-                    .px(px(10.0))
-                    .py(px(5.0))
-                    .text_size(px(12.0))
-                    .text_color(p.alias_state_error_primary)
+                    .px(px(12.0))
+                    .py(px(10.0))
+                    .bg(p.alias_bg_layer_2)
+                    .text_size(px(13.0))
+                    .text_color(p.alias_label_primary)
                     .child(terminal_copy(cx, "failed", &[("message", &error)])),
             );
         }
