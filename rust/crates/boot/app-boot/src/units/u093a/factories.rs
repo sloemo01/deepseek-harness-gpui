@@ -168,11 +168,11 @@ impl Plugin for ClientModulesPlugin {
     }
 }
 
-struct ClientModulesFactory;
+struct ClientModulesFactory([String; 1]);
 
 impl NativeFactory for ClientModulesFactory {
     fn required_services(&self) -> &[String] {
-        &[]
+        &self.0
     }
 
     fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
@@ -219,11 +219,11 @@ impl NativeFactory for LlmFactory {
     }
 }
 
-struct ApprovalFactory;
+struct ApprovalFactory([String; 1]);
 
 impl NativeFactory for ApprovalFactory {
     fn required_services(&self) -> &[String] {
-        &[]
+        &self.0
     }
 
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>> {
@@ -747,7 +747,10 @@ pub fn register_core_factories(registry: &mut Registry) {
         ])),
     );
     registry.register_default("@deepseek-ai/dsh-llm", Arc::new(LlmFactory));
-    registry.register_default("@deepseek-ai/dsh-user-approval", Arc::new(ApprovalFactory));
+    registry.register_default(
+        "@deepseek-ai/dsh-user-approval",
+        Arc::new(ApprovalFactory(["sessionProjections".into()])),
+    );
     registry.register_default(
         "@deepseek-ai/dsh-session-checkpoint-policy",
         Arc::new(CheckpointPolicyFactory([
@@ -780,7 +783,7 @@ pub fn register_core_factories(registry: &mut Registry) {
     );
     registry.register_default(
         "@deepseek-ai/dsh-client-modules",
-        Arc::new(ClientModulesFactory),
+        Arc::new(ClientModulesFactory(["loader".into()])),
     );
     registry.register_default(
         "@deepseek-ai/dsh-client-connection",
@@ -891,11 +894,23 @@ mod tests {
 }
 
 #[cfg(test)]
-mod tests {
+mod core_factory_tests {
     use super::*;
     use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
     use dsh_session_session_turn_outline::units::u032b::SessionProjectionRegistryService;
     use dsh_vendor_loader::units::u101b::{LoaderService, activate};
+
+    #[test]
+    fn oracle_static_inject_declarations_are_carried_by_native_factories() {
+        assert_eq!(
+            ApprovalFactory(["sessionProjections".into()]).required_services(),
+            &["sessionProjections".to_owned()]
+        );
+        assert_eq!(
+            ClientModulesFactory(["loader".into()]).required_services(),
+            &["loader".to_owned()]
+        );
+    }
 
     #[dsh_prelude::tokio::test]
     async fn core_service_chain_activates_with_oracle_inject_order() {

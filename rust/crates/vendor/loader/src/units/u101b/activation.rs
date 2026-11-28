@@ -273,13 +273,11 @@ impl Row {
                 .filter_map(Value::as_str)
                 .map(str::to_owned)
                 .collect(),
-            Value::Object(names) => names
-                .iter()
-                .filter(|(_, declaration)| {
-                    declaration.as_bool() == Some(true) || declaration["required"] == true
-                })
-                .map(|(name, _)| name.to_owned())
-                .collect(),
+            // Cordis object-form inject maps service names to intercept
+            // config; even `null`/`undefined` JSON values declare the service.
+            // The activation scheduler only needs the dependency keys here;
+            // intercept behavior remains owned by the service runtime.
+            Value::Object(names) => names.keys().cloned().collect(),
             _ => Vec::new(),
         };
         let children = if value["group"] == true {
@@ -651,6 +649,27 @@ mod tests {
         assert_eq!(boot.activations[0].kind, ActivationKind::Native);
         assert_eq!(boot.activations[1].kind, ActivationKind::Group);
         assert_eq!(boot.warnings[0].id, "optional");
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn object_form_inject_keys_are_required_even_with_null_intercept_config() {
+        let mut registry = Registry::default();
+        registry.register("provide", Arc::new(Factory)).unwrap();
+        let rows = vec![
+            json!({"id":"use", "name":"group", "group":true, "config":[], "inject":{"data":null}}),
+            json!({"id":"provide", "name":"provide"}),
+        ];
+        let boot = activate(
+            rows,
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &["use".into()],
+        )
+        .await
+        .unwrap();
+        assert_eq!(boot.active, ["provide", "use"]);
         boot.runtime.shutdown().await;
     }
 }
