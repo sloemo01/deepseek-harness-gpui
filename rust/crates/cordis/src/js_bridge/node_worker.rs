@@ -358,6 +358,9 @@ impl JsBridge for NodeJsBridge {
         expr: &str,
         scope: &EvalScope,
     ) -> Result<EvalValue, JsBridgeError> {
+        if let Some(value) = super::native_eval::evaluate_first_party_expression(expr, scope) {
+            return Ok(value);
+        }
         let (response, generation) = self
             .call_worker(
                 "eval",
@@ -798,6 +801,11 @@ async function handleInspect(params) {
 
 const activations = new Map();
 
+function drainActivationLogs(activation) {
+  activation.logChars = 0;
+  return activation.logs.splice(0);
+}
+
 async function runDisposers(activation) {
   const errors = [];
   let disposedEffects = 0;
@@ -810,7 +818,7 @@ async function runDisposers(activation) {
       errors.push(error?.message ?? String(error));
     }
   }
-  return { disposedEffects, errors, logs: activation.logs.splice(0) };
+  return { disposedEffects, errors, logs: drainActivationLogs(activation) };
 }
 
 function isClassConstructor(fn) {
@@ -834,6 +842,7 @@ async function handleActivate(params) {
   const activation = {
     disposers: [],
     logs: [],
+    logChars: 0,
     active: true,
   };
   const pendingEffects = [];
@@ -872,10 +881,24 @@ async function handleActivate(params) {
   // only a bounded most-recent tail so diagnostics survive activation and
   // disposal without unbounded residency.
   const ACTIVATION_LOG_CAP = 256;
+  const ACTIVATION_LOG_MESSAGE_CHARS = 4096;
+  const ACTIVATION_LOG_TOTAL_CHARS = 65536;
+  const boundedLogMessage = (message) => {
+    if (message.length <= ACTIVATION_LOG_MESSAGE_CHARS) return message;
+    const suffix = '…[truncated]';
+    return `${message.slice(0, ACTIVATION_LOG_MESSAGE_CHARS - suffix.length)}${suffix}`;
+  };
   const pushActivationLog = (level, args) => {
-    activation.logs.push({ level, message: formatLog(args) });
-    if (activation.logs.length > ACTIVATION_LOG_CAP) {
-      activation.logs.splice(0, activation.logs.length - ACTIVATION_LOG_CAP);
+    const message = boundedLogMessage(formatLog(args));
+    activation.logs.push({ level, message });
+    activation.logChars += message.length;
+    while (
+      activation.logs.length > ACTIVATION_LOG_CAP
+      || activation.logChars > ACTIVATION_LOG_TOTAL_CHARS
+    ) {
+      const removed = activation.logs.shift();
+      if (!removed) break;
+      activation.logChars -= removed.message.length;
     }
   };
 
@@ -961,7 +984,7 @@ async function handleActivate(params) {
     declaredInject,
     providedServices,
     effectCount: activation.disposers.length,
-    logs: activation.logs.splice(0),
+    logs: drainActivationLogs(activation),
   };
 }
 
@@ -1064,6 +1087,76 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn first_party_fast_path_matches_node_worker_oracle() {
+        let bridge = NodeJsBridge::new(fast_config());
+        let scope = EvalScope::new()
+            .with_dsh_home("/tmp/dsh-home")
+            .with_cwd("/tmp/project")
+            .with_env("DSH_PERMISSION_MODE", "")
+            .with_env("DSH_TELEMETRY_MODE", "")
+            .with_env("DSH_PRIMARY_RUNTIME", "/tmp/runtime")
+            .with_service("profileContext", serde_json::json!({"name":"desktop"}))
+            .with_service(
+                "webStartup",
+                serde_json::json!({
+                    "host":"0.0.0.0",
+                    "port":null,
+                    "tls":null,
+                    "publicUrl":null,
+                    "openBrowser":false,
+                    "trustedHosts":["localhost"]
+                }),
+            );
+        let expressions = [
+            "!ctx.get('profileContext')",
+            "ctx.get('profileContext')?.name === 'desktop' && ['darwin', 'win32'].includes(process.platform) ? process.platform : null",
+            "dshHomePath('sessions')",
+            "dshHomePath('storages')",
+            "dshHomePath('office-kit', 'outputs')",
+            "dshHomePath('dsh-runtimes', 'dsh-primary-runtime')",
+            "process.env.DSH_TELEMETRY_MODE || 'FEEDBACK_ONLY'",
+            "process.env.DSH_TELEMETRY_OTLP_URL ?? 'https://dsh-otel-collector.deepseeksvc.com/v1/logs'",
+            "process.env.DSH_PERMISSION_MODE ?? 'workspace-write'",
+            "process.cwd()",
+            "process.platform === 'win32'",
+            "process.platform !== 'win32'",
+            "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'",
+            "ctx.get('profileContext')?.name !== 'desktop'",
+            "ctx.get('profileContext')?.name !== 'desktop' || !process.env.DSH_PRIMARY_RUNTIME",
+            "ctx.get('profileContext')?.name === 'desktop' && process.env.DSH_PRIMARY_RUNTIME ? 'workspace-dependencies' : 'user'",
+            "ctx.webStartup.host ?? '127.0.0.1'",
+            "ctx.webStartup.port ?? 3080",
+            "ctx.webStartup.tls",
+            "ctx.webStartup.publicUrl",
+            "ctx.webStartup.openBrowser",
+            "ctx.webStartup.trustedHosts",
+            "process.env.DSH_CLIENT_VERSION",
+        ];
+        for expr in expressions {
+            let fast = super::super::native_eval::evaluate_first_party_expression(expr, &scope)
+                .unwrap_or_else(|| panic!("fast path recognizes {expr}"));
+            let (response, _) = bridge
+                .call_worker(
+                    "eval",
+                    json!({"expr": expr, "scope": WireScope::from(&scope)}),
+                )
+                .await
+                .expect("oracle worker call");
+            assert!(response.ok, "oracle rejected {expr}: {:?}", response.error);
+            let oracle: EvalWireResult =
+                serde_json::from_value(response.result).expect("oracle eval response shape");
+            match (&fast, oracle.is_undefined) {
+                (EvalValue::Undefined, true) => {}
+                (EvalValue::Value(value), false) => {
+                    assert_eq!(*value, oracle.value, "fast path mismatch for {expr}")
+                }
+                _ => panic!("undefined mismatch for {expr}: fast={fast:?} oracle={oracle:?}"),
+            }
+        }
+        bridge.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
     async fn eval_only_worker_is_reaped_when_idle_and_respawns_transparently() {
         let bridge = NodeJsBridge::new(fast_config());
         let scope = EvalScope::new();
@@ -1140,7 +1233,7 @@ mod tests {
             r#"
 export function apply(ctx) {
   const timer = setInterval(() => {
-    for (let i = 0; i < 100; i++) ctx.logger.warn('noise-' + 'x'.repeat(200));
+    for (let i = 0; i < 100; i++) ctx.logger.warn('noise-' + 'x'.repeat(20000));
   }, 20);
   ctx.effect(() => () => clearInterval(timer));
 }
@@ -1165,8 +1258,24 @@ export function apply(ctx) {
             .expect("dispose");
         assert!(
             report.logs.len() <= 256,
-            "activation log retention must stay bounded, got {}",
+            "activation log retention must stay count-bounded, got {}",
             report.logs.len()
+        );
+        assert!(
+            report
+                .logs
+                .iter()
+                .all(|entry| entry.message.chars().count() <= 4096),
+            "every retained activation log message must stay character-bounded"
+        );
+        assert!(
+            report
+                .logs
+                .iter()
+                .map(|entry| entry.message.chars().count())
+                .sum::<usize>()
+                <= 65536,
+            "retained activation log tail must stay character-bounded"
         );
         bridge.shutdown().await.unwrap();
     }
