@@ -281,13 +281,41 @@ fn host_failure(error: SettingsRemoteFailure) -> RemoteFailure {
     }
 }
 
-fn arguments(payload: Option<Value>) -> Result<Vec<Value>, RemoteFailure> {
+fn named_write_arguments(
+    object: &Map<String, Value>,
+    method: &str,
+    value_key: &str,
+) -> Result<Vec<Value>, RemoteFailure> {
+    let ns = object
+        .get("ns")
+        .cloned()
+        .ok_or_else(|| bad_request(format!("settings/{method} requires a namespace string")))?;
+    let input = object
+        .get(value_key)
+        .cloned()
+        .ok_or_else(|| bad_request(format!("settings/{method} requires {value_key}")))?;
+    let mut args = vec![ns, input];
+    if let Some(revision) = object.get("expectedRevision") {
+        args.push(revision.clone());
+    }
+    Ok(args)
+}
+
+fn arguments(payload: Option<Value>, method: SettingsMethod) -> Result<Vec<Value>, RemoteFailure> {
     let Some(payload) = payload else {
         return Err(bad_request("settings Remote payload is missing"));
     };
     match payload.get("args") {
         Some(Value::Array(args)) => Ok(args.clone()),
-        _ => Err(bad_request("settings Remote payload args must be an array")),
+        Some(Value::Object(object)) => match method {
+            SettingsMethod::Describe | SettingsMethod::OpenDocument => Ok(Vec::new()),
+            SettingsMethod::Update => named_write_arguments(object, "update", "patch"),
+            SettingsMethod::Replace => named_write_arguments(object, "replace", "section"),
+            SettingsMethod::Mutate => named_write_arguments(object, "mutate", "ops"),
+        },
+        _ => Err(bad_request(
+            "settings Remote payload args must be an array or named object",
+        )),
     }
 }
 
@@ -328,7 +356,7 @@ fn serialize<T: serde::Serialize>(value: T) -> RemoteResult {
 #[async_trait]
 impl RemoteEndpoint for DesktopSettingsEndpoint {
     async fn call(&self, invocation: Invocation, payload: Option<Value>) -> RemoteResult {
-        let args = arguments(payload)?;
+        let args = arguments(payload, self.method)?;
         match self.method {
             SettingsMethod::Describe => self
                 .controller
@@ -423,6 +451,47 @@ pub fn register_settings_endpoints(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn named_mutate_arguments_follow_the_generated_remote_shape() {
+        let ops = serde_json::json!([{ "op": "set", "path": ["welcomeNoticeVersion"], "value": "2026.1" }]);
+        let args = arguments(
+            Some(serde_json::json!({
+                "args": {
+                    "ns": WELCOME_NAMESPACE,
+                    "ops": ops.clone(),
+                    "expectedRevision": 7,
+                }
+            })),
+            SettingsMethod::Mutate,
+        )
+        .expect("named mutate arguments decode");
+        assert_eq!(
+            args,
+            vec![
+                serde_json::json!(WELCOME_NAMESPACE),
+                ops,
+                serde_json::json!(7),
+            ]
+        );
+    }
+
+    #[test]
+    fn positional_settings_arguments_remain_accepted() {
+        let args = arguments(
+            Some(serde_json::json!({ "args": ["locale", [], 3] })),
+            SettingsMethod::Mutate,
+        )
+        .expect("legacy positional arguments decode");
+        assert_eq!(
+            args,
+            vec![
+                serde_json::json!("locale"),
+                serde_json::json!([]),
+                serde_json::json!(3),
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn welcome_acknowledgement_round_trips_and_persists() {
