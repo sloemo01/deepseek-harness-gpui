@@ -9,11 +9,11 @@ use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
 use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
 use crate::units::u127a::cards::{
     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
-    web_card_model, web_fetch_href,
+    terminal_failed, web_card_model, web_fetch_href,
 };
 use crate::units::u127a::details::details_card_model;
 use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
-use crate::units::u127a::row::tool_row_model;
+use crate::units::u127a::row::{ToolRowState, localize_auto_review_denial, tool_row_model};
 use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
 
 /// Assemble the complete generic/specialized row input for one recorded block.
@@ -53,6 +53,13 @@ pub fn assemble_tool_row_with_ask_inputs(
     t: &TranslateFn<'_>,
 ) -> ToolRowRenderModel {
     let base = tool_row_model(tool_name, block, session_cwd, home, None);
+    let auto_review = base
+        .auto_review_denial
+        .as_ref()
+        .map(|denial| localize_auto_review_denial(denial, t));
+    // Oracle ToolCallBranch chooses the generic fallback before consulting
+    // specialized card slots whenever Auto denied execution.
+    let specialized_allowed = auto_review.is_none();
     let default_ask_inputs;
     let ask_inputs = match ask_inputs {
         Some(inputs) => inputs,
@@ -61,9 +68,9 @@ pub fn assemble_tool_row_with_ask_inputs(
             &default_ask_inputs
         }
     };
-    let ask = (tool_name == "ask_user_question")
+    let ask = (specialized_allowed && tool_name == "ask_user_question")
         .then(|| ask_question_row_model(block.call_id(), tool_name, block, ask_inputs, t));
-    let terminal = if ask.is_none() {
+    let terminal = if specialized_allowed && ask.is_none() {
         terminal_card_model(block, session_cwd)
     } else {
         None
@@ -116,6 +123,11 @@ pub fn assemble_tool_row_with_ask_inputs(
     } else {
         None
     };
+    let (terminal, diff, read, image, search, web, details) = if auto_review.is_some() {
+        (None, None, None, None, None, None, None)
+    } else {
+        (terminal, diff, read, image, search, web, details)
+    };
     let summary = ask
         .as_ref()
         .map(|ask| ask.summary.clone())
@@ -125,22 +137,50 @@ pub fn assemble_tool_row_with_ask_inputs(
                 .and_then(|details| details.summary.clone())
                 .unwrap_or_else(|| base.summary.clone())
         });
+    // GenericToolCard exactness: a single-file target suppresses generic raw
+    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+    // and a failed terminal result downgrades an otherwise successful row.
+    let single_file = base.file_path.is_some();
+    let terminal_failed_state =
+        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+    let generic_state = if terminal_failed_state {
+        ToolRowState::Error
+    } else {
+        base.state
+    };
+    let body_raw = ask
+        .as_ref()
+        .map(|ask| ask.body_raw.clone())
+        .unwrap_or_else(|| {
+            if single_file || auto_review.is_some() {
+                None
+            } else {
+                base.body_raw.clone()
+            }
+        });
+    let output = ask
+        .as_ref()
+        .map(|ask| ask.output.clone())
+        .unwrap_or_else(|| {
+            auto_review
+                .as_ref()
+                .map(|review| review.output.clone())
+                .unwrap_or_else(|| base.output.clone())
+        });
+    let error_summary = auto_review
+        .as_ref()
+        .map(|review| review.summary.clone())
+        .or(base.error_summary);
     ToolRowRenderModel {
         variant: base.variant,
         tool_name: Some(tool_name.to_string()),
         title: tr(t, &base.title_key),
         summary,
         summary_suffix: None,
-        body_raw: ask
-            .as_ref()
-            .map(|ask| ask.body_raw.clone())
-            .unwrap_or(base.body_raw),
-        output: ask
-            .as_ref()
-            .map(|ask| ask.output.clone())
-            .unwrap_or(base.output),
+        body_raw,
+        output,
         ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
-        error_summary: base.error_summary,
+        error_summary,
         terminal,
         diff,
         read,
@@ -148,7 +188,7 @@ pub fn assemble_tool_row_with_ask_inputs(
         search,
         web,
         details,
-        state: ask.as_ref().map_or(base.state, |ask| ask.state),
+        state: ask.as_ref().map_or(generic_state, |ask| ask.state),
         file_path: base.file_path,
         file_path_line: None,
         file_targets: base.file_targets,
