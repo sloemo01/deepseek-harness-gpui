@@ -1,5 +1,8 @@
 //! Completed-turn token usage pill and accounting dialog.
 
+use std::cell::Cell;
+use std::rc::Rc;
+
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{self, AnyElement, App, ElementId, FontWeight, IntoElement, div, px};
 use dsh_ui_prelude::{ActiveTheme, FluentBuilder, Locale, icon};
@@ -118,7 +121,9 @@ fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement 
         .min_w(px(300.0))
         .max_w(px(440.0))
         .p(px(16.0))
-        .rounded(px(12.0))
+        .rounded(px(16.0))
+        .border(px(0.5))
+        .border_color(palette.alias_border_l2)
         .bg(palette.specific_menu)
         .text_size(px(12.0))
         .line_height(px(18.0))
@@ -205,6 +210,8 @@ pub fn render_turn_usage_panel(
 ) -> AnyElement {
     let palette = cx.theme().palette;
     let total = format_compact_count(usage.total_tokens, locale);
+    let suppress_outside = Rc::new(Cell::new(false));
+    let suppress_trigger = suppress_outside.clone();
     let trigger = action_control(
         ElementId::Name(format!("turn-usage-{key}").into()),
         div()
@@ -236,17 +243,25 @@ pub fn render_turn_usage_panel(
                         &[("total", total)],
                     )),
             ),
-        toggle,
+        toggle.clone(),
         cx,
     )
+    .capture_any_mouse_down(move |_, _, _| suppress_trigger.set(true))
     .hover(move |style| style.bg(palette.alias_interactive_bg_hover));
     let mut root = div().relative().flex().flex_row().min_w_0().child(trigger);
     if open {
+        let close = toggle.clone();
+        let suppress = suppress_outside.clone();
         let panel = div()
             .absolute()
             .bottom(px(36.0))
             .left(px(0.0))
-            .child(usage_dialog(usage, locale, cx));
+            .child(usage_dialog(usage, locale, cx))
+            .on_mouse_down_out(move |_, window, cx| {
+                if !suppress.replace(false) {
+                    close(window, cx)
+                }
+            });
         root = root.child(gpui::deferred(panel).with_priority(1));
     }
     root.into_any_element()
